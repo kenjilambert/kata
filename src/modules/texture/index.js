@@ -102,19 +102,21 @@ export const textureState = {
   format: 'fill',
   source: 'noise',
   noise: 'cloud',
-  scale: 3,
-  mode: 'tone',
-  cell: 14,
-  contrast: 130,
-  bright: 0,
+  // abre parada, em pontilhado miúdo: não pode lembrar o Mosaico (formas
+  // grandes) nem o Gradiente (campo que anda)
+  scale: 2.5,
+  mode: 'dither',
+  cell: 6,
+  contrast: 160,
+  bright: 12,
   invert: false,
   mix: false,
   turn: false,
   dist: 'flow',
   amount: 35,
-  lens: true,
+  lens: false,
   color: 'palette',
-  motion: true,
+  motion: false,
   speed: 'medium',
   seed: 1,
   reaction: 'maze',
@@ -137,6 +139,9 @@ export const textureState = {
   maskSide: 'in',
 };
 const DEFAULT_STATE = structuredClone(textureState);
+// os presets foram feitos em cima do padrão antigo (em movimento, Forma por
+// tom); o que eles não dizem vem daqui, pra continuarem iguais
+const PRESET_BASE = { scale: 3, mode: 'tone', cell: 14, contrast: 130, bright: 0, motion: true };
 
 // cada preset mostra um jeito diferente
 const PRESETS = [
@@ -626,7 +631,7 @@ export const textureModule = {
           const p = PRESETS.find((x) => x.id === v);
           if (p) {
             const { source, ...rest } = p.state;
-            Object.assign(S, structuredClone(rest));
+            Object.assign(S, PRESET_BASE, structuredClone(rest));
             if (keep.source !== 'image' && keep.source !== 'camera' && source) S.source = source;
             if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
           }

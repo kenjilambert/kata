@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kata: opções de menu compacto</title>
+<!-- Exploração (não vai pro site): 3 jeitos de deixar o menu do topo mais
+     compacto, com os logos de verdade de cada aba. Abrir pelo servidor local
+     (rodar.cmd) em /explorations/menu-compacto.html. -->
+<style>
+@font-face { font-family: 'Space Grotesk'; font-weight: 300 700; src: url('../fonts/space-grotesk-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 300 700; src: url('../fonts/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA; }
+:root {
+  --bg: #0a0a0a; --panel: #141414; --border: rgba(241, 238, 192, 0.16);
+  --text: #f1eec0; --text-muted: rgba(241, 238, 192, 0.62);
+  --accent: #ea4530; --accent-2: #3aa1d8; --pill: 999px;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 0 80px; }
+button { font: inherit; color: inherit; }
+.opt { margin: 0 0 56px; }
+.opt h2 { margin: 0 28px 4px; font-size: 22px; font-weight: 700; }
+.opt p { margin: 0 28px 14px; color: var(--text-muted); font-size: 14px; max-width: 70ch; }
+.stage { position: relative; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 300px; overflow: hidden; }
+.stage.tall { height: 400px; }
+.header { position: relative; display: flex; align-items: center; justify-content: center; padding: 16px 28px; min-height: 78px; }
+.corner { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; align-items: center; }
+.lang { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: var(--pill); padding: 2px; }
+.lang span { padding: 6px 12px; min-height: 32px; display: grid; place-items: center; border-radius: var(--pill); font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.lang span.on { background: var(--accent-2); color: var(--text); }
+.gal { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; color: var(--accent); }
+.logo { width: 46px; height: 46px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; flex-shrink: 0; }
+.logo svg, .ico svg { width: 26px; height: 26px; display: block; }
+.fake { margin: 8px 28px 0; display: grid; grid-template-columns: 300px 1fr; gap: 32px; height: 100%; }
+.fake div { background: var(--panel); border-radius: 16px; border: 1px solid var(--border); }
+
+/* ---------- 1. só a aba aberta ---------- */
+.a-wrap { display: flex; align-items: center; gap: 4px; }
+.a-rail { display: flex; align-items: center; height: 46px; padding: 3px; gap: 0; background: var(--panel); border-radius: var(--pill); }
+.a-item { height: 40px; border: 0; background: transparent; border-radius: var(--pill); font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; cursor: pointer;
+  max-width: 0; padding: 0; opacity: 0; transition: max-width .42s var(--spring), padding .42s var(--spring), opacity .2s ease; }
+.a-item.on { max-width: 200px; padding: 0 18px; opacity: 1; background: var(--accent); }
+.a-more { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; transition: opacity .2s, width .3s; }
+.a-more i { display: flex; gap: 3px; } .a-more b { width: 5px; height: 5px; border-radius: 50%; }
+.a-rail:hover .a-item, .a-rail.open .a-item { max-width: 200px; padding: 0 14px; opacity: 1; }
+.a-rail:hover .a-item.on, .a-rail.open .a-item.on { padding: 0 18px; }
+.a-rail:hover .a-more, .a-rail.open .a-more { width: 0; opacity: 0; }
+.a-item:not(.on):hover { color: var(--accent-2); }
+
+/* ---------- 2. grade de modos ---------- */
+.b-btn { display: flex; align-items: center; gap: 10px; height: 46px; padding: 3px 18px 3px 3px; background: var(--panel); border-radius: var(--pill); border: 0; cursor: pointer; font-size: 16px; font-weight: 600; }
+.b-btn .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+.b-btn .ico svg { width: 24px; height: 24px; }
+.b-btn svg.chev { width: 14px; height: 14px; transition: transform .3s var(--spring); }
+.b.open .b-btn svg.chev { transform: rotate(180deg); }
+.b-panel { position: absolute; top: 74px; left: 50%; width: 468px; transform: translate(-50%, -8px) scale(.97); transform-origin: top center; opacity: 0; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 22px; padding: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; z-index: 5;
+  transition: opacity .18s ease, transform .3s var(--spring); }
+.b.open .b-panel { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+.b-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 16px; border: 1px solid transparent; background: var(--bg); cursor: pointer; text-align: left; font-size: 15px; font-weight: 600; }
+.b-tile .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
+.b-tile:hover { border-color: var(--accent-2); }
+.b-tile.on { background: var(--accent); }
+.b-tile.on .ico { background: var(--bg); }
+
+/* ---------- 3. fileira de ícones ---------- */
+.c-rail { display: flex; align-items: center; height: 52px; padding: 4px; gap: 4px; background: var(--panel); border-radius: var(--pill); }
+.c-item { display: flex; align-items: center; height: 44px; border: 0; border-radius: var(--pill); background: transparent; cursor: pointer; padding: 0; gap: 0; font-size: 15px; font-weight: 600; white-space: nowrap;
+  transition: background-color .2s, gap .35s var(--spring), padding .35s var(--spring); }
+.c-item .ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.c-item .ico svg { width: 24px; height: 24px; }
+.c-item .lbl { max-width: 0; overflow: hidden; opacity: 0; transition: max-width .4s var(--spring), opacity .2s; }
+.c-item.on { background: var(--accent); padding-right: 16px; }
+.c-item.on .ico { background: var(--bg); transform: scale(.86); }
+.c-item.on .lbl, .c-item.peek .lbl, .c-item:hover .lbl { max-width: 140px; opacity: 1; }
+.c-item:not(.on):hover, .c-item.peek { background: rgba(241, 238, 192, 0.08); padding-right: 14px; }
+
+@media (max-width: 600px) {
+  .corner { right: 12px; } .lang span { padding: 4px 9px; min-height: 28px; font-size: 11px; } .gal { width: 34px; height: 34px; }
+  .header { justify-content: flex-start; padding: 12px; }
+  .fake { grid-template-columns: 1fr; margin: 8px 12px 0; }
+  .b-panel { left: 12px; right: 12px; width: auto; transform: translate(0, -8px) scale(.97); }
+  .b.open .b-panel { transform: none; }
+  .b-tile { padding: 10px; font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<section class="opt">
+  <h2>1. Só a aba aberta</h2>
+  <p>Fechado, mostra o logo e a aba em que você está, mais três bolinhas. Passou o mouse (ou tocou), a fileira abre pros dois lados com todos os modos. É a mais parecida com o menu de hoje.</p>
+  <div class="stage"><div class="header">
+    <div class="a-wrap"><div class="logo" data-logo="illusion"></div><div class="a-rail" id="a-rail"></div></div>
+    <div class="corner"><div class="lang"><span class="on">PT</span><span>EN</span></div><div class="gal" data-gal></div></div>
+  </div><div class="fake"><div></div><div></div></div></div>
+</section>
+
+<section class="opt">
+  <h2>2. Grade de modos</h2>
+  <p>Um botão só com o logo e o nome da aba aberta. Clicou, abre uma grade 3×3 com o logo de cada modo, que já explica a aba antes de entrar nela. É a que funciona melhor no celular.</p>
+  <div class="stage tall"><div class="header b" id="b">
+    <button class="b-btn" id="b-btn"></button>
+    <div class="b-panel" id="b-panel"></div>
+    <div class="corner"><div class="lang"><span class="on">PT</span><span>EN</span></div><div class="gal" data-gal></div></div>
+  </div><div class="fake"><div></div><div></div></div></div>
+</section>
+
+<section class="opt">
+  <h2>3. Fileira de ícones</h2>
+  <p>Cada modo vira o próprio logo, redondo. A aba aberta mostra o nome em vermelho; as outras mostram o nome quando o mouse passa. Ocupa metade da largura de hoje.</p>
+  <div class="stage"><div class="header">
+    <div class="c-rail" id="c-rail"></div>
+    <div class="corner"><div class="lang"><span class="on">PT</span><span>EN</span></div><div class="gal" data-gal></div></div>
+  </div><div class="fake"><div></div><div></div></div></div>
+</section>
+
+<script type="module">
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderTypeLogo } from '../src/ui/dynamicLogo.js';
+import { renderObjectLogo } from '../src/ui/objectLogo.js';
+
+const MODES = [
+  { id: 'grid-icons', name: 'Azulejo', logo: () => renderDynamicLogo(2) },
+  { id: 'mosaic', name: 'Mosaico', logo: () => renderDynamicLogo(3) },
+  { id: 'object', name: 'Objeto', logo: () => renderObjectLogo() },
+  { id: 'gradient', name: 'Gradiente', logo: () => renderDynamicLogo(2) },
+  { id: 'illusion', name: 'Ilusão', logo: () => renderIllusionLogo() },
+  { id: 'texture', name: 'Textura', logo: () => renderTextureLogo() },
+  { id: 'type', name: 'Fontes', logo: () => renderTypeLogo() },
+  { id: 'sound', name: 'Som', logo: () => renderSoundLogo() },
+  { id: 'video', name: 'Espelho', logo: () => renderDynamicLogo(2) },
+];
+let active = 'illusion';
+const logoOf = (id) => MODES.find((m) => m.id === id).logo();
+const GAL = '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+document.querySelectorAll('[data-gal]').forEach((e) => (e.innerHTML = GAL));
+
+function render() {
+  document.querySelectorAll('[data-logo]').forEach((e) => (e.innerHTML = logoOf(active)));
+  // 1
+  const a = document.getElementById('a-rail');
+  const ai = MODES.findIndex((m) => m.id === active);
+  a.innerHTML = '';
+  MODES.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.className = 'a-item' + (m.id === active ? ' on' : '');
+    b.textContent = m.name;
+    b.onclick = () => ((active = m.id), render());
+    a.append(b);
+    if (i === ai) {
+      const more = document.createElement('button');
+      more.className = 'a-more';
+      more.setAttribute('aria-label', 'Ver todos os modos');
+      more.innerHTML = '<i><b style="background:var(--accent)"></b><b style="background:var(--text)"></b><b style="background:var(--accent-2)"></b></i>';
+      more.onclick = () => a.classList.toggle('open');
+      a.append(more);
+    }
+  });
+  // 2
+  const cur = MODES.find((m) => m.id === active);
+  document.getElementById('b-btn').innerHTML = `<span class="ico">${cur.logo()}</span>${cur.name}${CHEV}`;
+  const p = document.getElementById('b-panel');
+  p.innerHTML = '';
+  MODES.forEach((m) => {
+    const t = document.createElement('button');
+    t.className = 'b-tile' + (m.id === active ? ' on' : '');
+    t.innerHTML = `<span class="ico">${m.logo()}</span><span></span>`;
+    t.lastChild.textContent = m.name;
+    t.onclick = () => ((active = m.id), document.getElementById('b').classList.remove('open'), render());
+    p.append(t);
+  });
+  // 3
+  const c = document.getElementById('c-rail');
+  c.innerHTML = '';
+  MODES.forEach((m) => {
+    const b = document.createElement('button');
+    b.className = 'c-item' + (m.id === active ? ' on' : '');
+    b.setAttribute('aria-label', m.name);
+    b.innerHTML = `<span class="ico">${m.logo()}</span><span class="lbl"></span>`;
+    b.lastChild.textContent = m.name;
+    b.onclick = () => ((active = m.id), render());
+    c.append(b);
+  });
+}
+document.getElementById('b-btn').addEventListener('click', () => document.getElementById('b').classList.toggle('open'));
+render();
+window.__menu = { render, set: (id) => ((active = id), render()) };
+</script>
+</body>
+</html>

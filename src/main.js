@@ -46,6 +46,11 @@ const MODULES = [
     load: () => import('./modules/mosaic/index.js').then((m) => m.mosaicModule),
   },
   {
+    id: 'texture',
+    label: () => t('tabTexture'),
+    load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
+  },
+  {
     id: 'object',
     label: () => t('tabObject'),
     load: () => import('./modules/object-3d/index.js').then((m) => m.objectModule),
@@ -59,11 +64,6 @@ const MODULES = [
     id: 'illusion',
     label: () => t('tabIllusion'),
     load: () => import('./modules/illusion/index.js').then((m) => m.illusionModule),
-  },
-  {
-    id: 'texture',
-    label: () => t('tabTexture'),
-    load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
   },
   {
     id: 'type',
