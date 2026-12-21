@@ -4172,17 +4172,31 @@ body {
   gap: 26px;
 }
 /* presets e exportar: presos embaixo, sempre à mão */
+/* bloco azul próprio, solto do resto: dá pra ver que é outro menu (salvar,
+   histórico, baixar), não mais uma seção de ajuste. A sombra da cor do
+   painel em volta abre o respiro acima dele mesmo com a lista rolando. */
 .ob-dock {
   position: sticky;
-  bottom: calc(-1 * var(--ob-pad));
+  bottom: calc(-1 * var(--ob-pad) + 10px);
   z-index: 3;
-  margin: auto calc(-1 * var(--ob-pad)) calc(-1 * var(--ob-pad));
-  padding: 14px var(--ob-pad) var(--ob-pad);
-  background: var(--panel);
-  border-top: 1px solid var(--border);
+  margin: auto calc(-1 * var(--ob-pad) + 10px) calc(-1 * var(--ob-pad) + 10px);
+  padding: 12px;
+  background: var(--accent-2);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 10px var(--panel), 0 -18px 0 10px var(--panel);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.ob-dock .control-button-default,
+.ob-dock .control-select-trigger {
+  background: var(--bg);
+  border-color: var(--bg);
+  color: var(--text);
+}
+.ob-dock .control-button-default:hover,
+.ob-dock .control-select-trigger:hover {
+  border-color: var(--text);
 }
 .ob-dock-row {
   display: grid;
@@ -4206,7 +4220,7 @@ body {
 .ob-dock .control-select > .control-label { display: none; }
 .ob-dock .control-select { gap: 0; }
 /* PNG no vermelho, vídeo no azul: os dois botões de baixar não se confundem */
-.ob-dock .control-button.ob-video { background: var(--accent-2); border-color: var(--accent-2); color: var(--accent-text); }
+.ob-dock .control-button.ob-video { background: var(--text); border-color: var(--text); color: var(--bg); }
 .ob-dock .control-button.ob-video:hover { filter: brightness(1.08); }
 /* sem fundo: quadriculado atrás, como em editor de imagem */
 .ob-preview-wrap.ob-transparent {
@@ -4636,9 +4650,11 @@ body {
   animation: logo-hue-cycle 6s linear infinite;
 }
 
-/* ícones do lado: fechado, ficam encolhidos atrás do botão; aberto, saem
-   em fila (quem está mais perto do botão sai primeiro) */
+/* ícones dos lados: sempre à vista (mostram que existem outros modos).
+   Mouse em cima: cresce e mostra o nome numa legendinha embaixo. Na
+   abertura da página eles saem de trás do botão, um de cada vez. */
 .mode-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 44px;
@@ -4648,28 +4664,53 @@ body {
   border-radius: 50%;
   background: var(--panel);
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(calc(var(--dir, 1) * var(--d, 1) * 50px)) scale(0.4);
-  transition: transform 0.45s var(--ease-expressive), opacity 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  animation: mode-icon-in 0.5s var(--ease-expressive) both;
+  animation-delay: calc(var(--d, 1) * 45ms + 150ms);
+  transition: transform 0.3s var(--ease-expressive), box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
-.mode-nav.open .mode-icon {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-  transition-delay: calc(var(--d, 1) * 40ms);
+@keyframes mode-icon-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * var(--d, 1) * 50px)) scale(0.4);
+  }
 }
 
-.mode-nav.open.settled .mode-icon {
-  transition-delay: 0s;
-}
-
-.mode-nav.open .mode-icon:hover,
-.mode-nav.open .mode-icon.is-linked {
-  transform: scale(1.2);
+.mode-icon:hover,
+.mode-icon:focus-visible,
+.mode-icon.is-linked {
+  transform: scale(1.18);
   background: var(--bg);
   box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+.mode-icon-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 61;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-2);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -4px) scale(0.85);
+  transition: opacity 0.15s ease, transform 0.25s var(--ease-expressive);
+}
+
+.mode-icon:hover .mode-icon-tip,
+.mode-icon:focus-visible .mode-icon-tip {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(calc(1 / 1.18));
+}
+
+/* com a grade aberta, os nomes já estão nela: sem legendinha */
+.mode-nav.open .mode-icon-tip {
+  display: none;
 }
 
 .mode-panel {
@@ -4800,11 +4841,13 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .mode-icon,
+  .mode-icon-tip,
   .mode-tile,
   .mode-panel,
   .mode-chevron {
     transition-duration: 0.01s;
     transition-delay: 0s !important;
+    animation: none !important;
   }
 }
 

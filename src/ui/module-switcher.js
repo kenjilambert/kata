@@ -30,6 +30,7 @@ function resolveLabel(mod) {
 
 export function createModuleSwitcher(container, modules, tabsContainer, { onActivate, iconFor, logoEl, panelHost } = {}) {
   let current = null;
+  let shown = null; // o modo marcado no botão (pode chegar antes de current, durante a troca)
   const modes = modules.filter((m) => !m.aside);
 
   const content = document.createElement('div');
@@ -106,9 +107,13 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     b.type = 'button';
     b.className = 'mode-icon';
     b.dataset.id = mod.id;
-    b.tabIndex = -1; // pelo teclado a grade já cobre tudo
     b.setAttribute('aria-label', resolveLabel(mod));
-    b.appendChild(iconSpan(mod));
+    // legendinha embaixo do ícone (mouse em cima / foco), sem abrir a grade
+    const tip = document.createElement('span');
+    tip.className = 'mode-icon-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.textContent = resolveLabel(mod);
+    b.append(iconSpan(mod), tip);
     b.addEventListener('click', () => choose(mod));
     b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
     b.addEventListener('pointerleave', () => link(mod.id, false));
@@ -123,7 +128,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   // os outros modos (sem o aberto), metade de cada lado do botão; a
   // distância até o botão vira o atraso da animação de saída
   function layoutSides() {
-    const others = modes.filter((m) => m !== current);
+    const others = modes.filter((m) => m !== shown);
     const half = Math.ceil(others.length / 2);
     const left = others.slice(0, half);
     const right = others.slice(half);
@@ -141,7 +146,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     });
   }
 
-  // ---- logos animados enquanto aberto ----
+  // ---- logos animados enquanto aberto ou com o mouse em cima do menu ----
   let tickTimer = 0;
   const lastTick = new Map();
   function paintIcons(force = false) {
@@ -150,7 +155,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       const els = icoEls.get(mod.id);
       if (!els) return;
       let svg;
-      if (current === mod && logoEl) {
+      if (shown === mod && current === mod && logoEl) {
         // o da aba aberta já anima no topo: copia de lá (sem andar 2x)
         svg = logoEl.innerHTML;
       } else {
@@ -173,7 +178,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     open = v;
     trigger.setAttribute('aria-expanded', String(v));
     clearTimeout(settleT);
-    clearInterval(tickTimer);
     tiles.forEach(({ mod }) => link(mod.id, false));
     if (v) {
       layoutSides();
@@ -186,13 +190,14 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         panel.classList.add('open');
       });
       settleT = setTimeout(() => nav.classList.add('settled'), 520);
-      tickTimer = setInterval(() => document.visibilityState !== 'hidden' && paintIcons(), 60);
+      syncTick();
       if (focusTile) (tiles.find((x) => x.mod === current) ?? tiles[0])?.b.focus();
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKey, true);
     } else {
       nav.classList.remove('open', 'settled');
       panel.classList.remove('open');
+      syncTick();
       settleT = setTimeout(() => !open && (panel.hidden = true), 220);
       document.removeEventListener('pointerdown', onOutside, true);
       document.removeEventListener('keydown', onKey, true);
@@ -219,6 +224,18 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     const n = tiles.length;
     tiles[(i + step + n) % n].b.focus();
   }
+  // fechado, os ícones dos lados ficam parados; animam com o mouse em cima
+  let hovering = false;
+  function syncTick() {
+    const want = open || hovering;
+    if (want && !tickTimer) tickTimer = setInterval(() => document.visibilityState !== 'hidden' && paintIcons(), 60);
+    if (!want && tickTimer) {
+      clearInterval(tickTimer);
+      tickTimer = 0;
+    }
+  }
+  nav.addEventListener('pointerenter', () => ((hovering = true), syncTick()));
+  nav.addEventListener('pointerleave', () => ((hovering = false), syncTick()));
   trigger.addEventListener('click', () => setOpen(!open));
   trigger.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') {
@@ -237,6 +254,12 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   function markActiveTab(mod) {
     triggerLabel.textContent = resolveLabel(mod);
+    // os ícones dos lados são sempre os OUTROS modos (o aberto está no botão)
+    if (!mod.aside) {
+      shown = mod;
+      layoutSides();
+      paintIcons(true);
+    }
     tiles.forEach(({ mod: m, b }) => {
       const on = m === mod;
       b.classList.toggle('active', on);
@@ -360,7 +383,11 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   onLangChange(() => {
     tiles.forEach(({ mod, name }) => (name.textContent = resolveLabel(mod)));
-    sideIcons.forEach((b, id) => b.setAttribute('aria-label', resolveLabel(modes.find((m) => m.id === id))));
+    sideIcons.forEach((b, id) => {
+      const name = resolveLabel(modes.find((m) => m.id === id));
+      b.setAttribute('aria-label', name);
+      b.querySelector('.mode-icon-tip').textContent = name;
+    });
     panel.setAttribute('aria-label', t('modesMenu'));
     if (current) triggerLabel.textContent = resolveLabel(current);
   });

@@ -21,7 +21,15 @@ function reportUnhandledError(err) {
   lastGlobalErrorToastAt = now;
   showToast(t('unexpectedErrorToast'), { kind: 'error', duration: 7000 });
 }
-window.addEventListener('error', (e) => reportUnhandledError(e.error ?? e.message));
+// Avisos que o navegador dispara como 'error' mas não quebram nada: o
+// ResizeObserver (painel mudando de tamanho no mesmo quadro) e o 'Script
+// error.' de extensões/scripts de outro domínio (sem detalhe nenhum). Eles
+// mostravam o aviso vermelho de erro a cada 8 s sem nada ter falhado.
+const BENIGN_ERROR = /ResizeObserver loop|^Script error\.?$/;
+window.addEventListener('error', (e) => {
+  if (!e.error && BENIGN_ERROR.test(String(e.message || ''))) return;
+  reportUnhandledError(e.error ?? e.message);
+});
 window.addEventListener('unhandledrejection', (e) => reportUnhandledError(e.reason));
 
 // Módulos carregados SOB DEMANDA (import() dinâmico) — só o código da aba
