@@ -810,7 +810,10 @@ export function createObjectEngine(outputCanvas) {
     const N = Math.max(MIN_N, Math.min(MAX_N, Math.round(p.cubeN)));
     const rng = createRng(p.seed);
     const cube = createCube(N);
-    const sd = 0.02 + p.depth * 0.12; // espessura do adesivo (em cubinhos)
+    // espessura do adesivo (em cubinhos). Sem vão o adesivo é quase uma folha:
+    // com espessura, a lateral (na tinta) aparecia como uma linha preta na
+    // quina entre dois lados do cubo.
+    const sd = p.gap > 0 ? 0.02 + p.depth * 0.12 : 0.002;
     const body = 1 - Math.min(0.3, p.bodyGap);
     const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
     const finishes = FACE_BASIS.map((_, fi) => faceFinish(p, fi));
@@ -1116,7 +1119,7 @@ export function createObjectEngine(outputCanvas) {
     ctx.fillStyle = p.palette.bg;
     ctx.fillRect(0, 0, w, h);
     if (p.bgMode !== 'field') return;
-    const cols = Math.max(4, Math.round(p.bgCells));
+    const cols = Math.max(2, Math.round(p.bgCells));
     const cell = w / cols;
     const rows = Math.ceil(h / cell);
     bgCanvas.width = w;
@@ -1129,7 +1132,15 @@ export function createObjectEngine(outputCanvas) {
       {
         cols,
         rows,
-        colors: p.palette.colors.map((color, i) => ({ color, weight: p.palette.weights?.[i] ?? 1 })),
+        // "preto e branco": o fundo do tema e a cor mais clara dele (no Kata,
+        // o creme) — sem as misturas de cor que puxavam pro marrom
+        colors:
+          p.bgColors === 'mono'
+            ? // várias paradas iguais de cada lado: a passagem preto→creme fica
+              // só no meio do campo, então cada forma é quase sempre preta ou
+              // creme (com 2 paradas o campo ficava num cinza esverdeado)
+              [...Array(4).fill({ color: p.palette.bg, weight: 1 }), ...Array(4).fill({ color: p.palette.ramp[0], weight: 1 })]
+            : p.palette.colors.map((color, i) => ({ color, weight: p.palette.weights?.[i] ?? 1 })),
         background: p.palette.bg,
         shapesAllowed: p.bgShapes?.length ? p.bgShapes : [],
         seed: p.seed,
