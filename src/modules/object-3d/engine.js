@@ -2633,6 +2633,14 @@ export function createObjectEngine(outputCanvas) {
       return !!recorder;
     },
     dispose() {
+      // trocar de aba no meio de uma gravação: para e solta o que juntou
+      if (recorder) {
+        try {
+          recorder.stop();
+        } catch {}
+        recorder = null;
+        recordChunks = [];
+      }
       this.stop();
       clearScene();
       renderer.dispose();

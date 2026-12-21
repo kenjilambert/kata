@@ -10,8 +10,9 @@ export const FILL_VALUE = 'fill';
 export function stageSpace(stage, previewWrap) {
   if (!stage) return { w: window.innerWidth * 0.6, h: window.innerHeight * 0.8 };
   const cs = getComputedStyle(stage);
-  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const num = (v) => parseFloat(v) || 0;
+  const padX = num(cs.paddingLeft) + num(cs.paddingRight);
+  const padY = num(cs.paddingTop) + num(cs.paddingBottom);
   const gap = parseFloat(cs.rowGap || cs.gap) || 0;
   let others = 0;
   let n = 0;
@@ -22,8 +23,19 @@ export function stageSpace(stage, previewWrap) {
     others += el.getBoundingClientRect().height;
     n++;
   }
-  const w = Math.max(160, stage.clientWidth - padX);
-  const h = Math.max(160, stage.clientHeight - padY - others - gap * n);
+  const w = Math.max(160, stage.clientWidth - padX || 0);
+  let room = stage.clientHeight;
+  // no celular o palco não tem altura própria (cresce com o conteúdo):
+  // usa a tela que sobra entre o topo e os controles
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const top = Math.max(0, stage.getBoundingClientRect().top + window.scrollY);
+    // os controles viram uma folha presa embaixo: a imagem vai até ela
+    const sheet = [...(stage.parentElement?.children || [])].find((el) => el !== stage && getComputedStyle(el).position === 'fixed');
+    const sheetTop = sheet ? sheet.getBoundingClientRect().top : 0;
+    room = sheetTop > top + 160 ? sheetTop - top : Math.min(vh - top, vh * 0.62);
+  }
+  const h = Math.max(160, room - padY - others - gap * n || 0);
   return { w, h };
 }
 

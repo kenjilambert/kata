@@ -184,9 +184,9 @@ const L = {
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 
 const FORMATS = [
+  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
-  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -320,7 +320,16 @@ export const illusionModule = {
     let pendingPaint = null;
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return false;
-      Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+      // só entra o que existe no estado e tem o mesmo tipo (link pode vir quebrado)
+      const clean = {};
+      for (const [k, v] of Object.entries(p.state)) {
+        const d = DEFAULT_STATE[k];
+        if (d === undefined || v === null || typeof v !== typeof d) continue;
+        if (typeof v === 'number' && !Number.isFinite(v)) continue;
+        if (Array.isArray(d) !== Array.isArray(v)) continue;
+        clean[k] = v;
+      }
+      Object.assign(S, structuredClone(DEFAULT_STATE), clean);
       if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
       if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
         patternState.themeKey = p.theme || 'custom';
@@ -328,7 +337,7 @@ export const illusionModule = {
         patternState.colors = structuredClone(p.pattern.colors);
         if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
       }
-      pendingPaint = p.paint || '';
+      pendingPaint = typeof p.paint === 'string' ? p.paint : '';
       if (engine) {
         engine.setPaint(pendingPaint);
         pendingPaint = null;
@@ -337,9 +346,15 @@ export const illusionModule = {
     }
     // link com #illusion=…: abre esse resultado uma vez e limpa o endereço
     const hm = /^#illusion=(.+)$/.exec(location.hash || '');
-    if (hm && applySnap(decodePreset(hm[1]))) {
+    let fromLink = false;
+    try {
+      fromLink = !!hm && applySnap(decodePreset(hm[1]));
+    } catch {
+      Object.assign(S, structuredClone(DEFAULT_STATE));
+    }
+    if (hm) window.history.replaceState(null, '', location.pathname + location.search);
+    if (fromLink) {
       presetSel = '';
-      history.replaceState(null, '', location.pathname + location.search);
       queueMicrotask(() => showToast(tl('presetLoaded')));
     }
 
@@ -446,9 +461,11 @@ export const illusionModule = {
       }
       return v;
     }
+    let closeVariations = null;
     function openVariations() {
       const keep = structuredClone(S);
       const wasMotion = S.motion;
+      history.pause();
       const overlay = document.createElement('div');
       overlay.className = 'draw-overlay';
       const modal = document.createElement('div');
@@ -479,16 +496,27 @@ export const illusionModule = {
       const finish = (chosen) => {
         if (done) return;
         done = true;
+        closeVariations = null;
+        document.removeEventListener('keydown', onKey, true);
+        overlay.remove();
+        if (!engine) return history.resume();
         Object.assign(S, chosen || keep);
         S.motion = wasMotion;
         update();
         buildSidebar();
+        history.resume();
         if (chosen) history.record();
-        document.removeEventListener('keydown', onKey);
-        overlay.remove();
       };
-      const onKey = (e) => e.key === 'Escape' && finish(null);
-      document.addEventListener('keydown', onKey);
+      closeVariations = () => finish(null);
+      // com o modal aberto, Esc fecha e o Ctrl+Z não mexe no histórico por baixo
+      const onKey = (e) => {
+        if (e.key === 'Escape') finish(null);
+        else if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
       close.addEventListener('click', () => finish(null));
       overlay.addEventListener('click', (e) => e.target === overlay && finish(null));
       function fill() {
@@ -548,11 +576,13 @@ export const illusionModule = {
         const pm = (ev) => paintFrom(ev, false);
         const pu = () => {
           dragging = false;
-          engine.endPaint();
+          engine?.endPaint();
           previewWrap.removeEventListener('pointermove', pm);
           previewWrap.removeEventListener('pointerup', pu);
           previewWrap.removeEventListener('pointercancel', pu);
+          if (!engine) return;
           buildSidebar();
+          history.record();
         };
         previewWrap.addEventListener('pointermove', pm);
         previewWrap.addEventListener('pointerup', pu);
@@ -983,7 +1013,7 @@ export const illusionModule = {
           createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
           createToggleSwitch({ label: tl('eraser'), value: S.eraser, onChange: (v) => (S.eraser = v) }).el
         );
-      paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update()) }).el, hint(tl('paintHint')));
+      paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), history.record()) }).el, hint(tl('paintHint')));
       if (S.kind === 'avesso') paintEls.push(hint(tl('paintHintAv')));
       pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
 
@@ -1126,7 +1156,7 @@ export const illusionModule = {
     buildSidebar();
     layout();
     update();
-    requestAnimationFrame(layout);
+    const firstRaf = requestAnimationFrame(layout);
 
     let resizeRaf = 0;
     const onResize = () => {
@@ -1140,6 +1170,8 @@ export const illusionModule = {
       update();
     });
     cleanup = [
+      () => closeVariations?.(),
+      () => (clearTimeout(wheelT), cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),

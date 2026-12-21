@@ -105,9 +105,9 @@ const L = {
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
 
 const FORMATS = [
+  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
-  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -598,7 +598,7 @@ export const typeModule = {
       area.addEventListener('input', () => {
         S.text = area.value;
         clearTimeout(typing);
-        typing = setTimeout(() => (update(), loadFont()), 120);
+        typing = setTimeout(() => engine && (update(), loadFont()), 120);
       });
       const areaWrap = document.createElement('label');
       areaWrap.className = 'control';
@@ -801,7 +801,7 @@ export const typeModule = {
     update();
     loadFont();
     engine.start();
-    requestAnimationFrame(layout);
+    const firstRaf = requestAnimationFrame(layout);
 
     let resizeRaf = 0;
     const onResize = () => {
@@ -815,6 +815,7 @@ export const typeModule = {
       update();
     });
     cleanup = [
+      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       () => window.removeEventListener('resize', onResize),
       offStage,
       offLang,

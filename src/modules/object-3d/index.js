@@ -95,9 +95,9 @@ const L = {
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 
 const FORMATS = [
+  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
-  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -317,6 +317,8 @@ export const objectModule = {
         buildSidebar();
       },
       canvas: () => canvas,
+      // girando à mão, o Ctrl+Z desfaz o giro, não a versão
+      skipKeys: () => handActive() && !!previewWrap.offsetParent,
     });
     const offHistoryKeys = history.listenKeys();
     cleanupHistory = () => {
@@ -365,7 +367,7 @@ export const objectModule = {
     const onHandKey = (e) => {
       if (!handActive() || !previewWrap.isConnected || !previewWrap.offsetParent) return;
       if (e.target.closest?.('input, select, textarea, [contenteditable]')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
         engine.handUndo();
         return;

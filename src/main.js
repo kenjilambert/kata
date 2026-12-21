@@ -93,6 +93,7 @@ const langSwitcherEl = document.getElementById('lang-switcher');
 // densidade da grade sinaliza qual dos dois tá aberto.
 let currentModuleId = null;
 
+let lastLogoSvg = '';
 function updateLogoAndFavicon(moduleId) {
   if (moduleId) currentModuleId = moduleId;
   const gridSize = currentModuleId === 'mosaic' ? 3 : 2;
@@ -113,11 +114,15 @@ function updateLogoAndFavicon(moduleId) {
             : currentModuleId === 'type'
               ? renderTypeLogo()
               : renderDynamicLogo(gridSize);
+  // os intervalos chamam isto várias vezes por segundo; só mexe no DOM
+  // (logo e favicon) quando o desenho mudou de verdade
+  logoEl.classList.toggle('logo-hue-cycle', currentModuleId === 'gradient');
+  if (logoSvg === lastLogoSvg) return;
+  lastLogoSvg = logoSvg;
   logoEl.innerHTML = logoSvg;
   // aba Gradiente: logo fica girando de cor sozinho (ver @keyframes
   // logo-hue-cycle em style.css) — as outras abas não ganham essa classe,
   // continuam do jeito de sempre.
-  logoEl.classList.toggle('logo-hue-cycle', currentModuleId === 'gradient');
 
   // troca o <link> inteiro (tira o antigo, bota um novo) em vez de só
   // mudar o href do que já existe — alguns navegadores (esp. Chrome) não

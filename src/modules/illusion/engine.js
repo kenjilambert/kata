@@ -1164,6 +1164,8 @@ export function createIllusionEngine(canvas) {
     if (!m) return;
     const W = +m[1];
     const H = +m[2];
+    // link vindo de fora: tamanho absurdo travaria a aba
+    if (W < 1 || H < 1 || W > 1024 || H > 1024) return;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;

@@ -21,12 +21,14 @@ const stores = new Map();
  * @param {(snap: any) => void} o.restore  aplica um estado salvo
  * @param {() => (HTMLCanvasElement|null)} [o.canvas]  de onde tirar a miniatura
  * @param {number} [o.limit]
+ * @param {() => boolean} [o.skipKeys]  true quando o Ctrl+Z é de outra coisa (ex.: girar à mão)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
   let timer = 0;
+  let paused = 0;
 
   function thumb() {
     const src = canvas?.();
@@ -45,7 +47,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
 
   function record() {
     clearTimeout(timer);
-    if (restoring) return;
+    timer = 0;
+    if (restoring || paused) return;
     let snap;
     try {
       snap = JSON.stringify(capture());
@@ -61,14 +64,24 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
   }
   // mexendo num slider: grava quando a mão para
   function recordSoon(ms = 700) {
-    if (restoring) return;
+    if (restoring || paused) return;
     clearTimeout(timer);
     timer = setTimeout(record, ms);
+  }
+  // um ajuste ainda esperando a mão parar entra na lista antes de voltar,
+  // senão o Voltar descartava a última mudança e pulava duas versões
+  function flush() {
+    if (timer) record();
+  }
+  function step(d) {
+    flush();
+    go(st.index + d);
   }
 
   function go(i) {
     if (i < 0 || i >= st.list.length || i === st.index) return;
     clearTimeout(timer);
+    timer = 0;
     st.index = i;
     restoring = true;
     try {
@@ -85,8 +98,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
   el.className = 'kh-history';
   const row = document.createElement('div');
   row.className = 'ob-dock-row kh-row';
-  const backBtn = createButton({ label: tl('back'), onClick: () => go(st.index - 1) });
-  const fwdBtn = createButton({ label: tl('forward'), onClick: () => go(st.index + 1) });
+  const backBtn = createButton({ label: tl('back'), onClick: () => step(-1) });
+  const fwdBtn = createButton({ label: tl('forward'), onClick: () => step(1) });
   const listBtn = createButton({
     label: tl('history'),
     onClick: () => {
@@ -140,7 +153,10 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
         img.src = e.thumb;
         b.appendChild(img);
       } else b.textContent = String(i + 1);
-      b.addEventListener('click', () => go(i));
+      b.addEventListener('click', () => {
+        flush();
+        go(Math.min(i, st.list.length - 1));
+      });
       strip.appendChild(b);
     });
     strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -149,10 +165,11 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
   // Ctrl+Z / Ctrl+Shift+Z (ou Ctrl+Y), fora de campos de texto
   function onKey(e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (skipKeys?.()) return;
     const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) go(st.index - 1);
-    else if ((k === 'z' && e.shiftKey) || k === 'y') go(st.index + 1);
+    if (k === 'z' && !e.shiftKey) step(-1);
+    else if ((k === 'z' && e.shiftKey) || k === 'y') step(1);
     else return;
     e.preventDefault();
   }
@@ -162,8 +179,17 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
     el,
     record,
     recordSoon,
-    back: () => go(st.index - 1),
-    forward: () => go(st.index + 1),
+    back: () => step(-1),
+    forward: () => step(1),
+    // prévias (ex.: Variações) mexem no estado sem virar versão
+    pause() {
+      paused += 1;
+      clearTimeout(timer);
+      timer = 0;
+    },
+    resume() {
+      paused = Math.max(0, paused - 1);
+    },
     isRestoring: () => restoring,
     listenKeys() {
       window.addEventListener('keydown', onKey);
@@ -172,8 +198,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
     // depois de reconstruir o painel, devolve o mesmo elemento atualizado
     refresh: render,
     destroy() {
-      clearTimeout(timer);
-      if (timer) record();
+      flush();
+      paused = 0;
     },
   };
 }

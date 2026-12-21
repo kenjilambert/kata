@@ -131,7 +131,6 @@ export function renderIllusionLogo() {
   const S = LOGO_ICON_SIZE;
   const cx = S / 2;
   const r = S * 0.46;
-  const k = Math.sqrt(3) / 2;
   // vértices do hexágono (ponta pra cima) e o centro
   const P = [0, 1, 2, 3, 4, 5].map((i) => {
     const a = -Math.PI / 2 + (i * Math.PI) / 3;
@@ -145,7 +144,6 @@ export function renderIllusionLogo() {
   const faces = up
     ? [poly([P[0], P[1], C, P[5]], CREAM), poly([P[5], C, P[3], P[4]], RED), poly([C, P[1], P[2], P[3]], BLUE)]
     : [poly([P[3], P[4], C, P[2]], CREAM), poly([P[4], P[5], P[0], C], BLUE), poly([C, P[0], P[1], P[2]], RED)];
-  void k;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${faces.join('')}</svg>`;
 }
 

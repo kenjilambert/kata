@@ -89,9 +89,9 @@ const L = {
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
 
 const FORMATS = [
+  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
-  { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -219,6 +219,9 @@ export const textureModule = {
       return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
     }
     function update() {
+      if (!engine) return;
+      // pintando, o dedo desenha em vez de rolar a página
+      previewWrap.style.touchAction = S.paintOn ? 'none' : '';
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       engine.setOptions({
         ...S,
@@ -276,17 +279,23 @@ export const textureModule = {
     }
     async function startCamera() {
       try {
-        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+        // saiu da aba enquanto o navegador pedia permissão: desliga a câmera já
+        if (!engine) return stream.getTracks().forEach((tr) => tr.stop());
+        stopCamera();
+        camStream = stream;
         const v = document.createElement('video');
         v.muted = true;
         v.playsInline = true;
         v.srcObject = camStream;
         await v.play();
+        if (!engine) return stopCamera();
         engine.setSource(v);
         S.source = 'camera';
         update();
         buildSidebar();
       } catch (err) {
+        if (!engine) return;
         console.error(err);
         showToast(tl('cameraFail'), { kind: 'error' });
       }
@@ -305,6 +314,7 @@ export const textureModule = {
       }
     }
     function syncSource() {
+      if (S.source !== 'camera') stopCamera();
       if (S.source === 'image' && srcImage) engine.setSource(srcImage);
       else if (S.source !== 'camera') engine.setSource(null);
     }
@@ -350,6 +360,7 @@ export const textureModule = {
     };
     previewWrap.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     previewWrap.addEventListener('pointermove', onMove);
     previewWrap.addEventListener('pointerleave', onLeave);
 
@@ -556,7 +567,7 @@ export const textureModule = {
         area.addEventListener('input', () => {
           S.maskText = area.value;
           clearTimeout(typing);
-          typing = setTimeout(() => (engine.setMaskText(S.maskText), history.recordSoon()), 120);
+          typing = setTimeout(() => engine && (engine.setMaskText(S.maskText), history.recordSoon()), 120);
         });
         const wrap = document.createElement('label');
         wrap.className = 'control';
@@ -673,7 +684,7 @@ export const textureModule = {
     layout();
     engine.setMaskText(S.maskText);
     update();
-    requestAnimationFrame(layout);
+    const firstRaf = requestAnimationFrame(layout);
 
     let resizeRaf = 0;
     const onResize = () => {
@@ -699,6 +710,8 @@ export const textureModule = {
       () => previewWrap.removeEventListener('pointerleave', onLeave),
       () => previewWrap.removeEventListener('pointerdown', onDown),
       () => window.removeEventListener('pointerup', onUp),
+      () => window.removeEventListener('pointercancel', onUp),
+      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
     ];
     window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage };
   },
