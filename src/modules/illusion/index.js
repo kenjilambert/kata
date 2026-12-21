@@ -77,7 +77,17 @@ const L = {
     h_bend: 'Listras retas dobradas por ondas largas. Passe o mouse: onde ele está, uma lente afasta as linhas.',
     h_stereo: 'Tem uma forma escondida em 3D. Olhe através da tela, como se focasse longe, até as faixas se juntarem.',
     h_truchet: 'Cada casa tem dois arcos que se ligam com os vizinhos em caminhos sem fim; as casas giram e refazem os caminhos.',
-    k_magnet: 'Ímã', k_fraser: 'Espiral falsa', k_stairs: 'Escada sem fim',
+    k_magnet: 'Ímã', k_fraser: 'Espiral falsa', k_stairs: 'Escada sem fim', k_avesso: 'Avesso',
+    h_avesso: 'Uma parede de cubos em que cada um decide sozinho se é visto de cima ou de baixo. Com a quebra alta, os vizinhos discordam e nada fecha.',
+    avFlip: 'Virar por', av_noise: 'Manchas', av_rings: 'Anéis', av_lines: 'Faixas', av_mouse: 'Mouse', av_alt: 'Alternados', av_still: 'Nada',
+    avFreq: 'Quebra', avSplit: 'Cubos menores', sp_0: 'Nenhum', sp_1: 'Alguns', sp_2: 'Muitos', avFaces: 'Formas nas três faces',
+    avColor: 'Cor dos lados', ac_row: 'Por fileira', ac_cube: 'Por cubo', ac_one: 'Uma só', avEdge: 'Aresta',
+    avMouseHint: 'Passe o mouse: os anéis saem de onde ele está.',
+    zoom: 'Zoom', zoomHint: 'Ou gire a rodinha do mouse em cima da imagem.', warp: 'Ondular',
+    paint: 'Pincel', paintOn: 'Pintar na imagem', paintOp: 'O pincel', po_invert: 'Inverte', po_swap: 'Troca a cor', po_bg: 'Apaga',
+    brush: 'Tamanho do pincel', eraser: 'Borracha', clearPaint: 'Limpar pintura',
+    paintHint: 'Com o pincel ligado, arrastar pinta em vez de mover o centro. A pintura fica por cima de qualquer figura e sai no PNG.',
+    paintHintAv: 'No Avesso, Inverte vira os cubos onde você pinta.',
     h_magnet: 'A grade é puxada pra onde o mouse está e torce em volta dele. Sem o mouse, o ímã passeia sozinho.',
     h_fraser: 'Só tem círculos, um dentro do outro. A corda torcida e o xadrez do fundo fazem parecer uma espiral.',
     h_stairs: 'Degraus em volta de um pátio que sobem pra sempre: as casas acesas dão a volta subindo e nunca chegam no alto.',
@@ -122,7 +132,17 @@ const L = {
     h_bend: 'Straight stripes bent by wide waves. Move the mouse: where it is, a lens pushes the lines apart.',
     h_stereo: 'There is a shape hidden in 3D. Look through the screen, as if focusing far away, until the strips merge.',
     h_truchet: 'Each tile has two arcs that join the neighbors into endless paths; the tiles turn and remake the paths.',
-    k_magnet: 'Magnet', k_fraser: 'False spiral', k_stairs: 'Endless stairs',
+    k_magnet: 'Magnet', k_fraser: 'False spiral', k_stairs: 'Endless stairs', k_avesso: 'Inside out',
+    h_avesso: 'A wall of cubes where each one decides on its own whether it is seen from above or below. With high break, neighbors disagree and nothing closes.',
+    avFlip: 'Flip by', av_noise: 'Patches', av_rings: 'Rings', av_lines: 'Bands', av_mouse: 'Mouse', av_alt: 'Alternating', av_still: 'None',
+    avFreq: 'Break', avSplit: 'Smaller cubes', sp_0: 'None', sp_1: 'Some', sp_2: 'Many', avFaces: 'Shapes on all three faces',
+    avColor: 'Side color', ac_row: 'By row', ac_cube: 'By cube', ac_one: 'Just one', avEdge: 'Edge',
+    avMouseHint: 'Move the mouse: the rings come out of where it is.',
+    zoom: 'Zoom', zoomHint: 'Or turn the mouse wheel over the picture.', warp: 'Ripple',
+    paint: 'Brush', paintOn: 'Paint on the picture', paintOp: 'The brush', po_invert: 'Inverts', po_swap: 'Swaps the color', po_bg: 'Erases',
+    brush: 'Brush size', eraser: 'Eraser', clearPaint: 'Clear painting',
+    paintHint: 'With the brush on, dragging paints instead of moving the center. The painting sits over any figure and goes into the PNG.',
+    paintHintAv: 'In Inside out, Inverts flips the cubes where you paint.',
     h_magnet: 'The grid is pulled toward the mouse and twists around it. Without the mouse, the magnet wanders on its own.',
     h_fraser: 'There are only circles, one inside the other. The twisted cord and the checkered back make it look like a spiral.',
     h_stairs: 'Steps around a courtyard that climb forever: the lit tiles go around climbing and never reach the top.',
@@ -197,6 +217,18 @@ export const illusionState = {
   sliceMix: 'steps',
   misreg: 0,
   steps: 7,
+  zoom: 100,
+  warp: 0,
+  avFlip: 'noise',
+  avFreq: 60,
+  avSplit: 1,
+  avFaces: false,
+  avColor: 'row',
+  avEdge: 0,
+  paintOn: false,
+  paintOp: 'invert',
+  brush: 4,
+  eraser: false,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -224,6 +256,7 @@ const FIG_ICONS = {
   magnet: '<path d="M3 2h4v7a2 2 0 0 0 4 0V2h4v7a6 6 0 0 1-12 0Z"/><path d="M3 2h4v2.5H3Zm8 0h4v2.5h-4Z" opacity=".5"/>',
   fraser: '<circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="1.2"/>',
   stairs: '<path d="M1.5 16.5v-4h4v-4h4v-4h4v-3h3v15Z"/>',
+  avesso: '<path d="M5 1.5 9 3.8 5 6.1 1 3.8Z"/><path d="M9 6.2v4.6l-4 2.3V8.5Z"/><path d="M13 4.9 17 7.2v4.6l-4-2.3Z"/><path d="M13 11.9l4 2.3-4 2.3-4-2.3Z"/><path d="M1 10.6l4 2.3v3.6L1 14.2Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -328,8 +361,9 @@ export const illusionModule = {
     function setCenterFrom(e) {
       const r = previewWrap.getBoundingClientRect();
       const s = Math.min(r.width, r.height) / 2;
-      const x = (e.clientX - r.left - r.width / 2) / s;
-      const y = -(e.clientY - r.top - r.height / 2) / s;
+      const z = (S.zoom || 100) / 100;
+      const x = (e.clientX - r.left - r.width / 2) / s / z;
+      const y = -(e.clientY - r.top - r.height / 2) / s / z;
       const rep = S.repeat > 1 ? S.repeat : 1;
       // com repetição o centro vale dentro de cada pedaço
       const fold = (v) => (rep > 1 ? ((((v * rep) / 2 + 0.5) % 1) + 1) % 1 * 2 - 1 : v);
@@ -339,8 +373,33 @@ export const illusionModule = {
     let dragging = false;
     const blockScroll = (e) => dragging && e.preventDefault();
     previewWrap.addEventListener('touchmove', blockScroll, { passive: false });
+    const paintFrom = (ev, start) => {
+      const r = previewWrap.getBoundingClientRect();
+      engine.paintAt((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, S.brush / 100, S.eraser, start);
+    };
     const onDown = (e) => {
       if (e.button > 0) return;
+      if (S.paintOn) {
+        e.preventDefault();
+        dragging = true;
+        try {
+          previewWrap.setPointerCapture(e.pointerId);
+        } catch {}
+        paintFrom(e, true);
+        const pm = (ev) => paintFrom(ev, false);
+        const pu = () => {
+          dragging = false;
+          engine.endPaint();
+          previewWrap.removeEventListener('pointermove', pm);
+          previewWrap.removeEventListener('pointerup', pu);
+          previewWrap.removeEventListener('pointercancel', pu);
+          buildSidebar();
+        };
+        previewWrap.addEventListener('pointermove', pm);
+        previewWrap.addEventListener('pointerup', pu);
+        previewWrap.addEventListener('pointercancel', pu);
+        return;
+      }
       const touch = e.pointerType === 'touch';
       const sx = e.clientX;
       const sy = e.clientY;
@@ -376,14 +435,29 @@ export const illusionModule = {
     };
     previewWrap.addEventListener('pointerdown', onDown);
     const onHover = (e) => {
-      if (dragging || !S.lookOn || e.pointerType === 'touch') return;
       const r = previewWrap.getBoundingClientRect();
+      if (S.kind === 'avesso' && S.avFlip === 'mouse') {
+        const s = Math.min(r.width, r.height) / 2;
+        const z = (S.zoom || 100) / 100;
+        engine.setPointer((e.clientX - r.left - r.width / 2) / s / z - S.center[0], -(e.clientY - r.top - r.height / 2) / s / z - S.center[1]);
+      }
+      if (dragging || !S.lookOn || e.pointerType === 'touch') return;
       const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
       const y = Math.max(-1, Math.min(1, -(((e.clientY - r.top) / r.height) * 2 - 1)));
       S.look = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
       engine.setLook(S.look[0], S.look[1]);
     };
     previewWrap.addEventListener('pointermove', onHover);
+    // rodinha = zoom (o painel acompanha quando a rodinha para)
+    let wheelT = 0;
+    const onWheel = (e) => {
+      e.preventDefault();
+      S.zoom = Math.round(Math.max(25, Math.min(400, S.zoom * Math.exp(-e.deltaY * 0.0012))));
+      update();
+      clearTimeout(wheelT);
+      wheelT = setTimeout(buildSidebar, 250);
+    };
+    previewWrap.addEventListener('wheel', onWheel, { passive: false });
 
     // ---- controles ----
     function toggle(key, label) {
@@ -443,6 +517,14 @@ export const illusionModule = {
       S.sliceMix = pick(['steps', 'mess']);
       S.misreg = Math.random() < 0.8 ? 0 : pick([20, 40]);
       S.steps = 6 + Math.floor(Math.random() * 4);
+      S.avFlip = pick(['noise', 'noise', 'rings', 'lines', 'alt']);
+      S.avFreq = pick([30, 60, 80, 100]);
+      S.avSplit = pick([0, 1, 1, 2]);
+      S.avFaces = Math.random() < 0.3;
+      S.avColor = pick(['row', 'cube', 'one']);
+      S.avEdge = Math.random() < 0.7 ? 0 : pick([20, 40]);
+      S.warp = Math.random() < 0.8 ? 0 : pick([20, 40, 70]);
+      S.zoom = 100;
       S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
@@ -495,7 +577,7 @@ export const illusionModule = {
       const GROUPS = [
         ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo', 'magnet']],
         ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
-        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs']],
+        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs', 'avesso']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {
@@ -600,6 +682,17 @@ export const illusionModule = {
           pct('twist', 'diskMove')
         );
       }
+      if (S.kind === 'avesso') {
+        drawEls.push(seg('avFlip', ['noise', 'rings', 'lines', 'mouse', 'alt', 'still'].map((k) => ({ value: k, label: tl('av_' + k) })), { rebuild: true }));
+        if (['noise', 'rings', 'lines', 'mouse'].includes(S.avFlip)) drawEls.push(pct('avFreq', 'avFreq', 5));
+        if (S.avFlip === 'mouse') drawEls.push(hint(tl('avMouseHint')));
+        drawEls.push(
+          seg('avSplit', [0, 1, 2].map((n) => ({ value: n, label: tl('sp_' + n) }))),
+          seg('avColor', ['row', 'cube', 'one'].map((k) => ({ value: k, label: tl('ac_' + k) }))),
+          pct('avEdge', 'avEdge', 5)
+        );
+        if (S.shapesOn) drawEls.push(toggle('avFaces'));
+      }
       if (S.kind === 'magnet') drawEls.push(pct('twist', 'pull'));
       if (S.kind === 'fraser') drawEls.push(pct('twist', 'ropeTilt'));
       if (S.kind === 'stairs') drawEls.push(createStepper({ label: tl('steps'), min: 6, max: 10, step: 1, value: S.steps, onChange: (v) => ((S.steps = v), update()) }).el);
@@ -632,7 +725,12 @@ export const illusionModule = {
           update();
         },
       });
-      drawEls.push(hint(tl('centerHint')), center.el);
+      drawEls.push(
+        createSlider({ label: tl('zoom'), min: 25, max: 400, step: 5, value: S.zoom, formatValue: (v) => `${v}%`, onChange: (v) => ((S.zoom = v), update()) }).el,
+        hint(tl('zoomHint')),
+        hint(tl('centerHint')),
+        center.el
+      );
       pane.appendChild(createSection(tl('drawing'), drawEls, { id: 'il-drawing' }));
 
       // olhar: o mouse inclina a imagem e dá profundidade
@@ -658,8 +756,21 @@ export const illusionModule = {
           createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
           seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
         );
+      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 100, step: 5, value: S.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
       fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
-      pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg) }));
+      pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
+
+      // pincel: pintar por cima da figura, como num pôster
+      const paintEls = [createToggleSwitch({ label: tl('paintOn'), value: S.paintOn, onChange: (v) => ((S.paintOn = v), buildSidebar()) }).el];
+      paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
+      if (S.paintOn)
+        paintEls.push(
+          createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
+          createToggleSwitch({ label: tl('eraser'), value: S.eraser, onChange: (v) => (S.eraser = v) }).el
+        );
+      paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update()) }).el, hint(tl('paintHint')));
+      if (S.kind === 'avesso') paintEls.push(hint(tl('paintHintAv')));
+      pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
 
       // cores
       const colEls = [];
@@ -815,6 +926,7 @@ export const illusionModule = {
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointerdown', onDown),
       () => previewWrap.removeEventListener('pointermove', onHover),
+      () => previewWrap.removeEventListener('wheel', onWheel),
       () => previewWrap.removeEventListener('touchmove', blockScroll),
     ];
     // atalho pra testes/automação

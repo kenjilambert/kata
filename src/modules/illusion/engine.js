@@ -10,7 +10,7 @@
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -69,6 +69,17 @@ uniform float uSliceN;   // Fatias: quantas (0 = desligado)
 uniform float uSliceAmt; // Fatias: quanto o tempo muda de uma pra outra
 uniform int uSliceMix;   // Fatias: 0 em degrau, 1 bagunçadas
 uniform float uMis;      // Desalinhar: quanto as duas impressões se afastam
+uniform float uZoom;     // escala da imagem inteira (1 = normal)
+uniform int uAvFlip;     // Avesso: 0 parados, 1 anéis, 2 faixas, 3 manchas, 4 mouse, 5 alternados
+uniform float uAvFreq;   // Avesso: quanto a onda quebra (0 a 1)
+uniform int uAvSplit;    // Avesso: níveis de cubos menores
+uniform int uAvFaces;    // Avesso: 1 = formas nas três faces
+uniform int uAvColor;    // Avesso: cor dos lados 0 por fileira, 1 por cubo, 2 uma só
+uniform float uAvEdge;   // Avesso: aresta escura (0 a 1)
+uniform vec2 uPtr;       // mouse no espaço da figura
+uniform sampler2D uPaint; // pincel: onde a pessoa pintou (vermelho = pintado)
+uniform int uPaintOp;    // 0 nada, 1 trocar cores, 2 fundo, 3 inverter
+uniform float uWarp;     // Ondular: ondas que passam pela figura inteira
 uniform float uSteps;    // Escada: degraus no lado comprido
 uniform vec3 uStairBox;  // Escada: centro na tela e tamanho (feitos no JS)
 out vec4 outColor;
@@ -368,6 +379,68 @@ vec3 cubes(vec2 p) {
   // forma só na face de cima: nas três o cubo some no meio das formas
   if (uShapes == 1 && face == 0.0) c = mix(c, o, maskAt(uv, id, ps * k * 1.7));
   return mix(c, uMean, smoothstep(0.3, 0.9, ps * k * 1.7));
+}
+
+// Avesso: a parede de cubos quebrada. Cada cubo decide sozinho se aparece
+// visto de cima ou de baixo; com a quebra alta, vizinhos discordam e o
+// desenho vira um mosaico que não fecha em lugar nenhum
+float avHash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233)) + uSeed * 1.37) * 43758.5453); }
+float avNoise(vec2 x) {
+  vec2 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(avHash(i), avHash(i + vec2(1.0, 0.0)), f.x), mix(avHash(i + vec2(0.0, 1.0)), avHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec3 avesso(vec2 p) {
+  float k = max(2.0, uDensity * 0.16);
+  vec2 R = vec2(1.0, 1.7320508);
+  vec2 H = R * 0.5;
+  vec2 g = p * k, gv = vec2(0.0), id = vec2(0.0);
+  // cubos menores: alguns cubos se partem num cubo de lado pela metade
+  for (int i = 0; i < 3; i++) {
+    g = p * k;
+    vec2 a = mod(g, R) - H;
+    vec2 b = mod(g - H, R) - H;
+    gv = dot(a, a) < dot(b, b) ? a : b;
+    id = floor((g - gv) * vec2(2.0, 1.1547) + 0.5);
+    if (i >= uAvSplit || avHash(id + float(i) * 17.0) > 0.5) break;
+    k *= 2.0;
+  }
+  vec2 c = (g - gv) / k;
+  float F = 0.6 + uAvFreq * 11.0;
+  float fl = 0.0;
+  if (uAvFlip == 1) fl = step(0.5, fract(tm * 0.25 - length(c) * F));
+  else if (uAvFlip == 2) fl = step(0.5, fract(tm * 0.25 + dot(c, vec2(0.866, 0.5)) * F));
+  else if (uAvFlip == 3) fl = step(0.5, avNoise(c * F * 1.2 + vec2(tm * 0.35, -tm * 0.22)));
+  else if (uAvFlip == 4) fl = step(0.5, fract(length(c - uPtr) * F - tm * 0.25));
+  else if (uAvFlip == 5) fl = mod(id.x + floor(id.y * 0.5), 2.0);
+  if (uPaintOp == 3) {
+    vec2 sc = ((c + uCenter) * uZoom * 0.5 * min(uRes.x, uRes.y) + 0.5 * uRes) / uRes;
+    if (texture(uPaint, sc).r > 0.5) fl = 1.0 - fl;
+  }
+  vec2 v = fl > 0.5 ? -gv : gv;
+  float an = atan(v.y, v.x);
+  float face = an > 0.5236 && an < 2.618 ? 0.0 : (an >= 2.618 || an < -1.5708 ? 1.0 : 2.0);
+  float rr = 0.57735;
+  vec2 d0 = rr * vec2(0.8660254, 0.5), d1 = rr * vec2(-0.8660254, 0.5), d2 = rr * vec2(0.0, -1.0);
+  vec2 e1 = face == 0.0 ? d0 : face == 1.0 ? d1 : d2;
+  vec2 e2 = face == 0.0 ? d1 : face == 1.0 ? d2 : d0;
+  float det = e1.x * e2.y - e1.y * e2.x;
+  vec2 uv = vec2(v.x * e2.y - v.y * e2.x, e1.x * v.y - e1.y * v.x) / det;
+  float ci = uAvColor == 0 ? id.y : uAvColor == 1 ? floor(avHash(id + 5.0) * 8.0) : 0.0;
+  vec3 top = uLight;
+  vec3 side = uMode == 0 ? uInk : col(ci);
+  vec3 dark = uMode == 2 ? col(ci + 1.0) : uInk;
+  if (uInvert == 1) { vec3 t = top; top = dark; dark = t; }
+  vec3 cc = face == 0.0 ? top : face == 1.0 ? side : dark;
+  vec3 o = face == 0.0 ? side : face == 1.0 ? top : (uMode == 0 ? uLight : side);
+  float fpx = ps * k * 1.7;
+  if (uShapes == 1 && (face == 0.0 || uAvFaces == 1)) cc = mix(cc, o, maskAt(uv, id + face * 31.0, fpx));
+  if (uAvEdge > 0.001) {
+    float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+    float w = uAvEdge * 0.12;
+    cc = mix(uInvert == 1 ? uLight : uInk, cc, smoothstep(w, w + fpx, e));
+  }
+  return mix(cc, uMean, smoothstep(0.3, 0.9, fpx));
 }
 
 // Linhas tortas: fileiras de ladrilhos retas, cada uma um pouco deslocada,
@@ -677,6 +750,8 @@ vec3 swirl(vec2 p) {
 vec3 shade(vec2 frag) {
   vec2 q = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y));
   ps = 2.0 / min(uRes.x, uRes.y);
+  q /= uZoom;
+  ps /= uZoom;
   if (uTilt > 0.001 && dot(uLook, uLook) > 1e-6) {
     float F = 2.2;
     vec2 an = uLook * uTilt * 0.9;
@@ -702,6 +777,8 @@ vec3 shade(vec2 frag) {
     ps *= R;
   }
   vec2 p = q - uCenter;
+  // ondular: o desenho todo balança em ondas (volta igual a cada 4 s de tempo)
+  if (uWarp > 0.001) p += uWarp * 0.07 * vec2(sin(p.y * 7.0 + tm * 1.5707963), sin(p.x * 6.0 - tm * 1.5707963));
   // o fundo (o centro, que é o longe) anda mais que a borda
   if (uDepth > 0.001) p -= uLook * uDepth * 0.6 * exp(-1.8 * length(p));
   if (uKind == 0) return tunnel(p);
@@ -726,9 +803,24 @@ vec3 shade(vec2 frag) {
   if (uKind == 20) return magnet(p);
   if (uKind == 21) return fraser(p);
   if (uKind == 22) return stairs(p);
+  if (uKind == 23) return avesso(p);
   return swirl(p);
 }
 
+// a cor da paleta (tinta, clara, cores do tema) mais perto, e a seguinte
+vec3 palNext(vec3 c) {
+  int n = uColN + 2;
+  int bi = 0;
+  float bd = 1e9;
+  for (int i = 0; i < 6; i++) {
+    if (i >= n) break;
+    vec3 p = i == 0 ? uInk : i == 1 ? uLight : uCols[i - 2];
+    float d = dot(p - c, p - c);
+    if (d < bd) { bd = d; bi = i; }
+  }
+  int j = bi + 1 - (bi + 1 >= n ? n : 0);
+  return j == 0 ? uInk : j == 1 ? uLight : uCols[j - 2];
+}
 float lum3(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 void main() {
@@ -788,7 +880,15 @@ void main() {
       }
     }
   }
-  outColor = vec4(acc / wsum, 1.0);
+  vec3 res = acc / wsum;
+  if (uPaintOp > 0) {
+    float pm = smoothstep(0.3, 0.7, texture(uPaint, gl_FragCoord.xy / uRes).r);
+    if (pm > 0.0) {
+      vec3 alt = uPaintOp == 2 ? uInk : uPaintOp == 1 ? palNext(res) : (uKind == 23 ? res : palNext(palNext(res)));
+      res = mix(res, alt, pm);
+    }
+  }
+  outColor = vec4(res, 1.0);
 }`;
 
 function hexToRgb(hex) {
@@ -906,6 +1006,7 @@ export function createIllusionEngine(canvas) {
       gl.useProgram(P.prog);
       curProg = P.prog;
       gl.uniform1i(loc.uAtlas, 0);
+      if (loc.uPaint) gl.uniform1i(loc.uPaint, 2);
     }
     if (curProg !== P.prog) {
       gl.useProgram(P.prog);
@@ -913,7 +1014,7 @@ export function createIllusionEngine(canvas) {
     }
     U = P.U;
   }
-  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox'];
+  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp'];
   useKind('spiral');
   // as outras figuras compilam aos poucos, em segundo plano
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
@@ -927,6 +1028,74 @@ export function createIllusionEngine(canvas) {
     warmTimer = setTimeout(warmNext, 120);
   }
   warmTimer = setTimeout(warmNext, 600);
+
+  // pincel: uma imagem pequena em preto e vermelho, na proporção do quadro.
+  // Fica em coordenadas de 0 a 1, então vale pra qualquer tamanho de PNG
+  const paintCv = document.createElement('canvas');
+  paintCv.width = 640;
+  paintCv.height = 640;
+  const paintCtx = paintCv.getContext('2d');
+  let paintDirty = true;
+  let paintUsed = false;
+  const paintTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, paintTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  function clearPaint() {
+    paintCtx.fillStyle = '#000';
+    paintCtx.fillRect(0, 0, paintCv.width, paintCv.height);
+    paintDirty = true;
+    paintUsed = false;
+  }
+  clearPaint();
+  function uploadPaint() {
+    if (!paintDirty) return;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, paintTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintCv);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.activeTexture(gl.TEXTURE0);
+    paintDirty = false;
+  }
+  // x, y de 0 a 1 (y pra baixo, como na tela); r em fração da largura
+  let lastPaint = null;
+  function paintAt(x, y, r, erase, start) {
+    const W = paintCv.width;
+    const Hh = paintCv.height;
+    paintCtx.strokeStyle = paintCtx.fillStyle = erase ? '#000' : '#f00';
+    paintCtx.lineCap = 'round';
+    paintCtx.lineWidth = r * 2 * W;
+    const px = x * W;
+    const py = y * Hh;
+    paintCtx.beginPath();
+    if (start || !lastPaint) paintCtx.arc(px, py, r * W, 0, Math.PI * 2), paintCtx.fill();
+    else paintCtx.moveTo(lastPaint[0], lastPaint[1]), paintCtx.lineTo(px, py), paintCtx.stroke();
+    lastPaint = [px, py];
+    paintDirty = true;
+    if (!erase) paintUsed = true;
+    if (!playing && !rec) draw(tPaused);
+  }
+  function endPaint() {
+    lastPaint = null;
+  }
+  // a imagem do pincel acompanha a proporção do quadro
+  function fitPaint(w, h) {
+    const nh = Math.round((640 * h) / Math.max(1, w));
+    if (paintCv.height === nh) return;
+    const old = document.createElement('canvas');
+    old.width = paintCv.width;
+    old.height = paintCv.height;
+    old.getContext('2d').drawImage(paintCv, 0, 0);
+    paintCv.height = nh;
+    paintCtx.fillStyle = '#000';
+    paintCtx.fillRect(0, 0, 640, nh);
+    paintCtx.drawImage(old, 0, 0, 640, nh);
+    paintDirty = true;
+  }
 
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
   const tex = gl.createTexture();
@@ -958,7 +1127,8 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7 };
+  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7, zoom: 100, avFlip: 'noise', avFreq: 60, avSplit: 1, avFaces: false, avColor: 'row', avEdge: 0, paintOp: 'invert', warp: 0 };
+  let ptr = [0, 0];
   // o olhar anda suave até onde o mouse está
   let lookCur = [0, 0];
   let lookTo = [0, 0];
@@ -992,6 +1162,20 @@ export function createIllusionEngine(canvas) {
     gl.uniform1i(U.uKind, Math.max(0, KINDS.indexOf(opts.kind)));
     gl.uniform2f(U.uCenter, opts.center[0], opts.center[1]);
     gl.uniform1f(U.uDensity, opts.density);
+    gl.uniform1f(U.uZoom, Math.max(0.1, (opts.zoom ?? 100) / 100));
+    gl.uniform1i(U.uAvFlip, { still: 0, rings: 1, lines: 2, noise: 3, mouse: 4, alt: 5 }[opts.avFlip] ?? 3);
+    gl.uniform1f(U.uAvFreq, (opts.avFreq ?? 60) / 100);
+    gl.uniform1i(U.uAvSplit, Math.max(0, Math.min(2, opts.avSplit ?? 0)));
+    gl.uniform1i(U.uAvFaces, opts.avFaces ? 1 : 0);
+    gl.uniform1i(U.uAvColor, { row: 0, cube: 1, one: 2 }[opts.avColor] ?? 0);
+    gl.uniform1f(U.uAvEdge, (opts.avEdge ?? 0) / 100);
+    gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
+    gl.uniform1i(U.uPaintOp, paintUsed ? { none: 0, swap: 1, bg: 2, invert: 3 }[opts.paintOp] ?? 0 : 0);
+    gl.uniform1f(U.uWarp, (opts.warp ?? 0) / 100);
+    uploadPaint();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, paintTex);
+    gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(U.uTwist, opts.twist);
     gl.uniform1i(U.uWave, opts.wave === 'zigzag' ? 1 : 0);
     gl.uniform1i(U.uChecker, (opts.kind === 'moire' ? opts.moireMix !== 'lines' : opts.checker) ? 1 : 0);
@@ -1123,6 +1307,11 @@ export function createIllusionEngine(canvas) {
     if (snap) lookCur = [x, y];
     if (!playing && !lookRaf) lookRaf = requestAnimationFrame(easeLook);
   }
+  // mouse no espaço da figura (pro Avesso seguir o mouse)
+  function setPointer(x, y) {
+    ptr = [x, y];
+    if (!playing && !rec) draw(tPaused);
+  }
   function setOptions(next) {
     opts = { ...opts, ...next };
     if (next.look) setLook(next.look[0], next.look[1], next.snapLook);
@@ -1138,6 +1327,7 @@ export function createIllusionEngine(canvas) {
   function setSize(w, h) {
     canvas.width = Math.round(w);
     canvas.height = Math.round(h);
+    fitPaint(w, h);
     draw(time());
   }
 
@@ -1223,5 +1413,5 @@ export function createIllusionEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { setOptions, setLook, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
+  return { paintAt, endPaint, clearPaint, hasPaint: () => paintUsed, setOptions, setLook, setPointer, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
 }

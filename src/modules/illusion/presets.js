@@ -1,6 +1,10 @@
 // Presets da aba Ilusão. Nomes simples, cada um mostrando uma figura de um
 // jeito diferente. "state" é aplicado por cima do Padrão.
 export const PRESETS = [
+  { id: 'avesso', name: { pt: 'Avesso', en: 'Inside out' }, state: { kind: 'avesso', density: 64, avFlip: 'noise', avFreq: 70, avSplit: 1, colorMode: 'ink', shapeRhythm: 'alt', colorShift: 2, motion: false, tilt: 0, depth: 0, format: 'landscape' } },
+  { id: 'avessoWave', name: { pt: 'Avesso em ondas', en: 'Inside out in waves' }, state: { kind: 'avesso', density: 48, avFlip: 'rings', avFreq: 45, avSplit: 0, warp: 40, colorMode: 'colors', avColor: 'cube', tilt: 0, depth: 0 } },
+  { id: 'avessoMouse', name: { pt: 'Avesso no mouse', en: 'Inside out on the mouse' }, state: { kind: 'avesso', density: 40, avFlip: 'mouse', avFreq: 50, avSplit: 2, avEdge: 25, colorMode: 'ink', lookOn: false, tilt: 0, depth: 0 } },
+  { id: 'avessoFaces', name: { pt: 'Avesso estampado', en: 'Printed inside out' }, state: { kind: 'avesso', density: 32, avFlip: 'lines', avFreq: 85, avFaces: true, avColor: 'one', colorMode: 'colors', tilt: 0, depth: 0 } },
   { id: 'deep', name: { pt: 'Poço de formas', en: 'Shape well' }, state: { kind: 'tunnel', density: 40, twist: 0.3, colorMode: 'ink' } },
   { id: 'zoom', name: { pt: 'Zoom sem fim', en: 'Endless zoom' }, state: { kind: 'infinite', infCells: 5, colorMode: 'ink' } },
   { id: 'zoomTurn', name: { pt: 'Zoom em espiral', en: 'Spiral zoom' }, state: { kind: 'infinite', infCells: 4, infStep: 1.5, infTurn: 12, colorMode: 'colors', shapeRhythm: 'one' } },
