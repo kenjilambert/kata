@@ -37,6 +37,7 @@ import {
   planMoves,
   surfaceCount,
   dimsOf,
+  quarterOk,
 } from './rubik.js';
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, impossibleTriangle, impossibleCube, IMPOSSIBLE_VIEW, TETRA_V } from './puzzles.js';
@@ -737,6 +738,10 @@ export function createObjectEngine(outputCanvas) {
   let size = { w: 800, h: 1000 };
   let recorder = null;
   let recordChunks = [];
+  let paused = false; // "Pausar": congela o tempo onde está
+  // mexer à mão: giros da pessoa por cima do embaralhado. Fica guardado
+  // enquanto o cubo for o mesmo (tamanho, embaralhado), mesmo se o tema mudar
+  const hand = { sig: '', moves: [], ver: 0, anim: null, queue: [] };
 
   const grainCanvas = (() => {
     const c = document.createElement('canvas');
@@ -1914,6 +1919,124 @@ export function createObjectEngine(outputCanvas) {
     }
   }
 
+  function handSig() {
+    const r = rubik;
+    return `${r.N}x${r.H}:${r.moves.length}:${params.seed}:${params.rubikAlgo}:${params.scramble}`;
+  }
+  function handSync() {
+    const sig = handSig();
+    if (hand.sig !== sig) {
+      hand.sig = sig;
+      hand.moves = [];
+      hand.anim = null;
+      hand.queue = [];
+      hand.ver++;
+    }
+  }
+  function poseHand(p) {
+    const r = rubik;
+    handSync();
+    const now = performance.now();
+    let frac = 0;
+    while (hand.anim) {
+      frac = (now - hand.anim.t0) / hand.anim.dur;
+      if (frac < 1) break;
+      hand.moves.push(hand.anim.mv);
+      hand.ver++;
+      const nx = hand.queue.shift();
+      hand.anim = nx ? { ...nx, t0: hand.anim.t0 + hand.anim.dur } : null;
+      frac = 0;
+    }
+    const seq = r.moves.concat(hand.moves);
+    poseRubik(p, seq, seq.length, hand.anim ? ease(Math.max(0, frac)) : 0, hand.anim ? hand.anim.mv : null, 'hand' + hand.ver);
+  }
+  const handBusy = () => !!(params && params.handOn && rubik && (hand.anim || hand.queue.length));
+  function handPush(mv, dur = 0.24) {
+    const item = { mv, dur: dur * 1000 };
+    if (hand.anim) hand.queue.push(item);
+    else hand.anim = { ...item, t0: performance.now() };
+    dirty = true;
+  }
+  // um giro do cubo no tamanho certo: quarto de volta onde cabe, meia onde não
+  function fitMove(axis, layer, turns) {
+    const dims = dimsOf(rubik.cube);
+    return { axis, layer: Math.max(0, Math.min(dims[axis] - 1, layer)), turns: quarterOk(dims, axis) ? turns : 2 * Math.sign(turns) };
+  }
+  const _rc = new THREE.Raycaster();
+  const _inv = new THREE.Matrix4();
+  const _box = new THREE.Box3();
+  const _hit = new THREE.Vector3();
+  function toScreen(v, rect) {
+    const q = new THREE.Vector3(...v).applyMatrix4(root.matrixWorld).project(camera);
+    return [((q.x + 1) / 2) * rect.width, ((1 - q.y) / 2) * rect.height];
+  }
+  // onde o ponteiro bate no bloco do cubo (coordenadas do cubo)
+  function handPick(cx, cy) {
+    const r = rubik;
+    if (!r || impView || !params.handOn) return null;
+    const rect = outputCanvas.getBoundingClientRect();
+    const nx = ((cx - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((cy - rect.top) / rect.height) * 2 - 1);
+    root.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    _rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const ray = _rc.ray.clone().applyMatrix4(_inv.copy(root.matrixWorld).invert());
+    const sp = (r.unit * (1 + params.explode)) / 2;
+    const dims = dimsOf(r.cube);
+    const half = dims.map((d) => (d - 1) * sp + r.unit / 2);
+    _box.min.set(-half[0], -half[1], -half[2]);
+    _box.max.set(half[0], half[1], half[2]);
+    if (!ray.intersectBox(_box, _hit)) return null;
+    const p = [_hit.x, _hit.y, _hit.z];
+    const rel = p.map((v, i) => Math.abs(v) / half[i]);
+    const n = rel[0] >= rel[1] && rel[0] >= rel[2] ? 0 : rel[1] >= rel[2] ? 1 : 2;
+    return { p, n, ns: Math.sign(p[n]) || 1 };
+  }
+  // arrastar (dx, dy em pixels da tela) a partir de um ponto: escolhe a
+  // direção do lado que mais combina com o arrasto e gira a camada certa
+  function handTurn(pick, dx, dy) {
+    const r = rubik;
+    if (!r || !pick) return false;
+    const rect = outputCanvas.getBoundingClientRect();
+    const a0 = toScreen(pick.p, rect);
+    const eps = r.unit * 0.5;
+    let best = null;
+    for (const t of [0, 1, 2]) {
+      if (t === pick.n) continue;
+      const q = pick.p.slice();
+      q[t] += eps;
+      const a1 = toScreen(q, rect);
+      const sx = a1[0] - a0[0];
+      const sy = a1[1] - a0[1];
+      const len = Math.hypot(sx, sy) || 1;
+      const d = (sx * dx + sy * dy) / len / (Math.hypot(dx, dy) || 1);
+      if (!best || Math.abs(d) > Math.abs(best.d)) best = { t, d };
+    }
+    if (!best || Math.abs(best.d) < 0.2) return false;
+    const k = 3 - pick.n - best.t;
+    // eixo do giro = normal × direção do arrasto (regra da mão direita)
+    const lc = (best.t - pick.n + 3) % 3 === 1 ? 1 : -1;
+    const turns = pick.ns * lc * Math.sign(best.d);
+    const sp = (r.unit * (1 + params.explode)) / 2;
+    const dims = dimsOf(r.cube);
+    const layer = Math.round((pick.p[k] / sp + dims[k] - 1) / 2);
+    handPush(fitMove(k, layer, turns));
+    return true;
+  }
+  // tira giros que se desfazem (mesma camada, somando volta inteira)
+  function simplify(moves) {
+    const out = [];
+    for (const m of moves) {
+      const last = out[out.length - 1];
+      if (last && last.axis === m.axis && last.layer === m.layer) {
+        const sum = (((last.turns + m.turns) % 4) + 4) % 4;
+        out.pop();
+        if (sum) out.push({ ...m, turns: sum === 3 ? -1 : sum });
+      } else out.push({ ...m });
+    }
+    return out;
+  }
+
   function renderNow() {
     const ctx = outputCanvas.getContext('2d');
     if (outputCanvas.width !== size.w || outputCanvas.height !== size.h) {
@@ -1923,13 +2046,15 @@ export function createObjectEngine(outputCanvas) {
     if (rubik) {
       // respirar no cubo: os cubinhos se afastam e voltam, devagar
       const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
-      if (params.turnAnim) animateRubik(p, time);
-      else if (params.breathe) poseRubik(p);
+      if (params.handOn) poseHand(p);
+      else if (params.turnAnim) animateRubik(p, time);
+      // parado: pose fixa (senão ficava congelado no meio de um giro)
+      else poseRubik(p);
     }
     if (puzzle) {
       const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
       if (params.turnAnim) animatePuzzle(p, time);
-      else if (params.breathe) posePuzzle(p);
+      else posePuzzle(p);
     }
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
@@ -1939,6 +2064,8 @@ export function createObjectEngine(outputCanvas) {
   }
 
   function isAnimated() {
+    if (handBusy()) return true;
+    if (paused) return false;
     return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (params.bgMode === 'field' && params.bgMove));
   }
 
@@ -1961,6 +2088,45 @@ export function createObjectEngine(outputCanvas) {
       if (structural) rebuild();
       else applyUniforms(params);
       dirty = true;
+    },
+    // pausar: o tempo para onde está (o giro e a volta ficam do jeito que estavam)
+    setPaused(v) {
+      paused = !!v;
+      lastTs = null;
+      dirty = true;
+    },
+    isPaused() {
+      return paused;
+    },
+    // mexer à mão (só no cubo de camadas)
+    handPick,
+    handTurn(pick, dx, dy) {
+      return handTurn(pick, dx, dy);
+    },
+    // ponto do meio da imagem, pra quando a pessoa usa as setas sem apontar
+    handCenter() {
+      const rect = outputCanvas.getBoundingClientRect();
+      return handPick(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    },
+    handUndo() {
+      if (!rubik || hand.anim) return;
+      const last = hand.moves[hand.moves.length - 1];
+      if (!last) return;
+      // desfaz girando de volta, não pulando (o par some ao resolver)
+      handPush({ ...last, turns: -last.turns });
+    },
+    handSolve() {
+      if (!rubik || hand.anim || hand.queue.length) return;
+      const all = simplify(rubik.moves.concat(hand.moves));
+      const back = invertMoves(all);
+      const n = back.length;
+      if (!n) return;
+      // rápido quando são muitos: o todo leva no máximo uns 6 segundos
+      const dur = Math.max(0.07, Math.min(0.22, 6 / n));
+      back.forEach((mv) => handPush(mv, dur));
+    },
+    handCount() {
+      return rubik ? hand.moves.length : 0;
     },
     setSize(w, h) {
       size = { w: Math.max(2, Math.round(w)), h: Math.max(2, Math.round(h)) };

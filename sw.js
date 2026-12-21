@@ -21,7 +21,7 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = '77c5450fd31f';
+const ASSET_VERSION = '2649fecd8409';
 const CACHE_NAME = `kata-${ASSET_VERSION}`;
 
 const PRECACHE = [
@@ -30,7 +30,7 @@ const PRECACHE = [
   '/manifest.json',
   '/fonts/space-grotesk-latin.woff2',
   '/fonts/space-grotesk-latin-ext.woff2',
-  '/src/style.css?v=19d3ef26',
+  '/src/style.css?v=c4f3ef43',
   // assets:precache:end
 ];
 
