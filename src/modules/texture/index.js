@@ -3,6 +3,7 @@
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
+import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
@@ -17,6 +18,7 @@ import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { createHistory } from '../../ui/history.js';
 import { createTextureEngine } from './engine.js';
 
 const L = {
@@ -30,7 +32,15 @@ const L = {
     noise: 'Ruído', n_cloud: 'Nuvem', n_cells: 'Células', n_veins: 'Veios', n_grain: 'Grão', scale: 'Tamanho do ruído',
     upload: 'Enviar imagem', draw: 'Desenhar', pasteHint: 'Ou cole uma imagem (Ctrl+V).', noImage: 'Envie, cole ou desenhe uma imagem.',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
-    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas',
+    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe',
+    h_fit: 'Cada casa escolhe a forma e o giro que mais parecem com aquele pedaço da imagem. As bordas viram desenho, como letras numa arte feita de texto.',
+    adjust: 'Ajustes', posterize: 'Poucos tons', levels: 'Quantos tons', edges: 'Só as bordas', edgeAmt: 'Força da borda',
+    edgesHint: 'As formas aparecem só onde a imagem muda: o contorno das coisas.',
+    paint: 'Pincel', paintOn: 'Pintar na imagem', paintOp: 'O pincel', p_invert: 'Inverte', p_color: 'Troca a cor', p_erase: 'Apaga', p_mode: 'Outro jeito',
+    mode2: 'Jeito pintado', brush: 'Tamanho do pincel', eraser: 'Borracha', clearPaint: 'Limpar pintura',
+    paintHint: 'Com o pincel ligado, arrastar na imagem pinta. A pintura fica por cima de tudo e sai no PNG, no vídeo e no SVG.',
+    mask: 'Texto na imagem', maskOn: 'Recortar com texto', maskText: 'Texto', maskSide: 'A textura fica', ms_in: 'Dentro das letras', ms_out: 'Fora das letras',
+    svg: 'SVG', svgLines: 'O SVG sai nos outros jeitos; Linhas só em PNG.', svgMany: 'Casas demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas',
     h_tone: 'Cada tom pede uma forma: as mais vazias no claro, as mais cheias no escuro.',
     h_halftone: 'A forma cresce onde a imagem é escura, como um meio-tom de jornal.',
     h_dither: 'Cada casa vira uma cor do tema; entre duas cores, um padrão mistura as duas.',
@@ -53,7 +63,15 @@ const L = {
     noise: 'Noise', n_cloud: 'Cloud', n_cells: 'Cells', n_veins: 'Veins', n_grain: 'Grain', scale: 'Noise size',
     upload: 'Upload image', draw: 'Draw', pasteHint: 'Or paste an image (Ctrl+V).', noImage: 'Upload, paste or draw an image.',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
-    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines',
+    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit',
+    h_fit: 'Each tile picks the shape and turn that look most like that piece of the picture. Edges become drawing, like letters in text art.',
+    adjust: 'Adjust', posterize: 'Few tones', levels: 'How many tones', edges: 'Edges only', edgeAmt: 'Edge strength',
+    edgesHint: 'Shapes only show where the picture changes: the outline of things.',
+    paint: 'Brush', paintOn: 'Paint on the picture', paintOp: 'The brush', p_invert: 'Inverts', p_color: 'Swaps the color', p_erase: 'Erases', p_mode: 'Another style',
+    mode2: 'Painted style', brush: 'Brush size', eraser: 'Eraser', clearPaint: 'Clear painting',
+    paintHint: 'With the brush on, dragging on the picture paints. The painting sits on top of everything and goes into the PNG, video and SVG.',
+    mask: 'Text on the picture', maskOn: 'Cut out with text', maskText: 'Text', maskSide: 'The texture stays', ms_in: 'Inside the letters', ms_out: 'Outside the letters',
+    svg: 'SVG', svgLines: 'SVG works in the other styles; Lines is PNG only.', svgMany: 'Too many tiles for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes',
     h_tone: 'Each tone asks for a shape: the emptiest in the light, the fullest in the dark.',
     h_halftone: 'The shape grows where the picture is dark, like newspaper halftone.',
     h_dither: 'Each tile becomes a theme color; between two colors, a pattern mixes them.',
@@ -103,6 +121,18 @@ export const textureState = {
   flowAlign: false,
   layer2: 'none',
   l2Mult: 3,
+  posterize: false,
+  levels: 3,
+  edges: false,
+  edgeAmt: 50,
+  paintOn: false,
+  paintOp: 'invert',
+  mode2: 'dither',
+  brush: 4,
+  eraser: false,
+  maskOn: false,
+  maskText: 'KATA',
+  maskSide: 'in',
 };
 const DEFAULT_STATE = structuredClone(textureState);
 
@@ -120,6 +150,10 @@ const PRESETS = [
   { id: 'split', name: { pt: 'Casas que dividem', en: 'Splitting tiles' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'tone', cell: 8, sub: 2, detail: 60, dist: 'flow', amount: 30 } },
   { id: 'current', name: { pt: 'Correnteza', en: 'Current' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'halftone', cell: 11, flowAlign: true, dist: 'flow', amount: 50 } },
   { id: 'drip', name: { pt: 'Tinta escorrendo', en: 'Dripping ink' }, state: { source: 'gradient', mode: 'dither', cell: 9, dist: 'drip', amount: 70, color: 'two' } },
+  { id: 'fit', name: { pt: 'Encaixe', en: 'Fit' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'fit', cell: 12, dist: 'flow', amount: 25, contrast: 160 } },
+  { id: 'edges', name: { pt: 'Só contornos', en: 'Outlines only' }, state: { source: 'noise', noise: 'veins', scale: 2, mode: 'tone', cell: 8, edges: true, edgeAmt: 60, dist: 'flow', amount: 40 } },
+  { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, state: { source: 'gradient', mode: 'fit', cell: 16, posterize: true, levels: 3, dist: 'swirl', amount: 50 } },
+  { id: 'word', name: { pt: 'Letreiro', en: 'Sign' }, state: { source: 'noise', noise: 'cloud', mode: 'dither', cell: 7, maskOn: true, maskText: 'KA\nTA', maskSide: 'in', layer2: 'outline', l2Mult: 4, dist: 'flow', amount: 40 } },
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
 ];
 
@@ -194,7 +228,45 @@ export const textureModule = {
         shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabTexture')} · ${tl('m_' + S.mode)} · ${themeName()}`;
+      history?.recordSoon();
     }
+    // histórico: cada mudança vira uma versão (com tema, cores, formas e pintura).
+    // A imagem enviada não entra (é grande): a versão reabre com a imagem atual.
+    const snap = () => ({
+      state: structuredClone(S),
+      theme: patternState.themeKey || null,
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      paint: engine?.getPaint() || '',
+    });
+    let history = null;
+    history = createHistory({
+      id: 'texture',
+      capture: snap,
+      restore: (p) => {
+        if (!p || typeof p.state !== 'object') return;
+        const cam = S.source === 'camera';
+        Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+        if (S.source === 'camera' && !cam) S.source = 'noise';
+        if (S.source === 'image' && !srcImage) S.source = 'noise';
+        if (S.source === 'reaction' && !engine.canReact()) S.source = 'noise';
+        if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
+        if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
+          patternState.themeKey = p.theme || 'custom';
+          if (p.pattern.background) patternState.background = p.pattern.background;
+          patternState.colors = structuredClone(p.pattern.colors);
+          if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+        }
+        engine.setPaint(p.paint || '');
+        engine.setMaskText(S.maskText);
+        presetSel = '';
+        syncSource();
+        layout();
+        update();
+        buildSidebar();
+      },
+      canvas: () => canvas,
+    });
+    const offKeys = history.listenKeys();
 
     // fonte: imagem e câmera
     function stopCamera() {
@@ -238,7 +310,13 @@ export const textureModule = {
     const offPaste = listenForPaste(window, { onImage: useImage });
 
     // lente: o mouse por cima da imagem
+    let painting = false;
+    const paintFrom = (e, first) => {
+      const r = previewWrap.getBoundingClientRect();
+      engine.paintAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, S.brush / 100, S.eraser, first);
+    };
     const onMove = (e) => {
+      if (painting) return paintFrom(e, false);
       if (e.pointerType === 'touch') return;
       const r = previewWrap.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width;
@@ -247,8 +325,24 @@ export const textureModule = {
       if (S.source === 'reaction') engine.setBrush(x, y, e.buttons === 1);
     };
     const onLeave = () => (engine.setLens(0.5, 0.5, false), engine.setBrush(0, 0, false));
-    const onUp = () => engine.setBrush(0, 0, false);
+    const onUp = () => {
+      engine.setBrush(0, 0, false);
+      if (painting) {
+        painting = false;
+        engine.endPaint();
+        history.record();
+        buildSidebar();
+      }
+    };
     const onDown = (e) => {
+      if (S.paintOn) {
+        e.preventDefault();
+        painting = true;
+        try {
+          previewWrap.setPointerCapture(e.pointerId);
+        } catch {}
+        return paintFrom(e, true);
+      }
       if (S.source !== 'reaction') return;
       const r = previewWrap.getBoundingClientRect();
       engine.setBrush((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, true);
@@ -267,7 +361,7 @@ export const textureModule = {
     function seg(key, values, { rebuild = false, label } = {}) {
       return createSegmented({
         label: tl(label || key),
-        options: values.map((v) => ({ value: v, label: tl(key === 'speed' ? v : `${(label || key).slice(0, 1)}_${v}`) })),
+        options: values.map((v) => ({ value: v, label: tl(key === 'speed' ? v : key === 'maskSide' ? `ms_${v}` : `${(label || key).slice(0, 1)}_${v}`) })),
         value: S[key],
         onChange: (v) => {
           S[key] = v;
@@ -282,11 +376,15 @@ export const textureModule = {
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
     function lucky() {
+      history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       if (S.source !== 'image' && S.source !== 'camera') S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
-      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines']);
+      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit']);
+      S.posterize = Math.random() < 0.25;
+      S.levels = pick([2, 3, 4]);
+      S.edges = Math.random() < 0.15;
       S.cell = pick([5, 7, 9, 12, 16]);
       S.contrast = pick([100, 130, 160]);
       S.dist = pick(['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror', 'drip']);
@@ -306,6 +404,7 @@ export const textureModule = {
       presetSel = '';
       update();
       buildSidebar();
+      history.record();
     }
 
     function buildSidebar() {
@@ -375,16 +474,14 @@ export const textureModule = {
 
       // textura
       const modeEls = [
-        seg('mode', ['tone', 'halftone', 'dither', 'lines'], { rebuild: true }),
+        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'lines'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
         createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
-        slider('contrast', 50, 250, 5),
-        createSlider({ label: tl('bright'), min: -50, max: 50, step: 1, value: S.bright, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.bright = v), update()) }).el,
-        toggle('invert'),
       ];
-      if (S.mode !== 'lines' && S.mode !== 'tone') modeEls.push(toggle('mix'));
+      // no encaixe a forma e o giro já vêm da imagem
+      if (S.mode === 'halftone' || S.mode === 'dither') modeEls.push(toggle('mix'));
+      if (S.mode !== 'lines' && S.mode !== 'fit') modeEls.push(toggle('turn'), toggle('flowAlign'));
       if (S.mode !== 'lines') {
-        modeEls.push(toggle('turn'), toggle('flowAlign'));
         modeEls.push(
           createSegmented({
             label: tl('sub'),
@@ -407,11 +504,68 @@ export const textureModule = {
         modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
       sidebar.appendChild(createSection(tl('texture'), modeEls, { id: 'tx-texture' }));
 
+      // ajustes da imagem
+      const adjEls = [
+        slider('contrast', 50, 250, 5),
+        createSlider({ label: tl('bright'), min: -50, max: 50, step: 1, value: S.bright, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.bright = v), update()) }).el,
+        toggle('invert'),
+        toggle('posterize', true),
+      ];
+      if (S.posterize) adjEls.push(createStepper({ label: tl('levels'), min: 2, max: 6, step: 1, value: S.levels, onChange: (v) => ((S.levels = v), update()) }).el);
+      adjEls.push(toggle('edges', true));
+      if (S.edges) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
+      sidebar.appendChild(createSection(tl('adjust'), adjEls, { id: 'tx-adjust' }));
+
       // distorção
       const distEls = [seg('dist', ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'], { rebuild: true })];
       if (S.dist !== 'none') distEls.push(slider('amount', 0, 100, 5));
       distEls.push(toggle('lens'), hint(tl('lensHint')));
       sidebar.appendChild(createSection(tl('dist'), distEls, { id: 'tx-dist' }));
+
+      // pincel: pintar por cima, como num pôster
+      const paintEls = [toggle('paintOn', true)];
+      // o que o pincel faz só aparece com o pincel ligado ou com algo já pintado
+      const painting = S.paintOn || engine.hasPaint();
+      if (painting) paintEls.push(seg('paintOp', ['invert', 'color', 'erase', 'mode'], { rebuild: true, label: 'paintOp' }));
+      if (painting && S.paintOp === 'mode')
+        paintEls.push(
+          createSegmented({
+            label: tl('mode2'),
+            options: ['tone', 'halftone', 'dither', 'fit'].map((v) => ({ value: v, label: tl('m_' + v) })),
+            value: S.mode2,
+            onChange: (v) => ((S.mode2 = v), update()),
+          }).el
+        );
+      if (S.paintOn) paintEls.push(createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el, toggle('eraser'));
+      if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), buildSidebar(), history.record()) }).el);
+      paintEls.push(hint(tl('paintHint')));
+      sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
+
+      // texto na imagem: a textura só dentro (ou só fora) das letras
+      const maskEls = [toggle('maskOn', true)];
+      if (S.maskOn) {
+        const area = document.createElement('textarea');
+        area.className = 'preset-name-input';
+        area.rows = 2;
+        area.spellcheck = false;
+        area.value = S.maskText;
+        area.setAttribute('aria-label', tl('maskText'));
+        Object.assign(area.style, { width: '100%', resize: 'vertical', minHeight: '52px', lineHeight: '1.35', fontSize: '15px', boxSizing: 'border-box' });
+        let typing = 0;
+        area.addEventListener('input', () => {
+          S.maskText = area.value;
+          clearTimeout(typing);
+          typing = setTimeout(() => (engine.setMaskText(S.maskText), history.recordSoon()), 120);
+        });
+        const wrap = document.createElement('label');
+        wrap.className = 'control';
+        const lab = document.createElement('span');
+        lab.className = 'control-label';
+        lab.textContent = tl('maskText');
+        wrap.append(lab, area);
+        maskEls.push(wrap, seg('maskSide', ['in', 'out'], { label: 'maskSide' }));
+      }
+      sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', collapsed: !S.maskOn }));
 
       // formas e cores: os blocos de todas as abas
       if (S.mode !== 'lines')
@@ -437,6 +591,7 @@ export const textureModule = {
         options: presetOpts,
         value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
         onChange: (v) => {
+          history.record();
           presetSel = v;
           const keep = { format: S.format, source: S.source };
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
@@ -447,8 +602,10 @@ export const textureModule = {
             if (keep.source !== 'image' && keep.source !== 'camera' && source) S.source = source;
           }
           syncSource();
+          engine.setMaskText(S.maskText);
           update();
           buildSidebar();
+          history.record();
         },
       });
       let recBtn;
@@ -490,8 +647,20 @@ export const textureModule = {
       r1.append(presetSelect.el);
       const r2 = document.createElement('div');
       r2.className = 'ob-dock-row';
-      r2.append(createButton({ label: tl('lucky'), onClick: lucky }).el, pngBtn.el, recBtn.el);
-      dock.append(r1, r2);
+      const svgBtn = createButton({
+        label: tl('svg'),
+        onClick: () => {
+          if (S.mode === 'lines') return showToast(tl('svgLines'));
+          const res = engine.exportSVG();
+          if (!res) return;
+          if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
+          downloadBlob(res.blob, `kata-textura-${S.mode}.svg`);
+          flashExportSuccess(svgBtn.el);
+        },
+      });
+      r2.append(createButton({ label: tl('lucky'), onClick: lucky }).el, svgBtn.el, pngBtn.el, recBtn.el);
+      dock.append(history.el, r1, r2);
+      history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;
     }
@@ -500,6 +669,7 @@ export const textureModule = {
     syncSource();
     buildSidebar();
     layout();
+    engine.setMaskText(S.maskText);
     update();
     requestAnimationFrame(layout);
 
@@ -514,6 +684,8 @@ export const textureModule = {
       update();
     });
     cleanup = [
+      offKeys,
+      () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
       offLang,
       offPaste,

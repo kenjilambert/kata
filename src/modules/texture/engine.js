@@ -21,7 +21,7 @@ uniform int uSource;      // 0 ruído, 1 degradê, 2 imagem
 uniform int uNoise;       // 0 nuvem, 1 células, 2 veios, 3 grão
 uniform float uScale;     // tamanho do ruído
 uniform float uCell;      // tamanho da casa em pixels
-uniform int uMode;        // 0 meio-tom, 1 pontilhado, 2 forma por tom, 3 linhas
+uniform int uMode;        // 0 meio-tom, 1 pontilhado, 2 forma por tom, 3 linhas, 4 encaixe
 uniform int uDist;        // 0 nada, 1 onda, 2 fluxo, 3 redemoinho, 4 falha, 5 espelho
 uniform float uAmt;
 uniform vec3 uLens;       // x, y (0 a 1) e força
@@ -44,6 +44,15 @@ uniform int uFlowAlign;   // 1 = a forma gira pro lado que a imagem corre
 uniform int uLayer2;      // camada por cima: 0 nada, 1 cheia, 2 contorno
 uniform float uL2Mult;    // tamanho da camada por cima (× a casa)
 uniform sampler2D uSim;   // Reação: o desenho que cresce sozinho
+uniform sampler2D uPaint; // pincel (vermelho = pintado), y pra cima
+uniform int uPaintOp;     // 0 nada, 1 inverte, 2 troca a cor, 3 apaga, 4 outro jeito
+uniform int uMode2;       // o jeito da área pintada (pincel "Outro jeito")
+uniform sampler2D uMask;  // máscara de texto (vermelho = letra)
+uniform int uMaskOn;      // 0 nada, 1 só dentro das letras, 2 só fora
+uniform int uLevels;      // poucos tons: 0 desligado, 2 a 6
+uniform float uEdge;      // só as bordas: 0 desligado, até 1
+uniform vec4 uQuad[64];   // encaixe: quanto cada forma (e giro) enche cada quarto da casa
+uniform int uData;        // 1 = passada de dados pro SVG (uma casa por pixel)
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -184,83 +193,184 @@ vec3 nearestTone(vec3 c, float jitter) {
   return out1;
 }
 
-float toneUV(vec2 uv, float row) { return tone(srcColor(distort(uv, row))); }
+float toneUV(vec2 uv, float row) { return tone(texture(uPre, uv).rgb); }
+
+// poucos tons
+float post(float t) {
+  if (uLevels > 1) {
+    float L = float(uLevels - 1);
+    t = floor(t * L + 0.5) / L;
+  }
+  return t;
+}
+// quatro amostras de tom de uma vez (num laço, pra o shader compilar rápido)
+vec4 tone4(vec2 c, vec2 o0, vec2 o1, vec2 o2, vec2 o3, float row) {
+  vec2 o[4] = vec2[4](o0, o1, o2, o3);
+  vec4 r = vec4(0.0);
+  for (int i = 0; i < 4; i++) r[i] = toneUV(c + o[i], row);
+  return r;
+}
+
+// índices de cor: 0 a 7 = cores do tema (clara pra escura), 8 = fundo
+vec3 pal(int i) { return i >= 8 ? uBg : uTones[i]; }
+int toneIdx(float l) {
+  int n = max(uToneN, 1);
+  return int(clamp(floor((1.0 - l) * float(n)), 0.0, float(n - 1)));
+}
+int nearestIdx(vec3 c) {
+  float best = 1e9;
+  int bi = 0;
+  for (int i = 0; i < ${MAX_TONES}; i++) {
+    if (i >= uToneN) break;
+    vec3 d = uTones[i] - c;
+    float e = dot(d, d);
+    if (e < best) { best = e; bi = i; }
+  }
+  return bi;
+}
+int inkIdx(vec3 sc, float l) { return uColor == 2 ? nearestIdx(sc) : uColor == 1 ? max(uToneN - 1, 0) : toneIdx(l); }
+
+// o que vai numa casa: forma, giro, cor, tamanho, invertida ou não
+struct Cell { float shape; float rot; float ang; int ci; float size; int swap; float t; };
+
+// cuv: onde ler a imagem; px1: lado da casa em pixels; lines: só tom e cor
+Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
+  Cell C = Cell(0.0, 0.0, 0.0, 8, 1.0, 0, 1.0);
+  vec2 key = id * cs / base; // a mesma casa sorteia igual em qualquer tamanho
+  C.rot = uTurn == 1 ? floor(hash(key + 17.0) * 4.0) : 0.0;
+  float pick = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : 0.0;
+  int mode = lines ? 3 : uMode;
+  int op = 0;
+  if (uPaintOp > 0 && texture(uPaint, cuv).r > 0.5) op = uPaintOp;
+  if (op == 4) mode = uMode2;
+  if (uMaskOn > 0) {
+    bool inside = texture(uMask, cuv).r > 0.5;
+    if (inside != (uMaskOn == 1)) return C;
+  }
+  if (op == 3) return C;
+  vec3 sc = texture(uPre, cuv).rgb;
+  float t = tone(sc);
+  // bordas e "formas seguem a imagem" usam a mesma conta: o quanto o tom muda
+  if (uEdge > 0.001 || (uFlowAlign == 1 && !lines)) {
+    vec2 e = vec2(cs / uRes.x, cs / uRes.y) * 0.75;
+    vec4 g = tone4(cuv, vec2(e.x, 0.0), vec2(-e.x, 0.0), vec2(0.0, e.y), vec2(0.0, -e.y), row);
+    vec2 gr = vec2(g.x - g.y, g.z - g.w);
+    if (uEdge > 0.001) t = 1.0 - clamp(length(gr) * (1.5 + uEdge * 12.0), 0.0, 1.0);
+    if (uFlowAlign == 1 && !lines && abs(gr.x) + abs(gr.y) > 0.002) C.ang = atan(gr.y, gr.x);
+  }
+  t = post(t);
+  if (op == 1) t = 1.0 - t;
+  C.t = t;
+  if (mode == 3) {
+    C.ci = inkIdx(sc, t * 0.85);
+  } else if (mode == 0) {
+    // meio-tom: a forma cresce onde é escuro
+    C.size = sqrt(1.0 - t) * 1.08;
+    C.shape = pick;
+    if (C.size >= 0.02) C.ci = inkIdx(sc, t * 0.6);
+  } else if (mode == 1) {
+    // pontilhado: cada casa vira uma cor do tema, misturando pelo padrão
+    float b = bayer(id);
+    C.shape = pick;
+    if (uColor == 1) C.ci = t > b ? 0 : 8;
+    else if (uColor == 2) C.ci = nearestIdx(sc + (b - 0.5) * 0.3);
+    else {
+      int n = max(uToneN, 1);
+      float v = t * float(n);
+      float bs = floor(v);
+      float idx = clamp((v - bs) > b ? bs + 1.0 : bs, 0.0, float(n));
+      C.ci = idx < 0.5 ? 8 : int(float(n) - idx);
+    }
+  } else if (mode == 4) {
+    // encaixe: a forma e o giro que mais parecem com os quatro quartos da casa
+    vec2 o = cs / uRes;
+    vec4 q = tone4(cuv, vec2(-0.25, -0.25) * o, vec2(0.25, -0.25) * o, vec2(-0.25, 0.25) * o, vec2(0.25, 0.25) * o, row);
+    vec4 d = 1.0 - vec4(post(q.x), post(q.y), post(q.z), post(q.w));
+    if (op == 1) d = 1.0 - d;
+    float best = dot(d, d); // casa vazia
+    float bs = -2.0, br = 0.0;
+    int bw = 0;
+    vec4 full = 1.0 - d;
+    if (dot(full, full) < best) { best = dot(full, full); bs = -1.0; }
+    for (int i = 0; i < 16; i++) {
+      if (i >= uShapeN) break;
+      for (int r = 0; r < 4; r++) {
+        vec4 cov = uQuad[i * 4 + r];
+        vec4 e0 = cov - d;
+        vec4 e1 = (1.0 - cov) - d;
+        float a0 = dot(e0, e0), a1 = dot(e1, e1);
+        if (a0 < best) { best = a0; bs = float(i); br = float(r); bw = 0; }
+        if (a1 < best) { best = a1; bs = float(i); br = float(r); bw = 1; }
+      }
+    }
+    if (bs > -1.5) {
+      C.shape = bs;
+      C.rot = br;
+      C.swap = bw;
+      C.ang = 0.0;
+      C.ci = inkIdx(sc, t * 0.7);
+    }
+  } else {
+    // forma por tom: claro pede forma vazia, escuro forma cheia
+    int n = max(uShapeN, 1);
+    int k = int(clamp(floor((1.0 - t) * float(n)), 0.0, float(n - 1)));
+    C.shape = uOrder[k];
+    if (t <= 0.97) C.ci = inkIdx(sc, t * 0.7);
+  }
+  if (op == 2 && C.ci < 8) C.ci = C.ci + 1 >= max(uToneN, 1) ? 0 : C.ci + 1;
+  return C;
+}
+
+vec3 drawCell(Cell C, vec2 l, float f) {
+  if (C.ci >= 8) return uBg;
+  vec3 ink = pal(C.ci);
+  if (C.shape < -0.5) return ink; // casa cheia
+  vec2 q = (l - 0.5) / max(C.size, 0.001) + 0.5;
+  float m = shapeMask(q, C.shape, C.rot, f / max(C.size, 0.05), C.ang);
+  if (C.swap == 1) m = 1.0 - m;
+  return mix(uBg, ink, m);
+}
 
 void main() {
   vec2 px = gl_FragCoord.xy;
   vec2 res = uRes;
   float base = max(uCell, 1.0);
-  float row = px.y / base;
+  bool data = uData == 1;
+  float row = data ? floor(px.y) : px.y / base;
   // subdividir: começa com casas grandes e parte onde a imagem muda muito
-  float cs = base * pow(2.0, float(uSub));
-  vec2 id = floor(px / cs);
-  for (int lv = 0; lv < 2; lv++) {
-    if (lv >= uSub) break;
-    float a = toneUV((id + vec2(0.25, 0.25)) * cs / res, row);
-    float b = toneUV((id + vec2(0.75, 0.25)) * cs / res, row);
-    float c = toneUV((id + vec2(0.25, 0.75)) * cs / res, row);
-    float d = toneUV((id + vec2(0.75, 0.75)) * cs / res, row);
-    float rng = max(max(a, b), max(c, d)) - min(min(a, b), min(c, d));
-    if (rng < uSubT) break;
-    cs *= 0.5;
+  float cs = base;
+  vec2 id = floor(px);
+  if (!data) {
+    cs = base * pow(2.0, float(uSub));
     id = floor(px / cs);
+    for (int lv = 0; lv < 2; lv++) {
+      if (lv >= uSub) break;
+      vec2 o = cs / res;
+      vec4 q = tone4((id + 0.5) * o, vec2(-0.25, -0.25) * o, vec2(0.25, -0.25) * o, vec2(-0.25, 0.25) * o, vec2(0.25, 0.25) * o, row);
+      float rng = max(max(q.x, q.y), max(q.z, q.w)) - min(min(q.x, q.y), min(q.z, q.w));
+      if (rng < uSubT) break;
+      cs *= 0.5;
+      id = floor(px / cs);
+    }
   }
-  vec2 l = fract(px / cs);
-  float f = 1.0 / cs;
-  vec2 key = id * cs / base; // a mesma casa sorteia igual em qualquer tamanho
-  float rq = uTurn == 1 ? floor(hash(key + 17.0) * 4.0) : 0.0;
-  float pick = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : 0.0;
-
+  // linhas: cada fileira é uma linha, lida pixel a pixel (menos onde o pincel troca o jeito)
+  vec2 uv = px / res;
+  bool lines = !data && uMode == 3 && !(uPaintOp == 4 && texture(uPaint, uv).r > 0.5);
+  Cell C = cellAt(id, lines ? uv : (id + 0.5) * cs / res, cs, base, row, lines);
+  if (data) {
+    // SVG: este pixel é uma casa; guarda forma, giro, cor e tamanho
+    float tot = mod(C.rot * 1.5707963 + C.ang + 6.2831853, 6.2831853) / 6.2831853;
+    outColor = vec4((C.shape + 2.0 + float(C.swap) * 20.0) / 64.0, tot, float(C.ci) / 16.0, clamp(C.size / 1.2, 0.0, 1.0));
+    return;
+  }
   vec3 col;
-  if (uMode == 3) {
-    // linhas: cada fileira de casas é uma linha, mais grossa onde é escuro
-    vec2 uv = distort(px / res, row);
-    vec3 sc = srcColor(uv);
-    float t = tone(sc);
-    float th = (1.0 - t) * 0.95;
-    float lb = fract(px.y / base);
-    float d = abs(lb - 0.5);
-    float m = 1.0 - smoothstep(th * 0.5 - 1.0 / base, th * 0.5 + 1.0 / base, d);
-    vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.85);
-    col = mix(uBg, ink, m);
+  if (lines) {
+    float th = (1.0 - C.t) * 0.95;
+    float d = abs(fract(px.y / base) - 0.5);
+    float m = C.ci >= 8 ? 0.0 : 1.0 - smoothstep(th * 0.5 - 1.0 / base, th * 0.5 + 1.0 / base, d);
+    col = mix(uBg, pal(min(C.ci, 7)), m);
   } else {
-    vec2 cuv = (id + 0.5) * cs / res;
-    vec2 uv = distort(cuv, row);
-    vec3 sc = srcColor(uv);
-    float t = tone(sc);
-    float ang = 0.0;
-    if (uFlowAlign == 1) {
-      float e = cs / res.x;
-      float gx = toneUV(cuv + vec2(e, 0.0), row) - toneUV(cuv - vec2(e, 0.0), row);
-      float gy = toneUV(cuv + vec2(0.0, e), row) - toneUV(cuv - vec2(0.0, e), row);
-      if (abs(gx) + abs(gy) > 0.002) ang = atan(gy, gx);
-    }
-    if (uMode == 0) {
-      float s = sqrt(1.0 - t) * 1.08;
-      vec2 q = (l - 0.5) / max(s, 0.001) + 0.5;
-      float m = s < 0.02 ? 0.0 : shapeMask(q, pick, rq, f / max(s, 0.05), ang);
-      vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.6);
-      col = mix(uBg, ink, m);
-    } else if (uMode == 1) {
-      float b = bayer(id);
-      vec3 c;
-      if (uColor == 1) c = t > b ? uTones[0] : uBg;
-      else if (uColor == 2) c = nearestTone(sc + (b - 0.5) * 0.3, 0.0);
-      else {
-        int n = max(uToneN, 1);
-        float v = t * float(n);
-        float bs = floor(v);
-        float idx = clamp((v - bs) > b ? bs + 1.0 : bs, 0.0, float(n));
-        c = idx < 0.5 ? uBg : uTones[int(float(n) - idx)];
-      }
-      col = mix(uBg, c, shapeMask(l, pick, rq, f, ang));
-    } else {
-      int n = max(uShapeN, 1);
-      int k = int(clamp(floor((1.0 - t) * float(n)), 0.0, float(n - 1)));
-      float m = t > 0.97 ? 0.0 : shapeMask(l, uOrder[k], rq, f, ang);
-      vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.7);
-      col = mix(uBg, ink, m);
-    }
+    col = drawCell(C, fract(px / cs), 1.0 / cs);
   }
 
   // camada por cima: formas maiores, cheias ou só o contorno
@@ -279,6 +389,7 @@ void main() {
       vec2 qi = (l2 - 0.5) / max(sz * 0.78, 0.001) + 0.5;
       m2 = max(0.0, m2 - (sz < 0.1 ? 0.0 : shapeMask(qi, k2, r2, f2 / max(sz, 0.05), 0.0)));
     }
+    if (uMaskOn > 0 && (texture(uMask, uv).r > 0.5) != (uMaskOn == 1)) m2 = 0.0;
     vec3 c2 = uToneN > 1 ? uTones[uToneN > 2 ? 1 : 0] : uTones[0];
     col = mix(col, c2, m2);
   }
@@ -295,7 +406,8 @@ const lum = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3 };
+const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4 };
+const PAINT_OPS = { invert: 1, color: 2, erase: 3, mode: 4 };
 const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3 };
 const DISTS = { none: 0, wave: 1, flow: 2, swirl: 3, glitch: 4, mirror: 5, drip: 6 };
 const SOURCES = { noise: 0, gradient: 1, image: 2, camera: 2, reaction: 3 };
@@ -327,6 +439,19 @@ void main() {
   outColor = vec4(clamp(a, 0.0, 1.0), clamp(b, 0.0, 1.0), 0.0, 1.0);
 }`;
 
+// Duas passadas: a primeira desenha a imagem já distorcida numa textura (o
+// ruído pesado roda uma vez por pixel); a segunda lê essa textura quantas
+// vezes quiser. Assim o shader das formas fica leve e compila rápido.
+const CUT_A = FRAG.indexOf('float noise3(');
+const CUT_B = FRAG.indexOf('float tone(vec3 c)');
+const PRE_FRAG =
+  FRAG.slice(0, CUT_B) +
+  `void main() {
+  vec2 px = gl_FragCoord.xy;
+  outColor = vec4(srcColor(distort(px / uRes, px.y / max(uCell, 1.0))), 1.0);
+}`;
+const MAIN_FRAG = FRAG.slice(0, CUT_A) + 'uniform sampler2D uPre; // a imagem da primeira passada\n' + FRAG.slice(CUT_B);
+
 export function createTextureEngine(canvas) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!gl) throw new Error('WebGL2');
@@ -337,11 +462,17 @@ export function createTextureEngine(canvas) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     return s;
   };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const link = (fsrc) => {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsrc));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  };
+  const preProg = link(PRE_FRAG);
+  const prog = link(MAIN_FRAG);
   gl.useProgram(prog);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -350,8 +481,11 @@ export function createTextureEngine(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim'])
+  const UP = {};
+  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uQuad', 'uData', 'uPre']) {
     U[n] = gl.getUniformLocation(prog, n);
+    UP[n] = gl.getUniformLocation(preProg, n);
+  }
 
   const mkTex = () => {
     const t = gl.createTexture();
@@ -368,6 +502,153 @@ export function createTextureEngine(canvas) {
   gl.uniform1i(U.uAtlas, 0);
   gl.uniform1i(U.uSrc, 1);
   gl.uniform1i(U.uSim, 2);
+  gl.uniform1i(U.uPaint, 4);
+  gl.uniform1i(U.uMask, 5);
+  gl.uniform1i(U.uPre, 7);
+  gl.useProgram(preProg);
+  gl.uniform1i(UP.uSrc, 1);
+  gl.uniform1i(UP.uSim, 2);
+  gl.useProgram(prog);
+  // textura da primeira passada, do tamanho do quadro
+  const pre = { tex: null, fb: gl.createFramebuffer(), w: 0, h: 0 };
+  function ensurePre() {
+    if (pre.w === canvas.width && pre.h === canvas.height && pre.tex) return;
+    if (pre.tex) gl.deleteTexture(pre.tex);
+    gl.activeTexture(gl.TEXTURE7);
+    pre.tex = mkTex();
+    pre.w = canvas.width;
+    pre.h = canvas.height;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pre.w, pre.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pre.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pre.tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // pincel e máscara de texto: imagens 2D pequenas na proporção do quadro,
+  // em coordenadas de 0 a 1 (valem pra qualquer tamanho de exportação)
+  function mkLayer(unit) {
+    const cv = document.createElement('canvas');
+    cv.width = 640;
+    cv.height = 800;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    const tex = mkTex();
+    return { cv, ctx, tex, unit, dirty: true, used: false };
+  }
+  function uploadLayer(L) {
+    gl.activeTexture(gl.TEXTURE0 + L.unit);
+    gl.bindTexture(gl.TEXTURE_2D, L.tex);
+    if (L.dirty) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, L.cv);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      L.dirty = false;
+    }
+  }
+  const paint = mkLayer(4);
+  const mask = mkLayer(5);
+  function fitLayers(w, h) {
+    const nh = Math.max(64, Math.round((640 * h) / Math.max(1, w)));
+    for (const L of [paint, mask]) {
+      if (L.cv.height === nh) continue;
+      const old = document.createElement('canvas');
+      old.width = L.cv.width;
+      old.height = L.cv.height;
+      old.getContext('2d').drawImage(L.cv, 0, 0);
+      L.cv.height = nh;
+      L.ctx.fillStyle = '#000';
+      L.ctx.fillRect(0, 0, 640, nh);
+      L.ctx.drawImage(old, 0, 0, 640, nh);
+      L.dirty = true;
+    }
+    if (maskText) drawMask();
+  }
+  // pincel: x, y de 0 a 1 (y pra baixo, como na tela); r em fração da largura
+  let lastPaint = null;
+  function paintAt(x, y, r, erase, startStroke) {
+    const W = paint.cv.width;
+    const H = paint.cv.height;
+    const c = paint.ctx;
+    c.strokeStyle = c.fillStyle = erase ? '#000' : '#f00';
+    c.lineCap = 'round';
+    c.lineWidth = r * 2 * W;
+    const p = [x * W, y * H];
+    c.beginPath();
+    if (startStroke || !lastPaint) {
+      c.arc(p[0], p[1], r * W, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.moveTo(lastPaint[0], lastPaint[1]);
+      c.lineTo(p[0], p[1]);
+      c.stroke();
+    }
+    lastPaint = p;
+    paint.dirty = true;
+    if (!erase) paint.used = true;
+    if (!playing && !rec) draw(time());
+  }
+  // pintura como imagem (histórico): vazio quando não tem nada pintado
+  function getPaint() {
+    return paint.used ? paint.cv.toDataURL('image/png') : '';
+  }
+  function setPaint(url) {
+    paint.ctx.fillStyle = '#000';
+    paint.ctx.fillRect(0, 0, paint.cv.width, paint.cv.height);
+    paint.used = false;
+    paint.dirty = true;
+    if (!url) return draw(time());
+    const img = new Image();
+    img.onload = () => {
+      paint.ctx.drawImage(img, 0, 0, paint.cv.width, paint.cv.height);
+      paint.used = true;
+      paint.dirty = true;
+      draw(time());
+    };
+    img.src = url;
+  }
+  function endPaint() {
+    lastPaint = null;
+  }
+  function clearPaint() {
+    paint.ctx.fillStyle = '#000';
+    paint.ctx.fillRect(0, 0, paint.cv.width, paint.cv.height);
+    paint.dirty = true;
+    paint.used = false;
+    draw(time());
+  }
+  // máscara: o texto ocupa o quadro, linha por linha, na letra do Kata
+  let maskText = '';
+  function drawMask() {
+    const { cv, ctx } = mask;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    const lines = maskText.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (lines.length) {
+      ctx.fillStyle = '#f00';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const fam = '"Space Grotesk", system-ui, sans-serif';
+      ctx.font = `700 100px ${fam}`;
+      const wide = Math.max(...lines.map((ln) => ctx.measureText(ln).width), 1);
+      const lh = 0.92;
+      const size = Math.min((cv.width * 0.9 * 100) / wide, (cv.height * 0.9) / (lines.length * lh));
+      ctx.font = `700 ${size}px ${fam}`;
+      const top = cv.height / 2 - ((lines.length - 1) * size * lh) / 2;
+      lines.forEach((ln, i) => ctx.fillText(ln, cv.width / 2, top + i * size * lh));
+    }
+    mask.dirty = true;
+  }
+  function setMaskText(text) {
+    maskText = (text || '').toUpperCase();
+    drawMask();
+    // a letra do site pode ainda estar carregando: refaz quando chegar
+    document.fonts?.load?.('700 40px "Space Grotesk"').then(() => {
+      drawMask();
+      draw(time());
+    });
+    draw(time());
+  }
 
   // Reação: duas texturas que se alternam (a de antes gera a de agora)
   const canFloat = !!gl.getExtension('EXT_color_buffer_float');
@@ -462,6 +743,8 @@ export function createTextureEngine(canvas) {
   // formas: a imagem delas e a ordem da menos cheia pra mais cheia
   let shapeN = 0;
   let order = [];
+  let quad = new Float32Array(256);
+  let atlasKeysNow = [];
   let atlasKey = '';
   let atlasJob = 0;
   function ensureAtlas(allowed, defs) {
@@ -483,6 +766,32 @@ export function createTextureEngine(canvas) {
           return a;
         });
         order = keys.map((_, i) => i).sort((x, y) => fill[x] - fill[y]);
+        // encaixe: quanto cada forma enche cada quarto da casa, nos 4 giros
+        // (mesma conta do shader: y pra cima na tela, a imagem lida de cima)
+        quad = new Float32Array(64 * 4);
+        const N = 8;
+        keys.forEach((_, i) => {
+          const d = ctx.getImageData((i % 4) * S, Math.floor(i / 4) * S, S, S).data;
+          for (let r = 0; r < 4; r++) {
+            for (let qy = 0; qy < 2; qy++)
+              for (let qx = 0; qx < 2; qx++) {
+                let a = 0;
+                for (let sy = 0; sy < N; sy++)
+                  for (let sx = 0; sx < N; sx++) {
+                    let cx = qx * 0.5 + ((sx + 0.5) / N) * 0.5 - 0.5;
+                    let cy = qy * 0.5 + ((sy + 0.5) / N) * 0.5 - 0.5;
+                    if (r === 1) [cx, cy] = [-cy, cx];
+                    else if (r === 2) [cx, cy] = [-cx, -cy];
+                    else if (r === 3) [cx, cy] = [cy, -cx];
+                    const u = Math.min(S - 1, Math.floor((cx + 0.5) * S));
+                    const v = Math.min(S - 1, Math.floor((cy + 0.5) * S));
+                    a += d[(v * S + u) * 4 + 3];
+                  }
+                quad[(i * 4 + r) * 4 + qy * 2 + qx] = a / (N * N * 255);
+              }
+          }
+        });
+        atlasKeysNow = keys;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -544,7 +853,35 @@ export function createTextureEngine(canvas) {
       simT = t;
     }
     if (srcEl && srcEl.tagName === 'VIDEO') uploadSrc();
+    ensurePre();
+    lens[0] += (lensTo[0] - lens[0]) * 0.2;
+    lens[1] += (lensTo[1] - lens[1]) * 0.2;
+    lens[2] += (lensTo[2] - lens[2]) * 0.12;
     gl.viewport(0, 0, canvas.width, canvas.height);
+    // primeira passada: a imagem distorcida
+    gl.useProgram(preProg);
+    setUniforms(UP, t, reacting, pal);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, reacting ? sim.tex[sim.cur] : srcTex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pre.fb);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // segunda: as formas
+    gl.useProgram(prog);
+    setUniforms(U, t, reacting, pal);
+    gl.uniform4fv(U.uQuad, quad);
+    gl.uniform1i(U.uData, 0);
+    uploadLayer(paint);
+    uploadLayer(mask);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, pre.tex);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function setUniforms(U, t, reacting, pal) {
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTh, ((t * opts.speed) / loopSec) * Math.PI * 2);
     gl.uniform1i(U.uHasSrc, hasSrc ? 1 : 0);
@@ -561,9 +898,6 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uMode, MODES[opts.mode] ?? 2);
     gl.uniform1i(U.uDist, DISTS[opts.dist] ?? 0);
     gl.uniform1f(U.uAmt, opts.amount / 100);
-    lens[0] += (lensTo[0] - lens[0]) * 0.2;
-    lens[1] += (lensTo[1] - lens[1]) * 0.2;
-    lens[2] += (lensTo[2] - lens[2]) * 0.12;
     gl.uniform3f(U.uLens, lens[0], lens[1], opts.lens ? lens[2] : 0);
     gl.uniform1f(U.uContrast, opts.contrast / 100);
     gl.uniform1f(U.uBright, opts.bright / 100);
@@ -582,13 +916,11 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uMix, opts.mix ? 1 : 0);
     gl.uniform1i(U.uTurn, opts.turn ? 1 : 0);
     gl.uniform1f(U.uSeed, opts.seed % 997);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, srcTex);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, reacting ? sim.tex[sim.cur] : srcTex);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(U.uMode2, MODES[opts.mode2] ?? 1);
+    gl.uniform1i(U.uPaintOp, paint.used ? PAINT_OPS[opts.paintOp] ?? 0 : 0);
+    gl.uniform1i(U.uMaskOn, maskText && opts.maskOn ? (opts.maskSide === 'out' ? 2 : 1) : 0);
+    gl.uniform1i(U.uLevels, opts.posterize ? Math.max(2, Math.min(6, opts.levels || 3)) : 0);
+    gl.uniform1f(U.uEdge, opts.edges ? Math.max(0.01, (opts.edgeAmt ?? 50) / 100) : 0);
   }
 
   let rec = null;
@@ -638,6 +970,7 @@ export function createTextureEngine(canvas) {
   function setSize(w, h) {
     canvas.width = Math.round(w);
     canvas.height = Math.round(h);
+    fitLayers(w, h);
     draw(time());
   }
 
@@ -659,6 +992,78 @@ export function createTextureEngine(canvas) {
     return blob;
   }
 
+  // SVG: uma passada pequena (uma casa por pixel) diz forma, giro, cor e
+  // tamanho de cada casa; o desenho de cada forma vem do catálogo do Kata
+  function exportSVG() {
+    const pal = opts.palette;
+    if (!pal || opts.mode === 'lines' || !shapeN) return null;
+    const W = canvas.width;
+    const H = canvas.height;
+    const cs = Math.max(2, opts.cell);
+    const cols = Math.ceil(W / cs);
+    const rows = Math.ceil(H / cs);
+    if (cols * rows > 90000) return { tooMany: true };
+    draw(time());
+    const fb = gl.createFramebuffer();
+    const tx = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+    gl.viewport(0, 0, cols, rows);
+    gl.uniform1i(U.uData, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const px = new Uint8Array(cols * rows * 4);
+    gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.uniform1i(U.uData, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(tx);
+    gl.activeTexture(gl.TEXTURE0);
+    draw(time());
+    const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
+    const defs = opts.shapeDefs || {};
+    const SZ = 100;
+    const sym = atlasKeysNow
+      .map((k, i) => {
+        const def = defs[k];
+        const body = def?.draw ? def.draw(SZ, 'currentColor', 'tl', {}) : `<circle cx="50" cy="50" r="45" fill="currentColor"/>`;
+        return `<g id="s${i}">${body}</g>`;
+      })
+      .join('');
+    const k = cs / SZ;
+    const out = [];
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const o = (y * cols + x) * 4;
+        const ci = Math.round((px[o + 2] / 255) * 16);
+        if (ci >= 8) continue;
+        let code = Math.round((px[o] / 255) * 64);
+        const swap = code >= 20 ? 1 : 0;
+        const shape = code - 2 - swap * 20;
+        const ink = tones[ci] || tones[0];
+        const size = (px[o + 3] / 255) * 1.2;
+        const ang = (px[o + 1] / 255) * 360;
+        // a casa y da passada conta de baixo pra cima
+        const X = x * cs;
+        const Y = H - (y + 1) * cs;
+        if (shape < 0) {
+          out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}" shape-rendering="crispEdges"/>`);
+          continue;
+        }
+        const cx = (X + cs / 2).toFixed(2);
+        const cy = (Y + cs / 2).toFixed(2);
+        // o shader lê a forma de cabeça pra baixo e gira ao contrário: o
+        // mesmo aqui, pro SVG sair igual ao PNG
+        const tf = `translate(${cx} ${cy}) scale(${(k * size).toFixed(4)} ${(-k * size).toFixed(4)}) rotate(${(-ang).toFixed(1)}) translate(-50 -50)`;
+        if (swap) out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}"/><use href="#s${shape}" transform="${tf}" style="color:${pal.bg}"/>`);
+        else out.push(`<use href="#s${shape}" transform="${tf}" style="color:${ink}"/>`);
+      }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${sym}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
+    return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: out.length };
+  }
+
   // vídeo: uma volta inteira do tempo, então o fim emenda no começo
   function pickMime() {
     const list = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
@@ -671,11 +1076,38 @@ export function createTextureEngine(canvas) {
       return;
     }
     draw(rec.from + t);
+    if (rec.comp) {
+      // Reação e câmera não voltam sozinhas: no último quarto o quadro do
+      // começo aparece por cima aos poucos, então o vídeo emenda
+      const c = rec.comp.getContext('2d');
+      c.globalAlpha = 1;
+      c.drawImage(canvas, 0, 0);
+      if (!rec.first) {
+        rec.first = document.createElement('canvas');
+        rec.first.width = canvas.width;
+        rec.first.height = canvas.height;
+        rec.first.getContext('2d').drawImage(canvas, 0, 0);
+      }
+      const p = t / rec.dur;
+      if (p > 0.75) {
+        const k = (p - 0.75) / 0.25;
+        c.globalAlpha = k * k * (3 - 2 * k);
+        c.drawImage(rec.first, 0, 0);
+        c.globalAlpha = 1;
+      }
+    }
     rec.track.requestFrame?.();
   }
   function recordLoop(onDone) {
     if (rec || !window.MediaRecorder) return onDone?.(null);
-    const stream = canvas.captureStream(0);
+    const noLoop = opts.source === 'reaction' || opts.source === 'camera';
+    let comp = null;
+    if (noLoop) {
+      comp = document.createElement('canvas');
+      comp.width = canvas.width;
+      comp.height = canvas.height;
+    }
+    const stream = (comp || canvas).captureStream(0);
     const mimeType = pickMime();
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6 } : undefined);
     const chunks = [];
@@ -686,7 +1118,7 @@ export function createTextureEngine(canvas) {
       onDone?.({ blob: new Blob(chunks, { type }), mimeType: type });
     };
     lens = [...lensTo];
-    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: loopSec / opts.speed, from: time() };
+    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: loopSec / opts.speed, from: time(), comp, first: null };
     recorder.start();
     recFrame();
     kick();
@@ -699,5 +1131,5 @@ export function createTextureEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  return { getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }
