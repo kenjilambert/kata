@@ -28,10 +28,18 @@ const L = {
     h_bulge: 'Uma esfera feita só de listras, girando na frente de listras retas.',
     h_shimmer: 'Tijolinhos deitados e em pé: o círculo parece flutuar e tremer.',
     h_drift: 'Borda clara de um lado, escura do outro: mesmo parado, parece que gira.',
+    k_swell: 'Inchaço', k_infinite: 'Infinito', k_kaleido: 'Caleidoscópio', k_moire: 'Moiré', k_pulse: 'Pulso', k_swirl: 'Redemoinho',
+    h_swell: 'Uma lente passeando por cima da grade: os ladrilhos estufam e voltam.',
+    h_infinite: 'Zoom sem fim: cada quadrado de dentro é o de fora, pela metade.',
+    h_kaleido: 'Fatias espelhadas de uma grade que gira e anda.',
+    h_moire: 'Duas grades quase iguais, uma por cima da outra: aparecem ondas que não estão desenhadas.',
+    h_pulse: 'As formas incham e murcham numa onda que sai do centro.',
+    h_swirl: 'A grade torce pro meio e destorce, como água no ralo.',
+    shapesOn: 'Formas do Kata', shapesHint: 'As formas são as do tema, as mesmas do Azulejo. Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com preto', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
-    centerHint: 'Arraste na imagem pra mudar o centro.', recenter: 'Centralizar',
+    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar',
   },
   en: {
@@ -44,10 +52,18 @@ const L = {
     h_bulge: 'A sphere made only of stripes, spinning in front of straight stripes.',
     h_shimmer: 'Bricks lying down and standing up: the circle seems to float and shake.',
     h_drift: 'A light edge on one side, a dark one on the other: even still, it seems to turn.',
+    k_swell: 'Swell', k_infinite: 'Infinite', k_kaleido: 'Kaleidoscope', k_moire: 'Moiré', k_pulse: 'Pulse', k_swirl: 'Whirlpool',
+    h_swell: 'A lens wandering over the grid: the tiles swell and settle back.',
+    h_infinite: 'Endless zoom: each inner square is the outer one, at half size.',
+    h_kaleido: 'Mirrored slices of a grid that turns and moves.',
+    h_moire: 'Two almost equal grids, one over the other: waves appear that are not drawn.',
+    h_pulse: 'The shapes swell and shrink in a wave coming out of the center.',
+    h_swirl: 'The grid twists toward the middle and untwists, like water in a drain.',
+    shapesOn: 'Kata shapes', shapesHint: 'The shapes come from the theme, the same as in Azulejo. Off, the figure is plain.', reshuffle: 'Shuffle shapes',
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With black', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
-    centerHint: 'Drag on the picture to move the center.', recenter: 'Center',
+    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download',
   },
 };
@@ -75,6 +91,8 @@ export const illusionState = {
   motion: true,
   center: [0, 0],
   format: 'portrait',
+  shapesOn: true,
+  seed: 1,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -86,6 +104,12 @@ const FIG_ICONS = {
   squares: '<path d="M2 2h14v14H2Zm3.2 3.8 9-1-1 9-9 1Z" fill-rule="evenodd"/><path d="M7 7h4v4H7Z"/>',
   bulge: '<path d="M2 2h1.6v14H2Zm12.4 0H16v14h-1.6Z"/><circle cx="9" cy="9" r="5.5"/>',
   shimmer: '<path d="M1.5 3h7v3h-7Zm8 3h7v3h-7Zm-8 6h7v3h-7Zm8-3h7v3h-7Z"/>',
+  swell: '<path d="M2 2h4v4H2Zm10 0h4v4h-4ZM2 12h4v4H2Zm10 0h4v4h-4Z"/><circle cx="9" cy="9" r="4.5"/>',
+  infinite: '<path d="M1.5 1.5h15v15h-15Zm3 3v9h9v-9Z" fill-rule="evenodd"/><path d="M6.5 6.5h5v5h-5Zm1.5 1.5v2h2v-2Z" fill-rule="evenodd"/>',
+  kaleido: '<path d="M9 9 9 1.5 15.5 5.25ZM9 9l6.5 3.75L9 16.5ZM9 9 2.5 12.75V5.25Z"/>',
+  moire: '<path d="M2 2h1.4v14H2Zm3.5 0h1.4v14H5.5Zm3.5 0h1.4v14H9Zm3.5 0h1.4v14h-1.4Z"/><path d="M1.5 6 16 3.5v1.3L1.5 7.3Zm0 5L16 8.5v1.3L1.5 12.3Z"/>',
+  pulse: '<circle cx="4" cy="4" r="1.6"/><circle cx="9" cy="4" r="2.5"/><circle cx="14" cy="4" r="1.6"/><circle cx="4" cy="9" r="2.5"/><circle cx="9" cy="9" r="3.3"/><circle cx="14" cy="9" r="2.5"/><circle cx="4" cy="14" r="1.6"/><circle cx="9" cy="14" r="2.5"/><circle cx="14" cy="14" r="1.6"/>',
+  swirl: '<path d="M9 1.5a7.5 7.5 0 1 1-7.5 7.5h2.4A5.1 5.1 0 1 0 9 3.9a2.6 2.6 0 0 0 0 5.2v2.4A5 5 0 0 1 9 1.5Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -157,12 +181,13 @@ export const illusionModule = {
         ...S,
         speed: SPEEDS[S.speed] ?? 1,
         palette: paletteFromPattern(patternState, themeName()),
+        shapes: patternState.shapesAllowed || [],
       });
       resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
     }
 
     // arrastar na imagem = mover o centro da figura
-    previewWrap.style.touchAction = 'none';
+    previewWrap.style.touchAction = 'pan-y';
     function setCenterFrom(e) {
       const r = previewWrap.getBoundingClientRect();
       const s = Math.min(r.width, r.height) / 2;
@@ -174,20 +199,43 @@ export const illusionModule = {
       S.center = [Math.max(-1.5, Math.min(1.5, fold(x))), Math.max(-1.5, Math.min(1.5, fold(y)))];
       update();
     }
+    let dragging = false;
+    const blockScroll = (e) => dragging && e.preventDefault();
+    previewWrap.addEventListener('touchmove', blockScroll, { passive: false });
     const onDown = (e) => {
       if (e.button > 0) return;
-      previewWrap.setPointerCapture(e.pointerId);
-      setCenterFrom(e);
-      const move = (ev) => setCenterFrom(ev);
-      const up = () => {
+      const touch = e.pointerType === 'touch';
+      const sx = e.clientX;
+      const sy = e.clientY;
+      let timer = 0;
+      const begin = (ev) => {
+        dragging = true;
+        previewWrap.classList.add('il-dragging');
+        try {
+          previewWrap.setPointerCapture(e.pointerId);
+        } catch {}
+        setCenterFrom(ev);
+      };
+      const move = (ev) => {
+        if (dragging) return setCenterFrom(ev);
+        // dedo andou antes do tempo: é rolagem, não arrasto
+        if (touch && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) end();
+      };
+      const end = () => {
+        clearTimeout(timer);
+        const was = dragging;
+        dragging = false;
+        previewWrap.classList.remove('il-dragging');
         previewWrap.removeEventListener('pointermove', move);
-        previewWrap.removeEventListener('pointerup', up);
-        previewWrap.removeEventListener('pointercancel', up);
-        buildSidebar();
+        previewWrap.removeEventListener('pointerup', end);
+        previewWrap.removeEventListener('pointercancel', end);
+        if (was) buildSidebar();
       };
       previewWrap.addEventListener('pointermove', move);
-      previewWrap.addEventListener('pointerup', up);
-      previewWrap.addEventListener('pointercancel', up);
+      previewWrap.addEventListener('pointerup', end);
+      previewWrap.addEventListener('pointercancel', end);
+      if (touch) timer = setTimeout(() => begin(e), 280);
+      else begin(e);
     };
     previewWrap.addEventListener('pointerdown', onDown);
 
@@ -224,6 +272,8 @@ export const illusionModule = {
       S.checker = Math.random() < 0.5;
       S.repeat = Math.random() < 0.7 ? 1 : pick([2, 3]);
       S.colorMode = pick(['two', 'ink', 'ink', 'colors']);
+      S.shapesOn = Math.random() < 0.8;
+      S.seed = 1 + Math.floor(Math.random() * 996);
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
       const k = themeKeys.filter((x) => x !== 'blank');
@@ -286,37 +336,50 @@ export const illusionModule = {
       pane.appendChild(quick);
 
       // figura
-      const figEls = [
-        seg('kind', KINDS.slice(0, 4).map((k) => ({ value: k, label: tl('k_' + k), renderIcon: () => figIcon(k) })), { rebuild: true, label: 'figure', tiles: true }),
+      // as figuras em linhas (13 numa linha não cabe): cada linha é um
+      // seletor, e o valor marcado só aparece na linha dele
+      const ROWS = [
+        ['tunnel', 'spiral', 'wave', 'squares'],
+        ['bulge', 'shimmer', 'drift'],
+        ['swell', 'infinite', 'kaleido'],
+        ['moire', 'pulse', 'swirl'],
       ];
-      // a segunda linha de figuras é o mesmo seletor: o valor marcado só
-      // aparece numa das duas (sete numa linha não cabe)
-      const row2 = createSegmented({
-        label: '',
-        tiles: true,
-        options: KINDS.slice(4).map((k) => ({ value: k, label: tl('k_' + k), renderIcon: () => figIcon(k) })),
-        value: S.kind,
-        onChange: (v) => {
-          S.kind = v;
-          update();
-          buildSidebar();
-        },
-      }).el;
-      row2.classList.add('il-row2');
-      figEls.push(row2, hint(tl('h_' + S.kind)));
+      const figEls = ROWS.map((row, i) => {
+        const el = createSegmented({
+          label: i === 0 ? tl('figure') : '',
+          tiles: true,
+          options: row.map((k) => ({ value: k, label: tl('k_' + k), renderIcon: () => figIcon(k) })),
+          value: S.kind,
+          onChange: (v) => {
+            S.kind = v;
+            update();
+            buildSidebar();
+          },
+        }).el;
+        if (i) el.classList.add('il-row2');
+        return el;
+      });
+      figEls.push(hint(tl('h_' + S.kind)));
       pane.appendChild(createSection(tl('figure'), figEls, { id: 'il-figure' }));
 
       // desenho
       const drawEls = [
-        createStepper({ label: tl('density'), min: 6, max: 64, step: 2, value: S.density, onChange: (v) => ((S.density = v), update()) }).el,
+        createToggleSwitch({ label: tl('shapesOn'), value: S.shapesOn, onChange: (v) => ((S.shapesOn = v), update(), buildSidebar()) }).el,
       ];
-      if (['tunnel', 'spiral', 'wave', 'squares'].includes(S.kind) && !(S.kind === 'tunnel' && !S.checker))
+      if (S.shapesOn) {
+        const shuffle = createButton({ label: tl('reshuffle'), onClick: () => ((S.seed = 1 + Math.floor(Math.random() * 996)), update()) });
+        drawEls.push(shuffle.el, hint(tl('shapesHint')));
+      }
+      drawEls.push(
+        createStepper({ label: tl('density'), min: 6, max: 64, step: 2, value: S.density, onChange: (v) => ((S.density = v), update()) }).el
+      );
+      if (['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'moire', 'swirl'].includes(S.kind) && !(S.kind === 'tunnel' && !S.checker && !S.shapesOn))
         drawEls.push(
           createSlider({ label: tl('twist'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
         );
       if (S.kind === 'wave')
         drawEls.push(seg('wave', [{ value: 'curve', label: tl('curve') }, { value: 'zigzag', label: tl('zigzag') }], { label: 'waveShape' }));
-      if (S.kind === 'tunnel')
+      if (S.kind === 'tunnel' && !S.shapesOn)
         drawEls.push(
           createToggleSwitch({ label: tl('checker'), value: S.checker, onChange: (v) => ((S.checker = v), update(), buildSidebar()) }).el
         );
@@ -433,6 +496,7 @@ export const illusionModule = {
       offLang,
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointerdown', onDown),
+      () => previewWrap.removeEventListener('touchmove', blockScroll),
     ];
     // atalho pra testes/automação
     window.__kataIllusion = { state: S, engine, update, buildSidebar, layout };

@@ -8,7 +8,7 @@ import { relativeLuminance } from '../../core/color.js';
 
 const near = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-function themeColors(pal) {
+export function themeColors(pal) {
   const cols = pal.colors.filter((c) => !near(c, pal.ink) && relativeLuminance(c) > 0.02);
   return cols.length ? cols : [pal.ramp[0] || '#f1eec0'];
 }
