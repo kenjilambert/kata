@@ -144,6 +144,8 @@ const PRESETS = [
   { id: 'marble', name: { pt: 'Mármore', en: 'Marble' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'dither', cell: 8, dist: 'flow', amount: 60 } },
   { id: 'news', name: { pt: 'Jornal', en: 'Newspaper' }, state: { source: 'gradient', mode: 'halftone', cell: 14, dist: 'wave', amount: 30, color: 'two' } },
   { id: 'engrave', name: { pt: 'Gravura', en: 'Engraving' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'lines', cell: 8, dist: 'flow', amount: 50 } },
+  // achado do Kenji (21/12): linhas com falha e lente, no tema Vintage
+  { id: 'scan', name: { pt: 'Varredura', en: 'Scanlines' }, theme: 'vintage', state: { source: 'noise', noise: 'cloud', scale: 2.5, mode: 'lines', cell: 5, contrast: 160, bright: 0, invert: false, mix: false, turn: false, dist: 'glitch', amount: 80, lens: true, color: 'two', motion: true, speed: 'medium', seed: 258, flowAlign: true, layer2: 'none' } },
   { id: 'glitch', name: { pt: 'Falha', en: 'Glitch' }, state: { source: 'noise', noise: 'veins', mode: 'dither', cell: 8, dist: 'glitch', amount: 70, mix: true } },
   { id: 'mirror', name: { pt: 'Caleidoscópio', en: 'Kaleidoscope' }, state: { source: 'noise', noise: 'cells', scale: 3, mode: 'halftone', cell: 12, dist: 'mirror', amount: 40, turn: true } },
   { id: 'grow', name: { pt: 'Labirinto vivo', en: 'Living maze' }, state: { source: 'reaction', reaction: 'maze', mode: 'tone', cell: 9, dist: 'none', contrast: 140 } },
@@ -599,6 +601,7 @@ export const textureModule = {
             const { source, ...rest } = p.state;
             Object.assign(S, structuredClone(rest));
             if (keep.source !== 'image' && keep.source !== 'camera' && source) S.source = source;
+            if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
           }
           syncSource();
           engine.setMaskText(S.maskText);
