@@ -3839,3 +3839,134 @@ body {
   pointer-events: none;
   opacity: 0.9;
 }
+
+/* escolha única entre poucas opções, tudo à vista (ui/controls/segmented.js) */
+.segmented-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.segmented-option {
+  /* não encolhe abaixo do texto: com muita opção, quebra em outra linha */
+  flex: 1 0 auto;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.segmented-option:hover {
+  color: var(--text);
+}
+.segmented-option.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.segmented-option:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
+}
+.segmented-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* número exato: − valor + (ui/controls/stepper.js) */
+.stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stepper-button {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease;
+}
+.stepper-button:hover:not(:disabled) {
+  border-color: var(--accent-2);
+}
+.stepper-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.stepper-value {
+  min-width: 64px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.stepper-row .control-button {
+  margin-left: auto;
+}
+
+/* aba Objeto: blocos que deixam claro o que mexe em quê */
+.ob-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 20px 0 -8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.ob-block-head.bg {
+  background: var(--accent-2);
+}
+.ob-block-head.img {
+  background: var(--text);
+  color: var(--bg);
+}
+.ob-block-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ob-block-sub {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.ob-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+.ob-net-face.selected {
+  outline-color: var(--accent-2);
+}
+.ob-editing {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+}

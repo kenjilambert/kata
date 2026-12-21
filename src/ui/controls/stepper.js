@@ -1,0 +1,87 @@
+// Número inteiro exato numa faixa pequena (quantos cubinhos, quantos giros,
+// semente): − valor +. Slider é pra valor contínuo, onde o número exato não
+// importa; aqui importa. Segurar o botão repete; seta pra cima/baixo também.
+export function createStepper({ label, min, max, step = 1, value, formatValue = (v) => String(v), onChange, extra }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'control control-stepper';
+
+  const labelSpan = document.createElement('span');
+  labelSpan.className = 'control-label';
+  labelSpan.textContent = label;
+
+  const row = document.createElement('div');
+  row.className = 'stepper-row';
+
+  const minus = document.createElement('button');
+  minus.type = 'button';
+  minus.className = 'stepper-button';
+  minus.textContent = '−';
+  minus.setAttribute('aria-label', `${label}: −${step}`);
+
+  const out = document.createElement('output');
+  out.className = 'stepper-value';
+  out.setAttribute('aria-live', 'polite');
+
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'stepper-button';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', `${label}: +${step}`);
+
+  row.append(minus, out, plus);
+  if (extra) row.appendChild(extra);
+  wrap.append(labelSpan, row);
+
+  let current = clamp(value);
+  function clamp(v) {
+    return Math.min(max, Math.max(min, Math.round(v / step) * step));
+  }
+  function paint() {
+    out.textContent = formatValue(current);
+    minus.disabled = current <= min;
+    plus.disabled = current >= max;
+  }
+  function set(v) {
+    const next = clamp(v);
+    if (next === current) return;
+    current = next;
+    paint();
+    onChange(current);
+  }
+
+  // segurar repete (depois de uma pausa), como num controle físico
+  function hold(btn, dir) {
+    let timer = null;
+    const stop = () => {
+      clearTimeout(timer);
+      timer = null;
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      set(current + dir * step);
+      const repeat = (delay) => {
+        timer = setTimeout(() => {
+          set(current + dir * step);
+          repeat(Math.max(40, delay * 0.8));
+        }, delay);
+      };
+      repeat(380);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+    // teclado (Enter/Espaço) gera click sem pointerdown
+    btn.addEventListener('click', (e) => {
+      if (e.detail === 0) set(current + dir * step);
+    });
+  }
+  hold(minus, -1);
+  hold(plus, 1);
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(current + step);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(current - step);
+    else return;
+    e.preventDefault();
+  });
+
+  paint();
+  return { el: wrap, setValue: (v) => ((current = clamp(v)), paint()) };
+}

@@ -126,3 +126,32 @@ test('a base de cada face é ortonormal e aponta pra fora', () => {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   FACE_BASIS.forEach(({ n, u, v }) => assert.deepEqual(cross(u, v).map((x) => x + 0), n));
 });
+
+test('torre N×H×N: contas certas, giro de lado só de meia volta, embaralha e desfaz', () => {
+  for (const [N, H] of [[2, 4], [3, 5], [3, 2], [4, 7]]) {
+    const cube = createCube(N, H);
+    assert.equal(cube.cubies.length, cubieCount(N, H), `${N}x${H}x${N}: cubinhos`);
+    assert.equal(cube.cubies.filter((c) => c.surface).length, surfaceCount(N, H), `${N}x${H}x${N}: de fora`);
+    const stickers = cube.cubies.reduce((s, c) => s + c.stickers.length, 0);
+    assert.equal(stickers, stickerCount(N, H), `${N}x${H}x${N}: adesivos`);
+    const f = facelets(cube);
+    assert.equal(f[2].length, N * N, 'topo N×N');
+    assert.equal(f[0].length, N * H, 'lado N×H');
+    for (const algo of RUBIK_ALGOS) {
+      const { moves } = planMoves(N, algo, 30, createRng(9), H);
+      for (const m of moves) {
+        assert.ok(m.layer >= 0 && m.layer < (m.axis === 1 ? H : N), `${algo}: camada dentro`);
+        if (m.axis !== 1 && N !== H) assert.equal(m.turns, 2, `${algo}: lado da torre só meia volta`);
+      }
+      const c2 = createCube(N, H);
+      applyMoves(c2, moves);
+      // nenhum adesivo some nem duplica, e tudo fica dentro do bloco
+      const after = facelets(c2);
+      after.forEach((face) => assert.ok(face.every((x) => x >= 0), `${algo}: face completa`));
+      applyMoves(c2, invertMoves(moves));
+      assert.ok(isSolved(c2), `${N}x${H}x${N} ${algo}: desfaz`);
+    }
+  }
+  assert.equal(surfaceCount(3, 5), 45 - 3);
+  assert.equal(stickerCount(3, 5), 18 + 60);
+});

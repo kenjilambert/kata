@@ -78,6 +78,14 @@ Depois abrir `http://localhost:5543`. Cache do `http.server`: se o navegador ser
                         nunca por cor fora do tema.
                         presets.js = presets de fábrica (BUILTIN_PRESETS), salvos (localStorage)
                         e link #object=<base64url>; module-switcher abre a aba do link.
+                        Formas: só o cubo mágico (bloco N×H×N, torre = H>N com meia volta nos lados)
+                        e silhuetas esculpidas no vertex shader (SCULPT, aHome = matriz da peça
+                        resolvida): esfera, cilindro, cápsula, arredondado. As malhas antigas
+                        (torre/cubo de ladrilhos, toro, nó...) ficam no engine mas saíram do menu;
+                        presets.js migrateState converte. Painel em blocos Objeto / Fundo / Imagem.
+                        Critério de controle: poucas opções curtas = segmented; número exato =
+                        stepper; contínuo = slider com unidade que signifique algo; liga/desliga =
+                        switch e o que depende dele só aparece ligado.
 /tests               — node --test, só propriedades (sem snapshots de SVG)
 /tools               — build-assets.py (importmap/preload/versões/sw), make-icons.py (ícones PWA)
 ```

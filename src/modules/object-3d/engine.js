@@ -33,9 +33,10 @@ import {
   resetCube,
   applyMoves,
   invertMoves,
-  layerOf,
+  layerIn,
   planMoves,
   surfaceCount,
+  dimsOf,
 } from './rubik.js';
 
 export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
@@ -105,9 +106,54 @@ vec3 twistP(vec3 p) {
 }
 `;
 
+// Silhueta do cubo mágico. f(p) = "raio" do ponto em relação à casca (1 = na
+// casca, homogênea de grau 1): ponto de fora vai pra casca andando no raio que
+// sai do centro (p · k / f). Peça de dentro não muda. Tipos: 1 = superquádrica
+// (e = expoente da seção, m = da altura: 2/2 esfera, 4/4 arredondado, 2/16
+// cilindro), 2 = cápsula de verdade (cilindro com meia esfera nas pontas).
+const SCULPT_GLSL = /* glsl */ `
+uniform float uShapeKind;
+uniform vec3 uShapeHalf;
+uniform vec2 uShapeExp;
+float shapeF(vec3 p) {
+  vec3 q = abs(p) / uShapeHalf;
+  if (uShapeKind > 1.5) {
+    // cápsula: raio 1 na seção, meia esfera de raio 1 depois de |y| = c
+    float c = max(0.0, uShapeHalf.y / uShapeHalf.x - 1.0);
+    vec3 d = vec3(q.x, q.y * uShapeHalf.y / uShapeHalf.x, q.z);
+    float rxz = length(d.xz);
+    float t = rxz > 1e-5 ? 1.0 / rxz : 1e9;
+    if (t * d.y > c) {
+      float dd = dot(d, d);
+      float disc = d.y * d.y * c * c - dd * (c * c - 1.0);
+      t = (d.y * c + sqrt(max(disc, 0.0))) / dd;
+    }
+    return 1.0 / t;
+  }
+  float e = uShapeExp.x;
+  float m = uShapeExp.y;
+  float rxz = pow(pow(q.x, e) + pow(q.z, e), 1.0 / e);
+  return pow(pow(rxz, m) + pow(q.y, m), 1.0 / m);
+}
+vec3 sculpt(vec3 p, float k) {
+  if (uShapeKind < 0.5) return p;
+  float f = shapeF(p);
+  return f > k ? p * (k / f) : p;
+}
+`;
+
 const TILE_VERT = /* glsl */ `
 ${TWIST_GLSL}
+${SCULPT_GLSL}
 attribute vec3 aData;
+#ifdef SCULPT
+// matriz da peça na posição RESOLVIDA (colunas); instanceMatrix leva dali
+// pra onde a peça está agora (giro, afastar, desmontar)
+attribute vec4 aHome0;
+attribute vec4 aHome1;
+attribute vec4 aHome2;
+attribute vec4 aHome3;
+#endif
 attribute float aFinish;
 varying vec2 vUv;
 varying vec3 vColor;
@@ -126,7 +172,12 @@ void main() {
     vColor = vec3(1.0);
   #endif
   vec4 p = vec4(position, 1.0);
-  #ifdef USE_INSTANCING
+  #ifdef SCULPT
+    vec3 ph = (mat4(aHome0, aHome1, aHome2, aHome3) * p).xyz;
+    // corpo (tinta) fica um tiquinho pra dentro da casca dos adesivos
+    ph = sculpt(ph, aData.y > 0.5 ? 0.992 : 1.0);
+    p = instanceMatrix * vec4(ph, 1.0);
+  #elif defined(USE_INSTANCING)
     p = instanceMatrix * p;
   #endif
   p.xyz = twistP(p.xyz);
@@ -574,6 +625,9 @@ export function createObjectEngine(outputCanvas) {
 
   const atlas = buildAtlas();
   const shared = {
+    uShapeKind: { value: 0 },
+    uShapeHalf: { value: new THREE.Vector3(1, 1, 1) },
+    uShapeExp: { value: new THREE.Vector2(2, 2) },
     uTwist: { value: 0 },
     uYMin: { value: -1 },
     uYMax: { value: 1 },
@@ -596,6 +650,19 @@ export function createObjectEngine(outputCanvas) {
     vertexShader: TILE_VERT,
     fragmentShader: TILE_FRAG,
     defines: { STICKER_SIDES_INK: 1 },
+  });
+  // cubo mágico (peças com matriz da posição resolvida, ver SCULPT)
+  const rubikTileMaterial = new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: TILE_VERT,
+    fragmentShader: TILE_FRAG,
+    defines: { SCULPT: 1 },
+  });
+  const rubikStickerMaterial = new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: TILE_VERT,
+    fragmentShader: TILE_FRAG,
+    defines: { SCULPT: 1, STICKER_SIDES_INK: 1 },
   });
   const coreMaterial = new THREE.ShaderMaterial({
     uniforms: shared,
@@ -683,8 +750,8 @@ export function createObjectEngine(outputCanvas) {
     moved = [];
   }
 
-  function makeTileMesh(count, material = tileMaterial) {
-    const geo = tileGeo.clone();
+  function makeTileMesh(count, material = tileMaterial, baseGeo = tileGeo) {
+    const geo = baseGeo.clone();
     const data = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     geo.setAttribute('aData', data);
     geo.setAttribute('aFinish', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
@@ -842,10 +909,65 @@ export function createObjectEngine(outputCanvas) {
     return fi % 2 === 0 ? 0 : FINISHES.indexOf('dots');
   }
 
+  // silhueta (cubo = sem escultura). Medidas em unidades do mundo: o bloco
+  // tem 2 de largura e 2·H/N de altura; a casca encosta no meio de cada lado.
+  const SILHOUETTES = {
+    cube: null,
+    round: { kind: 1, e: 4, m: 4 },
+    sphere: { kind: 1, e: 2, m: 2 },
+    cylinder: { kind: 1, e: 2, m: 16 },
+    capsule: { kind: 2, e: 2, m: 2 },
+  };
+  function setSilhouette(p, hy) {
+    const sil = SILHOUETTES[p.silhouette] || null;
+    shared.uShapeKind.value = sil ? sil.kind : 0;
+    shared.uShapeHalf.value.set(1, hy, 1);
+    if (sil) shared.uShapeExp.value.set(sil.e, sil.m);
+    return sil;
+  }
+  // mesma conta do shader (shapeF), pra normal de cada adesivo (sombra)
+  function shapeFJS(sil, half, x, y, z) {
+    const qx = Math.abs(x) / half[0];
+    const qy = Math.abs(y) / half[1];
+    const qz = Math.abs(z) / half[2];
+    if (sil.kind === 2) {
+      const c = Math.max(0, half[1] / half[0] - 1);
+      const dy = (qy * half[1]) / half[0];
+      const rxz = Math.hypot(qx, qz);
+      let t = rxz > 1e-5 ? 1 / rxz : 1e9;
+      if (t * dy > c) {
+        const dd = qx * qx + dy * dy + qz * qz;
+        t = (dy * c + Math.sqrt(Math.max(0, dy * dy * c * c - dd * (c * c - 1)))) / dd;
+      }
+      return 1 / t;
+    }
+    const rxz = Math.pow(Math.pow(qx, sil.e) + Math.pow(qz, sil.e), 1 / sil.e);
+    return Math.pow(Math.pow(rxz, sil.m) + Math.pow(qy, sil.m), 1 / sil.m);
+  }
+  function sculptNormal(sil, half, pt, out) {
+    const f0 = shapeFJS(sil, half, pt.x, pt.y, pt.z);
+    const k = f0 > 1 ? 1 / f0 : 1;
+    const x = pt.x * k;
+    const y = pt.y * k;
+    const z = pt.z * k;
+    const h = 1e-3;
+    out.set(
+      shapeFJS(sil, half, x + h, y, z) - shapeFJS(sil, half, x - h, y, z),
+      shapeFJS(sil, half, x, y + h, z) - shapeFJS(sil, half, x, y - h, z),
+      shapeFJS(sil, half, x, y, z + h) - shapeFJS(sil, half, x, y, z - h)
+    );
+    if (out.lengthSq() < 1e-12) out.copy(pt);
+    return out.normalize();
+  }
+
   function buildRubik(p) {
     const N = Math.max(MIN_N, Math.min(MAX_N, Math.round(p.cubeN)));
+    const H = Math.max(MIN_N, Math.min(MAX_N, Math.round(p.cubeH || N)));
     const rng = createRng(p.seed);
-    const cube = createCube(N);
+    const cube = createCube(N, H);
+    const dims = dimsOf(cube);
+    const hy = H / N;
+    const sil = setSilhouette(p, hy);
     // espessura do adesivo (em cubinhos). Sem vão o adesivo é quase uma folha:
     // com espessura, a lateral (na tinta) aparecia como uma linha preta na
     // quina entre dois lados do cubo.
@@ -872,7 +994,8 @@ export function createObjectEngine(outputCanvas) {
         const side = body * (1 - p.gap);
         return new THREE.Matrix4().compose(center, rot, new THREE.Vector3(side, side, sd));
       }
-      const edge = N - 1;
+      const edgeU = dims[b.u.findIndex((x) => x !== 0)] - 1;
+      const edgeV = dims[b.v.findIndex((x) => x !== 0)] - 1;
       const du = home[0] * b.u[0] + home[1] * b.u[1] + home[2] * b.u[2];
       const dv = home[0] * b.v[0] + home[1] * b.v[1] + home[2] * b.v[2];
       // na quina do cubo, o adesivo passa só até o MEIO da espessura do
@@ -880,10 +1003,10 @@ export function createObjectEngine(outputCanvas) {
       // mostra, e a lateral deste adesivo (na tinta) fica escondida dentro do
       // outro. Passando a espessura inteira, essa lateral caía no mesmo plano
       // da face do vizinho e virava um fio escuro na aresta.
-      const uP = du < edge ? OVER : sd / 2;
-      const uM = du > -edge ? OVER : sd / 2;
-      const vP = dv < edge ? OVER : sd / 2;
-      const vM = dv > -edge ? OVER : sd / 2;
+      const uP = du < edgeU ? OVER : sd / 2;
+      const uM = du > -edgeU ? OVER : sd / 2;
+      const vP = dv < edgeV ? OVER : sd / 2;
+      const vM = dv > -edgeV ? OVER : sd / 2;
       center.addScaledVector(u, (uP - uM) / 2).addScaledVector(v, (vP - vM) / 2);
       return new THREE.Matrix4().compose(center, rot, new THREE.Vector3(body + uP + uM, body + vP + vM, sd));
     };
@@ -925,22 +1048,63 @@ export function createObjectEngine(outputCanvas) {
     const weighted = items.map((it) => {
       if (!it.c.surface) return { w: 0 };
       const h = new THREE.Vector3(...it.c.home).multiplyScalar(0.5);
-      return { w: fragmentWeight(lp, h, (it.c.home[1] + N - 1) / Math.max(1, 2 * (N - 1)), peelDir) };
+      return { w: fragmentWeight(lp, h, (it.c.home[1] + H - 1) / Math.max(1, 2 * (H - 1)), peelDir) };
     });
-    const chosen = chooseWeighted(weighted, Math.min(p.swapCount, surfaceCount(N)), rng);
+    const chosen = chooseWeighted(weighted, Math.min(p.swapCount, surfaceCount(N, H)), rng);
     items.forEach((it, i) => {
       if (chosen.has(i)) it.lift = 1 + Math.floor(rng() * Math.max(1, Math.round(p.swapLift)));
     });
 
-    const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng);
+    const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng, H);
     const unit = 2 / N;
+    // geometria: com silhueta, a casca curva precisa de vértices no meio
+    const seg = sil ? 8 : 1;
+    const stickerGeo = new THREE.BoxGeometry(1, 1, 1, seg, seg, 1);
+    const bodyGeo = new THREE.BoxGeometry(1, 1, 1, sil ? 6 : 1, sil ? 6 : 1, sil ? 6 : 1);
+    // matriz de cada peça na posição resolvida (sem afastar): vira aHome
+    const homeOf = (c) => new THREE.Matrix4().compose(
+      new THREE.Vector3(c.home[0], c.home[1], c.home[2]).multiplyScalar(unit / 2),
+      new THREE.Quaternion(),
+      new THREE.Vector3(unit, unit, unit)
+    );
+    const half = [1, hy, 1];
+    const tmpN = new THREE.Vector3();
+    items.forEach((it) => {
+      it.home = homeOf(it.c);
+      it.homeT = new THREE.Vector3(it.c.home[0], it.c.home[1], it.c.home[2]).multiplyScalar(unit / 2);
+      it.stickers.forEach((st) => {
+        st.homeM = new THREE.Matrix4().multiplyMatrices(it.home, st.local);
+        // normal pra sombra: a da casca no meio do adesivo (sem silhueta, a do lado)
+        const mid = new THREE.Vector3(0, 0, 0.5).applyMatrix4(st.homeM);
+        st.nHome = sil ? sculptNormal(sil, half, mid, tmpN.clone()) : new THREE.Vector3(...FACE_BASIS[st.fi].n);
+      });
+      it.bodyHomeM = new THREE.Matrix4().multiplyMatrices(it.home, new THREE.Matrix4().makeScale(body, body, body));
+    });
+    const writeHome = (mesh, i, m) => {
+      const e = m.elements;
+      for (let col = 0; col < 4; col++) mesh.geometry.attributes['aHome' + col].setXYZW(i, e[col * 4], e[col * 4 + 1], e[col * 4 + 2], e[col * 4 + 3]);
+    };
+    const addHome = (mesh, count) => {
+      for (let col = 0; col < 4; col++) mesh.geometry.setAttribute('aHome' + col, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+    };
     const stickerTotal = items.reduce((s, it) => s + it.stickers.length, 0);
     // laterais do adesivo: na tinta quando tem vão (aí a espessura aparece e
     // uma lateral colorida virava fiapo de cor na quina); sem vão o adesivo é
     // uma folha e a quina deixa ver um fio da lateral — na tinta ele virava
     // uma linha escura na aresta, na cor do adesivo some
-    tileMesh = makeTileMesh(stickerTotal, p.gap > 0 ? stickerMaterial : tileMaterial);
-    bodyMesh = makeTileMesh(items.length);
+    tileMesh = makeTileMesh(stickerTotal, p.gap > 0 ? rubikStickerMaterial : rubikTileMaterial, stickerGeo);
+    bodyMesh = makeTileMesh(items.length, rubikTileMaterial, bodyGeo);
+    stickerGeo.dispose();
+    bodyGeo.dispose();
+    addHome(tileMesh, stickerTotal);
+    addHome(bodyMesh, items.length);
+    {
+      let kk = 0;
+      items.forEach((it, i) => {
+        writeHome(bodyMesh, i, it.bodyHomeM);
+        it.stickers.forEach((st) => writeHome(tileMesh, kk++, st.homeM));
+      });
+    }
     const bd = bodyMesh.geometry.attributes.aData;
     for (let i = 0; i < items.length; i++) bd.setXYZ(i, -1, 1, 1);
     bd.needsUpdate = true;
@@ -948,11 +1112,17 @@ export function createObjectEngine(outputCanvas) {
     let k = 0;
     items.forEach((it) => it.stickers.forEach((st) => fin.setX(k++, finishes[st.fi])));
     fin.needsUpdate = true;
-    rubik = { N, unit, cube, items, moves, next, faceCols, body, poseKey: null };
-    shared.uYMin.value = -1;
-    shared.uYMax.value = 1;
+    rubik = { N, H, unit, cube, items, moves, next, faceCols, body, poseKey: null };
+    shared.uYMin.value = -hy;
+    shared.uYMax.value = hy;
     const maxLift = chosen.size ? Math.max(1, Math.round(p.swapLift)) : 0;
-    boundRadius = Math.sqrt(3) * (1 + p.explode) + unit * maxLift;
+    // enquadramento: a quina do bloco, já esculpida pela silhueta
+    const corner = Math.sqrt(2 + hy * hy);
+    // (vários pontos da casca: na cápsula/cilindro o mais longe é a borda de cima, não a quina)
+    const shell = sil
+      ? Math.max(...[[1, hy, 1], [1, hy, 0], [0, hy, 0], [1, 0, 1], [1, 0, 0], [0.7, hy, 0.7]].map(([x, y, z]) => Math.hypot(x, y, z) / Math.max(1, shapeFJS(sil, half, x, y, z))))
+      : corner;
+    boundRadius = Math.max(shell, sil ? Math.max(1, hy) : 0) * (1 + p.explode) + unit * maxLift;
     poseRubik(p);
     root.add(bodyMesh);
     root.add(tileMesh);
@@ -980,7 +1150,6 @@ export function createObjectEngine(outputCanvas) {
     settle(list, nDone, `${key}:${nDone}`);
     const turnQ = nextMv && frac > 0 ? new THREE.Quaternion().setFromAxisAngle(AXES[nextMv.axis], (nextMv.turns * Math.PI * frac) / 2) : null;
 
-    const N = r.N;
     const spacing = (r.unit * (1 + p.explode)) / 2; // pos é "dobrada"
     const data = tileMesh.geometry.attributes.aData;
     const ramp = p.palette.ramp.map(hexToLinear);
@@ -997,22 +1166,23 @@ export function createObjectEngine(outputCanvas) {
         const ax = a[0] >= a[1] && a[0] >= a[2] ? 0 : a[1] >= a[2] ? 1 : 2;
         _p.addScaledVector(AXES[ax], (Math.sign(c.pos[ax]) || 1) * it.lift * r.unit);
       }
-      if (turnQ && layerOf(N, c.pos, nextMv.axis) === nextMv.layer) {
+      if (turnQ && layerIn(r.cube, c.pos, nextMv.axis) === nextMv.layer) {
         _p.applyQuaternion(turnQ);
         _q.premultiply(turnQ);
       }
-      _s.setScalar(r.unit);
-      _mw.compose(_p, _q, _s);
-      _m.copy(_mw).multiply(_basis.makeScale(r.body, r.body, r.body));
-      bodyMesh.setMatrixAt(ci, _m);
+      // a peça é desenhada na posição resolvida (aHome, onde a silhueta é
+      // esculpida) e esta matriz leva de lá até onde ela está agora:
+      // T(agora) · R · T(−resolvida)
+      _s.setScalar(1);
+      _mw.compose(_p, _q, _s).multiply(_basis.makeTranslation(-it.homeT.x, -it.homeT.y, -it.homeT.z));
+      bodyMesh.setMatrixAt(ci, _mw);
       bodyMesh.setColorAt(ci, _c.set(p.palette.ink));
       it.stickers.forEach((st) => {
-        _m.multiplyMatrices(_mw, st.local);
-        tileMesh.setMatrixAt(k, _m);
-        _n.set(...FACE_BASIS[st.fi].n).applyQuaternion(_q);
+        tileMesh.setMatrixAt(k, _mw);
+        _n.copy(st.nHome).applyQuaternion(_q);
         if (p.stickerMode === 'ramp') {
           // rampa do tema pela altura (no mundo), com o dither do Gradiente
-          const yN = c.pos[1] / Math.max(1, 2 * (N - 1)) + 0.5;
+          const yN = c.pos[1] / Math.max(1, 2 * (r.H - 1)) + 0.5;
           let tt = Math.min(1, Math.max(0, (1 - yN - (p.gradPos - p.gradWidth / 2)) / Math.max(0.02, p.gradWidth)));
           tt += (st.jitter - 0.5) * p.dither;
           if (st.mixR < p.mix) tt = st.jitter;
@@ -1134,6 +1304,7 @@ export function createObjectEngine(outputCanvas) {
 
   function applyUniforms(p) {
     shared.uTwist.value = p.shape === 'rubik' ? 0 : (p.twist * Math.PI) / 180;
+    if (p.shape !== 'rubik') shared.uShapeKind.value = 0;
     shared.uInk.value.set(p.palette.ink);
     shared.uLineW.value = p.showLines ? p.lineWeight : 0;
     shared.uIconStrength.value = p.iconStrength;
@@ -1299,7 +1470,7 @@ export function createObjectEngine(outputCanvas) {
 
   function captionText() {
     const p = params;
-    const what = p.shape === 'rubik' ? `${p.cubeN}×${p.cubeN}×${p.cubeN}` : p.shape;
+    const what = p.shape === 'rubik' ? `${p.cubeN}×${p.cubeH || p.cubeN}×${p.cubeN}` : p.shape;
     return `KATA / ${what} / ${String(p.seed).padStart(3, '0')}`;
   }
 

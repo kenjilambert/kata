@@ -33,6 +33,11 @@ export const BUILTIN_PRESETS = [
       state: {
         shape: 'rubik',
         cubeN: 5,
+        cubeH: 5,
+        silhouette: 'cube',
+        apart: true,
+        gapOn: false,
+        grainOn: true,
         explode: 0.0579,
         bodyGap: 0,
         rubikAlgo: 'spiral',
@@ -129,6 +134,7 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
   }
   if (objectState.shape === 'obj' && !hasObj) objectState.shape = 'rubik';
+  migrateState(objectState, preset.state);
   const p = preset.pattern;
   if (p) {
     if (typeof p.background === 'string') patternState.background = p.background;
@@ -137,6 +143,37 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     patternState.themeKey = p.themeKey || 'custom';
   }
   return true;
+}
+
+// formas que saíram do menu (eram malhas que não giravam) viram o cubo
+// mágico com a silhueta mais próxima; torre vira bloco mais alto que largo
+const OLD_SHAPES = { cube: 'cube', tower: 'cube', sphere: 'sphere', capsule: 'capsule', cylinder: 'cylinder', torus: 'round', knot: 'round' };
+
+// preset/link antigo: completa o que não existia (liga/desliga explícitos)
+export function migrateState(S, raw = S) {
+  if (!S.cubeH || raw.cubeH === undefined) S.cubeH = raw.cubeH ?? S.cubeN;
+  if (OLD_SHAPES[S.shape]) {
+    const old = S.shape;
+    S.silhouette = OLD_SHAPES[old];
+    S.shape = 'rubik';
+    if (old === 'tower') S.cubeH = Math.min(10, Math.round((S.cubeN || 3) * 1.7));
+  }
+  // preset de antes das silhuetas era sempre cubo
+  if (raw.silhouette === undefined && !OLD_SHAPES[raw.shape]) S.silhouette = 'cube';
+  if (!S.silhouette) S.silhouette = 'cube';
+  if (raw.apart === undefined) {
+    S.apart = (raw.swapCount ?? 0) > 0;
+    if (!S.apart) S.swapCount = 4;
+  }
+  if (raw.gapOn === undefined) {
+    S.gapOn = (raw.gap ?? 0) > 0;
+    if (!S.gapOn) S.gap = 0.08;
+  }
+  if (raw.grainOn === undefined) {
+    S.grainOn = (raw.grain ?? 0) > 0;
+    if (!S.grainOn) S.grain = 0.5;
+  }
+  return S;
 }
 
 export function loadSaved() {
