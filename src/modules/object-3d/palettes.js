@@ -44,3 +44,12 @@ export function clonePalette(key) {
     ink: p.ink,
   };
 }
+
+// paleta da aba a partir do estado de cor COMPARTILHADO do Kata
+// (core/patternState.js: tema, cores e fundo editados no Azulejo, Gradiente,
+// Espelho ou aqui) — é o que liga o Objeto aos mesmos editores das outras
+// abas. ALL_PALETTES acima fica como referência dos temas de fábrica.
+export function paletteFromPattern(state, label = 'Kata') {
+  const colors = state.colors?.length ? state.colors : [{ color: '#f2ead3', weight: 1 }];
+  return fromKataPreset({ label, background: state.background || '#0a0a0a', colors });
+}

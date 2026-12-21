@@ -3754,3 +3754,19 @@ body {
     animation: none;
   }
 }
+
+/* prévia de forma do Azulejo nos seletores de ícone da aba Objeto (Lados) */
+.ob-shape-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+}
+.ob-shape-icon svg {
+  display: block;
+}

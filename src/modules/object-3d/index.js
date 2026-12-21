@@ -8,11 +8,17 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
+import { createIconSelect } from '../../ui/controls/iconSelect.js';
+import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
+import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
+import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../../core/color.js';
+import { SHAPES } from '../grid-icons/shapes.js';
 import { downloadBlob } from '../../core/export.js';
 import { randomSeed, createRng } from '../../core/seed.js';
 import { showToast } from '../../ui/toast.js';
 import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, surfaceCount } from './engine.js';
-import { PALETTE_KEYS, ALL_PALETTES, clonePalette } from './palettes.js';
+import { paletteFromPattern } from './palettes.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
@@ -44,7 +50,7 @@ const L = {
     field: 'Campo do Gradiente', bgCells: 'Resolução do fundo', bgScale: 'Escala das manchas', bgTurb: 'Turbulência', bgSpeed: 'Velocidade do fundo', bgFull: 'Formas coladas', bgColors: 'Cores do fundo', bgMono: 'Preto e branco', bgTheme: 'Cores do tema',
     bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
     finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez',
-    finishCells: 'Pontos por adesivo', rubikCore: 'Cubinhos de dentro',
+    finishCells: 'Pontos por adesivo', sides: 'Lados', themeIcons: 'Usar ícones do tema', shuffleIcons: 'Sortear ícones', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
     shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
@@ -74,7 +80,7 @@ const L = {
     field: 'Gradient field', bgCells: 'Background resolution', bgScale: 'Blob scale', bgTurb: 'Turbulence', bgSpeed: 'Background speed', bgFull: 'Shapes touching', bgColors: 'Background colors', bgMono: 'Black and white', bgTheme: 'Theme colors',
     bgFade: 'Fade background', bgMove: 'Moving background',
     finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker',
-    finishCells: 'Dots per sticker', rubikCore: 'Inner cubies',
+    finishCells: 'Dots per sticker', sides: 'Sides', themeIcons: 'Use theme icons', shuffleIcons: 'Shuffle icons', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -129,9 +135,11 @@ export const objectState = {
   swapSpin: 40,
   jitter: 0.35,
   holes: true,
-  paletteKey: 'kata',
-  paletteName: 'kata',
-  palette: clonePalette('kata'),
+  // cor vem do estado compartilhado do Kata (patternState: tema, cores,
+  // fundo); `palette` é derivada dele a cada update. inkOverride = tinta
+  // escolhida à mão (null = a cor mais escura do tema, automática)
+  palette: null,
+  inkOverride: null,
   gradPos: 0.5,
   gradWidth: 0.35,
   dither: 0.45,
@@ -169,12 +177,23 @@ export const objectState = {
 let engine = null;
 let cleanupLang = null;
 let cleanupResize = null;
+let cleanupCombos = null;
 
 export const objectModule = {
   id: 'object',
   label: () => t('tabObject'),
 
   async mount(container) {
+    // mesmos temas do Azulejo (core/themes.js, fetch em cache). Se o Objeto
+    // for a primeira aba aberta, aplica o tema padrão como o Azulejo faria —
+    // depois disso tema/cores/formas são os mesmos em todas as abas.
+    const themes = await loadThemes();
+    const themeKeys = Object.keys(themes);
+    if (!isPatternStateInitialized()) {
+      markPatternStateInitialized();
+      applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
+    }
+    let destroyers = [];
     const root = document.createElement('div');
     root.className = 'mo-layout';
     const sidebar = document.createElement('div');
@@ -215,9 +234,64 @@ export const objectModule = {
     }
 
     // structural = refaz os ladrilhos; false = só uniforms/câmera/fundo
+    function themeName() {
+      const k = patternState.themeKey;
+      return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
+    }
+    function syncPalette() {
+      S.palette = paletteFromPattern(patternState, themeName());
+      if (S.inkOverride) S.palette.ink = S.inkOverride;
+    }
     function update(structural = true) {
-      engine.setOptions({ ...S }, { structural });
-      resultTitle.textContent = `${t('tabObject')} · ${S.palette.label || S.paletteName}`;
+      syncPalette();
+      const iconPool = patternState.shapesAllowed || [];
+      engine.setOptions({ ...S, iconPool, bgShapes: iconPool }, { structural });
+      resultTitle.textContent = `${t('tabObject')} · ${themeName()}`;
+    }
+    // mexer em tema/cor/forma compartilhados = virar "Personalizado"
+    function customized() {
+      patternState.themeKey = 'custom';
+      patternState.invertColors = false;
+      patternState.blackIcon = false;
+    }
+
+    // prévia de uma forma do Azulejo (mesmo desenho do catálogo de lá)
+    function shapeIcon(key, size = 22) {
+      const span = document.createElement('span');
+      span.className = 'ob-shape-icon';
+      if (key === 'none' || !SHAPES[key]) {
+        span.textContent = key === 'random' ? '?' : '–';
+        return span;
+      }
+      span.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${SHAPES[key].draw(size, 'currentColor', 'tl')}</svg>`;
+      return span;
+    }
+    function iconOptions() {
+      return [
+        { value: 'none', label: tl('none'), renderIcon: () => shapeIcon('none') },
+        { value: 'random', label: tl('random'), renderIcon: () => shapeIcon('random') },
+        ...ICON_SHAPES.map((k) => ({ value: k, label: t(`shape_${k}`) || k, renderIcon: () => shapeIcon(k) })),
+      ];
+    }
+    function setFaceIcon(i, icon) {
+      const was = S.faces[i].icon;
+      const f = { ...S.faces[i], icon };
+      // de "nenhum" pra um ícone: o ícone entra cobrindo o lado inteiro
+      if ((was === 'none' || !was) && icon !== 'none') Object.assign(f, { iconScale: 1, iconDensity: 1 });
+      S.faces[i] = f;
+    }
+    // um ícone por lado tirado das formas ligadas; lados que dividem a cor
+    // (pares opostos, com tema de 3 cores) ficam com formas diferentes
+    function iconsFromShapes(shuffle) {
+      let pool = (patternState.shapesAllowed || []).filter((k) => ICON_SHAPES.includes(k));
+      if (!pool.length) pool = [...ICON_SHAPES];
+      if (shuffle) {
+        const rng = createRng(randomSeed());
+        pool = pool.map((k) => [rng(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      }
+      FACE_KEYS.forEach((_, i) => setFaceIcon(i, pool[i % pool.length]));
+      update(true);
+      buildSidebar();
     }
 
     // --- helpers de controle ---
@@ -278,6 +352,9 @@ export const objectModule = {
 
     function buildSidebar() {
       const scrollTop = sidebar.scrollTop;
+      syncPalette();
+      destroyers.forEach((d) => d());
+      destroyers = [];
       sidebar.innerHTML = '';
 
       // ---- objeto ----
@@ -314,6 +391,60 @@ export const objectModule = {
       if (!isRubik) objEls.push(slider('twist', -360, 360, 1, { fmt: deg }));
       objEls.push(slider('yaw', -180, 180, 1, { fmt: deg, structural: false }));
       sidebar.appendChild(createSection(tl('shape'), objEls, { id: 'shape' }));
+
+      // ---- tema (o mesmo combo do Azulejo/Espelho, no patternState) ----
+      function renderThemeDots(key) {
+        const wrap = document.createElement('span');
+        wrap.className = 'theme-combo-preview';
+        themePreviewColorsFor(key, themes)
+          .slice(0, 4)
+          .forEach((color) => {
+            const dot = document.createElement('span');
+            dot.className = 'theme-combo-dot';
+            dot.style.background = color;
+            wrap.appendChild(dot);
+          });
+        return wrap;
+      }
+      const themeSelect = createIconSelect({
+        label: t('themeLabel'),
+        options: [
+          ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => renderThemeDots('custom') }] : []),
+          ...themeKeys.map((key) => ({ value: key, label: t(`theme_${key}`), renderIcon: () => renderThemeDots(key) })),
+        ],
+        value: patternState.themeKey ?? themeKeys[0],
+        onChange: (value) => {
+          if (value === 'custom') return;
+          applyTheme(value, themes);
+          S.inkOverride = null;
+          update(true);
+          buildSidebar();
+        },
+      });
+      destroyers.push(themeSelect.destroy);
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
+
+      // ---- lados: qual ícone do Azulejo vai em cada lado do cubo ----
+      if (isRubik) {
+        const sideEls = FACE_KEYS.map((k, i) => {
+          const c = createIconSelect({
+            label: tl(k),
+            options: iconOptions(),
+            value: S.faces[i].icon || 'none',
+            onChange: (v) => {
+              setFaceIcon(i, v);
+              update(true);
+            },
+          });
+          destroyers.push(c.destroy);
+          return c.el;
+        });
+        sideEls.push(
+          createButton({ label: tl('themeIcons'), onClick: () => iconsFromShapes(false) }).el,
+          createButton({ label: tl('shuffleIcons'), onClick: () => iconsFromShapes(true) }).el
+        );
+        sidebar.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
+      }
 
       // ---- faces (por face no cubo; geral nas malhas) ----
       const faceEls = [];
@@ -369,17 +500,20 @@ export const objectModule = {
           }).el
         );
       }
-      faceEls.push(
-        createSelect({
+      if (!isRubik) {
+        const iconSel = createIconSelect({
           label: tl('icon'),
-          options: [
-            { value: 'none', label: tl('none') },
-            { value: 'random', label: tl('random') },
-            ...ICON_SHAPES.map((k) => ({ value: k, label: t(`shape_${k}`) || k })),
-          ],
-          value: faceValue('icon'),
-          onChange: (v) => setFace('icon', v),
-        }).el,
+          options: iconOptions(),
+          value: faceValue('icon') || 'none',
+          onChange: (v) => {
+            selectedFaces().forEach((i) => setFaceIcon(i, v));
+            update(true);
+          },
+        });
+        destroyers.push(iconSel.destroy);
+        faceEls.push(iconSel.el);
+      }
+      faceEls.push(
         createSelect({
           label: tl('iconOrient'),
           options: [
@@ -495,13 +629,27 @@ export const objectModule = {
       );
 
       // ---- cor ----
-      const rampSw = createColorSwatches({
-        label: tl('ramp'),
-        colors: S.palette.ramp.map((c) => ({ color: c, weight: 1 })),
+      // MESMOS controles de cor do Azulejo/Espelho, no patternState
+      // compartilhado: a cor mexida aqui aparece nas outras abas e vice-versa
+      const colorSw = createColorSwatches({
+        label: t('paletteLabel'),
+        colors: patternState.colors,
         onChange: (colors) => {
-          S.palette.ramp = colors.map((c) => c.color).slice(0, 8);
-          S.paletteName = 'custom';
+          patternState.colors = colors;
+          customized();
           update(true);
+        },
+      });
+      const rotateBtn = createButton({
+        label: t('rotateColorsButton'),
+        onClick: () => {
+          patternState.colors = patternState.colors.map((e) => {
+            const { h, s: sat, l } = hexToHsl(e.color);
+            return { ...e, color: hslToHex(h + 30, sat, l) };
+          });
+          customized();
+          update(true);
+          buildSidebar();
         },
       });
       const colorInput = (labelKey, get, set) => {
@@ -516,7 +664,6 @@ export const objectModule = {
         input.value = get();
         input.addEventListener('input', () => {
           set(input.value);
-          S.paletteName = 'custom';
           update(true);
         });
         row.append(lab, input);
@@ -526,18 +673,8 @@ export const objectModule = {
         createSection(
           tl('color'),
           [
-            createSelect({
-              label: tl('palette'),
-              options: PALETTE_KEYS.map((k) => ({ value: k, label: ALL_PALETTES[k].label })),
-              value: S.paletteKey,
-              onChange: (v) => {
-                S.paletteKey = v;
-                S.paletteName = v;
-                S.palette = clonePalette(v);
-                update(true);
-                buildSidebar();
-              },
-            }).el,
+            colorSw.el,
+            rotateBtn.el,
             ...(isRubik
               ? [
                   select('stickerMode', [
@@ -546,11 +683,16 @@ export const objectModule = {
                   ], true, () => buildSidebar()),
                 ]
               : []),
-            colorInput('bg', () => S.palette.bg, (v) => (S.palette.bg = v)),
-            colorInput('ink', () => S.palette.ink, (v) => (S.palette.ink = v)),
+            colorInput('bg', () => patternState.background || S.palette.bg, (v) => {
+              patternState.background = v;
+              customized();
+            }),
+            colorInput('ink', () => S.palette.ink, (v) => (S.inkOverride = v)),
+            ...(S.inkOverride
+              ? [createButton({ label: tl('inkAuto'), onClick: () => { S.inkOverride = null; update(true); buildSidebar(); } }).el]
+              : []),
             ...(!isRubik || S.stickerMode === 'ramp'
               ? [
-                  rampSw.el,
                   slider('gradPos', 0, 100, 1, { fmt: pct, scale: 100 }),
                   slider('gradWidth', 2, 100, 1, { fmt: pct, scale: 100 }),
                   slider('dither', 0, 100, 1, { fmt: pct, scale: 100 }),
@@ -564,6 +706,53 @@ export const objectModule = {
           { id: 'colors' }
         )
       );
+
+      // ---- gerar paleta a partir de 1 cor (o mesmo do Azulejo) ----
+      const harmonyRow = document.createElement('div');
+      harmonyRow.className = 'harmony-row';
+      const harmonyInput = document.createElement('input');
+      harmonyInput.type = 'color';
+      harmonyInput.title = t('harmonyBaseColorLabel');
+      harmonyInput.setAttribute('aria-label', t('harmonyBaseColorLabel'));
+      harmonyInput.value = patternState.harmonyBaseColor;
+      harmonyInput.addEventListener('input', () => (patternState.harmonyBaseColor = harmonyInput.value));
+      const harmonyBtn = createButton({
+        label: t('generateHarmonyButton'),
+        onClick: () => {
+          patternState.colors = generateHarmoniousPalette(patternState.harmonyBaseColor, patternState.harmonyCount);
+          customized();
+          update(true);
+          buildSidebar();
+        },
+      });
+      harmonyRow.append(harmonyInput, harmonyBtn.el);
+      const harmonyCount = createSlider({
+        label: t('harmonyCountLabel'),
+        min: 1,
+        max: 8,
+        step: 1,
+        value: patternState.harmonyCount,
+        formatValue: (v) => `${v}`,
+        onChange: (v) => (patternState.harmonyCount = v),
+      });
+      sidebar.appendChild(createSection(t('harmonySectionTitle'), [harmonyRow, harmonyCount.el], { id: 'harmony' }));
+
+      // ---- formas ligadas (as do Azulejo): o que "Aleatório", "Usar ícones
+      // do tema" e o fundo usam. Formas desenhadas à mão do Azulejo não
+      // entram aqui (o atlas 3D só tem o catálogo), mas ficam guardadas lá.
+      const catalog = Object.fromEntries(ICON_SHAPES.filter((k) => SHAPES[k]).map((k) => [k, SHAPES[k]]));
+      const handDrawn = (patternState.shapesAllowed || []).filter((k) => !catalog[k]);
+      const shapesGrid = createShapeToggleGrid({
+        label: t('shapesSection'),
+        shapes: catalog,
+        value: (patternState.shapesAllowed || []).filter((k) => catalog[k]),
+        onChange: (value) => {
+          patternState.shapesAllowed = [...value, ...handDrawn];
+          customized();
+          update(true);
+        },
+      });
+      sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
 
       // ---- câmera ----
       sidebar.appendChild(
@@ -652,7 +841,7 @@ export const objectModule = {
         onClick: async () => {
           const blob = await engine.exportPNG(3000);
           if (blob) {
-            downloadBlob(blob, `kata-objeto-${S.shape}-${S.paletteKey}-${S.seed}.png`);
+            downloadBlob(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
             flashExportSuccess(pngBtn.el);
           }
         },
@@ -678,9 +867,8 @@ export const objectModule = {
       const rng = createRng(randomSeed());
       const pick = (arr) => arr[Math.floor(rng() * arr.length)];
       const r = (a, b) => a + rng() * (b - a);
-      S.paletteKey = rng() < 0.5 ? 'kata' : pick(PALETTE_KEYS);
-      S.paletteName = S.paletteKey;
-      S.palette = clonePalette(S.paletteKey);
+      applyTheme(rng() < 0.5 ? 'kata' : pick(themeKeys.filter((k) => k !== 'blank')), themes);
+      S.inkOverride = null;
       if (S.shape !== 'obj') S.shape = rng() < 0.7 ? 'rubik' : pick(['cube', 'tower', 'sphere', 'torus', 'knot']);
       S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
       S.rubikAlgo = pick(['random', 'random', 'checker', 'stripes', 'cross', 'spiral']);
@@ -761,12 +949,14 @@ export const objectModule = {
 
     // atalho pra testes/automação: window.__kataObject
     window.__kataObject = { state: S, engine, update, buildSidebar, layout, loadModelFile: loadObjFile };
+    cleanupCombos = () => destroyers.forEach((d) => d());
   },
 
   unmount() {
     cleanupLang?.();
     cleanupResize?.();
-    cleanupLang = cleanupResize = null;
+    cleanupCombos?.();
+    cleanupLang = cleanupResize = cleanupCombos = null;
     engine?.dispose();
     engine = null;
   },

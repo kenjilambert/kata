@@ -351,10 +351,18 @@ function faceDefs(hx, hy, hz) {
   ];
 }
 
+// formas que o ícone "Aleatório" pode sortear: as ligadas em "Formas" (as
+// mesmas do Azulejo, patternState.shapesAllowed); sem nenhuma do catálogo, todas
+let iconPool = ICON_SHAPES;
+function setIconPool(keys) {
+  const ok = (keys || []).filter((k) => ICON_SHAPES.includes(k));
+  iconPool = ok.length ? ok : ICON_SHAPES;
+}
+
 function pickIcon(face, rng) {
   if (!face.icon || face.icon === 'none') return -1;
   if (rng() >= face.iconDensity) return -1;
-  const key = face.icon === 'random' ? ICON_SHAPES[Math.floor(rng() * ICON_SHAPES.length)] : face.icon;
+  const key = face.icon === 'random' ? iconPool[Math.floor(rng() * iconPool.length)] : face.icon;
   const orient = face.iconOrient === 'random' ? ORIENTS[Math.floor(rng() * 4)] : face.iconOrient;
   return iconIndex(key, orient);
 }
@@ -1307,6 +1315,7 @@ export function createObjectEngine(outputCanvas) {
   return {
     setOptions(next, { structural = true } = {}) {
       params = next;
+      setIconPool(next.iconPool);
       if (structural) rebuild();
       else applyUniforms(params);
       dirty = true;

@@ -72,9 +72,10 @@ Depois abrir `http://localhost:5543`. Cache do `http.server`: se o navegador ser
   object-3d/         — "Objeto": pôster 3D (three.js vendorizado em src/vendor/three, CSP fechado).
                         rubik.js = modelo PURO do cubo mágico (N³ cubinhos, 6N² adesivos, giros em
                         inteiros, testado em tests/rubik.test.mjs); engine.js desenha (cubo mágico,
-                        cubo/torre de ladrilhos, malhas e .obj/.stl); palettes.js = temas do core.
-                        Temas têm 3–4 cores: o lado oposto do cubo se diferencia por ACABAMENTO
-                        (pontilhado/listras/xadrez), nunca por cor fora do tema.
+                        cubo/torre de ladrilhos, malhas e .obj/.stl). Cor, tema e formas vêm do
+                        patternState compartilhado (mesmos editores do Azulejo/Espelho; palettes.js
+                        só converte). Lados que dividem cor se diferenciam pelo ÍCONE (ou acabamento),
+                        nunca por cor fora do tema.
 /tests               — node --test, só propriedades (sem snapshots de SVG)
 /tools               — build-assets.py (importmap/preload/versões/sw), make-icons.py (ícones PWA)
 ```
