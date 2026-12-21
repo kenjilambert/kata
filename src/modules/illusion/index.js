@@ -89,6 +89,8 @@ const L = {
     paintHint: 'Com o pincel ligado, arrastar pinta em vez de mover o centro. A pintura fica por cima de qualquer figura e sai no PNG.',
     paintHintAv: 'No Avesso, Inverte vira os cubos onde você pinta.',
     tc_light: 'Clara', tc_n: 'Cor',
+    frame: 'Moldura', cut: 'Recorte', cutNone: 'Sem', cutShape: 'Forma', cutSize: 'Tamanho do recorte', cutInvert: 'Figura fora da forma',
+    margin: 'Margem', grid: 'Grade', gridNone: 'Sem', frameHint: 'O recorte usa as formas ligadas em Formas, na ordem delas.',
     textSec: 'Texto', textInput: 'O que escrever', textPh: 'Um título pro pôster', textOp: 'O texto', to_over: 'Por cima', to_inside: 'Figura dentro', to_cut: 'Recortado', to_invert: 'Inverte',
     textColor: 'Cor do texto', textSize: 'Tamanho', textPos: 'Onde', tp_top: 'Em cima', tp_middle: 'No meio', tp_bottom: 'Embaixo', textAlign: 'Alinhar', ta_left: 'Esquerda', ta_center: 'Centro', ta_right: 'Direita',
     textHint: 'Figura dentro: a ilusão só aparece dentro das letras. Recortado: as letras vazam a figura.',
@@ -148,6 +150,8 @@ const L = {
     paintHint: 'With the brush on, dragging paints instead of moving the center. The painting sits over any figure and goes into the PNG.',
     paintHintAv: 'In Inside out, Inverts flips the cubes where you paint.',
     tc_light: 'Light', tc_n: 'Color',
+    frame: 'Frame', cut: 'Cutout', cutNone: 'None', cutShape: 'Shape', cutSize: 'Cutout size', cutInvert: 'Figure outside the shape',
+    margin: 'Margin', grid: 'Grid', gridNone: 'None', frameHint: 'The cutout uses the shapes turned on in Shapes, in their order.',
     textSec: 'Text', textInput: 'What to write', textPh: 'A title for the poster', textOp: 'The text', to_over: 'On top', to_inside: 'Figure inside', to_cut: 'Cut out', to_invert: 'Inverts',
     textColor: 'Text color', textSize: 'Size', textPos: 'Where', tp_top: 'Top', tp_middle: 'Middle', tp_bottom: 'Bottom', textAlign: 'Align', ta_left: 'Left', ta_center: 'Center', ta_right: 'Right',
     textHint: 'Figure inside: the illusion only shows inside the letters. Cut out: the letters punch through the figure.',
@@ -243,6 +247,11 @@ export const illusionState = {
   textSize: 100,
   textPos: 'middle',
   textAlign: 'center',
+  cut: 0,
+  cutSize: 90,
+  cutInvert: false,
+  margin: 0,
+  grid: 0,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -832,6 +841,24 @@ export const illusionModule = {
         );
       }
       pane.appendChild(createSection(tl('textSec'), textEls, { id: 'il-text', collapsed: !S.text.trim() }));
+
+      // moldura: recorte numa forma grande, margem e grade fina
+      const nShapes = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
+      const frameEls = [
+        createStepper({ label: tl('cut'), min: 0, max: nShapes, step: 1, value: Math.min(S.cut, nShapes), formatValue: (v) => (v === 0 ? tl('cutNone') : tl('cutShape') + ' ' + v), onChange: (v) => ((S.cut = v), update(), (v > 0) !== frameEls.cutOn && buildSidebar()) }).el,
+      ];
+      frameEls.cutOn = S.cut > 0;
+      if (S.cut > 0)
+        frameEls.push(
+          createSlider({ label: tl('cutSize'), min: 40, max: 130, step: 5, value: S.cutSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.cutSize = v), update()) }).el,
+          toggle('cutInvert'),
+          hint(tl('frameHint'))
+        );
+      frameEls.push(
+        createSlider({ label: tl('margin'), min: 0, max: 20, step: 1, value: S.margin, formatValue: (v) => `${v}%`, onChange: (v) => ((S.margin = v), update()) }).el,
+        seg('grid', [0, 2, 3, 4, 6].map((n) => ({ value: n, label: n === 0 ? tl('gridNone') : `${n}×${n}` })))
+      );
+      pane.appendChild(createSection(tl('frame'), frameEls, { id: 'il-frame', collapsed: !(S.cut || S.margin || S.grid) }));
 
       // pincel: pintar por cima da figura, como num pôster
       const paintEls = [createToggleSwitch({ label: tl('paintOn'), value: S.paintOn, onChange: (v) => ((S.paintOn = v), buildSidebar()) }).el];

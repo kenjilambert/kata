@@ -83,6 +83,11 @@ uniform float uWarp;     // Ondular: ondas que passam pela figura inteira
 uniform sampler2D uText; // texto do pôster (vermelho = letra)
 uniform int uTextOp;     // 0 nada, 1 por cima, 2 só dentro, 3 recortado, 4 inverte
 uniform vec3 uTextCol;
+uniform float uCutK;     // Recorte: qual forma (-1 = sem recorte)
+uniform float uCutS;     // Recorte: tamanho (fração do lado menor)
+uniform int uCutInv;     // Recorte: 1 = a figura fica fora da forma
+uniform float uMargin;   // Margem: fração do lado menor
+uniform float uGridN;    // Grade: casas por lado (0 = sem)
 uniform float uSteps;    // Escada: degraus no lado comprido
 uniform vec3 uStairBox;  // Escada: centro na tela e tamanho (feitos no JS)
 out vec4 outColor;
@@ -891,6 +896,28 @@ void main() {
       res = mix(res, alt, pm);
     }
   }
+  // moldura do pôster: recorte numa forma do Kata, margem e grade fina
+  vec2 fc = gl_FragCoord.xy;
+  float mn = min(uRes.x, uRes.y);
+  if (uCutK >= 0.0 && uShapeN > 0) {
+    vec2 lc = (fc - 0.5 * uRes) / (uCutS * mn) + 0.5;
+    float inside = 0.0;
+    if (lc.x > 0.0 && lc.x < 1.0 && lc.y > 0.0 && lc.y < 1.0) {
+      vec2 cell = vec2(mod(uCutK, 4.0), floor(uCutK / 4.0));
+      inside = textureLod(uAtlas, (cell + clamp(vec2(lc.x, 1.0 - lc.y), 0.004, 0.996)) * 0.25, 0.0).a;
+    }
+    if (uCutInv == 1) inside = 1.0 - inside;
+    res = mix(uInk, res, inside);
+  }
+  float mg = uMargin * mn;
+  if (uMargin > 0.0 && (fc.x < mg || fc.y < mg || fc.x > uRes.x - mg || fc.y > uRes.y - mg)) res = uInk;
+  if (uGridN > 0.5) {
+    vec2 a0 = vec2(mg), a1 = uRes - mg;
+    vec2 g = (fc - a0) / (a1 - a0) * uGridN;
+    vec2 dg = abs(g - floor(g + 0.5)) * (a1 - a0) / uGridN;
+    float lw = max(1.5, mn * 0.0032);
+    if (fc.x >= a0.x - lw && fc.x <= a1.x + lw && fc.y >= a0.y - lw && fc.y <= a1.y + lw) res = mix(res, uLight, 1.0 - smoothstep(lw * 0.5 - 0.5, lw * 0.5 + 0.5, min(dg.x, dg.y)));
+  }
   if (uTextOp > 0) {
     float tk = texture(uText, gl_FragCoord.xy / uRes).r;
     if (uTextOp == 1) res = mix(res, uTextCol, tk);
@@ -1025,7 +1052,7 @@ export function createIllusionEngine(canvas) {
     }
     U = P.U;
   }
-  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol'];
+  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol', 'uCutK', 'uCutS', 'uCutInv', 'uMargin', 'uGridN'];
   useKind('spiral');
   // as outras figuras compilam aos poucos, em segundo plano
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
@@ -1297,6 +1324,11 @@ export function createIllusionEngine(canvas) {
     gl.uniform1i(U.uPaintOp, paintUsed ? { none: 0, swap: 1, bg: 2, invert: 3 }[opts.paintOp] ?? 0 : 0);
     gl.uniform1f(U.uWarp, (opts.warp ?? 0) / 100);
     ensureText();
+    gl.uniform1f(U.uCutK, opts.cut > 0 && shapeN > 0 ? Math.min(shapeN, opts.cut) - 1 : -1);
+    gl.uniform1f(U.uCutS, (opts.cutSize ?? 90) / 100);
+    gl.uniform1i(U.uCutInv, opts.cutInvert ? 1 : 0);
+    gl.uniform1f(U.uMargin, (opts.margin ?? 0) / 100);
+    gl.uniform1f(U.uGridN, opts.grid ?? 0);
     gl.uniform1i(U.uTextOp, textOn ? { over: 1, inside: 2, cut: 3, invert: 4 }[opts.textOp] ?? 0 : 0);
     gl.uniform3fv(U.uTextCol, hexToRgb(opts.textColor || '#f2ecc8'));
     gl.activeTexture(gl.TEXTURE3);
