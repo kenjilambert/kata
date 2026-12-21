@@ -39,6 +39,7 @@ import {
   dimsOf,
   quarterOk,
 } from './rubik.js';
+import { buildMosaic, buildFractal, createXray, createPush, springAt } from './fx.js';
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { PYRA_TIP, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, impossibleTriangle, impossibleCube, IMPOSSIBLE_VIEW, TETRA_V } from './puzzles.js';
 
@@ -692,6 +693,11 @@ export function createObjectEngine(outputCanvas) {
   let impCenter = new THREE.Vector3(); // meio da figura NA TELA (gira em volta dele)
   let impWalk = null; // peças andando em volta do triângulo
   let puzzle = null; // Skewb / Pyraminx
+  let mosaic = null; // Mosaico de cubos
+  let fractal = null; // Cubo dentro de cubo
+  const xray = createXray();
+  const push = createPush();
+  const xrayCanvas = document.createElement('canvas');
   const meshUniforms = {
     ...shared,
     uRamp: { value: Array.from({ length: MAX_RAMP }, () => new THREE.Color()) },
@@ -776,6 +782,10 @@ export function createObjectEngine(outputCanvas) {
     m.dispose();
   }
   function clearScene() {
+    mosaic?.dispose();
+    fractal?.dispose();
+    mosaic = fractal = null;
+    push.reset();
     disposeCarved(carvedMesh);
     disposeCarved(overlayMesh);
     carvedMesh = overlayMesh = null;
@@ -1379,6 +1389,12 @@ export function createObjectEngine(outputCanvas) {
         _p.applyQuaternion(turnQ);
         _q.premultiply(turnQ);
       }
+      if (p.push) {
+        // sem afastar, a posição é 0: o empurrão vai na direção do meio da peça
+        _pushDir.set(...pc.pos).normalize();
+        _pushAt.copy(_pushDir).multiplyScalar(0.8).add(_p);
+        pushPiece(i, _p, p, _pushDir, _pushAt);
+      }
       _mw.compose(_p, _q, _s);
       if (P.fix) _mw.premultiply(P.fix);
       carvedMesh.setMatrixAt(i, _mw);
@@ -1532,6 +1548,7 @@ export function createObjectEngine(outputCanvas) {
         _p.applyQuaternion(turnQ);
         _q.premultiply(turnQ);
       }
+      if (p.push) pushPiece(ci, _p, p);
       // a peça é desenhada na posição resolvida (aHome, onde a silhueta é
       // esculpida) e esta matriz leva de lá até onde ela está agora:
       // T(agora) · R · T(−resolvida)
@@ -1562,6 +1579,19 @@ export function createObjectEngine(outputCanvas) {
     bodyMesh.instanceMatrix.needsUpdate = true;
     bodyMesh.instanceColor.needsUpdate = true;
     data.needsUpdate = true;
+  }
+
+  // empurrar com o mouse: a peça perto do mouse vai pra fora (do meio do objeto)
+  const _pushDir = new THREE.Vector3();
+  const _pushAt = new THREE.Vector3();
+  const _pushTmp = new THREE.Vector3();
+  function pushPiece(key, pos, p, dir = null, at = null) {
+    const d = dir || _pushDir.copy(pos).normalize();
+    if (!dir && pos.lengthSq() < 1e-8) return;
+    _pushTmp.copy(at || pos);
+    const before = _pushTmp.clone();
+    push.apply(key, _pushTmp, d, root.matrixWorld, impView ? ortho : camera, 0.55 * (p.pushAmount ?? 1));
+    pos.add(_pushTmp.sub(before));
   }
 
   // animação sem fim: resolvido → embaralha → pausa → resolve (um pouco
@@ -1723,13 +1753,53 @@ export function createObjectEngine(outputCanvas) {
   function rebuild() {
     clearScene();
     applyUniforms(params);
+    rebuildInner();
+    if (params.spring && (rubik || puzzle)) boundRadius *= 1 + (params.springAmount ?? 0.5) * 0.75;
+  }
+  function rebuildInner() {
     if (params.shape === 'rubik') {
       if (params.puzzle === 'skewb' || params.puzzle === 'pyramid') buildPuzzle(params);
       else if (params.puzzle === 'impossible') buildImpossible(params);
-      else buildRubik(params);
+      else if (params.puzzle === 'mosaic') {
+        mosaic = buildMosaic(params);
+        mosaic.meshes.forEach((m) => root.add(m));
+        boundRadius = mosaic.boundRadius;
+        mosaic.pose(time, params);
+      } else {
+        buildRubik(params);
+        if (params.fractal && rubik && !rubik.carved) attachFractal(params);
+      }
     }
     else if (params.shape === 'cube' || params.shape === 'tower') buildCube(params);
     else buildMesh(params);
+  }
+
+  // cubo dentro de cubo: cada peça de fora vira um cubinho girando
+  function attachFractal(p) {
+    const r = rubik;
+    const items = r.items.map((it, i) => ({ it, i })).filter(({ it }) => it.c.surface);
+    const ramp = p.palette.ramp.map(hexToLinear);
+    fractal = buildFractal({
+      count: items.length,
+      n: p.fractalN === 3 ? 3 : 2,
+      ink: p.palette.ink,
+      light: p.light,
+      parent: (k, out) => {
+        const { it, i } = items[k];
+        bodyMesh.getMatrixAt(i, out);
+        return out.multiply(it.bodyHomeM);
+      },
+      colorOf: (k) => {
+        const { it } = items[k];
+        const faces = new Array(6).fill(null);
+        it.stickers.forEach((st) => (faces[st.fi] = stickerColor(p, r.H, ramp, r.faceCols, it.c, st, new THREE.Color())));
+        return faces;
+      },
+    });
+    bodyMesh.visible = false;
+    tileMesh.visible = false;
+    fractal.meshes.forEach((m) => root.add(m));
+    fractal.pose(time, p.turnSpeed, false);
   }
 
   // ---- câmera ----
@@ -1757,7 +1827,13 @@ export function createObjectEngine(outputCanvas) {
   // o "girar sozinho" aqui vira esse giro.
   function placeOrtho(w, h) {
     const p = params;
-    const d = impView;
+    // mostrar o truque: sai do ângulo certo e volta (a figura não fecha)
+    let d = impView;
+    if (p.impReveal) {
+      const ph = (time * 0.35) % 1;
+      const a = Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.35) / 0.65))) ** 2 * 0.62;
+      d = impView.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).normalize();
+    }
     const dist = boundRadius * 4 + 2;
     ortho.position.copy(d).multiplyScalar(dist).add(impCenter);
     ortho.up.set(0, 1, 0);
@@ -1778,6 +1854,7 @@ export function createObjectEngine(outputCanvas) {
     CU.uOrtho.value = true;
     CU.uCamDir.value.copy(d).multiplyScalar(-1);
   }
+  const revealOn = () => !!(impView && params && params.impReveal && params.motion !== false);
 
   // ---- composição 2D do pôster ----
   // fundo = o do tema. Em "campo", é o mesmo campo do módulo Gradiente
@@ -1928,6 +2005,21 @@ export function createObjectEngine(outputCanvas) {
       renderer.render(overlayScene, cam);
       renderer.autoClear = true;
     }
+    // raio X: o objeto inteiro bem apagado e, por cima, as arestas de todas
+    // as peças (até as de dentro: as linhas não se escondem)
+    const xr = xrayTargets();
+    if (xr) {
+      xrayCanvas.width = gw;
+      xrayCanvas.height = gh;
+      xrayCanvas.getContext('2d').drawImage(glCanvas, 0, 0);
+      const hidden = root.children.filter((o) => o.visible);
+      hidden.forEach((o) => (o.visible = false));
+      const g = xray.group(xr);
+      root.add(g);
+      renderer.render(scene, cam);
+      root.remove(g);
+      hidden.forEach((o) => (o.visible = true));
+    }
 
     bufferCanvas.width = w;
     bufferCanvas.height = h;
@@ -1938,6 +2030,12 @@ export function createObjectEngine(outputCanvas) {
     // mesmo (duas metades no mesmo lugar, a textura parecia bugada)
     ctx.clearRect(0, 0, w, h);
     applyMirror(ctx, bufferCanvas, w, h);
+    if (xr) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(xrayCanvas, 0, 0, w, h);
+      ctx.restore();
+    }
     ctx.drawImage(glCanvas, 0, 0, w, h);
 
     if (params.grain > 0) {
@@ -1976,6 +2074,19 @@ export function createObjectEngine(outputCanvas) {
       ctx.fillText(txt, x + pad, y + pad + fs * 0.55);
       ctx.restore();
     }
+  }
+
+  // o que entra no raio X: cubo de camadas reto e o mosaico (as peças
+  // recortadas da silhueta e dos outros quebra-cabeças não são caixas)
+  function xrayTargets() {
+    const p = params;
+    if (!p || !p.xray) return null;
+    const light = p.palette.colors[0] || '#f1eec0';
+    if (mosaic) return [{ mesh: mosaic.meshes[0], color: light }, { mesh: mosaic.meshes[1] }];
+    if (fractal) return [{ mesh: fractal.meshes[0], color: light }, { mesh: fractal.meshes[1] }];
+    if (rubik && !rubik.carved && bodyMesh && tileMesh) return [{ mesh: bodyMesh, color: light }, { mesh: tileMesh }];
+    if (tileMesh && (p.shape === 'cube' || p.shape === 'tower')) return [{ mesh: tileMesh }];
+    return null;
   }
 
   function handSig() {
@@ -2178,16 +2289,19 @@ export function createObjectEngine(outputCanvas) {
       outputCanvas.width = size.w;
       outputCanvas.height = size.h;
     }
+    push.frame();
+    if (mosaic) mosaic.pose(time, params);
     if (rubik) {
       // respirar no cubo: os cubinhos se afastam e voltam, devagar
-      const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
+      const p = withSpring(params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params);
       if (params.handOn) poseHand(p);
       else if (params.turnAnim) animateRubik(p, time);
       // parado: pose fixa (senão ficava congelado no meio de um giro)
       else poseRubik(p);
     }
+    if (fractal) fractal.pose(time, params.turnSpeed, params.turnAnim !== false && params.motion !== false && !params.handOn);
     if (puzzle) {
-      const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
+      const p = withSpring(params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params);
       if (params.handOn && !impView) poseHand(p);
       else if (params.turnAnim) animatePuzzle(p, time);
       else posePuzzle(p);
@@ -2200,9 +2314,19 @@ export function createObjectEngine(outputCanvas) {
     composite(ctx, size.w, size.h);
   }
 
+  // mola: as peças saem e voltam balançando (soma no afastar)
+  function withSpring(p) {
+    if (!p.spring || p.motion === false) return p;
+    return { ...p, explode: p.explode + (p.springAmount ?? 0.5) * springAt(time) };
+  }
   function isAnimated() {
     if (handBusy()) return true;
+    if (params && params.push && push.busy()) return true;
     if (paused) return false;
+    if (mosaic && params.turnAnim) return true;
+    if (fractal && params.turnAnim && params.motion !== false) return true;
+    if (revealOn()) return true;
+    if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
     if (impWalk && params && params.impWalk && params.motion !== false) return true;
     return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (params.bgMode === 'field' && params.bgMove));
   }
@@ -2228,6 +2352,11 @@ export function createObjectEngine(outputCanvas) {
       dirty = true;
     },
     // pausar: o tempo para onde está (o giro e a volta ficam do jeito que estavam)
+    // empurrar com o mouse: posição em -1..1 na imagem
+    setPointer(x, y, inside) {
+      push.setPointer(x, y, inside, size.w / size.h);
+      if (params && params.push) dirty = true;
+    },
     setPaused(v) {
       paused = !!v;
       lastTs = null;
