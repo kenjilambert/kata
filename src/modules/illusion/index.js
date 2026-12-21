@@ -1,4 +1,4 @@
-// Aba Ilusão: figuras de ilusão de ótica, animadas, nas cores do tema do
+// Aba Ilusão (ilusão de ótica): figuras de ilusão de ótica, animadas, nas cores do tema do
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
 import { t, getLang, onLangChange } from '../../core/i18n.js';

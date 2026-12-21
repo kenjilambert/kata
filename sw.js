@@ -21,7 +21,7 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = 'd7b0ac4b9c49';
+const ASSET_VERSION = 'a1abbdfd4e7f';
 const CACHE_NAME = `kata-${ASSET_VERSION}`;
 
 const PRECACHE = [
@@ -62,14 +62,25 @@ function isImmutable(url) {
   return url.searchParams.has('v') || url.pathname.startsWith('/fonts/');
 }
 
+// página HTML no lugar de um .js/.css: é a página inicial que o servidor
+// devolve quando não acha o arquivo (com 200). Nunca pode ir pro cache.
+function isWrongHtml(url, response) {
+  return !url.pathname.endsWith('.html') && (response.headers.get('content-type') || '').includes('text/html');
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
+  const url = new URL(request.url);
   const cached = await cache.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  // só guarda resposta boa e de verdade — um 404 ou erro de rede guardado
-  // viraria "imutável" pra sempre.
-  if (response.ok) cache.put(request, response.clone());
+  if (cached && !isWrongHtml(url, cached)) return cached;
+  if (cached) await cache.delete(request);
+  let response = await fetch(request);
+  // veio a página no lugar do arquivo (às vezes guardada pelo próprio
+  // navegador): pede de novo direto pro servidor, sem o cache do navegador
+  if (isWrongHtml(url, response)) response = await fetch(new Request(request, { cache: 'reload' }));
+  // só guarda resposta boa e de verdade — um 404, erro de rede ou página no
+  // lugar do arquivo guardado viraria "imutável" pra sempre.
+  if (response.ok && !isWrongHtml(url, response)) cache.put(request, response.clone());
   return response;
 }
 
