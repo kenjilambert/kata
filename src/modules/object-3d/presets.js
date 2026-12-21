@@ -9,6 +9,7 @@
 // (STORAGE_KEY), e qualquer um vira link: #object=<base64url do JSON>.
 
 import { SHAPES } from '../grid-icons/shapes.js';
+import { decodeState } from '../../core/share.js';
 import { MIN_N, MAX_N } from './rubik.js';
 
 export const STORAGE_KEY = 'kata-object-presets';
@@ -476,26 +477,10 @@ export function storeSaved(list) {
   }
 }
 
-// base64url de UTF-8 (o JSON pode ter acento em nome de preset)
-export function encodePreset(preset) {
-  const bytes = new TextEncoder().encode(JSON.stringify(preset));
-  let bin = '';
-  bytes.forEach((b) => (bin += String.fromCharCode(b)));
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function decodePreset(text) {
-  try {
-    const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    return null;
-  }
-}
+// o código do link é o mesmo de toda aba
+export { encodeState as encodePreset, decodeState as decodePreset } from '../../core/share.js';
 
 export function presetFromHash(hash = location.hash) {
   const m = new RegExp(`^#${HASH_KEY}=(.+)$`).exec(hash || '');
-  return m ? decodePreset(m[1]) : null;
+  return m ? decodeState(m[1]) : null;
 }

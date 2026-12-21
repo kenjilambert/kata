@@ -5,6 +5,7 @@ import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
+import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
 
 initCustomCursor();
 
@@ -203,6 +204,17 @@ function renderGalleryButton() {
 }
 renderGalleryButton();
 onLangChange(renderGalleryButton);
+
+// lista de atalhos: botão "?" (só em tela com teclado) e a tecla ?
+const keysButton = document.getElementById('keys-button');
+const labelKeysButton = () => {
+  keysButton.title = shortcutsLabel();
+  keysButton.setAttribute('aria-label', shortcutsLabel());
+};
+labelKeysButton();
+onLangChange(labelKeysButton);
+keysButton.addEventListener('click', openShortcuts);
+listenHelpKey();
 
 function renderLangSwitcher() {
   langSwitcherEl.innerHTML = '';

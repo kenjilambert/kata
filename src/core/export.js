@@ -97,9 +97,9 @@ export function exportSvgString(svgString, filename = 'padrao.svg', { ratio = nu
   downloadBlob(blob, filename);
 }
 
-export function exportPngFromSvgString(
+// SVG → PNG (Blob), sem baixar
+export function rasterizeSvgToPng(
   svgString,
-  filename = 'padrao.png',
   { targetSize = DEFAULT_PNG_TARGET_SIZE, ratio = null, background = null } = {}
 ) {
   return new Promise((resolve, reject) => {
@@ -138,8 +138,7 @@ export function exportPngFromSvgString(
             reject(new Error('Falha ao gerar PNG'));
             return;
           }
-          downloadBlob(pngBlob, filename);
-          resolve();
+          resolve(pngBlob);
         }, 'image/png');
       } catch (err) {
         reject(err);
@@ -153,4 +152,20 @@ export function exportPngFromSvgString(
     };
     img.src = url;
   });
+}
+
+export async function exportPngFromSvgString(svgString, filename = 'padrao.png', options = {}) {
+  downloadBlob(await rasterizeSvgToPng(svgString, options), filename);
+}
+
+// Copia um PNG pra área de transferência. Recebe a PROMISE do blob: o Safari só
+// aceita se o ClipboardItem nascer dentro do clique.
+export async function copyPngToClipboard(blobPromise) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Área de transferência indisponível');
+  const png = Promise.resolve(blobPromise).then((b) => {
+    if (!b) throw new Error('Falha ao gerar PNG');
+    return b;
+  });
+  png.catch(() => {}); // quem avisa é o write logo abaixo
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 }

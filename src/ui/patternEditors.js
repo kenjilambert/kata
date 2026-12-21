@@ -119,7 +119,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
       });
     return wrap;
   };
-  return createIconSelect({
+  const sel = createIconSelect({
     label,
     options: [
       ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => dots('custom') }] : []),
@@ -132,6 +132,34 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
       onChange?.(v);
     },
   });
+  // setas ‹ ›: o jeito mais rápido de ver a peça em todos os temas
+  // ([ e ] no teclado clicam nelas, ver ui/shortcuts.js)
+  const arrow = (d) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'theme-arrow-button';
+    b.dataset.themeStep = String(d);
+    b.textContent = d < 0 ? '‹' : '›';
+    b.title = t(d < 0 ? 'previousTheme' : 'nextTheme');
+    b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', () => {
+      const at = keys.indexOf(patternState.themeKey);
+      const next = at < 0 ? (d > 0 ? 0 : keys.length - 1) : (at + d + keys.length) % keys.length;
+      const hadFocus = document.activeElement === b;
+      applyTheme(keys[next], themes);
+      sel.value = keys[next];
+      onChange?.(keys[next]);
+      // a aba costuma refazer o painel: o foco segue na seta nova
+      if (hadFocus && !b.isConnected) document.querySelector(`#app [data-theme-step="${d}"]`)?.focus();
+    });
+    return b;
+  };
+  const combo = sel.el.querySelector('.icon-select-combo');
+  const row = document.createElement('div');
+  row.className = 'theme-row';
+  combo.replaceWith(row);
+  row.append(arrow(-1), combo, arrow(1));
+  return sel;
 }
 
 // A ordem das seções é a mesma em toda aba (a do Azulejo):

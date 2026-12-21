@@ -6,13 +6,21 @@ import { getLang } from '../core/i18n.js';
 import { createButton, flashExportSuccess } from './controls/button.js';
 import { addToGallery, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
+import { bindShortcuts } from './shortcuts.js';
+import { copyPngToClipboard } from '../core/export.js';
+import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
 
 // marcador: guardar na galeria
 const SAVE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
 
+const LINK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.4 6M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.2-1.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 8h12v12H8z" fill="currentColor"/><path d="M16 5H5v11" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+// lado maior da imagem copiada: nítida no Figma e nos Slides sem pesar
+const COPY_SIZE = 2000;
+
 const L = {
-  pt: { back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto do link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from the link', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -27,8 +35,15 @@ const stores = new Map();
  * @param {() => (HTMLCanvasElement|null)} [o.canvas]  de onde tirar a miniatura
  * @param {number} [o.limit]
  * @param {() => boolean} [o.skipKeys]  true quando o Ctrl+Z é de outra coisa (ex.: girar à mão)
+ * @param {(long: number) => Promise<Blob>} [o.exportBlob]  PNG com esse lado maior (liga o Copiar imagem)
+ * @param {{lucky?: () => void, png?: () => void, pause?: () => void}} [o.actions]  atalhos Espaço, E e P
+ * @param {() => HTMLElement} [o.stage]  o que vai pra tela cheia (tecla F)
+ * @param {boolean} [o.share]  botão Link (padrão: sim)
+ * @param {(snap: any) => any} [o.forLink]  tira do estado o que não cabe num link
+ * @param {(snap: any) => any} [o.cleanLink]  confere limites do que veio de um link; null recusa
+ * @param {boolean} [o.readLink]  false quando a própria aba lê o #<aba>= (padrão: sim)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, share = true, forLink, cleanLink, readLink = true }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
@@ -125,16 +140,55 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       b.el.title = tl(k) + (k === 'back' ? ' (Ctrl+Z)' : ' (Ctrl+Shift+Z)');
       b.el.setAttribute('aria-label', tl(k));
     }
-    saveBtn.title = tl('save');
-    saveBtn.setAttribute('aria-label', tl('save'));
+    for (const [b, k, key] of [[saveBtn, 'save', ' (S)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
+      if (!b) continue;
+      b.title = tl(k) + key;
+      b.setAttribute('aria-label', tl(k));
+    }
   }
   listBtn.el.classList.add('kh-toggle');
+  const iconButton = (icon, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'control-button control-button-default kh-save';
+    b.innerHTML = icon;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  // link: a peça inteira no endereço, editável por quem abrir
+  async function copyLink() {
+    flush();
+    try {
+      const raw = JSON.parse(JSON.stringify(capture()));
+      const url = buildLink(id, forLink ? forLink(raw) : raw);
+      if (url.length > MAX_LINK_CODE) return showToast(tl('linkBig'), { kind: 'info' });
+      await navigator.clipboard.writeText(url);
+      flashExportSuccess(linkBtn);
+      showToast(tl('linkOk'), { kind: 'success', duration: 1800 });
+    } catch (err) {
+      console.error(err);
+      showToast(tl('linkFail'), { kind: 'error' });
+    }
+  }
+  let copying = false;
+  async function copyImage() {
+    if (copying) return;
+    copying = true;
+    try {
+      await copyPngToClipboard(exportBlob(COPY_SIZE));
+      flashExportSuccess(copyBtn);
+      showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
+    } catch (err) {
+      console.error(err);
+      showToast(tl('copyFail'), { kind: 'error' });
+    } finally {
+      copying = false;
+    }
+  }
+  const linkBtn = share ? iconButton(LINK_ICON, copyLink) : null;
+  const copyBtn = exportBlob ? iconButton(COPY_ICON, copyImage) : null;
   // guardar na galeria: o estado inteiro (igual ao do histórico) + miniatura
-  const saveBtn = document.createElement('button');
-  saveBtn.type = 'button';
-  saveBtn.className = 'control-button control-button-default kh-save';
-  saveBtn.innerHTML = SAVE_ICON;
-  saveBtn.addEventListener('click', async () => {
+  async function saveToGallery() {
     flush();
     let snap;
     try {
@@ -151,8 +205,11 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       console.error(err);
       showToast(tl('saveFail'), { kind: 'error' });
     }
-  });
-  row.append(backBtn.el, fwdBtn.el, listBtn.el, saveBtn);
+  }
+  const saveBtn = iconButton(SAVE_ICON, saveToGallery);
+  const icons = [saveBtn, linkBtn, copyBtn].filter(Boolean);
+  row.style.setProperty('--kh-icons', icons.length);
+  row.append(backBtn.el, fwdBtn.el, listBtn.el, ...icons);
   const strip = document.createElement('div');
   strip.className = 'kh-strip';
   strip.setAttribute('role', 'list');
@@ -164,7 +221,15 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     backBtn.el.disabled = st.index <= 0;
     fwdBtn.el.disabled = st.index >= n - 1;
     const lab = listBtn.el.querySelector('.control-button-label');
-    if (lab) lab.textContent = n ? `${tl('history')} ${st.index + 1}/${n}` : tl('history');
+    // a palavra some quando a barra é estreita (ver .kh-word); o número fica
+    if (lab) {
+      const word = document.createElement('span');
+      word.className = 'kh-word';
+      word.textContent = tl('history') + ' ';
+      lab.replaceChildren(word, `${n ? st.index + 1 : 0}/${n}`);
+    }
+    listBtn.el.title = tl('history');
+    listBtn.el.setAttribute('aria-label', `${tl('history')} ${n ? st.index + 1 : 0}/${n}`);
     listBtn.el.setAttribute('aria-expanded', String(st.open));
     listBtn.el.classList.toggle('is-active', st.open);
     strip.hidden = !st.open;
@@ -198,35 +263,41 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  // Ctrl+Z / Ctrl+Shift+Z (ou Ctrl+Y), fora de campos de texto
-  function onKey(e) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (skipKeys?.()) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) step(-1);
-    else if ((k === 'z' && e.shiftKey) || k === 'y') step(1);
-    else return;
-    e.preventDefault();
-  }
 
   render();
 
-  // veio da Galeria: aplica o item assim que a aba terminar de montar
-  const fromGallery = takePendingOpen(id);
-  if (fromGallery) {
+  // veio da Galeria ou de um link: aplica assim que a aba terminar de montar
+  let incoming = takePendingOpen(id);
+  let openedMsg = 'opened';
+  const fromLink = !incoming && readLink ? takeLinkState(id) : undefined;
+  if (fromLink !== undefined) {
+    let clean = null;
+    try {
+      clean = fromLink && matchShape(fromLink, JSON.parse(JSON.stringify(capture())));
+      if (clean && !Object.keys(clean).length) clean = null;
+      if (clean && cleanLink) clean = cleanLink(clean);
+    } catch (err) {
+      console.error(err);
+      clean = null;
+    }
+    if (clean) {
+      incoming = clean;
+      openedMsg = 'linkOpened';
+    } else showToast(tl('linkBad'), { kind: 'error' });
+  }
+  if (incoming) {
     setTimeout(() => {
       if (!el.isConnected) return;
       restoring = true;
       try {
-        restore(fromGallery);
+        restore(incoming);
       } catch (err) {
         console.error(err);
       }
       setTimeout(() => {
         restoring = false;
         record();
-        showToast(tl('opened'), { kind: 'success', duration: 1800 });
+        showToast(tl(openedMsg), { kind: 'success', duration: 1800 });
       }, 120);
     }, 150);
   }
@@ -248,8 +319,10 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     },
     isRestoring: () => restoring,
     listenKeys() {
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
+      return bindShortcuts(
+        { ...actions, undo: () => step(-1), redo: () => step(1), save: saveToGallery, copy: exportBlob && copyImage, stage },
+        skipKeys
+      );
     },
     // depois de reconstruir o painel, devolve o mesmo elemento atualizado
     refresh: render,

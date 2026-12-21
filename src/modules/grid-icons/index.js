@@ -2298,6 +2298,7 @@ export const gridIconsModule = {
       themePrevButton.className = 'theme-arrow-button';
       themePrevButton.textContent = '‹';
       themePrevButton.title = t('previousTheme');
+      themePrevButton.dataset.themeStep = '-1';
       themePrevButton.addEventListener('click', () => cycleTheme(-1));
 
       const themeNextButton = document.createElement('button');
@@ -2305,6 +2306,7 @@ export const gridIconsModule = {
       themeNextButton.className = 'theme-arrow-button';
       themeNextButton.textContent = '›';
       themeNextButton.title = t('nextTheme');
+      themeNextButton.dataset.themeStep = '1';
       themeNextButton.addEventListener('click', () => cycleTheme(1));
 
       const themeCombo = document.createElement('div');

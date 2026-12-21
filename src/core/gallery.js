@@ -136,6 +136,17 @@ export function takePendingOpen(tab) {
   return p.snap;
 }
 
+// ---- levar uma imagem pra Textura ----
+let pendingImage = null;
+export function setPendingImage(blob) {
+  pendingImage = blob;
+}
+export function takePendingImage() {
+  const b = pendingImage;
+  pendingImage = null;
+  return b;
+}
+
 // quem troca de aba (main.js registra o seletor de abas aqui)
 let navigate = null;
 export function setTabNavigator(fn) {

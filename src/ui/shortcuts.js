@@ -1,0 +1,112 @@
+// Atalhos de teclado iguais em toda aba, e a janelinha que lista todos.
+// Cada aba diz o que sabe fazer; tecla sem ação não faz nada nem aparece na lista.
+import { getLang } from '../core/i18n.js';
+
+const L = {
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Back', redo: 'Forward', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', space: 'Space' },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+export const shortcutsLabel = () => tl('open');
+
+const FIELD = 'input, textarea, select, [contenteditable]';
+// com o foco num destes, Espaço aciona o próprio controle
+const ACTIVE = 'button, a[href], summary, label, [role=slider], [role=switch], [role=radio], [role=tab], [role=option], [role=menuitem], [role=button]';
+const BLOCKED = '.mode-panel:not([hidden]), dialog[open], .draw-overlay, [role=dialog][aria-modal=true]';
+
+let active = null; // as ações da aba aberta
+
+export function toggleFullscreen(el) {
+  if (document.fullscreenElement) return document.exitFullscreen?.();
+  return el?.requestFullscreen?.()?.catch?.(() => {});
+}
+
+/**
+ * @param {object} actions  { lucky, save, png, copy, undo, redo, pause, stage: () => el, theme: (±1) => void }
+ * @param {() => boolean} [skip]  true quando as teclas são de outra coisa agora
+ * @returns {() => void} desliga
+ */
+export function bindShortcuts(actions, skip) {
+  const step = (d) => (actions.theme ? actions.theme(d) : document.querySelector(`#app [data-theme-step="${d}"]`)?.click());
+  function onKey(e) {
+    if (e.defaultPrevented || e.altKey || e.target?.closest?.(FIELD) || document.querySelector(BLOCKED) || skip?.()) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    let run = null;
+    if (e.ctrlKey || e.metaKey) {
+      if (k === 'z' && !e.shiftKey) run = actions.undo;
+      else if ((k === 'z' && e.shiftKey) || k === 'y') run = actions.redo;
+      // com texto selecionado, Ctrl+C copia o texto
+      else if (k === 'c' && !e.shiftKey && !e.repeat && !String(getSelection() || '')) run = actions.copy;
+    } else if (e.repeat) return;
+    else if (k === ' ') run = e.target?.closest?.(ACTIVE) ? null : actions.lucky;
+    else if (k === 's') run = actions.save;
+    else if (k === 'e') run = actions.png;
+    else if (k === 'p') run = actions.pause;
+    else if (k === 'f') run = actions.stage && (() => toggleFullscreen(actions.stage()));
+    else if (k === '[') run = () => step(-1);
+    else if (k === ']') run = () => step(1);
+    if (!run) return;
+    e.preventDefault();
+    run();
+  }
+  active = actions;
+  window.addEventListener('keydown', onKey);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    if (active === actions) active = null;
+  };
+}
+
+export function openShortcuts() {
+  document.querySelector('dialog.keys-dialog')?.close();
+  const a = active || {};
+  const rows = [
+    [a.lucky, [tl('space')], 'lucky'],
+    [a.save, ['S'], 'save'],
+    [a.png, ['E'], 'png'],
+    [a.copy, ['Ctrl', 'C'], 'copy'],
+    [a.undo, ['Ctrl', 'Z'], 'undo'],
+    [a.redo, ['Ctrl', 'Shift', 'Z'], 'redo'],
+    [active, ['[', ']'], 'theme'],
+    [a.pause, ['P'], 'pause'],
+    [a.stage, ['F'], 'fullscreen'],
+    [true, ['?'], 'help'],
+  ].filter(([on]) => on);
+  const d = document.createElement('dialog');
+  d.className = 'keys-dialog';
+  d.setAttribute('aria-label', tl('title'));
+  const h = document.createElement('h2');
+  h.textContent = tl('title');
+  const dl = document.createElement('dl');
+  for (const [, keys, name] of rows) {
+    const dt = document.createElement('dt');
+    keys.forEach((k) => {
+      const el = document.createElement('kbd');
+      el.textContent = k;
+      dt.appendChild(el);
+    });
+    const dd = document.createElement('dd');
+    dd.textContent = tl(name);
+    dl.append(dt, dd);
+  }
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'control-button control-button-primary';
+  close.textContent = tl('close');
+  close.addEventListener('click', () => d.close());
+  d.append(h, dl, close);
+  // clique fora fecha
+  d.addEventListener('click', (e) => e.target === d && d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+}
+
+// "?" vale em qualquer aba, inclusive na Galeria
+export function listenHelpKey() {
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.target?.closest?.(FIELD) || document.querySelector(BLOCKED)) return;
+    e.preventDefault();
+    openShortcuts();
+  });
+}
