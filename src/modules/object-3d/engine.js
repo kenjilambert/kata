@@ -689,6 +689,8 @@ export function createObjectEngine(outputCanvas) {
   overlayScene.add(overlayRoot);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
   let impView = null; // direção de quem olha a figura impossível
+  let impCenter = new THREE.Vector3(); // meio da figura NA TELA (gira em volta dele)
+  let impWalk = null; // peças andando em volta do triângulo
   let puzzle = null; // Skewb / Pyraminx
   const meshUniforms = {
     ...shared,
@@ -1414,8 +1416,12 @@ export function createObjectEngine(outputCanvas) {
     carvedCommon(p);
     setFaceFrames(FACE_BASIS);
     setShellUniforms(null, [1, 1, 1]);
-    const main = cells.filter((c) => !c.top).map(mk);
-    const top = cells.filter((c) => c.top).map(mk);
+    // as peças podem andar em volta (só no caminho fechado): aí cada peça
+    // existe nas duas malhas e aparece numa só, conforme a casa onde está
+    const loop = variant === 'triangle' && cells.jump;
+    const main = (loop ? cells : cells.filter((c) => !c.top)).map(mk);
+    const top = (loop ? cells : cells.filter((c) => c.top)).map(mk);
+    impWalk = loop ? { cells, jump: cells.jump, topUpTo: cells.topUpTo, u } : null;
     carvedMesh = createCarvedMesh(main, carvedMaterial);
     root.add(carvedMesh);
     if (top.length) {
@@ -1428,7 +1434,57 @@ export function createObjectEngine(outputCanvas) {
       for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ident);
       m.instanceMatrix.needsUpdate = true;
     });
-    boundRadius = Math.max(...cells.map((c) => Math.hypot(...c.p))) * u * (1 + p.explode) + u;
+    // enquadra e gira em volta do meio do desenho na tela, não do meio do
+    // bloco 3D (no triângulo os dois são bem diferentes: girava torto)
+    const d = impView;
+    const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
+    const up = d.clone().cross(right);
+    const k = u * (1 + p.explode);
+    const scr = cells.map((c) => {
+      const v = new THREE.Vector3(...c.p).multiplyScalar(k);
+      return [v.dot(right), v.dot(up)];
+    });
+    const lo = [Math.min(...scr.map((q) => q[0])), Math.min(...scr.map((q) => q[1]))];
+    const hi = [Math.max(...scr.map((q) => q[0])), Math.max(...scr.map((q) => q[1]))];
+    const cx = (lo[0] + hi[0]) / 2;
+    const cy = (lo[1] + hi[1]) / 2;
+    impCenter = right.clone().multiplyScalar(cx).addScaledVector(up, cy);
+    boundRadius = Math.max(...scr.map((q) => Math.hypot(q[0] - cx, q[1] - cy))) + u;
+    if (impWalk) poseImpossible(p);
+  }
+
+  // triângulo com as peças andando: a peça k está na casa (k + passo); da
+  // última casa pra primeira ela anda até "primeira + (n,n,n)", que na tela
+  // é o mesmo lugar, e então vira a primeira (agora desenhada por cima)
+  const _far = new THREE.Matrix4().makeTranslation(1e4, 1e4, 1e4);
+  function poseImpossible(p) {
+    const W = impWalk;
+    if (!W || !carvedMesh) return;
+    const L = W.cells.length;
+    const walking = p.impWalk && p.motion !== false;
+    // aos pulinhos: parada inteira na casa (a ilusão fica perfeita) e um
+    // deslize rápido pra próxima; deslizando todas juntas, os cantos ficam
+    // meio vazios, então quanto menos tempo nisso, melhor
+    const tt = walking ? time * 1.1 : 0;
+    const fr = tt - Math.floor(tt);
+    const sl = Math.min(1, Math.max(0, (fr - 0.72) / 0.28));
+    const step = Math.floor(tt) + sl * sl * (3 - 2 * sl);
+    const k = W.u * (1 + p.explode);
+    const at = (i) => (i < L ? W.cells[i].p : W.cells[0].p.map((v, a) => v + W.jump[a]));
+    W.cells.forEach((c, i) => {
+      const s = (((i + step) % L) + L) % L;
+      const i0 = Math.floor(s);
+      const f = s - i0;
+      const a = at(i0);
+      const b = at(i0 + 1);
+      const pos = a.map((v, ax) => v + (b[ax] - v) * f);
+      _mw.makeTranslation((pos[0] - c.p[0]) * k, (pos[1] - c.p[1]) * k, (pos[2] - c.p[2]) * k);
+      const onTop = i0 <= W.topUpTo;
+      carvedMesh.setMatrixAt(i, onTop ? _far : _mw);
+      if (overlayMesh) overlayMesh.setMatrixAt(i, onTop ? _mw : _far);
+    });
+    carvedMesh.instanceMatrix.needsUpdate = true;
+    if (overlayMesh) overlayMesh.instanceMatrix.needsUpdate = true;
   }
 
   // estado do cubo depois de `done` giros de `seq` (cacheado: na animação o
@@ -1700,9 +1756,9 @@ export function createObjectEngine(outputCanvas) {
     const p = params;
     const d = impView;
     const dist = boundRadius * 4 + 2;
-    ortho.position.copy(d).multiplyScalar(dist);
+    ortho.position.copy(d).multiplyScalar(dist).add(impCenter);
     ortho.up.set(0, 1, 0);
-    ortho.lookAt(0, 0, 0);
+    ortho.lookAt(impCenter);
     ortho.rotateZ(((p.roll + time * p.speed) * Math.PI) / 180);
     const aspect = w / h;
     const half = (boundRadius * 1.08) / p.zoom;
@@ -2056,6 +2112,7 @@ export function createObjectEngine(outputCanvas) {
       if (params.turnAnim) animatePuzzle(p, time);
       else posePuzzle(p);
     }
+    if (impWalk && params.impWalk) poseImpossible(params);
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;
@@ -2066,6 +2123,7 @@ export function createObjectEngine(outputCanvas) {
   function isAnimated() {
     if (handBusy()) return true;
     if (paused) return false;
+    if (impWalk && params && params.impWalk && params.motion !== false) return true;
     return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (params.bgMode === 'field' && params.bgMove));
   }
 

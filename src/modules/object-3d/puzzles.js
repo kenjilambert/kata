@@ -204,7 +204,13 @@ export function impossibleTriangle(L) {
   for (let i = 0; i <= n; i++) cells.push({ p: [i, 0, 0], top: i <= 1 });
   for (let j = 1; j <= n; j++) cells.push({ p: [n, j, 0], top: false });
   for (let k = 1; k < n; k++) cells.push({ p: [n, n, k], top: false });
-  return center(cells);
+  // é um caminho fechado: depois do último vem o primeiro, deslocado de
+  // (n, n, n) — a direção de quem olha, então na tela é o mesmo lugar.
+  // Isso deixa as peças andarem em volta sem fim (ver engine: walk)
+  const out = center(cells).map((c, i) => ({ ...c, i }));
+  out.jump = [n, n, n];
+  out.topUpTo = 1; // as duas primeiras casas vão por cima
+  return out;
 }
 
 // Cubo impossível: a armação de um cubo (só as 12 arestas). Uma aresta de
