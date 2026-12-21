@@ -40,6 +40,8 @@ import {
 
 export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
 // acabamentos de adesivo (o índice vai pro shader)
+const BG_PHASE = 4;
+
 export const FINISHES = ['solid', 'dots', 'stripes', 'checker'];
 
 export const ICON_SHAPES = VIDEO_SHAPES;
@@ -1152,7 +1154,9 @@ export function createObjectEngine(outputCanvas) {
         // tamanho da casa — sem espaço entre elas; a cor continua vindo do campo
         shapeScale: p.bgFull ? 1000 : 1,
       },
-      p.bgMove ? time * (p.bgSpeed ?? 0.4) : 0
+      // começa o campo adiantado: no começo (tempo 0) ele estava quase todo
+      // escuro, e a abertura — o que se vê ao entrar na aba — saía toda preta
+      BG_PHASE + (p.bgMove ? time * (p.bgSpeed ?? 0.4) : 0)
     );
     ctx.drawImage(bgCanvas, 0, 0);
     if (p.bgFade > 0) {
