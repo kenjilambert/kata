@@ -18,6 +18,7 @@ import { createIllusionEngine, KINDS, diskMinQ } from './engine.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
 import { encodePreset, decodePreset } from '../object-3d/presets.js';
+import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
@@ -89,6 +90,7 @@ const L = {
     paintHint: 'Com o pincel ligado, arrastar pinta em vez de mover o centro. A pintura fica por cima de qualquer figura e sai no PNG.',
     paintHintAv: 'No Avesso, Inverte vira os cubos onde você pinta.',
     tc_light: 'Clara', tc_n: 'Cor',
+    variations: 'Variações', varTitle: 'Variações', varHint: 'Clique numa pra usar. Variar de novo sorteia outras nove.', varAgain: 'Variar de novo',
     frame: 'Moldura', cut: 'Recorte', cutNone: 'Sem', cutShape: 'Forma', cutSize: 'Tamanho do recorte', cutInvert: 'Figura fora da forma',
     margin: 'Margem', grid: 'Grade', gridNone: 'Sem', frameHint: 'O recorte usa as formas ligadas em Formas, na ordem delas.',
     textSec: 'Texto', textInput: 'O que escrever', textPh: 'Um título pro pôster', textOp: 'O texto', to_over: 'Por cima', to_inside: 'Figura dentro', to_cut: 'Recortado', to_invert: 'Inverte',
@@ -150,6 +152,7 @@ const L = {
     paintHint: 'With the brush on, dragging paints instead of moving the center. The painting sits over any figure and goes into the PNG.',
     paintHintAv: 'In Inside out, Inverts flips the cubes where you paint.',
     tc_light: 'Light', tc_n: 'Color',
+    variations: 'Variations', varTitle: 'Variations', varHint: 'Click one to use it. Vary again draws nine more.', varAgain: 'Vary again',
     frame: 'Frame', cut: 'Cutout', cutNone: 'None', cutShape: 'Shape', cutSize: 'Cutout size', cutInvert: 'Figure outside the shape',
     margin: 'Margin', grid: 'Grid', gridNone: 'None', frameHint: 'The cutout uses the shapes turned on in Shapes, in their order.',
     textSec: 'Text', textInput: 'What to write', textPh: 'A title for the poster', textOp: 'The text', to_over: 'On top', to_inside: 'Figure inside', to_cut: 'Cut out', to_invert: 'Inverts',
@@ -400,6 +403,117 @@ export const illusionModule = {
         shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
+      history?.recordSoon();
+    }
+    // histórico: cada mudança vira uma versão (com cores e pintura)
+    const history = createHistory({
+      id: 'illusion',
+      capture: snap,
+      restore: (p) => {
+        applySnap(p);
+        presetSel = '';
+        layout();
+        update();
+        buildSidebar();
+      },
+      canvas: () => canvas,
+    });
+    const offKeys = history.listenKeys();
+
+    // variações: nove versões perto da atual, desenhadas no próprio canvas
+    function mutate(base) {
+      const v = structuredClone(base);
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
+      const r = Math.random;
+      v.seed = 1 + Math.floor(r() * 996);
+      v.colorShift = (v.colorShift + 1 + Math.floor(r() * 3)) % 4;
+      if (r() < 0.6) v.density = Math.max(6, Math.min(64, 2 * Math.round((v.density * (0.7 + r() * 0.7)) / 2)));
+      if (r() < 0.5) v.twist = Math.max(0, Math.min(1, Math.round((v.twist + (r() - 0.5) * 0.5) * 100) / 100));
+      if (r() < 0.4) v.shapeRhythm = pick(['row', 'alt', 'one']);
+      if (r() < 0.25) v.invert = !v.invert;
+      if (r() < 0.3) v.colorMode = pick(['two', 'ink', 'colors']);
+      if (r() < 0.3) v.zoom = Math.round(v.zoom * pick([0.7, 0.85, 1.25, 1.5]));
+      if (v.kind === 'avesso') {
+        if (r() < 0.6) v.avFreq = pick([30, 45, 60, 75, 90, 100]);
+        if (r() < 0.4) v.avSplit = pick([0, 1, 2]);
+        if (r() < 0.35) v.avFlip = pick(['noise', 'rings', 'lines', 'alt']);
+        if (r() < 0.3) v.avColor = pick(['row', 'cube', 'one']);
+        if (r() < 0.2) v.avFaces = !v.avFaces;
+      }
+      if (v.kind === 'cubes' || v.kind === 'truchet') v.cubeFlip = r() < 0.3 ? pick(['wave', 'all', 'checker', 'still']) : v.cubeFlip;
+      if (v.kind === 'infinite' || v.kind === 'droste') {
+        if (r() < 0.5) v.infCells = 3 + Math.floor(r() * 4);
+        if (r() < 0.4) v.infTurn = pick([0, 8, 15, 25]);
+      }
+      return v;
+    }
+    function openVariations() {
+      const keep = structuredClone(S);
+      const wasMotion = S.motion;
+      const overlay = document.createElement('div');
+      overlay.className = 'draw-overlay';
+      const modal = document.createElement('div');
+      modal.className = 'draw-modal il-var-modal';
+      const head = document.createElement('div');
+      head.className = 'draw-modal-header';
+      const title = document.createElement('span');
+      title.className = 'draw-modal-title';
+      title.textContent = tl('varTitle');
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'draw-close-btn';
+      close.textContent = '×';
+      close.setAttribute('aria-label', 'Fechar');
+      head.append(title, close);
+      const grid = document.createElement('div');
+      grid.className = 'il-var-grid';
+      modal.style.setProperty('--il-var-ratio', String(ratio()));
+      const foot = document.createElement('div');
+      foot.className = 'ob-dock-row';
+      const again = createButton({ label: tl('varAgain'), onClick: () => fill() });
+      foot.append(again.el);
+      const note = hint(tl('varHint'));
+      modal.append(head, grid, note, foot);
+      overlay.appendChild(modal);
+      document.body.appendChild(overlay);
+      let done = false;
+      const finish = (chosen) => {
+        if (done) return;
+        done = true;
+        Object.assign(S, chosen || keep);
+        S.motion = wasMotion;
+        update();
+        buildSidebar();
+        if (chosen) history.record();
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+      };
+      const onKey = (e) => e.key === 'Escape' && finish(null);
+      document.addEventListener('keydown', onKey);
+      close.addEventListener('click', () => finish(null));
+      overlay.addEventListener('click', (e) => e.target === overlay && finish(null));
+      function fill() {
+        grid.innerHTML = '';
+        const t = 3.2;
+        for (let i = 0; i < 9; i++) {
+          const v = i === 4 ? structuredClone(keep) : mutate(keep);
+          Object.assign(S, v, { motion: false });
+          update();
+          engine.renderAt(t);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'il-var-item' + (i === 4 ? ' is-current' : '');
+          const img = new Image();
+          img.alt = '';
+          img.src = canvas.toDataURL('image/jpeg', 0.82);
+          b.appendChild(img);
+          b.addEventListener('click', () => finish({ ...v, motion: wasMotion }));
+          grid.appendChild(b);
+        }
+        Object.assign(S, keep, { motion: false });
+        update();
+      }
+      fill();
     }
 
     // arrastar na imagem = mover o centro da figura
@@ -530,6 +644,7 @@ export const illusionModule = {
     }
 
     function lucky() {
+      history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       S.kind = pick(KINDS);
       S.density = 10 + Math.floor(Math.random() * 40);
@@ -579,6 +694,7 @@ export const illusionModule = {
       presetSel = '';
       update();
       buildSidebar();
+      history.record();
     }
 
     function buildSidebar() {
@@ -909,6 +1025,7 @@ export const illusionModule = {
         options: presetOpts,
         value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
         onChange: (v) => {
+          history.record();
           presetSel = v;
           const keepFormat = S.format;
           Object.assign(S, structuredClone(DEFAULT_STATE), { format: keepFormat });
@@ -999,8 +1116,10 @@ export const illusionModule = {
       }
       const r2 = document.createElement('div');
       r2.className = 'ob-dock-row';
-      r2.append(luckyBtn.el, pngBtn.el, recBtn.el);
-      dock.append(r1, r2);
+      const varBtn = createButton({ label: tl('variations'), onClick: openVariations });
+      r2.append(luckyBtn.el, varBtn.el, pngBtn.el, recBtn.el);
+      dock.append(history.el, r1, r2);
+      history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;
     }
@@ -1021,6 +1140,8 @@ export const illusionModule = {
       update();
     });
     cleanup = [
+      offKeys,
+      () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
       offLang,
       () => destroyers.forEach((d) => d()),
@@ -1030,7 +1151,7 @@ export const illusionModule = {
       () => previewWrap.removeEventListener('touchmove', blockScroll),
     ];
     // atalho pra testes/automação
-    window.__kataIllusion = { state: S, engine, update, buildSidebar, layout };
+    window.__kataIllusion = { state: S, engine, update, buildSidebar, layout, history };
   },
 
   unmount() {

@@ -2334,6 +2334,94 @@ body {
   max-width: calc(100vw - 40px);
 }
 
+/* Histórico de qualquer aba (ui/history.js): Voltar, Avançar e a faixa de
+   miniaturas que abre acima dos botões */
+.kh-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kh-row .control-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.kh-toggle.is-active {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+.kh-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.kh-strip[hidden] {
+  display: none;
+}
+.kh-item {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  cursor: pointer;
+  font-weight: 700;
+}
+.kh-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kh-item:hover,
+.kh-item:focus-visible {
+  border-color: var(--accent-2);
+}
+.kh-item.is-current {
+  border-color: var(--accent);
+}
+
+/* Ilusão: nove variações da figura atual; a do meio é a de agora */
+.il-var-modal {
+  /* as três linhas cabem na altura da tela */
+  width: min(760px, calc(100vw - 40px), calc((100vh - 230px) / 3 * var(--il-var-ratio, 0.8) * 3 + 56px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+.il-var-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.il-var-item {
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+  cursor: pointer;
+  aspect-ratio: var(--il-var-ratio, 0.8);
+  transition: border-color 0.15s ease, transform 0.15s var(--ease-expressive);
+}
+.il-var-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.il-var-item:hover,
+.il-var-item:focus-visible {
+  border-color: var(--accent-2);
+}
+.il-var-item.is-current {
+  border-color: var(--accent);
+}
+
 .draw-modal-header {
   display: flex;
   align-items: center;
