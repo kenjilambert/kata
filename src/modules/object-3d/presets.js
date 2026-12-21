@@ -10,7 +10,7 @@
 
 import { SHAPES } from '../grid-icons/shapes.js';
 import { decodeState } from '../../core/share.js';
-import { MIN_N, MAX_N } from './rubik.js';
+import { MIN_N, MAX_N, FACE_KEYS } from './rubik.js';
 
 export const STORAGE_KEY = 'kata-object-presets';
 export const HASH_KEY = 'object';
@@ -304,6 +304,41 @@ const SKIP = new Set(['palette', 'handOn']);
 // limites dos números que viram laço por quadro (mesmos do painel): link
 // mexido com 1e9 travaria a aba
 const RANGES = {
+  height: [0.1, 4],
+  springAmount: [0.1, 1.5],
+  echoShift: [0, 1],
+  reflectAmt: [0.05, 1],
+  manySpread: [0, 180],
+  bodyGap: [0, 1.5],
+  turnPartial: [0, 1],
+  turnSpeed: [0.1, 6],
+  gap: [0, 0.5],
+  depth: [0, 1.5],
+  lineWeight: [0, 0.2],
+  twist: [-360, 360],
+  swapLift: [0, 4],
+  swapSpin: [0, 180],
+  jitter: [0, 1],
+  gradPos: [0, 1],
+  gradWidth: [0, 1],
+  dither: [0, 1],
+  mix: [0, 0.6],
+  light: [0, 1],
+  iconStrength: [0, 1],
+  bgScale: [0.2, 3],
+  bgTurb: [0, 1],
+  bgFade: [0, 0.95],
+  bgSpeed: [0, 2],
+  grain: [0, 1],
+  az: [-180, 180],
+  el: [-89, 89],
+  roll: [-180, 180],
+  yaw: [-180, 180],
+  offX: [-1, 1],
+  offY: [-1, 1],
+  speed: [-60, 60],
+  mosaicShape: [0, 1e6],
+  seed: [0, 1e9],
   cubeN: [MIN_N, MAX_N],
   cubeH: [MIN_N, MAX_N],
   scramble: [0, 60],
@@ -324,6 +359,41 @@ const RANGES = {
   zoom: [0.4, 3],
   fov: [10, 110],
 };
+
+// contagens: número quebrado num link desalinhava as peças
+const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed']);
+
+// opções conhecidas de cada seletor (as do painel e as de presets antigos)
+const ENUMS = {
+  shape: ['rubik', 'obj', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
+  silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
+  puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
+  impVariant: ['triangle', 'cube'],
+  mosaicPic: ['one', 'pattern'],
+  outlineColor: ['ink', 'c0', 'c1', 'c2'],
+  echoLag: ['short', 'long'],
+  dotMode: ['color', 'size'],
+  reflectTint: ['real', 'color'],
+  flatMode: ['color', 'light'],
+  manyLayout: ['grid', 'ring', 'row'],
+  camMove: ['none', 'vertigo', 'orbit', 'dive', 'roll'],
+  rubikAlgo: ['random', 'checker', 'stripes', 'cross', 'spiral'],
+  liftAlgo: ['random', 'band', 'peel', 'burst'],
+  algorithm: ['band', 'random', 'peel', 'burst', 'wave'],
+  stickerMode: ['face', 'ramp'],
+  modelUp: ['y', 'z', '-z', 'x'],
+  faceSel: ['all', ...FACE_KEYS],
+  bgMode: ['field', 'cubes', 'solid', 'none'],
+  bgColors: ['mono', 'theme'],
+  mirror: ['none', 'h', 'v', 'quad', 'kaleido'],
+  format: ['fill', 'square', 'portrait', 'poster', 'story', 'landscape'],
+};
+const FACE_ENUMS = {
+  finish: ['auto', 'solid', 'dots', 'stripes', 'checker'],
+  iconOrient: ['tl', 'tr', 'br', 'bl', 'random'],
+};
+const FACE_RANGES = { div: [1, 40], iconScale: [0.2, 1.2], iconDensity: [0, 1] };
+const clampTo = (r, v) => Math.min(r[1], Math.max(r[0], v));
 
 // cor só em hex: o fundo e as cores vão parar em SVG montado como texto
 const HEX = /^#[0-9a-f]{3,8}$/i;
@@ -347,7 +417,8 @@ function cleanFaces(v, cur) {
       if (k in base && typeof x !== typeof base[k]) continue;
       if (typeof x === 'number' && !Number.isFinite(x)) continue;
       if (typeof x === 'object' && x !== null) continue;
-      out[k] = x;
+      if (FACE_ENUMS[k] && !FACE_ENUMS[k].includes(x)) continue;
+      out[k] = FACE_RANGES[k] && typeof x === 'number' ? clampTo(FACE_RANGES[k], x) : x;
     }
     if (!okIcon(out.icon)) out.icon = 'none';
     return out;
@@ -394,8 +465,10 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) continue;
       const r = RANGES[k];
-      if (r) v = Math.min(r[1], Math.max(r[0], v));
+      if (r) v = clampTo(r, v);
+      if (INTS.has(k)) v = Math.round(v);
     }
+    if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
     // tinta escolhida à mão: só hex
     if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
@@ -410,7 +483,7 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
       ? p.colors
           .filter((c) => c && isHex(c.color))
           .slice(0, 16)
-          .map((c) => ({ color: c.color, weight: Number.isFinite(c.weight) ? Math.max(0, c.weight) : 1 }))
+          .map((c) => ({ color: c.color, weight: Number.isFinite(c.weight) ? Math.min(10, Math.max(0, c.weight)) : 1 }))
       : [];
     if (colors.length) patternState.colors = colors;
     const customKeys = new Set((patternState.customShapes || []).map((c) => c && c.key));

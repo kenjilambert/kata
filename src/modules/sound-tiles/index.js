@@ -1,4 +1,6 @@
 import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { randomSeed } from '../../core/seed.js';
+import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -7,10 +9,10 @@ import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState } from '../../core/patternState.js';
+import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { hexToHsl, hslToHex } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
@@ -19,12 +21,36 @@ import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createSoundTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { showToast } from '../../ui/toast.js';
+import { videoExt } from '../video-tiles/recorder.js';
+import { between, cleanPattern, cleanSettings, linkPattern, luckyTheme, pick, themeGradient } from '../video-tiles/recipe.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 
 // textos só desta aba (pt/en)
 const L = {
-  pt: { fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).' },
-  en: { fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG)." },
+  pt: {
+    fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).',
+    lucky: 'Sorte',
+    remix: 'Outra mistura',
+    whole: 'Gravar a música inteira',
+    wholeCancel: 'Cancelar gravação',
+    keepVisible: 'Gravando a música inteira. Deixe esta aba à vista até acabar.',
+    formatLater: 'O formato muda quando a gravação terminar.',
+    recordFail: 'Este navegador não deixou gravar o vídeo',
+    pngFail: 'Não deu pra gerar a imagem. Tente um tamanho menor.',
+  },
+  en: {
+    fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG).",
+    lucky: 'Lucky',
+    remix: 'Another mix',
+    whole: 'Record the whole song',
+    wholeCancel: 'Cancel recording',
+    keepVisible: 'Recording the whole song. Keep this tab in view until it ends.',
+    formatLater: 'The format changes when the recording ends.',
+    recordFail: "This browser didn't allow recording the video",
+    pngFail: "Couldn't make the image. Try a smaller size.",
+  },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 
@@ -57,6 +83,7 @@ function frameOptions() {
 // vêm do patternState compartilhado (igual Espelho/Gradiente), o resto é
 // próprio daqui.
 const soundState = {
+  seed: randomSeed(), // qual forma cai em cada célula: guardada, reabre igual
   resolution: 32,
   format: 'full',
   ratio: EXPORT_FRAME_RATIOS.square,
@@ -104,7 +131,14 @@ export const soundTilesModule = {
 
   async mount(container) {
     const themes = await loadThemes();
-    const themeKeys = Object.keys(themes);
+    // aberta direto (recarga/link) sem o Azulejo ter montado: sem o tema inicial
+    // não há cores, e as que vêm no link seriam descartadas (ver matchShape)
+    if (!isPatternStateInitialized()) {
+      markPatternStateInitialized();
+      const themeKeys = Object.keys(themes);
+      applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
+      patternState.resolution = 3; // mesma grade com que o Azulejo abre
+    }
     const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
     let mobileActiveCategoryId = null;
 
@@ -156,6 +190,8 @@ export const soundTilesModule = {
       const cs = getComputedStyle(stage);
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const padBottom = parseFloat(cs.paddingBottom) || 0;
+      // tecla F: a prévia é a tela inteira
+      if (document.fullscreenElement === previewWrap) return { w: window.innerWidth, h: window.innerHeight };
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
       const sheetH = isMobileViewport ? sidebar.getBoundingClientRect().height + 14 : 0;
@@ -163,12 +199,17 @@ export const soundTilesModule = {
       return { w: Math.round(w), h: Math.round(h) };
     }
 
-    function applyOptionsAndMaybePalette() {
+    function measureLayout() {
       const isFull = soundState.format === 'full';
       const box = isFull ? computeFullBox() : null;
+      return { isFull, box, ratio: isFull ? box.w / box.h : soundState.ratio };
+    }
+
+    function applyOptionsAndMaybePalette() {
+      const { isFull, box, ratio } = recLayout || measureLayout();
       engine.setOptions({
         ...soundState,
-        ratio: isFull ? box.w / box.h : soundState.ratio,
+        ratio,
         maxDim: isFull ? Math.max(box.w, box.h) * Math.min(2, window.devicePixelRatio || 1) : null,
         background: patternState.background || '#0a0a0a',
         paletteColors: patternState.colors,
@@ -178,9 +219,10 @@ export const soundTilesModule = {
       const { cols, rows } = engine.getGridSize();
       // em "Tela cheia" a proporção vem da tela: o rótulo da resolução relê
       if (isFull) {
-        fullRatio = box.w / box.h;
+        fullRatio = ratio;
         if (resolutionSlider) resolutionSlider.value = soundState.resolution;
       }
+      exportSection?.refresh();
       if (isFull) {
         // largura/altura em px explícitas — a ideia é ocupar a caixa toda,
         // não manter uma proporção fixa (aspect-ratio não serve aqui).
@@ -200,6 +242,11 @@ export const soundTilesModule = {
     // proporção medida do "Tela cheia" (soundState.ratio não vale nele)
     let fullRatio = 1;
     let resolutionSlider = null;
+    let exportSection = null;
+    let recLayout = null; // {isFull, box, ratio} congelados enquanto grava
+
+    // proporção do que está na tela: vale pro PNG e pro vídeo
+    const currentRatio = () => (recLayout ? recLayout.ratio : soundState.format === 'full' ? fullRatio : soundState.ratio);
 
     function updateSourceHint() {
       sourceHint.hidden = engine.hasSource();
@@ -217,6 +264,20 @@ export const soundTilesModule = {
         applyOptionsAndMaybePalette();
       },
       canvas: () => canvas,
+      exportBlob,
+      actions: { lucky: () => lucky(), png: () => downloadPng(), pause: () => toggleFreeze() },
+      stage: () => previewWrap,
+      forLink: (snap) => ({ s: snap.s, p: linkPattern(snap.p) }),
+      cleanLink: (snap) => {
+        if (!snap.s) return null;
+        const ranges = { sensitivity: [0.5, 3], colorResponse: [0.2, 1.5], smoothing: [0, 0.9] };
+        const lists = {
+          colorMode: ['grayscale', 'palette', 'custom', 'gradient'],
+          symmetry: ['none', 'mirror-h', 'mirror-full'],
+          barsAxis: ['vertical', 'horizontal'],
+        };
+        return { s: cleanSettings(snap.s, ranges, lists), p: cleanPattern(snap.p, themes) };
+      },
     });
     const offHistoryKeys = history.listenKeys();
     cleanupHistory = () => {
@@ -225,11 +286,73 @@ export const soundTilesModule = {
     };
 
     let recordButton;
+    let wholeButton;
     let gifButton;
+    // fora dos botões: buildSidebar recria os botões e o tempo segue contando
+    let recBusy = false;
+    let recordStartedAt = 0;
+    let gifStartedAt = 0;
     let freezeButton;
+    let frameButton;
     let playButton;
     let micButton;
     let micSelectSlot;
+
+    // PNG repintado no tamanho pedido (lado maior)
+    async function exportBlob(long) {
+      const blob = await engine.renderStill(...sizeFor(currentRatio(), long));
+      if (!blob) throw new Error('Falha ao gerar PNG');
+      return blob;
+    }
+    let pngBusy = false;
+    async function downloadPng() {
+      if (pngBusy) return;
+      if (!engine.hasSource()) return showToast(t('soundSourceHint'));
+      pngBusy = true;
+      try {
+        downloadBlob(await exportBlob(getPngSize()), 'kata-som-quadro.png');
+        flashExportSuccess(frameButton.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        pngBusy = false;
+      }
+    }
+
+    function toggleFreeze() {
+      const next = !engine.isPaused();
+      engine.setPaused(next);
+      freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
+    }
+
+    function remix() {
+      history.record(); // cliques rápidos: a versão atual não se perde
+      soundState.seed = randomSeed();
+      applyOptionsAndMaybePalette();
+    }
+
+    // Sorte: só o visual, em faixas que funcionam. A fonte, o volume, a
+    // sensibilidade e a suavização são de quem está ouvindo: ficam.
+    function lucky() {
+      history.record(); // cliques rápidos: a versão atual não se perde
+      luckyTheme(themes);
+      const gradient = Math.random() < 0.35;
+      Object.assign(soundState, {
+        seed: randomSeed(),
+        resolution: Math.round(between(14, 44)),
+        shapeScale: Math.round(between(16, 24)) / 20,
+        colorResponse: Math.round(between(8, 24)) / 20,
+        trail: Math.random() < 0.4 ? Math.round(between(6, 16)) / 20 : 0,
+        symmetry: pick(['none', 'mirror-h', 'mirror-h', 'mirror-full']),
+        barsAxis: pick(['vertical', 'vertical', 'horizontal']),
+        colorMode: gradient ? 'gradient' : 'palette',
+        invert: false,
+      });
+      if (gradient) soundState.gradientColors = themeGradient();
+      buildSidebar();
+      applyOptionsAndMaybePalette();
+    }
 
     function stopRecordTimer() {
       if (recordTimerId) {
@@ -244,27 +367,70 @@ export const soundTilesModule = {
       }
     }
 
-    async function handleRecordClick() {
+    async function handleRecordClick(whole = false) {
+      if (recBusy) return;
       if (engine.isRecording()) {
-        stopRecordTimer();
-        const blob = await engine.stopRecording();
-        recordButton.el.querySelector('.control-button-label').textContent = t('videoRecordButton');
-        recordButton.el.classList.remove('vt-recording');
-        if (blob) {
-          downloadBlob(blob, 'kata-som.webm');
-          flashExportSuccess(recordButton.el);
-        }
+        engine.stopRecording();
         return;
       }
-      if (!engine.hasSource()) return;
-      engine.startRecording();
-      recordButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = recordButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopRecordButton')} · 0:00`;
-      recordTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - startedAt)}`;
-      }, 500);
+      if (!engine.hasSource()) return showToast(t('soundSourceHint'));
+      const eng = engine;
+      recBusy = true;
+      // enquanto grava, proporção e caixa ficam as de agora
+      recLayout = measureLayout();
+      try {
+        if (whole && eng.isPaused()) toggleFreeze();
+        const job = await eng.startRecording(videoSize(recLayout.ratio), { whole });
+        if (engine !== eng) return;
+        if (!job) return releaseRecording();
+        recordStartedAt = Date.now();
+        stopRecordTimer();
+        recordTimerId = setInterval(syncRecordButtons, 500);
+        syncRecordButtons();
+        if (whole) showToast(tl('keepVisible'), { duration: 6000 });
+        // termina por aqui sempre: botão, fim da música, erro do gravador ou troca de aba
+        job.done.then((blob) => {
+          if (blob) downloadBlob(blob, `kata-som.${videoExt(blob)}`);
+          if (engine !== eng) return; // saiu da aba: só o arquivo interessa
+          releaseRecording();
+          if (blob) flashExportSuccess(recordButton.el);
+        });
+      } catch (err) {
+        console.error(err);
+        if (engine !== eng) return;
+        releaseRecording();
+        showToast(tl('recordFail'), { kind: 'error' });
+      } finally {
+        recBusy = false;
+      }
+    }
+
+    // volta a prévia ao tamanho dela e aplica o que esperou a gravação acabar
+    function releaseRecording() {
+      stopRecordTimer();
+      recLayout = null;
+      syncRecordButtons();
+      applyOptionsAndMaybePalette();
+    }
+
+    function recordLabel() {
+      if (!engine.isRecording()) return t('videoRecordButton');
+      const total = engine.isRecordingWhole() ? ` / ${formatSeconds(engine.getDuration() * 1000)}` : '';
+      return `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}${total}`;
+    }
+    function gifLabel() {
+      return engine.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
+    }
+    // os dois botões de gravar a partir do estado real do motor
+    function syncRecordButtons() {
+      if (!engine || !recordButton || !wholeButton) return;
+      const rec = engine.isRecording();
+      const whole = engine.isRecordingWhole();
+      setButtonLabel(recordButton.el, recordLabel());
+      recordButton.el.classList.toggle('vt-recording', rec);
+      setButtonLabel(wholeButton.el, tl(whole ? 'wholeCancel' : 'whole'));
+      // só existe com um arquivo carregado, e não no meio de outra gravação
+      wholeButton.el.hidden = !whole && (rec || !engine.hasSource() || engine.isMicActive());
     }
 
     async function stopGif() {
@@ -281,14 +447,14 @@ export const soundTilesModule = {
       if (!engine.hasSource()) return;
       engine.startGifRecording();
       gifButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = gifButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopGifButton')} · 0:00`;
+      gifStartedAt = Date.now();
       stopGifTimer();
+      // busca o botão a cada tique: buildSidebar troca o elemento no meio
       gifTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - startedAt)}`;
+        setButtonLabel(gifButton.el, gifLabel());
         if (!engine.isGifRecording()) stopGif();
       }, 500);
+      setButtonLabel(gifButton.el, gifLabel());
     }
     function handleGifClick() {
       if (engine.isGifRecording() || gifTimerId) stopGif();
@@ -421,6 +587,7 @@ export const soundTilesModule = {
           ? t('soundCancelButton')
           : t('soundUploadButton');
         uploadButton.el.classList.toggle('sound-player-cancel-button', hasFileLoaded);
+        syncRecordButtons();
       }
       const uploadButton = createButton({
         label: t('soundUploadButton'),
@@ -440,7 +607,8 @@ export const soundTilesModule = {
       updateUploadButtonAppearance();
 
       micButton = createButton({
-        label: t('soundMicButton'),
+        // do estado real: buildSidebar roda com o microfone ligado
+        label: engine.isMicActive() ? t('soundMicStopButton') : t('soundMicButton'),
         variant: 'primary',
         onClick: async () => {
           const labelEl = micButton.el.querySelector('.control-button-label');
@@ -739,6 +907,8 @@ export const soundTilesModule = {
         options: frameOptions(),
         value: soundState.format,
         onChange: (value) => {
+          // o arquivo não pode mudar de tamanho no meio
+          if (recLayout) showToast(tl('formatLater'));
           soundState.format = value;
           // "full" não tem proporção fixa (ver fullRatio)
           if (value !== 'full') soundState.ratio = EXPORT_FRAME_RATIOS[value];
@@ -785,6 +955,7 @@ export const soundTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
+        createButton({ label: tl('remix'), onClick: remix }).el,
       ];
       sidebar.appendChild(createSection(t('videoGridSection'), gridElements, { id: 'grid' }));
 
@@ -960,41 +1131,40 @@ export const soundTilesModule = {
 
       freezeButton = createButton({
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
-        onClick: () => {
-          const next = !engine.isPaused();
-          engine.setPaused(next);
-          freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
-        },
+        onClick: toggleFreeze,
       });
       recordButton = createButton({
-        label: t('videoRecordButton'),
+        label: recordLabel(),
         variant: 'primary',
-        onClick: handleRecordClick,
+        onClick: () => handleRecordClick(),
       });
+      wholeButton = createButton({
+        label: tl('whole'),
+        onClick: () => (engine.isRecordingWhole() ? engine.stopRecording(true) : handleRecordClick(true)),
+      });
+      syncRecordButtons();
       gifButton = createButton({
-        label: t('videoGifButton'),
+        label: gifLabel(),
         variant: 'primary',
         onClick: handleGifClick,
       });
-      const frameButton = createButton({
+      if (engine.isGifRecording() || gifTimerId) gifButton.el.classList.add('vt-recording');
+      frameButton = createButton({
         label: t('videoDownloadFrameButton'),
-        onClick: () => {
-          // igual Gravar/GIF: sem áudio não há padrão pra baixar
-          if (!engine.hasSource()) return;
-          canvas.toBlob((blob) => {
-            if (blob) downloadBlob(blob, 'kata-som-quadro.png');
-            flashExportSuccess(frameButton.el);
-          }, 'image/png');
-        },
+        onClick: downloadPng,
       });
       const actions = document.createElement('div');
       actions.className = 'mo-actions';
+      actions.appendChild(createButton({ label: tl('lucky'), onClick: lucky }).el);
       actions.appendChild(freezeButton.el);
       actions.appendChild(recordButton.el);
+      actions.appendChild(wholeButton.el);
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
       sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
       history.refresh();
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob });
+      sidebar.appendChild(exportSection.el);
       orderSections(sidebar);
 
       // aba de categorias no mobile — mesmo mecanismo do Espelho/Gradiente,
@@ -1006,6 +1176,9 @@ export const soundTilesModule = {
           categoryTabs.className = 'gi-mobile-category-tabs';
           categorySections.forEach((section) => {
             const sectionId = section.dataset.sectionId;
+            // aqui quem abre é a aba: recolhida (Exportar, Harmonia), a seção
+            // ficaria à vista mas sem aceitar toque
+            section.querySelector('.control-section-body-inner').inert = false;
             const title = section.querySelector('.control-section-title')?.textContent ?? sectionId;
             const inputId = `st-cat-${sectionId}`;
 
@@ -1081,9 +1254,16 @@ export const soundTilesModule = {
         applyOptionsAndMaybePalette();
       });
     };
+    // tela cheia (F): a caixa vira a tela inteira; sem isto o CSS esticaria o desenho
+    const onFullscreen = () => {
+      canvas.style.objectFit = document.fullscreenElement === previewWrap ? 'contain' : '';
+      onResize();
+    };
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onFullscreen);
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onFullscreen);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
       resizeRaf = null;
     };

@@ -9,6 +9,7 @@
 // Azulejo. As formas vêm de uma imagem (atlas.js). Desligado: listras lisas.
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
+import { sizeFor } from '../../core/exportSize.js';
 
 export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso'];
 const MAX_SEQ = 8;
@@ -1439,7 +1440,16 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uDiskR, dk.r);
     gl.uniform1f(U.uDiskS, dk.s);
     gl.uniform1i(U.uHidden, Math.max(0, opts.hidden || 0));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (taps <= 2) return gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // imagem grande com muitas amostras: em faixas, senão um desenho só de 4K
+    // pode passar do tempo que o Windows dá pra placa e derrubar a aba
+    gl.enable(gl.SCISSOR_TEST);
+    for (let y = 0; y < canvas.height; y += 256) {
+      gl.scissor(0, y, canvas.width, 256);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.flush();
+    }
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   // vídeo em loop: grava D segundos e, no fim, funde com o começo (o quadro
@@ -1536,15 +1546,25 @@ export function createIllusionEngine(canvas) {
     // também dobrava o trabalho da placa a cada arrasto)
   }
 
-  // tamanho da prévia (o PNG volta pra ele, não pro que viu ao começar)
+  // tamanho da prévia (o PNG e o vídeo voltam pra ele, não pro que viram ao começar)
   let viewW = canvas.width;
   let viewH = canvas.height;
+  let viewR = viewW / viewH; // sem arredondar: o PNG sai na medida que o painel mostra
   function setSize(w, h) {
-    viewW = canvas.width = Math.round(w);
-    viewH = canvas.height = Math.round(h);
-    fitPaint(w, h);
+    viewW = Math.round(w);
+    viewH = Math.round(h);
+    viewR = w / h;
+    // gravando, o canvas está no tamanho do vídeo: o novo entra no fim (finishLoop)
+    if (!rec) restoreView();
+  }
+  function restoreView() {
+    canvas.width = viewW;
+    canvas.height = viewH;
+    fitPaint(viewR, 1);
     draw(time());
   }
+  // o maior lado que a placa desenha sem cortar
+  const maxSide = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
 
   // PNG no tamanho pedido (lado maior), com 4x4 amostras por pixel
   // um PNG de cada vez, e nunca durante o vídeo (null = não fez)
@@ -1558,24 +1578,22 @@ export function createIllusionEngine(canvas) {
       exporting = false;
     }
   }
-  async function renderPNG(longSide) {
+  function renderPNG(longSide) {
     lookCur = [...lookTo];
-    const w = viewW;
-    const h = viewH;
-    const k = longSide / Math.max(w, h);
     const wasPlaying = playing;
     const t = time();
     if (wasPlaying) stop();
-    canvas.width = Math.round(w * k);
-    canvas.height = Math.round(h * k);
-    draw(t, 4);
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-    canvas.width = viewW;
-    canvas.height = viewH;
-    tPaused = t;
-    if (wasPlaying) start();
-    else draw(t);
-    return blob;
+    try {
+      [canvas.width, canvas.height] = sizeFor(viewR, Math.min(longSide, maxSide));
+      draw(t, 4);
+      // sem await: toBlob copia a imagem na hora, então o canvas volta já ao
+      // tamanho da prévia e nada mais o encontra gigante
+      return new Promise((res) => canvas.toBlob(res, 'image/png'));
+    } finally {
+      tPaused = t;
+      restoreView();
+      if (wasPlaying) start();
+    }
   }
 
   // vídeo: MediaRecorder em cima do próprio canvas (MP4 se der, senão WebM)
@@ -1593,15 +1611,14 @@ export function createIllusionEngine(canvas) {
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.start();
   }
-  // grava um loop de `seconds` que emenda; chama onDone({ blob, mimeType })
-  function recordLoop(seconds, onDone) {
+  // grava um loop de `seconds` que emenda; chama onDone({ blob, mimeType }).
+  // size = [largura, altura] do vídeo; null grava no tamanho da prévia. Tudo na
+  // figura é proporcional ao quadro, então o desenho sai igual ao da tela
+  function recordLoop(seconds, onDone, size = null) {
     lookCur = [...lookTo];
     if (isRecording() || rec) return;
-    // no meio de um PNG o quadro está no tamanho grande: não começa
-    if (exporting) return onDone?.(null);
     const out = document.createElement('canvas');
-    out.width = canvas.width;
-    out.height = canvas.height;
+    [out.width, out.height] = size || [canvas.width, canvas.height].map((v) => Math.max(2, Math.round(v / 2) * 2)); // H.264 exige par
     chunks = [];
     // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
     // exatamente no quadro t0, que é onde o fim vai emendar
@@ -1619,6 +1636,8 @@ export function createIllusionEngine(canvas) {
       return onDone?.(null);
     }
     document.addEventListener('visibilitychange', onRecVisibility);
+    // só o desenho por dentro muda: na tela, o CSS segura o tamanho da prévia
+    if (size) [canvas.width, canvas.height] = size;
     // (o gravador só avisa que começou depois do primeiro quadro: não dá pra
     // esperar o aviso; como os quadros vão na mão, começar já é exato)
     rec.t0 = time();
@@ -1648,12 +1667,13 @@ export function createIllusionEngine(canvas) {
     rec = null;
     document.removeEventListener('visibilitychange', onRecVisibility);
     // o movimento foi desligado durante a gravação: para agora
-    if (!opts.motion) {
-      stop();
-      draw(tPaused);
-    }
+    if (!opts.motion) stop();
+    restoreView();
     const mimeType = recorder.mimeType || 'video/webm';
-    recorder.onstop = () => r.onDone?.({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+    recorder.onstop = () => {
+      r.track.stop();
+      r.onDone?.({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+    };
     recorder.stop();
   }
   function stopRecording() {
@@ -1672,6 +1692,7 @@ export function createIllusionEngine(canvas) {
     atlasJob++;
     document.removeEventListener('visibilitychange', onRecVisibility);
     if (isRecording()) recorder.stop();
+    rec?.track.stop();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 

@@ -21,6 +21,7 @@
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend } from '../video-tiles/offscreen.js';
+import { evenSize, recordCanvas } from '../video-tiles/recorder.js';
 import { bandCount as bandCountOf, clampOutputDim, computeOutputSize, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
 import { createSoundRuntime } from './runtime.js';
 
@@ -35,6 +36,10 @@ export function createSoundTilesEngine(outputCanvas) {
 
   let audioCtx = null;
   let analyser = null;
+  let outGain = null; // volume do que se OUVE; o vídeo e as barras recebem o som inteiro
+  let volume = 1;
+  let wantLoop = true;
+  let recordDest = null; // saída de som que vai pro arquivo de vídeo
   let fileSourceNode = null; // criado 1x só pro elemento <audio> (a API não deixa criar 2x pro mesmo elemento)
   let micSourceNode = null;
   let micStream = null;
@@ -51,6 +56,11 @@ export function createSoundTilesEngine(outputCanvas) {
 
   let rafId = null;
   let paused = false;
+  let repaintFrozen = false; // congelado, mas um ajuste novo precisa aparecer
+
+  let job = null; // gravação em andamento (ver recorder.js) + { whole }
+  let recStarting = false;
+  let recSize = null; // [largura, altura] do canvas enquanto grava
   let lastRenderAt = 0;
   // quadros seguidos já parados (ver renderFrame)
   const IDLE_FRAMES = 60;
@@ -113,7 +123,8 @@ export function createSoundTilesEngine(outputCanvas) {
 
   // --- backend: worker ou main thread -------------------------------------
   // Interface interna igual nos dois: setOptions(snapshot, size),
-  // drawFrame(levels), startGif, stopGif() → Blob|null, destroy.
+  // drawFrame(levels) → true se foi pintado, startGif, stopGif() → Blob|null,
+  // sync() (tudo que foi pedido antes já está na tela), still(size) → Blob, destroy.
   let gifRecording = false;
   const onGifCaptureEnd = () => {
     gifRecording = false;
@@ -143,13 +154,16 @@ export function createSoundTilesEngine(outputCanvas) {
         const now = performance.now();
         // 1s de tolerância: se o worker engasgar de verdade, não fica
         // travado pra sempre esperando um 'frame' que não vem
-        if (inFlightSince && now - inFlightSince < 1000) return;
+        if (inFlightSince && now - inFlightSince < 1000) return false;
         inFlightSince = now;
         const copy = new Float32Array(current); // `levels` continua vivo aqui; vai uma cópia, transferida
         link.post({ type: 'levels', levels: copy }, [copy.buffer]);
+        return true;
       },
       startGif: () => link.post({ type: 'gif-start' }),
       stopGif: () => link.request({ type: 'gif-stop' }, 'gif-blob').then((reply) => reply.blob),
+      sync: () => link.request({ type: 'sync' }, 'synced'),
+      still: (size) => link.request({ type: 'still', size }, 'still-blob').then((reply) => reply.blob),
       destroy: () => link.destroy(),
     };
   }
@@ -158,9 +172,14 @@ export function createSoundTilesEngine(outputCanvas) {
     const runtime = createSoundRuntime(outputCanvas, { onGifCaptureEnd });
     return {
       setOptions: runtime.setOptions,
-      drawFrame: runtime.paintLevels,
+      drawFrame: (current) => {
+        runtime.paintLevels(current);
+        return true;
+      },
       startGif: runtime.startGif,
       stopGif: runtime.stopGif,
+      sync: () => {},
+      still: runtime.renderStill,
       destroy: runtime.destroy,
     };
   }
@@ -169,7 +188,7 @@ export function createSoundTilesEngine(outputCanvas) {
   // UI chama setOptions logo depois de criar o motor — por isso o backend
   // começa "adiado": enfileira e repassa quando o real existir. drawFrame
   // não enfileira (quadro velho não serve pra nada, ver createDeferredBackend).
-  const backend = createDeferredBackend(['setOptions', 'drawFrame', 'startGif', 'stopGif', 'destroy'], { dropWhilePending: ['drawFrame'] });
+  const backend = createDeferredBackend(['setOptions', 'drawFrame', 'startGif', 'stopGif', 'sync', 'still', 'destroy'], { dropWhilePending: ['drawFrame'] });
   if (canUseOffscreenWorker()) {
     connectOffscreenWorker(new URL('./render.worker.js', import.meta.url), outputCanvas).then((link) => {
       backend.resolveWith(link ? createWorkerBackend(link) : createMainThreadBackend());
@@ -185,7 +204,8 @@ export function createSoundTilesEngine(outputCanvas) {
     const { cols, rows } = framedGridDims(options.resolution, options.ratio);
     options.cols = cols;
     options.rows = rows;
-    const out = computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    // gravando, o canvas não muda de tamanho por nada: quebraria o vídeo
+    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
     const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
     if (bandCount() !== prevBandCount) rebuildLevels();
     if (analyser) analyser.smoothingTimeConstant = Math.min(0.95, Math.max(0, options.smoothing));
@@ -194,6 +214,7 @@ export function createSoundTilesEngine(outputCanvas) {
     // runtime (ver runtime.js).
     backend.setOptions({ ...options }, { width: out.width, height: out.height, gifWidth: gifOut.width, gifHeight: gifOut.height });
     idleFrames = 0; // ajuste novo precisa aparecer mesmo parado (ver renderFrame)
+    repaintFrozen = paused;
   }
   setOptions({});
 
@@ -207,6 +228,16 @@ export function createSoundTilesEngine(outputCanvas) {
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = Math.min(0.95, Math.max(0, options.smoothing));
+    recordDest = audioCtx.createMediaStreamDestination();
+    outGain = audioCtx.createGain();
+    outGain.gain.value = volume;
+    outGain.connect(audioCtx.destination);
+  }
+
+  // sem fonte, o áudio não precisa ficar rodando — menos gravando: o arquivo
+  // travaria esperando a trilha de som
+  function suspendIfIdle() {
+    if (!sourceUrl && !micStream && !job && !recStarting) audioCtx?.suspend().catch(() => {});
   }
 
   function disconnectMic() {
@@ -223,6 +254,7 @@ export function createSoundTilesEngine(outputCanvas) {
   }
 
   function clearSource() {
+    if (job?.whole) job.stop(); // a música acabou aqui: fica o que já gravou
     disconnectMic();
     audio.pause();
     if (sourceUrl) {
@@ -232,12 +264,12 @@ export function createSoundTilesEngine(outputCanvas) {
     fileReq++; // um play() ainda pendente não pode mais religar este arquivo
     activeSource = null;
     currentFileName = '';
-    // sem fonte, o áudio não precisa ficar rodando
-    audioCtx?.suspend().catch(() => {});
+    suspendIfIdle();
   }
 
   function loadFile(file) {
     ensureAudioGraph();
+    if (job?.whole) job.stop();
     micReq++; // arquivo novo vence um pedido de microfone ainda pendente
     disconnectMic();
     activeSource = null;
@@ -252,7 +284,8 @@ export function createSoundTilesEngine(outputCanvas) {
     if (!fileSourceNode) {
       fileSourceNode = audioCtx.createMediaElementSource(audio);
       fileSourceNode.connect(analyser);
-      fileSourceNode.connect(audioCtx.destination); // continua audível — diferente do Espelho, aqui o som importa
+      fileSourceNode.connect(outGain); // continua audível — diferente do Espelho, aqui o som importa
+      fileSourceNode.connect(recordDest);
     }
     // só vira fonte depois que tocar de verdade: formato que o navegador
     // não lê (ou autoplay bloqueado) não deixa um "arquivo fantasma".
@@ -292,16 +325,20 @@ export function createSoundTilesEngine(outputCanvas) {
     audio.currentTime = Math.max(0, Math.min(getDuration() || time, time));
   }
   function setVolume(v) {
-    audio.volume = Math.max(0, Math.min(1, v));
+    // no ganho, não no <audio>: baixar o volume não pode calar o vídeo
+    // gravado nem achatar as barras
+    volume = Math.max(0, Math.min(1, v));
+    if (outGain) outGain.gain.value = volume;
   }
   function getVolume() {
-    return audio.volume;
+    return volume;
   }
   function setLoop(value) {
-    audio.loop = value;
+    wantLoop = value;
+    if (!job?.whole) audio.loop = value; // gravando a música inteira, vale depois
   }
   function getLoop() {
-    return audio.loop;
+    return wantLoop;
   }
   // 'timeupdate' sozinho já cobre a barra andando durante a reprodução;
   // 'loadedmetadata' é o único jeito de saber a duração assim que ela fica
@@ -361,8 +398,9 @@ export function createSoundTilesEngine(outputCanvas) {
     micSourceNode = audioCtx.createMediaStreamSource(micStream);
     // NUNCA conectado a audioCtx.destination — ligar o microfone direto na
     // saída criaria um eco/feedback imediato (a pessoa ouvindo a própria
-    // voz com um delay). Só alimenta o analisador.
+    // voz com um delay). Só alimenta o analisador e o vídeo gravado.
     micSourceNode.connect(analyser);
+    micSourceNode.connect(recordDest);
     activeSource = 'mic';
     await audioCtx.resume();
   }
@@ -372,7 +410,7 @@ export function createSoundTilesEngine(outputCanvas) {
     if (activeSource !== 'mic') return;
     disconnectMic();
     activeSource = null;
-    audioCtx?.suspend().catch(() => {});
+    suspendIfIdle();
   }
 
   // enumerateDevices() só devolve label/deviceId de verdade DEPOIS de já
@@ -472,6 +510,13 @@ export function createSoundTilesEngine(outputCanvas) {
   // feito com tudo parado ainda aparece (e sem fonte a grade fica visível).
   function renderFrame(timestamp) {
     if (timestamp && timestamp - lastRenderAt < RENDER_MIN_DT) return;
+    // congelado: repinta os mesmos níveis (um ajuste novo aparece, e a
+    // gravação continua recebendo quadros)
+    if (paused) {
+      lastRenderAt = timestamp || 0;
+      repaintFrozen = backend.drawFrame(levels) !== true;
+      return;
+    }
     const source = hasSource();
     const idle = !source || (activeSource === 'file' && audio.paused);
     if (idle && idleFrames > IDLE_FRAMES && !gifRecording && !isRecording()) return;
@@ -488,7 +533,7 @@ export function createSoundTilesEngine(outputCanvas) {
   // aba oculta o próprio rAF para (document.visibilityState), então nem o
   // worker recebe quadro nenhum.
   function loop(timestamp) {
-    if (!paused) renderFrame(timestamp);
+    if (!paused || repaintFrozen || job) renderFrame(timestamp);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -501,52 +546,81 @@ export function createSoundTilesEngine(outputCanvas) {
     rafId = null;
   }
 
-  // --- gravação (idêntico ao Espelho — opera só sobre o canvas de saída,
-  // não sabe nem precisa saber que a fonte agora é áudio; no modo worker o
-  // canvas recebe cada quadro via bitmaprenderer e segue gravável) ---------
-  let recorder = null;
-  let recordedChunks = [];
-
-  function pickMimeType() {
-    const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-    return candidates.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || 'video/webm';
-  }
+  // --- gravação: o canvas de saída + o som da fonte (ver recorder.js). No
+  // modo worker o canvas recebe cada quadro via bitmaprenderer e segue
+  // gravável ---------------------------------------------------------------
   function isRecording() {
-    return recorder?.state === 'recording';
+    return Boolean(job);
   }
-  function startRecording() {
-    if (isRecording()) return;
-    const stream = outputCanvas.captureStream(30);
-    recordedChunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: pickMimeType() });
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) recordedChunks.push(e.data);
-    };
-    recorder.start();
-  }
-  function stopRecording() {
-    return new Promise((resolve) => {
-      if (!recorder || recorder.state === 'inactive') {
-        resolve(null);
-        return;
+
+  // size: [largura, altura] do vídeo, ou null = o tamanho da prévia.
+  // whole: a música do começo ao fim, parando sozinha.
+  // Devolve { done, stop } ou null se não deu pra começar.
+  async function startRecording(size, { whole = false } = {}) {
+    if (job || recStarting || !hasSource() || (whole && activeSource !== 'file')) return null;
+    recStarting = true;
+    recSize = size || evenSize(outputCanvas);
+    try {
+      if (whole) {
+        audio.pause();
+        audio.currentTime = 0;
       }
-      recorder.onstop = () => resolve(new Blob(recordedChunks, { type: 'video/webm' }));
-      recorder.stop();
+      setOptions({});
+      // espera a tela já estar no tamanho novo antes de ligar a captura
+      await backend.sync();
+      if (destroyed) return null;
+      // a fonte pode ter saído nesse meio-tempo
+      if (hasSource() && (!whole || activeSource === 'file')) {
+        const rec = recordCanvas(outputCanvas, recordDest.stream.getAudioTracks()[0]);
+        job = { whole, stop: rec.stop };
+        job.done = rec.done.then((blob) => {
+          endRecording();
+          return blob;
+        });
+      }
+    } finally {
+      recStarting = false;
+      if (!job && !destroyed) endRecording();
+    }
+    if (whole && job) playWhole(job);
+    return job;
+  }
+
+  function endRecording() {
+    job = null;
+    recSize = null;
+    if (destroyed) return;
+    setOptions({});
+    suspendIfIdle();
+  }
+
+  function playWhole(mine) {
+    audio.loop = false; // repetindo, 'ended' nunca chega
+    // um respiro no fim: o último som ainda está entrando no arquivo
+    const onEnded = () => setTimeout(() => mine.stop(), 400);
+    audio.addEventListener('ended', onEnded);
+    mine.done.then(() => {
+      audio.removeEventListener('ended', onEnded);
+      audio.loop = wantLoop;
     });
+    audioCtx.resume().catch(() => {});
+    audio.play().catch(() => mine.stop(true));
   }
 
   function destroy() {
     destroyed = true;
     micReq++;
     stop();
+    job?.stop(); // quem gravava ainda recebe o que já tinha (job.done)
     clearSource();
-    if (isRecording()) recorder.stop();
     backend.destroy(); // no modo worker: terminate()
     if (audioCtx) {
       audioCtx.close().catch(() => {});
       audioCtx = null;
       analyser = null;
       fileSourceNode = null;
+      outGain = null;
+      recordDest = null;
     }
   }
 
@@ -581,8 +655,11 @@ export function createSoundTilesEngine(outputCanvas) {
     start,
     stop,
     startRecording,
-    stopRecording,
+    stopRecording: (cancel) => job?.stop(cancel),
     isRecording,
+    isRecordingWhole: () => Boolean(job?.whole),
+    // PNG do quadro atual repintado em width×height
+    renderStill: (width, height) => Promise.resolve(backend.still({ width, height })),
     startGifRecording: () => {
       if (gifRecording) return;
       gifRecording = true;

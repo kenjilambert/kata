@@ -7,7 +7,7 @@ import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
-import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -26,7 +26,9 @@ import { paletteFromPattern } from './palettes.js';
 import { createPatternColors, createPatternHarmonySection, createPatternTheme } from '../../ui/patternEditors.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createHistory } from '../../ui/history.js';
-import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, encodePreset, presetFromHash, HASH_KEY } from './presets.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { getPngSize, videoSize } from '../../core/exportSize.js';
+import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, presetFromHash, HASH_KEY } from './presets.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
@@ -48,7 +50,7 @@ const L = {
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', framing: 'Enquadramento', az: 'Câmera em volta', el: 'Câmera de cima',
     fov: 'Lente', zoom: 'Zoom', roll: 'Inclinar', offX: 'Mover pro lado', offY: 'Mover pra cima', yaw: 'Virar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
-    png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', seed: 'Semente',
+    png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: deixe só a câmera andando, ou só o giro sozinho (30°/s ou mais), com o resto parado. Ele grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Semente',
     newSeed: 'Outra mistura', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
     moves: 'Movimentos', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
@@ -79,7 +81,7 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
-    png: 'PNG', record: 'Video', stop: 'Stop and download', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
+    png: 'PNG', record: 'Video', stop: 'Stop and download', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: leave only the moving camera on, or only auto spin (30°/s or more), with everything else still. It records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
     newSeed: 'Another mix', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
@@ -330,13 +332,17 @@ export const objectModule = {
         buildSidebar();
       },
       canvas: () => canvas,
-      // girando à mão, o Ctrl+Z desfaz o giro, não a versão
-      skipKeys: () => handActive() && !!previewWrap.offsetParent,
+      exportBlob: (long) => engine.exportPNG(long),
+      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => togglePause() },
+      stage: () => previewWrap,
+      // o link é lido aqui embaixo, antes do primeiro desenho; applyPreset
+      // confere limites e opções
+      readLink: false,
     });
-    const offHistoryKeys = history.listenKeys();
+    let offHistoryKeys = null;
     cleanupHistory = () => {
       offGlLoss();
-      offHistoryKeys();
+      offHistoryKeys?.();
       history.destroy();
     };
     // mexer à mão: arrastar numa camada gira ela; apontar + setas também
@@ -379,7 +385,8 @@ export const objectModule = {
     };
     const KEYDIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const onHandKey = (e) => {
-      if (!handActive() || !previewWrap.isConnected || !previewWrap.offsetParent) return;
+      // (em tela cheia não existe offsetParent; retângulo existe)
+      if (!handActive() || !previewWrap.getClientRects().length) return;
       // outro controle já usou a tecla (slider, seletor, passo, menu de modos):
       // todos eles dão preventDefault antes de chegar aqui na janela
       if (e.defaultPrevented) return;
@@ -400,7 +407,7 @@ export const objectModule = {
     // empurrar com o mouse: onde ele está na imagem (-1 a 1)
     const onPushMove = (e) => {
       if (!S.push || (e.pointerType === 'touch' && !e.buttons)) return;
-      const r = previewWrap.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       engine.setPointer(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1), true);
     };
     previewWrap.addEventListener('pointermove', onPushMove);
@@ -410,6 +417,9 @@ export const objectModule = {
       if (S.push && e.pointerType === 'touch') onPushMove(e);
     });
     window.addEventListener('keydown', onHandKey);
+    // depois do de cima: girando à mão, o Ctrl+Z desfaz o giro (que já marcou
+    // a tecla como usada), não a versão; os outros atalhos seguem valendo
+    offHistoryKeys = history.listenKeys();
     const S = objectState;
     migrateState(S);
     // o modelo importado mora no motor, que é refeito a cada vez que a aba
@@ -420,24 +430,91 @@ export const objectModule = {
     let panelTab = 'object';
     // link com #object=…: abre esse resultado (uma vez; depois limpa o
     // endereço pra um recarregar não desfazer o que a pessoa mexeu)
-    const fromLink = presetFromHash();
-    if (fromLink && applyPreset(fromLink, S, patternState, { hasObj: false })) {
+    if (location.hash.startsWith(`#${HASH_KEY}=`)) {
+      const ok = applyPreset(presetFromHash(), S, patternState, { hasObj: false });
       window.history.replaceState(null, '', location.pathname + location.search);
-      queueMicrotask(() => showToast(tl('presetLoaded')));
+      queueMicrotask(() => (ok ? showToast(tl('presetLoaded')) : showToast(tl('linkBad'), { kind: 'error' })));
     }
     const sliders = {};
+    // peças do painel que mudam sem refazer ele
+    let exportSec = null;
+    let pngBtn = null;
+    let recBtn = null;
+    let pauseBtn = null;
+    // gravando: o formato fica o do começo até o vídeo fechar
+    let recRatio = 0;
+    let pngBusy = false;
 
+    const isFull = () => document.fullscreenElement === previewWrap;
     function ratio() {
+      // em tela cheia, o formato Tela é o da tela inteira
+      if (S.format === FILL_VALUE && isFull()) return window.innerWidth / window.innerHeight;
       return (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     }
 
     function layout() {
-      const r = ratio();
+      const r = recRatio || ratio();
+      const full = isFull();
       fitPreview(stage, previewWrap, r);
-      const rect = previewWrap.getBoundingClientRect();
+      const cssW = full ? Math.min(window.innerWidth, window.innerHeight * r) : previewWrap.getBoundingClientRect().width;
+      // tela cheia: a moldura vira a tela toda; a imagem fica no meio, sem esticar
+      Object.assign(canvas.style, full ? { position: 'absolute', inset: '0', margin: 'auto', width: `${cssW}px`, height: `${cssW / r}px` } : { position: '', inset: '', margin: '', width: '', height: '' });
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(200, rect.width) * dpr;
+      const w = Math.max(200, cssW) * dpr;
       engine.setSize(w, w / r);
+      exportSec?.refresh();
+    }
+
+    // ---- exportar ----
+    async function savePng() {
+      if (pngBusy) return;
+      pngBusy = true;
+      try {
+        const blob = await engine.exportPNG(getPngSize());
+        if (!blob) throw new Error('sem imagem');
+        downloadBlob(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
+        if (pngBtn) flashExportSuccess(pngBtn.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        pngBusy = false;
+      }
+    }
+    async function toggleVideo() {
+      // clique duplo no Parar: espera o arquivo anterior fechar
+      if (engine.isStopping()) return;
+      if (engine.isRecording()) return finishVideo();
+      recRatio = ratio();
+      const period = engine.loopPeriod();
+      if (!engine.startRecording({ dims: videoSize(recRatio), period, onEnd: finishVideo })) {
+        recRatio = 0;
+        showToast(tl('recFail'), { kind: 'error' });
+        return;
+      }
+      setButtonLabel(recBtn.el, tl('stop'));
+      if (period) showToast(tl('loopRec'));
+    }
+    async function finishVideo() {
+      const eng = engine;
+      const res = await eng.stopRecording();
+      if (res?.blob.size) downloadBlob(res.blob, `kata-objeto.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+      else if (res) showToast(tl('recFail'), { kind: 'error' });
+      // trocou de aba enquanto o arquivo fechava: não há mais painel aqui
+      if (engine !== eng) return;
+      recRatio = 0;
+      setButtonLabel(recBtn.el, tl('record'));
+      layout();
+    }
+    // o mesmo do botão Pausar (que some parado ou à mão)
+    function togglePause() {
+      if (!pauseBtn) return;
+      engine.setPaused(!engine.isPaused());
+      paintPause();
+    }
+    function paintPause() {
+      setButtonLabel(pauseBtn.el, tl(engine.isPaused() ? 'resume' : 'pause'));
+      pauseBtn.el.classList.toggle('is-on', engine.isPaused());
     }
 
     // structural = refaz os ladrilhos; false = só uniforms/câmera/fundo
@@ -980,19 +1057,21 @@ export const objectModule = {
       ];
       const presetActions = document.createElement('div');
       presetActions.className = 'mo-actions';
-      const linkBtn = createButton({
-        label: tl('copyLink'),
-        onClick: async () => {
-          const url = location.origin + location.pathname + '#' + HASH_KEY + '=' + encodePreset(snapshot(S, patternState));
-          try {
-            await navigator.clipboard.writeText(url);
-            showToast(tl('linkCopied'));
-          } catch {
-            showToast(tl('linkFail'), { kind: 'error' });
-          }
+      const savePresetBtn = createButton({
+        label: tl('savePreset'),
+        onClick: () => {
+          // primeiro número livre: apagar um do meio não repete nome
+          let n = 1;
+          while (savedPresets.some((p) => p.name === `${tl('myPreset')} ${n}`)) n++;
+          const next = [...savedPresets, { name: `${tl('myPreset')} ${n}`, preset: snapshot(S, patternState) }];
+          if (!storeSaved(next)) return showToast(tl('presetFail'), { kind: 'error' });
+          savedPresets = next;
+          presetSel = 's:' + (next.length - 1);
+          showToast(tl('presetSaved'), { kind: 'success' });
+          buildSidebar();
         },
       });
-      presetActions.append(linkBtn.el);
+      presetActions.append(savePresetBtn.el);
       if (presetSel.startsWith('s:')) {
         const delBtn = createButton({
           label: tl('deletePreset'),
@@ -1069,18 +1148,12 @@ export const objectModule = {
         toggle('assembled', true, () => buildSidebar())
       );
       // pausar: um botão (não liga/desliga) que congela do jeitinho que está
+      pauseBtn = null;
       if (S.motion !== false && !handActive()) {
-        const pz = createButton({
-          label: tl(engine.isPaused() ? 'resume' : 'pause'),
-          onClick: () => {
-            engine.setPaused(!engine.isPaused());
-            pz.el.textContent = tl(engine.isPaused() ? 'resume' : 'pause');
-            pz.el.classList.toggle('is-on', engine.isPaused());
-          },
-        });
-        pz.el.classList.add('ob-pause');
-        pz.el.classList.toggle('is-on', engine.isPaused());
-        quick.append(pz.el);
+        pauseBtn = createButton({ label: tl('pause'), onClick: togglePause });
+        pauseBtn.el.classList.add('ob-pause');
+        paintPause();
+        quick.append(pauseBtn.el);
       }
       if (S.shape === 'rubik' && !['impossible', 'mosaic'].includes(S.puzzle || 'cube')) {
         quick.append(
@@ -1707,37 +1780,12 @@ export const objectModule = {
       bgPane.appendChild(createSection(tl('finish2'), imgEls, { id: 'poster' }));
 
       // ---- exportar ----
-      let recBtn;
-      recBtn = createButton({
-        label: engine.isRecording() ? tl('stop') : tl('record'),
-        variant: 'primary',
-        onClick: async () => {
-          // clique duplo no Parar: espera o arquivo anterior fechar
-          if (engine.isStopping()) return;
-          if (engine.isRecording()) {
-            const res = await engine.stopRecording();
-            recBtn.el.querySelector('.control-button-label').textContent = tl('record');
-            if (res?.blob) downloadBlob(res.blob, `kata-objeto.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-          } else {
-            if (engine.startRecording()) recBtn.el.querySelector('.control-button-label').textContent = tl('stop');
-          }
-        },
-      });
-      const pngBtn = createButton({
-        label: tl('png'),
-        variant: 'primary',
-        onClick: async () => {
-          const blob = await engine.exportPNG(3000);
-          if (blob) {
-            downloadBlob(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
-            flashExportSuccess(pngBtn.el);
-          }
-        },
-      });
+      recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
+      pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint'))] });
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
-      const actions = document.createElement('div');
-      actions.className = 'mo-actions';
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
+      sidebar.appendChild(exportSec.el);
       const dock = document.createElement('div');
       dock.className = 'ob-dock';
       const dockPresets = document.createElement('div');
@@ -1860,9 +1908,11 @@ export const objectModule = {
 
     const onResize = () => layout();
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onResize);
       offStage();
       window.removeEventListener('keydown', onHandKey);
     };

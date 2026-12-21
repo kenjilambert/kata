@@ -11,6 +11,7 @@
 // release) e chama paintLevels(levels) com um Float32Array pequeno (uma
 // entrada por barra). O desenho pesado (cols×rows formas) é o que fica aqui.
 import { createGifRecorder, scanFramesPalette } from '../../core/gifEncoder.js';
+import { trailFrames } from '../video-tiles/shapes.js';
 import { buildSoundGifPalette, createSoundPainter, GIF_FPS, GIF_MAX_SECONDS } from './draw.js';
 
 export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
@@ -19,20 +20,41 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
 
   let options = null; // snapshot vindo do engine (ver setOptions)
   let gifSize = { width: 1, height: 1 };
+  let recent = []; // últimos níveis pintados (só os que o rastro ainda mostra)
 
   // o engine já calculou cols/rows e o tamanho do canvas — aqui só aplica
   // (o canvas de trabalho é NOSSO, seja o da página ou o offscreen).
   function setOptions(next, size) {
     options = next;
+    const resized = canvas.width !== size.width || canvas.height !== size.height;
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
     gifSize = { width: size.gifWidth, height: size.gifHeight };
+    // mudar o tamanho apaga o canvas: repinta já, senão pisca (e o vídeo
+    // começaria com um quadro vazio)
+    if (resized && recent.length) {
+      painter.paint(ctx, canvas.width, canvas.height, { ...options, trail: 0 }, recent[recent.length - 1]);
+      present?.(canvas);
+    }
   }
 
   function paintLevels(levels) {
     if (!options) return;
+    recent.push(Float32Array.from(levels));
+    recent = recent.slice(-trailFrames(options.trail));
     painter.paint(ctx, canvas.width, canvas.height, options, levels);
     present?.(canvas);
+  }
+
+  // a imagem de agora REPINTADA em outro tamanho (não esticada): refaz os
+  // últimos quadros pra o rastro sair igual
+  function renderStill({ width, height }) {
+    const out = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
+    const outCtx = out.getContext('2d');
+    (recent.length ? recent : [[]]).forEach((levels, i) => {
+      painter.paint(outCtx, width, height, i ? options : { ...options, trail: 0 }, levels);
+    });
+    return out.convertToBlob ? out.convertToBlob({ type: 'image/png' }) : new Promise((done) => out.toBlob(done, 'image/png'));
   }
 
   const gif = createGifRecorder({
@@ -47,6 +69,7 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
   return {
     setOptions,
     paintLevels,
+    renderStill, // Promise<Blob>
     startGif: gif.start,
     stopGif: gif.stop, // síncrono: Blob | null
     destroy: gif.destroy,

@@ -1,0 +1,168 @@
+import { SYMMETRY_VALUES } from '../../core/symmetry.js';
+import { SHAPES } from './shapes.js';
+import { sanitizeSvgForRecolor } from './svgVectorShape.js';
+
+export const LINEAR_GRADIENT_DIRECTIONS = [
+  'left-to-right',
+  'right-to-left',
+  'top-to-bottom',
+  'bottom-to-top',
+  'tl-to-br',
+  'br-to-tl',
+  'tr-to-bl',
+  'bl-to-tr',
+];
+
+// --- limpeza de snapshot vindo de fora (link #k=, código colado, preset do
+// localStorage, Galeria, link do Mosaico). Tudo aqui vira markup SVG via innerHTML, então só
+// passa o que a própria UI conseguiria produzir: chaves conhecidas, cores
+// hex, números dentro da faixa dos controles, formas que existem. Sem isso
+// um link montado à mão injetava HTML na página ou travava a aba
+// (resolução 5000, forma inexistente).
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+const CUSTOM_KEY_RE = /^custom:(\d+)$/;
+const MASK_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+const SNAPSHOT_ENUMS = {
+  detailGradient: ['uniform', 'edge', 'center'],
+  symmetry: SYMMETRY_VALUES,
+  densityGradient: ['none', 'linear', 'radial'],
+  gradientDirection: [...LINEAR_GRADIENT_DIRECTIONS, 'center-out', 'edge-out'],
+};
+const SNAPSHOT_BOOLEANS = [
+  'fillEnabled',
+  'strokeEnabled',
+  'gradientFillEnabled',
+  'grainEnabled',
+  'transparentBg',
+  'blackIcon',
+  'invertColors',
+];
+// [mín, máx, inteiro?] — mesma faixa dos sliders (ou um pouco mais larga
+// quando o valor vem de randomização, ex.: strokeWidth)
+const SNAPSHOT_NUMBERS = {
+  resolution: [2, 10, true],
+  fillDensity: [0.05, 1, false],
+  subdivisionChance: [0, 1, false],
+  strokeWidth: [0.05, 0.6, false],
+  strokeOutlineWidth: [0.1, 2, false], // 2 é o valor de fábrica, acima do slider
+  gradientFillAngle: [0, 360, false],
+  grainIntensity: [0, 1, false],
+  grainSize: [0, 1, false],
+  gradientStrength: [0, 1, false],
+};
+const SNAPSHOT_MAX_COLORS = 32;
+const SNAPSHOT_MAX_STOPS = 16;
+const SNAPSHOT_MAX_CUSTOM_SHAPES = 32;
+
+function isHexColor(v) {
+  return typeof v === 'string' && HEX_COLOR_RE.test(v);
+}
+
+export function clampNumber(v, min, max, integer) {
+  const n = Number(v);
+  if (typeof v === 'boolean' || v === null || v === '' || !Number.isFinite(n)) return undefined;
+  const clamped = Math.min(max, Math.max(min, n));
+  return integer ? Math.round(clamped) : clamped;
+}
+
+// ícone SVG enviado: passa de novo pelo mesmo filtro do upload (allowlist),
+// já que o markup guardado no link/preset pode ter sido editado à mão
+function sanitizeCustomShape(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.key !== 'string' || !CUSTOM_KEY_RE.test(raw.key)) return null;
+  if (raw.kind === 'mask') {
+    if (typeof raw.maskDataUrl !== 'string' || !MASK_DATA_URL_RE.test(raw.maskDataUrl)) return null;
+    return { key: raw.key, kind: 'mask', maskDataUrl: raw.maskDataUrl };
+  }
+  if (raw.kind !== 'vector') return null;
+  const vb = raw.viewBox;
+  if (!vb || typeof vb !== 'object') return null;
+  const nums = [vb.minX, vb.minY, vb.width, vb.height].map(Number);
+  if (!nums.every((n) => Number.isFinite(n)) || nums[2] <= 0 || nums[3] <= 0) return null;
+  if (typeof raw.innerMarkup !== 'string') return null;
+  const isStrokeIcon = raw.paint === 'stroke';
+  const strokeWidth = clampNumber(raw.strokeWidth, 0.01, 1000, false) ?? 2;
+  // ícone de contorno: o filtro lê a pintura da raiz, então reconstrói ela
+  const rootPaint = isStrokeIcon ? ` fill="none" stroke="currentColor" stroke-width="${strokeWidth}"` : '';
+  const clean = sanitizeSvgForRecolor(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${nums.join(' ')}"${rootPaint}>${raw.innerMarkup}</svg>`
+  );
+  if (!clean) return null;
+  const shape = { key: raw.key, kind: 'vector', viewBox: clean.viewBox, innerMarkup: clean.innerMarkup };
+  if (clean.paint === 'stroke') {
+    shape.paint = 'stroke';
+    shape.strokeWidth = clean.strokeWidth;
+  }
+  return shape;
+}
+
+// devolve um snapshot NOVO só com campos válidos, ou null se faltar o
+// essencial (cores). Campos inválidos somem — o state fica com o valor atual.
+export function sanitizeSnapshot(raw, themeKeys = []) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+
+  const colors = Array.isArray(raw.colors)
+    ? raw.colors
+        .filter((c) => c && typeof c === 'object' && isHexColor(c.color))
+        .slice(0, SNAPSHOT_MAX_COLORS)
+        .map((c) => ({ color: c.color, weight: clampNumber(c.weight, 0, 100, false) ?? 1 }))
+    : [];
+  if (!colors.length) return null;
+  out.colors = colors;
+
+  if (typeof raw.themeKey === 'string') {
+    out.themeKey = raw.themeKey === 'custom' || themeKeys.includes(raw.themeKey) ? raw.themeKey : 'custom';
+  }
+  const seed = clampNumber(raw.seed, 0, 4294967295, true);
+  if (seed !== undefined) out.seed = seed;
+  for (const [key, [min, max, integer]] of Object.entries(SNAPSHOT_NUMBERS)) {
+    const v = clampNumber(raw[key], min, max, integer);
+    if (v !== undefined) out[key] = v;
+  }
+  for (const [key, allowed] of Object.entries(SNAPSHOT_ENUMS)) {
+    if (allowed.includes(raw[key])) out[key] = raw[key];
+  }
+  if ([0, 90, 180, 270].includes(raw.rotation)) out.rotation = raw.rotation;
+  for (const key of SNAPSHOT_BOOLEANS) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
+  // preset antigo (antes de fill/stroke separados) — só a comparação com 'outline' importa
+  if (raw.fillMode === 'outline' || raw.fillMode === 'solid') out.fillMode = raw.fillMode;
+  for (const key of ['background', 'strokeColor', 'grainColor']) {
+    if (isHexColor(raw[key])) out[key] = raw[key];
+  }
+
+  if (Array.isArray(raw.gradientStops)) {
+    const stops = raw.gradientStops
+      .filter((s) => s && typeof s === 'object' && isHexColor(s.color))
+      .slice(0, SNAPSHOT_MAX_STOPS)
+      .map((s) => ({ position: clampNumber(s.position, 0, 1, false) ?? 0, color: s.color }));
+    if (stops.length >= 2) out.gradientStops = stops;
+  }
+
+  const customShapes = [];
+  const seenCustom = new Set();
+  if (Array.isArray(raw.customShapes)) {
+    for (const s of raw.customShapes.slice(0, SNAPSHOT_MAX_CUSTOM_SHAPES)) {
+      const clean = sanitizeCustomShape(s);
+      if (clean && !seenCustom.has(clean.key)) {
+        seenCustom.add(clean.key);
+        customShapes.push(clean);
+      }
+    }
+  }
+  out.customShapes = customShapes;
+  // contador nunca abaixo de um índice já usado (senão o próximo upload repetia a chave)
+  const maxCustomIndex = customShapes.reduce((m, s) => Math.max(m, Number(CUSTOM_KEY_RE.exec(s.key)[1])), -1);
+  out.customShapeCounter = Math.max(maxCustomIndex + 1, clampNumber(raw.customShapeCounter, 0, 1e6, true) ?? 0);
+
+  const shapesAllowed = Array.isArray(raw.shapesAllowed)
+    ? [...new Set(raw.shapesAllowed.filter((k) => typeof k === 'string' && (Object.hasOwn(SHAPES, k) || seenCustom.has(k))))]
+    : [];
+  out.shapesAllowed = shapesAllowed.length ? shapesAllowed : ['square'];
+
+  // os dois desligados = ícone vazio; a UI nunca deixa chegar nisso
+  if (out.fillEnabled === false && out.strokeEnabled === false) out.fillEnabled = true;
+  return out;
+}

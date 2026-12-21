@@ -2,7 +2,8 @@ import { createRng, randomSeed } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { encodeGif } from '../../core/gifEncoder.js';
 import { framedGridDims } from '../grid-icons/generator.js';
-import { drawVideoShape, VIDEO_SHAPES } from './shapes.js';
+import { evenSize, recordCanvas } from './recorder.js';
+import { drawVideoShape, fitGrid, trailFrames, VIDEO_SHAPES } from './shapes.js';
 
 // tamanho/duração do GIF deliberadamente menores que os do vídeo gravado
 // (.webm): um GIF decodifica TODOS os quadros crus na memória do
@@ -128,6 +129,14 @@ export function createVideoTilesEngine(outputCanvas) {
   // última amostra lida, pra redesenhar o quadro congelado quando um ajuste muda
   let lastSample = null;
   let lastSampleSize = '';
+  let recent = []; // últimas amostras que o rastro ainda mostra (pro PNG e pro vídeo)
+
+  let job = null; // gravação em andamento (ver recorder.js)
+  let recSize = null; // [largura, altura] do canvas enquanto grava
+  let recordKeepAlive = null;
+  // som do vídeo enviado, só pro arquivo: criado na 1ª gravação
+  let audioCtx = null;
+  let soundDest = null;
 
   let cellAssignments = null; // grade fixa de {shapeKey, orientation} por célula — ver rebuildCellShapesIfNeeded
   let cellAssignmentsKey = ''; // "assinatura" (cols/rows + pool de formas) da última grade construída
@@ -167,7 +176,7 @@ export function createVideoTilesEngine(outputCanvas) {
     // grade + o próprio pool, junto — muda sempre que a resolução/formato
     // muda OU o conjunto de formas disponível muda (troca de forma única,
     // ou o Azulejo liga/desliga alguma forma enquanto o modo é "Variado").
-    const key = `${options.cols}x${options.rows}|${pool.join(',')}`;
+    const key = `${options.cols}x${options.rows}|${options.seed}|${pool.join(',')}`;
     if (cellAssignments && cellAssignmentsKey === key) return;
     // fixo por célula (não sorteado de novo a cada quadro) — sorteio por
     // quadro faria cada célula "piscar" de forma diferente 30x/s, sem
@@ -193,8 +202,9 @@ export function createVideoTilesEngine(outputCanvas) {
     // só mexe no tamanho quando muda: atribuir width/height (mesmo valor)
     // apaga o canvas — sumia o quadro congelado e piscava a gravação.
     setCanvasSize(sampleCanvas, cols, rows);
-    const out = computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
-    setCanvasSize(outputCanvas, out.width, out.height);
+    // gravando, o canvas não muda de tamanho por nada: quebraria o vídeo
+    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    const resized = setCanvasSize(outputCanvas, out.width, out.height);
     const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
     setCanvasSize(gifCanvas, gifOut.width, gifOut.height);
     rebuildCellShapesIfNeeded();
@@ -202,11 +212,14 @@ export function createVideoTilesEngine(outputCanvas) {
       // sempre repinta (é só um fillRect): trocar a cor de fundo sem fonte
       // deixava o fundo antigo parado no canvas
       renderIdleFrame();
-    } else if (paused) {
-      // congelado não redesenha sozinho: aplica o ajuste em cima da última
-      // amostra (ou relê o vídeo se a grade mudou de tamanho)
-      if (lastSample && lastSampleSize === `${cols}x${rows}`) drawSample(lastSample, true);
-      else renderFrame();
+    } else if (paused || resized) {
+      // congelado não redesenha sozinho (e mudar o tamanho apaga o canvas):
+      // aplica o ajuste em cima da última amostra (ou relê o vídeo se a grade
+      // mudou de tamanho)
+      if (lastSample && lastSampleSize === `${cols}x${rows}`) {
+        recent = [lastSample];
+        drawSample(lastSample, true);
+      } else renderFrame();
     }
   }
 
@@ -227,6 +240,9 @@ export function createVideoTilesEngine(outputCanvas) {
 
   function clearSource() {
     webcamReq++; // cancela um pedido de câmera ainda pendente
+    lastSample = null;
+    recent = [];
+    video.muted = true;
     stopStream();
     if (sourceUrl) {
       URL.revokeObjectURL(sourceUrl);
@@ -243,6 +259,8 @@ export function createVideoTilesEngine(outputCanvas) {
     sourceUrl = URL.createObjectURL(file);
     video.srcObject = null;
     video.src = sourceUrl;
+    // trocou de vídeo no meio de uma gravação com som: a trilha continua
+    if (job?.sound) video.muted = false;
     video.play().catch(() => {
       /* autoplay pode falhar sem gesto do usuário — o próprio clique no
          botão de enviar já conta como gesto na prática, então isso não
@@ -398,17 +416,22 @@ export function createVideoTilesEngine(outputCanvas) {
     }
 
     const { data } = sampleCtx.getImageData(0, 0, cols, rows);
+    if (lastSampleSize !== `${cols}x${rows}`) recent = [];
     lastSample = data;
     lastSampleSize = `${cols}x${rows}`;
+    recent.push(data);
+    recent = recent.slice(-trailFrames(options.trail));
     drawSample(data, false);
   }
 
   // desenha a grade de formas a partir de uma amostra cols×rows já lida.
   // fullClear: redesenho de ajuste com o quadro congelado (sem rastro).
-  function drawSample(data, fullClear) {
+  // target: outro contexto (PNG no tamanho pedido) em vez do canvas da tela.
+  function drawSample(data, fullClear, target = ctx) {
+    const ctx = target;
     const { cols, rows } = options;
-    const outW = outputCanvas.width;
-    const outH = outputCanvas.height;
+    const outW = ctx.canvas.width;
+    const outH = ctx.canvas.height;
 
     // rastro/eco: em vez de apagar o quadro anterior por completo, cobre com
     // o fundo em opacidade parcial — o que sobrar "por baixo" (o desenho do
@@ -419,7 +442,7 @@ export function createVideoTilesEngine(outputCanvas) {
     ctx.fillRect(0, 0, outW, outH);
     ctx.globalAlpha = 1;
 
-    const cellSize = outW / cols; // === outH / rows, já que o canvas de saída segue a mesma proporção da grade
+    const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);
     rebuildCellShapesIfNeeded();
 
     for (let r = 0; r < rows; r++) {
@@ -461,11 +484,31 @@ export function createVideoTilesEngine(outputCanvas) {
         }
 
         const { shapeKey, orientation } = cellAssignments[r * cols + c];
-        const cx = c * cellSize + cellSize / 2;
-        const cy = r * cellSize + cellSize / 2;
+        const cx = offX + c * cellSize + cellSize / 2;
+        const cy = offY + r * cellSize + cellSize / 2;
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
       }
     }
+  }
+
+  // o quadro atual com o rastro, refeito do zero no contexto pedido
+  function drawRecent(target) {
+    recent.forEach((data, i) => drawSample(data, i === 0, target));
+  }
+
+  // PNG do quadro atual REPINTADO em width×height (não esticado)
+  function renderStill(width, height) {
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = height;
+    const outCtx = out.getContext('2d');
+    if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
+    if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx);
+    else {
+      outCtx.fillStyle = options.background;
+      outCtx.fillRect(0, 0, width, height);
+    }
+    return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
   }
 
   function loop() {
@@ -511,53 +554,82 @@ export function createVideoTilesEngine(outputCanvas) {
     videoFrameCallbackId = null;
   }
 
-  // --- gravação -------------------------------------------------------
-  // MediaRecorder direto sobre canvas.captureStream() — nenhuma lib de
-  // vídeo/GIF: o navegador já sabe codificar WebM sozinho, e o projeto não
-  // usa dependências externas (ver CLAUDE.md/comentários do projeto).
-  let recorder = null;
-  let recordedChunks = [];
-  let recStream = null; // captureStream da gravação — parado ao terminar
-
-  function pickMimeType() {
-    const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-    return candidates.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || 'video/webm';
-  }
-
+  // --- gravação: o canvas de saída + o som do vídeo enviado (recorder.js) --
   function isRecording() {
-    return recorder?.state === 'recording';
+    return Boolean(job);
   }
 
-  function startRecording() {
-    if (isRecording()) return;
-    recStream = outputCanvas.captureStream(30);
-    recordedChunks = [];
-    recorder = new MediaRecorder(recStream, { mimeType: pickMimeType() });
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) recordedChunks.push(e.data);
-    };
-    recorder.onstop = stopRecStream;
-    recorder.start();
-  }
-
-  // trilha da captura fica viva (copiando o canvas) até alguém parar ela
-  function stopRecStream() {
-    recStream?.getTracks().forEach((track) => track.stop());
-    recStream = null;
-  }
-
-  function stopRecording() {
-    return new Promise((resolve) => {
-      if (!recorder || recorder.state === 'inactive') {
-        resolve(null);
-        return;
+  // Trilha de som do vídeo ENVIADO, sem tocar na caixa: o elemento passa a
+  // sair só no destino da gravação. Da câmera nunca vem som. Depois de
+  // ligado, o contexto fica rodando até sair da aba: suspenso, ele travaria
+  // o próprio vídeo (o relógio do elemento vira o do áudio).
+  function soundTrack() {
+    if (!sourceUrl) return null;
+    if (!audioCtx) {
+      let made = null;
+      try {
+        made = new (window.AudioContext || window.webkitAudioContext)();
+        const dest = made.createMediaStreamDestination();
+        made.createMediaElementSource(video).connect(dest);
+        audioCtx = made;
+        soundDest = dest;
+      } catch (err) {
+        console.error(err); // sem som, mas o vídeo sai
+        made?.close().catch(() => {});
+        return null;
       }
-      recorder.onstop = () => {
-        stopRecStream();
-        resolve(new Blob(recordedChunks, { type: 'video/webm' }));
-      };
-      recorder.stop();
+    }
+    audioCtx.resume().catch(() => {});
+    // só agora: mudo, o elemento manda silêncio; desviado, ninguém ouve
+    video.muted = false;
+    if (video.paused) video.play().catch(() => {});
+    return soundDest.stream.getAudioTracks()[0] || null;
+  }
+
+  // muda o tamanho do canvas mantendo o rastro que estava na tela
+  function resizeForRecording(size) {
+    recSize = size;
+    const keep = recent;
+    const keepSize = lastSampleSize;
+    setOptions({});
+    // a grade mudou e a amostra foi relida: as antigas não servem mais
+    if (keep.length < 2 || lastSampleSize !== keepSize) return;
+    recent = keep;
+    drawRecent(ctx);
+  }
+
+  // size: [largura, altura] do vídeo, ou null = o tamanho da prévia.
+  // Devolve { done, stop } ou null se não deu pra começar.
+  function startRecording(size) {
+    if (job || !hasSource()) return null;
+    resizeForRecording(size || evenSize(outputCanvas));
+    let rec;
+    try {
+      const track = soundTrack();
+      rec = recordCanvas(outputCanvas, track);
+      job = { sound: Boolean(track), stop: rec.stop };
+    } catch (err) {
+      endRecording();
+      throw err;
+    }
+    job.done = rec.done.then((blob) => {
+      endRecording();
+      return blob;
     });
+    // congelado o canvas não muda e a captura não gera quadro: copia um pixel
+    // sobre ele mesmo só pra marcar que mudou
+    recordKeepAlive = setInterval(() => {
+      if (paused) ctx.drawImage(outputCanvas, 0, 0, 1, 1, 0, 0, 1, 1);
+    }, 1000 / 30);
+    return job;
+  }
+
+  function endRecording() {
+    job = null;
+    clearInterval(recordKeepAlive);
+    if (destroyed) return;
+    video.muted = true;
+    resizeForRecording(null);
   }
 
   // --- gravação em GIF --------------------------------------------------
@@ -658,10 +730,12 @@ export function createVideoTilesEngine(outputCanvas) {
   function destroy() {
     destroyed = true;
     stop();
+    job?.stop(); // quem gravava ainda recebe o que já tinha (job.done)
+    clearInterval(recordKeepAlive);
     clearSource();
-    if (isRecording()) recorder.stop();
-    stopRecStream();
     stopGifCapture();
+    audioCtx?.close().catch(() => {});
+    audioCtx = null;
   }
 
   return {
@@ -687,8 +761,9 @@ export function createVideoTilesEngine(outputCanvas) {
     start,
     stop,
     startRecording,
-    stopRecording,
+    stopRecording: (cancel) => job?.stop(cancel),
     isRecording,
+    renderStill,
     startGifRecording,
     stopGifRecording,
     isGifRecording,

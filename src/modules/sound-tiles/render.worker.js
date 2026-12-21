@@ -14,12 +14,15 @@
 //   options   {options, size}                   — snapshot completo de opções
 //   levels    {levels: Float32Array}            — 1 quadro pra pintar
 //   gif-start          gif-stop {id}
+//   sync {id}                                   — responde depois de tudo que veio antes
+//   still {id, size}                            — PNG de agora em outro tamanho
 // (worker → main):
 //   ready | unsupported {reason}                — handshake (ver offscreen.js)
 //   frame     {bitmap}                          — quadro pronto (também serve
 //                                                 de "pode mandar o próximo")
 //   gif-capture-ended                           — bateu no teto de duração
 //   gif-blob  {id, blob}                        — resposta de gif-stop
+//   synced {id}        still-blob {id, blob}    — respostas de sync e still
 import { announceWorkerReady, createBitmapPresenter } from '../video-tiles/offscreen.js';
 import { createSoundRuntime } from './runtime.js';
 
@@ -50,6 +53,16 @@ self.onmessage = (e) => {
     case 'gif-stop':
       // codificação do GIF roda aqui, fora da main thread (ver Gradiente)
       self.postMessage({ type: 'gif-blob', id: msg.id, blob: runtime.stopGif() });
+      break;
+    case 'sync':
+      self.postMessage({ type: 'synced', id: msg.id });
+      break;
+    case 'still':
+      // blob null = falhou (tamanho grande demais): quem pediu avisa
+      Promise.resolve()
+        .then(() => runtime.renderStill(msg.size))
+        .catch((err) => (console.error(err), null))
+        .then((blob) => self.postMessage({ type: 'still-blob', id: msg.id, blob }));
       break;
     default:
       break;

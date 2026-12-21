@@ -182,6 +182,7 @@ export function createGradientPainter() {
   // FIELD_MAX_SAMPLES e o comentário em paint) — realocar um Float32Array
   // 24x por segundo só daria trabalho pro coletor de lixo.
   let field = null;
+  let fieldB = null; // 2º campo, só na emenda do vídeo em loop (ver paint)
   // tabela de cores do gradiente pré-calculada (ver rebuildColorLutIfNeeded):
   // interpolateGradient montava uma STRING `rgb(...)` nova por célula — 9216
   // strings por quadro na resolução máxima, que o navegador ainda tinha que
@@ -194,7 +195,8 @@ export function createGradientPainter() {
 
   function rebuildCellShapesIfNeeded(options) {
     const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
-    const key = `${options.cols}x${options.rows}|${pool.join(',')}`;
+    // a seed entra na chave: "Outra mistura" precisa sortear as formas de novo
+    const key = `${options.seed}|${options.cols}x${options.rows}|${pool.join(',')}`;
     if (cellAssignments && cellAssignmentsKey === key) return;
     const rng = createRng(options.seed);
     cellAssignmentsKey = key;
@@ -214,18 +216,10 @@ export function createGradientPainter() {
     }
   }
 
-  // desenha UM quadro inteiro em `ctx` (outW×outH px) no instante `time`.
-  // `options` é o snapshot de opções do motor (cols/rows já calculados).
-  function paint(ctx, outW, outH, options, time) {
-    const { cols, rows } = options;
-
-    ctx.fillStyle = options.background;
-    ctx.fillRect(0, 0, outW, outH);
-
-    const cellSize = outW / cols;
-    rebuildCellShapesIfNeeded(options);
-    rebuildColorLutIfNeeded(options);
-
+  // preenche `target` com o campo no instante `time`
+  function sampleField(target, fw, fh, options, time) {
+    const colSpan = Math.max(1, options.cols - 1);
+    const rowSpan = Math.max(1, options.rows - 1);
     // frequência espacial em unidades de CÉLULA (não normalizada por
     // cols/rows) — assim o tamanho físico das manchas fica igual não
     // importa o formato escolhido (mesma lógica de cellSize ser sempre
@@ -252,6 +246,36 @@ export function createGradientPainter() {
     const driftX = dx * time * driftWeight;
     const driftY = dy * time * driftWeight;
 
+    for (let j = 0; j <= fh; j++) {
+      for (let i = 0; i <= fw; i++) {
+        const sampleCol = (i / fw) * colSpan;
+        const sampleRow = (j / fh) * rowSpan;
+        target[j * (fw + 1) + i] = warpedPattern(
+          sampleCol * cellFreq + driftX,
+          sampleRow * cellFreq + driftY,
+          z,
+          warp,
+          options.seed
+        );
+      }
+    }
+  }
+
+  // desenha UM quadro inteiro em `ctx` (outW×outH px) no instante `time`.
+  // `options` é o snapshot de opções do motor (cols/rows já calculados).
+  // `blend` ({ time, k }) funde o campo com o de outro instante: é a emenda do
+  // vídeo em loop. Funde o CAMPO, não a imagem — as formas crescem e encolhem
+  // até o quadro inicial em vez de aparecerem duas, uma por cima da outra.
+  function paint(ctx, outW, outH, options, time, blend = null) {
+    const { cols, rows } = options;
+
+    ctx.fillStyle = options.background;
+    ctx.fillRect(0, 0, outW, outH);
+
+    const cellSize = outW / cols;
+    rebuildCellShapesIfNeeded(options);
+    rebuildColorLutIfNeeded(options);
+
     // O campo é amostrado numa grade PRÓPRIA, no máximo FIELD_MAX_SAMPLES por
     // eixo, e interpolado (bilinear) pras células — não uma amostra de
     // warpedPattern por célula. Na resolução máxima (96×96 = 9216 células)
@@ -262,20 +286,19 @@ export function createGradientPainter() {
     // duas amostras vizinhas ele não tem detalhe nenhum pra perder.
     const fw = Math.min(cols, FIELD_MAX_SAMPLES);
     const fh = Math.min(rows, FIELD_MAX_SAMPLES);
-    if (!field || field.length < (fw + 1) * (fh + 1)) field = new Float32Array((fw + 1) * (fh + 1));
+    const samples = (fw + 1) * (fh + 1);
+    if (!field || field.length < samples) field = new Float32Array(samples);
     const colSpan = Math.max(1, cols - 1);
     const rowSpan = Math.max(1, rows - 1);
-    for (let j = 0; j <= fh; j++) {
-      for (let i = 0; i <= fw; i++) {
-        const sampleCol = (i / fw) * colSpan;
-        const sampleRow = (j / fh) * rowSpan;
-        field[j * (fw + 1) + i] = warpedPattern(
-          sampleCol * cellFreq + driftX,
-          sampleRow * cellFreq + driftY,
-          z,
-          warp,
-          options.seed
-        );
+    sampleField(field, fw, fh, options, time);
+    if (blend) {
+      if (!fieldB || fieldB.length < samples) fieldB = new Float32Array(samples);
+      sampleField(fieldB, fw, fh, options, blend.time);
+      const k = blend.k;
+      // a média de dois ruídos perde contraste no meio da fusão: devolve
+      const gain = 1 / Math.hypot(1 - k, k);
+      for (let i = 0; i < samples; i++) {
+        field[i] = 0.5 + ((field[i] - 0.5) * (1 - k) + (fieldB[i] - 0.5) * k) * gain;
       }
     }
 
@@ -312,5 +335,16 @@ export function createGradientPainter() {
     }
   }
 
-  return { paint };
+  // preenche EXATAMENTE w×h. A grade tem linhas inteiras, então a proporção
+  // dela foge um pouco da pedida (9:16 com 40 colunas dá 40×71): sem esticar
+  // esse tiquinho sobrava uma faixa de fundo embaixo do PNG e do vídeo.
+  function paintFit(ctx, w, h, options, time, blend) {
+    const gridH = (w / options.cols) * options.rows;
+    ctx.save();
+    ctx.scale(1, h / gridH);
+    paint(ctx, w, gridH, options, time, blend);
+    ctx.restore();
+  }
+
+  return { paint, paintFit };
 }

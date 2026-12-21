@@ -1,4 +1,4 @@
-import { buildIconGrid, renderGridToSvg, buildCustomShapeDefs } from '../grid-icons/generator.js';
+import { buildIconGrid, renderGridToSvg, buildCustomShapeDefs, invertedSilhouetteInk } from '../grid-icons/generator.js';
 import { hashStringToSeed } from '../../core/seed.js';
 import { resolveGradientFactor } from '../../core/gradient.js';
 import { sampleImageGridRect } from '../../core/imageSampling.js';
@@ -91,7 +91,7 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
     transparentBackground: pattern.transparentBg || pattern.blackIcon,
     silhouette: pattern.blackIcon,
     invert: pattern.invertColors,
-    inkColor: '#000000',
+    inkColor: pattern.blackIcon && pattern.invertColors ? invertedSilhouetteInk(pattern.background) : '#000000',
   };
   // cada TILE renderiza sempre com fundo transparente, mesmo quando o
   // mosaico inteiro não é transparente — o retângulo de fundo "de verdade"
@@ -156,7 +156,11 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
 
   const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap;
   const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap;
-  const bgRect = pattern.transparentBg ? '' : `<rect width="${width}" height="${height}" fill="${pattern.background}" />\n`;
+  // mesma regra do Azulejo: silhueta preta sai sem fundo (em tema escuro ela
+  // sumia); a invertida, desenhada na cor do tema, vai em cima da "tinta"
+  const noBackground = pattern.transparentBg || (pattern.blackIcon && !pattern.invertColors);
+  const bgFill = pattern.blackIcon ? appearance.inkColor : pattern.background;
+  const bgRect = noBackground ? '' : `<rect width="${width}" height="${height}" fill="${bgFill}" />\n`;
 
   // grão aplicado UMA VEZ, por cima do mosaico inteiro (não por tile — ver
   // comentário acima) — só existe amarrado ao degradê interno, mesma regra

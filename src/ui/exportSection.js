@@ -70,9 +70,11 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
         try {
           const blob = await toTexture(1500);
           if (!blob) throw new Error('sem imagem');
+          if (!b.el.isConnected) return; // saiu da aba no meio
           setPendingImage(blob);
           openTab('texture');
         } catch (err) {
+          if (err?.quiet) return;
           console.error(err);
           showToast(tl('fail'), { kind: 'error' });
         } finally {

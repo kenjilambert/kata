@@ -701,13 +701,13 @@ export function createTextureEngine(canvas) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
     }
   }
-  let exporting = false; // PNG grande em andamento
+  let exporting = false; // PNG grande sendo desenhado
   function ensureSim() {
     if (!canFloat) return false;
     if (!sim) sim = buildSim();
-    // exportando, o canvas muda de tamanho mas a simulação é lida por UV:
-    // refazer aqui apagaria o desenho que cresceu
-    if (sim.w && exporting) return true;
+    // exportando ou gravando, o canvas muda de tamanho mas a simulação é lida
+    // por UV: refazer aqui apagaria o desenho que cresceu
+    if (sim.w && (exporting || rec)) return true;
     const w = 360;
     const h = Math.max(64, Math.round((w * canvas.height) / Math.max(1, canvas.width)));
     // 1 px de arredondamento não vale recomeçar o desenho
@@ -851,7 +851,7 @@ export function createTextureEngine(canvas) {
   };
   let lens = [0.5, 0.5, 0];
   let lensTo = [0.5, 0.5, 0];
-  let cellScale = 1; // na exportação a casa cresce junto com a imagem
+  let cellScale = 1; // no PNG e no vídeo a casa cresce junto com a imagem
   let loopSec = 8;
   let raf = 0;
   let playing = false;
@@ -956,11 +956,6 @@ export function createTextureEngine(canvas) {
     const lensMoving = opts.lens && (Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001);
     const growing = opts.source === 'reaction' && canFloat;
     if (!playing && !camera && !lensMoving && !rec && !growing && brush[2] <= 0) return;
-    // exportando, o canvas está gigante: espera voltar ao tamanho da prévia
-    if (exporting) {
-      raf = requestAnimationFrame(loop);
-      return;
-    }
     const now = performance.now();
     if (rec) recFrame();
     else if (document.visibilityState !== 'hidden' && (now - lastDraw >= 31 || lensMoving || brush[2] > 0)) {
@@ -1011,27 +1006,33 @@ export function createTextureEngine(canvas) {
     draw(time());
   }
 
-  // PNG grande: a casa cresce na mesma proporção, a imagem fica igual
-  async function exportPNG(longSide = 3000) {
+  // maior lado que esta placa aguenta (pedir mais corta a imagem)
+  const maxSide = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+
+  // PNG grande: a casa cresce na mesma proporção, a imagem fica igual.
+  // toBlob copia a imagem na hora da chamada, então o canvas volta ao tamanho
+  // da prévia antes de esperar o arquivo: nada mais o encontra gigante.
+  function exportPNG(W, H) {
+    if (rec) return Promise.resolve(null);
     const w = canvas.width;
     const h = canvas.height;
-    const k = longSide / Math.max(w, h);
+    const fit = Math.min(1, maxSide / Math.max(W, H));
     lens = [...lensTo];
     exporting = true;
-    let blob = null;
+    let blob;
     try {
-      canvas.width = Math.round(w * k);
-      canvas.height = Math.round(h * k);
-      cellScale = k;
+      canvas.width = Math.round(W * fit);
+      canvas.height = Math.round(H * fit);
+      cellScale = canvas.width / w;
       draw(time());
-      blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      blob = new Promise((r) => canvas.toBlob(r, 'image/png'));
     } finally {
       cellScale = 1;
       canvas.width = w;
       canvas.height = h;
       exporting = false;
+      draw(time());
     }
-    draw(time());
     return blob;
   }
 
@@ -1122,7 +1123,7 @@ export function createTextureEngine(canvas) {
   function recFrame() {
     const t = (performance.now() - rec.start) / 1000;
     if (t >= rec.dur) {
-      rec.recorder.stop();
+      if (rec.recorder.state !== 'inactive') rec.recorder.stop();
       return;
     }
     draw(rec.from + t);
@@ -1148,8 +1149,31 @@ export function createTextureEngine(canvas) {
     }
     rec.track.requestFrame?.();
   }
-  function recordLoop(onDone) {
+  // size: [largura, altura] do vídeo, ou null pra gravar no tamanho da prévia
+  function recordLoop(size, onDone) {
     if (rec || !window.MediaRecorder) return onDone?.(null);
+    const home = [canvas.width, canvas.height];
+    const restore = () => {
+      rec = null;
+      cellScale = 1;
+      if (canvas.width !== home[0]) canvas.width = home[0];
+      if (canvas.height !== home[1]) canvas.height = home[1];
+    };
+    try {
+      // antes do captureStream: o vídeo nasce no tamanho certo
+      const [w, h] = size || home.map((v) => Math.max(2, Math.round(v / 2) * 2)); // H.264 exige par
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      cellScale = w / home[0];
+      startRec(restore, onDone);
+    } catch (err) {
+      console.error(err);
+      restore();
+      draw(time());
+      onDone?.(null);
+    }
+  }
+  function startRec(restore, onDone) {
     const noLoop = opts.source === 'reaction' || opts.source === 'camera';
     let comp = null;
     if (noLoop) {
@@ -1163,8 +1187,12 @@ export function createTextureEngine(canvas) {
     const chunks = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      // trocou de aba no meio: o pedaço gravado não fecha o loop, joga fora
+      if (dead) return;
       const type = recorder.mimeType || mimeType || 'video/webm';
-      rec = null;
+      restore();
+      draw(time());
       onDone?.({ blob: new Blob(chunks, { type }), mimeType: type });
     };
     lens = [...lensTo];
@@ -1174,10 +1202,12 @@ export function createTextureEngine(canvas) {
     kick();
   }
 
+  let dead = false;
   function dispose() {
+    dead = true;
     cancelAnimationFrame(raf);
     playing = false;
-    if (rec) rec.recorder.stop();
+    if (rec && rec.recorder.state !== 'inactive') rec.recorder.stop();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 

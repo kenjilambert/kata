@@ -68,7 +68,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
 
   function renderFrame() {
     if (!options) return;
-    painter.paint(ctx, canvas.width, canvas.height, options, time);
+    painter.paintFit(ctx, canvas.width, canvas.height, options, time);
     present?.(canvas);
   }
 
@@ -159,6 +159,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
     renderFrame,
     setPaused,
     setVisible,
+    getTime: () => time, // o PNG e o vídeo em loop partem do instante da tela
     startGif: gif.start,
     stopGif: gif.stop, // síncrono: Blob | null
     destroy,

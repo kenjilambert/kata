@@ -333,3 +333,17 @@ export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, sca
   draw(ctx, s, orientation);
   ctx.restore();
 }
+
+// encaixa a grade cols×rows num canvas de outro tamanho (PNG, vídeo 1080p): a
+// célula continua quadrada, a grade cobre tudo e a sobra (menos de uma célula)
+// é cortada igual dos dois lados. Na prévia a sobra é zero.
+export function fitGrid(outW, outH, cols, rows) {
+  const cell = Math.max(outW / cols, outH / rows);
+  return { cell, x: (outW - cell * cols) / 2, y: (outH - cell * rows) / 2 };
+}
+
+// quantos quadros passados ainda aparecem no rastro: é o que se guarda pra
+// repintar a imagem em outro tamanho com o mesmo rastro da tela
+export function trailFrames(trail) {
+  return trail > 0 ? Math.min(48, Math.max(1, Math.ceil(Math.log(0.03) / Math.log(Math.min(0.95, trail))))) : 1;
+}

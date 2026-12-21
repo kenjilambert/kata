@@ -1,7 +1,8 @@
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend, watchVisibility } from '../video-tiles/offscreen.js';
-import { clampOutputDim, computeOutputSize, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
+import { sizeFor, videoSize } from '../../core/exportSize.js';
+import { clampOutputDim, computeOutputSize, createGradientPainter, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
 import { createGradientRuntime } from './runtime.js';
 
 // Motor da aba Gradiente: sem fonte nenhuma (nem vídeo nem webcam) — o
@@ -76,6 +77,7 @@ export function createGradientTilesEngine(outputCanvas) {
       setVisible: (value) => link.post({ type: 'visible', value }),
       startGif: () => link.post({ type: 'gif-start' }),
       stopGif: () => link.request({ type: 'gif-stop' }, 'gif-blob').then((reply) => reply.blob),
+      getTime: () => link.request({ type: 'time' }, 'time').then((reply) => reply.value),
       destroy: () => link.destroy(),
     };
   }
@@ -87,7 +89,7 @@ export function createGradientTilesEngine(outputCanvas) {
   // o handshake com o worker é assíncrono (ver connectOffscreenWorker) e a
   // UI chama setOptions/start logo depois de criar o motor — por isso o
   // backend começa "adiado": enfileira e repassa quando o real existir.
-  const backend = createDeferredBackend(['setOptions', 'start', 'stop', 'renderFrame', 'setPaused', 'setVisible', 'startGif', 'stopGif', 'destroy']);
+  const backend = createDeferredBackend(['setOptions', 'start', 'stop', 'renderFrame', 'setPaused', 'setVisible', 'startGif', 'stopGif', 'getTime', 'destroy']);
   if (canUseOffscreenWorker()) {
     connectOffscreenWorker(new URL('./render.worker.js', import.meta.url), outputCanvas).then((link) => {
       backend.resolveWith(link ? createWorkerBackend(link) : createMainThreadBackend());
@@ -97,16 +99,23 @@ export function createGradientTilesEngine(outputCanvas) {
   }
   const stopWatchingVisibility = watchVisibility(backend.setVisible);
 
+  let destroyed = false;
+  // gravação livre em andamento: { ratio, width, height } presos até o fim,
+  // porque mudar o tamanho do canvas no meio quebra o arquivo de vídeo
+  let lock = null;
+  let lastOut = { width: 1, height: 1 };
+
   function setOptions(partial) {
     Object.assign(options, partial);
-    const { cols, rows } = framedGridDims(options.resolution, options.ratio);
+    const { cols, rows } = framedGridDims(options.resolution, lock ? lock.ratio : options.ratio);
     options.cols = cols;
     options.rows = rows;
     // maxDim é opcional: o formato "Tela cheia" passa um valor calculado a
     // partir do tamanho real da caixa na tela (ver computeFullBox em
     // index.js), pra forma não sair borrada de tanto ser esticada por CSS
     // num monitor grande. Os formatos fixos seguem no padrão.
-    const out = computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    const out = lock || computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    lastOut = out;
     const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
     // snapshot raso: no worker vira uma cópia estrutural de qualquer jeito;
     // no fallback o pintor só lê. Quem dimensiona o canvas é o runtime (no
@@ -124,14 +133,15 @@ export function createGradientTilesEngine(outputCanvas) {
   // o mimeType que REALMENTE foi usado, não um fixo. Fica na main thread
   // nos dois modos: captureStream é do <canvas> da página — que no modo
   // worker recebe cada quadro via bitmaprenderer (ver offscreen.js) e
-  // continua sendo um canvas normal pra gravação e pro "Baixar quadro".
+  // continua sendo um canvas normal pra gravação.
   let recorder = null;
   let recordedChunks = [];
   let recordKeepAlive = null;
+  let loopJob = null; // vídeo em loop em andamento (ver recordLoop)
 
   function pickMimeType() {
+    // sem perfil/nível fixo no H.264: o nível 3.0 (42E01E) não cobre 1080p
     const candidates = [
-      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
       'video/mp4;codecs=avc1',
       'video/mp4',
       'video/webm;codecs=vp9',
@@ -141,26 +151,49 @@ export function createGradientTilesEngine(outputCanvas) {
     return candidates.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || 'video/webm';
   }
 
-  function isRecording() {
-    return recorder?.state === 'recording';
+  // [largura, altura] do vídeo: 1080p do formato, ou o tamanho da prévia
+  function recordSize() {
+    const even = (v) => Math.max(2, Math.round(v / 2) * 2); // H.264 exige par
+    return videoSize(options.ratio) || [even(lastOut.width), even(lastOut.height)];
   }
 
-  function startRecording() {
-    if (isRecording()) return;
-    const stream = outputCanvas.captureStream(30);
-    recordedChunks = [];
-    const mimeType = pickMimeType();
-    recorder = new MediaRecorder(stream, { mimeType });
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) recordedChunks.push(e.data);
-    };
-    recorder.start();
+  // vale até o arquivo fechar, mesmo se o gravador parar sozinho por erro
+  const isRecording = () => Boolean(recorder);
+  let stopping = false;
+
+  // devolve true se começou, false se já tinha gravação ou a aba fechou
+  async function startRecording() {
+    if (lock || loopJob || destroyed) return false;
+    const [width, height] = recordSize();
+    lock = { ratio: options.ratio, width, height };
+    let stream = null;
+    try {
+      setOptions({});
+      backend.renderFrame();
+      // ida e volta no worker: quando responde, o quadro já no tamanho novo
+      // está na tela, e o gravador não pega nenhum do tamanho antigo
+      await backend.getTime();
+      if (destroyed) return false;
+      stream = outputCanvas.captureStream(30);
+      recordedChunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+      recorder.start();
+    } catch (err) {
+      // sem gravador (formato recusado), endRecording não acha a captura
+      stream?.getTracks().forEach((track) => track.stop());
+      endRecording();
+      throw err;
+    }
     // parado (congelado ou velocidade 0) o laço não repinta, e o
     // captureStream só gera quadro quando o canvas muda: repinta no ritmo
     // do laço enquanto grava, senão o vídeo sai com um quadro só
     recordKeepAlive = setInterval(() => {
       if (paused || !(options.speed > 0)) backend.renderFrame();
     }, RENDER_MIN_DT * 1000);
+    return true;
   }
 
   function stopKeepAlive() {
@@ -168,23 +201,160 @@ export function createGradientTilesEngine(outputCanvas) {
     recordKeepAlive = null;
   }
 
-  function stopRecording() {
+  // solta a captura do canvas e devolve a prévia ao tamanho dela
+  function endRecording() {
     stopKeepAlive();
-    return new Promise((resolve) => {
-      if (!recorder || recorder.state === 'inactive') {
-        resolve(null);
-        return;
+    recorder?.stream.getTracks().forEach((track) => track.stop());
+    recorder = null;
+    lock = null;
+    if (!destroyed) setOptions({});
+  }
+
+  async function stopRecording() {
+    stopKeepAlive();
+    const rec = recorder;
+    if (!rec || stopping) return null;
+    stopping = true;
+    try {
+      if (rec.state !== 'inactive') {
+        await new Promise((resolve) => {
+          rec.onstop = resolve;
+          rec.stop();
+        });
       }
-      const mimeType = recorder.mimeType || 'video/webm';
-      recorder.onstop = () => resolve({ blob: new Blob(recordedChunks, { type: mimeType }), mimeType });
-      recorder.stop();
+      const mimeType = rec.mimeType || 'video/webm';
+      return recordedChunks.length ? { blob: new Blob(recordedChunks, { type: mimeType }), mimeType } : null;
+    } finally {
+      stopping = false;
+      endRecording();
+    }
+  }
+
+  // --- imagem e vídeo em loop ---------------------------------------------
+  // Desenhados por um pintor à parte, na main thread, num canvas próprio: a
+  // prévia não muda de tamanho nem para enquanto isso.
+  const snapshot = () => ({ ...options, colors: options.colors.map((c) => ({ ...c })), shapesAllowed: [...options.shapesAllowed], ...framedGridDims(options.resolution, options.ratio) });
+
+  // PNG de verdade (não a prévia ampliada) do instante que está na tela
+  async function exportPNG(long) {
+    const snap = snapshot();
+    const time = await backend.getTime();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = sizeFor(snap.ratio, long);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas grande demais para gerar PNG');
+    createGradientPainter().paintFit(ctx, canvas.width, canvas.height, snap, time);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar PNG'))), 'image/png');
     });
   }
 
+  // grava `seconds` que emendam: no fim o campo vira o de t − D, então o
+  // último quadro encosta no primeiro. Tudo congelado no clique (snapshot):
+  // mexer nos controles no meio não quebra a emenda.
+  // → { blob, mimeType }, ou null se a aba fechou / já tinha gravação.
+  async function recordLoop(seconds) {
+    if (loopJob || lock || destroyed) return null;
+    const job = (loopJob = { cancel: null });
+    try {
+      const snap = snapshot();
+      const [w, h] = recordSize();
+      const t0 = await backend.getTime();
+      if (destroyed) return null;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext('2d');
+      const painter = createGradientPainter();
+      const fade = Math.min(1.5, seconds / 3);
+      const draw = (rt) => {
+        const x = (rt - (seconds - fade)) / fade;
+        const blend = x > 0 ? { time: t0 + (rt - seconds) * snap.speed, k: x * x * (3 - 2 * x) } : null;
+        painter.paintFit(ctx, w, h, snap, t0 + rt * snap.speed, blend);
+      };
+      // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
+      // exatamente no quadro t0, que é onde o fim vai emendar
+      const stream = out.captureStream(0);
+      const track = stream.getVideoTracks()[0];
+      // Firefox antigo tem o requestFrame no stream, não na trilha
+      const push = () => (track.requestFrame ? track.requestFrame() : stream.requestFrame());
+      const rec = new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
+      const chunks = [];
+      let raf = 0;
+      let begin = 0;
+      let last = 0;
+      let hiddenAt = 0;
+      // aba do navegador escondida: pausa o gravador e o relógio juntos,
+      // senão o loop pulava o fim (a emenda) e ficava um buraco parado
+      const onVisibility = () => {
+        if (rec.state === 'inactive') return;
+        if (document.visibilityState === 'hidden') {
+          if (hiddenAt) return;
+          hiddenAt = performance.now();
+          rec.pause();
+        } else if (hiddenAt) {
+          begin += performance.now() - hiddenAt;
+          hiddenAt = 0;
+          rec.resume();
+        }
+      };
+      try {
+        return await new Promise((resolve, reject) => {
+          rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+          rec.onerror = (e) => reject(e.error || new Error('Falha ao gravar'));
+          rec.onstop = () => {
+            const mimeType = rec.mimeType || 'video/webm';
+            if (chunks.length) resolve({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+            else reject(new Error('Vídeo vazio'));
+          };
+          job.cancel = () => resolve(null);
+          const frame = () => {
+            raf = 0;
+            try {
+              if (!hiddenAt) {
+                const rt = (performance.now() - begin) / 1000;
+                // o quadro de rt = D é igual ao primeiro: não entra (senão repete)
+                if (rt >= seconds) return rec.stop();
+                // ~30 quadros por segundo, com folga pro tick que chega cedo
+                if (rt - last >= 1 / 30 - 0.004) {
+                  last = rt;
+                  draw(rt);
+                  push();
+                }
+              }
+              raf = requestAnimationFrame(frame);
+            } catch (err) {
+              reject(err);
+            }
+          };
+          draw(0);
+          rec.start();
+          begin = performance.now();
+          push();
+          document.addEventListener('visibilitychange', onVisibility);
+          raf = requestAnimationFrame(frame);
+        });
+      } finally {
+        cancelAnimationFrame(raf);
+        document.removeEventListener('visibilitychange', onVisibility);
+        if (rec.state !== 'inactive') rec.stop();
+        track.stop();
+      }
+    } finally {
+      loopJob = null;
+    }
+  }
+
   function destroy() {
+    destroyed = true;
+    loopJob?.cancel?.();
     backend.stop();
     stopKeepAlive();
-    if (isRecording()) recorder.stop();
+    if (recorder) {
+      // quem clicou em Parar e trocou de aba ainda recebe o arquivo (onstop)
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach((track) => track.stop());
+    }
     stopWatchingVisibility();
     backend.destroy(); // no modo worker: terminate()
   }
@@ -201,6 +371,11 @@ export function createGradientTilesEngine(outputCanvas) {
     startRecording,
     stopRecording,
     isRecording,
+    // começando, gravando ou fechando o arquivo: nenhuma outra gravação entra
+    isBusy: () => Boolean(lock || loopJob),
+    recordLoop,
+    isLooping: () => Boolean(loopJob),
+    exportPNG,
     startGifRecording: () => {
       if (gifRecording) return;
       gifRecording = true;

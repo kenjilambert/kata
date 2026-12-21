@@ -17,7 +17,7 @@
 // qualquer visualizador de áudio clássico.
 import { createRng } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
-import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
+import { drawVideoShape, fitGrid, VIDEO_SHAPES } from '../video-tiles/shapes.js';
 
 export const GIF_MAX_DIM = 360;
 export const GIF_FPS = 12;
@@ -122,7 +122,7 @@ export function createSoundPainter() {
 
   function rebuildCellShapesIfNeeded(options) {
     const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
-    const key = `${options.cols}x${options.rows}|${pool.join(',')}`;
+    const key = `${options.cols}x${options.rows}|${options.seed}|${pool.join(',')}`;
     if (cellAssignments && cellAssignmentsKey === key) return;
     const rng = createRng(options.seed);
     cellAssignmentsKey = key;
@@ -145,7 +145,7 @@ export function createSoundPainter() {
     ctx.fillRect(0, 0, outW, outH);
     ctx.globalAlpha = 1;
 
-    const cellSize = outW / cols;
+    const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);
     const hCount = heightCount(options);
     const vertical = options.barsAxis === 'vertical';
     const heightMirrored = heightAxisMirrored(options);
@@ -196,8 +196,8 @@ export function createSoundPainter() {
         }
 
         const { shapeKey, orientation } = cellAssignments[r * cols + c];
-        const cx = c * cellSize + cellSize / 2;
-        const cy = r * cellSize + cellSize / 2;
+        const cx = offX + c * cellSize + cellSize / 2;
+        const cy = offY + r * cellSize + cellSize / 2;
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
       }
     }

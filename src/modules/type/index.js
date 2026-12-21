@@ -23,6 +23,9 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createTypeEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
+import { SHAPES } from '../grid-icons/shapes.js';
 
 const L = {
   pt: {
@@ -61,7 +64,7 @@ const L = {
     letters: 'Letra a letra', editLetters: 'Editar letras', h_edit: 'Clique numa letra na imagem pra mudar só ela.', h_pick: 'Clique numa letra na imagem.',
     letterSel: 'Letra', lcolor: 'Cor', lauto: 'Auto', lsize: 'Tamanho', lshape: 'Forma', lturn: 'Girar', clearOne: 'Limpar esta', clearAll: 'Limpar todas',
     curveMove: 'Mexer a curva', marquee: 'Fileiras andando', clickWave: 'Clique na imagem solta uma onda.',
-    shapeAuto: 'Auto',
+    shapeAuto: 'Auto', noBg: 'Sem fundo', h_noBg: 'PNG, SVG e imagem copiada saem transparentes. O vídeo sai com a cor do fundo.', saveFail: 'Não deu pra salvar. Tente um tamanho menor.',
   },
   en: {
     text: 'Text', write: 'What to write', font: 'Font', weight: 'Weight', w300: 'Light', w400: 'Regular', w500: 'Medium', w700: 'Bold',
@@ -99,7 +102,7 @@ const L = {
     letters: 'Letter by letter', editLetters: 'Edit letters', h_edit: 'Click a letter on the image to change only it.', h_pick: 'Click a letter on the image.',
     letterSel: 'Letter', lcolor: 'Color', lauto: 'Auto', lsize: 'Size', lshape: 'Shape', lturn: 'Turn', clearOne: 'Clear this one', clearAll: 'Clear all',
     curveMove: 'Move the curve', marquee: 'Moving rows', clickWave: 'Clicking the image sends out a wave.',
-    shapeAuto: 'Auto',
+    shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
@@ -157,6 +160,7 @@ export const typeState = {
   // fundo
   bgPat: 'none',
   knock: false,
+  noBg: false,
   // letra a letra: { índice da letra: { color, size, shape, turn } }
   editLetters: false,
   letters: {},
@@ -194,6 +198,87 @@ const PRESETS = [
   { id: 'typed', name: { pt: 'Máquina de escrever', en: 'Typewriter' }, state: { mode: 'pixel', cell: 11, corners: true, motion: 'type', colorBy: 'line' } },
 ];
 
+// ---------- link ----------
+// limites do que pode chegar num link: os mesmos dos controles
+const RANGES = {
+  size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
+  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], seed: [1, 996],
+};
+const ENUMS = {
+  format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
+  weight: [300, 400, 500, 700],
+  align: ['left', 'center', 'right'],
+  mode: MODES,
+  turn: ['none', 'rhythm', 'random'],
+  ringDir: ['in', 'out'],
+  colorBy: ['cell', 'letter', 'line', 'tone'],
+  curve: ['none', 'arc', 'circle', 'wave', 'bulge', 'skew'],
+  rowAlt: ['none', 'mirror', 'colors'],
+  extDir: ['ul', 'ur', 'dl', 'dr'],
+  bgPat: ['none', 'dots', 'full'],
+  motion: ['none', 'wave', 'spin', 'assemble', 'type', 'breathe'],
+  speed: Object.keys(SPEEDS),
+  hover: ['off', 'push', 'grow', 'spin', 'explode'],
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+const clampInt = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
+// o filtro do link recusa texto com aspas e < >, e a pessoa pode ter escrito
+// COPO D'ÁGUA: esses sinais viajam em código (aqui só viram letra desenhada)
+const packText = (s) => s.replace(/[%<>"'`]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+const unpackText = (s) => s.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+
+function forLink(p) {
+  const s = p.state;
+  if (s.text != null) {
+    // o filtro aceita até 400 letras; texto maior vai cortado
+    s.text = s.text.slice(0, 400);
+    while (packText(s.text).length > 400) s.text = s.text.slice(0, -1);
+    s.text = packText(s.text);
+  }
+  // fonte enviada não viaja: quem abre vê a do Kata
+  s.font = packText(userFonts.some((f) => f.value === s.font) ? DEFAULT_STATE.font : s.font);
+  // letra a letra: o filtro só copia chaves que já existem do outro lado,
+  // então vai como lista "letra,cor,tamanho,forma,giro"
+  p.letterList = Object.entries(s.letters).map(([i, o]) => [i, o.color, o.size, o.shape, o.turn].map((v) => v ?? '').join(','));
+  delete s.letters;
+  return p;
+}
+
+function cleanLink(p, themes) {
+  if (!p.state || !p.pattern) return null;
+  const s = {};
+  for (const [k, v] of Object.entries(p.state)) {
+    if (RANGES[k]) s[k] = clampInt(v, ...RANGES[k]);
+    else if (ENUMS[k]) {
+      if (ENUMS[k].includes(v)) s[k] = v;
+    } else if (typeof DEFAULT_STATE[k] === 'boolean') s[k] = !!v;
+  }
+  if (typeof p.state.text === 'string') s.text = unpackText(p.state.text);
+  if (typeof p.state.font === 'string') {
+    const f = unpackText(p.state.font);
+    if (BASE_FONTS.some((b) => b.value === f) || (/^[\p{L}\p{N} ._&+()-]{1,80}$/u.test(f) && !f.startsWith('kata-up-'))) s.font = f;
+  }
+  s.letters = {};
+  for (const line of p.letterList || []) {
+    const [i, color, size, shape, turn] = String(line).split(',').map((v) => (/^\d{1,4}$/.test(v) ? +v : null));
+    if (i == null) continue;
+    const o = {};
+    if (color != null) o.color = color;
+    if (size != null) o.size = clampInt(size, 40, 200);
+    if (shape != null) o.shape = shape;
+    if (turn) o.turn = clampInt(turn, 1, 3);
+    s.letters[i] = o;
+  }
+  const { background, colors, shapesAllowed } = p.pattern;
+  const pattern = {
+    colors: (colors || []).filter((c) => HEX.test(c.color)).map((c) => ({ color: c.color, weight: Math.min(10, Math.max(0, c.weight ?? 1)) })),
+    shapesAllowed: (shapesAllowed || []).filter((k) => Object.hasOwn(SHAPES, k)),
+  };
+  if (!pattern.colors.length) return null;
+  if (HEX.test(background)) pattern.background = background;
+  return { state: s, theme: typeof p.theme === 'string' && Object.hasOwn(themes, p.theme) ? p.theme : null, pattern };
+}
+
 let engine = null;
 let cleanup = [];
 // fontes da pessoa (ficam entre trocas de aba, somem ao fechar a página)
@@ -229,6 +314,9 @@ export const typeModule = {
     let presetSel = 'default';
     let fontRev = 0;
     let sel = -1; // a letra escolhida pra editar
+    let exportSec = null;
+    let pngBtn = null; // nasce de novo a cada painel
+    let pngBusy = false;
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -249,14 +337,20 @@ export const typeModule = {
 
     engine = createTypeEngine(canvas);
 
-    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    const isFull = () => document.fullscreenElement === previewWrap;
+    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? window.innerWidth / window.innerHeight : fillRatio(stage, previewWrap)) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     const dpr = () => Math.min(2, window.devicePixelRatio || 1);
     function layout() {
       const r = ratio();
       fitPreview(stage, previewWrap, r);
-      const rect = previewWrap.getBoundingClientRect();
-      const w = Math.max(200, rect.width) * dpr();
+      let width = previewWrap.getBoundingClientRect().width;
+      // tela cheia: a moldura vira a tela toda e a imagem cabe inteira no meio
+      const full = isFull();
+      if (full) width = Math.min(window.innerWidth, window.innerHeight * r);
+      Object.assign(canvas.style, full ? { position: 'absolute', inset: '0', margin: 'auto', width: `${width}px`, height: `${width / r}px` } : { position: '', inset: '', margin: '', width: '', height: '' });
+      const w = Math.max(200, width) * dpr();
       engine.setSize(w, w / r);
+      exportSec?.refresh();
     }
     function themeName() {
       const k = patternState.themeKey;
@@ -281,6 +375,7 @@ export const typeModule = {
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
+      previewWrap.classList.toggle('ob-transparent', S.noBg);
       history?.recordSoon();
       resultTitle.textContent = `${t('tabType')} · ${tl('m_' + S.mode)} · ${S.mode === 'icons' ? '5×7' : fontLabel(S.font)} · ${themeName()}`;
     }
@@ -291,6 +386,7 @@ export const typeModule = {
       state: structuredClone(S),
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      letterList: [], // só o link preenche (ver forLink)
     });
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return;
@@ -315,9 +411,46 @@ export const typeModule = {
         update();
         buildSidebar();
       },
-      canvas: () => canvas,
+      canvas: thumbCanvas,
+      exportBlob: (long) => pngBlob(long),
+      actions: { lucky: () => lucky(), png: () => savePNG() },
+      stage: () => previewWrap,
+      forLink,
+      cleanLink: (p) => cleanLink(p, themes),
     });
     const offKeys = history.listenKeys();
+
+    // miniatura é JPEG: sem fundo, o transparente sairia preto
+    function thumbCanvas() {
+      if (!S.noBg || !canvas.width) return canvas;
+      const c = document.createElement('canvas');
+      c.width = canvas.width;
+      c.height = canvas.height;
+      const g = c.getContext('2d');
+      g.fillStyle = patternState.background || '#0a0a0a';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(canvas, 0, 0);
+      return c;
+    }
+
+    const pngBlob = (long, o) => engine.exportPNG(sizeFor(ratio(), long), o);
+    async function savePNG() {
+      if (pngBusy) return;
+      pngBusy = true;
+      const eng = engine;
+      try {
+        const blob = await pngBlob(getPngSize());
+        if (engine !== eng) return; // aba fechada no meio
+        if (!blob) throw new Error('Falha ao gerar PNG');
+        downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.png`);
+        flashExportSuccess(pngBtn.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('saveFail'), { kind: 'error' });
+      } finally {
+        pngBusy = false;
+      }
+    }
 
     // a fonte pode chegar depois: quando carregar, refaz a máscara
     function loadFont() {
@@ -371,7 +504,7 @@ export const typeModule = {
 
     // ---------- mouse ----------
     const toCanvas = (e) => {
-      const r = previewWrap.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect(); // em tela cheia a moldura é maior que a imagem
       return [((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height];
     };
     const onMove = (e) => engine.setPointer(...toCanvas(e), true);
@@ -704,6 +837,7 @@ export const typeModule = {
       // fundo
       const bgEls = [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_' })];
       if (S.bgPat === 'full') bgEls.push(toggle('knock', true), ...(S.knock ? [hint(tl('h_knock'))] : []));
+      bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
 
       // letra a letra
@@ -733,6 +867,8 @@ export const typeModule = {
       if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
       const moving = S.motion !== 'none' || S.curveMove || S.marquee || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }) });
+      sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['tp-motion'] });
 
       // dock
@@ -745,8 +881,8 @@ export const typeModule = {
         onChange: (v) => {
           history.record();
           presetSel = v;
-          // o texto e a fonte são da pessoa: o preset não mexe
-          const keep = { format: S.format, text: S.text, font: S.font };
+          // o texto, a fonte e o "Sem fundo" são da pessoa: o preset não mexe
+          const keep = { format: S.format, text: S.text, font: S.font, noBg: S.noBg };
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
           if (p) Object.assign(S, structuredClone(p.state));
@@ -772,24 +908,15 @@ export const typeModule = {
           eng.recordLoop((res) => {
             if (engine !== eng) return; // aba fechada no meio
             buildSidebar();
-            if (res?.blob) downloadBlob(res.blob, `kata-fontes-${S.mode}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-          });
+            if (res?.blob?.size) downloadBlob(res.blob, `kata-fontes-${S.mode}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+            else showToast(tl('saveFail'), { kind: 'error' });
+          }, videoSize(ratio()));
           buildSidebar();
         },
       });
       recBtn.el.classList.add('ob-video');
       if (engine.isRecording()) recBtn.el.classList.add('is-busy');
-      const pngBtn = createButton({
-        label: tl('png'),
-        variant: 'primary',
-        onClick: async () => {
-          const blob = await engine.exportPNG(3000);
-          if (blob) {
-            downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.png`);
-            flashExportSuccess(pngBtn.el);
-          }
-        },
-      });
+      pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePNG });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSVG(svgBtn) });
       const dock = document.createElement('div');
       dock.className = 'ob-dock';
@@ -818,6 +945,7 @@ export const typeModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    previewWrap.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
@@ -826,6 +954,7 @@ export const typeModule = {
     cleanup = [
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       () => window.removeEventListener('resize', onResize),
+      () => previewWrap.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,
       () => destroyers.forEach((d) => d()),

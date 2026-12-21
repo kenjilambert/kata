@@ -3472,8 +3472,11 @@ body {
   .vt-controls:has(#vt-cat-colors:checked) [data-section-id='colors'],
   .vt-controls:has(#vt-cat-record:checked) [data-section-id='record'],
   /* a aba Harmonia abria um painel vazio no celular (faltava o seletor) */
+  .vt-controls:has(#vt-cat-export:checked) [data-section-id='export'],
   .vt-controls:has(#vt-cat-harmony:checked) [data-section-id='harmony'],
+  .vt-controls:has(#st-cat-export:checked) [data-section-id='export'],
   .vt-controls:has(#st-cat-harmony:checked) [data-section-id='harmony'],
+  .vt-controls:has(#gt-cat-export:checked) [data-section-id='export'],
   .vt-controls:has(#gt-cat-harmony:checked) [data-section-id='harmony'] {
     display: flex;
     flex: 1 1 auto;
@@ -4444,6 +4447,15 @@ body {
 :fullscreen {
   background: var(--bg);
 }
+/* o mosaico inteiro cabe na tela */
+.mo-preview-wrap:fullscreen .mo-preview,
+.mo-preview-wrap:fullscreen .mo-preview svg {
+  height: 100%;
+}
+.mo-preview-wrap:fullscreen .mo-preview,
+.gi-preview-wrap:fullscreen .gi-preview {
+  background: none;
+}
 
 @media (max-width: 1399px) {
   .gallery-button {
@@ -4893,5 +4905,13 @@ body {
   .rs,
   .rs-layer:not(.rs-on) {
     min-height: 42px;
+  }
+}
+
+/* painel de categoria no celular: a folga do anel de foco (.control-section-body-inner)
+   criava uma rolagem lateral */
+@media (max-width: 768px) {
+  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section {
+    overflow-x: hidden;
   }
 }

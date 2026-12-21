@@ -19,7 +19,9 @@ import { createIllusionEngine, KINDS, diskMinQ } from './engine.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
-import { encodePreset, decodePreset } from '../object-3d/presets.js';
+import { decodeState } from '../../core/share.js';
+import { getPngSize, videoSize } from '../../core/exportSize.js';
+import { createExportSection } from '../../ui/exportSection.js';
 import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
@@ -38,7 +40,10 @@ function loadMine() {
 function storeMine(list) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(list));
-  } catch {}
+    return true;
+  } catch {
+    return false; // sem espaço ou sem armazenamento
+  }
 }
 
 // Quantas listras/casas a figura desenha com essa densidade (as mesmas contas
@@ -116,7 +121,7 @@ const L = {
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
-    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
+    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     close: 'Fechar',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
   },
@@ -179,7 +184,7 @@ const L = {
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
-    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
+    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     close: 'Close',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
   },
@@ -294,7 +299,21 @@ const ENUMS = {
   textOp: ['inside', 'cut', 'over', 'invert'],
   textPos: ['top', 'middle', 'bottom'],
   textAlign: ['left', 'center', 'right'],
+  repeat: [1, 2, 3, 4],
+  infStep: [2, 3, 1.5],
+  diskP: [3, 4, 6],
+  avSplit: [0, 1, 2],
+  grid: [0, 2, 3, 4, 6],
 };
+// limites dos números, os mesmos do painel: um link mexido não trava a placa
+const PCT = [0, 100];
+const RANGES = {
+  density: [6, 64], seed: [1, 997], shapeSize: [40, 100], colorShift: [0, 11], infCells: [2, 10], infTurn: [0, 45],
+  tilt: PCT, depth: PCT, arms: [1, 4], mortar: PCT, trail: PCT, diskQ: [3, 10], hidden: [0, 15], slices: PCT, sliceN: [2, 48],
+  misreg: PCT, steps: [6, 10], warp: PCT, avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
+  cut: [0, 16], cutSize: [40, 130], margin: [0, 20],
+};
+const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const HEX6 = /^#[0-9a-f]{6}$/i;
 // cores de um link: só hex de verdade (elas vão parar no SVG do Azulejo)
 function cleanColors(list) {
@@ -303,7 +322,7 @@ function cleanColors(list) {
   for (const c of list) {
     if (!c || typeof c.color !== 'string' || !HEX6.test(c.color)) return null;
     const w = Number(c.weight);
-    out.push({ color: c.color, weight: Number.isFinite(w) && w >= 0 ? w : 1 });
+    out.push({ color: c.color, weight: Number.isFinite(w) && w >= 0 ? Math.min(10, w) : 1 });
   }
   return out;
 }
@@ -379,10 +398,14 @@ export const illusionModule = {
         // pares (centro, olhar): dois números, senão a figura vira NaN
         if (Array.isArray(d) && !(v.length === 2 && v.every(Number.isFinite))) continue;
         if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
-        clean[k] = v;
+        if (RANGES[k]) clean[k] = Math.round(clampTo(v, ...RANGES[k]));
+        else if (k === 'twist') clean[k] = clampTo(v, 0, 1);
+        else if (Array.isArray(d)) clean[k] = v.map((n) => (k === 'look' ? clampTo(n, -1, 1) : clampTo(n, -1.5, 1.5)));
+        else clean[k] = v;
       }
       Object.assign(S, structuredClone(DEFAULT_STATE), clean);
       S.zoom = clampZoom(S.zoom);
+      if (S.kind === 'disk') S.diskQ = clampTo(S.diskQ, diskMinQ(S.diskP), diskMinQ(S.diskP) + 3);
       if (typeof p.theme === 'string' && Object.hasOwn(themes, p.theme)) applyTheme(p.theme, themes);
       const cols = p.pattern && typeof p.pattern === 'object' ? cleanColors(p.pattern.colors) : null;
       const bg = p.pattern?.background;
@@ -405,11 +428,15 @@ export const illusionModule = {
       }
       return true;
     }
-    // link com #illusion=…: abre esse resultado uma vez e limpa o endereço
+    // link com #illusion=…: abre esse resultado uma vez e limpa o endereço.
+    // Lido aqui, e não no histórico, porque lá texto é cortado em 400 letras e a
+    // pintura costuma passar disso. O applySnap confere tipos, opções e limites
     const hm = /^#illusion=(.+)$/.exec(location.hash || '');
     let fromLink = false;
     try {
-      fromLink = !!hm && applySnap(decodePreset(hm[1]));
+      const p = hm && decodeState(hm[1]);
+      if (typeof p?.state?.text === 'string') p.state.text = p.state.text.slice(0, 400);
+      fromLink = !!p && applySnap(p);
     } catch {
       Object.assign(S, structuredClone(DEFAULT_STATE));
     }
@@ -417,7 +444,7 @@ export const illusionModule = {
     if (fromLink) {
       presetSel = '';
       queueMicrotask(() => showToast(tl('presetLoaded')));
-    }
+    } else if (hm) queueMicrotask(() => showToast(tl('linkBad'), { kind: 'error' }));
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -447,14 +474,28 @@ export const illusionModule = {
     }
     const offGlLoss = watchGlLoss(canvas, previewWrap);
 
-    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    const isFull = () => document.fullscreenElement === previewWrap;
+    const ratio = () => {
+      if (S.format !== FILL_VALUE) return (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+      return isFull() ? window.innerWidth / window.innerHeight : fillRatio(stage, previewWrap);
+    };
+    let exportSec = null;
     function layout() {
       const r = ratio();
       fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(200, rect.width) * dpr;
+      let w = rect.width;
+      canvas.style.cssText = '';
+      if (isFull()) {
+        // tela cheia: a figura cabe inteira no meio, sem esticar
+        w = Math.min(rect.width, rect.height * r);
+        canvas.style.cssText = `width:${w}px;height:${w / r}px;margin:${(rect.height - w / r) / 2}px ${(rect.width - w) / 2}px`;
+      }
+      w = Math.max(200, w) * Math.min(2, window.devicePixelRatio || 1);
+      // num monitor 4K o desenho ao vivo ficaria pesado demais
+      if (isFull()) w = Math.min(w, 2560, 2560 * r);
       engine.setSize(w, w / r);
+      exportSec?.refresh();
     }
     function themeName() {
       const k = patternState.themeKey;
@@ -481,6 +522,34 @@ export const illusionModule = {
       resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
       history?.recordSoon();
     }
+    async function exportBlob(long) {
+      const blob = await engine?.exportPNG(long);
+      if (!blob) throw new Error('Ilusão: sem imagem (gravando ou já exportando)');
+      return blob;
+    }
+    let pngEl = null;
+    let pngBusy = false;
+    async function savePng() {
+      if (pngBusy) return;
+      pngBusy = true;
+      const name = `kata-ilusao-${S.kind}-${patternState.themeKey || 'kata'}.png`;
+      try {
+        downloadBlob(await exportBlob(getPngSize()), name);
+        flashExportSuccess(pngEl);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        pngBusy = false;
+      }
+    }
+    // o painel pode ser refeito no meio da gravação: pinta sempre o botão de agora
+    let recEl = null;
+    function paintRec() {
+      const on = !!engine?.isRecording();
+      recEl.querySelector('.control-button-label').textContent = tl(on ? 'recLoop' : 'record');
+      recEl.classList.toggle('is-busy', on);
+    }
     // histórico: cada mudança vira uma versão (com cores e pintura)
     const history = createHistory({
       id: 'illusion',
@@ -493,6 +562,24 @@ export const illusionModule = {
         buildSidebar();
       },
       canvas: () => canvas,
+      exportBlob: async (long) => {
+        if (!engine?.isRecording()) return exportBlob(long);
+        showToast(tl('pngFail'));
+        throw Object.assign(new Error('Ilusão: gravando'), { quiet: true });
+      },
+      actions: {
+        lucky: () => lucky(),
+        png: () => savePng(),
+        pause: () => {
+          S.motion = !S.motion;
+          update();
+          buildSidebar();
+        },
+      },
+      stage: () => previewWrap,
+      // a pintura inteira pesa demais; a curta (paint) vai no link
+      forLink: ({ paintFull, ...p }) => p,
+      readLink: false,
     });
     const offKeys = history.listenKeys();
 
@@ -613,7 +700,7 @@ export const illusionModule = {
     // ponto da tela → ponto da figura, com o mesmo Repetir do shader (pedaço
     // ímpar espelhado; 2×2 e 4×4 começam na borda, 3×3 no meio)
     function figPoint(e) {
-      const r = previewWrap.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       const s = Math.min(r.width, r.height) / 2;
       const z = (S.zoom || 100) / 100;
       const rep = S.repeat > 1 && S.kind !== 'stereo' ? S.repeat : 1;
@@ -635,7 +722,7 @@ export const illusionModule = {
     const blockScroll = (e) => dragging && e.preventDefault();
     previewWrap.addEventListener('touchmove', blockScroll, { passive: false });
     const paintFrom = (ev, start) => {
-      const r = previewWrap.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       engine.paintAt((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, S.brush / 100, S.eraser, start);
     };
     const onDown = (e) => {
@@ -698,7 +785,7 @@ export const illusionModule = {
     };
     previewWrap.addEventListener('pointerdown', onDown);
     const onHover = (e) => {
-      const r = previewWrap.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       if (S.kind === 'avesso' && S.avFlip === 'mouse') {
         const [x, y] = figPoint(e);
         engine.setPointer(x - S.center[0], y - S.center[1]);
@@ -1131,6 +1218,8 @@ export const illusionModule = {
             { id: 'il-motion' }
           )
         );
+      exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob });
+      pane.appendChild(exportSec.el);
       orderSections(pane, { rest: ['il-motion'] });
       sidebar.appendChild(pane);
 
@@ -1163,57 +1252,54 @@ export const illusionModule = {
           buildSidebar();
         },
       });
-      let recBtn;
-      recBtn = createButton({
-        label: engine.isRecording() ? tl('recLoop') : tl('record'),
+      const recBtn = createButton({
+        label: tl('record'),
         variant: 'primary',
         // um loop de 6 s que emenda (o fim funde com o começo) e baixa sozinho
         onClick: () => {
           if (engine.isRecording()) return;
-          const lab = recBtn.el.querySelector('.control-button-label');
           if (!S.motion) {
             S.motion = true;
             update();
           }
-          lab.textContent = tl('recLoop');
-          recBtn.el.classList.add('is-busy');
-          engine.recordLoop(6, (res) => {
-            lab.textContent = tl('record');
-            recBtn.el.classList.remove('is-busy');
-            if (res?.blob) downloadBlob(res.blob, `kata-ilusao-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-          });
+          engine.recordLoop(
+            6,
+            (res) => {
+              paintRec();
+              if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
+              downloadBlob(res.blob, `kata-ilusao-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+            },
+            videoSize(ratio())
+          );
+          paintRec();
         },
       });
       recBtn.el.classList.add('ob-video');
-      const pngBtn = createButton({
-        label: tl('png'),
-        variant: 'primary',
-        onClick: async () => {
-          const blob = await engine.exportPNG(3000);
-          if (blob) {
-            downloadBlob(blob, `kata-ilusao-${S.kind}-${patternState.themeKey || 'kata'}.png`);
-            flashExportSuccess(pngBtn.el);
-          }
-        },
-      });
+      recEl = recBtn.el;
+      paintRec();
+      const pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
+      pngEl = pngBtn.el;
       const luckyBtn = createButton({ label: tl('lucky'), onClick: lucky });
       const dock = document.createElement('div');
       dock.className = 'ob-dock';
       const r1 = document.createElement('div');
       r1.className = 'ob-dock-row ob-dock-presets';
-      const linkBtn = createButton({
-        label: tl('copyLink'),
-        onClick: async () => {
-          const url = location.origin + location.pathname + '#illusion=' + encodePreset(snap());
-          try {
-            await navigator.clipboard.writeText(url);
-            showToast(tl('linkCopied'));
-          } catch {
-            showToast(tl('linkFail'), { kind: 'error' });
-          }
+      const saveBtn = createButton({
+        label: tl('savePreset'),
+        onClick: () => {
+          // depois de apagar um do meio, o número seguinte pode já ter dono
+          let n = mine.length + 1;
+          const nameOf = () => `${tl('myPreset')} ${n}`;
+          while (mine.some((p) => p.name === nameOf())) n++;
+          const next = [...mine, { name: nameOf(), ...snap() }];
+          if (!storeMine(next)) return showToast(tl('presetFail'), { kind: 'error' });
+          mine = next;
+          presetSel = 's:' + (mine.length - 1);
+          buildSidebar();
+          showToast(tl('presetSaved'), { kind: 'success' });
         },
       });
-      r1.append(presetSelect.el, linkBtn.el);
+      r1.append(presetSelect.el, saveBtn.el);
       if (presetSel.startsWith('s:')) {
         const delBtn = createButton({
           label: tl('deletePreset'),
@@ -1247,6 +1333,7 @@ export const illusionModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
@@ -1259,6 +1346,7 @@ export const illusionModule = {
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
+      () => document.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,
       () => destroyers.forEach((d) => d()),

@@ -23,6 +23,7 @@ import { OBJLoader } from '../../vendor/three/OBJLoader.js';
 import { STLLoader } from '../../vendor/three/STLLoader.js';
 import { createPost } from './post.js';
 import { createRng } from '../../core/seed.js';
+import { sizeFor } from '../../core/exportSize.js';
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
 import { createGradientPainter } from '../gradient-tiles/draw.js';
 import {
@@ -631,6 +632,9 @@ export function createObjectEngine(outputCanvas) {
   });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // maior lado que esta placa desenha (4K não cabe em toda placa)
+  const glx = renderer.getContext();
+  const maxSide = Math.min(...[glx.MAX_RENDERBUFFER_SIZE, glx.MAX_TEXTURE_SIZE].map((k) => glx.getParameter(k) || 4096), ...(glx.getParameter(glx.MAX_VIEWPORT_DIMS) || [4096]));
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
@@ -768,12 +772,34 @@ export function createObjectEngine(outputCanvas) {
   let dirty = true;
   let running = false;
   let boundRadius = 1.6;
-  let size = { w: 800, h: 1000 };
+  let size = { w: 800, h: 1000, ratio: 0.8 };
+  // gravando: tamanho fixo do quadro do vídeo (a prévia só estica no CSS)
+  let recDims = null;
+  // vídeo de uma volta só: { t0, D, track, onEnd }
+  let recLoop = null;
   let recorder = null;
   // parando: o último pedaço ainda vai chegar; não começa outra no meio
   let stopping = false;
   function endRecorder(r) {
     r._stream?.getTracks().forEach((tr) => tr.stop());
+    document.removeEventListener('visibilitychange', onRecVisibility);
+    // só agora a prévia volta ao tamanho dela: antes do fim, o gravador
+    // ainda podia pegar um quadro de outro tamanho
+    recDims = null;
+    recLoop = null;
+    dirty = true;
+  }
+  // aba escondida no meio da volta: o desenho para, então o gravador também
+  // (senão o loop ficava com um buraco parado)
+  function onRecVisibility() {
+    if (!recLoop || !recorder) return;
+    try {
+      if (document.visibilityState === 'hidden') recorder.pause();
+      else {
+        lastTs = null;
+        recorder.resume();
+      }
+    } catch {}
   }
   let paused = false; // "Pausar": congela o tempo onde está
   // mexer à mão: giros da pessoa por cima do embaralhado. Fica guardado
@@ -2457,9 +2483,10 @@ export function createObjectEngine(outputCanvas) {
 
   function renderNow() {
     const ctx = outputCanvas.getContext('2d');
-    if (outputCanvas.width !== size.w || outputCanvas.height !== size.h) {
-      outputCanvas.width = size.w;
-      outputCanvas.height = size.h;
+    const { w, h } = recDims || size;
+    if (outputCanvas.width !== w || outputCanvas.height !== h) {
+      outputCanvas.width = w;
+      outputCanvas.height = h;
     }
     push.frame();
     if (mosaic) mosaic.pose(time, params);
@@ -2483,7 +2510,8 @@ export function createObjectEngine(outputCanvas) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;
     }
-    composite(ctx, size.w, size.h);
+    composite(ctx, w, h);
+    recLoop?.track.requestFrame?.();
   }
 
   // mola: as peças saem e voltam balançando (soma no afastar)
@@ -2493,7 +2521,23 @@ export function createObjectEngine(outputCanvas) {
     ex += burstAmt();
     return ex === p.explode ? p : { ...p, explode: ex };
   }
+  // câmera andando e giro sozinho: os dois movimentos de período exato
+  const camOn = () => !!(params && params.camMove && params.camMove !== 'none' && params.motion !== false);
   function isAnimated() {
+    return otherMotion() || (!paused && !!params && (params.speed !== 0 || camOn()));
+  }
+  // vídeo em loop perfeito: só quando UM movimento periódico está sozinho.
+  // Devolve a volta em segundos, ou null (aí a gravação é livre). O eco fica
+  // de fora: ele carrega quadros de antes do começo
+  function loopPeriod() {
+    if (!params || paused || params.echoOn || params.push || otherMotion()) return null;
+    const cam = camOn() && !impView; // a figura impossível não usa essa câmera
+    const spin = params.speed !== 0;
+    if (cam === spin) return null;
+    const D = cam ? 8 : 360 / Math.abs(params.speed);
+    return D <= 12 ? D : null;
+  }
+  function otherMotion() {
     if (handBusy()) return true;
     if (params && params.push && push.busy()) return true;
     if (burstT0) return true;
@@ -2503,7 +2547,7 @@ export function createObjectEngine(outputCanvas) {
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
     if (impWalk && impView && params && params.impWalk && params.motion !== false) return true;
-    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || ((params.bgMode === 'field' || params.bgMode === 'cubes') && params.bgMove) || (params.camMove && params.camMove !== 'none' && params.motion !== false));
+    return !!params && (params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || ((params.bgMode === 'field' || params.bgMode === 'cubes') && params.bgMove));
   }
 
   function loop(ts) {
@@ -2518,6 +2562,12 @@ export function createObjectEngine(outputCanvas) {
     // pausado o tempo não anda; mão, empurrão e explosão têm relógio próprio
     if (lastTs != null && !paused && isAnimated()) time += Math.min(0.1, (ts - lastTs) / 1000);
     lastTs = ts;
+    // volta completa: este quadro seria igual ao primeiro, então não entra
+    if (recLoop && time - recLoop.t0 >= recLoop.D - 1e-3) {
+      const end = recLoop.onEnd;
+      recLoop = null;
+      end?.();
+    }
     if (dirty || isAnimated()) {
       dirty = false;
       renderNow();
@@ -2593,7 +2643,7 @@ export function createObjectEngine(outputCanvas) {
       return handOk() ? hand.moves.length : 0;
     },
     setSize(w, h) {
-      size = { w: Math.max(2, Math.round(w)), h: Math.max(2, Math.round(h)) };
+      size = { w: Math.max(2, Math.round(w)), h: Math.max(2, Math.round(h)), ratio: w / h };
       dirty = true;
     },
     // arquivo de modelo (.obj ou .stl) vindo do input/arrastar
@@ -2631,45 +2681,76 @@ export function createObjectEngine(outputCanvas) {
     // pra testes: a malha das peças recortadas
     debugCarved: () => carvedMesh,
     async exportPNG(longSide = 3000) {
-      const ratio = size.w / size.h;
-      const w = ratio >= 1 ? longSide : Math.round(longSide * ratio);
-      const h = ratio >= 1 ? Math.round(longSide / ratio) : longSide;
+      const [w, h] = sizeFor(size.ratio, Math.min(longSide, maxSide));
       const out = document.createElement('canvas');
       out.width = w;
       out.height = h;
       liveComposite = false;
-      composite(out.getContext('2d'), w, h);
-      liveComposite = true;
+      try {
+        composite(out.getContext('2d'), w, h);
+      } finally {
+        liveComposite = true;
+        dirty = true;
+      }
       const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
-      dirty = true;
       return blob;
     },
-    startRecording() {
+    loopPeriod,
+    // dims: [largura, altura] do vídeo, ou null = o da prévia. period: grava
+    // só uma volta (segundos) e chama onEnd; sem ele, grava até stopRecording
+    startRecording({ dims = null, period = null, onEnd } = {}) {
       if (stopping || recorder) return null;
-      const stream = outputCanvas.captureStream(30);
-      const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-      const mimeType = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || 'video/webm';
-      // cada gravação com a sua lista: o fim de uma não cai na seguinte
-      const chunks = [];
-      const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
-      rec._chunks = chunks;
-      rec._stream = stream;
-      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      rec.start(250);
-      recorder = rec;
-      return mimeType;
+      // H.264 pede lado par; e o tamanho não muda no meio da gravação
+      const even = (v) => Math.max(2, Math.round(v / 2) * 2);
+      recDims = dims ? { w: dims[0], h: dims[1] } : { w: even(size.w), h: even(size.h) };
+      dirty = true;
+      let stream = null;
+      try {
+        renderNow();
+        // uma volta: quadros na mão, pra começar e acabar no instante certo
+        // (navegador sem requestFrame: 30 por segundo mesmo)
+        const manual = period && 'requestFrame' in (window.CanvasCaptureMediaStreamTrack?.prototype || {});
+        stream = outputCanvas.captureStream(manual ? 0 : 30);
+        const track = stream.getVideoTracks()[0];
+        const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+        const mimeType = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || 'video/webm';
+        // cada gravação com a sua lista: o fim de uma não cai na seguinte
+        const chunks = [];
+        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+        rec._chunks = chunks;
+        rec._stream = stream;
+        rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+        rec.start(250);
+        recorder = rec;
+        if (period) {
+          recLoop = { t0: time, D: period, track, onEnd };
+          lastTs = null; // o tempo gasto aqui não entra na volta
+          document.addEventListener('visibilitychange', onRecVisibility);
+          renderNow(); // o primeiro quadro é o próprio t0
+        }
+        return mimeType;
+      } catch (err) {
+        // navegador sem gravador (ou sem esse formato): a prévia volta ao normal
+        console.error(err);
+        recorder = null;
+        endRecorder({ _stream: stream });
+        return null;
+      }
     },
     stopRecording() {
       return new Promise((resolve) => {
         if (!recorder) return resolve(null);
         const r = recorder;
         stopping = true;
+        recLoop = null;
         r.onstop = () => {
           endRecorder(r);
           stopping = false;
           resolve({ blob: new Blob(r._chunks, { type: r.mimeType }), mimeType: r.mimeType });
         };
-        r.stop();
+        // o navegador já parou sozinho (erro no meio): o aviso não vem mais
+        if (r.state === 'inactive') r.onstop();
+        else r.stop();
         recorder = null;
       });
     },

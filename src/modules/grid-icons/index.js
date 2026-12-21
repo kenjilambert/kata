@@ -1,5 +1,5 @@
 import { PRESETS, clonePreset } from '../../core/palette.js';
-import { hexToHsl, hslToHex, generateHarmoniousPalette, contrastRatio } from '../../core/color.js';
+import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
   patternState,
@@ -9,12 +9,15 @@ import {
 } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { loadThemes, applyTheme as applyThemeShared, themePreviewColorsFor as themePreviewColorsForShared } from '../../core/themes.js';
-import { exportSvgString, exportPngFromSvgString, EXPORT_FRAME_RATIOS, DEFAULT_PNG_TARGET_SIZE } from '../../core/export.js';
+import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, copyPngToClipboard, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { getPngSize } from '../../core/exportSize.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { extractPaletteFromBlob } from '../../core/imagePalette.js';
 import { sampleImageGrid } from '../../core/imageSampling.js';
-import { t, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -38,21 +41,22 @@ import {
   buildIconGrid,
   renderGridToSvg,
   buildCustomShapeDefs as buildCustomShapeDefsFromList,
+  invertedSilhouetteInk,
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
+import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot } from './snapshot.js';
 import { addToGallery, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
-const LINEAR_GRADIENT_DIRECTIONS = [
-  'left-to-right',
-  'right-to-left',
-  'top-to-bottom',
-  'bottom-to-top',
-  'tl-to-br',
-  'br-to-tl',
-  'tr-to-bl',
-  'bl-to-tr',
-];
+const L = {
+  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem' },
+  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image" },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
 
+// creme da marca: vai atrás do que sai sem fundo e sumiria no escuro
+const CREAM = '#f1eec0';
+// lado maior da imagem copiada (o mesmo das outras abas)
+const COPY_SIZE = 2000;
 const ICON_SIZE = 420;
 const VARIATION_SIZE = 96;
 const VARIATION_COUNT = 6;
@@ -85,160 +89,6 @@ function persistSavedPresets(list) {
   } catch (err) {
     // localStorage cheio ou indisponível — preset só não persiste, sem travar a UI
   }
-}
-
-// --- limpeza de snapshot vindo de fora (link #k=, código colado, preset do
-// localStorage, Galeria). Tudo aqui vira markup SVG via innerHTML, então só
-// passa o que a própria UI conseguiria produzir: chaves conhecidas, cores
-// hex, números dentro da faixa dos controles, formas que existem. Sem isso
-// um link montado à mão injetava HTML na página ou travava a aba
-// (resolução 5000, forma inexistente).
-const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
-const CUSTOM_KEY_RE = /^custom:(\d+)$/;
-const MASK_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const SNAPSHOT_ENUMS = {
-  detailGradient: ['uniform', 'edge', 'center'],
-  symmetry: SYMMETRY_VALUES,
-  densityGradient: ['none', 'linear', 'radial'],
-  gradientDirection: [...LINEAR_GRADIENT_DIRECTIONS, 'center-out', 'edge-out'],
-};
-const SNAPSHOT_BOOLEANS = [
-  'fillEnabled',
-  'strokeEnabled',
-  'gradientFillEnabled',
-  'grainEnabled',
-  'transparentBg',
-  'blackIcon',
-  'invertColors',
-];
-// [mín, máx, inteiro?] — mesma faixa dos sliders (ou um pouco mais larga
-// quando o valor vem de randomização, ex.: strokeWidth)
-const SNAPSHOT_NUMBERS = {
-  resolution: [2, 10, true],
-  fillDensity: [0.05, 1, false],
-  subdivisionChance: [0, 1, false],
-  strokeWidth: [0.05, 0.6, false],
-  strokeOutlineWidth: [0.1, 1.5, false],
-  gradientFillAngle: [0, 360, false],
-  grainIntensity: [0, 1, false],
-  grainSize: [0, 1, false],
-  gradientStrength: [0, 1, false],
-};
-const SNAPSHOT_MAX_COLORS = 32;
-const SNAPSHOT_MAX_STOPS = 16;
-const SNAPSHOT_MAX_CUSTOM_SHAPES = 32;
-
-function isHexColor(v) {
-  return typeof v === 'string' && HEX_COLOR_RE.test(v);
-}
-
-function clampNumber(v, min, max, integer) {
-  const n = Number(v);
-  if (typeof v === 'boolean' || v === null || v === '' || !Number.isFinite(n)) return undefined;
-  const clamped = Math.min(max, Math.max(min, n));
-  return integer ? Math.round(clamped) : clamped;
-}
-
-// ícone SVG enviado: passa de novo pelo mesmo filtro do upload (allowlist),
-// já que o markup guardado no link/preset pode ter sido editado à mão
-function sanitizeCustomShape(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  if (typeof raw.key !== 'string' || !CUSTOM_KEY_RE.test(raw.key)) return null;
-  if (raw.kind === 'mask') {
-    if (typeof raw.maskDataUrl !== 'string' || !MASK_DATA_URL_RE.test(raw.maskDataUrl)) return null;
-    return { key: raw.key, kind: 'mask', maskDataUrl: raw.maskDataUrl };
-  }
-  if (raw.kind !== 'vector') return null;
-  const vb = raw.viewBox;
-  if (!vb || typeof vb !== 'object') return null;
-  const nums = [vb.minX, vb.minY, vb.width, vb.height].map(Number);
-  if (!nums.every((n) => Number.isFinite(n)) || nums[2] <= 0 || nums[3] <= 0) return null;
-  if (typeof raw.innerMarkup !== 'string') return null;
-  const isStrokeIcon = raw.paint === 'stroke';
-  const strokeWidth = clampNumber(raw.strokeWidth, 0.01, 1000, false) ?? 2;
-  // ícone de contorno: o filtro lê a pintura da raiz, então reconstrói ela
-  const rootPaint = isStrokeIcon ? ` fill="none" stroke="currentColor" stroke-width="${strokeWidth}"` : '';
-  const clean = sanitizeSvgForRecolor(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${nums.join(' ')}"${rootPaint}>${raw.innerMarkup}</svg>`
-  );
-  if (!clean) return null;
-  const shape = { key: raw.key, kind: 'vector', viewBox: clean.viewBox, innerMarkup: clean.innerMarkup };
-  if (clean.paint === 'stroke') {
-    shape.paint = 'stroke';
-    shape.strokeWidth = clean.strokeWidth;
-  }
-  return shape;
-}
-
-// devolve um snapshot NOVO só com campos válidos, ou null se faltar o
-// essencial (cores). Campos inválidos somem — o state fica com o valor atual.
-function sanitizeSnapshot(raw, themeKeys = []) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const out = {};
-
-  const colors = Array.isArray(raw.colors)
-    ? raw.colors
-        .filter((c) => c && typeof c === 'object' && isHexColor(c.color))
-        .slice(0, SNAPSHOT_MAX_COLORS)
-        .map((c) => ({ color: c.color, weight: clampNumber(c.weight, 0, 100, false) ?? 1 }))
-    : [];
-  if (!colors.length) return null;
-  out.colors = colors;
-
-  if (typeof raw.themeKey === 'string') {
-    out.themeKey = raw.themeKey === 'custom' || themeKeys.includes(raw.themeKey) ? raw.themeKey : 'custom';
-  }
-  const seed = clampNumber(raw.seed, 0, 4294967295, true);
-  if (seed !== undefined) out.seed = seed;
-  for (const [key, [min, max, integer]] of Object.entries(SNAPSHOT_NUMBERS)) {
-    const v = clampNumber(raw[key], min, max, integer);
-    if (v !== undefined) out[key] = v;
-  }
-  for (const [key, allowed] of Object.entries(SNAPSHOT_ENUMS)) {
-    if (allowed.includes(raw[key])) out[key] = raw[key];
-  }
-  if ([0, 90, 180, 270].includes(raw.rotation)) out.rotation = raw.rotation;
-  for (const key of SNAPSHOT_BOOLEANS) {
-    if (typeof raw[key] === 'boolean') out[key] = raw[key];
-  }
-  // preset antigo (antes de fill/stroke separados) — só a comparação com 'outline' importa
-  if (raw.fillMode === 'outline' || raw.fillMode === 'solid') out.fillMode = raw.fillMode;
-  for (const key of ['background', 'strokeColor', 'grainColor']) {
-    if (isHexColor(raw[key])) out[key] = raw[key];
-  }
-
-  if (Array.isArray(raw.gradientStops)) {
-    const stops = raw.gradientStops
-      .filter((s) => s && typeof s === 'object' && isHexColor(s.color))
-      .slice(0, SNAPSHOT_MAX_STOPS)
-      .map((s) => ({ position: clampNumber(s.position, 0, 1, false) ?? 0, color: s.color }));
-    if (stops.length >= 2) out.gradientStops = stops;
-  }
-
-  const customShapes = [];
-  const seenCustom = new Set();
-  if (Array.isArray(raw.customShapes)) {
-    for (const s of raw.customShapes.slice(0, SNAPSHOT_MAX_CUSTOM_SHAPES)) {
-      const clean = sanitizeCustomShape(s);
-      if (clean && !seenCustom.has(clean.key)) {
-        seenCustom.add(clean.key);
-        customShapes.push(clean);
-      }
-    }
-  }
-  out.customShapes = customShapes;
-  // contador nunca abaixo de um índice já usado (senão o próximo upload repetia a chave)
-  const maxCustomIndex = customShapes.reduce((m, s) => Math.max(m, Number(CUSTOM_KEY_RE.exec(s.key)[1])), -1);
-  out.customShapeCounter = Math.max(maxCustomIndex + 1, clampNumber(raw.customShapeCounter, 0, 1e6, true) ?? 0);
-
-  const shapesAllowed = Array.isArray(raw.shapesAllowed)
-    ? [...new Set(raw.shapesAllowed.filter((k) => typeof k === 'string' && (Object.hasOwn(SHAPES, k) || seenCustom.has(k))))]
-    : [];
-  out.shapesAllowed = shapesAllowed.length ? shapesAllowed : ['square'];
-
-  // os dois desligados = ícone vazio; a UI nunca deixa chegar nisso
-  if (out.fillEnabled === false && out.strokeEnabled === false) out.fillEnabled = true;
-  return out;
 }
 
 let cleanupPaste = null;
@@ -313,9 +163,13 @@ export const gridIconsModule = {
     // o Azulejo sempre abre quadrado (1:1); Tela fica como opção
     let exportFrame = 'square';
     let formatPickerRef = null;
-    // multiplicador do PNG exportado (1x = 1500px, ver DEFAULT_PNG_TARGET_SIZE
-    // em core/export.js) — só na hora de exportar, fora do state/snapshot.
-    let pngScale = 1;
+    // seção Exportar (o tamanho do PNG é um só pra todas as abas) e os botões
+    // que os atalhos E e Ctrl+C também acionam; refeitos a cada buildSidebar
+    let exportSection = null;
+    let pngButtonEl = null;
+    let copyButtonEl = null;
+    let exportingPng = false;
+    let copyingImage = false;
     // pilha de "refazer" do Ctrl+Z: a galeria de Histórico já é a pilha de
     // desfazer (cada entrada é o estado ANTES de uma mudança); desfazer tira
     // a entrada mais recente de lá e guarda o estado atual aqui, pra o
@@ -330,6 +184,7 @@ export const gridIconsModule = {
     // precisa gerar nem parsear a composição de novo (ver updatePreviewFrame)
     let framedSvgDirty = true;
     let lastFramedRatio = null;
+    let lastFullRatio = 0; // última proporção medida no formato Tela
     let shownPreviewSvg = null;
     // já com o "Formato de exportação" aplicado — igual a currentIconSvg
     // quando o formato é quadrado; nos outros formatos é uma composição
@@ -1012,20 +867,60 @@ export const gridIconsModule = {
       };
     }
 
-    // silhueta invertida = cor do fundo do tema sobre a tinta. Tema escuro
-    // sobre preto não se lê, então aí a tinta vira creme.
     function silhouetteInkColor() {
-      if (!(state.blackIcon && state.invertColors)) return '#000000';
-      const ratio = contrastRatio(state.background || '#000000', '#000000');
-      return Number.isFinite(ratio) && ratio < 3 ? '#f1eec0' : '#000000';
+      return state.blackIcon && state.invertColors ? invertedSilhouetteInk(state.background) : '#000000';
     }
 
     // o que fica ATRÁS do SVG (preview e export). Silhueta preta sai com fundo
     // transparente; no preview ganha creme atrás pra não sumir no escuro.
     function backdropColor({ forExport = false } = {}) {
-      if (state.blackIcon && !state.invertColors) return forExport ? null : '#f1eec0';
+      if (state.blackIcon && !state.invertColors) return forExport ? null : CREAM;
       if (state.transparentBg) return null;
       return state.background || null;
+    }
+
+    // PNG do que está na tela, já no formato escolhido (long = lado maior)
+    function pngBlob(long, background = backdropColor({ forExport: true })) {
+      return rasterizeSvgToPng(currentFramedIconSvg, { background, targetSize: long });
+    }
+
+    async function downloadPng() {
+      if (exportingPng) return;
+      exportingPng = true;
+      try {
+        await exportPngFromSvgString(currentFramedIconSvg, `icone-${state.themeKey}.png`, {
+          background: backdropColor({ forExport: true }),
+          targetSize: getPngSize(),
+        });
+        if (pngButtonEl) flashExportSuccess(pngButtonEl);
+      } catch (err) {
+        // sem isso, uma falha (ex.: navegador bloqueando canvas/blob)
+        // não dava sinal nenhum pra quem clicou — parecia que o botão
+        // simplesmente não fazia nada.
+        showError('exportPngErrorToast', err);
+        const button = pngButtonEl;
+        if (button) {
+          setButtonLabel(button, t('copyCodeButtonError'));
+          setTimeout(() => setButtonLabel(button, t('exportPngButton')), 2000);
+        }
+      } finally {
+        exportingPng = false;
+      }
+    }
+
+    async function copyImage() {
+      if (copyingImage) return;
+      copyingImage = true;
+      try {
+        await copyPngToClipboard(pngBlob(COPY_SIZE));
+        if (copyButtonEl) flashExportSuccess(copyButtonEl);
+        showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
+      } catch (err) {
+        console.error(err);
+        showToast(tl('copyFail'), { kind: 'error' });
+      } finally {
+        copyingImage = false;
+      }
     }
 
     function iconSvg(seed, size = ICON_SIZE) {
@@ -1404,6 +1299,11 @@ export const gridIconsModule = {
       return overlay;
     }
 
+    // em tela cheia (tecla F) a caixa não é quadrada: os blocos ficariam fora do lugar
+    function canEditBlocks() {
+      return state.gridEditEnabled && exportFrame === 'square' && !document.fullscreenElement;
+    }
+
     function syncGridEditorOverlay() {
       closeColorMenu();
       if (gridEditorOverlayEl) {
@@ -1416,7 +1316,7 @@ export const gridIconsModule = {
       // tamanho certo (ver generateFramedIcon em generator.js), não mais
       // aquela grade repetida; não tem mais um "bloco" 1-pra-1 pra editar
       // ali. Só mostra o overlay no formato quadrado.
-      if (!state.gridEditEnabled || exportFrame !== 'square') return;
+      if (!canEditBlocks()) return;
       gridEditorOverlayEl = buildGridEditorOverlay();
       previewWrap.appendChild(gridEditorOverlayEl);
       updateGridEditorOverlayGeometry();
@@ -1553,7 +1453,11 @@ export const gridIconsModule = {
     }
 
     function updatePreviewFrame() {
-      const nominalRatio = exportFrame === 'full' ? fullFrameRatio() : EXPORT_FRAME_RATIOS[exportFrame] ?? 1;
+      // em tela cheia (tecla F) o palco não vale de medida: mantém a proporção
+      // de antes, senão a composição mudava só de entrar e sair
+      const inFullscreen = document.fullscreenElement === previewWrap;
+      if (exportFrame === 'full' && (!inFullscreen || !lastFullRatio)) lastFullRatio = fullFrameRatio();
+      const nominalRatio = exportFrame === 'full' ? lastFullRatio : EXPORT_FRAME_RATIOS[exportFrame] ?? 1;
       // a proporção pedida (nominalRatio, ex.: 4:5 exato) quase nunca cai
       // num número inteiro de colunas/linhas — a composição de verdade
       // (ver generateFramedIcon) usa a proporção REAL que sobra depois de
@@ -1567,8 +1471,10 @@ export const gridIconsModule = {
         return cols / rows;
       })();
       const { w, h } = computePreviewBoxSize(ratio);
-      previewWrap.style.width = `${w}px`;
-      previewWrap.style.height = `${h}px`;
+      if (!inFullscreen) {
+        previewWrap.style.width = `${w}px`;
+        previewWrap.style.height = `${h}px`;
+      }
       // a pílula de botões embaixo do preview (Novo azulejo/Criar
       // variações/Estou com sorte) tinha um max-width fixo (540px),
       // independente do preview de verdade — quando o preview encolhia
@@ -1577,7 +1483,7 @@ export const gridIconsModule = {
       // preview pequeno. Essa variável deixa a largura MÁXIMA da pílula
       // sempre acompanhando a largura atual do preview (ver
       // .gi-stage-toolbar em style.css).
-      stage.style.setProperty('--gi-preview-w', `${w}px`);
+      if (!inFullscreen) stage.style.setProperty('--gi-preview-w', `${w}px`);
       previewWrap.style.background = backdropColor() || '';
       preview.style.width = '100%';
       preview.style.height = '100%';
@@ -1588,6 +1494,7 @@ export const gridIconsModule = {
       }
       framedSvgDirty = false;
       lastFramedRatio = ratio;
+      exportSection?.refresh();
       if (currentFramedIconSvg !== shownPreviewSvg) {
         preview.innerHTML = currentFramedIconSvg;
         shownPreviewSvg = currentFramedIconSvg;
@@ -1597,7 +1504,7 @@ export const gridIconsModule = {
       // (trocou de/para quadrado), precisa criar ou remover o overlay de
       // verdade; senão (só o tamanho mudou, ex. redimensionar a janela)
       // basta reposicionar o que já existe, sem recriar.
-      const shouldShowOverlay = state.gridEditEnabled && exportFrame === 'square';
+      const shouldShowOverlay = canEditBlocks();
       if (shouldShowOverlay !== !!gridEditorOverlayEl) {
         syncGridEditorOverlay();
       } else {
@@ -3292,60 +3199,34 @@ export const gridIconsModule = {
       const exportPngButton = createButton({
         label: t('exportPngButton'),
         variant: 'primary',
-        onClick: async () => {
-          try {
-            await exportPngFromSvgString(currentFramedIconSvg, `icone-${state.themeKey}${pngScale > 1 ? `@${pngScale}x` : ''}.png`, {
-              background: backdropColor({ forExport: true }),
-              targetSize: DEFAULT_PNG_TARGET_SIZE * pngScale,
-            });
-            flashExportSuccess(exportPngButton.el);
-          } catch (err) {
-            // sem isso, uma falha (ex.: navegador bloqueando canvas/blob)
-            // não dava sinal nenhum pra quem clicou — parecia que o botão
-            // simplesmente não fazia nada.
-            showError('exportPngErrorToast', err);
-            const original = t('exportPngButton');
-            setButtonLabel(exportPngButton.el, t('copyCodeButtonError'));
-            setTimeout(() => {
-              setButtonLabel(exportPngButton.el, original);
-            }, 2000);
-          }
-        },
+        onClick: downloadPng,
       });
+      pngButtonEl = exportPngButton.el;
+      const copyImageButton = createButton({ label: tl('copy'), onClick: copyImage });
+      copyButtonEl = copyImageButton.el;
+      const exportButtons = [exportSvgButton.el, exportPngButton.el, copyImageButton.el];
 
       // no mobile os botões de exportar viram só mais uma categoria de
       // ajuste (igual "Formato") — antes ficavam soltos direto na sidebar
       // (fora do sistema de abas), então apareciam repetidos embaixo de
       // TODA categoria aberta, não só quando fazia sentido. No desktop
       // continuam soltos no fim da sidebar, do jeito de sempre.
-      // tamanho do PNG (1x/2x/4x) — o SVG é vetor, não precisa.
-      const pngScaleSelect = createSelect({
-        label: t('pngScaleLabel'),
-        options: [
-          { value: 1, label: t('pngScale1x') },
-          { value: 2, label: t('pngScale2x') },
-          { value: 4, label: t('pngScale4x') },
-        ],
-        value: pngScale,
-        onChange: (value) => {
-          pngScale = Number(value) || 1;
-        },
+      const mobile = isMobileNow();
+      exportSection = createExportSection({
+        ratio: () => lastFramedRatio || 1,
+        // sem fundo, a arte escura sumiria na Textura
+        toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
+        extra: mobile ? exportButtons : [],
       });
-
-      if (isMobileNow()) {
-        sidebar.appendChild(
-          createSection(
-            t('exportSectionTitle'),
-            [pngScaleSelect.el, exportSvgButton.el, exportPngButton.el],
-            sectionOptions('export')
-          )
-        );
+      sidebar.appendChild(exportSection.el);
+      if (mobile) {
+        // aqui quem abre a seção é o ícone da trilha e o título não aparece:
+        // recolhida, ela ficaria à vista mas sem aceitar toque (inert)
+        exportSection.el.querySelector('.control-section-body-inner').inert = false;
       } else {
-        sidebar.appendChild(pngScaleSelect.el);
         const actions = document.createElement('div');
         actions.className = 'gi-actions';
-        actions.appendChild(exportSvgButton.el);
-        actions.appendChild(exportPngButton.el);
+        actions.append(...exportButtons);
         sidebar.appendChild(actions);
       }
 
@@ -3490,59 +3371,27 @@ export const gridIconsModule = {
 
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleStructureImage(file) });
 
-    // atalho de teclado — espaço gera um azulejo novo (igual ao "Novo
-    // azulejo"), inspirado no playgrnd.tools. Ignora se o foco tá num
-    // campo de texto/select (senão rouba o espaço de quem tá digitando um
-    // nome de preset ou colando um código) ou se tem modificador junto
-    // (evita brigar com atalho do navegador/SO).
-    function handleKeyboardShortcut(e) {
-      if (e.defaultPrevented) return;
-      // com o desenho de referência ou o menu de bloco abertos, os atalhos
-      // mexiam no azulejo escondido atrás deles
-      if (colorMenuEl || document.querySelector('.draw-overlay')) return;
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (document.activeElement?.isContentEditable) return;
-      // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd no Mac) — desfazer/refazer.
-      // Só sem Alt, pra não brigar com atalho do SO.
-      const mod = e.ctrlKey || e.metaKey;
-      const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
-      if (mod && !e.altKey && key === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (mod && !e.altKey && !e.shiftKey && key === 'y') {
-        e.preventDefault();
-        redo();
-        return;
-      }
-      if (e.key !== ' ' && e.code !== 'Space') return;
-      if (mod || e.altKey) return;
-      // espaço é o "clicar" do teclado em botão, switch, aba, link: deixa o
-      // navegador ativar o controle focado em vez de gerar um azulejo novo
-      const target = e.target instanceof Element ? e.target : null;
-      if (
-        target?.closest(
-          'button, a[href], summary, label, [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], [role="slider"], [role="option"], [role="menuitem"], [role="combobox"]'
-        )
-      ) {
-        return;
-      }
-      e.preventDefault();
-      pushToHistory();
-      state.seed = randomSeed();
-      refreshGridOverrideIfEditing();
-      render();
-    }
-    window.addEventListener('keydown', handleKeyboardShortcut);
-    cleanupKeyboardShortcuts = () => window.removeEventListener('keydown', handleKeyboardShortcut);
+    // os mesmos atalhos das outras abas; Espaço gera um azulejo novo (igual ao
+    // botão). [ e ] clicam nas setas do tema. Com o menu de bloco aberto as
+    // teclas mexiam no azulejo escondido atrás dele.
+    cleanupKeyboardShortcuts = bindShortcuts(
+      {
+        lucky: handleRegenerate,
+        save: () => handleSaveToGallery(saveGalleryButton),
+        png: downloadPng,
+        copy: copyImage,
+        undo,
+        redo,
+        stage: () => previewWrap,
+      },
+      () => !!colorMenuEl
+    );
 
     // a largura disponível pro preview muda com o tamanho da tela — sem
     // isso, redimensionar a janela deixava o quadrado contido dentro da
     // moldura com o tamanho errado (calculado só 1x, na largura antiga).
     window.addEventListener('resize', updatePreviewFrame);
+    document.addEventListener('fullscreenchange', updatePreviewFrame);
     // recalcula também se a toolbar (Novo azulejo/Criar variações/Estou
     // com sorte) ou a trilha de abas mudar de tamanho por qualquer outro
     // motivo que não seja resize da janela — texto de botão que troca de
@@ -3566,6 +3415,7 @@ export const gridIconsModule = {
     mobileQuery.addEventListener('change', handleMobileQueryChange);
     cleanupFrameResize = () => {
       window.removeEventListener('resize', updatePreviewFrame);
+      document.removeEventListener('fullscreenchange', updatePreviewFrame);
       mobileQuery.removeEventListener('change', handleMobileQueryChange);
       frameSizeObserver.disconnect();
     };

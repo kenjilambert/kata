@@ -174,11 +174,17 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   async function copyImage() {
     if (copying) return;
     copying = true;
+    let quiet = false; // a aba já avisou o motivo (ex.: vídeo gravando)
     try {
-      await copyPngToClipboard(exportBlob(COPY_SIZE));
+      const png = Promise.resolve(exportBlob(COPY_SIZE)).catch((err) => {
+        quiet = !!err?.quiet; // o navegador troca o erro pelo dele: guarda aqui
+        throw err;
+      });
+      await copyPngToClipboard(png);
       flashExportSuccess(copyBtn);
       showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
     } catch (err) {
+      if (quiet) return;
       console.error(err);
       showToast(tl('copyFail'), { kind: 'error' });
     } finally {

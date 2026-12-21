@@ -14,12 +14,13 @@
 //   options   {options, size}                   — snapshot completo de opções
 //   start | stop | frame                        — laço / 1 quadro avulso
 //   paused    {value}   visible {value}
-//   gif-start          gif-stop {id}
+//   gif-start          gif-stop {id}            time {id}
 // (worker → main):
 //   ready | unsupported {reason}                — handshake (ver offscreen.js)
 //   frame     {bitmap}                          — 1 quadro pronto pra tela
 //   gif-capture-ended                           — bateu no teto de duração
 //   gif-blob  {id, blob}                        — resposta de gif-stop
+//   time      {id, value}                       — instante do quadro na tela
 import { announceWorkerReady, createBitmapPresenter } from '../video-tiles/offscreen.js';
 import { createGradientRuntime } from './runtime.js';
 
@@ -57,6 +58,9 @@ self.onmessage = (e) => {
       break;
     case 'visible':
       runtime.setVisible(msg.value);
+      break;
+    case 'time':
+      self.postMessage({ type: 'time', id: msg.id, value: runtime.getTime() });
       break;
     case 'gif-start':
       runtime.startGif();

@@ -1,9 +1,8 @@
-import { t, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
-import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternBackground, orderSections } from '../../ui/patternEditors.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -16,9 +15,23 @@ import { withViewTransition } from '../../ui/viewTransition.js';
 import { createGradientTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { showToast } from '../../ui/toast.js';
+import { getPngSize } from '../../core/exportSize.js';
+import { randomSeed } from '../../core/seed.js';
+import { contrastRatio } from '../../core/color.js';
 
-// o que o Gradiente lê da receita compartilhada (o resto é gradientState)
-const PATTERN_KEYS = ['background', 'shapesAllowed', 'customShapes', 'customShapeCounter'];
+const L = {
+  pt: { lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando o loop…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
+  en: { lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording the loop…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+
+const LOOP_SECONDS = 6;
+
+// o que o Gradiente usa da receita compartilhada (o resto é gradientState).
+// Tema e cores entram porque a Sorte troca o tema: o Voltar devolve tudo.
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter'];
 
 // mesmas 4 opções de Formato do Espelho/Azulejo (ver frameOptions em
 // video-tiles/index.js) — função (não lista fixa) pra ler t() de novo a
@@ -49,6 +62,9 @@ function frameOptions() {
 // inspirada nas cores de referência (fundo bem escuro → ciano → roxo →
 // vermelho), parecida com o vídeo de referência que o Kenji mandou.
 const gradientState = {
+  // decide a forma de cada célula e o campo inteiro: guardada aqui, a versão
+  // do histórico, da galeria ou do link reabre com o mesmo desenho
+  seed: randomSeed(),
   resolution: 40,
   // padrão é "Tela cheia": é o formato com mais impacto visual, e é o que
   // faz a aba parecer uma peça inteira em vez de um quadradinho no meio do
@@ -67,6 +83,54 @@ const gradientState = {
     { color: '#ff5d4a', weight: 1 },
   ],
 };
+
+// formas enviadas/desenhadas não vão no link (pesadas, e aqui saem como disco)
+function gradientForLink(snap) {
+  const known = snap.p.shapesAllowed.filter((k) => Object.hasOwn(SHAPES, k));
+  const { themeKey, background, colors } = snap.p;
+  return { g: snap.g, p: { themeKey, background, colors, shapesAllowed: known.length ? known : ['disc'] } };
+}
+
+// o link é texto de fora: cada valor volta pro limite do controle dele
+function cleanGradientLink(snap, themes) {
+  const { g, p = {} } = snap;
+  if (!g) return null;
+  const num = (k, min, max, whole) => {
+    const v = Math.min(max, Math.max(min, Number.isFinite(g[k]) ? g[k] : gradientState[k]));
+    return whole ? Math.round(v) : v;
+  };
+  const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
+  const palette = (list) => {
+    const ok = (Array.isArray(list) ? list : [])
+      .filter((c) => c && isHex(c.color))
+      .slice(0, 16)
+      .map((c) => ({ color: c.color, weight: Number.isFinite(c.weight) ? Math.min(10, Math.max(0, c.weight)) : 1 }));
+    return ok.length ? ok : null;
+  };
+  const fixed = Object.hasOwn(EXPORT_FRAME_RATIOS, g.format ?? '');
+  const shapes = [...new Set(p.shapesAllowed || [])].filter((k) => Object.hasOwn(SHAPES, k));
+  const colors = palette(p.colors);
+  return {
+    g: {
+      seed: num('seed', 0, 4294967295, true),
+      resolution: num('resolution', 8, 96, true),
+      format: fixed ? g.format : 'full',
+      ratio: fixed ? EXPORT_FRAME_RATIOS[g.format] : gradientState.ratio,
+      shapeScale: num('shapeScale', 0.2, 1.4),
+      scale: num('scale', 0.2, 2.2),
+      turbulence: num('turbulence', 0, 1),
+      direction: num('direction', 0, 359, true),
+      speed: num('speed', 0, 3),
+      colors: palette(g.colors) || gradientState.colors,
+    },
+    p: {
+      themeKey: themes && Object.hasOwn(themes, p.themeKey ?? '') ? p.themeKey : 'custom',
+      ...(isHex(p.background) && { background: p.background }),
+      ...(colors && { colors }),
+      ...(shapes.length && { shapesAllowed: shapes }),
+    },
+  };
+}
 
 let cleanupLang = null;
 let cleanupResize = null;
@@ -95,15 +159,14 @@ export const gradientTilesModule = {
   async mount(container) {
     // aberta direto (recarga/link) sem o Azulejo ter montado: aplica o tema
     // inicial igual ao Azulejo, senão fundo e formas saem vazios
-    if (!isPatternStateInitialized()) {
-      // sem rede pros temas, segue com os padrões (o Gradiente abre igual)
-      const themes = await loadThemes().catch(() => null);
-      if (themes && !isPatternStateInitialized()) {
-        markPatternStateInitialized();
-        const themeKeys = Object.keys(themes);
-        applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
-        patternState.resolution = 3; // mesma grade com que o Azulejo abre
-      }
+    // sem rede pros temas, segue com os padrões (o Gradiente abre igual);
+    // a Sorte também sorteia entre eles
+    const themes = await loadThemes().catch(() => null);
+    if (themes && !isPatternStateInitialized()) {
+      markPatternStateInitialized();
+      const themeKeys = Object.keys(themes);
+      applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
+      patternState.resolution = 3; // mesma grade com que o Azulejo abre
     }
     const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
     let mobileActiveCategoryId = null;
@@ -132,7 +195,10 @@ export const gradientTilesModule = {
     canvas.className = 'vt-canvas';
     previewWrap.appendChild(canvas);
 
-    engine = createGradientTilesEngine(canvas);
+    // `eng` é o motor DESTA montagem: depois de um await, o `engine` do módulo
+    // pode já ser null ou o da montagem seguinte
+    const eng = createGradientTilesEngine(canvas);
+    engine = eng;
 
     // espaço que sobra na tela pro preview no formato "Tela cheia": largura
     // útil do stage e altura daqui (topo do preview) até onde os controles
@@ -149,6 +215,8 @@ export const gradientTilesModule = {
       // volta pro width:100% do CSS e quem manda na largura é o layout.
       previewWrap.style.width = '';
       previewWrap.style.height = '';
+      // tecla F: a caixa é a tela inteira
+      if (document.fullscreenElement === previewWrap) return { w: window.innerWidth, h: window.innerHeight };
       void stage.offsetWidth; // força o reflow antes de ler as medidas
       const cs = getComputedStyle(stage);
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
@@ -164,6 +232,8 @@ export const gradientTilesModule = {
     // mostra a grade de verdade, não a do quadrado
     let lastFullRatio = 1;
     let resolutionSlider = null;
+    let exportSection = null;
+    const currentRatio = () => (gradientState.format === 'full' ? lastFullRatio : gradientState.ratio);
 
     function applyOptions() {
       const isFull = gradientState.format === 'full';
@@ -179,7 +249,11 @@ export const gradientTilesModule = {
         background: patternState.background || '#0a0a0a',
         shapesAllowed: patternState.shapesAllowed,
       });
-      history?.recordSoon();
+      history.recordSoon();
+      exportSection?.refresh();
+      // em tela cheia o preview vira a tela, e gravando o canvas fica preso no
+      // formato do começo: nos dois casos a caixa não pode esticar o desenho
+      canvas.style.objectFit = eng.isRecording() || (document.fullscreenElement === previewWrap && !isFull) ? 'contain' : '';
       // repinta o rótulo cols×rows com a proporção nova
       if (resolutionSlider) resolutionSlider.value = gradientState.resolution;
       const { cols, rows } = engine.getGridSize();
@@ -210,6 +284,11 @@ export const gradientTilesModule = {
         applyOptions();
       },
       canvas: () => canvas,
+      exportBlob: (long) => eng.exportPNG(long),
+      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => togglePause() },
+      stage: () => previewWrap,
+      forLink: gradientForLink,
+      cleanLink: (snap) => cleanGradientLink(snap, themes),
     });
     const offHistoryKeys = history.listenKeys();
     cleanupHistory = () => {
@@ -220,6 +299,9 @@ export const gradientTilesModule = {
     let recordButton;
     let gifButton;
     let freezeButton;
+    let loopButton;
+    let pngButton;
+    let luckyButton;
     // início das gravações no escopo do mount: buildSidebar recria os
     // botões no meio de uma gravação e precisa remontar o estado deles
     let recordStartedAt = 0;
@@ -241,19 +323,115 @@ export const gradientTilesModule = {
       }
     }
 
+    function togglePause() {
+      const next = !eng.isPaused();
+      eng.setPaused(next);
+      freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
+    }
+
+    // mesma receita, outro desenho
+    function remix() {
+      history.record(); // cliques rápidos: a mistura atual não se perde
+      gradientState.seed = randomSeed();
+      applyOptions();
+    }
+
+    function lucky() {
+      history.record();
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
+      const between = (min, max) => min + Math.random() * (max - min);
+      const step = (v) => Math.round(v * 20) / 20; // os sliders andam de 5 em 5%
+      gradientState.seed = randomSeed();
+      gradientState.resolution = pick([16, 20, 24, 32, 40, 48, 56, 64]);
+      // de 3 a 9 manchas na grade: menos vira cor chapada, mais vira chuvisco
+      gradientState.scale = Math.min(2.2, Math.max(0.2, step(between(3, 9) / (gradientState.resolution * 0.15))));
+      gradientState.turbulence = step(between(0.2, 1));
+      gradientState.direction = 15 * Math.floor(Math.random() * 24);
+      gradientState.shapeScale = pick([0.9, 1, 1, 1.1, 1.2, 1.4]);
+      const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
+      if (themeKeys.length) {
+        applyTheme(pick(themeKeys), themes);
+        // a ordem das cores É o gradiente: do que some no fundo ao que salta
+        const bg = patternState.background;
+        gradientState.colors = patternState.colors
+          .map((c) => ({ color: c.color, weight: 1 }))
+          .sort((a, b) => contrastRatio(a.color, bg) - contrastRatio(b.color, bg));
+      }
+      // metade das vezes, as formas do tema; na outra, 2 a 4 do catálogo
+      if (!themeKeys.length || Math.random() < 0.5) {
+        const pool = Object.keys(SHAPES);
+        const n = 2 + Math.floor(Math.random() * 3);
+        patternState.shapesAllowed = Array.from({ length: n }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
+      const hadFocus = document.activeElement === luckyButton.el;
+      buildSidebar();
+      if (hadFocus) luckyButton.el.focus({ preventScroll: true });
+      // a versão nova entra pelo recordSoon do applyOptions: gravar já pegaria
+      // a miniatura do desenho anterior (o worker ainda não pintou este)
+      applyOptions();
+    }
+
+    let savingPng = false;
+    async function savePng() {
+      if (savingPng) return;
+      savingPng = true;
+      try {
+        downloadBlob(await eng.exportPNG(getPngSize()), 'kata-gradiente.png');
+        flashExportSuccess(pngButton.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        savingPng = false;
+      }
+    }
+
+    function paintLoopButton() {
+      const on = eng.isLooping();
+      loopButton.el.querySelector('.control-button-label').textContent = on ? tl('recLoop') : tl('video');
+      loopButton.el.classList.toggle('vt-recording', on);
+    }
+
+    async function handleLoopClick() {
+      if (eng.isBusy()) return;
+      const job = eng.recordLoop(LOOP_SECONDS);
+      paintLoopButton();
+      try {
+        const result = await job;
+        if (result) {
+          downloadBlob(result.blob, `kata-gradiente-loop.${extensionForMimeType(result.mimeType)}`);
+          flashExportSuccess(loopButton.el);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(tl('videoFail'), { kind: 'error' });
+      } finally {
+        paintLoopButton();
+      }
+    }
+
     async function handleRecordClick() {
-      if (engine.isRecording()) {
+      if (eng.isRecording()) {
         stopRecordTimer();
-        const result = await engine.stopRecording();
-        recordButton.el.querySelector('.control-button-label').textContent = t('videoRecordButton');
+        const result = await eng.stopRecording();
+        recordLabel().textContent = tl('free');
         recordButton.el.classList.remove('vt-recording');
+        // o formato fica preso enquanto grava: agora vale o que foi escolhido
+        if (engine === eng) applyOptions();
         if (result?.blob) {
           downloadBlob(result.blob, `kata-gradiente.${extensionForMimeType(result.mimeType)}`);
           flashExportSuccess(recordButton.el);
         }
         return;
       }
-      engine.startRecording();
+      if (eng.isBusy()) return;
+      try {
+        if (!(await eng.startRecording())) return;
+      } catch (err) {
+        console.error(err);
+        showToast(tl('videoFail'), { kind: 'error' });
+        return;
+      }
       recordButton.el.classList.add('vt-recording');
       recordStartedAt = Date.now();
       recordLabel().textContent = `${t('videoStopRecordButton')} · 0:00`;
@@ -300,6 +478,7 @@ export const gradientTilesModule = {
     }
 
     function buildSidebar() {
+      const scrollTop = sidebar.scrollTop; // Sorte fica no fim do painel
       sidebar.innerHTML = '';
 
       const framePicker = createFrameTilePicker({
@@ -322,8 +501,7 @@ export const gradientTilesModule = {
         step: 1,
         value: gradientState.resolution,
         formatValue: (v) => {
-          const ratio = gradientState.format === 'full' ? lastFullRatio : gradientState.ratio;
-          const { cols, rows } = framedGridDims(v, ratio);
+          const { cols, rows } = framedGridDims(v, currentRatio());
           return `${cols}×${rows}`;
         },
         onChange: (value) => {
@@ -426,20 +604,19 @@ export const gradientTilesModule = {
 
       freezeButton = createButton({
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
-        onClick: () => {
-          const next = !engine.isPaused();
-          engine.setPaused(next);
-          freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
-        },
+        onClick: togglePause,
       });
+      luckyButton = createButton({ label: tl('lucky'), onClick: lucky });
+      const mixButton = createButton({ label: tl('mix'), onClick: remix });
+      // um loop que emenda (o fim funde com o começo) e baixa sozinho
+      loopButton = createButton({ label: tl('video'), variant: 'primary', onClick: handleLoopClick });
+      paintLoopButton();
       recordButton = createButton({
-        label: t('videoRecordButton'),
-        variant: 'primary',
+        label: tl('free'),
         onClick: handleRecordClick,
       });
       gifButton = createButton({
         label: t('videoGifButton'),
-        variant: 'primary',
         onClick: handleGifClick,
       });
       // gravação em curso sobrevive à reconstrução do painel
@@ -451,22 +628,19 @@ export const gradientTilesModule = {
         gifButton.el.classList.add('vt-recording');
         gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
       }
-      const frameButton = createButton({
-        label: t('videoDownloadFrameButton'),
-        onClick: () => {
-          canvas.toBlob((blob) => {
-            if (blob) downloadBlob(blob, 'kata-gradiente-quadro.png');
-            flashExportSuccess(frameButton.el);
-          }, 'image/png');
-        },
-      });
+      pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
+      const row = (...buttons) => {
+        const el = document.createElement('div');
+        el.className = 'ob-dock-row';
+        el.append(...buttons.map((b) => b.el));
+        return el;
+      };
       const actions = document.createElement('div');
       actions.className = 'mo-actions';
-      actions.appendChild(freezeButton.el);
-      actions.appendChild(recordButton.el);
-      actions.appendChild(gifButton.el);
-      actions.appendChild(frameButton.el);
+      actions.append(row(luckyButton, mixButton), freezeButton.el, row(pngButton, loopButton), recordButton.el, gifButton.el);
       sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long) });
+      sidebar.appendChild(exportSection.el);
       history.refresh();
       orderSections(sidebar);
 
@@ -480,6 +654,9 @@ export const gradientTilesModule = {
           categoryTabs.className = 'gi-mobile-category-tabs';
           categorySections.forEach((section) => {
             const sectionId = section.dataset.sectionId;
+            // aqui quem abre é a aba: recolhida (Exportar, Harmonia), a seção
+            // ficaria à vista mas sem aceitar toque
+            section.querySelector('.control-section-body-inner').inert = false;
             const title = section.querySelector('.control-section-title')?.textContent ?? sectionId;
             const inputId = `gt-cat-${sectionId}`;
 
@@ -522,6 +699,7 @@ export const gradientTilesModule = {
           });
         }
       }
+      sidebar.scrollTop = scrollTop;
     }
 
     buildSidebar();
@@ -546,7 +724,9 @@ export const gradientTilesModule = {
     // listener de window sobrevive à troca de aba se ninguém tirar.
     let resizeRaf = null;
     const onResize = () => {
-      if (gradientState.format !== 'full') return;
+      if (gradientState.format === 'full') relayout();
+    };
+    const relayout = () => {
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
@@ -554,8 +734,11 @@ export const gradientTilesModule = {
       });
     };
     window.addEventListener('resize', onResize);
+    // entrar/sair da tela cheia (F) muda a caixa em qualquer formato
+    document.addEventListener('fullscreenchange', relayout);
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', relayout);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
       resizeRaf = null;
     };

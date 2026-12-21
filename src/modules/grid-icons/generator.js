@@ -179,6 +179,13 @@ function detailMultiplierFor(ring, maxRing, detailGradient) {
   return 1;
 }
 
+// Silhueta invertida = cor do fundo do tema sobre a "tinta". Tema escuro sobre
+// preto não se lê, então aí a tinta vira creme. Vale pro Azulejo e pro Mosaico.
+export function invertedSilhouetteInk(background) {
+  const ratio = contrastRatio(background || '#000000', '#000000');
+  return Number.isFinite(ratio) && ratio < 3 ? '#f1eec0' : '#000000';
+}
+
 const DEFAULT_APPEARANCE = { transparentBackground: false, silhouette: false, invert: false, inkColor: '#000000' };
 
 // Construção da grade (decide forma/orientação/cor de cada célula via RNG) e

@@ -15,12 +15,16 @@ import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
+import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
+import { takePendingImage } from '../../core/gallery.js';
+import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
+import { createExportSection } from '../../ui/exportSection.js';
 import { createTextureEngine } from './engine.js';
 
 const L = {
@@ -55,6 +59,7 @@ const L = {
     colors: 'Cores', color: 'Cores', c_palette: 'Tema', c_two: 'Duas', c_image: 'Da imagem',
     motion: 'Em movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando o loop…',
+    waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
   en: {
     source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
@@ -87,6 +92,7 @@ const L = {
     colors: 'Colors', color: 'Colors', c_palette: 'Theme', c_two: 'Two', c_image: 'From the image',
     motion: 'In motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording the loop…',
+    waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", pngFail: "Couldn't make the PNG: try a smaller size",
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
@@ -168,6 +174,53 @@ const PRESETS = [
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
 ];
 
+// o que um link pode pedir: os mesmos limites dos controles
+const LINK_RANGES = {
+  scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1],
+  detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
+};
+// imagem e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
+const LINK_OPTIONS = {
+  format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
+  source: ['noise', 'gradient', 'reaction'],
+  noise: ['cloud', 'cells', 'veins', 'grain'],
+  reaction: ['spots', 'maze', 'coral', 'split'],
+  mode: ['tone', 'halftone', 'dither', 'fit', 'lines'],
+  mode2: ['tone', 'halftone', 'dither', 'fit'],
+  dist: ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'],
+  color: ['palette', 'two'],
+  speed: Object.keys(SPEEDS),
+  layer2: ['none', 'fill', 'outline'],
+  paintOp: ['invert', 'color', 'erase', 'mode'],
+  maskSide: ['in', 'out'],
+};
+const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
+function cleanLink(p, themes) {
+  if (!p?.state) return null;
+  const state = structuredClone(DEFAULT_STATE);
+  for (const [k, v] of Object.entries(p.state)) {
+    if (LINK_RANGES[k]) {
+      const [min, max, step] = LINK_RANGES[k];
+      if (Number.isFinite(v)) state[k] = Math.min(max, Math.max(min, Math.round(v / step) * step));
+    } else if (LINK_OPTIONS[k]) state[k] = LINK_OPTIONS[k].includes(v) ? v : LINK_OPTIONS[k].includes(state[k]) ? state[k] : LINK_OPTIONS[k][0];
+    else if (typeof state[k] === 'boolean') state[k] = v === true;
+  }
+  if (typeof p.state.maskText === 'string') state.maskText = p.state.maskText;
+  // o pincel ligado prenderia o dedo de quem abre no celular
+  state.paintOn = false;
+  const pat = p.pattern || {};
+  return {
+    state,
+    theme: p.theme && Object.hasOwn(themes, p.theme) ? p.theme : 'custom',
+    pattern: {
+      background: isHex(pat.background) ? pat.background : '',
+      colors: (pat.colors || []).filter((c) => isHex(c?.color)).map((c) => ({ color: c.color, weight: Math.min(10, Math.max(0, Number.isFinite(c.weight) ? c.weight : 1)) })),
+      shapesAllowed: (pat.shapesAllowed || []).filter((k) => Object.hasOwn(SHAPES, k)),
+    },
+    paint: '',
+  };
+}
+
 let engine = null;
 let cleanup = [];
 let camStream = null;
@@ -189,6 +242,9 @@ export const textureModule = {
     const S = textureState;
     let destroyers = [];
     let presetSel = 'default';
+    let exportSec = null;
+    let recBtn = null;
+    let pngBtn = null;
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -216,12 +272,15 @@ export const textureModule = {
     }
     engine.onContextLost(() => previewWrap.isConnected && showGlFail(previewWrap, 'lost'));
 
-    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    const isFull = () => document.fullscreenElement === previewWrap;
+    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : fillRatio(stage, previewWrap)) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // nitidez da prévia: a tela de retina pediria 4× os pixels; a Textura
     // calcula cada pixel, então a prévia ao vivo fica em até ~1 megapixel
     // (o PNG exportado continua no tamanho cheio)
     const LIVE_PIXELS = 1.0e6;
     let scaleK = 1;
+    let shownRatio = 1; // a proporção que está na tela é a que sai no arquivo
+    let relayout = false; // mudou de tamanho no meio da gravação: refaz no fim
     function liveScale(cssW, cssH) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const k = Math.min(dpr, Math.sqrt(LIVE_PIXELS / Math.max(1, cssW * cssH)));
@@ -229,16 +288,21 @@ export const textureModule = {
     }
     function layout() {
       if (!engine) return;
-      const r = ratio();
+      // em tela cheia um formato fixo sobra dos lados em vez de esticar
+      canvas.style.objectFit = isFull() ? 'contain' : '';
+      relayout = engine.isRecording();
+      if (relayout) return;
+      const r = (shownRatio = ratio());
       fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
-      const cssW = Math.max(200, rect.width);
+      const cssW = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
       const k = liveScale(cssW, cssW / r);
       engine.setSize(cssW * k, (cssW * k) / r);
       if (Math.abs(k - scaleK) > 0.01) {
         scaleK = k;
         update();
       }
+      exportSec?.refresh();
     }
     function themeName() {
       const k = patternState.themeKey;
@@ -294,6 +358,28 @@ export const textureModule = {
         buildSidebar();
       },
       canvas: () => canvas,
+      exportBlob: async (long) => {
+        const b = await makePng(long);
+        if (!b) throw Object.assign(new Error('Textura: sem imagem'), { quiet: engine.isRecording() });
+        return b;
+      },
+      actions: {
+        lucky: () => lucky(),
+        png: () => savePng(),
+        pause: () => {
+          S.motion = !S.motion;
+          update();
+          buildSidebar();
+        },
+      },
+      stage: () => previewWrap,
+      // a pintura não cabe num link; aspas e < > no texto fariam ele ser recusado
+      forLink: (p) => {
+        p.paint = '';
+        p.state.maskText = p.state.maskText.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>]/g, '').slice(0, 400);
+        return p;
+      },
+      cleanLink: (p) => cleanLink(p, themes),
     });
     const offKeys = history.listenKeys();
 
@@ -336,8 +422,11 @@ export const textureModule = {
       }
     }
     async function useImage(blob) {
+      const eng = engine;
       try {
         const { url, img } = await loadImageAsset(blob);
+        // trocou de aba enquanto a imagem abria
+        if (engine !== eng) return URL.revokeObjectURL(url);
         // a imagem antiga sai de uso: solta o blob dela
         if (srcUrl) URL.revokeObjectURL(srcUrl);
         srcUrl = url;
@@ -360,16 +449,22 @@ export const textureModule = {
 
     // lente: o mouse por cima da imagem
     let painting = false;
-    const paintFrom = (e, first) => {
+    // ponto do mouse na imagem, de 0 a 1 (em tela cheia ela pode ter sobra em volta)
+    const pointAt = (e) => {
       const r = previewWrap.getBoundingClientRect();
-      engine.paintAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, S.brush / 100, S.eraser, first);
+      const k = isFull() ? Math.min(r.width / canvas.width, r.height / canvas.height) : 0;
+      const w = k ? canvas.width * k : r.width;
+      const h = k ? canvas.height * k : r.height;
+      return [(e.clientX - r.left - (r.width - w) / 2) / w, (e.clientY - r.top - (r.height - h) / 2) / h];
+    };
+    const paintFrom = (e, first) => {
+      engine.paintAt(...pointAt(e), S.brush / 100, S.eraser, first);
     };
     const onMove = (e) => {
       if (painting) return paintFrom(e, false);
       if (e.pointerType === 'touch') return;
-      const r = previewWrap.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const y = 1 - (e.clientY - r.top) / r.height;
+      const [x, down] = pointAt(e);
+      const y = 1 - down;
       // lente desligada: não acorda o desenho a cada movimento do mouse
       if (S.lens) engine.setLens(x, y, true);
       if (S.source === 'reaction') engine.setBrush(x, y, e.buttons === 1);
@@ -394,8 +489,8 @@ export const textureModule = {
         return paintFrom(e, true);
       }
       if (S.source !== 'reaction') return;
-      const r = previewWrap.getBoundingClientRect();
-      engine.setBrush((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, true);
+      const [x, down] = pointAt(e);
+      engine.setBrush(x, 1 - down, true);
     };
     previewWrap.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
@@ -456,6 +551,55 @@ export const textureModule = {
       update();
       buildSidebar();
       history.record();
+    }
+
+    // PNG com esse lado maior, na proporção que está na tela
+    async function makePng(long) {
+      // o vídeo usa o mesmo canvas: mudar o tamanho agora estragaria a gravação
+      if (engine.isRecording()) {
+        showToast(tl('waitRec'));
+        return null;
+      }
+      return engine.exportPNG(...sizeFor(shownRatio, long));
+    }
+    let savingPng = false;
+    async function savePng() {
+      if (savingPng) return;
+      if (engine.isRecording()) return showToast(tl('waitRec'));
+      savingPng = true;
+      const name = `kata-textura-${S.mode}-${patternState.themeKey || 'kata'}.png`;
+      try {
+        const blob = await makePng(getPngSize());
+        if (!blob) throw new Error('PNG vazio');
+        downloadBlob(blob, name);
+        flashExportSuccess(pngBtn.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        savingPng = false;
+      }
+    }
+    // o painel pode ser refeito durante a gravação: pinta sempre o botão atual
+    function paintRec() {
+      const on = !!engine?.isRecording();
+      recBtn.el.querySelector('.control-button-label').textContent = tl(on ? 'recLoop' : 'record');
+      recBtn.el.classList.toggle('is-busy', on);
+    }
+    function recordVideo() {
+      if (engine.isRecording()) return;
+      if (!S.motion) {
+        S.motion = true;
+        update();
+      }
+      const name = `kata-textura-${S.mode}`;
+      engine.recordLoop(videoSize(shownRatio), (res) => {
+        paintRec();
+        if (relayout) layout();
+        if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
+        downloadBlob(res.blob, `${name}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+      });
+      paintRec();
     }
 
     function buildSidebar() {
@@ -632,6 +776,8 @@ export const textureModule = {
       const motEls = [toggle('motion', true)];
       if (S.motion) motEls.push(seg('speed', ['slow', 'medium', 'fast'].map((v) => v), { label: 'speed' }));
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true });
+      sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['tx-motion'] });
 
       // dock
@@ -664,38 +810,10 @@ export const textureModule = {
           history.record();
         },
       });
-      let recBtn;
-      recBtn = createButton({
-        label: engine.isRecording() ? tl('recLoop') : tl('record'),
-        variant: 'primary',
-        onClick: () => {
-          if (engine.isRecording()) return;
-          const lab = recBtn.el.querySelector('.control-button-label');
-          if (!S.motion) {
-            S.motion = true;
-            update();
-          }
-          lab.textContent = tl('recLoop');
-          recBtn.el.classList.add('is-busy');
-          engine.recordLoop((res) => {
-            lab.textContent = tl('record');
-            recBtn.el.classList.remove('is-busy');
-            if (res?.blob) downloadBlob(res.blob, `kata-textura-${S.mode}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-          });
-        },
-      });
+      recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       recBtn.el.classList.add('ob-video');
-      const pngBtn = createButton({
-        label: tl('png'),
-        variant: 'primary',
-        onClick: async () => {
-          const blob = await engine.exportPNG(3000);
-          if (blob) {
-            downloadBlob(blob, `kata-textura-${S.mode}-${patternState.themeKey || 'kata'}.png`);
-            flashExportSuccess(pngBtn.el);
-          }
-        },
-      });
+      paintRec();
+      pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       const dock = document.createElement('div');
       dock.className = 'ob-dock';
       const r1 = document.createElement('div');
@@ -706,6 +824,7 @@ export const textureModule = {
       const svgBtn = createButton({
         label: tl('svg'),
         onClick: () => {
+          if (engine.isRecording()) return showToast(tl('waitRec'));
           if (S.mode === 'lines') return showToast(tl('svgLines'));
           // o SVG sai só da grade simples: casas que dividem e a camada de
           // cima ficariam de fora, então avisa em vez de sair diferente
@@ -738,6 +857,8 @@ export const textureModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    // a prévia em tela cheia sai do palco, então o watchStage não percebe
+    document.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
@@ -747,6 +868,7 @@ export const textureModule = {
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
+      () => document.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,
       offPaste,
@@ -760,6 +882,9 @@ export const textureModule = {
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
     ];
     window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage };
+    // veio de "Levar pra Textura" em outra aba: vira a fonte
+    const sent = takePendingImage();
+    if (sent) useImage(sent);
   },
 
   unmount() {

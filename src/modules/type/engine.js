@@ -44,6 +44,7 @@ export function createTypeEngine(canvas) {
   let t0 = performance.now();
   let pausedAt = 0;
   let rec = null;
+  let recLayout = null; // as casas no tamanho do vídeo, enquanto grava
   let disposed = false;
   let layerCv = null; // camada do recorte exato, reaproveitada entre quadros
   let atlasJob = null; // atlas em construção (não começa outro igual)
@@ -80,6 +81,7 @@ export function createTypeEngine(canvas) {
     atlas = { canvas: c, keys, order };
     tinted = new Map();
     if (layoutCache) decorate(layoutCache);
+    if (recLayout) decorate(recLayout);
     kick();
   }
   function sprite(k, color) {
@@ -899,14 +901,19 @@ export function createTypeEngine(canvas) {
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  function paint(c2, L, t, live) {
+  // opaque: pinta o fundo mesmo com "Sem fundo" ligado (vídeo e Textura)
+  function paint(c2, L, t, live, opaque = false) {
     const pal = opts.palette;
     const ph = opts.motion === 'none' ? 0 : phaseAt(t);
     const pm = phaseAt(t);
     c2.setTransform(1, 0, 0, 1, 0, 0);
     c2.globalCompositeOperation = 'source-over';
-    c2.fillStyle = pal.bg;
-    c2.fillRect(0, 0, L.CW, L.CH);
+    const clear = !!opts.noBg && !opaque;
+    if (clear) c2.clearRect(0, 0, L.CW, L.CH);
+    else {
+      c2.fillStyle = pal.bg;
+      c2.fillRect(0, 0, L.CW, L.CH);
+    }
     if (!atlas) return;
     const C = collect(L, ph, pm, live);
     if (live) lastItems = C.txt;
@@ -915,9 +922,11 @@ export function createTypeEngine(canvas) {
       drawOps(c2, C.bgOps);
       c2.globalCompositeOperation = 'destination-out';
       c2.drawImage(L.mask.canvas, 0, 0);
-      c2.globalCompositeOperation = 'destination-over';
-      c2.fillStyle = pal.bg;
-      c2.fillRect(0, 0, L.CW, L.CH);
+      if (!clear) {
+        c2.globalCompositeOperation = 'destination-over';
+        c2.fillStyle = pal.bg;
+        c2.fillRect(0, 0, L.CW, L.CH);
+      }
       c2.globalCompositeOperation = 'source-over';
       return;
     }
@@ -1016,6 +1025,7 @@ export function createTypeEngine(canvas) {
     const rows = opts.repeat ? Math.max(1, opts.rows | 0) : 1;
     const sig = `${W}x${H}x${k}x${rows}`;
     if (layoutCache && layoutCache.sig === sig) return layoutCache;
+    if (recLayout && recLayout.sig === sig) return recLayout;
     const L = build(W, H / rows, k);
     L.CW = W;
     L.CH = H;
@@ -1023,7 +1033,8 @@ export function createTypeEngine(canvas) {
     fillCellsForCrisp(L);
     decorate(L);
     L.sig = sig;
-    if (k === 1) layoutCache = L;
+    if (rec && W === rec.canvas.width && H === rec.canvas.height) recLayout = L;
+    else if (k === 1) layoutCache = L;
     return L;
   }
 
@@ -1067,8 +1078,11 @@ export function createTypeEngine(canvas) {
     opts = { ...o };
     const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock'];
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
-    if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = null;
-    else if (layoutCache && decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) decorate(layoutCache);
+    if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = recLayout = null;
+    else if (decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) {
+      if (layoutCache) decorate(layoutCache);
+      if (recLayout) decorate(recLayout);
+    }
     // cor nova: os tons da paleta velha não voltam a ser usados
     if (prev && JSON.stringify(prev.palette) !== JSON.stringify(opts.palette)) tinted.clear();
     // ensureAtlas já redecora quando o atlas muda; aqui só redesenha
@@ -1076,7 +1090,7 @@ export function createTypeEngine(canvas) {
     kick();
   }
   function invalidate() {
-    layoutCache = null;
+    layoutCache = recLayout = null;
     kick();
   }
   function setSize(w, h) {
@@ -1125,16 +1139,17 @@ export function createTypeEngine(canvas) {
     playing = false;
   }
 
-  async function exportPNG(longSide = 3000) {
+  // size: [largura, altura] do arquivo
+  async function exportPNG(size, { opaque = false } = {}) {
     await ensureAtlas();
-    const W = canvas.width;
-    const H = canvas.height;
-    const k = longSide / Math.max(W, H);
+    if (disposed) return null; // trocou de aba no meio
     const c = document.createElement('canvas');
-    c.width = Math.round(W * k);
-    c.height = Math.round(H * k);
+    [c.width, c.height] = size;
+    const k = Math.max(...size) / Math.max(canvas.width, canvas.height);
     const L = getLayout(c.width, c.height, k);
-    paint(c.getContext('2d'), L, time(), false);
+    const g = c.getContext('2d');
+    if (!g) throw new Error('Canvas grande demais para gerar PNG');
+    paint(g, L, time(), false, opaque);
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
@@ -1188,7 +1203,7 @@ export function createTypeEngine(canvas) {
       })
       .join('');
     const allDefs = maskDefs + extraDefs;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${allDefs ? `<defs>${allDefs}</defs>` : ''}<rect width="${W}" height="${H}" fill="${opts.palette.bg}"/>${body}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${allDefs ? `<defs>${allDefs}</defs>` : ''}${opts.noBg ? '' : `<rect width="${W}" height="${H}" fill="${opts.palette.bg}"/>`}${body}</svg>`;
     return new Blob([svg], { type: 'image/svg+xml' });
   }
 
@@ -1199,16 +1214,28 @@ export function createTypeEngine(canvas) {
   function recFrame() {
     const t = (performance.now() - rec.start) / 1000;
     if (t >= rec.dur) {
-      rec.recorder.stop();
+      if (rec.recorder.state !== 'inactive') rec.recorder.stop();
       return;
     }
-    const L = getLayout(canvas.width, canvas.height);
-    paint(ctx, L, rec.from + t, false);
+    const v = rec.canvas;
+    paint(rec.ctx, getLayout(v.width, v.height, rec.k), rec.from + t, false, true);
     rec.track.requestFrame?.();
+    // a prévia mostra o que está sendo gravado, inteiro (o formato pode ter
+    // mudado no meio)
+    const s = Math.min(canvas.width / v.width, canvas.height / v.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(v, (canvas.width - v.width * s) / 2, (canvas.height - v.height * s) / 2, v.width * s, v.height * s);
   }
-  function recordLoop(onDone) {
+  // size: [largura, altura] do vídeo, ou null = o tamanho da prévia. Grava num
+  // canvas à parte: a prévia não muda de tamanho e redimensionar a janela no
+  // meio não estraga o arquivo
+  function recordLoop(onDone, size = null) {
     if (rec || !window.MediaRecorder) return onDone?.(null);
-    const stream = canvas.captureStream(0);
+    const recCanvas = document.createElement('canvas');
+    [recCanvas.width, recCanvas.height] = size || [canvas.width, canvas.height].map((v) => Math.max(2, Math.round(v / 2) * 2)); // H.264 exige par
+    const recCtx = recCanvas.getContext('2d');
+    const stream = recCanvas.captureStream(0);
     const mimeType = pickMime();
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6 } : undefined);
     const chunks = [];
@@ -1219,13 +1246,27 @@ export function createTypeEngine(canvas) {
       const cancelled = rec?.cancelled;
       stream.getTracks().forEach((t) => t.stop());
       rec = null;
+      recLayout = null;
+      kick(); // a prévia volta ao vivo
       onDone?.(cancelled ? null : { blob: new Blob(chunks, { type }), mimeType: type });
     };
     // começa no zero do loop, pra o vídeo fechar certinho
     const per = LOOP_SEC / opts.speed;
     const now = time();
-    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: per, from: Math.ceil(now / per) * per };
-    recorder.start();
+    // as casas crescem junto com o vídeo, pra ele sair igual à prévia
+    const k = size ? Math.max(...size) / Math.max(canvas.width, canvas.height) : 1;
+    rec = { recorder, canvas: recCanvas, ctx: recCtx, k, track: stream.getVideoTracks()[0], start: 0, dur: per, from: Math.ceil(now / per) * per };
+    try {
+      // monta as casas antes de contar o tempo: em 1080p isso demora um pouco
+      getLayout(recCanvas.width, recCanvas.height, k);
+      recorder.start();
+    } catch (err) {
+      console.error(err);
+      stream.getTracks().forEach((t) => t.stop());
+      rec = recLayout = null;
+      return onDone?.(null);
+    }
+    rec.start = performance.now();
     recFrame();
     if (!playing) start();
     kick();
@@ -1238,10 +1279,10 @@ export function createTypeEngine(canvas) {
     playing = false;
     if (rec) {
       rec.cancelled = true;
-      rec.recorder.stop();
+      if (rec.recorder.state !== 'inactive') rec.recorder.stop();
     }
     // solta o que é grande (máscara, atlas, tons, camadas)
-    layoutCache = null;
+    layoutCache = recLayout = null;
     atlas = null;
     tinted.clear();
     lastItems = [];

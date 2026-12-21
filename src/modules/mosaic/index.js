@@ -7,7 +7,10 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, setButtonLabel, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
-import { exportSvgString, exportPngFromSvgString, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { getPngSize } from '../../core/exportSize.js';
+import { createExportSection } from '../../ui/exportSection.js';
+import { sanitizeSnapshot, clampNumber } from '../grid-icons/snapshot.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { exportSeamlessPatternAsAi } from '../../core/aiPatternExport.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -46,6 +49,8 @@ function renderGradientShapeIcon(shape) {
   return icon;
 }
 
+// creme da marca: vai atrás do que sai sem fundo e sumiria no escuro
+const CREAM = '#f1eec0';
 const TILE_SIZE = 80;
 const MIN_TILES = 2;
 const MAX_TILES = 16;
@@ -133,6 +138,51 @@ const mosaicState = {
   gapBeforeSeamless: 0,
   densityMaskBeforeSeamless: null,
 };
+
+// O link leva só valores: a imagem da máscara e as formas enviadas pela pessoa
+// não cabem nele. Sem a imagem, a máscara segue pelo gradiente.
+function mosaicForLink(snap) {
+  delete snap.p.customShapes;
+  delete snap.p.customShapeCounter;
+  delete snap.m.densityMaskBeforeSeamless;
+  if (snap.m.densityMask.source !== 'gradient') snap.m.densityMask.source = 'gradient';
+  return snap;
+}
+
+// O que chega por link é texto de fora: cada valor volta pra faixa do seu
+// controle. A receita passa pela mesma limpeza do Azulejo. null = recusa.
+function cleanMosaicLink(snap, themeKeys) {
+  const p = sanitizeSnapshot(snap?.p, themeKeys);
+  if (!p) return null;
+  const src = snap.m && typeof snap.m === 'object' ? snap.m : {};
+  const m = { densityMaskBeforeSeamless: null };
+  const number = (from, to, key, min, max, integer = false) => {
+    const v = clampNumber(from[key], min, max, integer);
+    if (v !== undefined) to[key] = v;
+  };
+  const option = (from, to, key, allowed) => {
+    if (allowed.includes(from[key])) to[key] = from[key];
+  };
+  option(src, m, 'format', ['full', ...Object.keys(EXPORT_FRAME_RATIOS)]);
+  option(src, m, 'seamless', [true, false]);
+  number(src, m, 'tilesX', MIN_TILES, MAX_TILES, true);
+  number(src, m, 'tilesY', MIN_TILES, MAX_TILES, true);
+  number(src, m, 'gap', 0, 24, true);
+  number(src, m, 'gapBeforeSeamless', 0, 24, true);
+  if (m.seamless) m.gap = 0;
+  number(src, m, 'mosaicSeed', 0, 4294967295, true);
+  number(src, m, 'uniformDensity', 0, 2);
+  const mask = src.densityMask && typeof src.densityMask === 'object' ? src.densityMask : {};
+  m.densityMask = { source: 'gradient' };
+  option(mask, m.densityMask, 'enabled', [true, false]);
+  option(mask, m.densityMask, 'shape', GRADIENT_SHAPES);
+  option(mask, m.densityMask, 'mode', ['center-out', 'edge-out']);
+  number(mask, m.densityMask, 'angleDeg', 0, 359, true);
+  number(mask, m.densityMask, 'centerX', 0, 1);
+  number(mask, m.densityMask, 'centerY', 0, 1);
+  number(mask, m.densityMask, 'smoothness', 0, 1);
+  return { m, p };
+}
 
 let cleanupPaste = null;
 let cleanupLang = null;
@@ -233,14 +283,15 @@ export const mosaicModule = {
     const shuffleButton = createButton({
       label: t('mosaicShuffleButton'),
       variant: 'primary',
-      onClick: () => {
-        // cada sorteio é uma versão própria no histórico
-        history.record();
-        state.mosaicSeed = randomSeed();
-        render();
-        rasterThumb().then(() => history.record());
-      },
+      onClick: shuffle,
     });
+    function shuffle() {
+      // cada sorteio é uma versão própria no histórico
+      history.record();
+      state.mosaicSeed = randomSeed();
+      render();
+      rasterThumb().then(() => history.record());
+    }
     stageToolbar.appendChild(shuffleButton.el);
 
     // o preview é SVG (não canvas): a miniatura do histórico sai de um
@@ -269,7 +320,9 @@ export const mosaicModule = {
             thumbCanvas.width = Math.max(1, Math.round(w * k));
             thumbCanvas.height = Math.max(1, Math.round(h * k));
             const ctx = thumbCanvas.getContext('2d');
-            ctx.clearRect(0, 0, thumbCanvas.width, thumbCanvas.height);
+            // a miniatura vira JPEG, sem alfa: sem fundo, a silhueta preta sumia
+            ctx.fillStyle = CREAM;
+            ctx.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
             ctx.drawImage(img, 0, 0, thumbCanvas.width, thumbCanvas.height);
             thumbDrawn = true;
           }
@@ -281,6 +334,33 @@ export const mosaicModule = {
         };
         img.src = url;
       });
+    }
+
+    // silhueta preta sai sem fundo (ver buildMosaicSvg)
+    const isBlackSilhouette = () => pattern.blackIcon && !pattern.invertColors;
+
+    // PNG do mosaico na tela (long = lado maior)
+    function pngBlob(long, background = null) {
+      flushRender();
+      return rasterizeSvgToPng(lastSvg, { targetSize: long, background });
+    }
+
+    // refeitos a cada buildSidebar
+    let exportSection = null;
+    let pngButtonEl = null;
+    let exportingPng = false;
+    async function downloadPng() {
+      if (exportingPng) return;
+      exportingPng = true;
+      try {
+        flushRender();
+        await exportPngFromSvgString(lastSvg, 'mosaico.png', { targetSize: getPngSize() });
+        if (pngButtonEl) flashExportSuccess(pngButtonEl);
+      } catch (err) {
+        showError('exportPngErrorToast', err);
+      } finally {
+        exportingPng = false;
+      }
     }
 
     const history = createHistory({
@@ -302,6 +382,11 @@ export const mosaicModule = {
         render();
       },
       canvas: () => (thumbDrawn ? thumbCanvas : null),
+      exportBlob: (long) => pngBlob(long),
+      actions: { lucky: shuffle, png: downloadPng },
+      stage: () => previewWrap,
+      forLink: mosaicForLink,
+      cleanLink: (snap) => cleanMosaicLink(snap, Object.keys(themes)),
     });
     history.el.style.flexBasis = '100%';
     stageToolbar.appendChild(history.el);
@@ -380,6 +465,9 @@ export const mosaicModule = {
         maskImageEl: state.maskImageEl,
       });
       preview.innerHTML = svg;
+      // creme atrás da silhueta preta, só na tela: no escuro ela não aparecia
+      preview.style.background = isBlackSilhouette() ? CREAM : '';
+      exportSection?.refresh();
       lastSvg = svg;
       clearTimeout(thumbTimer);
       thumbTimer = setTimeout(rasterThumb, 150);
@@ -792,6 +880,12 @@ export const mosaicModule = {
       sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: scheduleRender })], { id: 'shapes' }));
       sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: scheduleRender, onRebuild: buildSidebar }), { id: 'colors' }));
       sidebar.appendChild(createPatternHarmonySection({ onChange: scheduleRender, onRebuild: buildSidebar }));
+      exportSection = createExportSection({
+        ratio: () => (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap),
+        // sem fundo, a arte escura sumiria na Textura
+        toTexture: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
+      });
+      sidebar.appendChild(exportSection.el);
       orderSections(sidebar);
 
       const exportSvgButton = createButton({
@@ -806,12 +900,9 @@ export const mosaicModule = {
       const exportPngButton = createButton({
         label: t('exportPngButton'),
         variant: 'primary',
-        onClick: () => {
-          flushRender();
-          exportPngFromSvgString(preview.innerHTML, 'mosaico.png');
-          flashExportSuccess(exportPngButton.el);
-        },
+        onClick: downloadPng,
       });
+      pngButtonEl = exportPngButton.el;
       const actions = document.createElement('div');
       actions.className = 'mo-actions';
       if (state.seamless) {
@@ -852,6 +943,8 @@ export const mosaicModule = {
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
+        // a prévia em tela cheia (tecla F) não muda a grade
+        if (document.fullscreenElement) return;
         // no celular a barra de endereço some/volta ao rolar e dispara
         // resize só na altura: não é mudança de tela, ignora
         const sameWidth = window.innerWidth === lastWindow.w;
@@ -872,6 +965,7 @@ export const mosaicModule = {
       });
     };
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onResize);
     // abre ocupando a área toda: mede a caixa depois do primeiro layout
     // (com o piso de área, igual a escolher "Tela cheia" no seletor)
     if (state.format === 'full') {
@@ -889,6 +983,7 @@ export const mosaicModule = {
     }
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onResize);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
       resizeRaf = null;
     };
