@@ -4083,6 +4083,9 @@ body {
 /* o nome "Preset" já está no próprio menu */
 .ob-dock .control-select > .control-label { display: none; }
 .ob-dock .control-select { gap: 0; }
+/* PNG no vermelho, vídeo no azul: os dois botões de baixar não se confundem */
+.ob-dock .control-button.ob-video { background: var(--accent-2); border-color: var(--accent-2); color: var(--accent-text); }
+.ob-dock .control-button.ob-video:hover { filter: brightness(1.08); }
 /* sem fundo: quadriculado atrás, como em editor de imagem */
 .ob-preview-wrap.ob-transparent {
   background-color: #1c1c1c;
@@ -4092,4 +4095,13 @@ body {
 @media (max-width: 768px) {
   /* o painel não cobre a imagem: ela fica sempre à vista em cima */
   .ob-controls { --ob-pad: 16px; max-height: 52vh; }
+}
+
+/* Objeto: os dois botões de cima (em movimento / montado), lado a lado */
+.ob-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
 }

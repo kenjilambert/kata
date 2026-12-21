@@ -26,7 +26,7 @@ export const FACE_BASIS = [
   { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
 ];
 export const MIN_N = 2;
-export const MAX_N = 10;
+export const MAX_N = 13;
 export const RUBIK_ALGOS = ['random', 'checker', 'stripes', 'spiral', 'cross'];
 
 // Bloco N×H×N (H = altura em cubinhos; H = N é o cubo). Base sempre

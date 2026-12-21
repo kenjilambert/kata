@@ -38,6 +38,8 @@ import {
   surfaceCount,
   dimsOf,
 } from './rubik.js';
+import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
+import { createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, impossibleTriangle, impossibleCube, IMPOSSIBLE_VIEW, TETRA_V } from './puzzles.js';
 
 export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
 // acabamentos de adesivo (o índice vai pro shader)
@@ -220,17 +222,7 @@ float lineMask(vec2 f, float w) {
 }
 `;
 
-const TILE_FRAG = /* glsl */ `
-uniform vec3 uInk;
-uniform float uLineW;
-uniform float uIconStrength;
-uniform float uFinishCells;
-${ICON_GLSL}
-varying vec2 vUv;
-varying vec3 vColor;
-varying vec3 vData;
-varying float vFinish;
-varying float vSide;
+const FINISH_GLSL = /* glsl */ `
 // 1 = cor do adesivo, 0 = tinta. 1 pontilhado (o dither do Gradiente),
 // 2 listras na diagonal, 3 xadrez.
 float finishMask(float f, vec2 uv) {
@@ -250,6 +242,20 @@ float finishMask(float f, vec2 uv) {
   vec2 c = floor(g);
   return mod(c.x + c.y, 2.0);
 }
+`;
+
+const TILE_FRAG = /* glsl */ `
+uniform vec3 uInk;
+uniform float uLineW;
+uniform float uIconStrength;
+uniform float uFinishCells;
+${ICON_GLSL}
+varying vec2 vUv;
+varying vec3 vColor;
+varying vec3 vData;
+varying float vFinish;
+varying float vSide;
+${FINISH_GLSL}
 void main() {
   vec3 col = vColor;
   #ifdef STICKER_SIDES_INK
@@ -669,6 +675,20 @@ export function createObjectEngine(outputCanvas) {
     vertexShader: CORE_VERT,
     fragmentShader: CORE_FRAG,
   });
+  // peças recortadas (esfera, cilindro, almofada, bolinhas, Skewb,
+  // Pyraminx, figuras impossíveis) — ver carved.js
+  const carvedMaterial = createCarvedMaterial(shared, ICON_GLSL, FINISH_GLSL, LIGHT_DIR);
+  const CU = carvedMaterial.uniforms;
+  let carvedMesh = null;
+  // figura impossível: o pedaço desenhado por cima de tudo (cena à parte,
+  // depois de limpar a profundidade)
+  let overlayMesh = null;
+  const overlayScene = new THREE.Scene();
+  const overlayRoot = new THREE.Group();
+  overlayScene.add(overlayRoot);
+  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
+  let impView = null; // direção de quem olha a figura impossível
+  let puzzle = null; // Skewb / Pyraminx
   const meshUniforms = {
     ...shared,
     uRamp: { value: Array.from({ length: MAX_RAMP }, () => new THREE.Color()) },
@@ -740,7 +760,20 @@ export function createObjectEngine(outputCanvas) {
     if (obj.isInstancedMesh) obj.dispose();
   }
 
+  function disposeCarved(m) {
+    if (!m) return;
+    m.parent?.remove(m);
+    m.userData.carvedTex?.dispose();
+    m.material.dispose();
+    m.geometry.dispose();
+    m.dispose();
+  }
   function clearScene() {
+    disposeCarved(carvedMesh);
+    disposeCarved(overlayMesh);
+    carvedMesh = overlayMesh = null;
+    puzzle = null;
+    impView = null;
     disposeObject(tileMesh);
     disposeObject(coreMesh);
     disposeObject(baseMesh);
@@ -967,7 +1000,11 @@ export function createObjectEngine(outputCanvas) {
     const cube = createCube(N, H);
     const dims = dimsOf(cube);
     const hy = H / N;
-    const sil = setSilhouette(p, hy);
+    // a silhueta não esmaga mais o adesivo na casca: com silhueta, cada peça
+    // é recortada de verdade (carved.js). Aqui fica só o cubo reto.
+    const sil = null;
+    shared.uShapeKind.value = 0;
+    const carved = p.silhouette && p.silhouette !== 'cube' ? makeShell(p, N, H) : null;
     // espessura do adesivo (em cubinhos). Sem vão o adesivo é quase uma folha:
     // com espessura, a lateral (na tinta) aparecia como uma linha preta na
     // quina entre dois lados do cubo.
@@ -1026,7 +1063,8 @@ export function createObjectEngine(outputCanvas) {
       spots.slice(0, n).forEach((k) => withIcon.add(k));
     });
     const items = cube.cubies
-      .filter((c) => c.surface || showCore)
+      // vazado: sem os centros de cada lado e sem o miolo (o "void cube")
+      .filter((c) => (c.surface ? !(p.voidCube && c.stickers.length === 1) : showCore && !p.voidCube))
       .map((c) => ({
         c,
         lift: 0,
@@ -1057,6 +1095,10 @@ export function createObjectEngine(outputCanvas) {
 
     const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng, H);
     const unit = 2 / N;
+    if (carved) {
+      buildCarvedRubik(p, { N, H, hy, cube, dims, items, moves, next, unit, chosen, carved, finishes });
+      return;
+    }
     // geometria: com silhueta, a casca curva precisa de vértices no meio
     const seg = sil ? 8 : 1;
     const stickerGeo = new THREE.BoxGeometry(1, 1, 1, seg, seg, 1);
@@ -1112,7 +1154,7 @@ export function createObjectEngine(outputCanvas) {
     let k = 0;
     items.forEach((it) => it.stickers.forEach((st) => fin.setX(k++, finishes[st.fi])));
     fin.needsUpdate = true;
-    rubik = { N, H, unit, cube, items, moves, next, faceCols, body, poseKey: null };
+    rubik = { N, H, unit, cube, items, moves, next, faceCols, body, poseKey: null, cycles: {} };
     shared.uYMin.value = -hy;
     shared.uYMax.value = hy;
     const maxLift = chosen.size ? Math.max(1, Math.round(p.swapLift)) : 0;
@@ -1126,6 +1168,262 @@ export function createObjectEngine(outputCanvas) {
     poseRubik(p);
     root.add(bodyMesh);
     root.add(tileMesh);
+  }
+
+  // cor de um adesivo. Na rampa: pela altura de ONDE O ADESIVO NASCEU
+  // (resolvido), com o dither do Gradiente. A cor é do adesivo e viaja com
+  // ele, como num cubo de verdade; pela altura de agora, a cor trocava de uma
+  // vez no fim de cada giro e a imagem piscava sem parar.
+  function stickerColor(p, H, ramp, faceCols, c, st, out) {
+    if (p.stickerMode !== 'ramp') return out.copy(faceCols[st.fi]);
+    const yN = c.home[1] / Math.max(1, 2 * (H - 1)) + 0.5;
+    let tt = Math.min(1, Math.max(0, (1 - yN - (p.gradPos - p.gradWidth / 2)) / Math.max(0.02, p.gradWidth)));
+    tt += (st.jitter - 0.5) * p.dither;
+    if (st.mixR < p.mix) tt = st.jitter;
+    tt = Math.min(1, Math.max(0, p.invert ? 1 - tt : tt));
+    const n = ramp.length;
+    tt = Math.min(Math.floor(tt * n), n - 1) / Math.max(1, n - 1);
+    return rampColorJS(tt, ramp, out);
+  }
+
+  // casca de fora de cada silhueta, no tamanho do bloco (2 de largura, 2·H/N
+  // de altura). Cresce até o miolo caber (num 6×6 a esfera fica maior que o
+  // cubo e os lados ganham uma parte reta, como nos cubos grandes de verdade)
+  function makeShell(p, N, H) {
+    const hy = H / N;
+    const core = [Math.max(0, 1 - 2 / N), hy * Math.max(0, 1 - 2 / H), Math.max(0, 1 - 2 / N)];
+    switch (p.silhouette) {
+      case 'ball':
+        return { ball: true };
+      case 'round':
+        return { kind: SHELL.pillow, a: [3.2, 0, 0], b: [1.13, hy + 0.13, 1.13] };
+      case 'sphere':
+        return fitShell({ kind: SHELL.ellipsoid, a: [1, hy, 1] }, core);
+      case 'cylinder':
+        return fitShell({ kind: SHELL.cylinder, a: [1, hy, 0] }, core);
+      case 'capsule':
+        return fitShell({ kind: SHELL.capsule, a: [1, Math.max(0.3, hy - 0.55), 0] }, core);
+      default:
+        return null;
+    }
+  }
+
+  function setFaceFrames(frames) {
+    frames.forEach((fr, i) => {
+      CU.uFaceN.value[i].set(...fr.n);
+      CU.uFaceU.value[i].set(...fr.u);
+      CU.uFaceV.value[i].set(...fr.v);
+    });
+  }
+  function setShellUniforms(sh, norm) {
+    CU.uShell.value = sh && !sh.ball ? sh.kind : 0;
+    if (sh && !sh.ball) CU.uShellA.value.set(sh.a[0], sh.a[1], sh.a[2] || 0, 0);
+    CU.uShellB.value.set(...(sh && sh.kind === SHELL.pillow ? sh.b : norm));
+  }
+  function carvedCommon(p) {
+    CU.uGap.value = p.gap || 0;
+    CU.uSeam.value = 0;
+    CU.uLight.value = p.light;
+    CU.uOrtho.value = false;
+  }
+
+  // cubo em camadas com silhueta: mesma mecânica (rubik.js), cada cubinho
+  // recortado pelos planos das camadas e pela casca. Os lados de fora não
+  // têm plano: a peça vai até a casca (por isso a almofada estufa).
+  function buildCarvedRubik(p, ctx) {
+    const { N, H, hy, cube, dims, items, moves, next, unit, chosen, carved, finishes } = ctx;
+    const shell = carved.ball ? null : carved;
+    const sb = shell ? shellBox(shell) : null;
+    const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
+    const ramp = p.palette.ramp.map(hexToLinear);
+    const AX = (a, s) => [0, 1, 2].map((i) => (i === a ? s : 0));
+    const pieces = items.map((it) => {
+      const c = it.c;
+      const ctr = c.home.map((v) => (v * unit) / 2);
+      const lo = ctr.map((v) => v - unit / 2);
+      const hi = ctr.map((v) => v + unit / 2);
+      const planes = [];
+      for (let a = 0; a < 3; a++) {
+        const atMax = c.home[a] === dims[a] - 1;
+        const atMin = c.home[a] === -(dims[a] - 1);
+        if (atMax && shell) hi[a] = sb[a];
+        else planes.push({ n: AX(a, 1), d: hi[a], face: -1 });
+        if (atMin && shell) lo[a] = -sb[a];
+        else planes.push({ n: AX(a, -1), d: -lo[a], face: -1 });
+        if (sb) {
+          lo[a] = Math.max(lo[a], -sb[a]);
+          hi[a] = Math.min(hi[a], sb[a]);
+        }
+      }
+      const stickers = it.stickers.map((st) => ({
+        fi: st.fi,
+        icon: st.icon,
+        iconScale: st.iconScale,
+        finish: finishes[st.fi],
+        color: stickerColor(p, H, ramp, faceCols, c, st, new THREE.Color()),
+      }));
+      return {
+        box: [...lo.map((v, a) => (v + hi[a]) / 2), ...lo.map((v, a) => ((hi[a] - v) / 2) * 1.002)],
+        planes: carved.ball ? [] : planes,
+        ball: carved.ball ? (unit / 2) * 0.985 : 0,
+        useShell: !!shell,
+        uv: [...ctr, unit],
+        stickers,
+      };
+    });
+    carvedCommon(p);
+    setFaceFrames(FACE_BASIS);
+    setShellUniforms(shell, [1, hy, 1]);
+    carvedMesh = createCarvedMesh(pieces, carvedMaterial);
+    root.add(carvedMesh);
+    items.forEach((it) => {
+      it.homeT = new THREE.Vector3(...it.c.home).multiplyScalar(unit / 2);
+    });
+    rubik = { N, H, unit, cube, items, moves, next, faceCols, carved: carvedMesh, poseKey: null, cycles: {} };
+    shared.uYMin.value = -hy;
+    shared.uYMax.value = hy;
+    const maxLift = chosen.size ? Math.max(1, Math.round(p.swapLift)) : 0;
+    const R = shell ? shellRadius(shell) : Math.sqrt(2 + hy * hy);
+    boundRadius = R * (1 + p.explode) + unit * maxLift;
+    poseRubik(p);
+  }
+
+  // ---- Skewb e Pyraminx (puzzles.js) ----
+  // tetraedro: lado i = o oposto ao vértice i
+  const TETRA_FRAMES = TETRA_V.map((v, i) => {
+    const n = new THREE.Vector3(...v).multiplyScalar(-1).normalize();
+    const o = [0, 1, 2, 3].filter((k) => k !== i);
+    const u = new THREE.Vector3(...TETRA_V[o[0]]).sub(new THREE.Vector3(...TETRA_V[o[1]])).normalize();
+    const w = new THREE.Vector3().crossVectors(n, u);
+    return { n: n.toArray(), u: u.toArray(), v: w.toArray() };
+  });
+  function tetraColorHex(p, fi) {
+    const f = p.faces[fi];
+    const cols = p.palette.colors;
+    if (f.color === 'ink') return p.palette.ink;
+    if (f.color === 'bg') return p.palette.bg;
+    if (typeof f.color === 'number' && cols[f.color % cols.length]) return cols[f.color % cols.length];
+    return cols[fi % cols.length];
+  }
+  function buildPuzzle(p) {
+    const pz = p.puzzle === 'skewb' ? createSkewb() : createPyraminx();
+    const tetra = pz.kind === 'pyraminx';
+    const rng = createRng(p.seed);
+    let shell = null;
+    if (!tetra && p.silhouette === 'sphere') shell = { kind: SHELL.ellipsoid, a: [1, 1, 1] };
+    if (!tetra && p.silhouette === 'round') shell = { kind: SHELL.pillow, a: [3.2, 0, 0], b: [1.13, 1.13, 1.13] };
+    const nCols = p.palette.colors.length;
+    // um ícone por adesivo, no meio da peça (o centro de massa da peça cai
+    // no meio do adesivo em cada lado dela). Quantos levam ícone: a mesma
+    // proporção do lado
+    const size = (pc) => (tetra ? (pc.kind === 'tip' ? 1.1 : 1.9) : pc.kind === 'center' ? 2.1 : 1.6);
+    const pieces = pz.pieces.map((pc) => ({
+      box: shell ? [0, 0, 0, ...shellBox(shell).map((v) => v * 1.002)] : [0, 0, 0, 1.002, 1.002, 1.002],
+      planes: shell ? pc.planes.filter((pl) => pl.face < 0) : pc.planes,
+      ball: 0,
+      useShell: !!shell,
+      uv: [...pc.home, size(pc)],
+      stickers: pc.stickers.map((fi) => ({
+        fi,
+        icon: 'none', // adesivo liso, como os de verdade: ícone em peça pequena vira borrão preto
+        iconScale: p.faces[fi].iconScale,
+        finish: tetra ? (fi >= nCols ? FINISHES.indexOf('dots') : 0) : faceFinish(p, fi),
+        color: hexToLinear(tetra ? tetraColorHex(p, fi) : faceColorHex(p, fi)),
+      })),
+    }));
+    carvedCommon(p);
+    // fio entre as peças, como o plástico preto dos de verdade
+    CU.uSeam.value = Math.max(0.022, (p.gap || 0) * 0.4);
+    setFaceFrames(tetra ? [...TETRA_FRAMES, ...FACE_BASIS.slice(4)] : FACE_BASIS);
+    setShellUniforms(shell, [1, 1, 1]);
+    carvedMesh = createCarvedMesh(pieces, carvedMaterial);
+    root.add(carvedMesh);
+    const { moves, next } = planTurns(pz, p.scramble, rng);
+    // a pirâmide fica de pé, apoiada num lado (o vértice 0 pra cima)
+    const fix = tetra ? new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 1, 0))) : null;
+    puzzle = { pz, moves, next, key: null, cycles: {}, fix };
+    shared.uYMin.value = -1;
+    shared.uYMax.value = 1;
+    boundRadius = (shell ? shellRadius(shell) : Math.sqrt(3)) * (1 + p.explode * 0.8);
+    posePuzzle(p);
+  }
+
+  function posePuzzle(p, seq = null, done = null, partial = null, turning = null, key = 'static') {
+    const P = puzzle;
+    if (!P) return;
+    const list = seq || P.moves;
+    const nDone = done ?? list.length;
+    const nextMv = turning || (seq ? list[nDone] : P.next);
+    const frac = partial ?? p.turnPartial;
+    if (P.key !== key + ':' + nDone) {
+      resetPuzzle(P.pz);
+      applyTurns(P.pz, list, nDone);
+      P.key = key + ':' + nDone;
+    }
+    const ax = nextMv ? new THREE.Vector3(...P.pz.axes[nextMv.axis]).normalize() : null;
+    const turnQ = nextMv && frac > 0 ? new THREE.Quaternion().setFromAxisAngle(ax, (nextMv.turns * 2 * Math.PI * frac) / 3) : null;
+    _s.setScalar(1);
+    P.pz.pieces.forEach((pc, i) => {
+      const R = pc.rot;
+      _rotM.set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R[1][1], R[1][2], 0, R[2][0], R[2][1], R[2][2], 0, 0, 0, 0, 1);
+      _q.setFromRotationMatrix(_rotM);
+      _p.set(...pc.pos).multiplyScalar(p.explode * 0.8);
+      if (turnQ && inTurn(P.pz, pc, nextMv)) {
+        _p.applyQuaternion(turnQ);
+        _q.premultiply(turnQ);
+      }
+      _mw.compose(_p, _q, _s);
+      if (P.fix) _mw.premultiply(P.fix);
+      carvedMesh.setMatrixAt(i, _mw);
+    });
+    carvedMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- figuras impossíveis (triângulo e cubo), de cubinhos ----
+  function buildImpossible(p) {
+    const variant = p.impVariant === 'cube' ? 'cube' : 'triangle';
+    const n = Math.max(3, Math.round(p.impSize || 5));
+    const cells = variant === 'cube' ? impossibleCube(n + 1, IMPOSSIBLE_VIEW.cube) : impossibleTriangle(n);
+    impView = new THREE.Vector3(...IMPOSSIBLE_VIEW[variant]).normalize();
+    const u = 2 / (n + 1);
+    const rng = createRng(p.seed);
+    const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
+    // só os 3 lados virados pra quem olha (de +x, +y, +z) aparecem
+    const FACES = [0, 2, 4];
+    const mk = (cell) => {
+      const ctr = cell.p.map((v) => v * u * (1 + p.explode));
+      const planes = [];
+      for (let a = 0; a < 3; a++) {
+        planes.push({ n: [0, 1, 2].map((i) => (i === a ? 1 : 0)), d: ctr[a] + u / 2, face: a * 2 });
+        planes.push({ n: [0, 1, 2].map((i) => (i === a ? -1 : 0)), d: -(ctr[a] - u / 2), face: a * 2 + 1 });
+      }
+      return {
+        box: [...ctr, (u / 2) * 1.002, (u / 2) * 1.002, (u / 2) * 1.002],
+        planes,
+        ball: 0,
+        useShell: false,
+        uv: [...ctr, u],
+        stickers: FACES.map((fi) => ({ fi, icon: pickIcon(p.faces[fi], rng), iconScale: p.faces[fi].iconScale, finish: faceFinish(p, fi), color: faceCols[fi] })),
+      };
+    };
+    carvedCommon(p);
+    setFaceFrames(FACE_BASIS);
+    setShellUniforms(null, [1, 1, 1]);
+    const main = cells.filter((c) => !c.top).map(mk);
+    const top = cells.filter((c) => c.top).map(mk);
+    carvedMesh = createCarvedMesh(main, carvedMaterial);
+    root.add(carvedMesh);
+    if (top.length) {
+      overlayMesh = createCarvedMesh(top, carvedMaterial);
+      overlayRoot.add(overlayMesh);
+    }
+    const ident = new THREE.Matrix4();
+    [carvedMesh, overlayMesh].forEach((m) => {
+      if (!m) return;
+      for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ident);
+      m.instanceMatrix.needsUpdate = true;
+    });
+    boundRadius = Math.max(...cells.map((c) => Math.hypot(...c.p))) * u * (1 + p.explode) + u;
   }
 
   // estado do cubo depois de `done` giros de `seq` (cacheado: na animação o
@@ -1151,7 +1449,7 @@ export function createObjectEngine(outputCanvas) {
     const turnQ = nextMv && frac > 0 ? new THREE.Quaternion().setFromAxisAngle(AXES[nextMv.axis], (nextMv.turns * Math.PI * frac) / 2) : null;
 
     const spacing = (r.unit * (1 + p.explode)) / 2; // pos é "dobrada"
-    const data = tileMesh.geometry.attributes.aData;
+    const data = r.carved ? null : tileMesh.geometry.attributes.aData;
     const ramp = p.palette.ramp.map(hexToLinear);
     let k = 0;
     r.items.forEach((it, ci) => {
@@ -1175,33 +1473,26 @@ export function createObjectEngine(outputCanvas) {
       // T(agora) · R · T(−resolvida)
       _s.setScalar(1);
       _mw.compose(_p, _q, _s).multiply(_basis.makeTranslation(-it.homeT.x, -it.homeT.y, -it.homeT.z));
+      if (r.carved) {
+        r.carved.setMatrixAt(ci, _mw);
+        return;
+      }
       bodyMesh.setMatrixAt(ci, _mw);
       bodyMesh.setColorAt(ci, _c.set(p.palette.ink));
       it.stickers.forEach((st) => {
         tileMesh.setMatrixAt(k, _mw);
         _n.copy(st.nHome).applyQuaternion(_q);
-        if (p.stickerMode === 'ramp') {
-          // rampa do tema pela altura de ONDE O ADESIVO NASCEU (resolvido),
-          // com o dither do Gradiente. A cor é do adesivo e viaja com ele,
-          // como num cubo de verdade; pela altura de agora, a cor trocava
-          // de uma vez no fim de cada giro e a imagem piscava sem parar.
-          const yN = c.home[1] / Math.max(1, 2 * (r.H - 1)) + 0.5;
-          let tt = Math.min(1, Math.max(0, (1 - yN - (p.gradPos - p.gradWidth / 2)) / Math.max(0.02, p.gradWidth)));
-          tt += (st.jitter - 0.5) * p.dither;
-          if (st.mixR < p.mix) tt = st.jitter;
-          tt = Math.min(1, Math.max(0, p.invert ? 1 - tt : tt));
-          const n = ramp.length;
-          tt = Math.min(Math.floor(tt * n), n - 1) / Math.max(1, n - 1);
-          rampColorJS(tt, ramp, _c);
-        } else {
-          _c.copy(r.faceCols[st.fi]);
-        }
+        stickerColor(p, r.H, ramp, r.faceCols, c, st, _c);
         _c.multiplyScalar(shadeFor(_n, p.light));
         tileMesh.setColorAt(k, _c);
         data.setXYZ(k, st.icon, 0, st.iconScale);
         k++;
       });
     });
+    if (r.carved) {
+      r.carved.instanceMatrix.needsUpdate = true;
+      return;
+    }
     tileMesh.instanceMatrix.needsUpdate = true;
     tileMesh.instanceColor.needsUpdate = true;
     bodyMesh.instanceMatrix.needsUpdate = true;
@@ -1209,24 +1500,57 @@ export function createObjectEngine(outputCanvas) {
     data.needsUpdate = true;
   }
 
-  // animação: embaralha e desfaz em loop, com uma pausa em cada ponta
+  // animação sem fim: resolvido → embaralha → pausa → resolve (um pouco
+  // mais rápido, como quem resolve) → pausa → embaralha DE NOVO, com outra
+  // sequência a cada volta. Cada giro é um giro de verdade (de camada, de
+  // canto), então o que aparece sempre dá pra resolver.
+  const ease = (f) => (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2);
+  function playLoop(p, t, plan, pose, inv) {
+    const tps = Math.max(0.05, p.turnSpeed);
+    const M = Math.max(1, plan(0).length);
+    const holdA = 1.2;
+    const holdB = 0.9;
+    const solveK = 1.6;
+    const total = holdA + M + holdB + M / solveK;
+    const sTime = t * tps;
+    const c = Math.floor(sTime / total);
+    let l = sTime - c * total;
+    const fwd = plan(c);
+    const key = 'anim' + c;
+    if (l < holdA) return pose(p, fwd, 0, 0, null, key);
+    l -= holdA;
+    if (l < M) {
+      const i = Math.floor(l);
+      return pose(p, fwd, i, ease(l - i), fwd[i], key);
+    }
+    l -= M;
+    if (l < holdB) return pose(p, fwd, M, 0, null, key);
+    l = (l - holdB) * solveK;
+    const back = inv(fwd);
+    const i = Math.min(M - 1, Math.floor(l));
+    return pose(p, fwd.concat(back), M + i, ease(Math.min(1, l - i)), back[i], key);
+  }
   function animateRubik(p, t) {
     const r = rubik;
-    const fwd = r.moves.length ? r.moves : [r.next];
-    const M = fwd.length;
-    const seq = fwd.concat(invertMoves(fwd));
-    const hold = 1.5;
-    const total = seq.length + hold * 2;
-    let s = (t * p.turnSpeed) % total;
-    if (s < hold) return poseRubik(p, seq, 0, 0, null, 'anim');
-    s -= hold;
-    if (s >= M && s < M + hold) return poseRubik(p, seq, M, 0, null, 'anim');
-    if (s >= M + hold) s -= hold;
-    if (s >= seq.length) return poseRubik(p, seq, seq.length, 0, null, 'anim');
-    const i = Math.floor(s);
-    const f = s - i;
-    const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
-    poseRubik(p, seq, i, e, seq[i], 'anim');
+    const plan = (c) => {
+      if (!r.cycles[c]) {
+        const mv = c === 0 ? r.moves : planMoves(r.N, p.rubikAlgo, p.scramble, createRng((p.seed || 1) * 7919 + c * 104729), r.H).moves;
+        r.cycles[c] = mv.length ? mv : [r.next];
+      }
+      return r.cycles[c];
+    };
+    playLoop(p, t, plan, poseRubik, invertMoves);
+  }
+  function animatePuzzle(p, t) {
+    const P = puzzle;
+    const plan = (c) => {
+      if (!P.cycles[c]) {
+        const mv = c === 0 ? P.moves : planTurns(P.pz, p.scramble, createRng((p.seed || 1) * 7919 + c * 104729)).moves;
+        P.cycles[c] = mv.length ? mv : [P.next];
+      }
+      return P.cycles[c];
+    };
+    playLoop(p, t, plan, posePuzzle, invertTurns);
   }
 
   // ---- malha (pronta ou .obj) ----
@@ -1335,7 +1659,11 @@ export function createObjectEngine(outputCanvas) {
   function rebuild() {
     clearScene();
     applyUniforms(params);
-    if (params.shape === 'rubik') buildRubik(params);
+    if (params.shape === 'rubik') {
+      if (params.puzzle === 'skewb' || params.puzzle === 'pyramid') buildPuzzle(params);
+      else if (params.puzzle === 'impossible') buildImpossible(params);
+      else buildRubik(params);
+    }
     else if (params.shape === 'cube' || params.shape === 'tower') buildCube(params);
     else buildMesh(params);
   }
@@ -1358,6 +1686,33 @@ export function createObjectEngine(outputCanvas) {
     camera.far = dist + boundRadius * 6;
     camera.setViewOffset(w, h, -p.offX * w * 0.5, p.offY * h * 0.5, w, h);
     camera.updateProjectionMatrix();
+  }
+
+  // figura impossível: câmera ortográfica no ângulo exato. Girar em volta
+  // da direção de quem olha não quebra a ilusão (a imagem só roda), então
+  // o "girar sozinho" aqui vira esse giro.
+  function placeOrtho(w, h) {
+    const p = params;
+    const d = impView;
+    const dist = boundRadius * 4 + 2;
+    ortho.position.copy(d).multiplyScalar(dist);
+    ortho.up.set(0, 1, 0);
+    ortho.lookAt(0, 0, 0);
+    ortho.rotateZ(((p.roll + time * p.speed) * Math.PI) / 180);
+    const aspect = w / h;
+    const half = (boundRadius * 1.08) / p.zoom;
+    const hx = aspect >= 1 ? half * aspect : half;
+    const hyv = aspect >= 1 ? half : half / aspect;
+    ortho.left = -hx;
+    ortho.right = hx;
+    ortho.top = hyv;
+    ortho.bottom = -hyv;
+    ortho.near = 0.01;
+    ortho.far = dist * 2;
+    ortho.setViewOffset(w, h, -p.offX * w * 0.5, p.offY * h * 0.5, w, h);
+    ortho.updateProjectionMatrix();
+    CU.uOrtho.value = true;
+    CU.uCamDir.value.copy(d).multiplyScalar(-1);
   }
 
   // ---- composição 2D do pôster ----
@@ -1475,16 +1830,40 @@ export function createObjectEngine(outputCanvas) {
 
   function captionText() {
     const p = params;
-    const what = p.shape === 'rubik' ? `${p.cubeN}×${p.cubeH || p.cubeN}×${p.cubeN}` : p.shape;
+    const what =
+      p.shape !== 'rubik'
+        ? p.shape
+        : p.puzzle === 'skewb' || p.puzzle === 'pyramid' || p.puzzle === 'impossible'
+          ? p.puzzle
+          : `${p.cubeN}×${p.cubeH || p.cubeN}×${p.cubeN}`;
     return `KATA / ${what} / ${String(p.seed).padStart(3, '0')}`;
   }
 
   function composite(ctx, w, h) {
     // render 3D no tamanho final
-    if (glCanvas.width !== w || glCanvas.height !== h) renderer.setSize(w, h, false);
-    placeCamera(w, h);
-    root.rotation.y = (params.yaw * Math.PI) / 180 + (time * params.speed * Math.PI) / 180;
-    renderer.render(scene, camera);
+    // peças recortadas: a borda vem de um corte no shader, sem o antisserrilhado
+    // do WebGL. Desenha em dobro e reduz (cada pixel = média de 4)
+    const ss = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h))) : 1;
+    const gw = Math.round(w * ss);
+    const gh = Math.round(h * ss);
+    if (glCanvas.width !== gw || glCanvas.height !== gh) renderer.setSize(gw, gh, false);
+    let cam = camera;
+    if (impView) {
+      placeOrtho(gw, gh);
+      cam = ortho;
+      root.rotation.y = 0;
+    } else {
+      placeCamera(gw, gh);
+      CU.uOrtho.value = false;
+      root.rotation.y = (params.yaw * Math.PI) / 180 + (time * params.speed * Math.PI) / 180;
+    }
+    renderer.render(scene, cam);
+    if (overlayMesh) {
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(overlayScene, cam);
+      renderer.autoClear = true;
+    }
 
     bufferCanvas.width = w;
     bufferCanvas.height = h;
@@ -1547,6 +1926,11 @@ export function createObjectEngine(outputCanvas) {
       if (params.turnAnim) animateRubik(p, time);
       else if (params.breathe) poseRubik(p);
     }
+    if (puzzle) {
+      const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
+      if (params.turnAnim) animatePuzzle(p, time);
+      else if (params.breathe) posePuzzle(p);
+    }
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;
@@ -1555,7 +1939,7 @@ export function createObjectEngine(outputCanvas) {
   }
 
   function isAnimated() {
-    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim) || (params.bgMode === 'field' && params.bgMove));
+    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (params.bgMode === 'field' && params.bgMove));
   }
 
   function loop(ts) {
@@ -1614,6 +1998,8 @@ export function createObjectEngine(outputCanvas) {
       dirty = true;
     },
     caption: captionText,
+    // pra testes: a malha das peças recortadas
+    debugCarved: () => carvedMesh,
     async exportPNG(longSide = 3000) {
       const ratio = size.w / size.h;
       const w = ratio >= 1 ? longSide : Math.round(longSide * ratio);

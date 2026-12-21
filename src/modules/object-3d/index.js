@@ -26,7 +26,7 @@ import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeS
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
   pt: {
-    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", tabObj: "Objeto", tabBg: "Fundo", themeFormat: "Tema e formato", bgNone: "Sem fundo", bgNoneHint: "Transparente: o PNG sai só com o objeto, pra usar em cima de outra coisa.", finish2: "Acabamento da imagem", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Suave", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro",
+    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", tabObj: "Objeto", tabBg: "Fundo", themeFormat: "Tema e formato", bgNone: "Sem fundo", bgNoneHint: "Transparente: o PNG sai só com o objeto, pra usar em cima de outra coisa.", finish2: "Acabamento da imagem", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Almofada", sil_ball: "Bolinhas", puzzle: "Quebra-cabeça", pz_cube: "Cubo", pz_skewb: "Skewb", pz_pyramid: "Pirâmide", pz_impossible: "Ilusão", voidCube: "Vazado (sem os centros)", impVariant: "Figura", imp_triangle: "Triângulo", imp_cube: "Cubo", impSize: "Tamanho", motionOn: "Em movimento", assembled: "Montado", skewbHint: "Gira pelos cantos: cada giro leva meio cubo, 4 cantos e 3 centros.", pyraHint: "Gira pelos vértices: só a ponta ou a camada inteira.", impHint: "Só existe deste ângulo. Girar sozinho roda a imagem, sem quebrar a ilusão.", shellHint: "As camadas giram de verdade: no cilindro e na cápsula, girar de lado muda a forma, como nos de verdade.", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro",
     shape: 'Objeto', cube: 'Cubo', tower: 'Torre', sphere: 'Esfera', torus: 'Toro', knot: 'Nó', capsule: 'Cápsula',
     cylinder: 'Cilindro', obj: 'Modelo importado', importObj: 'Importar .obj / .stl', modelUp: 'Eixo pra cima', height: 'Altura', faces: 'Faces', face: 'Face',
     all: 'Todas', right: 'Direita', left: 'Esquerda', top: 'Topo', bottom: 'Base', front: 'Frente', back: 'Trás',
@@ -57,7 +57,7 @@ const L = {
     finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
-    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", tabObj: "Object", tabBg: "Background", themeFormat: "Theme and format", bgNone: "None", bgNoneHint: "Transparent: the PNG comes out with only the object, to place over something else.", finish2: "Image finish", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Soft", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies",
+    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", tabObj: "Object", tabBg: "Background", themeFormat: "Theme and format", bgNone: "None", bgNoneHint: "Transparent: the PNG comes out with only the object, to place over something else.", finish2: "Image finish", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Pillow", sil_ball: "Balls", puzzle: "Puzzle", pz_cube: "Cube", pz_skewb: "Skewb", pz_pyramid: "Pyramid", pz_impossible: "Illusion", voidCube: "Hollow (no centers)", impVariant: "Figure", imp_triangle: "Triangle", imp_cube: "Cube", impSize: "Size", motionOn: "Moving", assembled: "Assembled", skewbHint: "Turns by the corners: each turn takes half the cube, 4 corners and 3 centers.", pyraHint: "Turns by the vertices: just the tip or the whole layer.", impHint: "It only exists from this angle. Auto spin rotates the picture without breaking the illusion.", shellHint: "The layers really turn: on the cylinder and the capsule, a side turn changes the shape, like the real ones.", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies",
     shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
     cylinder: 'Cylinder', obj: 'Imported model', importObj: 'Import .obj / .stl', modelUp: 'Up axis', height: 'Height', faces: 'Faces', face: 'Face',
     all: 'All', right: 'Right', left: 'Left', top: 'Top', bottom: 'Bottom', front: 'Front', back: 'Back',
@@ -110,7 +110,10 @@ function defaultFace(div = 10, icon = 'none') {
 const DEFAULT_FACE_ICONS = ['diamond', 'disc', 'cross', 'hourglass', 'triangle', 'quarterCircle'];
 
 // silhuetas do cubo mágico (engine.js SILHOUETTES) e velocidades do fundo
-const SILHOUETTE_KEYS = ['cube', 'round', 'sphere', 'cylinder', 'capsule'];
+const SILHOUETTE_KEYS = ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'];
+const PUZZLE_KEYS = ['cube', 'skewb', 'pyramid', 'impossible'];
+// silhuetas que cada quebra-cabeça aceita
+const PUZZLE_SILS = { cube: SILHOUETTE_KEYS, skewb: ['cube', 'round', 'sphere'], pyramid: [], impossible: [] };
 const BG_SPEEDS = [
   { key: 'slow', value: 0.15 },
   { key: 'medium', value: 0.4 },
@@ -125,6 +128,14 @@ export const objectState = {
   // altura em cubinhos (bloco N×H×N; H = N é o cubo) e silhueta de fora
   cubeH: 3,
   silhouette: 'cube',
+  // tipo de quebra-cabeça: cubo em camadas, Skewb, Pirâmide ou figura impossível
+  puzzle: 'cube',
+  voidCube: false,
+  impVariant: 'triangle',
+  impSize: 5,
+  // os dois botões de cima: parar tudo / mostrar resolvido e inteiro
+  motion: true,
+  assembled: false,
   explode: 0,
   bodyGap: 0,
   rubikAlgo: 'random',
@@ -286,6 +297,10 @@ export const objectModule = {
           swapCount: S.apart ? S.swapCount : 0,
           gap: S.gapOn ? S.gap : 0,
           grain: S.grainOn ? S.grain : 0,
+          // montado: resolvido e inteiro (nada solto, nada afastado)
+          ...(S.assembled ? { scramble: 0, swapCount: 0, explode: 0, turnPartial: 0, turnAnim: false } : {}),
+          // parado: nada se mexe no objeto (o fundo segue o dele)
+          ...(S.motion === false ? { turnAnim: false, speed: 0, breathe: false } : {}),
           iconPool,
           bgShapes: iconPool,
         },
@@ -559,7 +574,7 @@ export const objectModule = {
     }
     function toggle(key, structural = true, after) {
       return createToggleSwitch({
-        label: tl(key === 'showLines' ? 'lines' : key),
+        label: tl(key === 'showLines' ? 'lines' : key === 'motion' ? 'motionOn' : key),
         value: S[key],
         onChange: (v) => {
           S[key] = v;
@@ -639,7 +654,11 @@ export const objectModule = {
       const span = document.createElement('span');
       const shapes = {
         cube: '<rect x="3" y="3" width="12" height="12" rx="0.5"/>',
-        round: '<rect x="3" y="3" width="12" height="12" rx="4"/>',
+        round: '<path d="M3.2 4.2Q9 2 14.8 4.2Q17 9 14.8 13.8Q9 16 3.2 13.8Q1 9 3.2 4.2Z"/>',
+        ball: '<circle cx="4.5" cy="4.5" r="2.3"/><circle cx="9" cy="4.5" r="2.3"/><circle cx="13.5" cy="4.5" r="2.3"/><circle cx="4.5" cy="9" r="2.3"/><circle cx="9" cy="9" r="2.3"/><circle cx="13.5" cy="9" r="2.3"/><circle cx="4.5" cy="13.5" r="2.3"/><circle cx="9" cy="13.5" r="2.3"/><circle cx="13.5" cy="13.5" r="2.3"/>',
+        skewb: '<path d="M9 1.5L16.5 9L9 16.5L1.5 9Z"/>',
+        pyramid: '<path d="M9 2L16.5 15.5H1.5Z"/>',
+        impossible: '<path d="M9 1.8L17 15.6H1L5 8.7h2.6L4.6 13.8h8.8L9 6.2l-1.3 2.2-1.3-2.2Z"/>',
         sphere: '<circle cx="9" cy="9" r="6.5"/>',
         cylinder: '<rect x="4" y="2" width="10" height="14" rx="1"/>',
         capsule: '<rect x="4" y="2" width="10" height="14" rx="5"/>',
@@ -860,7 +879,16 @@ export const objectModule = {
       bgPane.className = 'ob-pane';
 
       // ================= OBJETO =================
+      // em cima de tudo: se mexe ou não, e se mostra montado (resolvido e
+      // inteiro). Valem por cima do que estiver nos outros controles.
+      const quick = document.createElement('div');
+      quick.className = 'ob-quick';
+      quick.append(toggle('motion', false), toggle('assembled'));
+      objPane.appendChild(quick);
       const isRubik = S.shape === 'rubik';
+      const pzKind = isRubik ? S.puzzle || 'cube' : null;
+      const isLayers = pzKind === 'cube';
+      const isImp = pzKind === 'impossible';
       const isObj = S.shape === 'obj';
 
       // ---- forma ----
@@ -884,15 +912,49 @@ export const objectModule = {
       if (isRubik) {
         formEls.push(
           createSegmented({
-            label: tl('silhouette'),
+            label: tl('puzzle'),
             tiles: true,
-            options: SILHOUETTE_KEYS.map((k) => ({ value: k, label: tl('sil_' + k), renderIcon: () => silhouetteIcon(k) })),
-            value: S.silhouette,
+            options: PUZZLE_KEYS.map((k) => ({ value: k, label: tl('pz_' + k), renderIcon: () => silhouetteIcon(k === 'cube' ? 'cube' : k) })),
+            value: pzKind,
             onChange: (v) => {
-              S.silhouette = v;
+              S.puzzle = v;
+              if (!PUZZLE_SILS[v].includes(S.silhouette) && PUZZLE_SILS[v].length) S.silhouette = 'cube';
               update(true);
+              layout();
+              buildSidebar();
             },
-          }).el,
+          }).el
+        );
+        const sils = PUZZLE_SILS[pzKind] || [];
+        if (sils.length)
+          formEls.push(
+            createSegmented({
+              label: tl('silhouette'),
+              tiles: true,
+              options: sils.map((k) => ({ value: k, label: tl('sil_' + k), renderIcon: () => silhouetteIcon(k) })),
+              value: sils.includes(S.silhouette) ? S.silhouette : 'cube',
+              onChange: (v) => {
+                S.silhouette = v;
+                update(true);
+                buildSidebar();
+              },
+            }).el
+          );
+        if (pzKind === 'skewb') formEls.push(hint(tl('skewbHint')));
+        if (pzKind === 'pyramid') formEls.push(hint(tl('pyraHint')));
+        if (isImp)
+          formEls.push(
+            seg('impVariant', [
+              { value: 'triangle', label: tl('imp_triangle') },
+              { value: 'cube', label: tl('imp_cube') },
+            ]),
+            stepper('impSize', 3, 9, { fmt: (v) => `${v} ${tl('cubies')}` }),
+            hint(tl('impHint'))
+          );
+      }
+      if (isLayers) {
+        if (['cylinder', 'capsule'].includes(S.silhouette)) formEls.push(hint(tl('shellHint')));
+        formEls.push(
           createStepper({
             label: tl('cubeN'),
             min: MIN_N,
@@ -921,8 +983,9 @@ export const objectModule = {
           }).el
         );
         if (S.cubeH !== S.cubeN) formEls.push(hint(tl('towerHint')));
-        formEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
+        formEls.push(toggle('voidCube'));
       }
+      if (isRubik) formEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
       if (isObj)
         formEls.push(
           seg('modelUp', [
@@ -1111,6 +1174,7 @@ export const objectModule = {
       // ---- adesivos e peças (cubo mágico) ----
       if (isRubik) {
         const stEls = [toggle('gapOn')];
+        // (a figura impossível não gira: sem a seção de giros)
         if (S.gapOn) {
           const g = document.createElement('div');
           g.className = 'ob-sub';
@@ -1124,12 +1188,12 @@ export const objectModule = {
           g.append(slider('lineWeight', 1, 20, 0.5, { fmt: pct, scale: 100, structural: false }));
           stEls.push(g);
         }
-        stEls.push(toggle('core'));
+        if (isLayers && !S.voidCube) stEls.push(toggle('core'));
         objPane.appendChild(createSection(tl('stickers'), stEls, { id: 'grid' }));
 
         // ---- giros ----
         const mvEls = [
-          seg('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) }))),
+          ...(isLayers ? [seg('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) })))] : []),
           stepper('scramble', 0, 60),
           toggle('turnAnim', true, () => buildSidebar()),
         ];
@@ -1138,7 +1202,7 @@ export const objectModule = {
         if (S.turnAnim) g.append(slider('turnSpeed', 0.2, 8, 0.1, { structural: false, fmt: (v) => `${String(v).replace('.', getLang() === 'pt' ? ',' : '.')} ${tl('perSec')}` }));
         else g.append(slider('turnPartial', 0, 100, 1, { scale: 100, fmt: (v) => `${Math.round(v * 0.9)}°`, label: tl('turnPartialDeg') }));
         mvEls.push(g, seedStepper());
-        objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
+        if (!isImp) objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
       }
 
       // ---- desmontar / soltar pedaços ----
@@ -1175,7 +1239,7 @@ export const objectModule = {
           );
         apEls.push(g);
       }
-      objPane.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !S.apart }));
+      if (!isRubik || isLayers) objPane.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !S.apart }));
 
       // ---- câmera e giro do objeto ----
       const camEls = [
@@ -1319,6 +1383,8 @@ export const objectModule = {
       const dockExport = document.createElement('div');
       dockExport.className = 'ob-dock-row';
       dockExport.append(luckyBtn.el, pngBtn.el, recBtn.el);
+      // vídeo no azul do Kata: não se confunde com o PNG do lado
+      recBtn.el.classList.add('ob-video');
       dock.append(dockPresets, dockExport);
       sidebar.appendChild(dock);
 
@@ -1336,7 +1402,11 @@ export const objectModule = {
       if (S.shape !== 'obj') S.shape = 'rubik';
       S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
       // metade das vezes cubo; senão uma das silhuetas; às vezes torre
-      S.silhouette = rng() < 0.5 ? 'cube' : pick(['round', 'sphere', 'cylinder', 'capsule']);
+      S.puzzle = rng() < 0.7 ? 'cube' : pick(['skewb', 'pyramid', 'impossible']);
+      S.silhouette = rng() < 0.45 ? 'cube' : pick(PUZZLE_SILS[S.puzzle].length ? PUZZLE_SILS[S.puzzle] : ['cube']);
+      S.voidCube = S.puzzle === 'cube' && rng() < 0.15;
+      S.impVariant = pick(['triangle', 'cube']);
+      S.impSize = Math.round(r(4, 7));
       S.cubeH = rng() < 0.7 ? S.cubeN : Math.min(MAX_N, S.cubeN + Math.round(r(1, 4)));
       S.rubikAlgo = pick(['random', 'random', 'checker', 'stripes', 'cross', 'spiral']);
       S.scramble = Math.round(r(4, 30));
