@@ -91,7 +91,11 @@ def detect_eol(text: str) -> str:
 
 def read_text(path: Path) -> str:
     # newline='' preserva CRLF/LF do jeito que estão no arquivo
-    return path.read_text(encoding='utf-8', newline='')
+    # open() e não Path.read_text(newline=...): esse argumento só existe a
+    # partir do Python 3.13, e o CI (GitHub Actions) roda 3.12 — era o que
+    # derrubava todo deploy no passo do build.
+    with path.open(encoding='utf-8', newline='') as f:
+        return f.read()
 
 
 def write_if_changed(path: Path, new_text: str, changed: list) -> None:
