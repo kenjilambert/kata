@@ -23,12 +23,13 @@ import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, sur
 import { paletteFromPattern } from './palettes.js';
 import { createPatternColors, createPatternHarmonySection, createPatternTheme } from '../../ui/patternEditors.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
+import { createHistory } from '../../ui/history.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, encodePreset, presetFromHash, HASH_KEY } from './presets.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
   pt: {
-    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", tabObj: "Objeto", tabBg: "Fundo", themeFormat: "Tema e formato", bgNone: "Sem fundo", bgNoneHint: "Transparente: o PNG sai só com o objeto, pra usar em cima de outra coisa.", finish2: "Acabamento da imagem", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Almofada", sil_ball: "Bolinhas", puzzle: "Quebra-cabeça", pz_cube: "Cubo", pz_skewb: "Skewb", pz_pyramid: "Pirâmide", pz_impossible: "Impossível", voidCube: "Vazado (sem os centros)", impVariant: "Figura", imp_triangle: "Triângulo de Penrose", imp_cube: "Cubo impossível", impWalk: "Peças andando", impSize: "Tamanho", motionOn: "Em movimento", assembled: "Montado", pause: "Pausar", resume: "Continuar", handOn: "Mexer à mão", handHint: "Arraste uma camada pra girar. Ou aponte com o mouse e use as setas do teclado (Ctrl+Z desfaz).", handHintPz: "Pegue perto de uma ponta e arraste: a metade dela gira (na pirâmide, bem na ponta gira só a ponta). Ou aponte e use as setas (Ctrl+Z desfaz).", handUndo: "Desfazer", handSolve: "Resolver", skewbHint: "Gira pelos cantos: cada giro leva meio cubo, 4 cantos e 3 centros.", pyraHint: "Gira pelos vértices: só a ponta ou a camada inteira.", impHint: "Figura impossível: só existe deste ângulo. Girar sozinho roda a imagem em volta do meio, sem quebrar a ilusão. No triângulo, as peças podem dar a volta sem fim.", shellHint: "As camadas giram de verdade: no cilindro e na cápsula, girar de lado muda a forma, como nos de verdade.", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro", pz_mosaic: "Mosaico", mosaicN: "Cubos por lado", mosaicPic: "Imagem", pic_one: "Uma forma", pic_pattern: "Padrão", mosaicShape: "Trocar a forma", mosaicHint: "Uma parede de cubinhos: as frentes juntas formam a imagem, com as formas e as cores do tema. Cada cubo embaralha e se resolve numa onda que sai do meio.", fractal: "Cubo dentro de cubo", fractalN: "Cada peça", fractalHint: "Cada peça vira um cubinho que também gira. Em cubo grande, as peças ficam 2×2 pra não pesar.", xray: "Raio X", xrayHint: "Só as arestas de todas as peças, até as de dentro, com o cubo apagado por baixo.", spring: "Mola", springAmount: "Quanto sai", push: "Empurrar com o mouse", pushHint: "Passe o mouse no objeto (no celular, arraste o dedo): as peças perto dele saem e voltam como mola.", impReveal: "Mostrar o truque", impRevealHint: "Sai do ângulo certo e volta: dá pra ver que a figura não fecha.", effects: "Efeitos", outlineOn: "Contorno", outlineW: "Espessura", outlineColor: "Cor do contorno", outlineDouble: "Contorno duplo", oc_ink: "Escura", oc_c0: "Cor 1", oc_c1: "Cor 2", oc_c2: "Cor 3", echoOn: "Eco", echoN: "Cópias", echoShift: "Deslocamento", echoLag: "Atraso", lag_short: "Curto", lag_long: "Longo", echoHint: "Cópias de instantes antes, cada uma numa cor do tema. Parado, vira uma pilha fora de registro.", dotOn: "Retícula de formas", dotCells: "Formas por linha", dotMode: "Pintar por", dm_color: "Cor", dm_size: "Luz", dotMix: "Variar formas", dotHint: "O objeto refeito com as formas do Kata bem pequenas, só nas cores do tema.", reflectOn: "Reflexo no chão", reflectAmt: "Força", reflectStripes: "Em listras", reflectTint: "Reflexo", rt_real: "Cores reais", rt_color: "Uma cor",
+    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", tabObj: "Objeto", tabBg: "Fundo", themeFormat: "Tema e formato", bgNone: "Sem fundo", bgNoneHint: "Transparente: o PNG sai só com o objeto, pra usar em cima de outra coisa.", finish2: "Acabamento da imagem", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Almofada", sil_ball: "Bolinhas", puzzle: "Quebra-cabeça", pz_cube: "Cubo", pz_skewb: "Skewb", pz_pyramid: "Pirâmide", pz_impossible: "Impossível", voidCube: "Vazado (sem os centros)", impVariant: "Figura", imp_triangle: "Triângulo de Penrose", imp_cube: "Cubo impossível", impWalk: "Peças andando", impSize: "Tamanho", motionOn: "Em movimento", assembled: "Montado", pause: "Pausar", resume: "Continuar", handOn: "Mexer à mão", handHint: "Arraste uma camada pra girar. Ou aponte com o mouse e use as setas do teclado (Ctrl+Z desfaz).", handHintPz: "Pegue perto de uma ponta e arraste: a metade dela gira (na pirâmide, bem na ponta gira só a ponta). Ou aponte e use as setas (Ctrl+Z desfaz).", handUndo: "Desfazer", handSolve: "Resolver", skewbHint: "Gira pelos cantos: cada giro leva meio cubo, 4 cantos e 3 centros.", pyraHint: "Gira pelos vértices: só a ponta ou a camada inteira.", impHint: "Figura impossível: só existe deste ângulo. Girar sozinho roda a imagem em volta do meio, sem quebrar a ilusão. No triângulo, as peças podem dar a volta sem fim.", shellHint: "As camadas giram de verdade: no cilindro e na cápsula, girar de lado muda a forma, como nos de verdade.", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro", pz_mosaic: "Mosaico", mosaicN: "Cubos por lado", mosaicPic: "Imagem", pic_one: "Uma forma", pic_pattern: "Padrão", mosaicShape: "Trocar a forma", mosaicHint: "Uma parede de cubinhos: as frentes juntas formam a imagem, com as formas e as cores do tema. Cada cubo embaralha e se resolve numa onda que sai do meio.", fractal: "Cubo dentro de cubo", fractalN: "Cada peça", fractalHint: "Cada peça vira um cubinho que também gira. Em cubo grande, as peças ficam 2×2 pra não pesar.", xray: "Raio X", xrayHint: "Só as arestas de todas as peças, até as de dentro, com o cubo apagado por baixo.", spring: "Mola", springAmount: "Quanto sai", push: "Empurrar com o mouse", pushHint: "Passe o mouse no objeto (no celular, arraste o dedo): as peças perto dele saem e voltam como mola.", impReveal: "Mostrar o truque", impRevealHint: "Sai do ângulo certo e volta: dá pra ver que a figura não fecha.", effects: "Efeitos", outlineOn: "Contorno", outlineW: "Espessura", outlineColor: "Cor do contorno", outlineDouble: "Contorno duplo", oc_ink: "Escura", oc_c0: "Cor 1", oc_c1: "Cor 2", oc_c2: "Cor 3", echoOn: "Eco", echoN: "Cópias", echoShift: "Deslocamento", echoLag: "Atraso", lag_short: "Curto", lag_long: "Longo", echoHint: "Cópias de instantes antes, cada uma numa cor do tema. Parado, vira uma pilha fora de registro.", dotOn: "Retícula de formas", dotCells: "Formas por linha", dotMode: "Pintar por", dm_color: "Cor", dm_size: "Luz", dotMix: "Variar formas", dotHint: "O objeto refeito com as formas do Kata bem pequenas, só nas cores do tema.", reflectOn: "Reflexo no chão", reflectAmt: "Força", reflectStripes: "Em listras", reflectTint: "Reflexo", rt_real: "Cores reais", rt_color: "Uma cor", flatOn: "Chapado", flatMode: "Pintar por", fm_color: "Cor", fm_light: "Luz", flatLine: "Linha entre as cores", flatLineW: "Espessura da linha", flatHint: "O objeto em áreas lisas, só com as cores do tema, como um cartaz em serigrafia.", many: "Vários objetos", manyN: "Quantos", manyLayout: "Arranjo", ml_grid: "Grade", ml_ring: "Anel", ml_row: "Fila", manySpread: "Defasagem", manyHint: "O mesmo objeto repetido, cada um girado um pouco mais que o outro.", camMove: "Câmera andando", cm_none: "Parada", cm_vertigo: "Vertigem", cm_orbit: "Órbita", cm_dive: "Mergulho", cm_roll: "Rolar", camMoveHint: "Uma volta de 8 segundos: o vídeo emenda o fim no começo. Na Vertigem a lente abre e fecha e o objeto fica do mesmo tamanho.", burstOn: "Explodir ao clicar", burstHint: "Clique no objeto: as peças voam e voltam pro lugar.", cubesBg: "Cubos", bgCubes: "Cubos por linha", bgCubeShapes: "Formas nos cubos",
     shape: 'Objeto', cube: 'Cubo', tower: 'Torre', sphere: 'Esfera', torus: 'Toro', knot: 'Nó', capsule: 'Cápsula',
     cylinder: 'Cilindro', obj: 'Modelo importado', importObj: 'Importar .obj / .stl', modelUp: 'Eixo pra cima', height: 'Altura', faces: 'Faces', face: 'Face',
     all: 'Todas', right: 'Direita', left: 'Esquerda', top: 'Topo', bottom: 'Base', front: 'Frente', back: 'Trás',
@@ -59,7 +60,7 @@ const L = {
     finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
-    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", tabObj: "Object", tabBg: "Background", themeFormat: "Theme and format", bgNone: "None", bgNoneHint: "Transparent: the PNG comes out with only the object, to place over something else.", finish2: "Image finish", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Pillow", sil_ball: "Balls", puzzle: "Puzzle", pz_cube: "Cube", pz_skewb: "Skewb", pz_pyramid: "Pyramid", pz_impossible: "Impossible", voidCube: "Hollow (no centers)", impVariant: "Figure", imp_triangle: "Penrose triangle", imp_cube: "Impossible cube", impWalk: "Pieces walking", impSize: "Size", motionOn: "Moving", assembled: "Assembled", pause: "Pause", resume: "Resume", handOn: "Turn by hand", handHint: "Drag a layer to turn it. Or point with the mouse and use the arrow keys (Ctrl+Z undoes).", handHintPz: "Grab near a corner and drag: its half turns (on the pyramid, right at the tip only the tip turns). Or point and use the arrow keys (Ctrl+Z undoes).", handUndo: "Undo", handSolve: "Solve", skewbHint: "Turns by the corners: each turn takes half the cube, 4 corners and 3 centers.", pyraHint: "Turns by the vertices: just the tip or the whole layer.", impHint: "Impossible figure: it only exists from this angle. Auto spin turns the picture around its middle without breaking the illusion. On the triangle, the pieces can go around forever.", shellHint: "The layers really turn: on the cylinder and the capsule, a side turn changes the shape, like the real ones.", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies", pz_mosaic: "Mosaic", mosaicN: "Cubes per side", mosaicPic: "Picture", pic_one: "One shape", pic_pattern: "Pattern", mosaicShape: "Change the shape", mosaicHint: "A wall of small cubes: their fronts together make the picture, with the theme's shapes and colors. Each cube scrambles and solves in a wave from the middle.", fractal: "Cube inside cube", fractalN: "Each piece", fractalHint: "Each piece becomes a small cube that turns too. On a big cube the pieces are 2×2 so it stays light.", xray: "X-ray", xrayHint: "Only the edges of every piece, even the inside ones, with the cube faded underneath.", spring: "Spring", springAmount: "How far", push: "Push with the mouse", pushHint: "Move the mouse over the object (on a phone, drag your finger): the pieces near it pop out and spring back.", impReveal: "Show the trick", impRevealHint: "It leaves the right angle and comes back: you can see the figure does not close.", effects: "Effects", outlineOn: "Outline", outlineW: "Thickness", outlineColor: "Outline color", outlineDouble: "Double outline", oc_ink: "Dark", oc_c0: "Color 1", oc_c1: "Color 2", oc_c2: "Color 3", echoOn: "Echo", echoN: "Copies", echoShift: "Offset", echoLag: "Delay", lag_short: "Short", lag_long: "Long", echoHint: "Copies from moments before, each in a theme color. Still, it becomes an off-register stack.", dotOn: "Shape screen", dotCells: "Shapes per row", dotMode: "Paint by", dm_color: "Color", dm_size: "Light", dotMix: "Mix shapes", dotHint: "The object rebuilt with tiny Kata shapes, in theme colors only.", reflectOn: "Floor reflection", reflectAmt: "Strength", reflectStripes: "In stripes", reflectTint: "Reflection", rt_real: "Real colors", rt_color: "One color",
+    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", tabObj: "Object", tabBg: "Background", themeFormat: "Theme and format", bgNone: "None", bgNoneHint: "Transparent: the PNG comes out with only the object, to place over something else.", finish2: "Image finish", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Pillow", sil_ball: "Balls", puzzle: "Puzzle", pz_cube: "Cube", pz_skewb: "Skewb", pz_pyramid: "Pyramid", pz_impossible: "Impossible", voidCube: "Hollow (no centers)", impVariant: "Figure", imp_triangle: "Penrose triangle", imp_cube: "Impossible cube", impWalk: "Pieces walking", impSize: "Size", motionOn: "Moving", assembled: "Assembled", pause: "Pause", resume: "Resume", handOn: "Turn by hand", handHint: "Drag a layer to turn it. Or point with the mouse and use the arrow keys (Ctrl+Z undoes).", handHintPz: "Grab near a corner and drag: its half turns (on the pyramid, right at the tip only the tip turns). Or point and use the arrow keys (Ctrl+Z undoes).", handUndo: "Undo", handSolve: "Solve", skewbHint: "Turns by the corners: each turn takes half the cube, 4 corners and 3 centers.", pyraHint: "Turns by the vertices: just the tip or the whole layer.", impHint: "Impossible figure: it only exists from this angle. Auto spin turns the picture around its middle without breaking the illusion. On the triangle, the pieces can go around forever.", shellHint: "The layers really turn: on the cylinder and the capsule, a side turn changes the shape, like the real ones.", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies", pz_mosaic: "Mosaic", mosaicN: "Cubes per side", mosaicPic: "Picture", pic_one: "One shape", pic_pattern: "Pattern", mosaicShape: "Change the shape", mosaicHint: "A wall of small cubes: their fronts together make the picture, with the theme's shapes and colors. Each cube scrambles and solves in a wave from the middle.", fractal: "Cube inside cube", fractalN: "Each piece", fractalHint: "Each piece becomes a small cube that turns too. On a big cube the pieces are 2×2 so it stays light.", xray: "X-ray", xrayHint: "Only the edges of every piece, even the inside ones, with the cube faded underneath.", spring: "Spring", springAmount: "How far", push: "Push with the mouse", pushHint: "Move the mouse over the object (on a phone, drag your finger): the pieces near it pop out and spring back.", impReveal: "Show the trick", impRevealHint: "It leaves the right angle and comes back: you can see the figure does not close.", effects: "Effects", outlineOn: "Outline", outlineW: "Thickness", outlineColor: "Outline color", outlineDouble: "Double outline", oc_ink: "Dark", oc_c0: "Color 1", oc_c1: "Color 2", oc_c2: "Color 3", echoOn: "Echo", echoN: "Copies", echoShift: "Offset", echoLag: "Delay", lag_short: "Short", lag_long: "Long", echoHint: "Copies from moments before, each in a theme color. Still, it becomes an off-register stack.", dotOn: "Shape screen", dotCells: "Shapes per row", dotMode: "Paint by", dm_color: "Color", dm_size: "Light", dotMix: "Mix shapes", dotHint: "The object rebuilt with tiny Kata shapes, in theme colors only.", reflectOn: "Floor reflection", reflectAmt: "Strength", reflectStripes: "In stripes", reflectTint: "Reflection", rt_real: "Real colors", rt_color: "One color", flatOn: "Flat", flatMode: "Paint by", fm_color: "Color", fm_light: "Light", flatLine: "Line between colors", flatLineW: "Line thickness", flatHint: "The object in flat areas, only in theme colors, like a screen-printed poster.", many: "Several objects", manyN: "How many", manyLayout: "Layout", ml_grid: "Grid", ml_ring: "Ring", ml_row: "Row", manySpread: "Offset", manyHint: "The same object repeated, each one turned a little more than the last.", camMove: "Moving camera", cm_none: "Still", cm_vertigo: "Vertigo", cm_orbit: "Orbit", cm_dive: "Dive", cm_roll: "Roll", camMoveHint: "One 8-second cycle: the video loops end to start. In Vertigo the lens opens and closes and the object keeps its size.", burstOn: "Explode on click", burstHint: "Click the object: the pieces fly out and come back.", cubesBg: "Cubes", bgCubes: "Cubes per row", bgCubeShapes: "Shapes on the cubes",
     shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
     cylinder: 'Cylinder', obj: 'Imported model', importObj: 'Import .obj / .stl', modelUp: 'Up axis', height: 'Height', faces: 'Faces', face: 'Face',
     all: 'All', right: 'Right', left: 'Left', top: 'Top', bottom: 'Bottom', front: 'Front', back: 'Back',
@@ -171,6 +172,17 @@ export const objectState = {
   reflectAmt: 0.5,
   reflectStripes: false,
   reflectTint: 'real',
+  flatOn: false,
+  flatMode: 'color',
+  flatLine: true,
+  flatLineW: 3,
+  manyN: 1,
+  manyLayout: 'grid',
+  manySpread: 40,
+  camMove: 'none',
+  burstOn: false,
+  bgCubes: 10,
+  bgCubeShapes: true,
   // os dois botões de cima: parar tudo / mostrar resolvido e inteiro
   motion: true,
   assembled: false,
@@ -251,6 +263,7 @@ let engine = null;
 let cleanupLang = null;
 let cleanupResize = null;
 let cleanupCombos = null;
+let cleanupHistory = null;
 
 export const objectModule = {
   id: 'object',
@@ -287,6 +300,28 @@ export const objectModule = {
     container.appendChild(root);
 
     engine = createObjectEngine(canvas);
+    // Voltar / Avançar e a faixa de versões: cada versão é o preset inteiro
+    // (o mesmo do link), então volta tudo, tema e formas incluídos
+    const history = createHistory({
+      id: 'object',
+      capture: () => snapshot(S, patternState),
+      restore: (p) => {
+        const keepObj = S.shape === 'obj';
+        Object.assign(S, structuredClone(DEFAULT_STATE));
+        S.inkOverride = null;
+        applyPreset(p, S, patternState, { hasObj: engine.hasObj() });
+        if (keepObj && engine.hasObj() && p.state?.shape === 'obj') S.shape = 'obj';
+        update(true);
+        layout();
+        buildSidebar();
+      },
+      canvas: () => canvas,
+    });
+    const offHistoryKeys = history.listenKeys();
+    cleanupHistory = () => {
+      offHistoryKeys();
+      history.destroy();
+    };
     // mexer à mão: arrastar numa camada gira ela; apontar + setas também
     let handPickLast = null;
     const onHandDown = (e) => {
@@ -364,7 +399,7 @@ export const objectModule = {
     // endereço pra um recarregar não desfazer o que a pessoa mexeu)
     const fromLink = presetFromHash();
     if (fromLink && applyPreset(fromLink, S, patternState, { hasObj: false })) {
-      history.replaceState(null, '', location.pathname + location.search);
+      window.history.replaceState(null, '', location.pathname + location.search);
       queueMicrotask(() => showToast(tl('presetLoaded')));
     }
     const sliders = {};
@@ -419,6 +454,7 @@ export const objectModule = {
         { structural }
       );
       resultTitle.textContent = `${t('tabObject')} · ${themeName()}`;
+      history.recordSoon();
       previewWrap.classList.toggle('ob-transparent', S.bgMode === 'none');
     }
     // mexer em tema/cor/forma compartilhados = virar "Personalizado"
@@ -709,7 +745,7 @@ export const objectModule = {
       }).el;
     }
     // número exato (quantos cubinhos, giros, peças)
-    function stepper(key, min, max, { structural = true, fmt, label } = {}) {
+    function stepper(key, min, max, { structural = true, fmt, label, after } = {}) {
       return createStepper({
         label: label ?? tl(key),
         min,
@@ -719,6 +755,7 @@ export const objectModule = {
         onChange: (v) => {
           S[key] = v;
           update(structural);
+          after?.(v);
         },
       }).el;
     }
@@ -874,9 +911,11 @@ export const objectModule = {
               if (keepObj && engine.hasObj()) S.shape = 'obj';
               S.inkOverride = null;
             }
+            if (pick) history.record();
             if (pick && applyPreset(pick, S, patternState, { hasObj: engine.hasObj() })) {
               update(true);
               layout();
+              history.record();
             }
             buildSidebar();
           },
@@ -1303,6 +1342,10 @@ export const objectModule = {
           stEls.push(g);
         }
         if (isLayers && !S.voidCube) stEls.push(toggle('core'));
+        if (pzKind !== 'impossible') {
+          stEls.push(toggle('burstOn', false, () => buildSidebar()));
+          if (S.burstOn) stEls.push(hint(tl('burstHint')));
+        }
         // só no cubo reto (as silhuetas recortam as peças: não são caixas)
         if (isLayers && S.silhouette === 'cube') {
           stEls.push(toggle('fractal', true, () => buildSidebar()));
@@ -1413,11 +1456,18 @@ export const objectModule = {
             hint(tl('echoHint'))
           )
         );
+      fxEls.push(toggle('flatOn', false, () => buildSidebar()));
+      if (S.flatOn) {
+        const fl = sub(seg('flatMode', [{ value: 'color', label: tl('fm_color') }, { value: 'light', label: tl('fm_light') }], { structural: false }), toggle('flatLine', false, () => buildSidebar()));
+        if (S.flatLine) fl.append(slider('flatLineW', 1, 10, 1, { fmt: (v) => `${v}`, structural: false }));
+        fl.append(hint(tl('flatHint')));
+        fxEls.push(fl);
+      }
       fxEls.push(toggle('dotOn', false, () => buildSidebar()));
       if (S.dotOn)
         fxEls.push(
           sub(
-            slider('dotCells', 24, 160, 2, { structural: false }),
+            slider('dotCells', 24, 220, 2, { structural: false }),
             seg('dotMode', [{ value: 'color', label: tl('dm_color') }, { value: 'size', label: tl('dm_size') }], { structural: false }),
             toggle('dotMix', false),
             hint(tl('dotHint'))
@@ -1432,7 +1482,19 @@ export const objectModule = {
             toggle('reflectStripes', false)
           )
         );
-      objPane.appendChild(createSection(tl('effects'), fxEls, { id: 'effects', collapsed: !(S.outlineOn || S.echoOn || S.dotOn || S.reflectOn) }));
+      objPane.appendChild(createSection(tl('effects'), fxEls, { id: 'effects', collapsed: !(S.outlineOn || S.echoOn || S.dotOn || S.reflectOn || S.flatOn) }));
+
+      // ---- vários objetos ----
+      const manyEls = [stepper('manyN', 1, 12, { structural: false, after: () => buildSidebar() })];
+      if (S.manyN > 1)
+        manyEls.push(
+          sub(
+            seg('manyLayout', ['grid', 'ring', 'row'].map((v) => ({ value: v, label: tl('ml_' + v) })), { structural: false }),
+            slider('manySpread', 0, 180, 5, { fmt: deg, structural: false }),
+            hint(tl('manyHint'))
+          )
+        );
+      objPane.appendChild(createSection(tl('many'), manyEls, { id: 'many', collapsed: S.manyN <= 1 }));
 
       // ---- câmera e giro do objeto ----
       const camEls = [
@@ -1442,6 +1504,8 @@ export const objectModule = {
         slider('el', -89, 89, 1, { fmt: deg, structural: false }),
         slider('zoom', 40, 300, 1, { fmt: (v) => `${(v / 100).toFixed(2)}×`, scale: 100, structural: false }),
         toggle('breathe', false),
+        seg('camMove', ['none', 'vertigo', 'orbit', 'dive', 'roll'].map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
+        ...(S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
       ];
       objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
       const frameEls = [
@@ -1456,6 +1520,7 @@ export const objectModule = {
       const bgEls = [
         seg('bgMode', [
           { value: 'field', label: tl('field') },
+          { value: 'cubes', label: tl('cubesBg') },
           { value: 'solid', label: tl('solid') },
           { value: 'none', label: tl('bgNone') },
         ], { structural: false, after: () => buildSidebar() }),
@@ -1492,6 +1557,29 @@ export const objectModule = {
             ],
             false
           ),
+          toggle('bgMove', false, () => buildSidebar())
+        );
+        if (S.bgMove)
+          g.append(
+            createSegmented({
+              label: tl('bgSpeed'),
+              options: BG_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
+              value: nearestSpeed(S.bgSpeed),
+              onChange: (v) => {
+                S.bgSpeed = BG_SPEEDS.find((sp) => sp.key === v).value;
+                update(false);
+              },
+            }).el
+          );
+        bgEls.push(g);
+      }
+      if (S.bgMode === 'cubes') {
+        const g = document.createElement('div');
+        g.className = 'ob-sub';
+        g.append(
+          slider('bgCubes', 4, 40, 1, { structural: false, fmt: (v) => `${v} ${tl('perRow')}` }),
+          toggle('bgCubeShapes', false),
+          slider('bgFade', 0, 95, 1, { fmt: pct, scale: 100, structural: false }),
           toggle('bgMove', false, () => buildSidebar())
         );
         if (S.bgMove)
@@ -1581,8 +1669,9 @@ export const objectModule = {
       dockExport.append(luckyBtn.el, pngBtn.el, recBtn.el);
       // vídeo no azul do Kata: não se confunde com o PNG do lado
       recBtn.el.classList.add('ob-video');
-      dock.append(dockPresets, dockExport);
+      dock.append(history.el, dockPresets, dockExport);
       sidebar.appendChild(dock);
+      history.refresh();
 
       sidebar.scrollTop = scrollTop;
     }
@@ -1590,6 +1679,7 @@ export const objectModule = {
     // "Estou com sorte": sorteia uma composição de pôster dentro de faixas
     // que costumam funcionar (nada de câmera dentro do objeto etc.)
     function lucky() {
+      history.record();
       const rng = createRng(randomSeed());
       const pick = (arr) => arr[Math.floor(rng() * arr.length)];
       const r = (a, b) => a + rng() * (b - a);
@@ -1625,8 +1715,18 @@ export const objectModule = {
       S.bgCells = Math.round(r(14, 48));
       S.bgFade = r(0.3, 0.75);
       S.seed = Math.floor(r(1, 999));
+      // de vez em quando, um dos efeitos novos
+      S.flatOn = rng() < 0.15;
+      S.manyN = rng() < 0.15 ? pick([3, 4, 5, 7]) : 1;
+      S.manyLayout = pick(['grid', 'ring', 'row']);
+      S.camMove = rng() < 0.2 ? pick(['vertigo', 'orbit', 'dive']) : 'none';
+      if (rng() < 0.15) S.bgMode = 'cubes';
+      // a pirâmide e as outras peças ocupam mais o quadro que o cubo: zoom
+      // alto cortava a forma na borda
+      if (S.shape !== 'rubik' || (S.puzzle || 'cube') !== 'cube') S.zoom = Math.min(S.zoom, 1.05);
       update(true);
       buildSidebar();
+      history.record();
     }
 
     async function loadObjFile(file) {
@@ -1665,7 +1765,10 @@ export const objectModule = {
       if (sliders.el) sliders.el.ctl.value = Math.round(S.el);
       update(false);
     });
-    const endDrag = () => (drag = null);
+    const endDrag = (e) => {
+      if (drag && S.burstOn && e.type === 'pointerup' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) engine.burst();
+      drag = null;
+    };
     previewWrap.addEventListener('pointerup', endDrag);
     previewWrap.addEventListener('pointercancel', endDrag);
 
@@ -1694,7 +1797,8 @@ export const objectModule = {
     cleanupLang?.();
     cleanupResize?.();
     cleanupCombos?.();
-    cleanupLang = cleanupResize = cleanupCombos = null;
+    cleanupHistory?.();
+    cleanupLang = cleanupResize = cleanupCombos = cleanupHistory = null;
     engine?.dispose();
     engine = null;
   },

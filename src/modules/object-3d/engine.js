@@ -40,7 +40,7 @@ import {
   dimsOf,
   quarterOk,
 } from './rubik.js';
-import { buildMosaic, buildFractal, createXray, createPush, springAt } from './fx.js';
+import { buildMosaic, buildFractal, createXray, createPush, springAt, drawIsoCubes } from './fx.js';
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { PYRA_TIP, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, impossibleTriangle, impossibleCube, IMPOSSIBLE_VIEW, TETRA_V } from './puzzles.js';
 
@@ -701,6 +701,22 @@ export function createObjectEngine(outputCanvas) {
   let liveComposite = true;
   const push = createPush();
   const xrayCanvas = document.createElement('canvas');
+  const manyCanvas = document.createElement('canvas');
+  // explodir com um clique: as peças voam e voltam (relógio de verdade, vale
+  // mesmo com o objeto parado)
+  let burstT0 = 0;
+  function burstAmt() {
+    if (!burstT0) return 0;
+    const u = (performance.now() - burstT0) / 1000;
+    if (u > 3) {
+      burstT0 = 0;
+      return 0;
+    }
+    const a = 1.25;
+    if (u < 0.22) return a * (1 - (1 - u / 0.22) ** 3);
+    const v = u - 0.22;
+    return a * Math.exp(-2.4 * v) * Math.cos(5.5 * v);
+  }
   const meshUniforms = {
     ...shared,
     uRamp: { value: Array.from({ length: MAX_RAMP }, () => new THREE.Color()) },
@@ -1806,19 +1822,38 @@ export function createObjectEngine(outputCanvas) {
   }
 
   // ---- câmera ----
+  // câmera que anda sozinha, numa volta de 8 s (o vídeo emenda)
+  function camPose(p) {
+    const ph = (time * Math.PI * 2) / 8;
+    let fov = p.fov;
+    let az = p.az;
+    let el = p.el;
+    let roll = p.roll;
+    const m = p.motion === false ? 'none' : p.camMove;
+    // vertigem: a lente abre e fecha e a câmera anda junto (o objeto fica do
+    // mesmo tamanho, o espaço em volta estica)
+    if (m === 'vertigo') fov = Math.max(8, Math.min(100, p.fov * Math.exp(Math.sin(ph) * 1.15)));
+    else if (m === 'orbit') {
+      az += 32 * Math.sin(ph);
+      el += 16 * Math.sin(ph * 2);
+    } else if (m === 'roll') roll += (time / 8) * 360;
+    else if (m === 'dive') el = p.el + 55 * Math.sin(ph);
+    return { fov, az, el, roll };
+  }
   function placeCamera(w, h) {
     const p = params;
-    camera.fov = p.fov;
+    const cp = camPose(p);
+    camera.fov = cp.fov;
     camera.aspect = w / h;
-    const el = (Math.max(-89, Math.min(89, p.el)) * Math.PI) / 180;
-    const az = (p.az * Math.PI) / 180;
-    const half = (p.fov * Math.PI) / 360;
+    const el = (Math.max(-89, Math.min(89, cp.el)) * Math.PI) / 180;
+    const az = (cp.az * Math.PI) / 180;
+    const half = (cp.fov * Math.PI) / 360;
     const fit = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
     const dist = (boundRadius * 1.08) / Math.sin(fit) / p.zoom;
     camera.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
     camera.up.set(0, 1, 0);
     camera.lookAt(0, 0, 0);
-    camera.rotateZ((p.roll * Math.PI) / 180);
+    camera.rotateZ((cp.roll * Math.PI) / 180);
     camera.near = Math.max(0.01, dist - boundRadius * 4);
     camera.far = dist + boundRadius * 6;
     camera.setViewOffset(w, h, -p.offX * w * 0.5, p.offY * h * 0.5, w, h);
@@ -1871,6 +1906,33 @@ export function createObjectEngine(outputCanvas) {
     if (p.bgMode === 'none') return;
     ctx.fillStyle = p.palette.bg;
     ctx.fillRect(0, 0, w, h);
+    if (p.bgMode === 'cubes') {
+      const cols = [...p.palette.colors];
+      const lum = (hx) => {
+        const n = parseInt(hx.replace('#', '').slice(0, 6), 16);
+        return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+      };
+      const light = cols.reduce((a, c) => (lum(c) > lum(a) ? c : a), cols[0] || '#f1eec0');
+      const sides = cols.filter((c) => c !== light);
+      drawIsoCubes(ctx, w, h, {
+        cols: p.bgCubes ?? 14,
+        light,
+        sides: sides.length ? sides : [light],
+        ink: p.palette.ink,
+        t: p.bgMove ? time * (p.bgSpeed ?? 0.15) * 6 : 0,
+        seed: p.seed % 97,
+        shapes: p.bgCubeShapes ? iconPool : null,
+        shapeColor: sides[sides.length - 1] || p.palette.ink,
+        drawShape: (c, key, ori, color) => drawVideoShape(c, key, ori, 0.5, 0.5, 0.82, 1, color),
+      });
+      if (p.bgFade > 0) {
+        ctx.globalAlpha = p.bgFade;
+        ctx.fillStyle = p.palette.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+      }
+      return;
+    }
     if (p.bgMode !== 'field') return;
     const cols = Math.max(2, Math.round(p.bgCells));
     const cell = w / cols;
@@ -1983,7 +2045,81 @@ export function createObjectEngine(outputCanvas) {
     return `KATA / ${what} / ${String(p.seed).padStart(3, '0')}`;
   }
 
+  // vários: o mesmo objeto desenhado várias vezes, cada um girado de um
+  // jeito, numa composição de pôster (grade, anel ou fila em perspectiva)
+  function manySlots(n, layout, w, h) {
+    const m = Math.min(w, h);
+    const out = [];
+    if (layout === 'ring') {
+      const R = m * 0.31;
+      const sz = m * Math.min(0.42, 2.5 / n);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+        out.push({ x: w / 2 + R * Math.cos(a), y: h / 2 + R * Math.sin(a), s: sz });
+      }
+    } else if (layout === 'row') {
+      // do longe (pequeno, em cima à esquerda) pro perto (grande, embaixo)
+      for (let i = 0; i < n; i++) {
+        const t = n > 1 ? i / (n - 1) : 1;
+        const sz = m * (0.14 + 0.36 * t * t);
+        out.push({ x: w * 0.2 + (w * 0.6 - sz * 0.2) * t, y: h * 0.16 + (h * 0.62 - sz * 0.25) * t, s: sz });
+      }
+    } else {
+      const cols = Math.max(1, Math.round(Math.sqrt((n * w) / h)));
+      const rows = Math.ceil(n / cols);
+      const c = Math.min(w / cols, h / rows);
+      const ox = (w - c * cols) / 2;
+      const oy = (h - c * rows) / 2;
+      for (let i = 0; i < n; i++) {
+        const cx = i % cols;
+        const cy = Math.floor(i / cols);
+        // última fileira incompleta: centralizada
+        const inRow = cy === rows - 1 ? n - cy * cols : cols;
+        const shift = ((cols - inRow) * c) / 2;
+        out.push({ x: ox + shift + (cx + 0.5) * c, y: oy + (cy + 0.5) * c, s: c * 0.98 });
+      }
+    }
+    return out;
+  }
+  function renderMany(w, h) {
+    const p = params;
+    const n = Math.max(2, Math.min(12, Math.round(p.manyN)));
+    const slots = manySlots(n, p.manyLayout, w, h);
+    const S = Math.max(32, Math.round(Math.max(...slots.map((q) => q.s))));
+    if (glCanvas.width !== S || glCanvas.height !== S) renderer.setSize(S, S, false);
+    placeCamera(S, S);
+    CU.uOrtho.value = false;
+    manyCanvas.width = w;
+    manyCanvas.height = h;
+    const mc = manyCanvas.getContext('2d');
+    const base = (p.yaw * Math.PI) / 180 + (time * p.speed * Math.PI) / 180;
+    const spread = ((p.manySpread ?? 40) * Math.PI) / 180;
+    slots.forEach((q, i) => {
+      root.rotation.y = base + i * spread;
+      renderer.render(scene, camera);
+      if (overlayMesh) {
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(overlayScene, camera);
+        renderer.autoClear = true;
+      }
+      mc.drawImage(glCanvas, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s);
+    });
+    return manyCanvas;
+  }
+
   function composite(ctx, w, h) {
+    if (params.manyN > 1 && !impView) {
+      const src = renderMany(w, h);
+      bufferCanvas.width = w;
+      bufferCanvas.height = h;
+      drawBackground(bufferCanvas.getContext('2d'), w, h);
+      ctx.clearRect(0, 0, w, h);
+      applyMirror(ctx, bufferCanvas, w, h);
+      post.draw(ctx, src, w, h, params, time, { live: liveComposite });
+      finishComposite(ctx, w, h, src);
+      return;
+    }
     // render 3D no tamanho final
     // peças recortadas: a borda vem de um corte no shader, sem o antisserrilhado
     // do WebGL. Desenha em dobro e reduz (cada pixel = média de 4)
@@ -2043,6 +2179,10 @@ export function createObjectEngine(outputCanvas) {
     // Raio X: as linhas engrossam junto com o tamanho da imagem
     post.draw(ctx, xr ? post.thicken(glCanvas, w, h) : glCanvas, w, h, params, time, { live: liveComposite });
 
+    finishComposite(ctx, w, h, glCanvas);
+  }
+  // grão e legenda, por cima de tudo (src = a silhueta do objeto)
+  function finishComposite(ctx, w, h, objCanvas) {
     if (params.grain > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'overlay';
@@ -2057,7 +2197,7 @@ export function createObjectEngine(outputCanvas) {
       if (params.bgMode === 'none') {
         ctx.save();
         ctx.globalCompositeOperation = 'destination-in';
-        ctx.drawImage(glCanvas, 0, 0, w, h);
+        ctx.drawImage(objCanvas, 0, 0, w, h);
         ctx.restore();
       }
     }
@@ -2321,19 +2461,22 @@ export function createObjectEngine(outputCanvas) {
 
   // mola: as peças saem e voltam balançando (soma no afastar)
   function withSpring(p) {
-    if (!p.spring || p.motion === false) return p;
-    return { ...p, explode: p.explode + (p.springAmount ?? 0.5) * springAt(time) };
+    let ex = p.explode;
+    if (p.spring && p.motion !== false) ex += (p.springAmount ?? 0.5) * springAt(time);
+    ex += burstAmt();
+    return ex === p.explode ? p : { ...p, explode: ex };
   }
   function isAnimated() {
     if (handBusy()) return true;
     if (params && params.push && push.busy()) return true;
+    if (burstT0) return true;
     if (paused) return false;
     if (mosaic && params.turnAnim) return true;
     if (fractal && params.turnAnim && params.motion !== false) return true;
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
     if (impWalk && params && params.impWalk && params.motion !== false) return true;
-    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (params.bgMode === 'field' && params.bgMove));
+    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || ((params.bgMode === 'field' || params.bgMode === 'cubes') && params.bgMove) || (params.camMove && params.camMove !== 'none' && params.motion !== false));
   }
 
   function loop(ts) {
@@ -2361,6 +2504,11 @@ export function createObjectEngine(outputCanvas) {
     setPointer(x, y, inside) {
       push.setPointer(x, y, inside, size.w / size.h);
       if (params && params.push) dirty = true;
+    },
+    // explodir: as peças voam e voltam
+    burst() {
+      burstT0 = performance.now();
+      dirty = true;
     },
     setPaused(v) {
       paused = !!v;
@@ -2488,6 +2636,10 @@ export function createObjectEngine(outputCanvas) {
       this.stop();
       clearScene();
       renderer.dispose();
+      // devolve os contextos da placa de vídeo já (trocar de aba várias
+      // vezes não acumula)
+      renderer.forceContextLoss();
+      post.dispose();
       atlas.dispose();
     },
   };

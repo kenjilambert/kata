@@ -254,6 +254,43 @@ export const BUILTIN_PRESETS = [
       state: { shape: 'rubik', cubeN: 4, cubeH: 4, faces: Array.from({ length: 6 }, () => side('diamond')), xray: true, spring: true, springAmount: 0.6, bgMode: 'solid', echoOn: true, echoN: 2, echoShift: 0.2, format: 'square' },
     },
   },
+  // chapado, vários, fundo de cubos e câmera andando
+  {
+    id: 'flat-poster',
+    name: { pt: 'Serigrafia', en: 'Screen print' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 6, cubeH: 6, silhouette: 'sphere', faces: Array.from({ length: 6 }, (_, i) => side(['triangle', 'disc'][i % 2])), flatOn: true, flatMode: 'light', flatLine: true, flatLineW: 5, bgMode: 'solid', zoom: 1.15, format: 'square' },
+    },
+  },
+  {
+    id: 'many-ring',
+    name: { pt: 'Roda', en: 'Wheel' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 3, puzzle: 'cube', faces: Array.from({ length: 6 }, (_, i) => side(['quarterCircle', 'triangle', 'disc'][i % 3])), manyN: 7, manyLayout: 'ring', manySpread: 51, speed: 20, bgMode: 'solid', format: 'square' },
+    },
+  },
+  {
+    id: 'cube-wall',
+    name: { pt: 'Avesso', en: 'Inside out' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 3, puzzle: 'cube', faces: Array.from({ length: 6 }, () => side('triangle', { iconOrient: 'random' })), bgMode: 'cubes', bgCubes: 9, bgCubeShapes: false, bgMove: true, bgSpeed: 0.15, outlineOn: true, outlineW: 8, outlineColor: 'ink', zoom: 0.9, format: 'portrait' },
+    },
+  },
+  {
+    id: 'vertigo',
+    name: { pt: 'Vertigem', en: 'Vertigo' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 5, cubeH: 5, puzzle: 'cube', faces: Array.from({ length: 6 }, (_, i) => side(['diamond', 'quarterCircle'][i % 2])), camMove: 'vertigo', fov: 28, speed: 0, burstOn: true, bgMode: 'field', bgCells: 6, format: 'square' },
+    },
+  },
 ];
 
 // campos que não entram num preset: derivados ou que dependem de arquivo

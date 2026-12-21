@@ -7,7 +7,248 @@
 //               por luz (sem meio-tom inventado: só cores do tema)
 //   Reflexo   — o objeto espelhado embaixo, sumindo (liso ou em listras)
 // e engrossa as linhas do Raio X (o WebGL só desenha linha de 1px).
+//   Chapado   — o objeto pintado só com as cores do tema, em áreas lisas e
+//               com uma linha escura onde uma cor encontra a outra
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
+import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+
+// ---- Retícula e Chapado na placa de vídeo: um quadro em ~1 ms, em vez de
+// milhares de desenhos de forma no 2D. A imagem do objeto entra como
+// textura com mipmaps: cada casa lê a média da sua área num nível só.
+const GL_VERT = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+const GL_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform sampler2D uAtlas;
+uniform vec2 uRes;
+uniform int uOp;        // 0 retícula por cor, 1 retícula por luz, 2 chapado por cor, 3 chapado por luz
+uniform float uCell;    // tamanho da casa em px
+uniform int uShapeN;
+uniform int uMix;
+uniform vec3 uCols[9];  // tinta + cores do tema
+uniform int uColN;
+uniform vec3 uRamp[9];  // as mesmas, da mais escura pra mais clara
+uniform float uLine;    // chapado: espessura da linha (px)
+out vec4 outColor;
+
+vec4 src(vec2 uv, float lod) {
+  vec4 c = textureLod(uSrc, uv, lod);
+  return c.a > 0.001 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+}
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+int nearest(vec3 c) {
+  int bi = 0;
+  float bd = 1e9;
+  for (int i = 0; i < 9; i++) {
+    if (i >= uColN) break;
+    vec3 d = uCols[i] - c;
+    float e = dot(d, d);
+    if (e < bd) { bd = e; bi = i; }
+  }
+  return bi;
+}
+// por luz: 4 degraus da rampa (a sombra vira a cor mais escura, nunca cinza)
+int rampIdx(float l) { return int(clamp(floor(l * float(uColN)), 0.0, float(uColN - 1))); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float shapeMask(vec2 l, float k, float rq, float px) {
+  vec2 c = l - 0.5;
+  if (rq == 1.0) c = vec2(-c.y, c.x);
+  else if (rq == 2.0) c = -c;
+  else if (rq == 3.0) c = vec2(c.y, -c.x);
+  if (max(abs(c.x), abs(c.y)) > 0.5) return 0.0;
+  c = clamp(c + 0.5, 0.004, 0.996);
+  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
+  float lod = max(0.0, log2(128.0 / max(px, 1.0)));
+  return textureLod(uAtlas, (cell + c) * 0.25, lod).a;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); // de cima pra baixo, como o canvas
+  vec2 uv = px / uRes;
+  if (uOp >= 2) {
+    vec4 s0 = src(uv, 0.0);
+    if (s0.a < 0.5) { outColor = vec4(0.0); return; }
+    int k0 = uOp == 2 ? nearest(s0.rgb) : rampIdx(lum(s0.rgb));
+    // linha grossa na borda do objeto e fina onde uma cor encontra a outra
+    // (fina por dentro: os adesivos têm desenho miúdo e ficaria tudo preto)
+    float edge = 0.0;
+    vec2 e = vec2(uLine) / uRes;
+    vec2 ei = vec2(max(1.0, uLine * 0.3)) / uRes;
+    vec2 dirs[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
+    for (int i = 0; i < 8; i++) {
+      if (src(uv + dirs[i] * e, 0.0).a < 0.5) edge = 1.0;
+      if (i < 4) {
+        vec4 sn = src(uv + dirs[i] * ei, 0.0);
+        int kn = sn.a < 0.5 ? -1 : (uOp == 2 ? nearest(sn.rgb) : rampIdx(lum(sn.rgb)));
+        if (kn != k0) edge = 1.0;
+      }
+    }
+    vec3 c = uOp == 2 ? uCols[k0] : uRamp[k0];
+    if (uLine > 0.0 && edge > 0.5) c = uCols[0];
+    outColor = vec4(c, 1.0);
+    return;
+  }
+  vec2 id = floor(px / uCell);
+  vec2 l = fract(px / uCell);
+  vec2 cuv = (id + 0.5) * uCell / uRes;
+  float lod = log2(max(uCell, 1.0));
+  vec4 s = src(cuv, lod);
+  float kShape = uMix == 1 ? floor(hash(id + 3.0) * float(max(uShapeN, 1))) : 0.0;
+  float rq = uMix == 1 ? mod(id.x + 2.0 * id.y, 4.0) : 0.0;
+  if (uOp == 0) {
+    if (s.a < 0.24) { outColor = vec4(0.0); return; }
+    int k = nearest(s.rgb);
+    vec3 c = uCols[0];
+    if (k != 0) {
+      float m = shapeMask((l - 0.5) / 0.96 + 0.5, kShape, rq, uCell * 0.96);
+      c = mix(c, uCols[k], m);
+    }
+    outColor = vec4(c, 1.0);
+    return;
+  }
+  // por luz: chapa escura na silhueta (nítida, no tamanho real) e formas por
+  // cima em degraus de tamanho e de cor, lendo a luz já alisada (sem chiado)
+  vec4 s0 = src(uv, 0.0);
+  vec4 ls = src(cuv, lod + 1.0);
+  float lv = floor(clamp(lum(ls.rgb) * 1.25, 0.0, 0.999) * 4.0); // 0..3
+  vec3 c = uCols[0];
+  float a = s0.a;
+  if (s.a > 0.5 && lv > 0.0) {
+    float size = 0.35 + lv * 0.22;
+    float m = shapeMask((l - 0.5) / size + 0.5, kShape, rq, uCell * size);
+    vec3 fc = lv >= 3.0 ? uRamp[uColN - 1] : lv >= 2.0 ? uRamp[max(uColN - 2, 1)] : uRamp[max(uColN - 3, 1)];
+    c = mix(c, fc, m);
+    a = max(a, m);
+  }
+  outColor = vec4(c * a, a);
+}`;
+
+function createGlPost() {
+  let gl = null;
+  let failed = false;
+  const canvas = document.createElement('canvas');
+  let prog, U, srcTex, atlasTex;
+  let atlasKey = '';
+  let atlasReady = false;
+  let shapeN = 0;
+  let job = 0;
+  function init() {
+    if (gl || failed) return !!gl;
+    try {
+      gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+      if (!gl) throw new Error('webgl2');
+      const sh = (t, src) => {
+        const o = gl.createShader(t);
+        gl.shaderSource(o, src);
+        gl.compileShader(o);
+        if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+        return o;
+      };
+      prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, GL_VERT));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, GL_FRAG));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      gl.useProgram(prog);
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      U = {};
+      for (const n of ['uSrc', 'uAtlas', 'uRes', 'uOp', 'uCell', 'uShapeN', 'uMix', 'uCols', 'uColN', 'uRamp', 'uLine']) U[n] = gl.getUniformLocation(prog, n);
+      const mk = () => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return t;
+      };
+      srcTex = mk();
+      atlasTex = mk();
+      gl.uniform1i(U.uSrc, 0);
+      gl.uniform1i(U.uAtlas, 1);
+      return true;
+    } catch (err) {
+      console.error('Objeto: efeito na placa de vídeo', err);
+      failed = true;
+      gl = null;
+      return false;
+    }
+  }
+  function ensureAtlas(pool) {
+    const keys = atlasKeys(pool);
+    const key = keys.join(',');
+    if (key === atlasKey) return;
+    atlasKey = key;
+    atlasReady = false;
+    const my = ++job;
+    buildAtlas(keys)
+      .then((img) => {
+        if (my !== job || !gl) return;
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        shapeN = keys.length;
+        atlasReady = true;
+      })
+      .catch((err) => console.error('Objeto: formas da retícula', err));
+  }
+  const rgb = (h) => hexRgb(h).map((v) => v / 255);
+  const lumH = (h) => { const [r, g, b] = hexRgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  // op: 0/1 retícula, 2/3 chapado. Devolve o canvas, ou null se ainda não deu
+  function run(src, w, h, op, { cell = 8, mix = false, pool = [], colors = [], ink = '#0a0a0a', line = 0 } = {}) {
+    if (!init()) return null;
+    if (op < 2) {
+      ensureAtlas(pool);
+      if (!atlasReady) return null;
+    }
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    const list = [ink, ...colors].slice(0, 9);
+    const ramp = [...list].sort((a, b) => lumH(a) - lumH(b));
+    const fc = new Float32Array(27);
+    const fr = new Float32Array(27);
+    list.forEach((c, i) => fc.set(rgb(c), i * 3));
+    ramp.forEach((c, i) => fr.set(rgb(c), i * 3));
+    gl.uniform3fv(U.uCols, fc);
+    gl.uniform3fv(U.uRamp, fr);
+    gl.uniform1i(U.uColN, list.length);
+    gl.uniform2f(U.uRes, w, h);
+    gl.uniform1i(U.uOp, op);
+    gl.uniform1f(U.uCell, cell);
+    gl.uniform1i(U.uShapeN, shapeN);
+    gl.uniform1i(U.uMix, mix ? 1 : 0);
+    gl.uniform1f(U.uLine, line);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return canvas;
+  }
+  // solta o contexto na hora (o navegador só aguenta uns 16 abertos)
+  function dispose() {
+    if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    gl = null;
+    failed = true;
+  }
+  return { run, dispose };
+}
 
 const ORI = ['tl', 'tr', 'br', 'bl'];
 
@@ -18,6 +259,7 @@ function hexRgb(h) {
 
 export function createPost() {
   const pool = [];
+  const glp = createGlPost();
   function cv(i, w, h) {
     if (!pool[i]) pool[i] = document.createElement('canvas');
     const c = pool[i];
@@ -166,7 +408,13 @@ export function createPost() {
     const ink = p.palette?.ink || '#0a0a0a';
     const pick = (key) => (key === 'ink' ? ink : colors[Number(String(key).replace('c', '')) % Math.max(1, colors.length)] || ink);
     let obj = src;
-    if (p.dotOn) obj = halftone(src, w, h, p, colors, ink);
+    const shapesPool = (p.iconPool || []).length ? p.iconPool : [];
+    // chapado: o objeto em áreas lisas de cor do tema, com linha onde muda
+    if (p.flatOn) obj = glp.run(src, w, h, p.flatMode === 'light' ? 3 : 2, { colors, ink, line: p.flatLine ? Math.max(1, (p.flatLineW ?? 3) * (w / 700)) : 0 }) || obj;
+    if (p.dotOn) {
+      const N = Math.max(20, Math.min(220, Math.round(p.dotCells || 48)));
+      obj = glp.run(obj, w, h, p.dotMode === 'color' ? 0 : 1, { cell: w / N, mix: p.dotMix, pool: shapesPool, colors, ink }) || halftone(obj, w, h, p, colors, ink);
+    }
 
     // reflexo: embaixo do ponto mais baixo do objeto
     if (p.reflectOn) {
@@ -246,5 +494,5 @@ export function createPost() {
     ctx.drawImage(obj, 0, 0, w, h);
   }
 
-  return { draw, thicken, reset: () => (hist.length = 0) };
+  return { draw, thicken, reset: () => (hist.length = 0), dispose: () => glp.dispose() };
 }

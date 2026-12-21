@@ -517,3 +517,88 @@ export function createPush() {
     },
   };
 }
+
+// ---- fundo Avesso: parede de cubos isométricos que viram do avesso ----
+// Cada hexágono é um cubo de três faces (clara em cima, cor do lado, tinta
+// do outro). Uma mancha que anda decide quais aparecem vistos de baixo.
+function vHash(x, y, s) {
+  const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+function vNoise(x, y, s) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  let fx = x - ix;
+  let fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const a = vHash(ix, iy, s);
+  const b = vHash(ix + 1, iy, s);
+  const c = vHash(ix, iy + 1, s);
+  const d = vHash(ix + 1, iy + 1, s);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+// opts: { cols, light, sides: [cores], ink, t, seed, shapes: [chaves], drawShape(ctx, key, ori, color) }
+export function drawIsoCubes(ctx, w, h, o) {
+  const s = w / Math.max(3, o.cols);
+  const r = s / Math.sqrt(3);
+  const dy = s * Math.sqrt(3);
+  const V = (deg) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
+  const vR = V(-30);
+  const vT = V(-90);
+  const vL = V(-150);
+  const vBR = V(30);
+  const vB = V(90);
+  const vBL = V(150);
+  const paths = new Map();
+  const path = (c) => {
+    let p = paths.get(c);
+    if (!p) paths.set(c, (p = new Path2D()));
+    return p;
+  };
+  const quad = (p, x, y, a, b, c, k) => {
+    p.moveTo(x, y);
+    p.lineTo(x + k * a[0], y + k * a[1]);
+    p.lineTo(x + k * b[0], y + k * b[1]);
+    p.lineTo(x + k * c[0], y + k * c[1]);
+    p.closePath();
+  };
+  const tops = [];
+  const f = 1.2 / Math.max(3, o.cols) * 4;
+  const rows = Math.ceil(h / dy) + 1;
+  const cols = Math.ceil(w / s) + 1;
+  for (let j = -1; j <= rows; j++)
+    for (let half = 0; half < 2; half++)
+      for (let i = -1; i <= cols; i++) {
+        const x = (i + half * 0.5) * s;
+        const y = (j + half * 0.5) * dy;
+        const row = 2 * j + half;
+        const n = vNoise(x / s * f + o.t * 0.35, y / s * f - o.t * 0.22, o.seed);
+        const k = n > 0.5 ? -1 : 1; // -1: visto de baixo
+        const side = o.sides[((row % o.sides.length) + o.sides.length) % o.sides.length];
+        quad(path(o.light), x, y, vR, vT, vL, k);
+        quad(path(side), x, y, vB, vBL, vL, k);
+        quad(path(o.ink), x, y, vR, vBR, vB, k);
+        if (o.shapes?.length) tops.push([x, y, k, row, i]);
+      }
+  // costura: cada face um pouco maior, sem fresta entre elas
+  for (const [c, p] of paths) {
+    ctx.fillStyle = c;
+    ctx.strokeStyle = c;
+    ctx.lineWidth = Math.max(0.6, s * 0.01);
+    ctx.fill(p);
+    ctx.stroke(p);
+  }
+  // formas na face de cima, deitadas no losango
+  if (tops.length) {
+    ctx.save();
+    const base = ctx.getTransform();
+    for (const [x, y, k, row, i] of tops) {
+      const key = o.shapes[Math.abs(row * 7 + i * 3) % o.shapes.length];
+      const ori = ['tl', 'tr', 'br', 'bl'][Math.abs(row + i) % 4];
+      ctx.setTransform(base.multiply(new DOMMatrix([k * vR[0], k * vR[1], k * vL[0], k * vL[1], x, y])));
+      o.drawShape(ctx, key, ori, o.shapeColor);
+    }
+    ctx.restore();
+  }
+}
