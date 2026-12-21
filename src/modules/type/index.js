@@ -2,6 +2,9 @@
 // pessoa escolher (as do Kata, uma enviada, ou uma do computador) e cada
 // pedaço da letra vira uma forma do Azulejo. Ou, em Só ícones, sem fonte
 // nenhuma: letras desenhadas numa grade 5×7 de formas.
+//
+// Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
+// vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
@@ -18,6 +21,7 @@ import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createTypeEngine } from './engine.js';
+import { createHistory } from '../../ui/history.js';
 
 const L = {
   pt: {
@@ -45,9 +49,18 @@ const L = {
     colors: 'Cores', colorBy: 'Cor por', c_cell: 'Casa', c_letter: 'Letra', c_line: 'Linha', c_tone: 'Tom', c_ring: 'Anel',
     motion: 'Movimento', anim: 'Animação', mo_none: 'Parado', mo_wave: 'Onda', mo_spin: 'Girar', mo_assemble: 'Montar', mo_type: 'Escrever', mo_breathe: 'Respirar',
     amount: 'Força', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
-    hover: 'Mouse', h_off: 'Nada', h_push: 'Empurra', h_grow: 'Cresce', h_spin: 'Gira',
+    hover: 'Mouse', h_off: 'Nada', h_push: 'Empurra', h_grow: 'Cresce', h_spin: 'Gira', h_explode: 'Explode',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando o loop…',
     defaultText: 'KA\nTA',
+    curve: 'Curva', cv_none: 'Reta', cv_arc: 'Arco', cv_circle: 'Roda', cv_wave: 'Onda', cv_bulge: 'Inchar', cv_skew: 'Inclinar', bend: 'Quanto',
+    repeat: 'Repetir em fileiras', rows: 'Fileiras', offset: 'Deslocar', rowAlt: 'Alternar', ra_none: 'Nada', ra_mirror: 'Espelho', ra_colors: 'Cores',
+    depth3d: 'Blocos 3D', depth: 'Profundidade', extDir: 'Pra onde', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
+    h_depth3d: 'Cada casa vira um bloco: lado e topo nas cores do tema.',
+    bg: 'Fundo', bgPat: 'Padrão no fundo', bp_none: 'Liso', bp_dots: 'Pontos', bp_full: 'Cheio', knock: 'Vazar a letra', h_knock: 'O padrão enche o quadro e a letra vira o buraco.',
+    letters: 'Letra a letra', editLetters: 'Editar letras', h_edit: 'Clique numa letra na imagem pra mudar só ela.', h_pick: 'Clique numa letra na imagem.',
+    letterSel: 'Letra', lcolor: 'Cor', lauto: 'Auto', lsize: 'Tamanho', lshape: 'Forma', lturn: 'Girar', clearOne: 'Limpar esta', clearAll: 'Limpar todas',
+    curveMove: 'Mexer a curva', marquee: 'Fileiras andando', clickWave: 'Clique na imagem solta uma onda.',
+    shapeAuto: 'Auto',
   },
   en: {
     text: 'Text', write: 'What to write', font: 'Font', weight: 'Weight', w300: 'Light', w400: 'Regular', w500: 'Medium', w700: 'Bold',
@@ -74,9 +87,18 @@ const L = {
     colors: 'Colors', colorBy: 'Color by', c_cell: 'Tile', c_letter: 'Letter', c_line: 'Line', c_tone: 'Tone', c_ring: 'Ring',
     motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Breathe',
     amount: 'Strength', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
-    hover: 'Mouse', h_off: 'Nothing', h_push: 'Push', h_grow: 'Grow', h_spin: 'Spin',
+    hover: 'Mouse', h_off: 'Nothing', h_push: 'Push', h_grow: 'Grow', h_spin: 'Spin', h_explode: 'Explode',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording the loop…',
     defaultText: 'KA\nTA',
+    curve: 'Curve', cv_none: 'Straight', cv_arc: 'Arc', cv_circle: 'Wheel', cv_wave: 'Wave', cv_bulge: 'Bulge', cv_skew: 'Slant', bend: 'How much',
+    repeat: 'Repeat in rows', rows: 'Rows', offset: 'Shift', rowAlt: 'Alternate', ra_none: 'None', ra_mirror: 'Mirror', ra_colors: 'Colors',
+    depth3d: '3D blocks', depth: 'Depth', extDir: 'Which way', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
+    h_depth3d: 'Each tile becomes a block: side and top in the theme colors.',
+    bg: 'Background', bgPat: 'Background pattern', bp_none: 'Plain', bp_dots: 'Dots', bp_full: 'Full', knock: 'Cut out the letter', h_knock: 'The pattern fills the frame and the letter becomes the hole.',
+    letters: 'Letter by letter', editLetters: 'Edit letters', h_edit: 'Click a letter on the image to change only it.', h_pick: 'Click a letter on the image.',
+    letterSel: 'Letter', lcolor: 'Color', lauto: 'Auto', lsize: 'Size', lshape: 'Shape', lturn: 'Turn', clearOne: 'Clear this one', clearAll: 'Clear all',
+    curveMove: 'Move the curve', marquee: 'Moving rows', clickWave: 'Clicking the image sends out a wave.',
+    shapeAuto: 'Auto',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
@@ -119,38 +141,75 @@ export const typeState = {
   glow: 35,
   crisp: true,
   solid: false,
-  backdrop: false,
   colorBy: 'cell',
-  motion: 'wave',
+  // composição
+  curve: 'none',
+  bend: 50,
+  repeat: false,
+  rows: 5,
+  offset: 25,
+  rowAlt: 'colors',
+  // blocos 3D
+  depth3d: false,
+  depth: 100,
+  extDir: 'ur',
+  // fundo
+  bgPat: 'none',
+  knock: false,
+  // letra a letra: { índice da letra: { color, size, shape, turn } }
+  editLetters: false,
+  letters: {},
+  // movimento: começa parado
+  motion: 'none',
   amount: 40,
   speed: 'medium',
-  hover: 'push',
+  curveMove: false,
+  marquee: false,
+  hover: 'off',
   seed: 1,
 };
 const DEFAULT_STATE = structuredClone(typeState);
 
-// cada preset mostra um jeito diferente
+// cada preset mostra um jeito diferente; quase todos parados (só os três
+// últimos andam)
 const PRESETS = [
-  { id: 'blocks', name: { pt: 'Blocos', en: 'Blocks' }, state: { mode: 'pixel', cell: 16, corners: true, motion: 'wave', amount: 30 } },
-  { id: 'mosaic', name: { pt: 'Mosaico', en: 'Mosaic' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'random', corners: false, motion: 'spin', amount: 30, colorBy: 'cell' } },
-  { id: 'tile', name: { pt: 'Ladrilho', en: 'Tile' }, state: { mode: 'fill', cell: 18, mix: true, crisp: true, solid: true, motion: 'none', colorBy: 'cell' } },
-  { id: 'letters', name: { pt: 'Uma cor por letra', en: 'One color per letter' }, state: { mode: 'fill', cell: 12, crisp: true, colorBy: 'letter', motion: 'breathe', amount: 40 } },
-  { id: 'ring', name: { pt: 'Anéis', en: 'Rings' }, state: { mode: 'outline', cell: 7, rings: 3, mix: true, colorBy: 'tone', motion: 'spin', amount: 20 } },
-  { id: 'halo', name: { pt: 'Aura', en: 'Halo' }, state: { mode: 'outline', cell: 8, rings: 3, ringDir: 'out', spacing: 130, colorBy: 'tone', motion: 'breathe', amount: 40 } },
-  { id: 'stitch', name: { pt: 'Costura', en: 'Stitch' }, state: { mode: 'outline', cell: 9, rings: 1, follow: true, spacing: 120, motion: 'wave', amount: 20 } },
-  { id: 'fog', name: { pt: 'Neblina', en: 'Fog' }, state: { mode: 'tone', cell: 10, glow: 60, colorBy: 'tone', motion: 'breathe', amount: 30 } },
-  { id: 'stamp', name: { pt: 'Carimbo', en: 'Stamp' }, state: { mode: 'tone', cell: 12, glow: 40, mix: true, motion: 'none' } },
-  { id: 'arcade', name: { pt: 'Fliperama', en: 'Arcade' }, state: { mode: 'icons', corners: true, backdrop: true, motion: 'type', colorBy: 'letter' } },
-  { id: 'swarm', name: { pt: 'Enxame', en: 'Swarm' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'rhythm', motion: 'assemble', amount: 50 } },
+  { id: 'blocks', name: { pt: 'Blocos', en: 'Blocks' }, state: { mode: 'pixel', cell: 16, corners: true } },
+  { id: 'cubes', name: { pt: 'Blocos 3D', en: '3D blocks' }, state: { mode: 'pixel', cell: 20, mix: true, corners: false, depth3d: true, depth: 90, colorBy: 'letter' } },
+  { id: 'mosaic', name: { pt: 'Mosaico', en: 'Mosaic' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'random', corners: false, colorBy: 'cell' } },
+  { id: 'tile', name: { pt: 'Ladrilho', en: 'Tile' }, state: { mode: 'fill', cell: 18, mix: true, crisp: true, solid: true, colorBy: 'cell' } },
+  { id: 'cutout', name: { pt: 'Vazado', en: 'Cutout' }, state: { mode: 'fill', cell: 22, mix: true, crisp: true, bgPat: 'full', knock: true } },
+  { id: 'letters', name: { pt: 'Uma cor por letra', en: 'One color per letter' }, state: { mode: 'fill', cell: 12, crisp: true, colorBy: 'letter' } },
+  { id: 'arch', name: { pt: 'Arco', en: 'Arch' }, state: { text: 'KATA', mode: 'pixel', cell: 8, size: 100, curve: 'arc', bend: 60, colorBy: 'letter' } },
+  { id: 'wheel', name: { pt: 'Roda', en: 'Wheel' }, state: { text: 'KATA KATA', mode: 'pixel', cell: 7, curve: 'circle', bend: 100, mix: true, turn: 'rhythm', colorBy: 'letter' } },
+  { id: 'wall', name: { pt: 'Parede', en: 'Wall' }, state: { mode: 'pixel', cell: 8, repeat: true, rows: 6, offset: 30, rowAlt: 'colors', corners: true } },
+  { id: 'ring', name: { pt: 'Anéis', en: 'Rings' }, state: { mode: 'outline', cell: 7, rings: 3, mix: true, colorBy: 'tone' } },
+  { id: 'halo', name: { pt: 'Aura', en: 'Halo' }, state: { mode: 'outline', cell: 8, rings: 3, ringDir: 'out', spacing: 130, colorBy: 'tone' } },
+  { id: 'stitch', name: { pt: 'Costura', en: 'Stitch' }, state: { mode: 'outline', cell: 9, rings: 1, follow: true, spacing: 120 } },
+  { id: 'fog', name: { pt: 'Neblina', en: 'Fog' }, state: { mode: 'tone', cell: 10, glow: 60, colorBy: 'tone' } },
+  { id: 'stamp', name: { pt: 'Carimbo', en: 'Stamp' }, state: { mode: 'tone', cell: 12, glow: 40, mix: true, bgPat: 'dots' } },
+  { id: 'arcade', name: { pt: 'Fliperama', en: 'Arcade' }, state: { mode: 'icons', corners: true, bgPat: 'dots', colorBy: 'letter', depth3d: true, depth: 60, extDir: 'dr' } },
+  { id: 'ticker', name: { pt: 'Letreiro', en: 'Ticker' }, state: { mode: 'icons', repeat: true, rows: 7, offset: 0, rowAlt: 'colors', marquee: true, colorBy: 'letter', speed: 'slow' } },
+  { id: 'swarm', name: { pt: 'Enxame', en: 'Swarm' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'rhythm', motion: 'assemble', amount: 50, hover: 'explode' } },
   { id: 'typed', name: { pt: 'Máquina de escrever', en: 'Typewriter' }, state: { mode: 'pixel', cell: 11, corners: true, motion: 'type', colorBy: 'line' } },
 ];
 
 let engine = null;
 let cleanup = [];
 // fontes da pessoa (ficam entre trocas de aba, somem ao fechar a página)
-const userFonts = []; // { value, label }
+const userFonts = []; // { value, label, data (pro SVG) }
+let kataFontData = null; // Space Grotesk embutida no SVG
+let motionOpen = false; // a seção Movimento começa fechada
 let localFonts = null; // nomes das famílias do computador
 let uploadCount = 0;
+
+function toDataUrl(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
 
 export const typeModule = {
   id: 'type',
@@ -167,6 +226,7 @@ export const typeModule = {
     let destroyers = [];
     let presetSel = 'default';
     let fontRev = 0;
+    let sel = -1; // a letra escolhida pra editar
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -215,12 +275,50 @@ export const typeModule = {
         cell: S.cell * dpr(),
         speed: SPEEDS[S.speed] ?? 1,
         fontRev,
+        letters: structuredClone(S.letters),
+        selLetter: sel,
         palette: paletteFromPattern(patternState, themeName()),
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
+      history?.recordSoon();
       resultTitle.textContent = `${t('tabType')} · ${tl('m_' + S.mode)} · ${S.mode === 'icons' ? '5×7' : fontLabel(S.font)} · ${themeName()}`;
     }
+    // histórico: cada mudança vira uma versão, com tema, cores e formas (a
+    // fonte enviada não vai junto: só o nome, que vale enquanto a página
+    // estiver aberta)
+    const snap = () => ({
+      state: structuredClone(S),
+      theme: patternState.themeKey || null,
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+    });
+    function applySnap(p) {
+      if (!p || typeof p.state !== 'object') return;
+      Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+      if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
+      if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
+        patternState.themeKey = p.theme || 'custom';
+        if (p.pattern.background) patternState.background = p.pattern.background;
+        patternState.colors = structuredClone(p.pattern.colors);
+        if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+      }
+    }
+    const history = createHistory({
+      id: 'type',
+      capture: snap,
+      restore: (p) => {
+        applySnap(p);
+        presetSel = '';
+        sel = -1;
+        layout();
+        loadFont();
+        update();
+        buildSidebar();
+      },
+      canvas: () => canvas,
+    });
+    const offKeys = history.listenKeys();
+
     // a fonte pode chegar depois: quando carregar, refaz a máscara
     function loadFont() {
       if (S.mode === 'icons') return;
@@ -239,10 +337,11 @@ export const typeModule = {
       try {
         const name = file.name.replace(/\.(ttf|otf|woff2?|ttc)$/i, '');
         const family = `kata-up-${++uploadCount}`;
-        const face = new FontFace(family, await file.arrayBuffer());
+        const buf = await file.arrayBuffer();
+        const face = new FontFace(family, buf);
         await face.load();
         document.fonts.add(face);
-        userFonts.push({ value: family, label: name });
+        userFonts.push({ value: family, label: name, data: await toDataUrl(new Blob([buf], { type: 'font/' + (file.name.split('.').pop() || 'ttf').toLowerCase() })) });
         S.font = family;
         showToast(`${tl('fontAdded')}: ${name}`);
         loadFont();
@@ -271,10 +370,21 @@ export const typeModule = {
     }
 
     // ---------- mouse ----------
-    const onMove = (e) => {
+    const toCanvas = (e) => {
       const r = previewWrap.getBoundingClientRect();
-      engine.setPointer(((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height, true);
+      return [((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height];
     };
+    const onMove = (e) => engine.setPointer(...toCanvas(e), true);
+    // clique: escolhe a letra (editando) ou solta uma onda (mouse Explode)
+    const onDown = (e) => {
+      const [x, y] = toCanvas(e);
+      if (S.editLetters) {
+        sel = engine.letterAt(x, y);
+        update();
+        buildSidebar();
+      } else if (S.hover === 'explode') engine.burst(x, y);
+    };
+    previewWrap.addEventListener('pointerdown', onDown);
     const onLeave = () => engine.setPointer(-1e4, -1e4, false);
     previewWrap.addEventListener('pointermove', onMove);
     previewWrap.addEventListener('pointerleave', onLeave);
@@ -317,6 +427,7 @@ export const typeModule = {
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
     function lucky() {
+      history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       S.mode = pick(MODES);
       S.cell = pick([8, 10, 12, 14, 18]);
@@ -328,26 +439,132 @@ export const typeModule = {
       S.follow = Math.random() < 0.3;
       S.glow = pick([30, 50, 80]);
       S.solid = Math.random() < 0.3;
-      S.backdrop = Math.random() < 0.25;
+      S.bgPat = pick(['none', 'none', 'dots', 'full']);
+      S.knock = S.bgPat === 'full' && Math.random() < 0.6;
+      S.depth3d = !S.knock && Math.random() < 0.3;
+      S.extDir = pick(['ur', 'ul', 'dr', 'dl']);
+      S.curve = pick(['none', 'none', 'none', 'arc', 'circle', 'wave', 'bulge', 'skew']);
+      S.bend = pick([30, 50, 70]);
+      S.repeat = S.curve === 'none' && Math.random() < 0.25;
+      S.rows = pick([3, 4, 5, 6]);
       S.colorBy = pick(['cell', 'cell', 'letter', 'line', 'tone']);
-      S.motion = pick(['none', 'wave', 'spin', 'assemble', 'type', 'breathe']);
+      // quase sempre parado: letra é coisa de pôster
+      S.motion = Math.random() < 0.2 ? pick(['wave', 'spin', 'assemble', 'type', 'breathe']) : 'none';
       S.amount = pick([20, 40, 60]);
       S.weight = pick([400, 500, 700, 700]);
       S.tracking = pick([0, 0, 40, 100]);
       S.seed = 1 + Math.floor(Math.random() * 996);
+      S.letters = {};
+      sel = -1;
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
       loadFont();
       update();
       buildSidebar();
+      history.record();
     }
 
     async function saveSVG(btn) {
-      const blob = await engine.exportSVG();
+      let fontData = userFonts.find((f) => f.value === S.font)?.data || null;
+      if (!fontData && S.font === 'Space Grotesk' && S.mode === 'fill' && S.crisp) {
+        try {
+          kataFontData ||= await toDataUrl(await (await fetch(new URL('../../../fonts/space-grotesk-latin.woff2', import.meta.url))).blob());
+          fontData = kataFontData;
+        } catch {}
+      }
+      const blob = await engine.exportSVG({ fontData });
       if (blob) {
         downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`);
         flashExportSuccess(btn.el);
       }
+    }
+
+    // ---------- letra a letra ----------
+    // as letras na mesma ordem do motor (repetindo, no arco ou na roda, as linhas viram uma, com espaço)
+    const glyphList = () => {
+      const ls = text().replace(/\r/g, '').split('\n');
+      return S.repeat || S.curve === 'circle' || S.curve === 'arc' ? [...ls.map((l) => l.trim()).filter(Boolean).join(' ')] : [...ls.join('')];
+    };
+    function setLetter(patch) {
+      if (sel < 0) return;
+      const cur = { ...(S.letters[sel] || {}), ...patch };
+      for (const k of Object.keys(cur)) if (cur[k] == null) delete cur[k];
+      if (Object.keys(cur).length) S.letters[sel] = cur;
+      else delete S.letters[sel];
+      presetSel = '';
+      update();
+    }
+    function letterEls() {
+      const els = [toggle('editLetters', true)];
+      if (!S.editLetters) return els;
+      const gl = glyphList();
+      if (sel >= gl.length) sel = -1;
+      if (sel < 0 || !gl[sel]?.trim()) {
+        els.push(hint(tl('h_pick')));
+        if (Object.keys(S.letters).length) els.push(createButton({ label: tl('clearAll'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
+        return els;
+      }
+      const ov = S.letters[sel] || {};
+      // qual letra: a palavra com a escolhida destacada (clicável)
+      const word = document.createElement('div');
+      word.className = 'control';
+      const wl = document.createElement('span');
+      wl.className = 'control-label';
+      wl.textContent = tl('letterSel');
+      const wr = document.createElement('div');
+      Object.assign(wr.style, { display: 'flex', flexWrap: 'wrap', gap: '4px' });
+      const pal = paletteFromPattern(patternState, themeName());
+      gl.forEach((ch, i) => {
+        if (!ch.trim()) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = ch;
+        b.className = 'control-button';
+        Object.assign(b.style, { minWidth: '30px', padding: '4px 8px', fontWeight: '600', opacity: i === sel ? '1' : '0.55', outline: i === sel ? `2px solid ${pal.colors[0]}` : 'none', outlineOffset: '1px' });
+        if (S.letters[i]) b.style.textDecoration = 'underline';
+        b.addEventListener('click', () => ((sel = i), update(), buildSidebar()));
+        wr.appendChild(b);
+      });
+      word.append(wl, wr);
+      els.push(word);
+      // cor: as cores do tema (ou Auto)
+      const cwrap = document.createElement('div');
+      cwrap.className = 'control';
+      const cl = document.createElement('span');
+      cl.className = 'control-label';
+      cl.textContent = tl('lcolor');
+      const crow = document.createElement('div');
+      Object.assign(crow.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' });
+      const sw = (label, color, val) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        const on = (ov.color ?? null) === val;
+        Object.assign(b.style, { width: '26px', height: '26px', borderRadius: '50%', cursor: 'pointer', background: color || 'transparent', border: `2px solid ${on ? pal.colors[0] : pal.bg}`, boxShadow: on ? `0 0 0 2px ${pal.bg}` : 'none', color: pal.colors[0], fontSize: '10px', padding: '0' });
+        if (!color) b.textContent = 'A';
+        b.addEventListener('click', () => (setLetter({ color: val }), buildSidebar()));
+        return b;
+      };
+      crow.append(sw(tl('lauto'), null, null), ...pal.colors.map((c, i) => sw(c, c, i)));
+      cwrap.append(cl, crow);
+      els.push(cwrap);
+      els.push(createSlider({ label: tl('lsize'), min: 40, max: 200, step: 5, value: ov.size ?? 100, formatValue: (v) => `${v}%`, onChange: (v) => setLetter({ size: v === 100 ? null : v }) }).el);
+      const nShapes = Math.max(1, (patternState.shapesAllowed || []).length);
+      els.push(createStepper({ label: tl('lshape'), min: 0, max: nShapes, step: 1, value: ov.shape == null ? 0 : ov.shape + 1, formatValue: (v) => (v ? String(v) : tl('shapeAuto')), onChange: (v) => setLetter({ shape: v ? v - 1 : null }) }).el);
+      els.push(
+        createSegmented({
+          label: tl('lturn'),
+          options: ['0', '1', '2', '3'].map((v) => ({ value: v, label: `${v * 90}°` })),
+          value: String(ov.turn || 0),
+          onChange: (v) => setLetter({ turn: +v || null }),
+        }).el
+      );
+      const row = document.createElement('div');
+      row.className = 'ob-dock-row';
+      row.append(createButton({ label: tl('clearOne'), onClick: () => (delete S.letters[sel], update(), buildSidebar()) }).el, createButton({ label: tl('clearAll'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
+      els.push(row);
+      return els;
     }
 
     function buildSidebar() {
@@ -435,6 +652,16 @@ export const typeModule = {
             createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
             slider('leading', 70, 200, 5),
             seg('align', ['left', 'center', 'right']),
+            seg('curve', ['none', 'arc', 'circle', 'wave', 'bulge', 'skew'], { rebuild: true, prefix: 'cv_' }),
+            ...(S.curve !== 'none' ? [slider('bend', 0, 100, 5)] : []),
+            toggle('repeat', true),
+            ...(S.repeat
+              ? [
+                  createStepper({ label: tl('rows'), min: 2, max: 12, step: 1, value: S.rows, onChange: (v) => ((S.rows = v), update()) }).el,
+                  slider('offset', 0, 100, 5),
+                  seg('rowAlt', ['none', 'mirror', 'colors'], { prefix: 'ra_' }),
+                ]
+              : []),
           ],
           { id: 'tp-layout' }
         )
@@ -456,9 +683,22 @@ export const typeModule = {
           toggle('follow', true)
         );
       if (m === 'tone') drawEls.push(slider('glow', 0, 100, 5));
-      if (m === 'fill') drawEls.push(toggle('crisp'), toggle('solid'));
-      drawEls.push(toggle('backdrop'));
+      if (m === 'fill') drawEls.push(toggle('crisp', true), toggle('solid'));
+      // blocos 3D (na Preenchida com borda exata a letra é plana: não entra)
+      const flatFill = m === 'fill' && S.crisp && !S.repeat && S.curve === 'none';
+      if (!flatFill) {
+        drawEls.push(toggle('depth3d', true));
+        if (S.depth3d) drawEls.push(hint(tl('h_depth3d')), slider('depth', 20, 200, 10), seg('extDir', ['ul', 'ur', 'dl', 'dr'], { prefix: 'e_' }));
+      }
       sidebar.appendChild(createSection(tl('draw'), drawEls, { id: 'tp-draw' }));
+
+      // fundo
+      const bgEls = [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_' })];
+      if (S.bgPat === 'full') bgEls.push(toggle('knock', true), ...(S.knock ? [hint(tl('h_knock'))] : []));
+      sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
+
+      // letra a letra
+      sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));
 
       // formas e cores: os blocos de todas as abas
       sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
@@ -479,8 +719,12 @@ export const typeModule = {
         if (S.motion !== 'type') motEls.push(slider('amount', 0, 100, 5));
         motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '' }));
       }
-      motEls.push(seg('hover', ['off', 'push', 'grow', 'spin'], { prefix: 'h_' }));
-      sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion' }));
+      if (S.curve !== 'none') motEls.push(toggle('curveMove'));
+      if (S.repeat) motEls.push(toggle('marquee'));
+      motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
+      if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
+      const moving = S.motion !== 'none' || S.curveMove || S.marquee || S.hover !== 'off';
+      sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
       orderSections(sidebar, { rest: ['tp-motion'] });
 
       // dock
@@ -491,15 +735,18 @@ export const typeModule = {
         options: presetOpts,
         value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
         onChange: (v) => {
+          history.record();
           presetSel = v;
           // o texto e a fonte são da pessoa: o preset não mexe
           const keep = { format: S.format, text: S.text, font: S.font };
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
           if (p) Object.assign(S, structuredClone(p.state));
+          sel = -1;
           loadFont();
           update();
           buildSidebar();
+          history.record();
         },
       });
       let recBtn;
@@ -509,7 +756,7 @@ export const typeModule = {
         onClick: () => {
           if (engine.isRecording()) return;
           const lab = recBtn.el.querySelector('.control-button-label');
-          if (S.motion === 'none') {
+          if (!engine.isAnimating()) {
             S.motion = 'wave';
             update();
             buildSidebar();
@@ -544,7 +791,8 @@ export const typeModule = {
       const r2 = document.createElement('div');
       r2.className = 'ob-dock-row';
       r2.append(createButton({ label: tl('lucky'), onClick: lucky }).el, svgBtn.el, pngBtn.el, recBtn.el);
-      dock.append(r1, r2);
+      dock.append(history.el, r1, r2);
+      history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;
     }
@@ -570,8 +818,11 @@ export const typeModule = {
       () => window.removeEventListener('resize', onResize),
       offLang,
       () => destroyers.forEach((d) => d()),
+      offKeys,
+      () => history.destroy(),
       () => previewWrap.removeEventListener('pointermove', onMove),
       () => previewWrap.removeEventListener('pointerleave', onLeave),
+      () => previewWrap.removeEventListener('pointerdown', onDown),
       () => previewWrap.removeEventListener('dragover', onDragOver),
       () => previewWrap.removeEventListener('drop', onDrop),
     ];

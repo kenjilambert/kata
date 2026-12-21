@@ -1,6 +1,7 @@
 // Fonte feita só de formas: cada letra é uma grade de 5x7 casas, e cada casa
-// ligada vira uma forma do Kata. Acentos caem na letra sem acento; o que não
-// tem desenho vira "?".
+// ligada vira uma forma do Kata. Acentos são casas também: duas fileiras em
+// cima da letra (agudo, grave, circunflexo, til, trema) e duas embaixo (a
+// cedilha). O que não tem desenho vira "?".
 const G = {
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
@@ -65,8 +66,27 @@ const G = {
 
 export const GLYPH_W = 5;
 export const GLYPH_H = 7;
+// acentos: 2 fileiras; em cima ficam separados da letra por 1 fileira vazia
+export const MARK_TOP = 3;
+export const MARK_BOTTOM = 2;
+const TOP = {
+  '\u0301': ['...#.', '..#..'], // agudo
+  '\u0300': ['.#...', '..#..'], // grave
+  '\u0302': ['..#..', '.#.#.'], // circunflexo
+  '\u0303': ['.##.#', '#.##.'], // til
+  '\u0308': ['.#.#.', '.....'], // trema
+  '\u030a': ['..#..', '.#.#.'], // bolinha (vira circunflexo)
+};
+const CEDILLA = ['..#..', '.##..'];
 
+// { rows: 7 fileiras da letra, top: 2 fileiras do acento ou null, bottom: cedilha ou null }
 export function glyphFor(ch) {
-  const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  return G[base] || (base.trim() === '' ? G[' '] : G['?']);
+  const d = ch.normalize('NFD');
+  const base = (d[0] || ' ').toUpperCase();
+  const marks = [...d.slice(1)];
+  const rows = G[base] || (base.trim() === '' ? G[' '] : G['?']);
+  let top = null;
+  for (const m of marks) if (TOP[m]) top = TOP[m];
+  const bottom = marks.includes('\u0327') ? CEDILLA : null;
+  return { rows, top, bottom };
 }
