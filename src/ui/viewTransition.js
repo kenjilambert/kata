@@ -32,7 +32,19 @@ export function withViewTransition(updateFn, targets) {
   list.forEach(({ element, name }) => {
     if (element && name) element.style.viewTransitionName = name;
   });
-  const transition = document.startViewTransition(updateFn);
+  // a troca não pode depender da animação: com a placa de vídeo caída o
+  // navegador às vezes nunca chega a chamar o updateFn, e aí nenhuma aba
+  // abria mais. Se ele não começar em 1,5 s, pula a animação e troca direto.
+  let started = false;
+  let runP = null;
+  const run = () => {
+    if (!started) {
+      started = true;
+      runP = Promise.resolve().then(updateFn);
+    }
+    return runP;
+  };
+  const transition = document.startViewTransition(run);
   // Um startViewTransition devolve 3 promises (ready/updateCallbackDone/
   // finished); quando uma troca chega em cima da outra rápido demais (ex.:
   // clicar em várias abas seguidas), o navegador CANCELA a transição antiga
@@ -53,5 +65,14 @@ export function withViewTransition(updateFn, targets) {
   // pelo "skipped" (isso só afeta finished/ready) — então aqui não precisa
   // de .catch nenhum, o erro real continua propagando normalmente pra quem
   // chamou tratar.
-  return transition.updateCallbackDone;
+  const fallback = new Promise((resolve) => {
+    setTimeout(() => {
+      if (started) return resolve(runP);
+      try {
+        transition.skipTransition();
+      } catch {}
+      resolve(run());
+    }, 1500);
+  });
+  return Promise.race([transition.updateCallbackDone.then(() => runP), fallback]);
 }

@@ -4456,8 +4456,8 @@ body {
   }
 }
 
-/* Textura: aviso no lugar da imagem quando a placa de vídeo falha */
-.tx-preview.tx-fail {
+/* aviso no lugar da imagem quando a placa de vídeo falha (ui/glFail.js) */
+.gl-fail {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4468,7 +4468,7 @@ body {
   color: var(--text);
   background: var(--bg);
 }
-.tx-preview.tx-fail p {
+.gl-fail p {
   margin: 0;
   max-width: 360px;
   line-height: 1.5;

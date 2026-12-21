@@ -102,9 +102,9 @@ vec3 srcColor(vec2 uv) {
     // a imagem cobre o quadro (corta o que sobra, sem esticar)
     float ar = uRes.x / uRes.y;
     vec2 s = ar > uSrcAspect ? vec2(1.0, uSrcAspect / ar) : vec2(ar / uSrcAspect, 1.0);
-    return texture(uSrc, (uv - 0.5) * s + 0.5).rgb;
+    return textureLod(uSrc, (uv - 0.5) * s + 0.5, 0.0).rgb;
   }
-  if (uSource == 3) return vec3(clamp(1.0 - texture(uSim, uv).g * 3.2, 0.0, 1.0));
+  if (uSource == 3) return vec3(clamp(1.0 - textureLod(uSim, uv, 0.0).g * 3.2, 0.0, 1.0));
   if (uSource == 1) {
     vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
     float a = atan(c.y, c.x);
@@ -193,7 +193,7 @@ vec3 nearestTone(vec3 c, float jitter) {
   return out1;
 }
 
-float toneUV(vec2 uv, float row) { return tone(texture(uPre, uv).rgb); }
+float toneUV(vec2 uv, float row) { return tone(textureLod(uPre, uv, 0.0).rgb); }
 
 // poucos tons
 float post(float t) {
@@ -241,14 +241,14 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
   float pick = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : 0.0;
   int mode = lines ? 3 : uMode;
   int op = 0;
-  if (uPaintOp > 0 && texture(uPaint, cuv).r > 0.5) op = uPaintOp;
+  if (uPaintOp > 0 && textureLod(uPaint, cuv, 0.0).r > 0.5) op = uPaintOp;
   if (op == 4) mode = uMode2;
   if (uMaskOn > 0) {
-    bool inside = texture(uMask, cuv).r > 0.5;
+    bool inside = textureLod(uMask, cuv, 0.0).r > 0.5;
     if (inside != (uMaskOn == 1)) return C;
   }
   if (op == 3) return C;
-  vec3 sc = texture(uPre, cuv).rgb;
+  vec3 sc = textureLod(uPre, cuv, 0.0).rgb;
   float t = tone(sc);
   // bordas e "formas seguem a imagem" usam a mesma conta: o quanto o tom muda
   if (uEdge > 0.001 || (uFlowAlign == 1 && !lines)) {
@@ -355,7 +355,7 @@ void main() {
   }
   // linhas: cada fileira é uma linha, lida pixel a pixel (menos onde o pincel troca o jeito)
   vec2 uv = px / res;
-  bool lines = !data && uMode == 3 && !(uPaintOp == 4 && texture(uPaint, uv).r > 0.5);
+  bool lines = !data && uMode == 3 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5);
   Cell C = cellAt(id, lines ? uv : (id + 0.5) * cs / res, cs, base, row, lines);
   if (data) {
     // SVG: este pixel é uma casa; guarda forma, giro, cor e tamanho
@@ -389,7 +389,7 @@ void main() {
       vec2 qi = (l2 - 0.5) / max(sz * 0.78, 0.001) + 0.5;
       m2 = max(0.0, m2 - (sz < 0.1 ? 0.0 : shapeMask(qi, k2, r2, f2 / max(sz, 0.05), 0.0)));
     }
-    if (uMaskOn > 0 && (texture(uMask, uv).r > 0.5) != (uMaskOn == 1)) m2 = 0.0;
+    if (uMaskOn > 0 && (textureLod(uMask, uv, 0.0).r > 0.5) != (uMaskOn == 1)) m2 = 0.0;
     vec3 c2 = uToneN > 1 ? uTones[uToneN > 2 ? 1 : 0] : uTones[0];
     col = mix(col, c2, m2);
   }

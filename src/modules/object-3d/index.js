@@ -2,6 +2,7 @@
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
+import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -300,7 +301,14 @@ export const objectModule = {
     root.appendChild(stage);
     container.appendChild(root);
 
-    engine = createObjectEngine(canvas);
+    try {
+      engine = createObjectEngine(canvas);
+    } catch (err) {
+      console.error(err);
+      showGlFail(previewWrap, 'fail');
+      return;
+    }
+    const offGlLoss = watchGlLoss(canvas, previewWrap);
     // Voltar / Avançar e a faixa de versões: cada versão é o preset inteiro
     // (o mesmo do link), então volta tudo, tema e formas incluídos
     const history = createHistory({
@@ -322,6 +330,7 @@ export const objectModule = {
     });
     const offHistoryKeys = history.listenKeys();
     cleanupHistory = () => {
+      offGlLoss();
       offHistoryKeys();
       history.destroy();
     };

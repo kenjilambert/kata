@@ -16,6 +16,7 @@ import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes
 import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { createIllusionEngine, KINDS, diskMinQ } from './engine.js';
+import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
 import { encodePreset, decodePreset } from '../object-3d/presets.js';
@@ -381,9 +382,10 @@ export const illusionModule = {
       pendingPaint = null;
     } catch (err) {
       console.error(err);
-      previewWrap.textContent = 'WebGL2';
+      showGlFail(previewWrap, 'fail');
       return;
     }
+    const offGlLoss = watchGlLoss(canvas, previewWrap);
 
     const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     function layout() {
@@ -1158,6 +1160,7 @@ export const illusionModule = {
       update();
     });
     cleanup = [
+      offGlLoss,
       () => closeVariations?.(),
       () => (clearTimeout(wheelT), cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       offKeys,

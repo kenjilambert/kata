@@ -2,6 +2,7 @@
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
+import { showGlFail } from '../../ui/glFail.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
@@ -24,9 +25,6 @@ import { createTextureEngine } from './engine.js';
 
 const L = {
   pt: {
-    glFail: 'Este navegador não conseguiu ligar o desenho em placa de vídeo (WebGL2) que a Textura usa. Tente outro navegador ou atualize este.',
-    glLost: 'A placa de vídeo parou de desenhar a Textura (pode ser falta de memória). Feche outras abas pesadas e tente de novo.',
-    glRetry: 'Tentar de novo',
     source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_reaction: 'Reação',
     reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Labirinto', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
@@ -58,9 +56,6 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando o loop…',
   },
   en: {
-    glFail: "This browser couldn't start the graphics-card drawing (WebGL2) Texture uses. Try another browser or update this one.",
-    glLost: 'The graphics card stopped drawing Texture (maybe out of memory). Close other heavy tabs and try again.',
-    glRetry: 'Try again',
     source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
     reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Maze', r_coral: 'Coral', r_split: 'Split',
     reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
@@ -207,18 +202,10 @@ export const textureModule = {
       engine = createTextureEngine(canvas);
     } catch (err) {
       console.error(err);
-      previewWrap.classList.add('tx-fail');
-      previewWrap.textContent = tl('glFail');
+      showGlFail(previewWrap, 'fail');
       return;
     }
-    engine.onContextLost(() => {
-      previewWrap.classList.add('tx-fail');
-      previewWrap.textContent = '';
-      const msg = document.createElement('p');
-      msg.textContent = tl('glLost');
-      const again = createButton({ label: tl('glRetry'), variant: 'primary', onClick: () => location.reload() });
-      previewWrap.append(msg, again.el);
-    });
+    engine.onContextLost(() => previewWrap.isConnected && showGlFail(previewWrap, 'lost'));
 
     const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // nitidez da prévia: a tela de retina pediria 4× os pixels; a Textura
