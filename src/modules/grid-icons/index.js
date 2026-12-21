@@ -1,5 +1,5 @@
 import { PRESETS, clonePreset } from '../../core/palette.js';
-import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../../core/color.js';
+import { hexToHsl, hslToHex, generateHarmoniousPalette, contrastRatio } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
   patternState,
@@ -87,6 +87,160 @@ function persistSavedPresets(list) {
   }
 }
 
+// --- limpeza de snapshot vindo de fora (link #k=, código colado, preset do
+// localStorage, Galeria). Tudo aqui vira markup SVG via innerHTML, então só
+// passa o que a própria UI conseguiria produzir: chaves conhecidas, cores
+// hex, números dentro da faixa dos controles, formas que existem. Sem isso
+// um link montado à mão injetava HTML na página ou travava a aba
+// (resolução 5000, forma inexistente).
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+const CUSTOM_KEY_RE = /^custom:(\d+)$/;
+const MASK_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+const SNAPSHOT_ENUMS = {
+  detailGradient: ['uniform', 'edge', 'center'],
+  symmetry: SYMMETRY_VALUES,
+  densityGradient: ['none', 'linear', 'radial'],
+  gradientDirection: [...LINEAR_GRADIENT_DIRECTIONS, 'center-out', 'edge-out'],
+};
+const SNAPSHOT_BOOLEANS = [
+  'fillEnabled',
+  'strokeEnabled',
+  'gradientFillEnabled',
+  'grainEnabled',
+  'transparentBg',
+  'blackIcon',
+  'invertColors',
+];
+// [mín, máx, inteiro?] — mesma faixa dos sliders (ou um pouco mais larga
+// quando o valor vem de randomização, ex.: strokeWidth)
+const SNAPSHOT_NUMBERS = {
+  resolution: [2, 10, true],
+  fillDensity: [0.05, 1, false],
+  subdivisionChance: [0, 1, false],
+  strokeWidth: [0.05, 0.6, false],
+  strokeOutlineWidth: [0.1, 1.5, false],
+  gradientFillAngle: [0, 360, false],
+  grainIntensity: [0, 1, false],
+  grainSize: [0, 1, false],
+  gradientStrength: [0, 1, false],
+};
+const SNAPSHOT_MAX_COLORS = 32;
+const SNAPSHOT_MAX_STOPS = 16;
+const SNAPSHOT_MAX_CUSTOM_SHAPES = 32;
+
+function isHexColor(v) {
+  return typeof v === 'string' && HEX_COLOR_RE.test(v);
+}
+
+function clampNumber(v, min, max, integer) {
+  const n = Number(v);
+  if (typeof v === 'boolean' || v === null || v === '' || !Number.isFinite(n)) return undefined;
+  const clamped = Math.min(max, Math.max(min, n));
+  return integer ? Math.round(clamped) : clamped;
+}
+
+// ícone SVG enviado: passa de novo pelo mesmo filtro do upload (allowlist),
+// já que o markup guardado no link/preset pode ter sido editado à mão
+function sanitizeCustomShape(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.key !== 'string' || !CUSTOM_KEY_RE.test(raw.key)) return null;
+  if (raw.kind === 'mask') {
+    if (typeof raw.maskDataUrl !== 'string' || !MASK_DATA_URL_RE.test(raw.maskDataUrl)) return null;
+    return { key: raw.key, kind: 'mask', maskDataUrl: raw.maskDataUrl };
+  }
+  if (raw.kind !== 'vector') return null;
+  const vb = raw.viewBox;
+  if (!vb || typeof vb !== 'object') return null;
+  const nums = [vb.minX, vb.minY, vb.width, vb.height].map(Number);
+  if (!nums.every((n) => Number.isFinite(n)) || nums[2] <= 0 || nums[3] <= 0) return null;
+  if (typeof raw.innerMarkup !== 'string') return null;
+  const isStrokeIcon = raw.paint === 'stroke';
+  const strokeWidth = clampNumber(raw.strokeWidth, 0.01, 1000, false) ?? 2;
+  // ícone de contorno: o filtro lê a pintura da raiz, então reconstrói ela
+  const rootPaint = isStrokeIcon ? ` fill="none" stroke="currentColor" stroke-width="${strokeWidth}"` : '';
+  const clean = sanitizeSvgForRecolor(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${nums.join(' ')}"${rootPaint}>${raw.innerMarkup}</svg>`
+  );
+  if (!clean) return null;
+  const shape = { key: raw.key, kind: 'vector', viewBox: clean.viewBox, innerMarkup: clean.innerMarkup };
+  if (clean.paint === 'stroke') {
+    shape.paint = 'stroke';
+    shape.strokeWidth = clean.strokeWidth;
+  }
+  return shape;
+}
+
+// devolve um snapshot NOVO só com campos válidos, ou null se faltar o
+// essencial (cores). Campos inválidos somem — o state fica com o valor atual.
+function sanitizeSnapshot(raw, themeKeys = []) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+
+  const colors = Array.isArray(raw.colors)
+    ? raw.colors
+        .filter((c) => c && typeof c === 'object' && isHexColor(c.color))
+        .slice(0, SNAPSHOT_MAX_COLORS)
+        .map((c) => ({ color: c.color, weight: clampNumber(c.weight, 0, 100, false) ?? 1 }))
+    : [];
+  if (!colors.length) return null;
+  out.colors = colors;
+
+  if (typeof raw.themeKey === 'string') {
+    out.themeKey = raw.themeKey === 'custom' || themeKeys.includes(raw.themeKey) ? raw.themeKey : 'custom';
+  }
+  const seed = clampNumber(raw.seed, 0, 4294967295, true);
+  if (seed !== undefined) out.seed = seed;
+  for (const [key, [min, max, integer]] of Object.entries(SNAPSHOT_NUMBERS)) {
+    const v = clampNumber(raw[key], min, max, integer);
+    if (v !== undefined) out[key] = v;
+  }
+  for (const [key, allowed] of Object.entries(SNAPSHOT_ENUMS)) {
+    if (allowed.includes(raw[key])) out[key] = raw[key];
+  }
+  if ([0, 90, 180, 270].includes(raw.rotation)) out.rotation = raw.rotation;
+  for (const key of SNAPSHOT_BOOLEANS) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
+  // preset antigo (antes de fill/stroke separados) — só a comparação com 'outline' importa
+  if (raw.fillMode === 'outline' || raw.fillMode === 'solid') out.fillMode = raw.fillMode;
+  for (const key of ['background', 'strokeColor', 'grainColor']) {
+    if (isHexColor(raw[key])) out[key] = raw[key];
+  }
+
+  if (Array.isArray(raw.gradientStops)) {
+    const stops = raw.gradientStops
+      .filter((s) => s && typeof s === 'object' && isHexColor(s.color))
+      .slice(0, SNAPSHOT_MAX_STOPS)
+      .map((s) => ({ position: clampNumber(s.position, 0, 1, false) ?? 0, color: s.color }));
+    if (stops.length >= 2) out.gradientStops = stops;
+  }
+
+  const customShapes = [];
+  const seenCustom = new Set();
+  if (Array.isArray(raw.customShapes)) {
+    for (const s of raw.customShapes.slice(0, SNAPSHOT_MAX_CUSTOM_SHAPES)) {
+      const clean = sanitizeCustomShape(s);
+      if (clean && !seenCustom.has(clean.key)) {
+        seenCustom.add(clean.key);
+        customShapes.push(clean);
+      }
+    }
+  }
+  out.customShapes = customShapes;
+  // contador nunca abaixo de um índice já usado (senão o próximo upload repetia a chave)
+  const maxCustomIndex = customShapes.reduce((m, s) => Math.max(m, Number(CUSTOM_KEY_RE.exec(s.key)[1])), -1);
+  out.customShapeCounter = Math.max(maxCustomIndex + 1, clampNumber(raw.customShapeCounter, 0, 1e6, true) ?? 0);
+
+  const shapesAllowed = Array.isArray(raw.shapesAllowed)
+    ? [...new Set(raw.shapesAllowed.filter((k) => typeof k === 'string' && (Object.hasOwn(SHAPES, k) || seenCustom.has(k))))]
+    : [];
+  out.shapesAllowed = shapesAllowed.length ? shapesAllowed : ['square'];
+
+  // os dois desligados = ícone vazio; a UI nunca deixa chegar nisso
+  if (out.fillEnabled === false && out.strokeEnabled === false) out.fillEnabled = true;
+  return out;
+}
+
 let cleanupPaste = null;
 let cleanupLang = null;
 let cleanupThemeDropdown = null;
@@ -130,15 +284,13 @@ export const gridIconsModule = {
     // site pela primeira vez; melhor deixar tudo à vista de cara. No
     // mobile isso já valia (calculado 1x no mount — não muda se a pessoa
     // girar a tela ou redimensionar depois); agora vale igual no desktop.
-    const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
-    // versão AO VIVO da checagem acima. A const é fixada na montagem de
-    // propósito (a estrutura da sidebar/aba de categorias é montada uma vez
-    // só), mas computePreviewBoxSize roda de novo a cada resize — e usando o
-    // valor congelado, girar o celular cruzando os 768px fazia ele medir o
-    // elemento errado (toolbarRail é display:none no desktop, offsetHeight
-    // 0), calculando um preview ~80px mais alto do que cabe e cortando a
-    // trilha de botões até trocar de aba ou recarregar.
-    const isMobileNow = () => window.matchMedia('(max-width: 768px)').matches;
+    // checagem AO VIVO: o CSS troca de layout em 768px a qualquer momento
+    // (janela encaixada na metade da tela, tablet girando). Antes a estrutura
+    // da sidebar era fixada na montagem, e cruzar os 768px deixava o painel
+    // mobile sem a barra de categorias — nenhum ajuste aparecia. A sidebar é
+    // refeita quando a media query muda (ver mobileQuery mais abaixo).
+    const mobileQuery = window.matchMedia('(max-width: 768px)');
+    const isMobileNow = () => mobileQuery.matches;
     const collapsedSections = {
       reference: false,
       grid: false,
@@ -174,6 +326,11 @@ export const gridIconsModule = {
     // guarda o ícone "cru" (sempre quadrado 1:1, o resultado editável de
     // sempre) — nunca muda com o "Formato de exportação".
     let currentIconSvg = '';
+    // cache do preview: redimensionar a janela só muda o tamanho da caixa, não
+    // precisa gerar nem parsear a composição de novo (ver updatePreviewFrame)
+    let framedSvgDirty = true;
+    let lastFramedRatio = null;
+    let shownPreviewSvg = null;
     // já com o "Formato de exportação" aplicado — igual a currentIconSvg
     // quando o formato é quadrado; nos outros formatos é uma composição
     // própria gerada por generateFramedIcon (ver updatePreviewFrame). É o
@@ -268,9 +425,16 @@ export const gridIconsModule = {
     // usado tanto por presets salvos (applyPreset) quanto pelo código
     // compartilhável (ver seção "Compartilhar") — os dois carregam o mesmo
     // formato de snapshot (buildBaseSnapshot), só a origem dele muda.
-    function applySnapshot(snapshot) {
+    function applySnapshot(rawSnapshot) {
+      // presets/Galeria (localStorage) e links são de fora: só entra o que
+      // passa pela limpeza. Devolve false se não sobrou nada aproveitável.
+      const snapshot = sanitizeSnapshot(rawSnapshot, themeKeys);
+      if (!snapshot) return false;
       pushToHistory();
       Object.assign(state, snapshot);
+      // cópia própria: o editor de degradê muta a lista no lugar, e sem isso
+      // mexer num stop alterava o preset salvo (e o localStorage) junto
+      if (Array.isArray(snapshot.gradientStops)) state.gradientStops = snapshot.gradientStops.map((s) => ({ ...s }));
       // fallbacks nas 3 listas: um snapshot sem elas (código compartilhado
       // truncado, preset de uma versão antiga do app) estourava TypeError
       // AQUI — depois do Object.assign acima, ou seja, com o state já
@@ -283,6 +447,7 @@ export const gridIconsModule = {
       refreshGridOverrideIfEditing();
       buildSidebar();
       render();
+      return true;
     }
 
     function applyPreset(preset) {
@@ -301,7 +466,7 @@ export const gridIconsModule = {
         // no mobile a seção não colapsa mais sozinha — ver
         // .gi-mobile-category-tabs: lá é a aba de categoria que decide
         // qual seção aparece, não o chevron de cada uma.
-        collapsed: isMobileViewport ? false : !!collapsedSections[id],
+        collapsed: isMobileNow() ? false : !!collapsedSections[id],
         onToggleCollapse: (collapsed) => {
           collapsedSections[id] = collapsed;
         },
@@ -585,8 +750,12 @@ export const gridIconsModule = {
       refreshGridOverrideIfEditing();
       render();
     }
+    // as variações moram na aba "Variações" (escondida enquanto "Resultado"
+    // está aberta) — gera e já mostra a aba, senão o clique parecia não fazer nada
     function handleShowVariations() {
       renderVariations();
+      variationsTabInput.checked = true;
+      variationsTabInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
     function handleLucky() {
       randomizeAll();
@@ -735,6 +904,10 @@ export const gridIconsModule = {
     const resultTabInput = createStageTabInput('gi-stage-tab-result', true);
     const variationsTabInput = createStageTabInput('gi-stage-tab-variations', false);
     const historyTabInput = createStageTabInput('gi-stage-tab-history', false);
+    // abrir a aba Variações direto (sem o botão) também mostra algo
+    variationsTabInput.addEventListener('change', () => {
+      if (variationsTabInput.checked && !variationsRow.childElementCount) renderVariations();
+    });
 
     const resultTabLabel = createStageTabLabel(resultTabInput.id, t('resultTitle'));
     const variationsTabLabel = createStageTabLabel(variationsTabInput.id, t('variationsLabel'));
@@ -829,12 +1002,30 @@ export const gridIconsModule = {
         gradientDirection: state.gradientDirection,
         gradientStrength: state.gradientStrength,
         appearance: {
-          transparentBackground: state.transparentBg || state.blackIcon,
+          // silhueta invertida desenha o próprio fundo (a "tinta"); sem ele as
+          // células, pintadas na cor do fundo do tema, sumiam
+          transparentBackground: state.transparentBg || (state.blackIcon && !state.invertColors),
           silhouette: state.blackIcon,
           invert: state.invertColors,
-          inkColor: '#000000',
+          inkColor: silhouetteInkColor(),
         },
       };
+    }
+
+    // silhueta invertida = cor do fundo do tema sobre a tinta. Tema escuro
+    // sobre preto não se lê, então aí a tinta vira creme.
+    function silhouetteInkColor() {
+      if (!(state.blackIcon && state.invertColors)) return '#000000';
+      const ratio = contrastRatio(state.background || '#000000', '#000000');
+      return Number.isFinite(ratio) && ratio < 3 ? '#f1eec0' : '#000000';
+    }
+
+    // o que fica ATRÁS do SVG (preview e export). Silhueta preta sai com fundo
+    // transparente; no preview ganha creme atrás pra não sumir no escuro.
+    function backdropColor({ forExport = false } = {}) {
+      if (state.blackIcon && !state.invertColors) return forExport ? null : '#f1eec0';
+      if (state.transparentBg) return null;
+      return state.background || null;
     }
 
     function iconSvg(seed, size = ICON_SIZE) {
@@ -846,25 +1037,16 @@ export const gridIconsModule = {
     // deixa de fazer sentido (ex: resolução mudou, a grade nem tem mais o mesmo
     // tamanho) e a gente descarta o congelamento pra voltar a gerar ao vivo.
     // Rotação fica de fora de propósito: só gira o resultado editado junto,
-    // não invalida a edição.
+    // não invalida a edição. Idem tudo que só muda o DESENHO (contorno,
+    // degradê interno, grão, fundo transparente) — buildIconGrid nem lê
+    // esses campos, e antes mexer neles apagava os blocos editados à mão.
+    // Silhueta/inverter ficam: resolveCellColor grava a cor na célula.
     function generationSignature() {
       return JSON.stringify({
         resolution: state.resolution,
         fillDensity: state.fillDensity,
         subdivisionChance: state.subdivisionChance,
         detailGradient: state.detailGradient,
-        fillEnabled: state.fillEnabled,
-        strokeEnabled: state.strokeEnabled,
-        strokeColor: state.strokeColor,
-        strokeWidth: state.strokeWidth,
-        strokeOutlineWidth: state.strokeOutlineWidth,
-        gradientFillEnabled: state.gradientFillEnabled,
-        gradientFillAngle: state.gradientFillAngle,
-        gradientStops: state.gradientStops,
-        grainEnabled: state.grainEnabled,
-        grainIntensity: state.grainIntensity,
-        grainSize: state.grainSize,
-        grainColor: state.grainColor,
         symmetry: state.symmetry,
         shapesAllowed: state.shapesAllowed,
         background: state.background,
@@ -875,7 +1057,6 @@ export const gridIconsModule = {
         useImageGuide: state.useImageGuide,
         structureImageUrl: state.structureImageUrl,
         customShapes: state.customShapes.map((s) => s.key),
-        transparentBg: state.transparentBg,
         blackIcon: state.blackIcon,
         invertColors: state.invertColors,
       });
@@ -936,10 +1117,14 @@ export const gridIconsModule = {
       if (!state.gridOverride) return;
       const a = state.gridOverride[r1][c1];
       if (r1 === r2 && c1 === c2) {
+        if (!(rotationDelta % 360)) return;
+        // edição à mão também entra no histórico (Ctrl+Z desfaz o bloco)
+        pushToHistory();
         if (rotationDelta) a.manualRotation = ((a.manualRotation || 0) + rotationDelta + 360) % 360;
         render();
         return;
       }
+      pushToHistory();
       const b = state.gridOverride[r2][c2];
       a.manualRotation = ((a.manualRotation || 0) + rotationDelta + 360) % 360;
       state.gridOverride[r1][c1] = b;
@@ -966,6 +1151,7 @@ export const gridIconsModule = {
 
     function recolorGridCell(r, c, color) {
       if (!state.gridOverride) return;
+      pushToHistory();
       const cell = state.gridOverride[r][c];
       if (cell.shape === 'subdivided') {
         Object.values(cell.subCells).forEach((sub) => {
@@ -981,6 +1167,7 @@ export const gridIconsModule = {
     // mantendo a cor que ele já tinha.
     function reshapeGridCell(r, c, shapeKey, shapeDef) {
       if (!state.gridOverride) return;
+      pushToHistory();
       const cell = state.gridOverride[r][c];
       const previousColor =
         cell.shape === 'subdivided'
@@ -1273,7 +1460,9 @@ export const gridIconsModule = {
       } else {
         currentIconSvg = iconSvg(state.seed);
       }
-      preview.innerHTML = currentIconSvg;
+      // conteúdo mudou: updatePreviewFrame recompõe o formato e põe no preview
+      // (antes o SVG era parseado duas vezes a cada ajuste)
+      framedSvgDirty = true;
       syncGridEditorOverlay();
       updatePreviewFrame();
     }
@@ -1389,12 +1578,20 @@ export const gridIconsModule = {
       // sempre acompanhando a largura atual do preview (ver
       // .gi-stage-toolbar em style.css).
       stage.style.setProperty('--gi-preview-w', `${w}px`);
-      previewWrap.style.background = state.transparentBg ? '' : state.background || '';
+      previewWrap.style.background = backdropColor() || '';
       preview.style.width = '100%';
       preview.style.height = '100%';
-      currentFramedIconSvg =
-        ratio === 1 ? currentIconSvg : generateFramedIcon(iconParams(state.seed, ICON_SIZE), ratio);
-      preview.innerHTML = currentFramedIconSvg;
+      if (ratio === 1) {
+        currentFramedIconSvg = currentIconSvg;
+      } else if (framedSvgDirty || ratio !== lastFramedRatio) {
+        currentFramedIconSvg = generateFramedIcon(iconParams(state.seed, ICON_SIZE), ratio);
+      }
+      framedSvgDirty = false;
+      lastFramedRatio = ratio;
+      if (currentFramedIconSvg !== shownPreviewSvg) {
+        preview.innerHTML = currentFramedIconSvg;
+        shownPreviewSvg = currentFramedIconSvg;
+      }
       // o controle de blocos só existe no formato quadrado (ver
       // syncGridEditorOverlay) — se essa condição mudou desde a última vez
       // (trocou de/para quadrado), precisa criar ou remover o overlay de
@@ -1446,16 +1643,24 @@ export const gridIconsModule = {
       }
     }
 
+    function createHistoryThumb(entry) {
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'gi-history-thumb';
+      thumb.innerHTML = entry.svg;
+      // guarda o estado atual antes de voltar (sliders não geram histórico
+      // sozinhos — sem isso o ajuste fino se perdia ao clicar numa miniatura)
+      thumb.addEventListener('click', () => {
+        // a miniatura clicada pode ser a mais antiga e sair pelo limite aqui
+        pushToHistory(entry);
+        restoreHistoryEntry(entry);
+      });
+      return thumb;
+    }
+
     function renderHistory() {
       historyRow.innerHTML = '';
-      history.forEach((entry) => {
-        const thumb = document.createElement('button');
-        thumb.type = 'button';
-        thumb.className = 'gi-history-thumb';
-        thumb.innerHTML = entry.svg;
-        thumb.addEventListener('click', () => restoreHistoryEntry(entry));
-        historyRow.appendChild(thumb);
-      });
+      history.forEach((entry) => historyRow.appendChild(createHistoryThumb(entry)));
     }
 
     // campos que dá pra guardar em JSON (localStorage) — exclui imagem de
@@ -1520,7 +1725,8 @@ export const gridIconsModule = {
         if (!snapshot || typeof snapshot !== 'object') return null;
         if (!Array.isArray(snapshot.colors) || !snapshot.colors.length) return null;
         if (!Array.isArray(snapshot.shapesAllowed) || !snapshot.shapesAllowed.length) return null;
-        return snapshot;
+        // mesma limpeza do applySnapshot: recusa aqui o que não teria como aplicar
+        return sanitizeSnapshot(snapshot, themeKeys);
       } catch (err) {
         return null;
       }
@@ -1539,22 +1745,45 @@ export const gridIconsModule = {
       } catch (err) {
         /* já estava sem escape */
       }
-      const snapshot = decodeShareCode(code);
-      if (snapshot) {
-        applySnapshot(snapshot);
-        showToast(t('linkAppliedToast'), { kind: 'success' });
-      } else {
-        showToast(t('linkInvalidToast'), { kind: 'error' });
-      }
+      // limpa o hash ANTES de aplicar: se o link quebrar algo, um F5 não
+      // repete o erro pra sempre
       window.history.replaceState(null, '', `${location.pathname}${location.search}`);
+      const snapshot = decodeShareCode(code);
+      let applied = false;
+      try {
+        applied = !!snapshot && applySnapshot(snapshot);
+      } catch (err) {
+        console.error(err);
+      }
+      if (applied) showToast(t('linkAppliedToast'), { kind: 'success' });
+      else showToast(t('linkInvalidToast'), { kind: 'error' });
     }
 
-    function revokeUrlUnlessInHistory(url) {
-      if (!url) return;
-      const stillReferenced = history.some(
-        (entry) => entry.snapshot.structureImageUrl === url || entry.snapshot.colorImageUrl === url,
-      );
-      if (!stillReferenced) URL.revokeObjectURL(url);
+    // URLs blob das imagens de referência só podem ser liberadas quando nada
+    // mais aponta pra elas (state, histórico ou refazer) — por isso a checagem
+    // roda quando entradas SAEM do histórico/refazer, não na troca de imagem
+    // (aí a entrada recém-criada ainda usa a URL antiga).
+    // keepEntry = entrada prestes a ser restaurada (já fora do histórico):
+    // as URLs dela ainda vão ser usadas, não pode liberar
+    function releaseUnreferencedUrls(droppedEntries, keepEntry = null) {
+      const candidates = new Set();
+      droppedEntries.forEach((entry) => {
+        if (entry?.snapshot?.structureImageUrl) candidates.add(entry.snapshot.structureImageUrl);
+        if (entry?.snapshot?.colorImageUrl) candidates.add(entry.snapshot.colorImageUrl);
+      });
+      if (!candidates.size) return;
+      const inUse = new Set([state.structureImageUrl, state.colorImageUrl]);
+      [...history, ...redoStack, ...(keepEntry ? [keepEntry] : [])].forEach((entry) => {
+        inUse.add(entry.snapshot.structureImageUrl);
+        inUse.add(entry.snapshot.colorImageUrl);
+      });
+      candidates.forEach((url) => {
+        if (!inUse.has(url)) URL.revokeObjectURL(url);
+      });
+    }
+
+    function trimHistory() {
+      return history.length > HISTORY_LIMIT ? history.splice(HISTORY_LIMIT) : [];
     }
 
     function buildHistoryEntry() {
@@ -1568,14 +1797,24 @@ export const gridIconsModule = {
         colorImageEl: state.colorImageEl,
         useSameImageForColor: state.useSameImageForColor,
       };
-      return { svg: iconSvg(state.seed, HISTORY_THUMB_SIZE), snapshot };
+      // grade editada à mão vai junto (clonada) — sem ela, desfazer ou
+      // clicar na miniatura regenerava pela seed e apagava a edição
+      const gridOverride = state.gridOverride ? cloneGrid(state.gridOverride) : null;
+      const svg = gridOverride
+        ? renderGridToSvg({ ...iconParams(state.seed, HISTORY_THUMB_SIZE), grid: gridOverride })
+        : iconSvg(state.seed, HISTORY_THUMB_SIZE);
+      return { svg, snapshot, gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
     }
 
-    function pushToHistory() {
+    function pushToHistory(keepEntry = null) {
       history.unshift(buildHistoryEntry());
-      if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+      const dropped = trimHistory();
+      const droppedRedo = redoStack;
       redoStack = [];
-      renderHistory();
+      releaseUnreferencedUrls([...dropped, ...droppedRedo], keepEntry);
+      // só a miniatura nova entra (redesenhar as 24 a cada mudança pesava)
+      historyRow.prepend(createHistoryThumb(history[0]));
+      while (historyRow.childElementCount > history.length) historyRow.lastElementChild.remove();
     }
 
     // Ctrl+Z — volta pro estado mais recente da galeria de Histórico e
@@ -1598,7 +1837,7 @@ export const gridIconsModule = {
       const entry = redoStack.pop();
       if (!entry) return;
       history.unshift(buildHistoryEntry());
-      if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+      releaseUnreferencedUrls(trimHistory(), entry);
       restoreHistoryEntry(entry);
       renderHistory();
       showToast(t('redoToast'), { duration: 1200 });
@@ -1609,8 +1848,17 @@ export const gridIconsModule = {
       state.colors = entry.snapshot.colors.map((c) => ({ ...c }));
       state.shapesAllowed = [...entry.snapshot.shapesAllowed];
       state.customShapes = entry.snapshot.customShapes.map((s) => ({ ...s }));
+      // cópia: o editor de degradê muta os stops no lugar e alteraria a entrada
+      if (Array.isArray(entry.snapshot.gradientStops)) {
+        state.gradientStops = entry.snapshot.gradientStops.map((s) => ({ ...s }));
+      }
       normalizeFillStrokeFields(entry.snapshot);
-      refreshGridOverrideIfEditing();
+      if (entry.gridOverride) {
+        state.gridOverride = cloneGrid(entry.gridOverride);
+        state.gridOverrideSignature = entry.gridOverrideSignature;
+      } else {
+        refreshGridOverrideIfEditing();
+      }
       buildSidebar();
       render();
     }
@@ -1633,7 +1881,24 @@ export const gridIconsModule = {
           // extrai uma máscara de silhueta: pixel opaco+escuro = parte do ícone,
           // pixel transparente ou claro = fundo. Assim o ícone pode ser
           // repintado com qualquer cor da paleta, igual as formas nativas.
+          // Imagem com transparência de verdade (logo branco em PNG sem fundo)
+          // usa só o alfa — pela luminância ela virava uma máscara vazia.
           const { data } = ctx.getImageData(0, 0, size, size);
+          // conta só a área onde a imagem foi desenhada (o canvas é quadrado e
+          // a imagem pode ter sobrado com faixas vazias dos lados)
+          const drawnX0 = Math.floor((size - w) / 2);
+          const drawnY0 = Math.floor((size - h) / 2);
+          const drawnX1 = Math.ceil((size + w) / 2);
+          const drawnY1 = Math.ceil((size + h) / 2);
+          let drawnPixels = 0;
+          let transparentPixels = 0;
+          for (let y = drawnY0; y < drawnY1; y++) {
+            for (let x = drawnX0; x < drawnX1; x++) {
+              drawnPixels++;
+              if (data[(y * size + x) * 4 + 3] < 128) transparentPixels++;
+            }
+          }
+          const useAlphaOnly = drawnPixels > 0 && transparentPixels / drawnPixels > 0.02;
           const maskCanvas = document.createElement('canvas');
           maskCanvas.width = size;
           maskCanvas.height = size;
@@ -1642,7 +1907,7 @@ export const gridIconsModule = {
           for (let i = 0; i < data.length; i += 4) {
             const luminance = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
             const alpha = data[i + 3] / 255;
-            const maskAlpha = alpha * (1 - luminance);
+            const maskAlpha = useAlphaOnly ? alpha : alpha * (1 - luminance);
             maskImageData.data[i] = 255;
             maskImageData.data[i + 1] = 255;
             maskImageData.data[i + 2] = 255;
@@ -1677,6 +1942,11 @@ export const gridIconsModule = {
       let entry;
       if (vectorShape) {
         entry = { kind: 'vector', viewBox: vectorShape.viewBox, innerMarkup: vectorShape.innerMarkup };
+        // ícone de linha: guarda a pintura da raiz (ver svgVectorShape.js)
+        if (vectorShape.paint === 'stroke') {
+          entry.paint = 'stroke';
+          entry.strokeWidth = vectorShape.strokeWidth;
+        }
       } else {
         let maskDataUrl;
         try {
@@ -1734,7 +2004,6 @@ export const gridIconsModule = {
       }
 
       pushToHistory();
-      revokeUrlUnlessInHistory(state.structureImageUrl);
       state.structureImageBlob = blob;
       state.structureImageUrl = asset.url;
       state.structureImageEl = asset.img;
@@ -1761,7 +2030,6 @@ export const gridIconsModule = {
       }
 
       pushToHistory();
-      revokeUrlUnlessInHistory(state.colorImageUrl);
       state.colorImageUrl = asset.url;
       state.colorImageEl = asset.img;
       state.useSameImageForColor = false;
@@ -1772,7 +2040,6 @@ export const gridIconsModule = {
 
     function removeStructureImage() {
       pushToHistory();
-      revokeUrlUnlessInHistory(state.structureImageUrl);
       state.structureImageUrl = null;
       state.structureImageEl = null;
       state.structureImageBlob = null;
@@ -1784,7 +2051,6 @@ export const gridIconsModule = {
 
     function removeColorImage() {
       pushToHistory();
-      revokeUrlUnlessInHistory(state.colorImageUrl);
       state.colorImageUrl = null;
       state.colorImageEl = null;
       state.useSameImageForColor = true;
@@ -1993,6 +2259,9 @@ export const gridIconsModule = {
 
     function buildSidebarInner() {
       sidebar.innerHTML = '';
+      // refeitos abaixo só se o layout atual for o mobile
+      mobileExportInputEl = null;
+      mobileCategoryTabsEl = null;
 
       // --- Tema ---
       function themePreviewColorsFor(key) {
@@ -2981,11 +3250,10 @@ export const gridIconsModule = {
         label: t('loadCodeButton'),
         onClick: () => {
           const snapshot = decodeShareCode(pasteCodeInput.value);
-          if (!snapshot) {
+          if (!snapshot || !applySnapshot(snapshot)) {
             flashButtonText(loadCodeButton, t('loadCodeButtonError'), t('loadCodeButton'));
             return;
           }
-          applySnapshot(snapshot);
           pasteCodeInput.value = '';
         },
       });
@@ -3013,7 +3281,7 @@ export const gridIconsModule = {
           // gerada pro formato escolhido, ver updatePreviewFrame) — não
           // precisa mais nenhuma moldura/repetição aplicada por cima aqui.
           exportSvgString(currentFramedIconSvg, `icone-${state.themeKey}.svg`, {
-            background: state.transparentBg ? null : state.background,
+            background: backdropColor({ forExport: true }),
           });
           flashExportSuccess(exportSvgButton.el);
         },
@@ -3025,7 +3293,7 @@ export const gridIconsModule = {
         onClick: async () => {
           try {
             await exportPngFromSvgString(currentFramedIconSvg, `icone-${state.themeKey}${pngScale > 1 ? `@${pngScale}x` : ''}.png`, {
-              background: state.transparentBg ? null : state.background,
+              background: backdropColor({ forExport: true }),
               targetSize: DEFAULT_PNG_TARGET_SIZE * pngScale,
             });
             flashExportSuccess(exportPngButton.el);
@@ -3062,7 +3330,7 @@ export const gridIconsModule = {
         },
       });
 
-      if (isMobileViewport) {
+      if (isMobileNow()) {
         sidebar.appendChild(
           createSection(
             t('exportSectionTitle'),
@@ -3103,7 +3371,7 @@ export const gridIconsModule = {
       // etc., um de cada vez). Mesmo truque de CSS :has() das outras abas
       // do app — sem isso, .control-section[data-section-id] (setado em
       // ui/controls/section.js) não teria como saber qual delas mostrar.
-      if (isMobileViewport) {
+      if (isMobileNow()) {
         const allCategorySections = Array.from(sidebar.querySelectorAll('.control-section[data-section-id]'));
         // "Exportar" sai da barra de categorias — vira o 4º ícone da
         // trilha do preview (ver toolbarRail/exportRailButton), não mais
@@ -3214,8 +3482,7 @@ export const gridIconsModule = {
     applySnapshotFromLocationHash();
     // veio da Galeria: abre o item guardado
     const fromGallery = takePendingOpen('grid-icons');
-    if (fromGallery) {
-      applySnapshot(fromGallery);
+    if (fromGallery && applySnapshot(fromGallery)) {
       showToast(t('galleryOpenedToast'), { kind: 'success', duration: 1800 });
     }
 
@@ -3227,6 +3494,10 @@ export const gridIconsModule = {
     // nome de preset ou colando um código) ou se tem modificador junto
     // (evita brigar com atalho do navegador/SO).
     function handleKeyboardShortcut(e) {
+      if (e.defaultPrevented) return;
+      // com o desenho de referência ou o menu de bloco abertos, os atalhos
+      // mexiam no azulejo escondido atrás deles
+      if (colorMenuEl || document.querySelector('.draw-overlay')) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (document.activeElement?.isContentEditable) return;
@@ -3247,6 +3518,16 @@ export const gridIconsModule = {
       }
       if (e.key !== ' ' && e.code !== 'Space') return;
       if (mod || e.altKey) return;
+      // espaço é o "clicar" do teclado em botão, switch, aba, link: deixa o
+      // navegador ativar o controle focado em vez de gerar um azulejo novo
+      const target = e.target instanceof Element ? e.target : null;
+      if (
+        target?.closest(
+          'button, a[href], summary, label, [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], [role="slider"], [role="option"], [role="menuitem"], [role="combobox"]'
+        )
+      ) {
+        return;
+      }
       e.preventDefault();
       pushToHistory();
       state.seed = randomSeed();
@@ -3275,8 +3556,15 @@ export const gridIconsModule = {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => updatePreviewFrame());
     }
+    // cruzou os 768px: monta a sidebar no formato do layout novo
+    const handleMobileQueryChange = () => {
+      buildSidebar();
+      updatePreviewFrame();
+    };
+    mobileQuery.addEventListener('change', handleMobileQueryChange);
     cleanupFrameResize = () => {
       window.removeEventListener('resize', updatePreviewFrame);
+      mobileQuery.removeEventListener('change', handleMobileQueryChange);
       frameSizeObserver.disconnect();
     };
 

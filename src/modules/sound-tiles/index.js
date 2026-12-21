@@ -1,4 +1,4 @@
-import { t, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -20,6 +20,16 @@ import { withViewTransition } from '../../ui/viewTransition.js';
 import { createSoundTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+
+// textos só desta aba (pt/en)
+const L = {
+  pt: { fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).' },
+  en: { fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG)." },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
+
+// pedido que perdeu a vez (outro clique, troca de fonte, saiu da aba)
+const isAbort = (err) => err?.name === 'AbortError';
 
 // o que o Som lê da receita compartilhada (o resto é soundState)
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount'];
@@ -52,15 +62,15 @@ const soundState = {
   ratio: EXPORT_FRAME_RATIOS.square,
   shapeScale: 1,
   colorMode: 'palette', // 'grayscale' | 'palette' | 'custom' | 'gradient' (sem 'source' — não existe "cor do áudio")
-  inkColor: '#f5efe4',
+  inkColor: '#f1eec0',
   customPaletteColors: [
     { color: '#ea4530', weight: 1 },
     { color: '#3aa1d8', weight: 1 },
   ],
   gradientColors: [
-    { color: '#141210', weight: 1 },
+    { color: '#0a0a0a', weight: 1 },
     { color: '#ea4530', weight: 1 },
-    { color: '#f5efe4', weight: 1 },
+    { color: '#f1eec0', weight: 1 },
   ],
   invert: false,
   trail: 0,
@@ -160,12 +170,17 @@ export const soundTilesModule = {
         ...soundState,
         ratio: isFull ? box.w / box.h : soundState.ratio,
         maxDim: isFull ? Math.max(box.w, box.h) * Math.min(2, window.devicePixelRatio || 1) : null,
-        background: patternState.background || '#141210',
+        background: patternState.background || '#0a0a0a',
         paletteColors: patternState.colors,
         shapesAllowed: patternState.shapesAllowed,
       });
       history?.recordSoon();
       const { cols, rows } = engine.getGridSize();
+      // em "Tela cheia" a proporção vem da tela: o rótulo da resolução relê
+      if (isFull) {
+        fullRatio = box.w / box.h;
+        if (resolutionSlider) resolutionSlider.value = soundState.resolution;
+      }
       if (isFull) {
         // largura/altura em px explícitas — a ideia é ocupar a caixa toda,
         // não manter uma proporção fixa (aspect-ratio não serve aqui).
@@ -181,6 +196,10 @@ export const soundTilesModule = {
         previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
       }
     }
+
+    // proporção medida do "Tela cheia" (soundState.ratio não vale nele)
+    let fullRatio = 1;
+    let resolutionSlider = null;
 
     function updateSourceHint() {
       sourceHint.hidden = engine.hasSource();
@@ -294,14 +313,19 @@ export const soundTilesModule = {
       if (!engine.isMicActive()) return;
       const mics = await engine.listMics();
       if (mics.length < 2) return;
+      // 'default' não está mais na lista: cai no aparelho de mesmo groupId
+      const activeId = engine.getActiveMicDeviceId();
+      const activeMic =
+        mics.find((m) => m.deviceId === activeId) || mics.find((m) => m.groupId && m.groupId === engine.getActiveMicGroupId());
       const select = createSelect({
         label: t('soundMicDeviceLabel'),
         options: mics.map((mic, i) => ({ value: mic.deviceId, label: mic.label || `${t('soundMicDeviceLabel')} ${i + 1}` })),
-        value: engine.getActiveMicDeviceId() || mics[0].deviceId,
+        value: activeMic?.deviceId || mics[0].deviceId,
         onChange: async (deviceId) => {
           try {
             await engine.enableMic(deviceId);
           } catch (err) {
+            if (isAbort(err)) return;
             errorMsg.textContent = `${t('soundMicError')} (${err?.name || err?.message || err})`;
             errorMsg.hidden = false;
           }
@@ -355,10 +379,25 @@ export const soundTilesModule = {
       uploadInput.className = 'mo-file-input vt-file-input';
       uploadInput.addEventListener('change', async () => {
         const file = uploadInput.files?.[0];
+        // limpa já: escolher o MESMO arquivo de novo precisa disparar 'change'
+        uploadInput.value = '';
         if (!file) return;
         errorMsg.hidden = true;
         micButton.el.querySelector('.control-button-label').textContent = t('soundMicButton');
-        await engine.loadFile(file);
+        try {
+          await engine.loadFile(file);
+        } catch (err) {
+          if (isAbort(err)) return;
+          // formato que o navegador não toca: a fonte já foi limpa no motor
+          hasFileLoaded = false;
+          updateUploadButtonAppearance();
+          playerBlock.hidden = true;
+          updateSourceHint();
+          refreshMicSelect();
+          errorMsg.textContent = `${tl('fileError')} (${err?.name || err?.message || err})`;
+          errorMsg.hidden = false;
+          return;
+        }
         updateSourceHint();
         refreshMicSelect();
         playButton.el.setAttribute('aria-label', t('soundPauseButton'));
@@ -412,6 +451,10 @@ export const soundTilesModule = {
             refreshMicSelect();
             return;
           }
+          // travado enquanto o aviso de permissão está aberto: 2 cliques
+          // abririam 2 microfones
+          if (micButton.el.disabled) return;
+          micButton.el.disabled = true;
           try {
             errorMsg.hidden = true;
             await engine.enableMic();
@@ -428,8 +471,11 @@ export const soundTilesModule = {
             updateSourceHint();
             refreshMicSelect();
           } catch (err) {
+            if (isAbort(err)) return;
             errorMsg.textContent = `${t('soundMicError')} (${err?.name || err?.message || err})`;
             errorMsg.hidden = false;
+          } finally {
+            micButton.el.disabled = false;
           }
         },
       });
@@ -491,7 +537,7 @@ export const soundTilesModule = {
         timeCurrentEl.textContent = formatSeconds(playerCurrentSec * 1000);
         timeDurationEl.textContent = formatSeconds(playerDurationSec * 1000);
       }
-      cleanupAudioProgress = engine.onAudioProgress(updatePlayerProgress);
+      const offAudioProgress = engine.onAudioProgress(updatePlayerProgress);
 
       // rebobinar/avançar 15s — o "skip 15" clássico de qualquer player de
       // podcast/música: seta circular com o número dentro, não uma seta
@@ -551,6 +597,18 @@ export const soundTilesModule = {
         },
       });
       repeatButton.el.classList.toggle('active', engine.getLoop());
+
+      // fim da faixa sem repetir ou tecla de mídia também trocam o ícone
+      function syncPlayButton() {
+        const playing = engine.isFilePlaying();
+        playButton.el.setAttribute('aria-label', playing ? t('soundPauseButton') : t('soundPlayButton'));
+        playButton.el.querySelector('.control-button-icon').innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+      }
+      const offPlaybackChange = engine.onPlaybackChange(syncPlayButton);
+      cleanupAudioProgress = () => {
+        offAudioProgress();
+        offPlaybackChange();
+      };
 
       // volume — NÃO é mais um slider horizontal gigante sempre visível: é
       // um botão de alto-falante que abre um popover flutuante com um
@@ -682,29 +740,31 @@ export const soundTilesModule = {
         value: soundState.format,
         onChange: (value) => {
           soundState.format = value;
-          soundState.ratio = EXPORT_FRAME_RATIOS[value];
+          // "full" não tem proporção fixa (ver fullRatio)
+          if (value !== 'full') soundState.ratio = EXPORT_FRAME_RATIOS[value];
           buildSidebar();
           withViewTransition(applyOptionsAndMaybePalette, { element: previewWrap, name: 'format-preview' });
         },
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
 
+      resolutionSlider = createSlider({
+        label: t('videoResolutionLabel'),
+        min: 8,
+        max: 96,
+        step: 1,
+        value: soundState.resolution,
+        formatValue: (v) => {
+          const { cols, rows } = framedGridDims(v, soundState.format === 'full' ? fullRatio : soundState.ratio);
+          return `${cols}×${rows}`;
+        },
+        onChange: (value) => {
+          soundState.resolution = value;
+          applyOptionsAndMaybePalette();
+        },
+      });
       const gridElements = [
-        createSlider({
-          label: t('videoResolutionLabel'),
-          min: 8,
-          max: 96,
-          step: 1,
-          value: soundState.resolution,
-          formatValue: (v) => {
-            const { cols, rows } = framedGridDims(v, soundState.ratio);
-            return `${cols}×${rows}`;
-          },
-          onChange: (value) => {
-            soundState.resolution = value;
-            applyOptionsAndMaybePalette();
-          },
-        }).el,
+        resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
           min: 20,
@@ -919,6 +979,8 @@ export const soundTilesModule = {
       const frameButton = createButton({
         label: t('videoDownloadFrameButton'),
         onClick: () => {
+          // igual Gravar/GIF: sem áudio não há padrão pra baixar
+          if (!engine.hasSource()) return;
           canvas.toBlob((blob) => {
             if (blob) downloadBlob(blob, 'kata-som-quadro.png');
             flashExportSuccess(frameButton.el);

@@ -117,6 +117,7 @@ const L = {
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
+    close: 'Fechar',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
   },
   en: {
@@ -179,6 +180,7 @@ const L = {
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
+    close: 'Close',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
   },
 };
@@ -268,7 +270,43 @@ const twistStart = (k) => (TWIST_IS_TWIST.has(k) ? 0 : 0.5);
 const ZOOM_MIN = 1.5;
 const ZOOM_MAX = 1.6e6;
 const clampZoom = (z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
-const fmtZoom = (z) => (z < 10 ? z.toFixed(1) : Math.round(z).toLocaleString('pt-BR')) + '%';
+// separador de milhar do idioma da tela (em inglês, 1.600% leria 1,6%)
+const fmtZoom = (z) => {
+  const loc = getLang() === 'en' ? 'en-US' : 'pt-BR';
+  return (z < 10 ? z.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(z).toLocaleString(loc)) + '%';
+};
+
+// o que um link ou preset pode trazer em cada campo de texto (o resto cai no padrão)
+const ENUMS = {
+  kind: KINDS,
+  format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
+  wave: ['curve', 'zigzag'],
+  colorMode: ['two', 'ink', 'colors'],
+  speed: Object.keys(SPEEDS),
+  shapeRhythm: ['row', 'alt', 'one'],
+  moireMix: ['rings', 'lines'],
+  cubeFlip: ['wave', 'all', 'checker', 'still'],
+  trailMode: ['time', 'zoom', 'turn'],
+  sliceMix: ['steps', 'mess'],
+  avFlip: ['noise', 'rings', 'lines', 'mouse', 'alt', 'still'],
+  avColor: ['row', 'cube', 'one'],
+  paintOp: ['invert', 'swap', 'bg'],
+  textOp: ['inside', 'cut', 'over', 'invert'],
+  textPos: ['top', 'middle', 'bottom'],
+  textAlign: ['left', 'center', 'right'],
+};
+const HEX6 = /^#[0-9a-f]{6}$/i;
+// cores de um link: só hex de verdade (elas vão parar no SVG do Azulejo)
+function cleanColors(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 16) return null;
+  const out = [];
+  for (const c of list) {
+    if (!c || typeof c.color !== 'string' || !HEX6.test(c.color)) return null;
+    const w = Number(c.weight);
+    out.push({ color: c.color, weight: Number.isFinite(w) && w >= 0 ? w : 1 });
+  }
+  return out;
+}
 
 // desenho pequeno de cada figura (pro seletor)
 const FIG_ICONS = {
@@ -338,19 +376,31 @@ export const illusionModule = {
         if (d === undefined || v === null || typeof v !== typeof d) continue;
         if (typeof v === 'number' && !Number.isFinite(v)) continue;
         if (Array.isArray(d) !== Array.isArray(v)) continue;
+        // pares (centro, olhar): dois números, senão a figura vira NaN
+        if (Array.isArray(d) && !(v.length === 2 && v.every(Number.isFinite))) continue;
+        if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
         clean[k] = v;
       }
       Object.assign(S, structuredClone(DEFAULT_STATE), clean);
-      if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
-      if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
-        patternState.themeKey = p.theme || 'custom';
-        if (p.pattern.background) patternState.background = p.pattern.background;
-        patternState.colors = structuredClone(p.pattern.colors);
-        if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+      S.zoom = clampZoom(S.zoom);
+      if (typeof p.theme === 'string' && Object.hasOwn(themes, p.theme)) applyTheme(p.theme, themes);
+      const cols = p.pattern && typeof p.pattern === 'object' ? cleanColors(p.pattern.colors) : null;
+      const bg = p.pattern?.background;
+      // fundo vazio ('') é o estado antes de um tema: não invalida as cores
+      if (cols && (bg == null || bg === '' || (typeof bg === 'string' && HEX6.test(bg)))) {
+        patternState.themeKey = typeof p.theme === 'string' && Object.hasOwn(themes, p.theme) ? p.theme : 'custom';
+        if (bg) patternState.background = bg;
+        patternState.colors = cols;
+        const defs = allShapeDefs();
+        const shapes = Array.isArray(p.pattern.shapesAllowed) ? p.pattern.shapesAllowed.filter((k) => typeof k === 'string' && Object.hasOwn(defs, k)) : [];
+        if (shapes.length) patternState.shapesAllowed = shapes;
       }
-      pendingPaint = typeof p.paint === 'string' ? p.paint : '';
+      // o histórico guarda a pintura inteira (paintFull); link e preset, a curta
+      const full = typeof p.paintFull === 'string';
+      pendingPaint = full ? p.paintFull : typeof p.paint === 'string' ? p.paint : '';
       if (engine) {
-        engine.setPaint(pendingPaint);
+        // mesma pintura: não refaz (refazer pela versão curta borrava a pintura)
+        if ((engine.getPaint(full) || '') !== pendingPaint) engine.setPaint(pendingPaint);
         pendingPaint = null;
       }
       return true;
@@ -434,7 +484,7 @@ export const illusionModule = {
     // histórico: cada mudança vira uma versão (com cores e pintura)
     const history = createHistory({
       id: 'illusion',
-      capture: snap,
+      capture: () => ({ ...snap(), paintFull: engine?.getPaint?.(true) || null }),
       restore: (p) => {
         applySnap(p);
         presetSel = '';
@@ -475,6 +525,8 @@ export const illusionModule = {
     }
     let closeVariations = null;
     function openVariations() {
+      // gravando o vídeo, as variações desenhariam por cima dele
+      if (engine.isRecording()) return;
       const keep = structuredClone(S);
       const wasMotion = S.motion;
       history.pause();
@@ -491,7 +543,7 @@ export const illusionModule = {
       close.type = 'button';
       close.className = 'draw-close-btn';
       close.textContent = '×';
-      close.setAttribute('aria-label', 'Fechar');
+      close.setAttribute('aria-label', tl('close'));
       head.append(title, close);
       const grid = document.createElement('div');
       grid.className = 'il-var-grid';
@@ -505,13 +557,14 @@ export const illusionModule = {
       overlay.appendChild(modal);
       document.body.appendChild(overlay);
       let done = false;
-      const finish = (chosen) => {
+      // quiet: a aba está saindo; só fecha, sem redesenhar nada
+      const finish = (chosen, quiet = false) => {
         if (done) return;
         done = true;
         closeVariations = null;
         document.removeEventListener('keydown', onKey, true);
         overlay.remove();
-        if (!engine) return history.resume();
+        if (!engine || quiet) return history.resume();
         Object.assign(S, chosen || keep);
         S.motion = wasMotion;
         update();
@@ -519,7 +572,7 @@ export const illusionModule = {
         history.resume();
         if (chosen) history.record();
       };
-      closeVariations = () => finish(null);
+      closeVariations = (quiet) => finish(null, quiet);
       // com o modal aberto, Esc fecha e o Ctrl+Z não mexe no histórico por baixo
       const onKey = (e) => {
         if (e.key === 'Escape') finish(null);
@@ -557,16 +610,25 @@ export const illusionModule = {
 
     // arrastar na imagem = mover o centro da figura
     previewWrap.style.touchAction = 'pan-y';
-    function setCenterFrom(e) {
+    // ponto da tela → ponto da figura, com o mesmo Repetir do shader (pedaço
+    // ímpar espelhado; 2×2 e 4×4 começam na borda, 3×3 no meio)
+    function figPoint(e) {
       const r = previewWrap.getBoundingClientRect();
       const s = Math.min(r.width, r.height) / 2;
       const z = (S.zoom || 100) / 100;
-      const x = (e.clientX - r.left - r.width / 2) / s / z;
-      const y = -(e.clientY - r.top - r.height / 2) / s / z;
-      const rep = S.repeat > 1 ? S.repeat : 1;
-      // com repetição o centro vale dentro de cada pedaço
-      const fold = (v) => (rep > 1 ? ((((v * rep) / 2 + 0.5) % 1) + 1) % 1 * 2 - 1 : v);
-      S.center = [Math.max(-1.5, Math.min(1.5, fold(x))), Math.max(-1.5, Math.min(1.5, fold(y)))];
+      const rep = S.repeat > 1 && S.kind !== 'stereo' ? S.repeat : 1;
+      const fold = (v) => {
+        if (rep < 2) return v;
+        const g = (v * rep) / 2 + (rep % 2 ? 0.5 : 0);
+        const id = Math.floor(g);
+        const f = g - id - 0.5;
+        return 2 * (Math.abs(id) % 2 === 1 ? -f : f);
+      };
+      return [fold((e.clientX - r.left - r.width / 2) / s / z), fold(-(e.clientY - r.top - r.height / 2) / s / z)];
+    }
+    function setCenterFrom(e) {
+      const [x, y] = figPoint(e);
+      S.center = [Math.max(-1.5, Math.min(1.5, x)), Math.max(-1.5, Math.min(1.5, y))];
       update();
     }
     let dragging = false;
@@ -638,9 +700,8 @@ export const illusionModule = {
     const onHover = (e) => {
       const r = previewWrap.getBoundingClientRect();
       if (S.kind === 'avesso' && S.avFlip === 'mouse') {
-        const s = Math.min(r.width, r.height) / 2;
-        const z = (S.zoom || 100) / 100;
-        engine.setPointer((e.clientX - r.left - r.width / 2) / s / z - S.center[0], -(e.clientY - r.top - r.height / 2) / s / z - S.center[1]);
+        const [x, y] = figPoint(e);
+        engine.setPointer(x - S.center[0], y - S.center[1]);
       }
       if (dragging || !S.lookOn || e.pointerType === 'touch') return;
       const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
@@ -1036,13 +1097,15 @@ export const illusionModule = {
 
       // pincel: pintar por cima da figura, como num pôster
       const paintEls = [createToggleSwitch({ label: tl('paintOn'), value: S.paintOn, onChange: (v) => ((S.paintOn = v), buildSidebar()) }).el];
-      paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
+      // o que o pincel faz só aparece com ele ligado ou com algo pintado
+      if (S.paintOn || engine.hasPaint()) paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
       if (S.paintOn)
         paintEls.push(
           createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, def: DEFAULT_STATE.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
           createToggleSwitch({ label: tl('eraser'), value: S.eraser, onChange: (v) => (S.eraser = v) }).el
         );
-      paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), history.record()) }).el, hint(tl('paintHint')));
+      if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), buildSidebar(), history.record()) }).el);
+      paintEls.push(hint(tl('paintHint')));
       if (S.kind === 'avesso') paintEls.push(hint(tl('paintHintAv')));
       pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
 
@@ -1094,6 +1157,8 @@ export const illusionModule = {
             Object.assign(S, { twist: 0.5 }, structuredClone(p.state));
             if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
           }
+          // o preset pode trazer outro formato: o quadro acompanha
+          layout();
           update();
           buildSidebar();
         },
@@ -1189,7 +1254,7 @@ export const illusionModule = {
     });
     cleanup = [
       offGlLoss,
-      () => closeVariations?.(),
+      () => closeVariations?.(true),
       () => (clearTimeout(wheelT), cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       offKeys,
       () => history.destroy(),
@@ -1209,6 +1274,8 @@ export const illusionModule = {
   unmount() {
     cleanup.forEach((f) => f?.());
     cleanup = [];
+    // o atalho segurava a aba inteira (DOM e imagens) depois de sair dela
+    if (engine && window.__kataIllusion?.engine === engine) delete window.__kataIllusion;
     engine?.dispose();
     engine = null;
   },

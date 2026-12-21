@@ -189,7 +189,7 @@ export function buildMosaic(p) {
     }
   // adesivos: os de fora de cada cubinho, com a cor de onde ele nasceu
   const stickerDefs = [];
-  for (const c of cubes)
+  cubes.forEach((c, cubeIdx) =>
     c.sim.cubies.forEach((cb, ci) => {
       FACE_BASIS.forEach((b, fi) => {
         const a = b.n.findIndex((x) => x !== 0);
@@ -200,15 +200,18 @@ export function buildMosaic(p) {
           const y = c.j * 3 + (1 - cb.home[1]);
           col = img[y * px + x];
         } else col = new THREE.Color(sideHex[fi]);
-        stickerDefs.push({ cube: c, ci, fi, col });
+        stickerDefs.push({ cube: c, cubeIdx, ci, fi, col });
       });
-    });
+    }),
+  );
   const box = new THREE.BoxGeometry(1, 1, 1);
   const bodies = instanced(box.clone(), flatMaterial(p.light), cubes.length * 26);
   const stickers = instanced(box.clone(), flatMaterial(p.light), stickerDefs.length);
   box.dispose();
   for (let k = 0; k < bodies.count; k++) bodies.setColorAt(k, ink);
   stickerDefs.forEach((d, k) => stickers.setColorAt(k, d.col));
+  // cores fixas: sobem uma vez só (não a cada quadro)
+  bodies.instanceColor.needsUpdate = stickers.instanceColor.needsUpdate = true;
   const locals = FACE_BASIS.map((_, fi) => stickerLocal(fi, u, sd, 0.88));
   const bodyScale = new THREE.Matrix4().makeScale(u * 0.97, u * 0.97, u * 0.97);
   const _m = new THREE.Matrix4();
@@ -216,12 +219,13 @@ export function buildMosaic(p) {
   const _t = new THREE.Quaternion();
   const _p = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  const cm = []; // matriz atual de cada cubinho (por cubo)
+  // matriz atual de cada cubinho (por cubo), criadas uma vez: o quadro só reescreve
+  const cm = cubes.map((c) => c.sim.states[0].map(() => new THREE.Matrix4()));
   const HOLD_A = 1.8;
   const SCR = 0.5;
   const HOLD_B = 0.7;
   const PER = HOLD_A + L * SCR + HOLD_B + L;
-  function poseCube(c, l, still) {
+  function poseCube(c, l, still, out) {
     let k = 0;
     let mv = null;
     let frac = 0;
@@ -245,7 +249,7 @@ export function buildMosaic(p) {
     }
     const st = c.sim.states[k];
     if (mv) _t.setFromAxisAngle(AXES[mv.axis], (sign * mv.dir * frac * Math.PI) / 2);
-    return st.map((cs) => {
+    st.forEach((cs, k2) => {
       _p.set(cs.pos[0], cs.pos[1], cs.pos[2]).multiplyScalar(u);
       _q.copy(cs.q);
       if (mv && cs.pos[mv.axis] === mv.layer) {
@@ -253,7 +257,7 @@ export function buildMosaic(p) {
         _q.premultiply(_t);
       }
       _p.add(c.center);
-      return new THREE.Matrix4().compose(_p, _q, one);
+      out[k2].compose(_p, _q, one);
     });
   }
   return {
@@ -264,7 +268,7 @@ export function buildMosaic(p) {
       const tps = Math.max(0.05, params.turnSpeed || 1.5);
       cubes.forEach((c, ci) => {
         const l = (((t * tps - c.delay) % PER) + PER) % PER;
-        cm[ci] = poseCube(c, l, still);
+        poseCube(c, l, still, cm[ci]);
       });
       let b = 0;
       cubes.forEach((c, ci) => {
@@ -273,15 +277,12 @@ export function buildMosaic(p) {
           bodies.setMatrixAt(b++, _m);
         });
       });
-      const idx = new Map(cubes.map((c, i) => [c, i]));
       stickerDefs.forEach((d, k) => {
-        _m.multiplyMatrices(cm[idx.get(d.cube)][d.ci], locals[d.fi]);
+        _m.multiplyMatrices(cm[d.cubeIdx][d.ci], locals[d.fi]);
         stickers.setMatrixAt(k, _m);
       });
       bodies.instanceMatrix.needsUpdate = true;
       stickers.instanceMatrix.needsUpdate = true;
-      bodies.instanceColor.needsUpdate = true;
-      stickers.instanceColor.needsUpdate = true;
     },
     dispose() {
       disposeMesh(bodies);
@@ -326,7 +327,9 @@ export function buildFractal({ count, parent, colorOf, ink, light, n: want }) {
   const _q = new THREE.Quaternion();
   const _p = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  const mini = new Array(cells.length);
+  // uma matriz por casa, reusada a cada quadro (antes: milhares de clones por quadro)
+  const mini = cells.map(() => new THREE.Matrix4());
+  const IDQ = new THREE.Quaternion();
   return {
     meshes: [bodies, stickers],
     n,
@@ -349,8 +352,8 @@ export function buildFractal({ count, parent, colorOf, ink, light, n: want }) {
           _p.set(c[0], c[1], c[2]).multiplyScalar(u);
           const turn = Math.abs(c[axis] - layer) < 0.01;
           if (turn) _p.applyQuaternion(_q);
-          _m.compose(_p, turn ? _q : new THREE.Quaternion(), one).premultiply(_P);
-          mini[ci] = _m.clone();
+          _m.compose(_p, turn ? _q : IDQ, one).premultiply(_P);
+          mini[ci].copy(_m);
           bodies.setMatrixAt(b++, _m.multiply(bodyScale));
         });
         while (k < defs.length && defs[k].i === i) {
@@ -507,10 +510,13 @@ export function createPush() {
       c += v;
       cur.set(key, c);
       vel.set(key, v);
-      if (Math.abs(c) > 1e-4 || Math.abs(v) > 1e-4) busy = true;
+      // ocupado só enquanto a mola anda: parada no alvo (mouse quieto) não
+      // conta, senão o quadro seguia a 60 fps com o mouse parado em cima
+      if (Math.abs(target - c) > 1e-4 || Math.abs(v) > 1e-4) busy = true;
       if (c) pos.addScaledVector(dir, c);
     },
-    busy: () => busy || !!mouse,
+    // só enquanto alguma mola anda; mouse parado não força quadro (mexer já marca dirty)
+    busy: () => busy,
     reset() {
       cur.clear();
       vel.clear();
@@ -540,7 +546,7 @@ function vNoise(x, y, s) {
 }
 // opts: { cols, light, sides: [cores], ink, t, seed, shapes: [chaves], drawShape(ctx, key, ori, color) }
 export function drawIsoCubes(ctx, w, h, o) {
-  const s = w / Math.max(3, o.cols);
+  const s = w / Math.min(40, Math.max(3, o.cols));
   const r = s / Math.sqrt(3);
   const dy = s * Math.sqrt(3);
   const V = (deg) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
@@ -564,7 +570,7 @@ export function drawIsoCubes(ctx, w, h, o) {
     p.closePath();
   };
   const tops = [];
-  const f = 1.2 / Math.max(3, o.cols) * 4;
+  const f = 1.2 / Math.min(40, Math.max(3, o.cols)) * 4;
   const rows = Math.ceil(h / dy) + 1;
   const cols = Math.ceil(w / s) + 1;
   for (let j = -1; j <= rows; j++)

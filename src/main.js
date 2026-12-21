@@ -224,6 +224,10 @@ onLangChange(renderLangSwitcher);
 
 const app = document.getElementById('app');
 const moduleTabsSlot = document.getElementById('module-tabs-slot');
+// o aria-label do <nav> vem fixo em português no index.html
+const labelModesNav = () => moduleTabsSlot.setAttribute('aria-label', t('modesMenu'));
+labelModesNav();
+onLangChange(labelModesNav);
 const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   onActivate: updateLogoAndFavicon,
   iconFor: logoSvgFor,

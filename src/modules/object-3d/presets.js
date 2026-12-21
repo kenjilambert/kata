@@ -8,6 +8,9 @@
 // BUILTIN_PRESETS vêm com a plataforma. Os do usuário ficam no localStorage
 // (STORAGE_KEY), e qualquer um vira link: #object=<base64url do JSON>.
 
+import { SHAPES } from '../grid-icons/shapes.js';
+import { MIN_N, MAX_N } from './rubik.js';
+
 export const STORAGE_KEY = 'kata-object-presets';
 export const HASH_KEY = 'object';
 
@@ -293,8 +296,62 @@ export const BUILTIN_PRESETS = [
   },
 ];
 
-// campos que não entram num preset: derivados ou que dependem de arquivo
-const SKIP = new Set(['palette']);
+// campos que não entram num preset: derivados ou que dependem de arquivo;
+// mexer à mão é modo da sessão (link não abre congelado)
+const SKIP = new Set(['palette', 'handOn']);
+
+// limites dos números que viram laço por quadro (mesmos do painel): link
+// mexido com 1e9 travaria a aba
+const RANGES = {
+  cubeN: [MIN_N, MAX_N],
+  cubeH: [MIN_N, MAX_N],
+  scramble: [0, 60],
+  impSize: [3, 9],
+  mosaicN: [2, 10],
+  fractalN: [2, 3],
+  finishCells: [2, 10],
+  manyN: [1, 12],
+  swapCount: [0, 600],
+  echoN: [2, 6],
+  dotCells: [24, 220],
+  bgCells: [2, 80],
+  bgCubes: [4, 40],
+  meshDensity: [2, 30],
+  outlineW: [1, 24],
+  flatLineW: [1, 10],
+  explode: [0, 1.5],
+  zoom: [0.4, 3],
+  fov: [10, 110],
+};
+
+// cor só em hex: o fundo e as cores vão parar em SVG montado como texto
+const HEX = /^#[0-9a-f]{3,8}$/i;
+const isHex = (c) => typeof c === 'string' && HEX.test(c);
+const okIcon = (k) => k === 'none' || k === 'random' || (typeof k === 'string' && Object.hasOwn(SHAPES, k));
+
+// cor de um lado: auto, tinta, fundo, índice do tema ou hex
+const okFaceColor = (c) => c === 'auto' || c === 'ink' || c === 'bg' || (Number.isInteger(c) && c >= 0 && c < 64) || isHex(c);
+// lados vindos de fora: 6 objetos, ícone e cor conhecidos
+function cleanFaces(v, cur) {
+  if (!Array.isArray(v) || v.length !== 6) return null;
+  return v.map((f, i) => {
+    const base = cur[i] || cur[0] || {};
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return { ...base };
+    const out = { ...base };
+    for (const [k, x] of Object.entries(f)) {
+      if (k === 'color') {
+        if (okFaceColor(x)) out.color = x;
+        continue;
+      }
+      if (k in base && typeof x !== typeof base[k]) continue;
+      if (typeof x === 'number' && !Number.isFinite(x)) continue;
+      if (typeof x === 'object' && x !== null) continue;
+      out[k] = x;
+    }
+    if (!okIcon(out.icon)) out.icon = 'none';
+    return out;
+  });
+}
 
 export function snapshot(objectState, patternState) {
   const state = {};
@@ -318,19 +375,49 @@ export function snapshot(objectState, patternState) {
 // cria campo novo nem quebra nada); modelo .obj não vem junto: vira cubo
 export function applyPreset(preset, objectState, patternState, { hasObj = false } = {}) {
   if (!preset || typeof preset !== 'object' || !preset.state) return false;
-  for (const [k, v] of Object.entries(preset.state)) {
-    if (!(k in objectState) || SKIP.has(k)) continue;
-    if (typeof v !== typeof objectState[k] && objectState[k] !== null && v !== null) continue;
+  for (let [k, v] of Object.entries(preset.state)) {
+    if (!Object.hasOwn(objectState, k) || SKIP.has(k)) continue;
+    const cur = objectState[k];
+    if (v === null) {
+      // tinta à mão aceita null (= sem tinta própria), mesmo se agora tem uma
+      if (cur === null || k === 'inkOverride') objectState[k] = null;
+      continue;
+    }
+    if (cur !== null && typeof v !== typeof cur) continue;
+    if (cur !== null && Array.isArray(v) !== Array.isArray(cur)) continue;
+    if (k === 'faces') {
+      const faces = cleanFaces(v, cur);
+      if (faces) objectState.faces = faces;
+      continue;
+    }
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) continue;
+      const r = RANGES[k];
+      if (r) v = Math.min(r[1], Math.max(r[0], v));
+    }
+    // tinta escolhida à mão: só hex
+    if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
   }
   if (objectState.shape === 'obj' && !hasObj) objectState.shape = 'rubik';
   migrateState(objectState, preset.state);
   const p = preset.pattern;
   if (p) {
-    if (typeof p.background === 'string') patternState.background = p.background;
-    if (Array.isArray(p.colors) && p.colors.length) patternState.colors = JSON.parse(JSON.stringify(p.colors));
-    if (Array.isArray(p.shapesAllowed) && p.shapesAllowed.length) patternState.shapesAllowed = [...p.shapesAllowed];
-    patternState.themeKey = p.themeKey || 'custom';
+    // tudo checado: essas cores e formas viram SVG (innerHTML) no Azulejo/Mosaico
+    if (isHex(p.background)) patternState.background = p.background;
+    const colors = Array.isArray(p.colors)
+      ? p.colors
+          .filter((c) => c && isHex(c.color))
+          .slice(0, 16)
+          .map((c) => ({ color: c.color, weight: Number.isFinite(c.weight) ? Math.max(0, c.weight) : 1 }))
+      : [];
+    if (colors.length) patternState.colors = colors;
+    const customKeys = new Set((patternState.customShapes || []).map((c) => c && c.key));
+    const shapes = Array.isArray(p.shapesAllowed)
+      ? p.shapesAllowed.filter((k) => typeof k === 'string' && (Object.hasOwn(SHAPES, k) || (/^custom:\d+$/.test(k) && customKeys.has(k))))
+      : [];
+    if (shapes.length) patternState.shapesAllowed = [...new Set(shapes)];
+    patternState.themeKey = typeof p.themeKey === 'string' && /^[\w-]{1,40}$/.test(p.themeKey) ? p.themeKey : 'custom';
   }
   return true;
 }

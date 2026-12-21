@@ -44,18 +44,30 @@ export function createTypeEngine(canvas) {
   let t0 = performance.now();
   let pausedAt = 0;
   let rec = null;
+  let disposed = false;
+  let layerCv = null; // camada do recorte exato, reaproveitada entre quadros
+  let atlasJob = null; // atlas em construção (não começa outro igual)
   let lastItems = []; // o que foi desenhado na tela (pra achar a letra clicada)
   const bursts = []; // ondas soltas pelo clique
   const mouse = { x: -1e4, y: -1e4, tx: -1e4, ty: -1e4, on: false, amt: 0 };
 
   // ---------- formas ----------
-  async function ensureAtlas() {
+  function ensureAtlas() {
     const keys = atlasKeys(opts.shapes, opts.shapeDefs);
     const sig = keys.join('|') + '|' + keys.map((k) => opts.shapeDefs[k]?.maskDataUrl?.length || 0).join(',');
-    if (sig === atlasSig && atlas) return;
+    if (sig === atlasSig && atlas) return Promise.resolve();
+    // o mesmo atlas já está saindo: espera esse em vez de montar outro
+    if (sig === atlasSig && atlasJob) return atlasJob;
     atlasSig = sig;
+    const job = loadAtlas(keys, sig).finally(() => {
+      if (atlasJob === job) atlasJob = null;
+    });
+    atlasJob = job;
+    return job;
+  }
+  async function loadAtlas(keys, sig) {
     const c = await buildAtlas(keys, opts.shapeDefs);
-    if (sig !== atlasSig) return; // chegou outra troca no meio
+    if (sig !== atlasSig || disposed) return; // chegou outra troca no meio
     // quanto cada forma ocupa: pra Tom escolher forma por tom
     const x = c.getContext('2d', { willReadFrequently: true });
     const fill = keys.map((_, k) => {
@@ -74,6 +86,8 @@ export function createTypeEngine(canvas) {
     const id = k + color;
     let s = tinted.get(id);
     if (s) return s;
+    // teto: arrastar a cor cria um tom por quadro; o mais velho sai
+    if (tinted.size > 256) tinted.delete(tinted.keys().next().value);
     s = document.createElement('canvas');
     s.width = s.height = ATLAS_CELL;
     const x = s.getContext('2d');
@@ -97,7 +111,8 @@ export function createTypeEngine(canvas) {
 
   // ---------- texto → casas ----------
   function lines() {
-    const ls = String(opts.text || '').replace(/\r/g, '').split('\n');
+    // NFC: acento colado vindo de PDF/Mac (A + ~) vira uma letra só (Ã)
+    const ls = String(opts.text || '').normalize('NFC').replace(/\r/g, '').split('\n');
     // repetindo (ou no arco e na roda), a palavra vira uma linha só
     if (opts.repeat || opts.curve === 'circle' || opts.curve === 'arc') return [ls.map((l) => l.trim()).filter(Boolean).join(' ') + (opts.curve === 'circle' && !opts.repeat ? ' ' : '')];
     return ls.length ? ls : [''];
@@ -112,10 +127,20 @@ export function createTypeEngine(canvas) {
     const l = lines()[0];
     const fm = m.measureText('Hg');
     const hh = (fm.fontBoundingBoxAscent ?? 80) + (fm.fontBoundingBoxDescent ?? 20);
-    const px = Math.max(4, ((H * 0.92) / hh) * 100 * (opts.size / 100));
+    let px = Math.max(4, ((H * 0.92) / hh) * 100 * (opts.size / 100));
     const trackK = opts.tracking / 1000;
-    const w = ((m.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100) * px) / 100;
-    const gap = px * 0.45;
+    let w = ((m.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100) * px) / 100;
+    let gap = px * 0.45;
+    // frase longa: o ladrilho passava do limite do canvas (~32k px) e a letra
+    // sumia; acima do teto a letra encolhe pra caber
+    // (com teto fixo: exportando grande, H*8 sozinho passava dos 32k)
+    const budget = Math.min(30000, Math.max(8192, H * 8));
+    if (w + gap > budget) {
+      const s = budget / (w + gap);
+      px *= s;
+      w *= s;
+      gap *= s;
+    }
     return { px, padX: gap / 2, W: Math.max(8, Math.ceil(w + gap)) };
   }
 
@@ -156,8 +181,9 @@ export function createTypeEngine(canvas) {
       const row = [];
       let pre = '';
       glyphs.forEach((ch, ci) => {
-        const cx = sx + x.measureText(pre).width + ci * track;
+        // com o kern do par anterior (o <text> do SVG kerna igual)
         const cw = x.measureText(ch).width;
+        const cx = sx + x.measureText(pre + ch).width - cw + ci * track;
         x.fillText(ch, cx, y0 + li * lineH);
         if (grow > 0) {
           x.lineWidth = grow;
@@ -896,26 +922,40 @@ export function createTypeEngine(canvas) {
       return;
     }
     if (opts.mode === 'fill' && opts.solid && L.mask && C.simple) {
-      // a letra cheia por baixo, na cor mais escura do tema
-      const solid = document.createElement('canvas');
-      solid.width = L.W;
-      solid.height = L.H;
-      const sx = solid.getContext('2d');
-      sx.drawImage(L.mask.canvas, 0, 0);
-      sx.globalCompositeOperation = 'source-in';
-      sx.fillStyle = solidColor();
-      sx.fillRect(0, 0, L.W, L.H);
-      c2.drawImage(solid, 0, 0);
+      // a letra cheia por baixo, na cor mais escura do tema; guardada no
+      // layout (só muda com a máscara ou a cor), não refeita a cada quadro
+      const col = solidColor();
+      if (!L.solidCv || L.solidColor !== col) {
+        const solid = L.solidCv || document.createElement('canvas');
+        solid.width = L.W;
+        solid.height = L.H;
+        const sx = solid.getContext('2d');
+        sx.drawImage(L.mask.canvas, 0, 0);
+        sx.globalCompositeOperation = 'source-in';
+        sx.fillStyle = col;
+        sx.fillRect(0, 0, L.W, L.H);
+        L.solidCv = solid;
+        L.solidColor = col;
+      }
+      c2.drawImage(L.solidCv, 0, 0);
     }
     drawOps(c2, C.bgOps);
     if (C.crisp) {
-      const layer = document.createElement('canvas');
-      layer.width = L.W;
-      layer.height = L.H;
+      // uma camada só, reaproveitada (tela cheia por quadro pesava na memória)
+      if (!layerCv) layerCv = document.createElement('canvas');
+      const layer = layerCv;
+      if (layer.width !== (L.W | 0) || layer.height !== (L.H | 0)) {
+        layer.width = L.W;
+        layer.height = L.H;
+      }
       const g = layer.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, L.W, L.H);
       drawOps(g, C.txtOps);
       g.globalCompositeOperation = 'destination-in';
       g.drawImage(L.mask.canvas, 0, 0);
+      g.globalCompositeOperation = 'source-over';
       c2.drawImage(layer, 0, 0);
     } else drawOps(c2, C.txtOps);
     // a letra escolhida pra editar ganha uma moldura (só na tela)
@@ -1009,10 +1049,15 @@ export function createTypeEngine(canvas) {
     raf = 0;
     if (rec) recFrame();
     else draw();
-    const moving = animating() || mouse.amt > 0.002 || mouse.on || bursts.length > 0;
+    // mouse só conta com efeito ligado, e só enquanto ainda está chegando
+    // (parado em cima, a tela não muda: o laço dorme)
+    const settling = hoverOn() && (Math.abs(mouse.tx - mouse.x) > 0.5 || Math.abs(mouse.ty - mouse.y) > 0.5 || Math.abs((mouse.on ? 1 : 0) - mouse.amt) > 0.002);
+    const moving = animating() || settling || bursts.length > 0;
     if (playing && (moving || rec)) raf = requestAnimationFrame(tick);
   }
+  const hoverOn = () => !!opts && !!opts.hover && opts.hover !== 'off';
   function kick() {
+    if (disposed) return;
     if (!raf) raf = requestAnimationFrame(tick);
   }
 
@@ -1024,10 +1069,10 @@ export function createTypeEngine(canvas) {
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
     if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = null;
     else if (layoutCache && decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) decorate(layoutCache);
-    ensureAtlas().then(() => {
-      if (layoutCache) decorate(layoutCache);
-      kick();
-    });
+    // cor nova: os tons da paleta velha não voltam a ser usados
+    if (prev && JSON.stringify(prev.palette) !== JSON.stringify(opts.palette)) tinted.clear();
+    // ensureAtlas já redecora quando o atlas muda; aqui só redesenha
+    ensureAtlas().then(kick);
     kick();
   }
   function invalidate() {
@@ -1049,7 +1094,8 @@ export function createTypeEngine(canvas) {
     mouse.ty = y;
     if (on && !mouse.on && mouse.amt < 0.01) ((mouse.x = x), (mouse.y = y));
     mouse.on = on;
-    kick();
+    // sem efeito de mouse nada muda na tela: só guarda a posição
+    if (hoverOn()) kick();
   }
   // clique: uma onda que sai dali
   function burst(x, y) {
@@ -1169,8 +1215,11 @@ export function createTypeEngine(canvas) {
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
       const type = recorder.mimeType || mimeType || 'video/webm';
+      // trocou de aba no meio: descarta o pedaço, não baixa nada
+      const cancelled = rec?.cancelled;
+      stream.getTracks().forEach((t) => t.stop());
       rec = null;
-      onDone?.({ blob: new Blob(chunks, { type }), mimeType: type });
+      onDone?.(cancelled ? null : { blob: new Blob(chunks, { type }), mimeType: type });
     };
     // começa no zero do loop, pra o vídeo fechar certinho
     const per = LOOP_SEC / opts.speed;
@@ -1183,10 +1232,21 @@ export function createTypeEngine(canvas) {
   }
 
   function dispose() {
+    disposed = true;
     cancelAnimationFrame(raf);
     raf = 0;
     playing = false;
-    if (rec) rec.recorder.stop();
+    if (rec) {
+      rec.cancelled = true;
+      rec.recorder.stop();
+    }
+    // solta o que é grande (máscara, atlas, tons, camadas)
+    layoutCache = null;
+    atlas = null;
+    tinted.clear();
+    lastItems = [];
+    layerCv = null;
+    canvas.width = canvas.height = 0;
   }
 
   return {

@@ -478,26 +478,60 @@ function drawLeaf(el, matrix, ops, tileH) {
   ops.push('Q');
 }
 
-// clip-path é sempre ignorado de propósito nesta exportação — ele existe no
-// SVG só como proteção defensiva contra vazamento em rotações arbitrárias
-// (que a UI atual nem permite: pattern.rotation trava em 0/90/180/270°, e o
-// clip por célula do mosaico é redundante sob essa restrição). Recortar
-// (clip) introduz a PRÓPRIA costura de antialiasing na borda do recorte em
-// renderizadores vetoriais como o Illustrator — sem nenhum ganho real hoje,
-// só pioraria a repetição sem emenda. Se a UI algum dia expuser rotação
-// livre, revisitar isso (precisaria de um recorte que não vaze).
+// junta a geometria de um <clipPath> (filhos, grupos aninhados e transforms
+// próprios) num só conjunto de subpaths, já no espaço da página.
+function collectClipSubpaths(el, matrix, out) {
+  const own = parseTransform(el.getAttribute && el.getAttribute('transform'));
+  const effective = matMul(matrix, own);
+  const tag = el.tagName ? el.tagName.toLowerCase() : '';
+  if (['rect', 'polygon', 'circle', 'path'].includes(tag)) {
+    out.subpaths.push(...transformSubpaths(shapeElementToSubpaths(el), effective));
+    if (el.getAttribute('clip-rule') === 'evenodd' || el.getAttribute('fill-rule') === 'evenodd') out.evenOdd = true;
+    return;
+  }
+  Array.from(el.children || []).forEach((child) => collectClipSubpaths(child, effective, out));
+}
+
+// clip-path É aplicado: o Contorno desenha o traço com o dobro da espessura
+// e recorta pela silhueta da forma (só a metade de dentro aparece), e as
+// faixas de supressão de borda também são clips. Ignorar isso dobrava o
+// traço no PDF e trazia de volta as linhas duplas. A exceção é o clip de
+// tile do mosaico: ele coincide com a borda do tile e só criaria uma
+// costura de antialiasing na repetição.
+function clipOpsFor(el, matrix, tileH) {
+  const ref = el.getAttribute && el.getAttribute('clip-path');
+  const match = ref && /url\(\s*#([^)\s]+)\s*\)/.exec(ref);
+  if (!match || match[1].startsWith('mosaic-tile-clip')) return null;
+  const clipEl = el.ownerDocument.getElementById(match[1]);
+  if (!clipEl) return null;
+  const out = { subpaths: [], evenOdd: false };
+  // o clipPath vive no espaço do elemento que o usa (com o transform dele)
+  collectClipSubpaths(clipEl, matrix, out);
+  // clip sem geometria suportada (ex.: forma customizada) apagaria tudo:
+  // nesse caso desenha sem recorte
+  if (!out.subpaths.length) return null;
+  return `${subpathsToPdfOps(out.subpaths, tileH)}\n${out.evenOdd ? 'W*' : 'W'} n`;
+}
+
 function walk(el, matrix, ops, tileH) {
   const tag = el.tagName ? el.tagName.toLowerCase() : '';
   if (tag === 'defs' || tag === 'clippath' || tag === 'mask') return;
 
   const own = parseTransform(el.getAttribute && el.getAttribute('transform'));
   const effective = matMul(matrix, own);
+  const clipOps = clipOpsFor(el, effective, tileH);
+  if (clipOps) {
+    ops.push('q');
+    ops.push(clipOps);
+  }
 
   if (['rect', 'polygon', 'circle', 'path'].includes(tag)) {
     drawLeaf(el, effective, ops, tileH);
   } else {
     Array.from(el.children || []).forEach((child) => walk(child, effective, ops, tileH));
   }
+
+  if (clipOps) ops.push('Q');
 }
 
 function buildPatternContentStream(svgDoc, tileH) {

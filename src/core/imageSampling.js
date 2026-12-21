@@ -7,6 +7,10 @@ export function sampleImageGrid(imgEl, size) {
   const side = Math.min(imgEl.naturalWidth, imgEl.naturalHeight);
   const sx = (imgEl.naturalWidth - side) / 2;
   const sy = (imgEl.naturalHeight - side) / 2;
+  // fundo branco antes: pixel transparente lia como preto (0,0,0,0) e virava
+  // célula cheia — logo PNG com fundo transparente saía um bloco sólido
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
   ctx.drawImage(imgEl, sx, sy, side, side, 0, 0, size, size);
 
   const { data } = ctx.getImageData(0, 0, size, size);
@@ -33,6 +37,9 @@ export function sampleImageGridRect(imgEl, cols, rows) {
   canvas.width = cols;
   canvas.height = rows;
   const ctx = canvas.getContext('2d');
+  // fundo branco: transparente conta como branco (cheio), não como preto
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cols, rows);
   ctx.drawImage(imgEl, 0, 0, imgEl.naturalWidth, imgEl.naturalHeight, 0, 0, cols, rows);
 
   const { data } = ctx.getImageData(0, 0, cols, rows);

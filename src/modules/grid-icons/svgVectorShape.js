@@ -51,6 +51,8 @@ function sanitizeStyleAttr(el) {
     .filter((decl) => {
       const [prop, val] = decl.split(':').map((s) => (s || '').trim().toLowerCase());
       if (prop === 'fill' || prop === 'stroke') return val === 'none';
+      // url()/expression() buscariam recurso externo ou CSS antigo executável
+      if (/url\s*\(|expression\s*\(|@import|\\/i.test(decl)) return false;
       return true;
     });
   if (kept.length) el.setAttribute('style', kept.join('; '));
@@ -85,5 +87,38 @@ export function sanitizeSvgForRecolor(svgText) {
     sanitizeStyleAttr(el);
   });
 
-  return { viewBox, innerMarkup: root.innerHTML };
+  // comentário, CDATA e instrução de processamento não são elementos, então
+  // passavam pela allowlist — e um comentário XML como `<!--><div>…-->` vira
+  // HTML de verdade quando o markup é reparseado via innerHTML. Só sobram
+  // elementos e texto.
+  removeNonElementNodes(root);
+
+  const paint = rootPaint(root);
+  const out = { viewBox, innerMarkup: root.innerHTML };
+  if (paint) Object.assign(out, paint);
+  return out;
+}
+
+function removeNonElementNodes(node) {
+  Array.from(node.childNodes).forEach((child) => {
+    if (child.nodeType === 1) removeNonElementNodes(child);
+    else if (child.nodeType !== 3) child.remove();
+  });
+}
+
+// ícones de contorno (Lucide, Feather, Heroicons outline) definem a pintura
+// na raiz: fill="none" stroke="currentColor". Só o innerHTML é guardado, então
+// sem anotar isso eles eram desenhados preenchidos e viravam borrões.
+function rootPaint(root) {
+  const styleDecls = {};
+  (root.getAttribute('style') || '').split(';').forEach((decl) => {
+    const [prop, val] = decl.split(':').map((s) => (s || '').trim().toLowerCase());
+    if (prop) styleDecls[prop] = val;
+  });
+  const read = (name) => (styleDecls[name] ?? root.getAttribute(name) ?? '').trim().toLowerCase();
+  const fill = read('fill');
+  const stroke = read('stroke');
+  if (fill !== 'none' || !stroke || stroke === 'none') return null;
+  const width = parseFloat(read('stroke-width'));
+  return { paint: 'stroke', strokeWidth: Number.isFinite(width) && width > 0 ? width : 1 };
 }

@@ -119,24 +119,33 @@ export function exportPngFromSvgString(
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvasSize.width;
-      canvas.height = canvasSize.height;
-      const ctx = canvas.getContext('2d');
-      if (noFrame && background) {
-        ctx.fillStyle = background;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((pngBlob) => {
-        if (!pngBlob) {
-          reject(new Error('Falha ao gerar PNG'));
-          return;
+      // try/catch: erro aqui dentro (canvas grande demais, ex.: 4x no iPhone)
+      // escapava do callback e a promise nunca terminava — quem chama não
+      // conseguia mostrar o aviso de "tente um tamanho menor"
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvasSize.width;
+        canvas.height = canvasSize.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas grande demais para gerar PNG');
+        if (noFrame && background) {
+          ctx.fillStyle = background;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
-        downloadBlob(pngBlob, filename);
-        resolve();
-      }, 'image/png');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((pngBlob) => {
+          if (!pngBlob) {
+            reject(new Error('Falha ao gerar PNG'));
+            return;
+          }
+          downloadBlob(pngBlob, filename);
+          resolve();
+        }, 'image/png');
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);

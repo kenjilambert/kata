@@ -98,12 +98,37 @@ export function generateSymmetricGrid({ size, symmetry, cellFactory }) {
     }
   }
 
+  // tamanho ímpar: a cruz central também precisa seguir a simetria — antes
+  // cada célula dela era sorteada sozinha e o ícone saía torto (em 5×5, 9
+  // das 25 células). Só o centro fica livre (não tem par).
   if (size % 2 === 1) {
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (!grid[r][c]) grid[r][c] = cellFactory(r, c);
+    const mid = h;
+    if (symmetry === 'rotational') {
+      // braço esquerdo sorteado; os outros três são ele girado 90° horário
+      // (mesma regra de rotateQuadrant90: (r,c) → (c, size-1-r))
+      for (let c = 0; c < mid; c++) {
+        const left = cellFactory(mid, c);
+        const top = remapCell(left, ROT90);
+        const right = remapCell(top, ROT90);
+        grid[mid][c] = left;
+        grid[c][mid] = top;
+        grid[mid][size - 1 - c] = right;
+        grid[size - 1 - c][mid] = remapCell(right, ROT90);
+      }
+    } else {
+      // espelho total: linha central espelha na horizontal, coluna na vertical
+      for (let c = 0; c < mid; c++) {
+        const cell = cellFactory(mid, c);
+        grid[mid][c] = cell;
+        grid[mid][size - 1 - c] = remapCell(cell, MIRROR_H);
+      }
+      for (let r = 0; r < mid; r++) {
+        const cell = cellFactory(r, mid);
+        grid[r][mid] = cell;
+        grid[size - 1 - r][mid] = remapCell(cell, MIRROR_V);
       }
     }
+    grid[mid][mid] = cellFactory(mid, mid);
   }
 
   return grid;

@@ -95,6 +95,8 @@ const float PI = 3.14159265;
 const float TAU = 6.28318531;
 float ps; // tamanho de um pixel em unidades da figura
 float tm; // o tempo deste desenho (o rastro desenha momentos anteriores)
+vec2 pxAt;  // onde (em pixels) está a amostra que o shade desenha agora
+vec2 pxDir; // sentido da figura na tela (-1 nos pedaços espelhados do Repetir)
 
 vec3 seq(float i) {
   int k = int(mod(i + uColOff, float(uSeqN)));
@@ -125,7 +127,12 @@ float maskAt(vec2 l, vec2 id, float f) {
   c = clamp(c + 0.5, 0.004, 0.996);
   vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
   float g = f * 0.25;
-  return textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
+  float a = textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
+  // casa maior que os 128 px da imagem: a borda viraria uma rampa borrada;
+  // aperta pra ~1 pixel (igual a antes quando não está ampliada)
+  float tpp = f * 128.0 / uShapeSize; // forma menor que a casa: mais texels por pixel
+  if (tpp < 1.0) a = clamp((a - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
+  return a;
 }
 
 // um ladrilho do Azulejo nas coordenadas g. wrap > 0: a coordenada x dá a
@@ -207,7 +214,9 @@ vec3 spiral(vec2 p) {
 
 // Onda: raios que ondulam (curva ou ziguezague)
 vec3 wave(vec2 p) {
-  float r = max(length(p), 1e-4);
+  // piso de meio pixel (não um número fixo): com zoom alto um piso fixo
+  // virava um disco liso crescendo no meio
+  float r = max(length(p), ps * 0.5);
   float a = atan(p.y, p.x);
   float n = snapSeq(max(6.0, floor(uDensity)));
   float x = log(r) * (1.5 + uTwist * 3.0) - tm * 0.5;
@@ -224,9 +233,9 @@ vec3 wave(vec2 p) {
 
 // Quadrados: quadrados um dentro do outro, cada um mais torto
 vec3 squares(vec2 p) {
-  float r = max(length(p), 1e-4);
+  float r = max(length(p), ps * 0.5);
   vec2 q = rot(uTwist * log(r) * 0.75) * p;
-  float d = max(cheb(q), 1e-4);
+  float d = max(cheb(q), ps * 0.5);
   if (uShapes == 1) {
     float m = 4.0 * max(2.0, floor(uDensity / 5.0));
     float a2 = atan(q.y, q.x);
@@ -275,7 +284,7 @@ bool inShape(vec2 v, bool diamond) {
   return diamond ? abs(v.x) + abs(v.y) < 0.34 : length(v) < 0.28;
 }
 vec3 drift(vec2 p) {
-  float r = max(length(p), 1e-4);
+  float r = max(length(p), ps * 0.5);
   float a = atan(p.y, p.x);
   float m = max(8.0, floor(uDensity * 0.6));
   float v = log(r) * m / TAU;
@@ -323,7 +332,7 @@ vec3 infinite(vec2 p) {
   float f = fract(tm * 0.35);
   float k = uInfK;
   if (uInfR < 1.9) k = 2.0 * ceil(k / 2.0); // 1,5 × casas tem que dar inteiro
-  float r = max(length(p), 1e-5);
+  float r = max(length(p), ps * 0.5);
   float L0 = floor(log(r / 1.4143) / lr + f) - 1.0;
   float L = L0;
   vec2 q = p;
@@ -341,7 +350,7 @@ vec3 infinite(vec2 p) {
 // contém): dar uma volta no centro leva pro nível de dentro. Vale porque o
 // Infinito se repete quando cresce uInfR e gira uInfTurn.
 vec3 droste(vec2 p) {
-  float r = max(length(p), 1e-5);
+  float r = max(length(p), ps * 0.5);
   float lr = log(uInfR);
   vec2 c = vec2(1.0 - uArms * uInfTurn / TAU, uArms * lr / TAU);
   vec2 w = vec2(log(r), atan(p.y, p.x));
@@ -422,8 +431,11 @@ vec3 avesso(vec2 p) {
   else if (uAvFlip == 4) fl = step(0.5, fract(length(c - uPtr) * F - tm * 0.25));
   else if (uAvFlip == 5) fl = mod(id.x + floor(id.y * 0.5), 2.0);
   if (uPaintOp == 3) {
-    vec2 sc = ((c + uCenter) * uZoom * 0.5 * min(uRes.x, uRes.y) + 0.5 * uRes) / uRes;
-    if (texture(uPaint, sc).r > 0.5) fl = 1.0 - fl;
+    // o centro do cubo na tela, a partir deste pixel: assim vale com
+    // Repetir, Olhar e Ondular. textureLod: texture() aqui, dentro do laço
+    // das amostras, quebra no Direct3D do Windows
+    vec2 sc = (pxAt + (c - p) * pxDir / ps) / uRes;
+    if (textureLod(uPaint, sc, 0.0).r > 0.5) fl = 1.0 - fl;
   }
   vec2 v = fl > 0.5 ? -gv : gv;
   float an = atan(v.y, v.x);
@@ -756,6 +768,8 @@ vec3 swirl(vec2 p) {
 }
 
 vec3 shade(vec2 frag) {
+  pxAt = frag;
+  pxDir = vec2(1.0);
   vec2 q = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y));
   ps = 2.0 / min(uRes.x, uRes.y);
   q /= uZoom;
@@ -779,8 +793,8 @@ vec3 shade(vec2 frag) {
     vec2 f;
     if (uRepeat == 2 || uRepeat == 4) { id = floor(g); f = fract(g) - 0.5; }
     else { id = floor(g + 0.5); f = fract(g + 0.5) - 0.5; }
-    if (mod(id.x, 2.0) > 0.5) f.x = -f.x;
-    if (mod(id.y, 2.0) > 0.5) f.y = -f.y;
+    if (mod(id.x, 2.0) > 0.5) { f.x = -f.x; pxDir.x = -1.0; }
+    if (mod(id.y, 2.0) > 0.5) { f.y = -f.y; pxDir.y = -1.0; }
     q = f * 2.0;
     ps *= R;
   }
@@ -905,6 +919,9 @@ void main() {
     if (lc.x > 0.0 && lc.x < 1.0 && lc.y > 0.0 && lc.y < 1.0) {
       vec2 cell = vec2(mod(uCutK, 4.0), floor(uCutK / 4.0));
       inside = textureLod(uAtlas, (cell + clamp(vec2(lc.x, 1.0 - lc.y), 0.004, 0.996)) * 0.25, 0.0).a;
+      // a forma ampliada muitas vezes: borda de ~1 pixel, não uma rampa
+      float tpp = 128.0 / (uCutS * mn);
+      if (tpp < 1.0) inside = clamp((inside - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
     }
     if (uCutInv == 1) inside = 1.0 - inside;
     res = mix(uInk, res, inside);
@@ -1035,8 +1052,14 @@ export function createIllusionEngine(canvas) {
   }
   function useKind(kind) {
     let P = programs.get(kind) || startProgram(kind);
+    if (P.failed) return false;
     if (!P.U) {
-      if (!gl.getProgramParameter(P.prog, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.prog));
+      // figura que não compila nesta placa: avisa uma vez e fica no último
+      // quadro bom (jogar erro a cada quadro matava a animação e enchia de aviso)
+      if (!gl.getProgramParameter(P.prog, gl.LINK_STATUS)) {
+        P.failed = true;
+        throw new Error(gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.prog));
+      }
       const loc = {};
       for (const n of UNIFORMS) loc[n] = gl.getUniformLocation(P.prog, n);
       P.U = loc;
@@ -1051,9 +1074,16 @@ export function createIllusionEngine(canvas) {
       curProg = P.prog;
     }
     U = P.U;
+    return true;
   }
   const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol', 'uCutK', 'uCutS', 'uCutInv', 'uMargin', 'uGridN'];
-  useKind('spiral');
+  try {
+    useKind('spiral');
+  } catch (err) {
+    // sem nem a primeira figura: solta o contexto antes de desistir
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    throw err;
+  }
   // as outras figuras compilam aos poucos, em segundo plano
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
   let warmTimer = 0;
@@ -1082,7 +1112,10 @@ export function createIllusionEngine(canvas) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  // a pintura como foi feita, antes de ajustar à proporção (ver fitPaint)
+  let paintSrc = null;
   function clearPaint() {
+    paintSrc = null;
     paintCtx.fillStyle = '#000';
     paintCtx.fillRect(0, 0, paintCv.width, paintCv.height);
     paintDirty = true;
@@ -1113,6 +1146,7 @@ export function createIllusionEngine(canvas) {
     if (start || !lastPaint) paintCtx.arc(px, py, r * W, 0, Math.PI * 2), paintCtx.fill();
     else paintCtx.moveTo(lastPaint[0], lastPaint[1]), paintCtx.lineTo(px, py), paintCtx.stroke();
     lastPaint = [px, py];
+    paintSrc = null;
     paintDirty = true;
     if (!erase) paintUsed = true;
     if (!playing && !rec) draw(tPaused);
@@ -1124,22 +1158,27 @@ export function createIllusionEngine(canvas) {
   function fitPaint(w, h) {
     const nh = Math.round((640 * h) / Math.max(1, w));
     if (paintCv.height === nh) return;
-    const old = document.createElement('canvas');
-    old.width = paintCv.width;
-    old.height = paintCv.height;
-    old.getContext('2d').drawImage(paintCv, 0, 0);
+    // sempre a partir da pintura como foi feita: arrastar a janela chama isto
+    // dezenas de vezes e reamostrar o resultado anterior borrava as bordas
+    if (!paintSrc) {
+      paintSrc = document.createElement('canvas');
+      paintSrc.width = paintCv.width;
+      paintSrc.height = paintCv.height;
+      paintSrc.getContext('2d').drawImage(paintCv, 0, 0);
+    }
     paintCv.height = nh;
     paintCtx.fillStyle = '#000';
     paintCtx.fillRect(0, 0, 640, nh);
-    paintCtx.drawImage(old, 0, 0, 640, nh);
+    paintCtx.drawImage(paintSrc, 0, 0, 640, nh);
     paintDirty = true;
   }
 
   // pintura em texto curto (pro link e pros presets): 128 colunas, 1 bit por
-  // casa, em sequências de mesmo valor
-  function getPaint() {
+  // casa, em sequências de mesmo valor. full = na resolução toda (pro
+  // histórico: voltar não pode borrar a pintura)
+  function getPaint(full = false) {
     if (!paintUsed) return null;
-    const W = 128;
+    const W = full ? paintCv.width : 128;
     const H = Math.max(1, Math.round((W * paintCv.height) / paintCv.width));
     const c = document.createElement('canvas');
     c.width = W;
@@ -1183,7 +1222,8 @@ export function createIllusionEngine(canvas) {
     }
     x.putImageData(img, 0, 0);
     paintCtx.imageSmoothingEnabled = true;
-    paintCtx.drawImage(c, 0, 0, paintCv.width, paintCv.height);
+    if (W === paintCv.width && H === paintCv.height) paintCtx.drawImage(c, 0, 0);
+    else paintCtx.drawImage(c, 0, 0, paintCv.width, paintCv.height);
     paintUsed = true;
     paintDirty = true;
     if (!playing && !rec) draw(tPaused);
@@ -1298,7 +1338,7 @@ export function createIllusionEngine(canvas) {
   function draw(t, taps = 2) {
     const pal = opts.palette;
     if (!pal) return;
-    useKind(opts.kind);
+    if (!useKind(opts.kind)) return;
     const sq = buildSequence(pal, opts.colorMode).slice(0, MAX_SEQ);
     const flat = new Float32Array(MAX_SEQ * 3);
     const mean = [0, 0, 0];
@@ -1411,14 +1451,17 @@ export function createIllusionEngine(canvas) {
     // o quadro de rt = D é igual ao primeiro: não entra (senão repete)
     if (rt >= rec.D) return finishLoop();
     draw(t);
+    // esticado pro tamanho do vídeo: se a janela mudar no meio, não corta
+    const ow = rec.ctx.canvas.width;
+    const oh = rec.ctx.canvas.height;
     rec.ctx.globalAlpha = 1;
-    rec.ctx.drawImage(canvas, 0, 0);
+    rec.ctx.drawImage(canvas, 0, 0, ow, oh);
     const c0 = rec.D - rec.C;
     if (rt > c0) {
       const x = Math.min(1, (rt - c0) / rec.C);
       draw(t - rec.D);
       rec.ctx.globalAlpha = x * x * (3 - 2 * x);
-      rec.ctx.drawImage(canvas, 0, 0);
+      rec.ctx.drawImage(canvas, 0, 0, ow, oh);
       draw(t);
     }
     rec.track.requestFrame();
@@ -1431,7 +1474,12 @@ export function createIllusionEngine(canvas) {
   function loop(now) {
     raf = 0;
     if (!playing) return;
-    if (rec) recFrame(time());
+    // o próximo quadro vem antes do desenho: se o desenho der erro, o laço segue
+    raf = requestAnimationFrame(loop);
+    if (rec) {
+      // escondida, o relógio do vídeo está parado (ver onRecVisibility)
+      if (!rec.hiddenAt) recFrame(time());
+    }
     else if (document.visibilityState !== 'hidden') {
       if (lastFrame && now) {
         slowEma = slowEma * 0.9 + Math.min(200, now - lastFrame) * 0.1;
@@ -1441,7 +1489,6 @@ export function createIllusionEngine(canvas) {
       lastFrame = now || 0;
       draw(time(), liveTaps);
     }
-    raf = requestAnimationFrame(loop);
   }
   function start() {
     if (playing) return;
@@ -1479,26 +1526,42 @@ export function createIllusionEngine(canvas) {
     opts = { ...opts, ...next };
     if (next.look) setLook(next.look[0], next.look[1], next.snapLook);
     ensureAtlas(opts.shapes, opts.shapeDefs);
-    if (opts.motion) start();
+    // gravando o loop, o vídeo segue até o fim mesmo com o movimento desligado
+    if (opts.motion || rec) start();
     else {
       stop();
       draw(tPaused);
     }
-    if (playing) draw(time());
+    // tocando, o laço mostra as opções novas no próximo quadro (desenhar aqui
+    // também dobrava o trabalho da placa a cada arrasto)
   }
 
+  // tamanho da prévia (o PNG volta pra ele, não pro que viu ao começar)
+  let viewW = canvas.width;
+  let viewH = canvas.height;
   function setSize(w, h) {
-    canvas.width = Math.round(w);
-    canvas.height = Math.round(h);
+    viewW = canvas.width = Math.round(w);
+    viewH = canvas.height = Math.round(h);
     fitPaint(w, h);
     draw(time());
   }
 
   // PNG no tamanho pedido (lado maior), com 4x4 amostras por pixel
+  // um PNG de cada vez, e nunca durante o vídeo (null = não fez)
+  let exporting = false;
   async function exportPNG(longSide = 3000) {
+    if (exporting || rec) return null;
+    exporting = true;
+    try {
+      return await renderPNG(longSide);
+    } finally {
+      exporting = false;
+    }
+  }
+  async function renderPNG(longSide) {
     lookCur = [...lookTo];
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = viewW;
+    const h = viewH;
     const k = longSide / Math.max(w, h);
     const wasPlaying = playing;
     const t = time();
@@ -1507,8 +1570,8 @@ export function createIllusionEngine(canvas) {
     canvas.height = Math.round(h * k);
     draw(t, 4);
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = viewW;
+    canvas.height = viewH;
     tPaused = t;
     if (wasPlaying) start();
     else draw(t);
@@ -1534,26 +1597,61 @@ export function createIllusionEngine(canvas) {
   function recordLoop(seconds, onDone) {
     lookCur = [...lookTo];
     if (isRecording() || rec) return;
+    // no meio de um PNG o quadro está no tamanho grande: não começa
+    if (exporting) return onDone?.(null);
     const out = document.createElement('canvas');
     out.width = canvas.width;
     out.height = canvas.height;
     chunks = [];
     // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
     // exatamente no quadro t0, que é onde o fim vai emendar
-    const stream = out.captureStream(0);
-    recorder = new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec = { t0: 0, D: seconds, C: Math.min(1.5, seconds / 3), ctx: out.getContext('2d'), onDone, track: stream.getVideoTracks()[0], on: true };
-    recorder.start();
+    try {
+      const stream = out.captureStream(0);
+      recorder = new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec = { t0: 0, D: seconds, C: Math.min(1.5, seconds / 3), ctx: out.getContext('2d'), onDone, track: stream.getVideoTracks()[0], on: true, hiddenAt: 0 };
+      recorder.start();
+    } catch (err) {
+      // navegador sem gravador (ou sem esse formato): solta o botão
+      console.error(err);
+      rec = null;
+      recorder = null;
+      return onDone?.(null);
+    }
+    document.addEventListener('visibilitychange', onRecVisibility);
     // (o gravador só avisa que começou depois do primeiro quadro: não dá pra
     // esperar o aviso; como os quadros vão na mão, começar já é exato)
     rec.t0 = time();
     recFrame(rec.t0);
     start();
   }
+  // aba escondida no meio do vídeo: pausa o gravador e o relógio juntos,
+  // senão o loop pulava o fim (a emenda) e ficava um buraco parado
+  function onRecVisibility() {
+    if (!rec || !recorder) return;
+    if (document.visibilityState === 'hidden') {
+      if (rec.hiddenAt) return;
+      rec.hiddenAt = performance.now();
+      try {
+        recorder.pause();
+      } catch {}
+    } else if (rec.hiddenAt) {
+      t0 += performance.now() - rec.hiddenAt;
+      rec.hiddenAt = 0;
+      try {
+        recorder.resume();
+      } catch {}
+    }
+  }
   function finishLoop() {
     const r = rec;
     rec = null;
+    document.removeEventListener('visibilitychange', onRecVisibility);
+    // o movimento foi desligado durante a gravação: para agora
+    if (!opts.motion) {
+      stop();
+      draw(tPaused);
+    }
     const mimeType = recorder.mimeType || 'video/webm';
     recorder.onstop = () => r.onDone?.({ blob: new Blob(chunks, { type: mimeType }), mimeType });
     recorder.stop();
@@ -1572,6 +1670,7 @@ export function createIllusionEngine(canvas) {
     cancelAnimationFrame(lookRaf);
     stop();
     atlasJob++;
+    document.removeEventListener('visibilitychange', onRecVisibility);
     if (isRecording()) recorder.stop();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

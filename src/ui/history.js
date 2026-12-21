@@ -115,11 +115,18 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   backBtn.el.classList.add('kh-back');
   fwdBtn.el.classList.add('kh-forward');
   // setas curtas no botão; o nome completo vai no title e no leitor de tela
-  for (const [b, k, g] of [[backBtn, 'back', '‹'], [fwdBtn, 'forward', '›']]) {
+  for (const [b, g] of [[backBtn, '‹'], [fwdBtn, '›']]) {
     const lab = b.el.querySelector('.control-button-label');
     if (lab) lab.textContent = g;
-    b.el.title = tl(k) + (k === 'back' ? ' (Ctrl+Z)' : ' (Ctrl+Shift+Z)');
-    b.el.setAttribute('aria-label', tl(k));
+  }
+  // nomes no idioma atual: render() roda de novo quando a língua muda
+  function paintNames() {
+    for (const [b, k] of [[backBtn, 'back'], [fwdBtn, 'forward']]) {
+      b.el.title = tl(k) + (k === 'back' ? ' (Ctrl+Z)' : ' (Ctrl+Shift+Z)');
+      b.el.setAttribute('aria-label', tl(k));
+    }
+    saveBtn.title = tl('save');
+    saveBtn.setAttribute('aria-label', tl('save'));
   }
   listBtn.el.classList.add('kh-toggle');
   // guardar na galeria: o estado inteiro (igual ao do histórico) + miniatura
@@ -127,8 +134,6 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   saveBtn.type = 'button';
   saveBtn.className = 'control-button control-button-default kh-save';
   saveBtn.innerHTML = SAVE_ICON;
-  saveBtn.title = tl('save');
-  saveBtn.setAttribute('aria-label', tl('save'));
   saveBtn.addEventListener('click', async () => {
     flush();
     let snap;
@@ -154,6 +159,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   el.append(strip, row);
 
   function render() {
+    paintNames();
     const n = st.list.length;
     backBtn.el.disabled = st.index <= 0;
     fwdBtn.el.disabled = st.index >= n - 1;

@@ -68,7 +68,8 @@ export function renderObjectLogo() {
   if (!queue.length) refill();
   const mv = queue[0];
   const turning = frame < FRAMES_PER_TURN;
-  const t = Math.min(1, frame / FRAMES_PER_TURN);
+  // o último quadro do giro chega nos 90° (antes parava em ~83° e voltava)
+  const t = Math.min(1, frame / (FRAMES_PER_TURN - 1));
   const ease = t * t * (3 - 2 * t);
   const angle = turning ? (ease * mv.turns * Math.PI) / 2 : 0;
 
@@ -106,10 +107,11 @@ export function renderObjectLogo() {
     .join('');
 
   frame++;
-  if (frame >= FRAMES_PER_TURN + PAUSE_FRAMES) {
+  // o giro acabou: aplica já, pra pausa mostrar o cubo novo parado
+  if (frame === FRAMES_PER_TURN) {
     applyMove(cube, mv);
     queue.shift();
-    frame = 0;
   }
+  if (frame >= FRAMES_PER_TURN + PAUSE_FRAMES) frame = 0;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">${body}</svg>`;
 }

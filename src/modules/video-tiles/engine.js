@@ -57,7 +57,8 @@ function hexToRgb(hex) {
 function interpolateGradient(t, colors) {
   if (!colors.length) return '#000000';
   if (colors.length === 1) return colors[0].color;
-  const clamped = Math.min(1, Math.max(0, t));
+  // NaN (amostra fora da grade) viraria colors[NaN] e derrubaria o laço
+  const clamped = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0;
   const scaled = clamped * (colors.length - 1);
   const i = Math.min(colors.length - 2, Math.floor(scaled));
   const frac = scaled - i;
@@ -116,6 +117,17 @@ export function createVideoTilesEngine(outputCanvas) {
   let videoFrameCallbackId = null;
   let paused = false;
   let activeDeviceId = null;
+  // ficha do pedido de câmera em andamento: qualquer troca de fonte (ou
+  // destroy) muda o número, e o getUserMedia que voltar atrasado é descartado
+  // em vez de ficar com a câmera ligada sem ninguém pra desligar.
+  let webcamReq = 0;
+  let destroyed = false;
+  // aviso pra UI quando a fonte some sozinha (câmera desplugada, arquivo que
+  // o navegador não abre) — index.js atualiza botão/dica/mensagem.
+  let onSourceChange = null;
+  // última amostra lida, pra redesenhar o quadro congelado quando um ajuste muda
+  let lastSample = null;
+  let lastSampleSize = '';
 
   let cellAssignments = null; // grade fixa de {shapeKey, orientation} por célula — ver rebuildCellShapesIfNeeded
   let cellAssignmentsKey = ''; // "assinatura" (cols/rows + pool de formas) da última grade construída
@@ -178,15 +190,31 @@ export function createVideoTilesEngine(outputCanvas) {
     const { cols, rows } = computeGrid(options.resolution, options.ratio);
     options.cols = cols;
     options.rows = rows;
-    sampleCanvas.width = cols;
-    sampleCanvas.height = rows;
+    // só mexe no tamanho quando muda: atribuir width/height (mesmo valor)
+    // apaga o canvas — sumia o quadro congelado e piscava a gravação.
+    setCanvasSize(sampleCanvas, cols, rows);
     const out = computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
-    outputCanvas.width = out.width;
-    outputCanvas.height = out.height;
+    setCanvasSize(outputCanvas, out.width, out.height);
     const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
-    gifCanvas.width = gifOut.width;
-    gifCanvas.height = gifOut.height;
+    setCanvasSize(gifCanvas, gifOut.width, gifOut.height);
     rebuildCellShapesIfNeeded();
+    if (!hasSource()) {
+      // sempre repinta (é só um fillRect): trocar a cor de fundo sem fonte
+      // deixava o fundo antigo parado no canvas
+      renderIdleFrame();
+    } else if (paused) {
+      // congelado não redesenha sozinho: aplica o ajuste em cima da última
+      // amostra (ou relê o vídeo se a grade mudou de tamanho)
+      if (lastSample && lastSampleSize === `${cols}x${rows}`) drawSample(lastSample, true);
+      else renderFrame();
+    }
+  }
+
+  function setCanvasSize(canvas, w, h) {
+    if (canvas.width === w && canvas.height === h) return false;
+    canvas.width = w;
+    canvas.height = h;
+    return true;
   }
   setOptions({}); // aplica os tamanhos iniciais dos canvas
 
@@ -198,6 +226,7 @@ export function createVideoTilesEngine(outputCanvas) {
   }
 
   function clearSource() {
+    webcamReq++; // cancela um pedido de câmera ainda pendente
     stopStream();
     if (sourceUrl) {
       URL.revokeObjectURL(sourceUrl);
@@ -222,19 +251,66 @@ export function createVideoTilesEngine(outputCanvas) {
   }
 
   async function enableWebcam(deviceId) {
-    clearSource();
+    const req = ++webcamReq;
+    // trocar de câmera: solta a atual antes (celular não abre duas ao mesmo
+    // tempo). Ligar do zero: pede primeiro e só troca a fonte se der certo,
+    // assim uma falha não apaga o vídeo que já estava tocando.
+    if (deviceId && webcamStream) {
+      stopStream();
+      renderIdleFrame();
+    }
     const videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' };
     // erro daqui pra frente é responsabilidade de quem chamou (ver index.js)
     // mostrar pra pessoa — não colocamos um try/catch aqui pra não esconder
     // o tipo do erro (NotAllowedError, NotFoundError, NotReadableError...),
     // que é justamente o que ajuda a diagnosticar por que a câmera não abriu
     // num navegador específico (ex.: Brave com Shields bloqueando).
-    webcamStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
-    activeDeviceId = deviceId ?? webcamStream.getVideoTracks()[0]?.getSettings?.().deviceId ?? null;
-    video.srcObject = webcamStream;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new DOMException('mediaDevices indisponível', 'SecurityError');
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+    } catch (err) {
+      if (!hasSource() && !destroyed) renderIdleFrame();
+      throw err;
+    }
+    // chegou tarde: saiu da aba, desligou ou pediu de novo no meio do
+    // prompt. Devolve false (não é erro pra mostrar) e solta a câmera.
+    if (destroyed || req !== webcamReq) {
+      stream.getTracks().forEach((track) => track.stop());
+      return false;
+    }
+    clearSource();
+    webcamStream = stream;
+    activeDeviceId = deviceId ?? stream.getVideoTracks()[0]?.getSettings?.().deviceId ?? null;
+    // câmera desplugada / permissão revogada: sem isso o preview congelava
+    // com a UI dizendo que a câmera seguia ligada
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      if (webcamStream !== stream) return;
+      clearSource();
+      renderIdleFrame();
+      onSourceChange?.('ended');
+    });
+    video.srcObject = stream;
     video.src = '';
-    await video.play();
+    try {
+      await video.play();
+    } catch (err) {
+      // trocaram a fonte durante o play (AbortError): não é falha da câmera
+      if (webcamStream === stream) throw err;
+    }
+    return true;
   }
+
+  // arquivo que o navegador não decodifica (ex.: HEVC no Firefox): antes a
+  // dica sumia e o preview ficava vazio sem explicação
+  video.addEventListener('error', () => {
+    if (!sourceUrl || video.src !== sourceUrl) return;
+    clearSource();
+    renderIdleFrame();
+    onSourceChange?.('file-error');
+  });
 
   // enumerateDevices() só devolve label/deviceId de verdade DEPOIS de já ter
   // tido permissão de câmera concedida uma vez nesta sessão (antes disso,
@@ -268,13 +344,19 @@ export function createVideoTilesEngine(outputCanvas) {
     if (symmetry === 'mirror-full') return [r < hr ? r : rows - 1 - r, c < hc ? c : cols - 1 - c];
     if (symmetry === 'rotational') {
       if (cols !== rows) return [r < hr ? r : rows - 1 - r, c < hc ? c : cols - 1 - c];
-      const h = hc;
-      if (r < h && c < h) return [r, c];
-      if (r < h) { const cp = c - h; return [h - 1 - cp, r]; }
-      if (c < h) { const rp = r - h; return [c, h - 1 - rp]; }
-      const rp = r - h;
-      const cp = c - h;
-      return [h - 1 - rp, h - 1 - cp];
+      // giro de 90° até cair no quadrante de cima/esquerda. Grade ímpar: o
+      // quadrante leva a linha do meio (H) mas não a coluna do meio (h), e a
+      // casa central fica onde está — antes a última linha/coluna dava -1.
+      const n = cols;
+      const H = Math.ceil(n / 2);
+      const h = Math.floor(n / 2);
+      const inQuadrant = (rr, cc) => (rr < H && cc < h) || (n % 2 === 1 && rr === h && cc === h);
+      for (let k = 0; k < 3 && !inQuadrant(r, c); k++) {
+        const nr = n - 1 - c;
+        c = r;
+        r = nr;
+      }
+      return [r, c];
     }
     return [r, c];
   }
@@ -316,7 +398,15 @@ export function createVideoTilesEngine(outputCanvas) {
     }
 
     const { data } = sampleCtx.getImageData(0, 0, cols, rows);
+    lastSample = data;
+    lastSampleSize = `${cols}x${rows}`;
+    drawSample(data, false);
+  }
 
+  // desenha a grade de formas a partir de uma amostra cols×rows já lida.
+  // fullClear: redesenho de ajuste com o quadro congelado (sem rastro).
+  function drawSample(data, fullClear) {
+    const { cols, rows } = options;
     const outW = outputCanvas.width;
     const outH = outputCanvas.height;
 
@@ -324,7 +414,7 @@ export function createVideoTilesEngine(outputCanvas) {
     // o fundo em opacidade parcial — o que sobrar "por baixo" (o desenho do
     // quadro passado) só desbota aos poucos em vez de sumir na hora. trail=0
     // mantém o comportamento de sempre (opacidade 1 = limpeza total).
-    ctx.globalAlpha = 1 - Math.min(0.95, Math.max(0, options.trail));
+    ctx.globalAlpha = fullClear ? 1 : 1 - Math.min(0.95, Math.max(0, options.trail));
     ctx.fillStyle = options.background;
     ctx.fillRect(0, 0, outW, outH);
     ctx.globalAlpha = 1;
@@ -334,7 +424,9 @@ export function createVideoTilesEngine(outputCanvas) {
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const [sr, sc] = remapSampleCoord(r, c, cols, rows, options.symmetry);
+        const [mr, mc] = remapSampleCoord(r, c, cols, rows, options.symmetry);
+        const sr = Math.min(rows - 1, Math.max(0, mr));
+        const sc = Math.min(cols - 1, Math.max(0, mc));
         const i = (sr * cols + sc) * 4;
         const r8 = data[i];
         const g8 = data[i + 1];
@@ -381,7 +473,16 @@ export function createVideoTilesEngine(outputCanvas) {
     // pronto pra retomar na hora) mas para de redesenhar — o último quadro
     // desenhado no canvas fica parado na tela, sem precisar pausar o
     // <video>/webcam em si (senão descongelar teria que re-buffar o stream).
-    if (!paused) renderFrame();
+    // try/finally: um erro num quadro não pode parar o laço pra sempre
+    try {
+      if (!paused) renderFrame();
+    } finally {
+      scheduleNext();
+    }
+  }
+
+  function scheduleNext() {
+    if (destroyed) return;
     // requestVideoFrameCallback (quando disponível) só acorda de novo
     // quando o <video> realmente decodificou um quadro novo — evita
     // redesenhar o canvas inteiro várias vezes por um MESMO quadro de
@@ -416,6 +517,7 @@ export function createVideoTilesEngine(outputCanvas) {
   // usa dependências externas (ver CLAUDE.md/comentários do projeto).
   let recorder = null;
   let recordedChunks = [];
+  let recStream = null; // captureStream da gravação — parado ao terminar
 
   function pickMimeType() {
     const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -428,13 +530,20 @@ export function createVideoTilesEngine(outputCanvas) {
 
   function startRecording() {
     if (isRecording()) return;
-    const stream = outputCanvas.captureStream(30);
+    recStream = outputCanvas.captureStream(30);
     recordedChunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: pickMimeType() });
+    recorder = new MediaRecorder(recStream, { mimeType: pickMimeType() });
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) recordedChunks.push(e.data);
     };
+    recorder.onstop = stopRecStream;
     recorder.start();
+  }
+
+  // trilha da captura fica viva (copiando o canvas) até alguém parar ela
+  function stopRecStream() {
+    recStream?.getTracks().forEach((track) => track.stop());
+    recStream = null;
   }
 
   function stopRecording() {
@@ -443,7 +552,10 @@ export function createVideoTilesEngine(outputCanvas) {
         resolve(null);
         return;
       }
-      recorder.onstop = () => resolve(new Blob(recordedChunks, { type: 'video/webm' }));
+      recorder.onstop = () => {
+        stopRecStream();
+        resolve(new Blob(recordedChunks, { type: 'video/webm' }));
+      };
       recorder.stop();
     });
   }
@@ -544,9 +656,11 @@ export function createVideoTilesEngine(outputCanvas) {
   }
 
   function destroy() {
+    destroyed = true;
     stop();
     clearSource();
     if (isRecording()) recorder.stop();
+    stopRecStream();
     stopGifCapture();
   }
 
@@ -557,6 +671,9 @@ export function createVideoTilesEngine(outputCanvas) {
     enableWebcam,
     listCameras,
     getActiveDeviceId: () => activeDeviceId,
+    setOnSourceChange: (fn) => {
+      onSourceChange = fn;
+    },
     stopWebcam: () => {
       clearSource();
       renderIdleFrame();

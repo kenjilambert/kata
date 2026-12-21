@@ -79,7 +79,7 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
-    png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
+    png: 'PNG', record: 'Video', stop: 'Stop and download', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
     newSeed: 'Another mix', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
@@ -188,6 +188,8 @@ export const objectState = {
   // os dois botões de cima: parar tudo / mostrar resolvido e inteiro
   motion: true,
   assembled: false,
+  // mexer à mão: modo da sessão (Padrão e presets desligam; link não leva)
+  handOn: false,
   explode: 0,
   bodyGap: 0,
   rubikAlgo: 'random',
@@ -316,7 +318,10 @@ export const objectModule = {
       capture: () => snapshot(S, patternState),
       restore: (p) => {
         const keepObj = S.shape === 'obj';
+        // voltar versão não desliga o mexer à mão (ele não vai nas versões)
+        const keepHand = S.handOn;
         Object.assign(S, structuredClone(DEFAULT_STATE));
+        S.handOn = keepHand;
         S.inkOverride = null;
         applyPreset(p, S, patternState, { hasObj: engine.hasObj() });
         if (keepObj && engine.hasObj() && p.state?.shape === 'obj') S.shape = 'obj';
@@ -375,6 +380,9 @@ export const objectModule = {
     const KEYDIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const onHandKey = (e) => {
       if (!handActive() || !previewWrap.isConnected || !previewWrap.offsetParent) return;
+      // outro controle já usou a tecla (slider, seletor, passo, menu de modos):
+      // todos eles dão preventDefault antes de chegar aqui na janela
+      if (e.defaultPrevented) return;
       if (e.target.closest?.('input, select, textarea, [contenteditable]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -404,6 +412,9 @@ export const objectModule = {
     window.addEventListener('keydown', onHandKey);
     const S = objectState;
     migrateState(S);
+    // o modelo importado mora no motor, que é refeito a cada vez que a aba
+    // abre: sem ele, volta pro cubo (senão o palco ficava vazio)
+    if (S.shape === 'obj' && !engine.hasObj()) S.shape = 'rubik';
     let savedPresets = loadSaved();
     let presetSel = 'default';
     let panelTab = 'object';
@@ -456,6 +467,8 @@ export const objectModule = {
           // parado: nada se mexe no objeto e nenhuma camada fica torta
           // (o fundo segue o dele). Mexendo à mão, idem: quem gira é a pessoa
           ...(S.motion === false || handActive() ? { turnAnim: false, speed: 0, breathe: false, turnPartial: 0 } : {}),
+          // à mão a mola e a câmera param: a caixa de pegar tem que bater com o desenho
+          ...(handActive() ? { spring: false, camMove: 'none' } : {}),
           handOn: handActive(),
           iconPool,
           bgShapes: iconPool,
@@ -504,7 +517,8 @@ export const objectModule = {
     // desligar devolve esses lados pros outros escolhidos (ou deixa vazio).
     const isIcon = (k) => k && k !== 'none' && k !== 'random';
     function chosenIcons() {
-      return [...new Set(S.faces.map((f) => f.icon).filter(isIcon))];
+      // só ícones que existem (preset antigo com forma que saiu quebrava o painel)
+      return [...new Set(S.faces.map((f) => f.icon).filter((k) => isIcon(k) && Object.hasOwn(SHAPES, k)))];
     }
     function faceHex(fi) {
       const cols = S.palette.colors;
@@ -573,7 +587,24 @@ export const objectModule = {
     // arrastar com o dedo ou o mouse (pointer events: funciona no celular).
     // Solto em cima de um lado do cubo aberto = coloca/troca; sem arrastar
     // (só um toque) = onTap.
-    function makeDraggable(el, { icon, face, onTap }) {
+    function makeDraggable(el, { icon, face, onTap, tapOnly = false }) {
+      // teclado: Tab chega no lado/ícone, Enter ou espaço = o mesmo que tocar
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', el.title);
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const sel = face != null ? `.ob-net-face[data-face="${face}"]` : `.ob-net-chip[data-icon="${CSS.escape(icon)}"]`;
+        onTap?.();
+        // o painel foi refeito: o foco volta pro mesmo lado/ícone
+        sidebar.querySelector(sel)?.focus();
+      });
+      // adesivo liso (Skewb, Pirâmide): o lado só se escolhe, não se arrasta
+      if (tapOnly) {
+        el.addEventListener('click', () => onTap?.());
+        return;
+      }
       el.style.touchAction = 'none';
       el.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
@@ -611,10 +642,13 @@ export const objectModule = {
       });
     }
 
-    function buildSidesEditor() {
+    // plain: adesivo liso (Skewb e Pirâmide não desenham ícone): só o cubo
+    // aberto pra escolher o lado; nLados = 4 na pirâmide
+    function buildSidesEditor({ plain = false, nSides = 6 } = {}) {
       const els = [];
       const chosen = chosenIcons();
       const full = chosen.length >= FACE_KEYS.length;
+      if (plain) return [buildNet({ plain, nSides })];
 
       // 1) escolher os ícones — mesma grade de formas das outras abas,
       //    com limite de 6 (o número de lados do cubo)
@@ -647,6 +681,8 @@ export const objectModule = {
         const chip = document.createElement('div');
         chip.className = 'ob-net-chip';
         chip.classList.toggle('armed', armedIcon === k);
+        chip.setAttribute('aria-pressed', String(armedIcon === k));
+        chip.dataset.icon = k;
         chip.title = k === 'none' ? tl('emptySide') : t(`shape_${k}`) || k;
         chip.innerHTML =
           k === 'none'
@@ -663,8 +699,19 @@ export const objectModule = {
       });
       els.push(tray);
 
-      // 3) o cubo aberto, como papel: topo em cima, a faixa do meio é
-      //    esquerda · frente · direita · trás, a base embaixo
+      els.push(buildNet());
+
+      const hint = document.createElement('p');
+      hint.className = 'ob-net-hint';
+      hint.textContent = tl('netHint');
+      els.push(hint);
+      els.push(createButton({ label: tl('shuffleIcons'), onClick: shuffleSides }).el);
+      return els;
+    }
+
+    // 3) o cubo aberto, como papel: topo em cima, a faixa do meio é
+    //    esquerda · frente · direita · trás, a base embaixo
+    function buildNet({ plain = false, nSides = 6 } = {}) {
       const net = document.createElement('div');
       net.className = 'ob-net';
       const SPOTS = [
@@ -675,22 +722,26 @@ export const objectModule = {
         { fi: 5, r: 2, c: 4 },
         { fi: 3, r: 3, c: 2 },
       ];
-      SPOTS.forEach(({ fi, r, c }) => {
+      SPOTS.filter(({ fi }) => fi < nSides).forEach(({ fi, r, c }) => {
         const cell = document.createElement('div');
         cell.className = 'ob-net-face';
         cell.classList.toggle('selected', S.faceSel === FACE_KEYS[fi]);
+        cell.setAttribute('aria-pressed', String(S.faceSel === FACE_KEYS[fi]));
         cell.dataset.face = String(fi);
         cell.style.gridRow = String(r);
         cell.style.gridColumn = String(c);
-        cell.style.background = faceHex(fi);
+        // pirâmide: a cor automática segue a do motor (tetraColorHex)
+        const pcols = S.palette.colors;
+        cell.style.background = nSides === 4 && S.faces[fi].color === 'auto' && pcols.length ? pcols[fi % pcols.length] : faceHex(fi);
         cell.style.color = S.palette.ink;
         cell.title = tl(FACE_KEYS[fi]);
         const k = S.faces[fi].icon;
-        if (isIcon(k) && SHAPES[k]) cell.innerHTML = `<svg viewBox="0 0 40 40">${SHAPES[k].draw(40, 'currentColor', S.faces[fi].iconOrient === 'random' ? 'tl' : S.faces[fi].iconOrient || 'tl')}</svg>`;
+        if (!plain && isIcon(k) && SHAPES[k]) cell.innerHTML = `<svg viewBox="0 0 40 40">${SHAPES[k].draw(40, 'currentColor', S.faces[fi].iconOrient === 'random' ? 'tl' : S.faces[fi].iconOrient || 'tl')}</svg>`;
         makeDraggable(cell, {
           face: fi,
+          tapOnly: plain,
           onTap: () => {
-            if (!armedIcon) {
+            if (!armedIcon || plain) {
               // sem ícone na mão: toque escolhe o lado que os controles abaixo editam
               S.faceSel = S.faceSel === FACE_KEYS[fi] ? 'all' : FACE_KEYS[fi];
               return buildSidebar();
@@ -702,14 +753,7 @@ export const objectModule = {
         });
         net.appendChild(cell);
       });
-      els.push(net);
-
-      const hint = document.createElement('p');
-      hint.className = 'ob-net-hint';
-      hint.textContent = tl('netHint');
-      els.push(hint);
-      els.push(createButton({ label: tl('shuffleIcons'), onClick: shuffleSides }).el);
-      return els;
+      return net;
     }
 
     // --- helpers de controle ---
@@ -873,6 +917,8 @@ export const objectModule = {
     }
 
     function resetToDefault() {
+      // a versão de antes vai pro histórico antes de apagar
+      history.record();
       const keep = { shape: S.shape };
       Object.assign(S, structuredClone(DEFAULT_STATE));
       if (keep.shape === 'obj' && engine.hasObj()) S.shape = 'obj';
@@ -915,13 +961,14 @@ export const objectModule = {
                 ? savedPresets[Number(v.slice(2))]?.preset
                 : null;
             if (pick) {
+              // guarda a versão de antes (com o último ajuste pendente) ANTES de apagar
+              history.record();
               // parte do Padrão: nada do preset anterior fica pra trás
               const keepObj = S.shape === 'obj';
               Object.assign(S, structuredClone(DEFAULT_STATE));
               if (keepObj && engine.hasObj()) S.shape = 'obj';
               S.inkOverride = null;
             }
-            if (pick) history.record();
             if (pick && applyPreset(pick, S, patternState, { hasObj: engine.hasObj() })) {
               update(true);
               layout();
@@ -1018,7 +1065,8 @@ export const objectModule = {
           if (!v) engine.setPaused(false);
           buildSidebar();
         }),
-        toggle('assembled')
+        // montado esconde o que ele anula (giros, afastar, soltar): refaz o painel
+        toggle('assembled', true, () => buildSidebar())
       );
       // pausar: um botão (não liga/desliga) que congela do jeitinho que está
       if (S.motion !== false && !handActive()) {
@@ -1056,6 +1104,9 @@ export const objectModule = {
       const isLayers = pzKind === 'cube';
       const isImp = pzKind === 'impossible';
       const isObj = S.shape === 'obj';
+      // parado ou à mão: update() anula giro, velocidade, respirar e mola;
+      // esses controles somem em vez de ficarem mortos no painel
+      const still = S.motion === false || handActive();
 
       // ---- forma ----
       const fileInput = document.createElement('input');
@@ -1177,7 +1228,7 @@ export const objectModule = {
         if (S.cubeH !== S.cubeN) formEls.push(hint(tl('towerHint')));
         formEls.push(toggle('voidCube'));
       }
-      if (isRubik && pzKind !== 'mosaic') formEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
+      if (isRubik && pzKind !== 'mosaic' && !S.assembled) formEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
       if (isObj)
         formEls.push(
           seg('modelUp', [
@@ -1193,8 +1244,13 @@ export const objectModule = {
       objPane.appendChild(createSection(tl('form'), formEls, { id: 'shape' }));
 
       // ---- lados (cubo aberto) + o que vale pro lado escolhido ----
-      if (isRubik) {
-        const sideEls = buildSidesEditor();
+      // Mosaico ignora os lados (usa as formas e o tema); Skewb e Pirâmide
+      // têm adesivo liso: só cor (e acabamento no Skewb), sem ícone
+      const plainStickers = pzKind === 'skewb' || pzKind === 'pyramid';
+      const nSides = pzKind === 'pyramid' ? 4 : 6;
+      if (pzKind === 'pyramid' && S.faceSel !== 'all' && FACE_KEYS.indexOf(S.faceSel) >= 4) S.faceSel = 'all';
+      if (isRubik && pzKind !== 'mosaic') {
+        const sideEls = buildSidesEditor({ plain: plainStickers, nSides });
         const sel = S.faceSel === 'all' ? null : FACE_KEYS.indexOf(S.faceSel);
         const editing = document.createElement('div');
         editing.className = 'ob-editing';
@@ -1214,72 +1270,87 @@ export const objectModule = {
               { value: 'ink', label: '', title: tl('inkC'), renderIcon: () => dot(S.palette.ink) },
             ],
             value: String(faceValue('color') ?? 'auto'),
-            onChange: (v) => setFace('color', /^\d+$/.test(v) ? Number(v) : v),
-          }).el,
-          createSegmented({
-            label: tl('finish'),
-            options: [{ value: 'auto', label: tl('fAuto') }, ...FINISHES.map((k) => ({ value: k, label: tl('f' + k[0].toUpperCase() + k.slice(1)) }))],
-            value: faceValue('finish') || 'auto',
             onChange: (v) => {
-              setFace('finish', v);
-              buildSidebar();
+              setFace('color', /^\d+$/.test(v) ? Number(v) : v);
+              // o cubo aberto mostra a cor nova
+              if (plainStickers) buildSidebar();
             },
           }).el
         );
+        // a pirâmide não usa acabamento; o Skewb sim
+        if (pzKind !== 'pyramid')
+          sub.append(
+            createSegmented({
+              label: tl('finish'),
+              options: [{ value: 'auto', label: tl('fAuto') }, ...FINISHES.map((k) => ({ value: k, label: tl('f' + k[0].toUpperCase() + k.slice(1)) }))],
+              value: faceValue('finish') || 'auto',
+              onChange: (v) => {
+                setFace('finish', v);
+                buildSidebar();
+              },
+            }).el
+          );
         const fin = faceValue('finish') || 'auto';
-        if (fin !== 'auto' && fin !== 'solid') sub.append(stepper('finishCells', 2, 10, { structural: false, fmt: (v) => `${v} × ${v}` }));
-        sub.append(
-          createStepper({
-            label: tl('iconCount'),
-            min: 0,
-            max: countBase,
-            value: Math.round(faceValue('iconDensity') * countBase),
-            formatValue: (v) => `${v} ${tl('of')} ${countBase}`,
-            onChange: (v) => setFace('iconDensity', v / countBase),
-          }).el,
-          createSegmented({
-            label: tl('iconOrient'),
-            options: [
-              { value: 'tl', label: '0°' },
-              { value: 'tr', label: '90°' },
-              { value: 'br', label: '180°' },
-              { value: 'bl', label: '270°' },
-              { value: 'random', label: tl('mixed') },
-            ],
-            value: faceValue('iconOrient'),
-            onChange: (v) => setFace('iconOrient', v),
-          }).el,
-          createSlider({
-            label: tl('iconScale'),
-            min: 20,
-            max: 120,
-            step: 1,
-            value: Math.round(faceValue('iconScale') * 100),
-            formatValue: (v) => `${v}% ${tl('ofSticker')}`,
-            onChange: (v) => setFace('iconScale', v / 100),
-          }).el,
-          slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
-        );
+        if (pzKind !== 'pyramid' && fin !== 'auto' && fin !== 'solid') sub.append(stepper('finishCells', 2, 10, { structural: false, fmt: (v) => `${v} × ${v}` }));
+        if (!plainStickers)
+          sub.append(
+            createStepper({
+              label: tl('iconCount'),
+              min: 0,
+              max: countBase,
+              value: Math.round(faceValue('iconDensity') * countBase),
+              formatValue: (v) => `${v} ${tl('of')} ${countBase}`,
+              onChange: (v) => setFace('iconDensity', v / countBase),
+            }).el,
+            createSegmented({
+              label: tl('iconOrient'),
+              options: [
+                { value: 'tl', label: '0°' },
+                { value: 'tr', label: '90°' },
+                { value: 'br', label: '180°' },
+                { value: 'bl', label: '270°' },
+                { value: 'random', label: tl('mixed') },
+              ],
+              value: faceValue('iconOrient'),
+              onChange: (v) => setFace('iconOrient', v),
+            }).el,
+            createSlider({
+              label: tl('iconScale'),
+              min: 20,
+              max: 120,
+              step: 1,
+              value: Math.round(faceValue('iconScale') * 100),
+              formatValue: (v) => `${v}% ${tl('ofSticker')}`,
+              onChange: (v) => setFace('iconScale', v / 100),
+            }).el,
+            slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
+          );
         sideEls.push(sub);
         objPane.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
-      } else {
-        // modelo importado: um ícone só, espalhado pela malha
+      } else if (!isRubik) {
+        // modelo importado: um ícone só, espalhado pela malha. O motor só
+        // usa o lado 0 (faces[0]), então lê e grava sempre ele
+        const f0 = (k) => S.faces[0][k];
+        const set0 = (k, v) => {
+          S.faces[0] = { ...S.faces[0], [k]: v };
+          update(true);
+        };
         const iconSel = createIconSelect({
           label: tl('icon'),
           options: iconOptions(),
-          value: faceValue('icon') || 'none',
+          value: f0('icon') || 'none',
           onChange: (v) => {
-            selectedFaces().forEach((i) => setFaceIcon(i, v));
+            setFaceIcon(0, v);
             update(true);
             buildSidebar();
           },
         });
         destroyers.push(iconSel.destroy);
         const icEls = [iconSel.el];
-        if ((faceValue('icon') || 'none') !== 'none')
+        if ((f0('icon') || 'none') !== 'none')
           icEls.push(
-            createSlider({ label: tl('iconDensity'), min: 0, max: 100, step: 1, value: Math.round(faceValue('iconDensity') * 100), formatValue: pct, onChange: (v) => setFace('iconDensity', v / 100) }).el,
-            createSlider({ label: tl('iconScale'), min: 20, max: 120, step: 1, value: Math.round(faceValue('iconScale') * 100), formatValue: pct, onChange: (v) => setFace('iconScale', v / 100) }).el,
+            createSlider({ label: tl('iconDensity'), min: 0, max: 100, step: 1, value: Math.round(f0('iconDensity') * 100), formatValue: pct, onChange: (v) => set0('iconDensity', v / 100) }).el,
+            createSlider({ label: tl('iconScale'), min: 20, max: 120, step: 1, value: Math.round(f0('iconScale') * 100), formatValue: pct, onChange: (v) => set0('iconScale', v / 100) }).el,
             slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
           );
         objPane.appendChild(createSection(tl('icons'), icEls, { id: 'sides' }));
@@ -1358,34 +1429,39 @@ export const objectModule = {
         objPane.appendChild(createSection(tl('stickers'), stEls, { id: 'grid' }));
 
         // ---- giros ----
+        // montado: sem embaralhar e sem giro; parado/à mão: sem giro sozinho
         const mvEls = [
-          ...(isLayers ? [seg('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) })))] : []),
-          stepper('scramble', 0, 60),
-          toggle('turnAnim', true, () => buildSidebar()),
+          ...(isLayers && !S.assembled ? [seg('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) })))] : []),
+          ...(S.assembled ? [] : [stepper('scramble', 0, 60)]),
+          ...(still || S.assembled ? [] : [toggle('turnAnim', true, () => buildSidebar())]),
         ];
         const g = document.createElement('div');
         g.className = 'ob-sub';
-        if (S.turnAnim)
-          g.append(
-            createSegmented({
-              label: tl('turnSpeed'),
-              options: TURN_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
-              value: nearestTurn(S.turnSpeed),
-              onChange: (v) => {
-                S.turnSpeed = TURN_SPEEDS.find((sp) => sp.key === v).value;
-                update(false);
-              },
-            }).el
-          );
-        else g.append(slider('turnPartial', 0, 100, 1, { scale: 100, fmt: (v) => `${Math.round(v * 0.9)}°`, label: tl('turnPartialDeg') }));
-        mvEls.push(g, seedStepper());
+        if (!still && !S.assembled) {
+          if (S.turnAnim)
+            g.append(
+              createSegmented({
+                label: tl('turnSpeed'),
+                options: TURN_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
+                value: nearestTurn(S.turnSpeed),
+                onChange: (v) => {
+                  S.turnSpeed = TURN_SPEEDS.find((sp) => sp.key === v).value;
+                  update(false);
+                },
+              }).el
+            );
+          else g.append(slider('turnPartial', 0, 100, 1, { scale: 100, fmt: (v) => `${Math.round(v * 0.9)}°`, label: tl('turnPartialDeg') }));
+        }
+        if (g.childNodes.length) mvEls.push(g);
+        mvEls.push(seedStepper());
         if (!isImp) objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
       }
 
       // ---- desmontar / soltar pedaços ----
       const springPz = isRubik && (pzKind === 'skewb' || pzKind === 'pyramid');
-      const apEls = springPz ? [] : [toggle('apart', true, () => buildSidebar())];
-      if (S.apart && !springPz) {
+      // montado anula o soltar peças: some do painel
+      const apEls = springPz || S.assembled ? [] : [toggle('apart', true, () => buildSidebar())];
+      if (S.apart && !springPz && !S.assembled) {
         const g = document.createElement('div');
         g.className = 'ob-sub';
         if (isRubik)
@@ -1419,8 +1495,8 @@ export const objectModule = {
       }
       // mola e empurrar com o mouse (peças de verdade: cubo e quebra-cabeças)
       if (isRubik && (isLayers || springPz)) {
-        apEls.push(toggle('spring', true, () => buildSidebar()));
-        if (S.spring) {
+        if (!still) apEls.push(toggle('spring', true, () => buildSidebar()));
+        if (S.spring && !still) {
           const g = document.createElement('div');
           g.className = 'ob-sub';
           g.append(slider('springAmount', 10, 150, 5, { fmt: pct, scale: 100 }));
@@ -1495,14 +1571,19 @@ export const objectModule = {
 
       // ---- câmera e giro do objeto ----
       const camEls = [
-        slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false }),
+        ...(still ? [] : [slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false })]),
         slider('yaw', -180, 180, 1, { fmt: deg, structural: false }),
         slider('az', -180, 180, 1, { fmt: deg, structural: false }),
         slider('el', -89, 89, 1, { fmt: deg, structural: false }),
         slider('zoom', 40, 300, 1, { fmt: (v) => `${(v / 100).toFixed(2)}×`, scale: 100, structural: false }),
-        toggle('breathe', false),
-        seg('camMove', ['none', 'vertigo', 'orbit', 'dive', 'roll'].map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
-        ...(S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
+        ...(still ? [] : [toggle('breathe', false)]),
+        // à mão a câmera fica parada (quem gira é a pessoa)
+        ...(handActive()
+          ? []
+          : [
+              seg('camMove', ['none', 'vertigo', 'orbit', 'dive', 'roll'].map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
+              ...(S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
+            ]),
       ];
       objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
       const frameEls = [
@@ -1631,13 +1712,14 @@ export const objectModule = {
         label: engine.isRecording() ? tl('stop') : tl('record'),
         variant: 'primary',
         onClick: async () => {
+          // clique duplo no Parar: espera o arquivo anterior fechar
+          if (engine.isStopping()) return;
           if (engine.isRecording()) {
             const res = await engine.stopRecording();
             recBtn.el.querySelector('.control-button-label').textContent = tl('record');
             if (res?.blob) downloadBlob(res.blob, `kata-objeto.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
           } else {
-            engine.startRecording();
-            recBtn.el.querySelector('.control-button-label').textContent = tl('stop');
+            if (engine.startRecording()) recBtn.el.querySelector('.control-button-label').textContent = tl('stop');
           }
         },
       });
@@ -1730,6 +1812,8 @@ export const objectModule = {
       try {
         S.modelUp = await engine.setModelFile(file);
         S.shape = 'obj';
+        // o modelo usa só o lado 0: seleção de um lado do cubo não vale aqui
+        S.faceSel = 'all';
         update(true);
         buildSidebar();
       } catch (err) {
@@ -1793,6 +1877,8 @@ export const objectModule = {
   },
 
   unmount() {
+    // solta o motor e o painel que o atalho de teste segurava
+    if (window.__kataObject) delete window.__kataObject;
     cleanupLang?.();
     cleanupResize?.();
     cleanupCombos?.();

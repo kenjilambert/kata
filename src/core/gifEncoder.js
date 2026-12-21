@@ -96,8 +96,10 @@ function lzwEncodeIndices(indices, minCodeSize) {
 function packSubBlocks(bytes) {
   const out = [];
   for (let i = 0; i < bytes.length; i += 255) {
-    const chunk = bytes.slice(i, i + 255);
-    out.push(chunk.length, ...chunk);
+    const end = Math.min(i + 255, bytes.length);
+    out.push(end - i);
+    // laço em vez de spread: push(...x) estoura a pilha com arrays grandes
+    for (let j = i; j < end; j++) out.push(bytes[j]);
   }
   out.push(0);
   return out;
@@ -109,9 +111,13 @@ function hexToRgb(hex) {
 }
 
 // mapeia cada pixel RGBA do quadro pro índice de cor mais próximo da
-// paleta (distância euclidiana simples em RGB — a paleta do modo Vídeo é
-// sempre pequena, então uma busca linear por pixel é barata o bastante).
-function quantizeFrame(rgba, paletteRgb) {
+// paleta (distância euclidiana simples em RGB). Só busca nas `realCount`
+// cores reais (o preto de enchimento da tabela não conta) e guarda o
+// resultado num cache de 6 bits por canal, compartilhado entre quadros:
+// com paletas varridas (até 251 cores) a busca linear por pixel levava
+// ~25 s num GIF de 8 s. O cache já nasce com as cores da paleta (ver
+// encodeGif) — áreas chapadas continuam batendo na cor certa.
+function quantizeFrame(rgba, paletteRgb, realCount, cache) {
   const pixelCount = rgba.length / 4;
   const indices = new Uint8Array(pixelCount);
   for (let p = 0; p < pixelCount; p++) {
@@ -119,9 +125,15 @@ function quantizeFrame(rgba, paletteRgb) {
     const r = rgba[i];
     const g = rgba[i + 1];
     const b = rgba[i + 2];
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+    const hit = cache[key];
+    if (hit >= 0) {
+      indices[p] = hit;
+      continue;
+    }
     let best = 0;
     let bestDist = Infinity;
-    for (let c = 0; c < paletteRgb.length; c++) {
+    for (let c = 0; c < realCount; c++) {
       const [pr, pg, pb] = paletteRgb[c];
       const dist = (pr - r) ** 2 + (pg - g) ** 2 + (pb - b) ** 2;
       if (dist < bestDist) {
@@ -129,6 +141,7 @@ function quantizeFrame(rgba, paletteRgb) {
         best = c;
       }
     }
+    cache[key] = best;
     indices[p] = best;
   }
   return indices;
@@ -142,7 +155,17 @@ export function encodeGif({ width, height, frames, palette, delayCs = 10 }) {
   const bitsNeeded = Math.max(2, Math.ceil(Math.log2(Math.max(2, palette.length))));
   const tableSize = 1 << bitsNeeded;
   const paletteRgb = palette.map(hexToRgb);
+  const realCount = Math.max(1, Math.min(palette.length, tableSize));
   while (paletteRgb.length < tableSize) paletteRgb.push([0, 0, 0]);
+  const cache = new Int16Array(1 << 18).fill(-1);
+  // semeia o cache com as cores da própria paleta: assim uma cor chapada da
+  // marca sempre cai na entrada exata, mesmo se um pixel vizinho (borda
+  // suavizada) chegar antes no mesmo balde
+  for (let c = 0; c < realCount; c++) {
+    const [r, g, b] = paletteRgb[c];
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+    if (cache[key] < 0) cache[key] = c;
+  }
 
   const bytes = [];
   const push = (...vals) => bytes.push(...vals);
@@ -168,7 +191,7 @@ export function encodeGif({ width, height, frames, palette, delayCs = 10 }) {
   push(0x03, 0x01, 0x00, 0x00, 0x00);
 
   for (const frame of frames) {
-    const indices = quantizeFrame(frame, paletteRgb);
+    const indices = quantizeFrame(frame, paletteRgb, realCount, cache);
 
     // Graphic Control Extension (duração deste quadro)
     push(0x21, 0xf9, 0x04, 0x04); // disposal method 1 = "não descartar" (o próximo quadro pode ser desenhado direto por cima)
@@ -187,7 +210,8 @@ export function encodeGif({ width, height, frames, palette, delayCs = 10 }) {
     // Image Data
     push(bitsNeeded);
     const lzwBytes = lzwEncodeIndices(indices, bitsNeeded);
-    bytes.push(...packSubBlocks(lzwBytes));
+    const packed = packSubBlocks(lzwBytes);
+    for (let j = 0; j < packed.length; j++) bytes.push(packed[j]);
   }
 
   push(0x3b); // Trailer
@@ -282,21 +306,33 @@ export function createGifRecorder({ source, getSize, fps, maxSeconds, buildPalet
 // paleta por VARREDURA dos quadros (modos de cor contínua: gradiente, "cores
 // do vídeo") — amostra 1 a cada ~7 pixels de 3 quadros (primeiro/meio/último),
 // agrupa em baldes de 4 bits por canal e fica com os 250 mais frequentes,
-// mais o fundo na frente. Antes esse mesmo bloco vivia copiado nos 3 motores.
+// mais o fundo na frente. Cada balde vira a MÉDIA das cores que caíram nele
+// (não o centro do balde), pra cores chapadas da marca saírem exatas no GIF.
 export function scanFramesPalette(frames, background) {
   const buckets = new Map();
   const sampleFrames = [frames[0], frames[Math.floor(frames.length / 2)], frames[frames.length - 1]].filter(Boolean);
   for (const frame of sampleFrames) {
     for (let i = 0; i < frame.length; i += 4 * 7) {
-      const key = `${frame[i] >> 4}-${frame[i + 1] >> 4}-${frame[i + 2] >> 4}`;
-      buckets.set(key, (buckets.get(key) || 0) + 1);
+      const r = frame[i];
+      const g = frame[i + 1];
+      const b = frame[i + 2];
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const bucket = buckets.get(key);
+      if (bucket) {
+        bucket.count++;
+        bucket.r += r;
+        bucket.g += g;
+        bucket.b += b;
+      } else {
+        buckets.set(key, { count: 1, r, g, b });
+      }
     }
   }
   const toHex = (v) => v.toString(16).padStart(2, '0');
-  const sorted = [...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, 250);
-  const colors = sorted.map(([key]) => {
-    const [r, g, b] = key.split('-').map((v) => Number(v) * 16 + 8);
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  const sorted = [...buckets.values()].sort((a, b) => b.count - a.count).slice(0, 250);
+  const colors = sorted.map(({ count, r, g, b }) => {
+    const avg = (v) => toHex(Math.round(v / count));
+    return `#${avg(r)}${avg(g)}${avg(b)}`;
   });
   return [background, ...colors];
 }

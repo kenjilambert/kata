@@ -1,7 +1,7 @@
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend, watchVisibility } from '../video-tiles/offscreen.js';
-import { clampOutputDim, computeOutputSize, GIF_MAX_DIM } from './draw.js';
+import { clampOutputDim, computeOutputSize, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
 import { createGradientRuntime } from './runtime.js';
 
 // Motor da aba Gradiente: sem fonte nenhuma (nem vídeo nem webcam) — o
@@ -41,7 +41,7 @@ export function createGradientTilesEngine(outputCanvas) {
     speed: 1, // 0 = parado (congelado no campo do instante), 3 = bem rápido
     colors: [], // paradas do gradiente, EM ORDEM (ver interpolateGradient)
     shapesAllowed: [],
-    background: '#141210',
+    background: '#0a0a0a',
     seed: randomSeed(),
   };
 
@@ -127,6 +127,7 @@ export function createGradientTilesEngine(outputCanvas) {
   // continua sendo um canvas normal pra gravação e pro "Baixar quadro".
   let recorder = null;
   let recordedChunks = [];
+  let recordKeepAlive = null;
 
   function pickMimeType() {
     const candidates = [
@@ -154,9 +155,21 @@ export function createGradientTilesEngine(outputCanvas) {
       if (e.data.size > 0) recordedChunks.push(e.data);
     };
     recorder.start();
+    // parado (congelado ou velocidade 0) o laço não repinta, e o
+    // captureStream só gera quadro quando o canvas muda: repinta no ritmo
+    // do laço enquanto grava, senão o vídeo sai com um quadro só
+    recordKeepAlive = setInterval(() => {
+      if (paused || !(options.speed > 0)) backend.renderFrame();
+    }, RENDER_MIN_DT * 1000);
+  }
+
+  function stopKeepAlive() {
+    if (recordKeepAlive) clearInterval(recordKeepAlive);
+    recordKeepAlive = null;
   }
 
   function stopRecording() {
+    stopKeepAlive();
     return new Promise((resolve) => {
       if (!recorder || recorder.state === 'inactive') {
         resolve(null);
@@ -170,6 +183,7 @@ export function createGradientTilesEngine(outputCanvas) {
 
   function destroy() {
     backend.stop();
+    stopKeepAlive();
     if (isRecording()) recorder.stop();
     stopWatchingVisibility();
     backend.destroy(); // no modo worker: terminate()

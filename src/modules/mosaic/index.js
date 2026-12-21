@@ -13,10 +13,10 @@ import { exportSeamlessPatternAsAi } from '../../core/aiPatternExport.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { randomSeed } from '../../core/seed.js';
-import { patternState } from '../../core/patternState.js';
+import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
 import { buildMosaicSvg } from './generator.js';
-import { loadThemes } from '../../core/themes.js';
+import { loadThemes, applyTheme } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
@@ -85,8 +85,10 @@ const MIN_FORMAT_AREA = 48;
 // mais perto possível) o número TOTAL de ladrilhos que já estava em uso —
 // trocar de formato reorganiza a grade, não some com metade dos ladrilhos
 // nem dobra a densidade de repente.
-function tilesForFormat(ratio, currentTilesX, currentTilesY) {
-  const area = Math.max(MIN_FORMAT_AREA, currentTilesX * currentTilesY);
+// minArea 0 = só reajusta a proporção mantendo a área que a pessoa escolheu
+// (usado no resize da janela, que não deve inflar uma grade pequena).
+function tilesForFormat(ratio, currentTilesX, currentTilesY, { minArea = MIN_FORMAT_AREA } = {}) {
+  const area = Math.max(minArea, currentTilesX * currentTilesY);
   let tilesY = Math.round(Math.sqrt(area / ratio));
   let tilesX = Math.round(tilesY * ratio);
   tilesX = Math.max(MIN_TILES, Math.min(MAX_TILES, tilesX));
@@ -137,6 +139,9 @@ let cleanupLang = null;
 let cleanupGradientShapeSelect = null;
 let cleanupResize = null;
 let cleanupHistory = null;
+// o que é do mount e não tem outro dono: listeners de document do combo de
+// Tema e o blob URL da prévia de repetição
+let cleanupMount = null;
 
 export const mosaicModule = {
   id: 'mosaic',
@@ -145,6 +150,14 @@ export const mosaicModule = {
   async mount(container) {
     // tema, formas e cores: os mesmos do Azulejo, editáveis daqui também
     const themes = await loadThemes();
+    // a aba pode abrir sem o Azulejo ter montado antes (link/recarga direto
+    // no Mosaico): aplica o tema inicial igual ao Azulejo, senão sai vazio
+    if (!isPatternStateInitialized()) {
+      markPatternStateInitialized();
+      const themeKeys = Object.keys(themes);
+      applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
+      patternState.resolution = 3; // mesma grade com que o Azulejo abre
+    }
     let destroyTheme = null;
     // pattern = a "receita" do Azulejo, sempre lida ao vivo (é o mesmo
     // objeto compartilhado — qualquer mudança feita na aba Azulejo aparece
@@ -184,6 +197,16 @@ export const mosaicModule = {
     // que já escala sem perder nitidez via width:100%/height:auto no CSS —
     // ver .mo-preview svg — então "caber na tela" é só casar tilesX/tilesY
     // com essa proporção, não controlar pixel nenhum de canvas).
+    // última proporção usada no "Tela cheia" e tamanho da janela nessa hora:
+    // o resize só refaz a grade quando a proporção muda de verdade
+    let lastFullRatio = 0;
+    const lastWindow = { w: 0, h: 0 };
+    function rememberFullRatio(ratio) {
+      lastFullRatio = ratio;
+      lastWindow.w = window.innerWidth;
+      lastWindow.h = window.innerHeight;
+    }
+
     function computeFullBox() {
       void stage.offsetWidth; // força o reflow antes de ler as medidas
       const cs = getComputedStyle(stage);
@@ -234,7 +257,11 @@ export const mosaicModule = {
       return new Promise((resolve) => {
         if (!svg) return resolve();
         const img = new Image();
+        // blob URL em vez de data URI: o SVG pode ter MBs, e encodeURIComponent
+        // dobraria isso na memória
+        const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         img.onload = () => {
+          URL.revokeObjectURL(url);
           if (token === thumbToken) {
             const w = img.naturalWidth || state.tilesX * TILE_SIZE;
             const h = img.naturalHeight || state.tilesY * TILE_SIZE;
@@ -248,8 +275,11 @@ export const mosaicModule = {
           }
           resolve();
         };
-        img.onerror = () => resolve();
-        img.src = svgToDataUri(svg);
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        img.src = url;
       });
     }
 
@@ -294,23 +324,50 @@ export const mosaicModule = {
     repeatPreviewTitle.textContent = t('mosaicRepeatPreviewTitle');
     const repeatPreview = document.createElement('div');
     repeatPreview.className = 'mo-repeat-preview';
-    const repeatPreviewCells = Array.from({ length: 9 }, (_, i) => {
+    Array.from({ length: 9 }, (_, i) => {
       const cell = document.createElement('div');
       cell.className = 'mo-repeat-preview-cell';
       if (i === 4) cell.classList.add('mo-repeat-preview-cell-center');
+      // as 9 células leem a MESMA URL via variável (--mo-tile, posta no pai
+      // a cada render) — antes cada uma guardava sua cópia do data URI
+      cell.style.backgroundImage = 'var(--mo-tile, none), repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%)';
       repeatPreview.appendChild(cell);
       return cell;
     });
     repeatPreviewWrap.appendChild(repeatPreviewTitle);
     repeatPreviewWrap.appendChild(repeatPreview);
 
-    // data URI em vez de blob URL — precisa ser síncrono (render() roda a
-    // cada slider) e não deixar URLs pra revogar depois de cada geração.
-    function svgToDataUri(svgString) {
-      return `data:image/svg+xml,${encodeURIComponent(svgString)}`;
+    // blob URL (não data URI) da prévia de repetição: um só por render,
+    // revogado no seguinte e no unmount
+    let repeatUrl = null;
+    function setRepeatUrl(url) {
+      if (repeatUrl) URL.revokeObjectURL(repeatUrl);
+      repeatUrl = url;
+    }
+
+    // sliders e seletor de cor disparam a cada pointermove/input: junta
+    // tudo num render por quadro (o SVG em grade grande tem MBs)
+    let renderRaf = null;
+    function scheduleRender() {
+      if (renderRaf != null) return;
+      renderRaf = requestAnimationFrame(() => {
+        renderRaf = null;
+        render();
+      });
+    }
+    // exportar lê o preview: garante que não há render pendente
+    function flushRender() {
+      if (renderRaf == null) return;
+      cancelAnimationFrame(renderRaf);
+      renderRaf = null;
+      render();
     }
 
     function render() {
+      if (renderRaf != null) {
+        cancelAnimationFrame(renderRaf);
+        renderRaf = null;
+      }
       const svg = buildMosaicSvg({
         pattern,
         tilesX: state.tilesX,
@@ -330,12 +387,13 @@ export const mosaicModule = {
 
       repeatPreviewWrap.style.display = state.seamless ? '' : 'none';
       if (state.seamless) {
-        const dataUri = svgToDataUri(svg);
+        const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         repeatPreview.style.aspectRatio = `${state.tilesX} / ${state.tilesY}`;
-        repeatPreviewCells.forEach((cell) => {
-          cell.style.backgroundImage =
-            `url("${dataUri}"), repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%)`;
-        });
+        repeatPreview.style.setProperty('--mo-tile', `url("${url}")`);
+        setRepeatUrl(url);
+      } else if (repeatUrl) {
+        repeatPreview.style.removeProperty('--mo-tile');
+        setRepeatUrl(null);
       }
     }
 
@@ -404,6 +462,10 @@ export const mosaicModule = {
       render();
     }
 
+    // guardados pra o resize atualizar a grade sem reconstruir o painel
+    let columnsSlider = null;
+    let rowsSlider = null;
+
     function buildSidebar() {
       destroyTheme?.();
       destroyTheme = null;
@@ -424,6 +486,7 @@ export const mosaicModule = {
           const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY);
           state.tilesX = tilesX;
           state.tilesY = tilesY;
+          rememberFullRatio(ratio);
           buildSidebar();
           // preview morfa pra grade nova com um cross-fade rápido (ver
           // ui/viewTransition.js) em vez de pular direto.
@@ -432,32 +495,31 @@ export const mosaicModule = {
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
 
-      const gridElements = [
-        createSlider({
-          label: t('mosaicColumnsLabel'),
-          min: MIN_TILES,
-          max: MAX_TILES,
-          step: 1,
-          value: state.tilesX,
-          formatValue: (v) => `${v}`,
-          onChange: (value) => {
-            state.tilesX = value;
-            render();
-          },
-        }).el,
-        createSlider({
-          label: t('mosaicRowsLabel'),
-          min: MIN_TILES,
-          max: MAX_TILES,
-          step: 1,
-          value: state.tilesY,
-          formatValue: (v) => `${v}`,
-          onChange: (value) => {
-            state.tilesY = value;
-            render();
-          },
-        }).el,
-      ];
+      columnsSlider = createSlider({
+        label: t('mosaicColumnsLabel'),
+        min: MIN_TILES,
+        max: MAX_TILES,
+        step: 1,
+        value: state.tilesX,
+        formatValue: (v) => `${v}`,
+        onChange: (value) => {
+          state.tilesX = value;
+          scheduleRender();
+        },
+      });
+      rowsSlider = createSlider({
+        label: t('mosaicRowsLabel'),
+        min: MIN_TILES,
+        max: MAX_TILES,
+        step: 1,
+        value: state.tilesY,
+        formatValue: (v) => `${v}`,
+        onChange: (value) => {
+          state.tilesY = value;
+          scheduleRender();
+        },
+      });
+      const gridElements = [columnsSlider.el, rowsSlider.el];
       if (state.seamless) {
         const gapHint = document.createElement('p');
         gapHint.className = 'control-hint';
@@ -474,7 +536,7 @@ export const mosaicModule = {
             formatValue: (v) => `${v}px`,
             onChange: (value) => {
               state.gap = value;
-              render();
+              scheduleRender();
             },
           }).el
         );
@@ -504,7 +566,7 @@ export const mosaicModule = {
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
             state.uniformDensity = value / 100;
-            render();
+            scheduleRender();
           },
         }).el,
       ];
@@ -668,7 +730,7 @@ export const mosaicModule = {
                 formatValue: (v) => `${v}°`,
                 onChange: (value) => {
                   state.densityMask.angleDeg = value;
-                  render();
+                  scheduleRender();
                 },
               }).el
             );
@@ -701,7 +763,7 @@ export const mosaicModule = {
             formatValue: (v) => `${v}%`,
             onChange: (value) => {
               state.densityMask.smoothness = value / 100;
-              render();
+              scheduleRender();
             },
           }).el
         );
@@ -727,15 +789,16 @@ export const mosaicModule = {
       const themeSelect = createPatternTheme({ themes, onChange: () => (render(), buildSidebar()) });
       destroyTheme = themeSelect.destroy;
       sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
-      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: render })], { id: 'shapes' }));
-      sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: render, onRebuild: buildSidebar }), { id: 'colors' }));
-      sidebar.appendChild(createPatternHarmonySection({ onChange: render, onRebuild: buildSidebar }));
+      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: scheduleRender })], { id: 'shapes' }));
+      sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: scheduleRender, onRebuild: buildSidebar }), { id: 'colors' }));
+      sidebar.appendChild(createPatternHarmonySection({ onChange: scheduleRender, onRebuild: buildSidebar }));
       orderSections(sidebar);
 
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
         variant: 'primary',
         onClick: () => {
+          flushRender();
           exportSvgString(preview.innerHTML, 'mosaico.svg');
           flashExportSuccess(exportSvgButton.el);
         },
@@ -744,6 +807,7 @@ export const mosaicModule = {
         label: t('exportPngButton'),
         variant: 'primary',
         onClick: () => {
+          flushRender();
           exportPngFromSvgString(preview.innerHTML, 'mosaico.png');
           flashExportSuccess(exportPngButton.el);
         },
@@ -755,6 +819,7 @@ export const mosaicModule = {
           label: t('mosaicExportAiButton'),
           variant: 'primary',
           onClick: () => {
+            flushRender();
             exportSeamlessPatternAsAi(preview.innerHTML, 'padrao.ai');
             flashExportSuccess(exportAiButton.el);
           },
@@ -787,21 +852,53 @@ export const mosaicModule = {
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
+        // no celular a barra de endereço some/volta ao rolar e dispara
+        // resize só na altura: não é mudança de tela, ignora
+        const sameWidth = window.innerWidth === lastWindow.w;
+        if (sameWidth && Math.abs(window.innerHeight - lastWindow.h) < 120) return;
         const box = computeFullBox();
-        const { tilesX, tilesY } = tilesForFormat(box.w / box.h, state.tilesX, state.tilesY);
+        const ratio = box.w / box.h;
+        if (lastFullRatio && Math.abs(ratio / lastFullRatio - 1) <= 0.05) return;
+        // sem piso de área: mantém o tamanho de grade que a pessoa escolheu
+        const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY, { minArea: 0 });
+        rememberFullRatio(ratio);
         state.tilesX = tilesX;
         state.tilesY = tilesY;
-        buildSidebar();
+        // atualiza só os dois sliders: reconstruir o painel tiraria o
+        // ponteiro de um slider sendo arrastado
+        if (columnsSlider) columnsSlider.value = tilesX;
+        if (rowsSlider) rowsSlider.value = tilesY;
         render();
       });
     };
     window.addEventListener('resize', onResize);
     // abre ocupando a área toda: mede a caixa depois do primeiro layout
-    if (state.format === 'full') requestAnimationFrame(onResize);
+    // (com o piso de área, igual a escolher "Tela cheia" no seletor)
+    if (state.format === 'full') {
+      requestAnimationFrame(() => {
+        if (state.format !== 'full' || !root.isConnected) return;
+        const box = computeFullBox();
+        const ratio = box.w / box.h;
+        const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY);
+        rememberFullRatio(ratio);
+        state.tilesX = tilesX;
+        state.tilesY = tilesY;
+        buildSidebar();
+        render();
+      });
+    }
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
       resizeRaf = null;
+    };
+
+    cleanupMount = () => {
+      destroyTheme?.();
+      destroyTheme = null;
+      if (renderRaf != null) cancelAnimationFrame(renderRaf);
+      renderRaf = null;
+      setRepeatUrl(null);
     };
 
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleMaskImage(file) });
@@ -836,6 +933,10 @@ export const mosaicModule = {
     if (cleanupResize) {
       cleanupResize();
       cleanupResize = null;
+    }
+    if (cleanupMount) {
+      cleanupMount();
+      cleanupMount = null;
     }
   },
 };

@@ -20,6 +20,7 @@ echo [3/4] montando a pasta publicada
 if exist dist rmdir /s /q dist
 mkdir dist
 copy /y index.html dist\ >nul
+copy /y 404.html dist\ >nul
 copy /y _headers dist\ >nul
 copy /y sw.js dist\ >nul
 copy /y manifest.json dist\ >nul

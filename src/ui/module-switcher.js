@@ -51,7 +51,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   trigger.type = 'button';
   trigger.id = 'mode-trigger';
   trigger.className = 'mode-trigger';
-  trigger.setAttribute('aria-haspopup', 'true');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-controls', 'mode-panel');
   if (logoEl) trigger.appendChild(logoEl);
@@ -69,7 +68,11 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', t('modesMenu'));
   panel.hidden = true;
-  (panelHost ?? nav).appendChild(panel);
+  // logo depois da pílula no DOM: o Tab sai do botão direto pra grade
+  // (no fim do header, passava antes por PT/EN e Galeria)
+  const brand = nav.closest('.brand');
+  if (panelHost && brand?.parentElement === panelHost) brand.after(panel);
+  else (panelHost ?? nav).appendChild(panel);
 
   // um ícone de logo por modo, em dois lugares (lado e grade): o mesmo SVG
   const icoEls = new Map(); // id -> [span, span]
@@ -236,19 +239,31 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   }
   nav.addEventListener('pointerenter', () => ((hovering = true), syncTick()));
   nav.addEventListener('pointerleave', () => ((hovering = false), syncTick()));
-  trigger.addEventListener('click', () => setOpen(!open));
+  // detail 0 = clique de teclado (Enter/Espaço): já leva o foco pra grade
+  trigger.addEventListener('click', (e) => setOpen(!open, { focusTile: e.detail === 0 }));
   trigger.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setOpen(true, { focusTile: true });
+      // já aberta, setOpen(true) não faz nada: foca a grade direto
+      if (open) (tiles.find((x) => x.mod === current) ?? tiles[0])?.b.focus();
+      else setOpen(true, { focusTile: true });
     }
   });
-  panel.addEventListener('focusout', (e) => {
+  // foco saiu do botão, dos ícones e da grade: fecha
+  const onFocusOut = (e) => {
     if (e.relatedTarget && !panel.contains(e.relatedTarget) && !nav.contains(e.relatedTarget)) setOpen(false);
-  });
+  };
+  panel.addEventListener('focusout', onFocusOut);
+  nav.addEventListener('focusout', onFocusOut);
 
   function choose(mod) {
+    // o quadrado some ao fechar e o ícone do lado sai do DOM (vira o botão):
+    // devolve o foco pro botão em vez de deixá-lo cair no <body>
+    const hadFocus = panel.contains(document.activeElement) || nav.contains(document.activeElement);
     setOpen(false);
+    if (hadFocus) trigger.focus();
+    // o modo aberto de novo não remonta (perderia gravação, câmera, .obj)
+    if (mod === current && !busy) return;
     activate(mod);
   }
 
@@ -312,6 +327,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   // não abre. Recarrega a página UMA vez (o HTML novo traz os endereços
   // novos) e volta direto pra aba que a pessoa clicou.
   function recoverByReload(mod) {
+    // offline a falha é de rede, não de versão: recarregar não resolve
+    if (navigator.onLine === false) return false;
     try {
       const last = Number(sessionStorage.getItem(RELOAD_AT_KEY) || 0);
       if (Date.now() - last < 30000) return false;
@@ -320,16 +337,22 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     } catch {
       return false;
     }
-    // um arquivo velho guardado no cache faria a mesma aba falhar de novo:
-    // apaga os caches antes (o service worker baixa e confere tudo outra vez)
-    const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))) : Promise.resolve();
-    clear.catch(() => {}).finally(() => location.reload());
+    // sem apagar caches: o HTML novo traz endereços ?v= novos (não batem com
+    // os velhos) e o service worker novo já limpa o cache antigo ao ativar.
+    // Apagar tudo deixava o app sem abrir offline.
+    location.reload();
     return true;
   }
 
   let busy = false;
   let pending = null;
   async function activate(mod) {
+    if (!busy && mod === current) {
+      // já está aberto: não desmonta e monta de novo
+      pending = null;
+      markActiveTab(mod);
+      return;
+    }
     if (busy) {
       // marca na hora (resposta visual imediata), troca quando a montagem
       // em curso terminar
@@ -351,7 +374,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         impl = await resolveImpl(mod);
       } catch (err) {
         console.error(`Kata: falha ao carregar o módulo "${mod.id}"`, err);
-        if (recoverByReload(mod)) return;
+        if (recoverByReload(mod)) {
+          pending = null;
+          return;
+        }
         showToast(t('moduleLoadError'), { kind: 'error' });
         if (current) markActiveTab(current);
         else content.textContent = t('moduleLoadError');
@@ -367,12 +393,20 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         { element: content, name: 'module-content' }
       );
       onActivate?.(mod.id);
+    } catch (err) {
+      // mount() que quebra não pode deixar a troca travada
+      console.error(`Kata: falha ao abrir o módulo "${mod.id}"`, err);
+      showToast(t('moduleLoadError'), { kind: 'error' });
     } finally {
       busy = false;
+      // a aba clicada durante a troca roda em QUALQUER saída (sucesso,
+      // falha de rede, erro no mount) — senão ficava guardada e pulava
+      // em cima de uma troca futura
+      const next = pending;
+      pending = null;
+      if (next && next !== current) queueMicrotask(() => activate(next));
+      else if (current && current !== shown) markActiveTab(current);
     }
-    const next = pending;
-    pending = null;
-    if (next && next !== current) await activate(next);
   }
 
   modules.forEach((mod) => {

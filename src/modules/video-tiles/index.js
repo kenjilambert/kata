@@ -1,4 +1,4 @@
-import { t, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -102,6 +102,37 @@ let gifTimerId = null;
 let cleanupThemeSelect = null;
 let cleanupResize = null;
 
+// textos só do Espelho: motivo de a câmera/arquivo não abrir, em vez do
+// nome técnico do erro (NotAllowedError...) em inglês
+const L = {
+  pt: {
+    camDenied: 'A câmera foi bloqueada. Libere o acesso nas permissões do navegador.',
+    camNotFound: 'Nenhuma câmera encontrada.',
+    camBusy: 'A câmera está em uso por outro app.',
+    camInsecure: 'A câmera só abre em https ou localhost.',
+    camLost: 'A câmera foi desligada.',
+    fileError: 'Não deu pra abrir esse vídeo.',
+  },
+  en: {
+    camDenied: 'Camera blocked. Allow access in the browser permissions.',
+    camNotFound: 'No camera found.',
+    camBusy: 'The camera is in use by another app.',
+    camInsecure: 'The camera only opens on https or localhost.',
+    camLost: 'The camera was turned off.',
+    fileError: "Couldn't open this video.",
+  },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
+
+function webcamErrorText(err) {
+  const name = err?.name;
+  if (name === 'NotAllowedError') return tl('camDenied');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return tl('camNotFound');
+  if (name === 'NotReadableError' || name === 'AbortError') return tl('camBusy');
+  if (name === 'SecurityError' || !navigator.mediaDevices) return tl('camInsecure');
+  return `${t('videoWebcamError')} (${name || err?.message || err})`;
+}
+
 function formatSeconds(totalMs) {
   const s = Math.floor(totalMs / 1000);
   const mm = Math.floor(s / 60);
@@ -182,7 +213,11 @@ export const videoTilesModule = {
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
-      const sheetH = isMobileViewport ? sidebar.getBoundingClientRect().height + 14 : 0;
+      // só a parte fixa do bottom sheet (barra de ícones + padding 16+16 +
+      // borda): a altura do painel aberto variava e espremia a grade numa
+      // faixa deitada; o painel aberto passa por cima do preview.
+      const tabsH = isMobileViewport ? sidebar.querySelector('.gi-mobile-category-tabs')?.getBoundingClientRect().height ?? 0 : 0;
+      const sheetH = isMobileViewport ? tabsH + 33 + 14 : 0;
       const h = Math.max(160, window.innerHeight - top - sheetH - padBottom - 12);
       return { w: Math.round(w), h: Math.round(h) };
     }
@@ -194,6 +229,11 @@ export const videoTilesModule = {
       // Vídeo reflete aqui na hora, do mesmo jeito que o Mosaico já faz.
       const isFull = videoState.format === 'full';
       const box = isFull ? computeFullBox() : null;
+      if (isFull) {
+        lastFullRatio = box.w / box.h;
+        // repinta o rótulo "colunas×linhas" com a proporção medida agora
+        if (resolutionSlider) resolutionSlider.value = resolutionSlider.value;
+      }
       engine.setOptions({
         ...videoState,
         ratio: isFull ? box.w / box.h : videoState.ratio,
@@ -230,8 +270,56 @@ export const videoTilesModule = {
       previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
     }
 
+    // proporção da última caixa medida em "Tela cheia" — o rótulo de
+    // Resolução usa isso (Tela cheia não tem ratio fixo, dava "32×NaN")
+    let lastFullRatio = 1;
+    let resolutionSlider = null;
+
     function updateSourceHint() {
       sourceHint.hidden = engine.hasSource();
+    }
+
+    function showError(text) {
+      errorMsg.textContent = text;
+      errorMsg.hidden = false;
+    }
+
+    // botão/dica/seletor sempre a partir do estado real do motor (a câmera
+    // pode ter caído, um pedido pode ter falhado no meio)
+    function syncSourceUi() {
+      if (!engine) return;
+      const labelEl = webcamButton?.el.querySelector('.control-button-label');
+      if (labelEl) labelEl.textContent = engine.isWebcamActive() ? t('videoWebcamStopButton') : t('videoWebcamButton');
+      updateSourceHint();
+      refreshCameraSelect();
+    }
+
+    engine.setOnSourceChange((reason) => {
+      showError(reason === 'file-error' ? tl('fileError') : tl('camLost'));
+      syncSourceUi();
+    });
+
+    // pedido de câmera em andamento: ignora cliques repetidos até ele voltar
+    let webcamPending = false;
+    async function turnOnWebcam(deviceId) {
+      if (webcamPending) return;
+      const eng = engine;
+      webcamPending = true;
+      errorMsg.hidden = true;
+      try {
+        await eng.enableWebcam(deviceId);
+      } catch (err) {
+        // saiu da aba no meio do pedido: nada a mostrar
+        if (engine !== eng) return;
+        // mostra o motivo REAL (permissão negada, sem câmera, câmera em uso
+        // por outro app...), que pedem soluções bem diferentes (alguns
+        // navegadores, como o Brave, bloqueiam via Shields mesmo depois de
+        // aceitar o prompt do site).
+        showError(webcamErrorText(err));
+      } finally {
+        webcamPending = false;
+        if (engine === eng) syncSourceUi();
+      }
     }
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
@@ -255,6 +343,10 @@ export const videoTilesModule = {
 
     let recordButton;
     let gifButton;
+    // início de cada gravação fora do botão: buildSidebar recria o botão e o
+    // tempo precisa continuar contando
+    let recordStartedAt = 0;
+    let gifStartedAt = 0;
     let freezeButton;
     let webcamButton;
     let cameraSelectSlot;
@@ -288,12 +380,21 @@ export const videoTilesModule = {
       if (!engine.hasSource()) return;
       engine.startRecording();
       recordButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = recordButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopRecordButton')} · 0:00`;
+      recordStartedAt = Date.now();
+      recordButton.el.querySelector('.control-button-label').textContent = recordLabel();
+      // busca o botão a cada tique: buildSidebar troca o elemento no meio
       recordTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - startedAt)}`;
+        const labelEl = recordButton?.el.querySelector('.control-button-label');
+        if (labelEl) labelEl.textContent = recordLabel();
       }, 500);
+    }
+
+    function recordLabel() {
+      return engine?.isRecording() ? `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}` : t('videoRecordButton');
+    }
+
+    function gifLabel() {
+      return engine?.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
     }
 
     // start e stop separados de propósito. Antes era uma função só e o timer
@@ -317,16 +418,16 @@ export const videoTilesModule = {
       if (!engine.hasSource()) return;
       engine.startGifRecording();
       gifButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = gifButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopGifButton')} · 0:00`;
+      gifStartedAt = Date.now();
       stopGifTimer();
       gifTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - startedAt)}`;
+        const labelEl = gifButton?.el.querySelector('.control-button-label');
+        if (labelEl) labelEl.textContent = gifLabel();
         // o motor para de capturar sozinho no teto de duração (ver
         // GIF_MAX_SECONDS em engine.js) — aqui só finaliza e baixa.
         if (!engine.isGifRecording()) stopGif();
       }, 500);
+      gifButton.el.querySelector('.control-button-label').textContent = gifLabel();
     }
 
     function handleGifClick() {
@@ -338,24 +439,22 @@ export const videoTilesModule = {
     // uma permissão de câmera já concedida — por isso só monta esse seletor
     // depois de ligar a webcam ao menos uma vez, nunca antes.
     async function refreshCameraSelect() {
-      cameraSelectSlot.innerHTML = '';
+      if (!engine || !cameraSelectSlot) return;
+      const slot = cameraSelectSlot;
+      slot.innerHTML = '';
       if (!engine.isWebcamActive()) return;
       const cameras = await engine.listCameras();
+      // a aba pode ter fechado (ou a sidebar sido refeita) durante o await
+      if (!engine || slot !== cameraSelectSlot || !engine.isWebcamActive()) return;
+      slot.innerHTML = '';
       if (cameras.length < 2) return;
       const select = createSelect({
         label: t('videoCameraLabel'),
         options: cameras.map((cam, i) => ({ value: cam.deviceId, label: cam.label || `${t('videoCameraLabel')} ${i + 1}` })),
         value: engine.getActiveDeviceId() || cameras[0].deviceId,
-        onChange: async (deviceId) => {
-          try {
-            await engine.enableWebcam(deviceId);
-          } catch (err) {
-            errorMsg.textContent = `${t('videoWebcamError')} (${err?.name || err?.message || err})`;
-            errorMsg.hidden = false;
-          }
-        },
+        onChange: (deviceId) => turnOnWebcam(deviceId),
       });
-      cameraSelectSlot.appendChild(select.el);
+      slot.appendChild(select.el);
     }
 
     function buildSidebar() {
@@ -371,6 +470,8 @@ export const videoTilesModule = {
       uploadInput.className = 'mo-file-input vt-file-input';
       uploadInput.addEventListener('change', () => {
         const file = uploadInput.files?.[0];
+        // zera o campo: escolher o MESMO arquivo de novo também dispara change
+        uploadInput.value = '';
         if (!file) return;
         errorMsg.hidden = true;
         engine.stopWebcam();
@@ -385,35 +486,18 @@ export const videoTilesModule = {
         onClick: () => uploadInput.click(),
       });
 
+      // rótulo a partir do estado real: buildSidebar roda com a câmera ligada
       webcamButton = createButton({
-        label: t('videoWebcamButton'),
+        label: engine.isWebcamActive() ? t('videoWebcamStopButton') : t('videoWebcamButton'),
         variant: 'primary',
-        onClick: async () => {
-          const labelEl = webcamButton.el.querySelector('.control-button-label');
+        onClick: () => {
+          if (webcamPending) return;
           if (engine.isWebcamActive()) {
             engine.stopWebcam();
-            labelEl.textContent = t('videoWebcamButton');
-            updateSourceHint();
-            refreshCameraSelect();
+            syncSourceUi();
             return;
           }
-          try {
-            errorMsg.hidden = true;
-            await engine.enableWebcam();
-            labelEl.textContent = t('videoWebcamStopButton');
-            updateSourceHint();
-            refreshCameraSelect();
-          } catch (err) {
-            // mostra o motivo REAL (err.name — NotAllowedError, NotFoundError,
-            // NotReadableError, SecurityError...) junto da mensagem, não só um
-            // "não foi possível" genérico — é o que ajuda a diferenciar
-            // "permissão negada" de "nenhuma câmera encontrada" de "outro app
-            // já está usando a câmera", que pedem soluções bem diferentes
-            // (alguns navegadores, como o Brave, bloqueiam por padrão via
-            // Shields, mesmo depois de aceitar o prompt do site).
-            errorMsg.textContent = `${t('videoWebcamError')} (${err?.name || err?.message || err})`;
-            errorMsg.hidden = false;
-          }
+          turnOnWebcam();
         },
       });
 
@@ -433,7 +517,8 @@ export const videoTilesModule = {
         value: videoState.format,
         onChange: (value) => {
           videoState.format = value;
-          videoState.ratio = EXPORT_FRAME_RATIOS[value];
+          // "Tela cheia" não tem ratio fixo: mantém o último (é medido na tela)
+          videoState.ratio = EXPORT_FRAME_RATIOS[value] ?? videoState.ratio;
           // reconstrói a sidebar inteira (não só aplica as opções) — o
           // rótulo do slider de Resolução mostra "colsxrows" calculado a
           // partir do ratio (ver formatValue mais abaixo); sem recriar o
@@ -447,8 +532,7 @@ export const videoTilesModule = {
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
 
-      const gridElements = [
-        createSlider({
+      resolutionSlider = createSlider({
           label: t('videoResolutionLabel'),
           min: 8,
           max: 96,
@@ -459,14 +543,16 @@ export const videoTilesModule = {
           // acompanha o dedo arrastando o slider sem ficar 1 passo atrasado
           // (onChange só dispara depois que o rótulo já foi atualizado).
           formatValue: (v) => {
-            const { cols, rows } = framedGridDims(v, videoState.ratio);
+            const { cols, rows } = framedGridDims(v, videoState.format === 'full' ? lastFullRatio : videoState.ratio);
             return `${cols}×${rows}`;
           },
           onChange: (value) => {
             videoState.resolution = value;
             applyOptionsAndMaybePalette();
           },
-        }).el,
+        });
+      const gridElements = [
+        resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
           min: 20,
@@ -637,16 +723,20 @@ export const videoTilesModule = {
           freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
         },
       });
+      // rótulo e pulso a partir do estado real: buildSidebar roda no meio
+      // de uma gravação (troca de formato, cor, idioma...)
       recordButton = createButton({
-        label: t('videoRecordButton'),
+        label: recordLabel(),
         variant: 'primary',
         onClick: handleRecordClick,
       });
+      if (engine.isRecording()) recordButton.el.classList.add('vt-recording');
       gifButton = createButton({
-        label: t('videoGifButton'),
+        label: gifLabel(),
         variant: 'primary',
         onClick: handleGifClick,
       });
+      if (engine.isGifRecording() || gifTimerId) gifButton.el.classList.add('vt-recording');
       const frameButton = createButton({
         label: t('videoDownloadFrameButton'),
         onClick: () => {
@@ -776,6 +866,12 @@ export const videoTilesModule = {
     stopRecordTimerCleanup();
     stopGifTimerCleanup();
     if (engine) {
+      // sair da aba no meio da gravação não joga o arquivo fora: baixa o que
+      // já foi gravado
+      if (engine.isRecording()) {
+        engine.stopRecording().then((blob) => blob && downloadBlob(blob, 'kata-video.webm'));
+      }
+      engine.stopGifRecording().then((blob) => blob && downloadBlob(blob, 'kata-video.gif'));
       engine.destroy();
       engine = null;
     }

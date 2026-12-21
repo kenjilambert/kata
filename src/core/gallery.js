@@ -73,6 +73,9 @@ export async function removeFromGallery(id) {
   changed();
 }
 
+// fundo das miniaturas onde a arte é transparente (creme da marca)
+const THUMB_BG = '#f1eec0';
+
 // miniatura maior que a do Histórico (a galeria mostra em grade)
 export function thumbFromCanvas(src, size = 360) {
   if (!src || !src.width || !src.height) return '';
@@ -81,7 +84,12 @@ export function thumbFromCanvas(src, size = 360) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(src.width * k));
     c.height = Math.max(1, Math.round(src.height * k));
-    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    const ctx = c.getContext('2d');
+    // JPEG não tem alfa: transparente virava preto e arte escura sumia.
+    // Fundo creme da marca por baixo deixa a miniatura legível.
+    ctx.fillStyle = THUMB_BG;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', 0.8);
   } catch {
     return '';
@@ -99,7 +107,11 @@ export function thumbFromSvg(svgString, size = 360) {
       const k = size / Math.max(w, h);
       c.width = Math.max(1, Math.round(w * k));
       c.height = Math.max(1, Math.round(h * k));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const ctx = c.getContext('2d');
+      // mesmo motivo de thumbFromCanvas: JPEG sem alfa pinta o transparente de preto
+      ctx.fillStyle = THUMB_BG;
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
       try {
         resolve(c.toDataURL('image/jpeg', 0.85));
       } catch {

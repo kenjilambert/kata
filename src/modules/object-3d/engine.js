@@ -520,6 +520,11 @@ export function builtinGeometry(kind) {
 // .stl (binário ou texto) -> geometria crua (sem normalizar)
 export function parseStl(buffer) {
   const geo = new STLLoader().parse(buffer);
+  // STL sem triângulo (exportação que falhou): erro, como no .obj vazio
+  if (!geo.attributes.position || geo.attributes.position.count < 3) {
+    geo.dispose();
+    throw new Error('stl-vazio');
+  }
   geo.deleteAttribute('color');
   if (!geo.attributes.normal) geo.computeVertexNormals();
   return geo;
@@ -697,7 +702,8 @@ export function createObjectEngine(outputCanvas) {
   let mosaic = null; // Mosaico de cubos
   let fractal = null; // Cubo dentro de cubo
   const xray = createXray();
-  const post = createPost();
+  // retícula na placa ficou pronta (ou o contexto voltou): redesenha
+  const post = createPost({ onReady: () => (dirty = true) });
   let liveComposite = true;
   const push = createPush();
   const xrayCanvas = document.createElement('canvas');
@@ -764,7 +770,11 @@ export function createObjectEngine(outputCanvas) {
   let boundRadius = 1.6;
   let size = { w: 800, h: 1000 };
   let recorder = null;
-  let recordChunks = [];
+  // parando: o último pedaço ainda vai chegar; não começa outra no meio
+  let stopping = false;
+  function endRecorder(r) {
+    r._stream?.getTracks().forEach((tr) => tr.stop());
+  }
   let paused = false; // "Pausar": congela o tempo onde está
   // mexer à mão: giros da pessoa por cima do embaralhado. Fica guardado
   // enquanto o cubo for o mesmo (tamanho, embaralhado), mesmo se o tema mudar
@@ -784,6 +794,21 @@ export function createObjectEngine(outputCanvas) {
     return c;
   })();
   const bufferCanvas = document.createElement('canvas');
+  // grão sem fundo: o grão recortado pela imagem pronta (com contorno, eco...)
+  const grainLayer = document.createElement('canvas');
+  // prepara um canvas de rascunho: só realoca se o tamanho mudou; senão
+  // limpa e zera o estado (o mesmo que trocar a largura fazia, sem custo)
+  function fitCanvas(cv, w, h) {
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+      return cv.getContext('2d');
+    }
+    const c = cv.getContext('2d');
+    if (c.reset) c.reset();
+    else cv.width = w;
+    return c;
+  }
 
   function disposeObject(obj) {
     if (!obj) return;
@@ -810,6 +835,8 @@ export function createObjectEngine(outputCanvas) {
     carvedMesh = overlayMesh = null;
     puzzle = null;
     impView = null;
+    // senão o plano do triângulo segue mexendo nas peças da cena seguinte
+    impWalk = null;
     disposeObject(tileMesh);
     disposeObject(coreMesh);
     disposeObject(baseMesh);
@@ -1934,12 +1961,10 @@ export function createObjectEngine(outputCanvas) {
       return;
     }
     if (p.bgMode !== 'field') return;
-    const cols = Math.max(2, Math.round(p.bgCells));
+    const cols = Math.min(80, Math.max(2, Math.round(p.bgCells) || 2));
     const cell = w / cols;
     const rows = Math.ceil(h / cell);
-    bgCanvas.width = w;
-    bgCanvas.height = Math.ceil(rows * cell);
-    const bctx = bgCanvas.getContext('2d');
+    const bctx = fitCanvas(bgCanvas, w, Math.ceil(rows * cell));
     bgPainter.paint(
       bctx,
       w,
@@ -2089,9 +2114,7 @@ export function createObjectEngine(outputCanvas) {
     if (glCanvas.width !== S || glCanvas.height !== S) renderer.setSize(S, S, false);
     placeCamera(S, S);
     CU.uOrtho.value = false;
-    manyCanvas.width = w;
-    manyCanvas.height = h;
-    const mc = manyCanvas.getContext('2d');
+    const mc = fitCanvas(manyCanvas, w, h);
     const base = (p.yaw * Math.PI) / 180 + (time * p.speed * Math.PI) / 180;
     const spread = ((p.manySpread ?? 40) * Math.PI) / 180;
     slots.forEach((q, i) => {
@@ -2111,9 +2134,7 @@ export function createObjectEngine(outputCanvas) {
   function composite(ctx, w, h) {
     if (params.manyN > 1 && !impView) {
       const src = renderMany(w, h);
-      bufferCanvas.width = w;
-      bufferCanvas.height = h;
-      drawBackground(bufferCanvas.getContext('2d'), w, h);
+      drawBackground(fitCanvas(bufferCanvas, w, h), w, h);
       ctx.clearRect(0, 0, w, h);
       applyMirror(ctx, bufferCanvas, w, h);
       post.draw(ctx, src, w, h, params, time, { live: liveComposite });
@@ -2122,8 +2143,11 @@ export function createObjectEngine(outputCanvas) {
     }
     // render 3D no tamanho final
     // peças recortadas: a borda vem de um corte no shader, sem o antisserrilhado
-    // do WebGL. Desenha em dobro e reduz (cada pixel = média de 4)
-    const ss = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h))) : 1;
+    // do WebGL. Desenha em dobro e reduz (cada pixel = média de 4).
+    // Limite por área: na prévia ~6 Mpx (tela HiDPI travava a placa), na
+    // exportação ~16 Mpx; e nunca mais de 4096 de lado
+    const budget = liveComposite ? 6e6 : 16e6;
+    const ss = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h), Math.sqrt(budget / (w * h)))) : 1;
     const gw = Math.round(w * ss);
     const gh = Math.round(h * ss);
     if (glCanvas.width !== gw || glCanvas.height !== gh) renderer.setSize(gw, gh, false);
@@ -2148,9 +2172,7 @@ export function createObjectEngine(outputCanvas) {
     // as peças (até as de dentro: as linhas não se escondem)
     const xr = xrayTargets();
     if (xr) {
-      xrayCanvas.width = gw;
-      xrayCanvas.height = gh;
-      xrayCanvas.getContext('2d').drawImage(glCanvas, 0, 0);
+      fitCanvas(xrayCanvas, gw, gh).drawImage(glCanvas, 0, 0);
       const hidden = root.children.filter((o) => o.visible);
       hidden.forEach((o) => (o.visible = false));
       const g = xray.group(xr);
@@ -2160,9 +2182,7 @@ export function createObjectEngine(outputCanvas) {
       hidden.forEach((o) => (o.visible = true));
     }
 
-    bufferCanvas.width = w;
-    bufferCanvas.height = h;
-    const b = bufferCanvas.getContext('2d');
+    const b = fitCanvas(bufferCanvas, w, h);
     drawBackground(b, w, h);
 
     // o espelho vale só pro fundo: espelhar o objeto dobrava ele em cima de si
@@ -2184,22 +2204,29 @@ export function createObjectEngine(outputCanvas) {
   // grão e legenda, por cima de tudo (src = a silhueta do objeto)
   function finishComposite(ctx, w, h, objCanvas) {
     if (params.grain > 0) {
+      const s = Math.max(1, w / 900);
       ctx.save();
       ctx.globalCompositeOperation = 'overlay';
       ctx.globalAlpha = params.grain;
-      const pat = ctx.createPattern(grainCanvas, 'repeat');
-      const s = Math.max(1, w / 900);
-      pat.setTransform(new DOMMatrix().scale(s, s));
-      ctx.fillStyle = pat;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-      // sem fundo: o grão fica só em cima do objeto
       if (params.bgMode === 'none') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'destination-in';
-        ctx.drawImage(objCanvas, 0, 0, w, h);
-        ctx.restore();
+        // sem fundo: o grão fica só onde já tem imagem. Recorta o grão pela
+        // imagem pronta (não pela silhueta crua), senão sumiam contorno, eco
+        // e reflexo; a imagem em si não é mascarada
+        const g = fitCanvas(grainLayer, w, h);
+        const pat = g.createPattern(grainCanvas, 'repeat');
+        pat.setTransform(new DOMMatrix().scale(s, s));
+        g.fillStyle = pat;
+        g.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = 'destination-in';
+        g.drawImage(ctx.canvas, 0, 0, w, h);
+        ctx.drawImage(grainLayer, 0, 0);
+      } else {
+        const pat = ctx.createPattern(grainCanvas, 'repeat');
+        pat.setTransform(new DOMMatrix().scale(s, s));
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, w, h);
       }
+      ctx.restore();
     }
 
     if (params.caption) {
@@ -2451,7 +2478,7 @@ export function createObjectEngine(outputCanvas) {
       else if (params.turnAnim) animatePuzzle(p, time);
       else posePuzzle(p);
     }
-    if (impWalk && params.impWalk) poseImpossible(params);
+    if (impWalk && impView && params.impWalk) poseImpossible(params);
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;
@@ -2475,14 +2502,21 @@ export function createObjectEngine(outputCanvas) {
     if (fractal && params.turnAnim && params.motion !== false) return true;
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
-    if (impWalk && params && params.impWalk && params.motion !== false) return true;
+    if (impWalk && impView && params && params.impWalk && params.motion !== false) return true;
     return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || ((params.bgMode === 'field' || params.bgMode === 'cubes') && params.bgMove) || (params.camMove && params.camMove !== 'none' && params.motion !== false));
   }
 
   function loop(ts) {
     rafId = null;
     if (!running) return;
-    if (lastTs != null && isAnimated()) time += Math.min(0.1, (ts - lastTs) / 1000);
+    // tela de 120/144 Hz: pula um quadro sim, um não (~60-72 fps; o resto é
+    // só calor). Limite de 9 ms: 75/90 Hz seguem inteiros, sem cair pra metade
+    if (lastTs != null && ts - lastTs < 9) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    // pausado o tempo não anda; mão, empurrão e explosão têm relógio próprio
+    if (lastTs != null && !paused && isAnimated()) time += Math.min(0.1, (ts - lastTs) / 1000);
     lastTs = ts;
     if (dirty || isAnimated()) {
       dirty = false;
@@ -2611,20 +2645,30 @@ export function createObjectEngine(outputCanvas) {
       return blob;
     },
     startRecording() {
+      if (stopping || recorder) return null;
       const stream = outputCanvas.captureStream(30);
       const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
       const mimeType = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || 'video/webm';
-      recordChunks = [];
-      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
-      recorder.ondataavailable = (e) => e.data.size && recordChunks.push(e.data);
-      recorder.start(250);
+      // cada gravação com a sua lista: o fim de uma não cai na seguinte
+      const chunks = [];
+      const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+      rec._chunks = chunks;
+      rec._stream = stream;
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.start(250);
+      recorder = rec;
       return mimeType;
     },
     stopRecording() {
       return new Promise((resolve) => {
         if (!recorder) return resolve(null);
         const r = recorder;
-        r.onstop = () => resolve({ blob: new Blob(recordChunks, { type: r.mimeType }), mimeType: r.mimeType });
+        stopping = true;
+        r.onstop = () => {
+          endRecorder(r);
+          stopping = false;
+          resolve({ blob: new Blob(r._chunks, { type: r.mimeType }), mimeType: r.mimeType });
+        };
         r.stop();
         recorder = null;
       });
@@ -2632,14 +2676,18 @@ export function createObjectEngine(outputCanvas) {
     isRecording() {
       return !!recorder;
     },
+    isStopping() {
+      return stopping;
+    },
     dispose() {
       // trocar de aba no meio de uma gravação: para e solta o que juntou
       if (recorder) {
         try {
+          recorder.onstop = null;
           recorder.stop();
         } catch {}
+        endRecorder(recorder);
         recorder = null;
-        recordChunks = [];
       }
       this.stop();
       clearScene();

@@ -1,5 +1,4 @@
-function loadBitmap(blob) {
-  if (window.createImageBitmap) return createImageBitmap(blob);
+function loadViaImage(blob) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const img = new Image();
@@ -7,9 +6,19 @@ function loadBitmap(blob) {
       URL.revokeObjectURL(url);
       resolve(img);
     };
-    img.onerror = reject;
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
     img.src = url;
   });
+}
+
+// createImageBitmap não decodifica SVG no Chrome/Edge — SVG vai direto pelo
+// <img>, e qualquer outra falha cai no <img> também
+function loadBitmap(blob) {
+  if (blob.type === 'image/svg+xml' || !window.createImageBitmap) return loadViaImage(blob);
+  return createImageBitmap(blob).catch(() => loadViaImage(blob));
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +235,7 @@ export async function extractPaletteFromBlob(
   canvas.height = sampleSize;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(bitmap, 0, 0, sampleSize, sampleSize);
+  bitmap.close?.(); // libera a memória do ImageBitmap (o <img> não tem close)
   const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize);
   return kMeansPalette(data, maxColors, { levels, iterations });
 }

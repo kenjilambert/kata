@@ -125,10 +125,23 @@ void main() {
   outColor = vec4(c * a, a);
 }`;
 
-function createGlPost() {
+function createGlPost({ onReady } = {}) {
   let gl = null;
   let failed = false;
+  let disposed = false;
   const canvas = document.createElement('canvas');
+  // placa reiniciou (TDR no Windows, muitas abas com WebGL): avisa que quer
+  // o contexto de volta e, quando voltar, monta tudo de novo
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (disposed) return;
+    gl = null;
+    failed = false;
+    atlasKey = '';
+    atlasReady = false;
+    job++;
+    onReady?.();
+  });
   let prog, U, srcTex, atlasTex;
   let atlasKey = '';
   let atlasReady = false;
@@ -198,6 +211,8 @@ function createGlPost() {
         gl.generateMipmap(gl.TEXTURE_2D);
         shapeN = keys.length;
         atlasReady = true;
+        // a prévia parada mostrava a retícula da CPU até outro clique
+        onReady?.();
       })
       .catch((err) => console.error('Objeto: formas da retícula', err));
   }
@@ -206,6 +221,8 @@ function createGlPost() {
   // op: 0/1 retícula, 2/3 chapado. Devolve o canvas, ou null se ainda não deu
   function run(src, w, h, op, { cell = 8, mix = false, pool = [], colors = [], ink = '#0a0a0a', line = 0 } = {}) {
     if (!init()) return null;
+    // contexto perdido: devolve null e quem chama usa o caminho sem placa
+    if (gl.isContextLost()) return null;
     if (op < 2) {
       ensureAtlas(pool);
       if (!atlasReady) return null;
@@ -243,6 +260,7 @@ function createGlPost() {
   }
   // solta o contexto na hora (o navegador só aguenta uns 16 abertos)
   function dispose() {
+    disposed = true;
     if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
     gl = null;
     failed = true;
@@ -257,9 +275,9 @@ function hexRgb(h) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function createPost() {
+export function createPost({ onReady } = {}) {
   const pool = [];
-  const glp = createGlPost();
+  const glp = createGlPost({ onReady });
   function cv(i, w, h) {
     if (!pool[i]) pool[i] = document.createElement('canvas');
     const c = pool[i];
@@ -317,7 +335,8 @@ export function createPost() {
     return s;
   }
   function halftone(src, w, h, p, colors, ink) {
-    const N = Math.max(20, Math.min(160, Math.round(p.dotCells || 48)));
+    // mesmo teto do caminho na placa, pra prévia e exportação baterem
+    const N = Math.max(20, Math.min(220, Math.round(p.dotCells || 48)));
     const cell = w / N;
     const rows = Math.ceil(h / cell);
     const sm = cv(11, N, rows);
@@ -400,6 +419,13 @@ export function createPost() {
     x.clearRect(0, 0, hw, hh);
     x.drawImage(src, 0, 0, hw, hh);
     hist.unshift(c);
+    // menos cópias/atraso: solta as que sobraram
+    while (hist.length > keep) hist.pop().width = 0;
+  }
+  function clearHist() {
+    hist.forEach((c) => (c.width = 0));
+    hist.length = 0;
+    lastT = null;
   }
 
   // fundo/legenda ficam com quem chama; aqui só o objeto e os efeitos
@@ -465,6 +491,8 @@ export function createPost() {
       }
     }
 
+    // eco desligado: solta a memória dos quadros guardados
+    if (!p.echoOn && hist.length) clearHist();
     // eco: cópias anteriores, mais velha embaixo, cada uma numa cor
     if (p.echoOn) {
       const n = Math.max(2, Math.min(6, Math.round(p.echoN || 3)));
@@ -494,5 +522,5 @@ export function createPost() {
     ctx.drawImage(obj, 0, 0, w, h);
   }
 
-  return { draw, thicken, reset: () => (hist.length = 0), dispose: () => glp.dispose() };
+  return { draw, thicken, reset: clearHist, dispose: () => glp.dispose() };
 }

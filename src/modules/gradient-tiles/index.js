@@ -7,7 +7,8 @@ import { createPatternColors, createPatternBackground, createPatternTheme, creat
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState } from '../../core/patternState.js';
+import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { loadThemes, applyTheme } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
 import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
@@ -92,6 +93,18 @@ export const gradientTilesModule = {
   label: () => t('tabGradient'),
 
   async mount(container) {
+    // aberta direto (recarga/link) sem o Azulejo ter montado: aplica o tema
+    // inicial igual ao Azulejo, senão fundo e formas saem vazios
+    if (!isPatternStateInitialized()) {
+      // sem rede pros temas, segue com os padrões (o Gradiente abre igual)
+      const themes = await loadThemes().catch(() => null);
+      if (themes && !isPatternStateInitialized()) {
+        markPatternStateInitialized();
+        const themeKeys = Object.keys(themes);
+        applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
+        patternState.resolution = 3; // mesma grade com que o Azulejo abre
+      }
+    }
     const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
     let mobileActiveCategoryId = null;
 
@@ -147,9 +160,15 @@ export const gradientTilesModule = {
       return { w: Math.round(w), h: Math.round(h) };
     }
 
+    // proporção medida no último "Tela cheia" — o rótulo da Resolução
+    // mostra a grade de verdade, não a do quadrado
+    let lastFullRatio = 1;
+    let resolutionSlider = null;
+
     function applyOptions() {
       const isFull = gradientState.format === 'full';
       const box = isFull ? computeFullBox() : null;
+      if (isFull) lastFullRatio = box.w / box.h;
       engine.setOptions({
         ...gradientState,
         // no "Tela cheia" a proporção vem da caixa medida, não da lista fixa
@@ -157,10 +176,12 @@ export const gradientTilesModule = {
         // e o canvas acompanha o tamanho real (limitado no motor) pra forma
         // não sair borrada esticada por CSS num monitor grande
         maxDim: isFull ? Math.max(box.w, box.h) * Math.min(2, window.devicePixelRatio || 1) : null,
-        background: patternState.background || '#141210',
+        background: patternState.background || '#0a0a0a',
         shapesAllowed: patternState.shapesAllowed,
       });
       history?.recordSoon();
+      // repinta o rótulo cols×rows com a proporção nova
+      if (resolutionSlider) resolutionSlider.value = gradientState.resolution;
       const { cols, rows } = engine.getGridSize();
       if (isFull) {
         // largura/altura em px explícitas: aspect-ratio não serve aqui, a
@@ -199,6 +220,12 @@ export const gradientTilesModule = {
     let recordButton;
     let gifButton;
     let freezeButton;
+    // início das gravações no escopo do mount: buildSidebar recria os
+    // botões no meio de uma gravação e precisa remontar o estado deles
+    let recordStartedAt = 0;
+    let gifStartedAt = 0;
+    const recordLabel = () => recordButton.el.querySelector('.control-button-label');
+    const gifLabel = () => gifButton.el.querySelector('.control-button-label');
 
     function stopRecordTimer() {
       if (recordTimerId) {
@@ -228,11 +255,11 @@ export const gradientTilesModule = {
       }
       engine.startRecording();
       recordButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = recordButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopRecordButton')} · 0:00`;
+      recordStartedAt = Date.now();
+      recordLabel().textContent = `${t('videoStopRecordButton')} · 0:00`;
+      // busca o rótulo a cada tick: o botão pode ter sido recriado
       recordTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - startedAt)}`;
+        recordLabel().textContent = `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}`;
       }, 500);
     }
 
@@ -256,12 +283,11 @@ export const gradientTilesModule = {
     function startGif() {
       engine.startGifRecording();
       gifButton.el.classList.add('vt-recording');
-      const startedAt = Date.now();
-      const labelEl = gifButton.el.querySelector('.control-button-label');
-      labelEl.textContent = `${t('videoStopGifButton')} · 0:00`;
+      gifStartedAt = Date.now();
+      gifLabel().textContent = `${t('videoStopGifButton')} · 0:00`;
       stopGifTimer();
       gifTimerId = setInterval(() => {
-        labelEl.textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - startedAt)}`;
+        gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
         // o motor para de capturar sozinho no teto de duração (ver
         // GIF_MAX_SECONDS em engine.js) — aqui só finaliza e baixa.
         if (!engine.isGifRecording()) stopGif();
@@ -281,29 +307,32 @@ export const gradientTilesModule = {
         value: gradientState.format,
         onChange: (value) => {
           gradientState.format = value;
-          gradientState.ratio = EXPORT_FRAME_RATIOS[value];
+          // "full" não está na tabela: mantém a última proporção fixa (a de verdade é medida)
+          gradientState.ratio = EXPORT_FRAME_RATIOS[value] ?? gradientState.ratio;
           buildSidebar();
           withViewTransition(applyOptions, { element: previewWrap, name: 'format-preview' });
         },
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
 
+      resolutionSlider = createSlider({
+        label: t('videoResolutionLabel'),
+        min: 8,
+        max: 96,
+        step: 1,
+        value: gradientState.resolution,
+        formatValue: (v) => {
+          const ratio = gradientState.format === 'full' ? lastFullRatio : gradientState.ratio;
+          const { cols, rows } = framedGridDims(v, ratio);
+          return `${cols}×${rows}`;
+        },
+        onChange: (value) => {
+          gradientState.resolution = value;
+          applyOptions();
+        },
+      });
       const gridElements = [
-        createSlider({
-          label: t('videoResolutionLabel'),
-          min: 8,
-          max: 96,
-          step: 1,
-          value: gradientState.resolution,
-          formatValue: (v) => {
-            const { cols, rows } = framedGridDims(v, gradientState.ratio);
-            return `${cols}×${rows}`;
-          },
-          onChange: (value) => {
-            gradientState.resolution = value;
-            applyOptions();
-          },
-        }).el,
+        resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
           min: 20,
@@ -413,6 +442,15 @@ export const gradientTilesModule = {
         variant: 'primary',
         onClick: handleGifClick,
       });
+      // gravação em curso sobrevive à reconstrução do painel
+      if (engine.isRecording()) {
+        recordButton.el.classList.add('vt-recording');
+        recordLabel().textContent = `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}`;
+      }
+      if (engine.isGifRecording() || gifTimerId) {
+        gifButton.el.classList.add('vt-recording');
+        gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
+      }
       const frameButton = createButton({
         label: t('videoDownloadFrameButton'),
         onClick: () => {

@@ -1,3 +1,14 @@
+import { getLang } from '../../core/i18n.js';
+
+const L = {
+  pt: { randomize: 'Sortear esta seção' },
+  en: { randomize: 'Shuffle this section' },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+
+// id único pro aria-controls do botão que abre/fecha
+let seq = 0;
+
 export function createSection(title, elements, { collapsed = false, onToggleCollapse, onRandomize, id } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'control-section';
@@ -29,7 +40,8 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
     const randomizeBtn = document.createElement('button');
     randomizeBtn.type = 'button';
     randomizeBtn.className = 'control-section-randomize';
-    randomizeBtn.title = 'Randomizar';
+    randomizeBtn.title = tl('randomize');
+    randomizeBtn.setAttribute('aria-label', tl('randomize'));
     randomizeBtn.textContent = '⇄';
     randomizeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -40,6 +52,8 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
 
   const body = document.createElement('div');
   body.className = 'control-section-body';
+  body.id = `control-section-body-${++seq}`;
+  toggleBtn.setAttribute('aria-controls', body.id);
   // conteúdo de verdade fica num wrapper à parte (.control-section-body-
   // inner) — é ele que corta (overflow:hidden) enquanto .control-section-
   // body anima a "altura automática" via grid-template-rows (ver
@@ -60,6 +74,9 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
     // de verdade é o CSS (grid-template-rows 0fr + overflow:hidden no
     // wrapper interno), com uma animação suave em vez de um corte seco.
     wrap.classList.toggle('collapsed', isCollapsed);
+    // fechada, só some na tela: inert tira os controles do Tab e do leitor
+    bodyInner.inert = isCollapsed;
+    toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
   }
   applyCollapsed();
 

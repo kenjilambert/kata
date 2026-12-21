@@ -26,27 +26,38 @@ export function createIconSelect({ label, options, value, onChange }) {
     return options.find((o) => o.value === v) || options[0];
   }
 
-  function renderCombo() {
-    combo.innerHTML = '';
+  // o gatilho é criado UMA vez: recriar a cada abrir/fechar tirava o foco
+  // do teclado (caía no <body>)
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'icon-select-trigger';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.addEventListener('click', () => {
+    isOpen = !isOpen;
+    renderCombo();
+  });
+  combo.appendChild(trigger);
 
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'icon-select-trigger';
+  // fecha devolvendo o foco ao gatilho se ele estava dentro do combo
+  function closeKeepFocus() {
+    const hadFocus = wrap.contains(document.activeElement);
+    isOpen = false;
+    renderCombo();
+    if (hadFocus) trigger.focus();
+  }
+
+  function renderCombo() {
     const opt = optionFor(currentValue);
-    trigger.appendChild(opt.renderIcon());
     const triggerLabel = document.createElement('span');
     triggerLabel.className = 'icon-select-label';
     triggerLabel.textContent = opt.label;
-    trigger.appendChild(triggerLabel);
     const chevron = document.createElement('span');
     chevron.className = 'icon-select-chevron';
     chevron.textContent = '▾';
-    trigger.appendChild(chevron);
-    trigger.addEventListener('click', () => {
-      isOpen = !isOpen;
-      renderCombo();
-    });
-    combo.appendChild(trigger);
+    trigger.replaceChildren(opt.renderIcon(), triggerLabel, chevron);
+    trigger.setAttribute('aria-expanded', String(isOpen));
+    combo.querySelector('.icon-select-panel')?.remove();
 
     if (isOpen) {
       const panel = document.createElement('div');
@@ -65,8 +76,7 @@ export function createIconSelect({ label, options, value, onChange }) {
         row.appendChild(rowLabel);
         row.addEventListener('click', () => {
           currentValue = o.value;
-          isOpen = false;
-          renderCombo();
+          closeKeepFocus();
           onChange(o.value);
         });
         panel.appendChild(row);
@@ -101,10 +111,7 @@ export function createIconSelect({ label, options, value, onChange }) {
   // Esc fecha o painel aberto — sem isso só dava pra fechar clicando fora,
   // sem atalho nenhum pra quem navega só de teclado.
   function handleKeydown(e) {
-    if (e.key === 'Escape' && isOpen) {
-      isOpen = false;
-      renderCombo();
-    }
+    if (e.key === 'Escape' && isOpen) closeKeepFocus();
   }
   document.addEventListener('keydown', handleKeydown);
 

@@ -305,19 +305,37 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
     const onValue = Boolean(e.target.classList?.contains('rs-val'));
     const r = el.getBoundingClientRect();
     const w = r.width || 1;
-    drag = { x: e.clientX, w, raw: onValue ? ratioOf(cur) : (e.clientX - r.left) / w, moved: false, onValue };
+    // dedo/caneta: o painel rola na vertical (touch-action: pan-y), então o
+    // toque só vale quando vira arrasto de lado ou toque parado (no pointerup)
+    const touch = e.pointerType !== 'mouse';
+    drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, left: r.left, w, raw: onValue ? ratioOf(cur) : (e.clientX - r.left) / w, moved: false, onValue, touch, armed: !touch, startVal: cur };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
       /* segue sem captura */
     }
-    if (!onValue) {
+    if (!onValue && !touch) {
       el.classList.add('dragging');
       commit(min + Math.min(1, Math.max(0, drag.raw)) * (max - min));
     }
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    if (!drag.armed) {
+      const ax = Math.abs(e.clientX - drag.x0);
+      const ay = Math.abs(e.clientY - drag.y0);
+      if (ax <= 4 || ax <= ay) return;
+      drag.armed = true;
+      if (!drag.onValue) {
+        // arrasto de lado confirmado: pula pro ponto do dedo e segue dali
+        drag.raw = Math.min(1, Math.max(0, (e.clientX - drag.left) / drag.w));
+        drag.x = e.clientX;
+        drag.moved = true;
+        el.classList.add('dragging');
+        commit(min + drag.raw * (max - min));
+        return;
+      }
+    }
     const dx = e.clientX - drag.x;
     if (drag.onValue && !drag.moved && Math.abs(dx) < 3) return;
     drag.moved = true;
@@ -337,7 +355,14 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
     } catch {
       /* ok */
     }
-    if (d.onValue && !d.moved && e.type === 'pointerup') openInput();
+    if (e.type === 'pointercancel') {
+      // o navegador assumiu a rolagem: desfaz o que o toque mudou
+      if (d.touch && cur !== d.startVal) commit(d.startVal);
+      return;
+    }
+    if (d.onValue && !d.moved) openInput();
+    // toque parado (sem arrasto) num ponto da barra: vai pra lá
+    else if (d.touch && !d.armed && !d.onValue) commit(min + Math.min(1, Math.max(0, d.raw)) * (max - min));
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);

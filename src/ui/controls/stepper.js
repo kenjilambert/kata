@@ -33,11 +33,20 @@ export function createStepper({ label, min, max, step = 1, value, formatValue = 
   wrap.append(labelSpan, row);
 
   let current = clamp(value);
+  // Enter segurado gera clique repetido: depois que o foco pula de botão, o
+  // resto da repetição não pode clicar no outro (ia e voltava sem parar)
+  let swapped = false;
   function clamp(v) {
     return Math.min(max, Math.max(min, Math.round(v / step) * step));
   }
   function paint() {
     out.textContent = formatValue(current);
+    // botão desligado com foco joga o foco no <body>: passa pro outro antes
+    const to = current >= max && current > min ? [plus, minus] : current <= min && current < max ? [minus, plus] : null;
+    if (to && document.activeElement === to[0]) {
+      to[1].focus();
+      swapped = true;
+    }
     minus.disabled = current <= min;
     plus.disabled = current >= max;
   }
@@ -81,12 +90,13 @@ export function createStepper({ label, min, max, step = 1, value, formatValue = 
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
     // teclado (Enter/Espaço) gera click sem pointerdown
     btn.addEventListener('click', (e) => {
-      if (e.detail === 0) set(current + dir * step);
+      if (e.detail === 0 && !swapped) set(current + dir * step);
     });
   }
   hold(minus, -1);
   hold(plus, 1);
   wrap.addEventListener('keydown', (e) => {
+    if (!e.repeat) swapped = false;
     if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(current + step);
     else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(current - step);
     else return;

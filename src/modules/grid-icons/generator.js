@@ -15,8 +15,26 @@ export function buildCustomShapeDefs(customShapes) {
   for (const shape of customShapes) {
     if (shape.kind === 'vector') {
       const { minX, minY, width, height } = shape.viewBox;
+      if (shape.paint === 'stroke') {
+        // ícone de linha (raiz fill="none" stroke=…): a própria linha é a
+        // forma. Pinta com a cor da célula; só contorno ligado = cor do contorno.
+        const lineWidth = Number(shape.strokeWidth) > 0 ? Number(shape.strokeWidth) : 1;
+        defs[shape.key] = {
+          oriented: false,
+          selfPainted: true,
+          draw: (size, color, orientation, style) => {
+            const fillOn = style?.fillEnabled ?? true;
+            const ink = fillOn ? color : style?.strokeColor ?? color;
+            return `<g fill="none" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round" transform="scale(${size / width} ${size / height}) translate(${-minX} ${-minY})">${shape.innerMarkup}</g>`;
+          },
+        };
+        continue;
+      }
       defs[shape.key] = {
         oriented: false,
+        // markup é um <g>, que não vale dentro de <clipPath> — o contorno
+        // usa <mask> pra esse caso (ver drawCell)
+        isGroup: true,
         draw: (size, color, orientation, style) => {
           const sx = size / width;
           const sy = size / height;
@@ -39,7 +57,13 @@ export function buildCustomShapeDefs(customShapes) {
       oriented: false,
       maskId,
       maskDataUrl: shape.maskDataUrl,
-      draw: (size, color) => `<rect x="0" y="0" width="${size}" height="${size}" fill="${color}" mask="url(#${maskId})" />`,
+      // imagem não tem contorno de verdade: desenha uma vez só, cheia; com o
+      // preenchimento desligado sai na cor do contorno (antes saía duplicada)
+      selfPainted: true,
+      draw: (size, color, orientation, style) => {
+        const ink = style?.fillEnabled === false ? style?.strokeColor ?? color : color;
+        return `<rect x="0" y="0" width="${size}" height="${size}" fill="${ink}" mask="url(#${maskId})" />`;
+      },
     };
   }
   return defs;
@@ -515,9 +539,11 @@ export function renderGridToSvg({
       return wrapCellGroup(inner, x, y, cellBoxSize, cell.manualRotation);
     }
     const shapeDef = shapeDefs[cell.shape];
+    // forma que sumiu (ícone enviado removido, grade editada antiga): célula vazia
+    if (!shapeDef) return '';
     const paintStyle = { ...style, gradientFillId: sharedGradientId };
     let inner;
-    if (style.strokeEnabled) {
+    if (style.strokeEnabled && !shapeDef.selfPainted) {
       const localOutlineWidthPx = outlineWidthPx;
       const clipId = `cell-clip-${globalClipCounter++}`;
       // algumas formas (cruz, anel, xis) usam strokeWidth pra decidir a
@@ -531,7 +557,13 @@ export function renderGridToSvg({
         fillEnabled: true,
         strokeEnabled: false,
       });
-      clipDefsMarkup += `<clipPath id="${clipId}">${solidMarkup}</clipPath>\n`;
+      // <g> (ícone SVG enviado) não vale dentro de <clipPath>: o recorte
+      // ficava vazio e o contorno sumia. <mask> aceita <g>, então a
+      // silhueta vai em branco numa máscara do tamanho da célula.
+      const silhouetteRef = shapeDef.isGroup ? `mask="url(#${clipId})"` : `clip-path="url(#${clipId})"`;
+      clipDefsMarkup += shapeDef.isGroup
+        ? `<mask id="${clipId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${cellBoxSize}" height="${cellBoxSize}">${shapeDef.draw(cellBoxSize, '#ffffff', cell.orientation, { fillEnabled: true, strokeEnabled: false })}</mask>\n`
+        : `<clipPath id="${clipId}">${solidMarkup}</clipPath>\n`;
 
       // fill desenhado SEPARADO do traço (não numa única tag) e NUNCA passa
       // por nenhum clip extra — ele já coincide exatamente com a própria
@@ -553,7 +585,7 @@ export function renderGridToSvg({
         strokeEnabled: true,
         paintStrokeWidth: localOutlineWidthPx * 2,
       });
-      let strokeGroup = `<g clip-path="url(#${clipId})">${strokeOnlyMarkup}</g>`;
+      let strokeGroup = `<g ${silhouetteRef}>${strokeOnlyMarkup}</g>`;
 
       // nunca duas células desenham o traço da MESMA borda compartilhada —
       // isso é o que dava linha dupla (e de espessura inconsistente) toda vez

@@ -117,7 +117,9 @@ test('mirror-full / rotational: só o quadrante-semente (+ cruz central em ímpa
           return { id: `${r},${c}` };
         },
       });
-      const expected = size % 2 === 0 ? h * h : h * h + (2 * size - 1);
+      // ímpar: + metade da cruz central (que é espelhada/girada) + o centro
+      const crossSeed = symmetry === 'rotational' ? h : 2 * h;
+      const expected = size % 2 === 0 ? h * h : h * h + crossSeed + 1;
       assert.equal(calls.length, expected, `${symmetry} ${size}`);
       for (let r = 0; r < h; r++) {
         for (let c = 0; c < h; c++) assert.ok(calls.includes(`${r},${c}`));
@@ -160,9 +162,19 @@ test(
       const mid = (size - 1) / 2;
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-          if (r === mid || c === mid) continue; // cruz central (ímpar) não tem par
           const mr = size - 1 - r;
           const mc = size - 1 - c;
+          // cruz central (ímpar): a linha espelha na horizontal, a coluna na
+          // vertical; o centro não tem par
+          if (r === mid && c === mid) continue;
+          if (r === mid) {
+            assert.deepEqual(grid[r][mc], remap(grid[r][c], MIRROR_H), `size ${size} linha central (${r},${c})`);
+            continue;
+          }
+          if (c === mid) {
+            assert.deepEqual(grid[mr][c], remap(grid[r][c], MIRROR_V), `size ${size} coluna central (${r},${c})`);
+            continue;
+          }
           assert.deepEqual(grid[r][mc], remap(grid[r][c], MIRROR_H), `size ${size} H (${r},${c})`);
           assert.deepEqual(grid[mr][c], remap(grid[r][c], MIRROR_V), `size ${size} V (${r},${c})`);
           assert.deepEqual(grid[mr][mc], remap(grid[r][c], MIRROR_BOTH), `size ${size} BOTH (${r},${c})`);
@@ -178,7 +190,7 @@ test('rotational: (r,c) girado 90° horário ≡ ROT90(célula em (c, size-1-r))
     const mid = (size - 1) / 2;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        if (r === mid || c === mid) continue;
+        if (r === mid && c === mid) continue; // centro não tem par
         // rotação 90° horária: (r,c) → (c, size-1-r)
         assert.deepEqual(grid[c][size - 1 - r], remap(grid[r][c], ROT90), `size ${size} (${r},${c})`);
       }

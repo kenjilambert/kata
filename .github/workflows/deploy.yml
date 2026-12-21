@@ -46,7 +46,7 @@ jobs:
       - name: Monta a pasta publicada (sem testes, tools e docs)
         run: |
           mkdir -p dist
-          cp -r index.html _headers sw.js manifest.json fonts icons src dist/
+          cp -r index.html 404.html _headers sw.js manifest.json fonts icons src dist/
 
       - name: Publica no Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

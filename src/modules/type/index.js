@@ -201,6 +201,7 @@ const userFonts = []; // { value, label, data (pro SVG) }
 let kataFontData = null; // Space Grotesk embutida no SVG
 let motionOpen = false; // a seção Movimento começa fechada
 let localFonts = null; // nomes das famílias do computador
+let localSel = null; // a lista do computador pronta (centenas de itens: não refaz a cada painel)
 let uploadCount = 0;
 
 function toDataUrl(blob) {
@@ -334,7 +335,7 @@ export const typeModule = {
     // ---------- fontes da pessoa ----------
     async function addFontFile(file) {
       try {
-        const name = file.name.replace(/\.(ttf|otf|woff2?|ttc)$/i, '');
+        const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, '');
         const family = `kata-up-${++uploadCount}`;
         const buf = await file.arrayBuffer();
         const face = new FontFace(family, buf);
@@ -392,9 +393,12 @@ export const typeModule = {
       if ([...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file')) e.preventDefault();
     };
     const onDrop = (e) => {
-      const f = [...(e.dataTransfer?.files || [])].find((x) => /\.(ttf|otf|woff2?)$/i.test(x.name));
-      if (!f) return;
+      const files = [...(e.dataTransfer?.files || [])];
+      if (!files.length) return;
+      // segura sempre: senão o navegador abre o arquivo e a página some
       e.preventDefault();
+      const f = files.find((x) => /\.(ttf|otf|woff2?)$/i.test(x.name));
+      if (!f) return showToast(tl('fontFail'), { kind: 'error' });
       addFontFile(f);
     };
     previewWrap.addEventListener('dragover', onDragOver);
@@ -481,7 +485,7 @@ export const typeModule = {
     // ---------- letra a letra ----------
     // as letras na mesma ordem do motor (repetindo, no arco ou na roda, as linhas viram uma, com espaço)
     const glyphList = () => {
-      const ls = text().replace(/\r/g, '').split('\n');
+      const ls = text().normalize('NFC').replace(/\r/g, '').split('\n');
       return S.repeat || S.curve === 'circle' || S.curve === 'arc' ? [...ls.map((l) => l.trim()).filter(Boolean).join(' ')] : [...ls.join('')];
     };
     function setLetter(patch) {
@@ -619,15 +623,21 @@ export const typeModule = {
             onChange: (v) => ((S.font = v), loadFont(), update(), buildSidebar()),
           }).el
         );
-        if (localFonts)
-          textEls.push(
-            createSelect({
+        if (localFonts) {
+          // reaproveita enquanto a lista, a fonte e a língua não mudam
+          const key = `${S.font}|${getLang()}`;
+          if (!localSel || localSel.fonts !== localFonts || localSel.key !== key) {
+            const el = createSelect({
               label: tl('localPick'),
               options: [{ value: '', label: '—' }, ...localFonts.map((f) => ({ value: f, label: f }))],
               value: localFonts.includes(S.font) ? S.font : '',
               onChange: (v) => v && ((S.font = v), loadFont(), update(), buildSidebar()),
-            }).el
-          );
+            }).el;
+            el.classList.add('tp-local-fonts');
+            localSel = { fonts: localFonts, key, el };
+          }
+          textEls.push(localSel.el);
+        }
         textEls.push(seg('weight', [300, 400, 500, 700], { prefix: 'w', after: loadFont }));
         const file = document.createElement('input');
         file.type = 'file';
@@ -714,12 +724,11 @@ export const typeModule = {
 
       // movimento
       const motEls = [seg('motion', ['none', 'wave', 'spin', 'assemble', 'type', 'breathe'], { rebuild: true, prefix: 'mo_', label: 'anim' })];
-      if (S.motion !== 'none') {
-        if (S.motion !== 'type') motEls.push(slider('amount', 0, 100, 5));
-        motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '' }));
-      }
-      if (S.curve !== 'none') motEls.push(toggle('curveMove'));
-      if (S.repeat) motEls.push(toggle('marquee'));
+      if (S.motion !== 'none' && S.motion !== 'type') motEls.push(slider('amount', 0, 100, 5));
+      // a velocidade vale também pro letreiro e pra curva andando (mesma regra do motor)
+      if (S.motion !== 'none' || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '' }));
+      if (S.curve !== 'none') motEls.push(toggle('curveMove', true));
+      if (S.repeat) motEls.push(toggle('marquee', true));
       motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
       if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
       const moving = S.motion !== 'none' || S.curveMove || S.marquee || S.hover !== 'off';
@@ -748,28 +757,28 @@ export const typeModule = {
           history.record();
         },
       });
-      let recBtn;
-      recBtn = createButton({
+      const recBtn = createButton({
         label: engine.isRecording() ? tl('recLoop') : tl('record'),
         variant: 'primary',
         onClick: () => {
           if (engine.isRecording()) return;
-          const lab = recBtn.el.querySelector('.control-button-label');
           if (!engine.isAnimating()) {
             S.motion = 'wave';
             update();
-            buildSidebar();
           }
-          lab.textContent = tl('recLoop');
-          recBtn.el.classList.add('is-busy');
-          engine.recordLoop((res) => {
-            lab.textContent = tl('record');
-            recBtn.el.classList.remove('is-busy');
+          // grava primeiro e só então refaz o painel: o botão novo já nasce
+          // "Gravando…" (refazer antes deixava o rótulo no botão velho, solto)
+          const eng = engine;
+          eng.recordLoop((res) => {
+            if (engine !== eng) return; // aba fechada no meio
+            buildSidebar();
             if (res?.blob) downloadBlob(res.blob, `kata-fontes-${S.mode}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
           });
+          buildSidebar();
         },
       });
       recBtn.el.classList.add('ob-video');
+      if (engine.isRecording()) recBtn.el.classList.add('is-busy');
       const pngBtn = createButton({
         label: tl('png'),
         variant: 'primary',
@@ -834,7 +843,10 @@ export const typeModule = {
   unmount() {
     cleanup.forEach((f) => f?.());
     cleanup = [];
+    // o global de depuração segurava o motor (e a máscara) depois de sair
+    if (window.__kataType?.engine === engine) delete window.__kataType;
     engine?.dispose();
     engine = null;
+    localSel = null; // os ouvintes dela eram da montagem que saiu
   },
 };

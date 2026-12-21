@@ -25,7 +25,7 @@
    site em vez do azul padrão do sistema operacional/navegador. */
 ::selection {
   background: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
 }
 
 /* some texto pra tela mas continua no DOM/acessibility tree — usado pro
@@ -54,6 +54,9 @@
   --accent: #ea4530;
   --accent-2: #3aa1d8;
   --accent-text: #f1eec0;
+  /* texto em cima do azul: creme no azul dá 2,4:1 (ilegível em texto
+     pequeno); o preto do fundo dá ~6,9:1. */
+  --on-accent: var(--bg);
   --track-off: rgba(241, 238, 192, 0.14);
   /* 0.4 media falhava contraste (WCAG AA) em texto pequeno — subido pra
      0.55, ainda claramente "mais apagado" que --text-muted mas legível. */
@@ -109,11 +112,6 @@
     animation: none !important;
   }
 }
-
-/* a pílula ativa do menu (tab-indicator) NÃO usa View Transition — ver
-   .tab-active-indicator em style.css e o comentário em module-switcher.js
-   (o motivo: VT renderiza fora do recorte do trilho, "saindo" dele durante
-   o movimento). O morph dela é uma transition CSS comum ali mesmo. */
 
 /* troca de FORMATO (Formato: 1:1/4:5/Tela cheia...) — em vez do cross-fade
    seco padrão, a versão antiga do preview desfoca e encolhe levemente saindo,
@@ -392,7 +390,7 @@ body {
 
 .lang-button.active {
   background: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
 }
 
 #app {
@@ -400,129 +398,6 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.module-tabs {
-  /* a "pílula" de fundo da nav — os botões ficam soltos dentro dela; o
-     HOVER usa uma bolha própria por botão (ver .pill-hover-circle
-     abaixo, PillNav do React Bits), mas a aba ATIVA usa uma pílula ÚNICA
-     compartilhada (.tab-active-indicator) que desliza/recolore de um
-     botão pro outro em vez de sumir aqui e crescer ali — ver
-     moveActiveIndicator em module-switcher.js. position:relative aqui é
-     o que ancora o posicionamento absoluto dela. */
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  /* +15% (era 40px) */
-  height: 46px;
-  gap: 3px;
-  padding: 3px;
-  background: var(--panel);
-  border-radius: var(--radius-pill);
-}
-
-.tab-active-indicator {
-  position: absolute;
-  border-radius: var(--radius-pill);
-  z-index: 0;
-  pointer-events: none;
-  /* transition CSS comum, NÃO View Transition — a pílula tentou usar VT
-     pra morfar antes, mas o navegador renderiza o grupo de VT numa camada
-     própria por CIMA de tudo (top layer), sem respeitar o overflow/formato
-     do trilho (.module-tabs) por baixo — dava a impressão de "sair do
-     trilho e voltar" no meio do movimento. Uma transition normal fica
-     presa no layout de verdade (filha real de .module-tabs), então nunca
-     escapa da pílula-mãe. */
-  transition: left 0.22s cubic-bezier(0.32, 0.72, 0.35, 1),
-    top 0.22s cubic-bezier(0.32, 0.72, 0.35, 1), width 0.22s cubic-bezier(0.32, 0.72, 0.35, 1),
-    height 0.22s cubic-bezier(0.32, 0.72, 0.35, 1), background-color 0.22s ease;
-}
-
-.module-tabs button,
-.module-tab-disabled {
-  /* cada aba é a própria pílula: círculo colorido escondido atrás do
-     texto, que "sobe" preenchendo o botão inteiro ao ativar/passar o
-     mouse (isolation:isolate + z-index no texto garantem que ele sempre
-     fique por cima do círculo, mesmo depois que ele cobre o botão). */
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  border: none;
-  margin: 0;
-  background: transparent;
-  /* +15% (era 0 18px / clamp(13px,1.1vw,14px)) */
-  /* com 9 abas a fileira não cabia entre o logo e o idioma em telas de
-     notebook: o respiro lateral encolhe junto com a tela. */
-  padding: 0 clamp(8px, calc((100vw - 900px) / 34), 21px);
-  border-radius: var(--radius-pill);
-  font-size: clamp(14px, 1.27vw, 16px);
-  font-family: inherit;
-  font-weight: 700;
-  white-space: nowrap;
-  text-align: center;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.pill-hover-circle {
-  position: absolute;
-  left: 50%;
-  bottom: -30%;
-  width: 220%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  /* revezando vermelho/azul por posição — MESMA conta de colorForIndex
-     em module-switcher.js, pro preview de hover já mostrar a cor que a
-     aba vai ganhar se virar a ativa. */
-  background: var(--accent);
-  transform: translateX(-50%) scale(0);
-  transform-origin: center bottom;
-  transition: transform 0.4s var(--ease-expressive);
-  z-index: 0;
-  pointer-events: none;
-}
-
-.module-tabs button:nth-of-type(even) .pill-hover-circle {
-  background: var(--accent-2);
-}
-
-.pill-label {
-  position: relative;
-  z-index: 1;
-  transition: color 0.2s ease;
-}
-
-/* só HOVER agora — a aba ATIVA usa a pílula única (.tab-active-indicator,
-   ver acima), não mais essa bolha própria crescendo/sumindo por botão. */
-.module-tabs button:hover .pill-hover-circle {
-  transform: translateX(-50%) scale(1);
-}
-
-.module-tabs button:hover .pill-label,
-.module-tabs button.active .pill-label {
-  color: var(--accent-text);
-}
-
-.module-tabs .module-tab-disabled {
-  /* seletor com .module-tabs na frente (não só .module-tab-disabled
-     sozinho) de propósito: a regra-base ".module-tabs button,
-     .module-tab-disabled" lá em cima tem a MESMA especificidade que um
-     ".module-tab-disabled" sozinho — empate que o navegador resolve a
-     favor da regra de cima (mais cedo no arquivo, mas com uma leitura de
-     especificidade que não estava vencendo aqui). Descendente
-     ".module-tabs .module-tab-disabled" tem especificidade maior de
-     verdade, então ganha sem depender de posição no arquivo.
-     Vermelho da marca (--accent) em vez do cinza apagado de sempre, com
-     opacidade reduzida pra não parecer clicável/ativa igual as abas de
-     verdade (que são o mesmo vermelho só que em pílula sólida). */
-  color: var(--accent);
-  opacity: 0.7;
-  cursor: not-allowed;
 }
 
 .module-content {
@@ -903,6 +778,7 @@ body {
 .gi-toolbar-rail-button-primary {
   background: var(--accent-2);
   border-color: var(--accent-2);
+  color: var(--on-accent);
 }
 
 .gi-preview-wrap {
@@ -924,13 +800,15 @@ body {
   /* sem cantos arredondados aqui — mesmo um raio pequeno recorta uma
      lasca do próprio padrão bem na borda (formas que a gente quer
      ver inteiras até a beirada). */
-  transition: width 0.35s ease, height 0.35s ease, background-color 0.35s ease;
+  /* só a cor anima: width/height animados refaziam layout e o SVG inteiro a
+     cada quadro ao redimensionar a janela (troca de formato já anima via
+     View Transition). */
+  transition: background-color 0.35s ease;
 }
 
 .gi-preview {
   overflow: hidden;
-  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0% 25%, rgba(255, 255, 255, 0.02) 0% 50%) 0 0 / 20px 20px;
-  transition: width 0.35s ease, height 0.35s ease;
+  background: repeating-conic-gradient(rgba(241, 238, 192, 0.07) 0% 25%, rgba(241, 238, 192, 0.02) 0% 50%) 0 0 / 20px 20px;
 }
 
 .gi-preview svg {
@@ -1170,7 +1048,7 @@ body {
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0% 25%, rgba(255, 255, 255, 0.02) 0% 50%) 0 0 / 12px 12px;
+  background: repeating-conic-gradient(rgba(241, 238, 192, 0.07) 0% 25%, rgba(241, 238, 192, 0.02) 0% 50%) 0 0 / 12px 12px;
   cursor: pointer;
   overflow: hidden;
 }
@@ -1232,7 +1110,7 @@ body {
   /* mesmo estilo da opção marcada no seletor de idioma (.lang-button.active)
      — fundo azul cheio, não um vermelho fraco. */
   border-color: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
   background: var(--accent-2);
 }
 
@@ -1332,7 +1210,7 @@ body {
   grid-template-rows: 1fr;
   margin-top: 20px;
   transition: grid-template-rows 0.35s var(--ease-expressive), margin-top 0.35s var(--ease-expressive),
-    opacity 0.25s ease;
+    opacity 0.25s ease, visibility 0s;
 }
 
 .control-section-body-inner {
@@ -1341,12 +1219,21 @@ body {
   gap: 22px;
   min-height: 0;
   overflow: hidden;
+  /* folga de 6px pro anel de foco (2px + 4px de offset no slider) não ser
+     cortado pelo overflow:hidden; a margem negativa devolve o espaço. */
+  padding: 6px;
+  margin: -6px;
 }
 
+/* recolhida: visibility:hidden tira os controles do Tab e do leitor de tela
+   (antes dava pra focar slider invisível); só esconde depois da animação. */
 .control-section.collapsed .control-section-body {
   grid-template-rows: 0fr;
   margin-top: 0;
   opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.35s var(--ease-expressive), margin-top 0.35s var(--ease-expressive),
+    opacity 0.25s ease, visibility 0s linear 0.35s;
 }
 
 .control-section-title {
@@ -1681,7 +1568,7 @@ body {
   border: 1px solid var(--accent-2);
   border-radius: var(--radius-md);
   background: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
@@ -1760,7 +1647,7 @@ body {
   border-radius: var(--radius-md);
   /* semitransparente + blur, igual ao painel de ajustes mobile e ao
      dropdown de select (.control-select-panel). */
-  background: rgba(20, 18, 16, 0.9);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
@@ -1877,7 +1764,7 @@ body {
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   /* semitransparente + blur, igual ao painel de ajustes mobile — dá pra
      ver um pouco do que tá atrás em vez de um painel 100% opaco. */
-  background: rgba(20, 18, 16, 0.9);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
@@ -1937,7 +1824,13 @@ body {
    formato marcada, categoria marcada), não só o texto colorido. */
 .control-select-option.active {
   background: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
+}
+
+/* Fontes: a lista de fontes do computador tem centenas de itens; sem cascata
+   (o item 800 levava 20s pra aparecer) */
+.tp-local-fonts .control-select-option {
+  animation-delay: 0s !important;
 }
 
 .swatch-row {
@@ -2275,7 +2168,7 @@ body {
 .control-button-accent2 {
   background: var(--accent-2);
   border-color: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
   font-weight: 700;
   /* faltava — sem isso ficava a pílula (--radius-pill) só na variante
      "primary" (vermelha), e essa (azul) herdava o --radius-md quadrado de
@@ -2605,7 +2498,7 @@ body {
 .mo-preview {
   width: 100%;
   overflow: hidden;
-  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0% 25%, rgba(255, 255, 255, 0.02) 0% 50%) 0 0 / 20px 20px;
+  background: repeating-conic-gradient(rgba(241, 238, 192, 0.07) 0% 25%, rgba(241, 238, 192, 0.02) 0% 50%) 0 0 / 20px 20px;
 }
 
 .mo-preview svg {
@@ -2719,7 +2612,7 @@ body {
      do stage E altura da tela) ao mesmo tempo. */
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0% 25%, rgba(255, 255, 255, 0.02) 0% 50%) 0 0 / 20px 20px;
+  background: repeating-conic-gradient(rgba(241, 238, 192, 0.07) 0% 25%, rgba(241, 238, 192, 0.02) 0% 50%) 0 0 / 20px 20px;
 }
 
 .vt-canvas {
@@ -2742,7 +2635,7 @@ body {
   text-align: center;
   font-size: 13px;
   color: var(--text-muted);
-  background: rgba(20, 18, 16, 0.55);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
   pointer-events: none;
 }
 
@@ -2957,6 +2850,12 @@ body {
   z-index: 5;
 }
 
+/* o fader cresce pra cima e passa da borda da seção: enquanto está aberto, a
+   seção (sempre expandida nessa hora) deixa de cortar o que vaza. */
+.control-section-body-inner:has(.sound-player-volume-popover:not([hidden])) {
+  overflow: visible;
+}
+
 /* o mute fica embaixo (MESMO lugar visual do botão que abriu o popover —
    por isso a ORDEM no HTML importa, ver sound-tiles/index.js: fader
    primeiro, botão depois) — fora do fluxo do fader (flex-shrink:0, altura
@@ -3060,7 +2959,7 @@ body {
   border-radius: var(--radius-md);
   /* semitransparente + blur, igual aos outros dropdowns (combo de tema,
      select customizado). */
-  background: rgba(20, 18, 16, 0.9);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
@@ -3130,14 +3029,17 @@ body {
    grid-icons/index.js).
    ========================================================================== */
 
+/* barra de categorias (só montada no celular): se a janela alargar depois,
+   ela não aparece como rádios soltos na sidebar do desktop. */
+.gi-mobile-category-tabs {
+  display: none;
+}
+
 @media (max-width: 768px) {
-  /* header: uma linha só, sempre — logo + abas de módulo de um lado,
-     PT/EN do outro, tudo mais compacto (menos gap/padding/fonte) pra
-     caber sem quebrar. Quebrar em 2 linhas tomava espaço vertical demais
-     numa tela já apertada. A pílula flutuante centralizada (.brand no
-     desktop) não cabe ao lado do seletor de idioma numa tela estreita —
-     aqui ela volta a ficar no fluxo normal, encostada no logo à esquerda,
-     como era antes; só o visual em pílula das abas (ganho novo) continua. */
+  /* header: uma linha só — botão do menu de modos de um lado, PT/EN do
+     outro. A pílula centralizada do desktop não cabe ao lado do PT/EN numa
+     tela estreita, então volta pro fluxo normal, à esquerda. Sem
+     overflow:hidden no .brand: cortava o anel de foco do botão. */
   .app-header {
     justify-content: space-between;
     padding: 12px 14px;
@@ -3147,92 +3049,11 @@ body {
     position: static;
     transform: none;
     gap: 8px;
-    /* min-width:0 é o que permite a pílula ENCOLHER dentro do header flex —
-       sem isso o conteúdo dela (as abas) define um piso de largura que o
-       flexbox respeita, e o excedente simplesmente vazava pra fora da tela
-       (o body é overflow:hidden, então não havia como rolar até ele). */
-    min-width: 0;
-    flex: 1 1 auto;
-    /* backstop: mesmo que algo lá dentro insista em ficar maior que a
-       pílula, não pode VAZAR por cima do seletor de idioma (que tem
-       position:relative + z-index e portanto pintava em cima da fileira de
-       abas — era isso que aparecia como "o PT/EN em cima do menu"). */
-    overflow: hidden;
   }
 
-  /* o slot que HOSPEDA a fileira de abas (div sem estilo no index.html, ver
-     #module-tabs-slot / createModuleSwitcher) fica no meio do caminho entre
-     .brand e .module-tabs — e como item flex ele nasce com min-width:auto,
-     que resolve pro tamanho mín. do conteúdo (~377px, já que cada pílula é
-     flex-shrink:0). Ou seja: era ELE que travava a largura, e por isso nem o
-     flex nem o overflow-x da fileira lá dentro tinham efeito nenhum. */
-  .header-tabs-slot {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  /* as abas de módulo ROLAM na horizontal numa tela estreita. Eram 3 abas
-     quando esse layout foi desenhado ("compacto pra caber numa linha"); com
-     5 pílulas (Azulejo/Mosaico/Espelho/Gradiente/Em breve) a fileira precisa
-     de ~500px e num celular de 360-412px as últimas ficavam CORTADAS e
-     inalcançáveis — sem scroll horizontal, e o body é overflow:hidden. */
-  .module-tabs {
-    /* 38px de trilho = 34px de botão (era 34/30) — alvo de toque mais
-       confortável sem quebrar a linha única do header. */
-    height: 38px;
-    gap: 2px;
-    padding: 2px;
-    /* flex EXPLÍCITO: como item flex de .brand, a fileira precisa poder
-       encolher pra que o overflow-x abaixo tenha o que rolar. Sem declarar
-       isso ela ficava do tamanho do conteúdo (377px) dentro de um .brand de
-       ~281px e simplesmente transbordava — o scroll nunca entrava em ação. */
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    /* barra de rolagem escondida: a fileira de pílulas é curta e o
-       esmaecido na borda direita já sinaliza que tem mais coisa (mesma
-       escolha da barra de categorias, ver .gi-mobile-category-tabs). */
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    scroll-snap-type: x proximity;
-    /* esmaecido na ponta direita — a fileira "dissolve" na borda em vez de
-       ser cortada em seco, sinalizando que dá pra deslizar pra ver mais. */
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
-    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
-  }
-
-  .module-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .module-tabs button,
-  .module-tab-disabled {
-    padding: 0 12px;
-    font-size: 12px;
-    /* sem isso o flex encolhe as pílulas até o texto quebrar/sumir em vez de
-       deixar a fileira rolar. */
-    flex-shrink: 0;
-    scroll-snap-align: center;
-  }
-
-  /* logo e PT/EN nunca encolhem — quem cede espaço é a fileira de abas. */
-  .app-logo,
+  /* PT/EN nunca encolhe */
   .lang-switcher {
     flex-shrink: 0;
-  }
-
-  .app-logo {
-    width: 32px;
-    height: 32px;
-  }
-
-  .app-logo svg {
-    height: 20px;
-    width: 20px;
-  }
-
-  .lang-switcher {
     margin-left: 0;
     gap: 1px;
   }
@@ -3327,9 +3148,7 @@ body {
      está marcada, já que cada seção some via display:none e não sobra
      mais nada além da barra). Isso libera a tela quase inteira pro
      preview em vez de sempre reservar um pedaço fixo de altura pro
-     painel, mesmo fechado. Fundo semitransparente + blur — dá pra ver um
-     pouco do preview por trás quando o painel abre, em vez de tapar tudo
-     com uma cor opaca. */
+     painel, mesmo fechado. */
   .gi-controls {
     position: fixed;
     left: 0;
@@ -3338,10 +3157,10 @@ body {
     z-index: 40;
     width: 100%;
     max-height: 70vh;
-    /* +10% mais transparente/blur que a primeira versão (era 0.88/14px). */
-    background: rgba(20, 18, 16, 0.78);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    /* opaco e sem backdrop-filter: o filtro virava o bloco de referência
+       dos menus position:fixed lá dentro (abriam no lugar errado, cortados)
+       e o blur por cima do preview animado pesava na GPU do celular. */
+    background: var(--panel);
     border: none;
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
@@ -3390,9 +3209,10 @@ body {
     z-index: 40;
     width: 100%;
     max-height: 70vh;
-    background: rgba(20, 18, 16, 0.78);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    /* opaco e sem backdrop-filter: o filtro virava o bloco de referência
+       dos menus position:fixed lá dentro (abriam no lugar errado, cortados)
+       e o blur por cima do preview animado pesava na GPU do celular. */
+    background: var(--panel);
     border: none;
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
@@ -3552,7 +3372,7 @@ body {
      chevron/colapso interno de cada seção continua existindo no DOM (não
      precisou mexer nisso), só que agora quem manda na visibilidade é a
      aba, não mais o clique no próprio cabeçalho da seção. */
-  .control-section[data-section-id] {
+  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] {
     display: none;
     /* no mobile só UMA seção aparece por vez (a aba de categoria decide
        qual) — o traço/respiro de cima (pensado pra separar seções
@@ -3566,12 +3386,26 @@ body {
   /* só o nome+chevron some (já repete o nome do ícone da aba logo
      embaixo) — o botão de "randomizar" da seção (quando existe) continua,
      é uma ação de verdade, não só decoração. */
-  .control-section[data-section-id] .control-section-toggle {
+  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] .control-section-toggle {
     display: none;
   }
 
-  .control-section[data-section-id] .control-section-randomize {
+  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] .control-section-randomize {
     margin-left: auto;
+  }
+
+  /* a seção abre pela aba e o título some, então não tem como expandir:
+     nunca fica recolhida (sem barra, como no Mosaico, recolhe normal). */
+  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id].collapsed .control-section-body {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* painéis sem a barra de categorias: o fim da lista (e a barra azul de
+     exportar do Objeto) sai de baixo da faixa do gesto de início do iPhone. */
+  :is(.gi-controls, .vt-controls):not(:has(.gi-mobile-category-tabs)) {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
   /* IMPORTANTE: era ".gi-mobile-category-tabs:has(...) ~ [data-section-id]"
@@ -3620,7 +3454,11 @@ body {
   .vt-controls:has(#vt-cat-effects:checked) [data-section-id='effects'],
   .vt-controls:has(#vt-cat-theme:checked) [data-section-id='theme'],
   .vt-controls:has(#vt-cat-colors:checked) [data-section-id='colors'],
-  .vt-controls:has(#vt-cat-record:checked) [data-section-id='record'] {
+  .vt-controls:has(#vt-cat-record:checked) [data-section-id='record'],
+  /* a aba Harmonia abria um painel vazio no celular (faltava o seletor) */
+  .vt-controls:has(#vt-cat-harmony:checked) [data-section-id='harmony'],
+  .vt-controls:has(#st-cat-harmony:checked) [data-section-id='harmony'],
+  .vt-controls:has(#gt-cat-harmony:checked) [data-section-id='harmony'] {
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
@@ -4061,6 +3899,7 @@ body {
 }
 .ob-block-head.bg {
   background: var(--accent-2);
+  color: var(--on-accent);
 }
 .ob-block-head.img {
   background: var(--text);
@@ -4224,8 +4063,8 @@ body {
 .ob-dock .control-button.ob-video:hover { filter: brightness(1.08); }
 /* sem fundo: quadriculado atrás, como em editor de imagem */
 .ob-preview-wrap.ob-transparent {
-  background-color: #1c1c1c;
-  background-image: conic-gradient(#2a2a2a 25%, transparent 0 50%, #2a2a2a 0 75%, transparent 0);
+  background-color: var(--bg);
+  background-image: conic-gradient(var(--panel) 25%, transparent 0 50%, var(--panel) 0 75%, transparent 0);
   background-size: 20px 20px;
 }
 @media (max-width: 768px) {
@@ -4240,14 +4079,14 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
   gap: 8px 16px;
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  border-bottom: 1px solid var(--border);
 }
 
 /* Objeto: pausar e mexer à mão */
 .ob-quick .control-button.ob-pause.is-on {
   background: var(--accent-2);
   border-color: var(--accent-2);
-  color: var(--accent-text);
+  color: var(--on-accent);
 }
 .ob-quick .ob-quick-wide {
   grid-column: 1 / -1;
@@ -4431,42 +4270,6 @@ body {
   .gl-date {
     flex-basis: 100%;
     order: 3;
-  }
-}
-
-/* tablet / janela estreita (769–1060px): as 10 abas não cabem centralizadas
-   entre o logo e o PT/EN. A fileira deixa de flutuar no meio, ocupa o espaço
-   que sobra e rola de lado, como no celular. */
-@media (min-width: 769px) and (max-width: 1090px) {
-  .brand {
-    position: static;
-    transform: none;
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-right: 12px;
-  }
-  .header-tabs-slot {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  .module-tabs {
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
-    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
-  }
-  .module-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .module-tabs button,
-  .module-tab-disabled {
-    flex-shrink: 0;
-  }
-  .lang-switcher {
-    flex-shrink: 0;
-    margin-left: auto;
   }
 }
 
@@ -4819,6 +4622,9 @@ body {
 
 @media (max-width: 768px) {
   .mode-trigger {
+    /* do tamanho do conteúdo, nunca esticado pela largura do header */
+    width: max-content;
+    max-width: 100%;
     height: 38px;
     padding: 2px 12px 2px 2px;
     gap: 8px;

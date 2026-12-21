@@ -43,6 +43,7 @@ const L = {
     paintHint: 'Com o pincel ligado, arrastar na imagem pinta. A pintura fica por cima de tudo e sai no PNG, no vídeo e no SVG.',
     mask: 'Texto na imagem', maskOn: 'Recortar com texto', maskText: 'Texto', maskSide: 'A textura fica', ms_in: 'Dentro das letras', ms_out: 'Fora das letras',
     svg: 'SVG', svgLines: 'O SVG sai nos outros jeitos; Linhas só em PNG.', svgMany: 'Casas demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas',
+    svgSub: 'O SVG sai só com casas iguais: deixe "Casas que se dividem" em Iguais e "Camada por cima" em Nada, ou use o PNG.',
     h_tone: 'Cada tom pede uma forma: as mais vazias no claro, as mais cheias no escuro.',
     h_halftone: 'A forma cresce onde a imagem é escura, como um meio-tom de jornal.',
     h_dither: 'Cada casa vira uma cor do tema; entre duas cores, um padrão mistura as duas.',
@@ -74,6 +75,7 @@ const L = {
     paintHint: 'With the brush on, dragging on the picture paints. The painting sits on top of everything and goes into the PNG, video and SVG.',
     mask: 'Text on the picture', maskOn: 'Cut out with text', maskText: 'Text', maskSide: 'The texture stays', ms_in: 'Inside the letters', ms_out: 'Outside the letters',
     svg: 'SVG', svgLines: 'SVG works in the other styles; Lines is PNG only.', svgMany: 'Too many tiles for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes',
+    svgSub: 'SVG only works with even tiles: set "Tiles that split" to Even and "Layer on top" to None, or use PNG.',
     h_tone: 'Each tone asks for a shape: the emptiest in the light, the fullest in the dark.',
     h_halftone: 'The shape grows where the picture is dark, like newspaper halftone.',
     h_dither: 'Each tile becomes a theme color; between two colors, a pattern mixes them.',
@@ -169,7 +171,9 @@ const PRESETS = [
 let engine = null;
 let cleanup = [];
 let camStream = null;
+let camReq = 0; // cada pedido de câmera ganha um número; parar a câmera invalida o pendente
 let srcImage = null; // imagem enviada (fica entre trocas de aba)
+let srcUrl = null; // blob: da imagem enviada, solto quando ela é trocada
 
 export const textureModule = {
   id: 'texture',
@@ -295,35 +299,48 @@ export const textureModule = {
 
     // fonte: imagem e câmera
     function stopCamera() {
+      camReq++;
       camStream?.getTracks().forEach((tr) => tr.stop());
       camStream = null;
     }
     async function startCamera() {
+      // enquanto o navegador pede permissão a pessoa pode trocar de fonte ou
+      // de aba (e voltar: aí `engine` já é outro); nesses casos o pedido vale nada
+      const req = ++camReq;
+      const eng = engine;
+      const stale = () => req !== camReq || engine !== eng;
+      let stream = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
-        // saiu da aba enquanto o navegador pedia permissão: desliga a câmera já
-        if (!engine) return stream.getTracks().forEach((tr) => tr.stop());
-        stopCamera();
-        camStream = stream;
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+        if (stale()) return stream.getTracks().forEach((tr) => tr.stop());
         const v = document.createElement('video');
         v.muted = true;
         v.playsInline = true;
-        v.srcObject = camStream;
+        v.srcObject = stream;
         await v.play();
-        if (!engine) return stopCamera();
+        if (stale()) return stream.getTracks().forEach((tr) => tr.stop());
+        // troca a câmera antiga sem invalidar este pedido
+        camStream?.getTracks().forEach((tr) => tr.stop());
+        camStream = stream;
         engine.setSource(v);
         S.source = 'camera';
         update();
         buildSidebar();
       } catch (err) {
-        if (!engine) return;
+        if (stream && stream !== camStream) stream.getTracks().forEach((tr) => tr.stop());
+        if (stale()) return;
         console.error(err);
         showToast(tl('cameraFail'), { kind: 'error' });
+        // o seletor já tinha marcado Câmera: volta pra fonte de verdade
+        buildSidebar();
       }
     }
     async function useImage(blob) {
       try {
-        const { img } = await loadImageAsset(blob);
+        const { url, img } = await loadImageAsset(blob);
+        // a imagem antiga sai de uso: solta o blob dela
+        if (srcUrl) URL.revokeObjectURL(srcUrl);
+        srcUrl = url;
         srcImage = img;
         stopCamera();
         S.source = 'image';
@@ -353,7 +370,8 @@ export const textureModule = {
       const r = previewWrap.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width;
       const y = 1 - (e.clientY - r.top) / r.height;
-      engine.setLens(x, y, S.lens);
+      // lente desligada: não acorda o desenho a cada movimento do mouse
+      if (S.lens) engine.setLens(x, y, true);
       if (S.source === 'reaction') engine.setBrush(x, y, e.buttons === 1);
     };
     const onLeave = () => (engine.setLens(0.5, 0.5, false), engine.setBrush(0, 0, false));
@@ -633,6 +651,10 @@ export const textureModule = {
             const { source, ...rest } = p.state;
             Object.assign(S, PRESET_BASE, structuredClone(rest));
             if (keep.source !== 'image' && keep.source !== 'camera' && source) S.source = source;
+            if (S.source === 'reaction' && !engine.canReact()) {
+              S.source = 'noise';
+              showToast(tl('noFloat'));
+            }
             if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
           }
           syncSource();
@@ -685,6 +707,9 @@ export const textureModule = {
         label: tl('svg'),
         onClick: () => {
           if (S.mode === 'lines') return showToast(tl('svgLines'));
+          // o SVG sai só da grade simples: casas que dividem e a camada de
+          // cima ficariam de fora, então avisa em vez de sair diferente
+          if (S.sub > 0 || (S.layer2 && S.layer2 !== 'none')) return showToast(tl('svgSub'));
           const res = engine.exportSVG();
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });

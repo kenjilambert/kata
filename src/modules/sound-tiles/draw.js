@@ -88,13 +88,29 @@ function remapGridCoord(r, c, cols, rows, symmetry) {
   return [r, c];
 }
 
+// qual eixo a simetria dobra: mirror-h dobra as colunas, mirror-full dobra
+// colunas e linhas. Se dobra o eixo das bandas, só metade das barras
+// aparece; se dobra o da altura, a barra só tem metade das células.
+function bandAxisMirrored(options) {
+  if (options.symmetry === 'none') return false;
+  return options.barsAxis === 'vertical' || options.symmetry === 'mirror-full';
+}
+function heightAxisMirrored(options) {
+  if (options.symmetry === 'none') return false;
+  return options.barsAxis === 'horizontal' || options.symmetry === 'mirror-full';
+}
+
 // número de barras (bandas) e de células por barra, conforme o eixo — o
-// engine usa o mesmo pra dimensionar `levels`.
+// engine usa o mesmo pra dimensionar `levels`. Com o eixo dobrado conta só
+// a metade visível: assim o espectro inteiro cabe nela (antes metade das
+// bandas, os agudos, nunca aparecia) e a barra enche no mesmo nível.
 export function bandCount(options) {
-  return options.barsAxis === 'vertical' ? options.cols : options.rows;
+  const n = options.barsAxis === 'vertical' ? options.cols : options.rows;
+  return bandAxisMirrored(options) ? Math.ceil(n / 2) : n;
 }
 export function heightCount(options) {
-  return options.barsAxis === 'vertical' ? options.rows : options.cols;
+  const n = options.barsAxis === 'vertical' ? options.rows : options.cols;
+  return heightAxisMirrored(options) ? Math.ceil(n / 2) : n;
 }
 
 // "pintor": guarda o cache de formas por célula e expõe paint(). É um
@@ -131,6 +147,8 @@ export function createSoundPainter() {
 
     const cellSize = outW / cols;
     const hCount = heightCount(options);
+    const vertical = options.barsAxis === 'vertical';
+    const heightMirrored = heightAxisMirrored(options);
     rebuildCellShapesIfNeeded(options);
 
     for (let r = 0; r < rows; r++) {
@@ -139,12 +157,14 @@ export function createSoundPainter() {
         // conforme o eixo escolhido — depois de aplicar a simetria (espelha
         // de ONDE lê a barra, não a célula em si).
         const [sr, sc] = remapGridCoord(r, c, cols, rows, options.symmetry);
-        const band = options.barsAxis === 'vertical' ? sc : sr;
+        const band = vertical ? sc : sr;
         // posição dentro da barra, 0 = base (rodapé/esquerda) subindo —
         // 'vertical': a LINHA 0 é o topo da grade, mas a barra cresce do
         // RODAPÉ, então inverte (rows-1-linha); 'horizontal': a barra
         // cresce da ESQUERDA, então a própria coluna já é a posição.
-        const heightIndex = options.barsAxis === 'vertical' ? rows - 1 - sr : sc;
+        // Com a altura dobrada, a coordenada dobrada já é a distância até a
+        // borda mais perto: a barra cresce das 2 bordas pro meio.
+        const heightIndex = vertical ? (heightMirrored ? sr : rows - 1 - sr) : sc;
         const level = levels[band] || 0; // 0-1, já suavizado
 
         // célula "acesa" (dentro da altura ATUAL da barra) ou não. A cor

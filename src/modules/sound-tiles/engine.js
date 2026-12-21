@@ -42,10 +42,19 @@ export function createSoundTilesEngine(outputCanvas) {
   let activeSource = null; // 'file' | 'mic' | null
   let currentFileName = '';
   let activeMicDeviceId = null;
+  let activeMicGroupId = null;
+  // fichas pra descartar pedidos atrasados: getUserMedia/play() resolvem
+  // depois de um clique novo, de trocar de fonte ou de sair da aba
+  let micReq = 0;
+  let fileReq = 0;
+  let destroyed = false;
 
   let rafId = null;
   let paused = false;
   let lastRenderAt = 0;
+  // quadros seguidos já parados (ver renderFrame)
+  const IDLE_FRAMES = 60;
+  let idleFrames = 0;
 
   // nível ATUAL (já suavizado) de cada barra — uma posição fixa por banda de
   // frequência, redimensionado sempre que o número de barras muda (ver
@@ -67,8 +76,8 @@ export function createSoundTilesEngine(outputCanvas) {
     rows: 0,
     shapeScale: 1,
     colorMode: 'palette', // 'grayscale' | 'palette' | 'custom' | 'gradient'
-    inkColor: '#f5efe4',
-    background: '#141210',
+    inkColor: '#f1eec0',
+    background: '#0a0a0a',
     invert: false,
     paletteColors: [],
     customPaletteColors: [],
@@ -164,6 +173,7 @@ export function createSoundTilesEngine(outputCanvas) {
   if (canUseOffscreenWorker()) {
     connectOffscreenWorker(new URL('./render.worker.js', import.meta.url), outputCanvas).then((link) => {
       backend.resolveWith(link ? createWorkerBackend(link) : createMainThreadBackend());
+      idleFrames = 0; // quadros mandados antes do worker existir foram descartados
     });
   } else {
     backend.resolveWith(createMainThreadBackend());
@@ -183,6 +193,7 @@ export function createSoundTilesEngine(outputCanvas) {
     // no fallback o pintor só lê. Quem dimensiona o canvas de desenho é o
     // runtime (ver runtime.js).
     backend.setOptions({ ...options }, { width: out.width, height: out.height, gifWidth: gifOut.width, gifHeight: gifOut.height });
+    idleFrames = 0; // ajuste novo precisa aparecer mesmo parado (ver renderFrame)
   }
   setOptions({});
 
@@ -208,6 +219,7 @@ export function createSoundTilesEngine(outputCanvas) {
       micStream = null;
     }
     activeMicDeviceId = null;
+    activeMicGroupId = null;
   }
 
   function clearSource() {
@@ -217,13 +229,19 @@ export function createSoundTilesEngine(outputCanvas) {
       URL.revokeObjectURL(sourceUrl);
       sourceUrl = null;
     }
+    fileReq++; // um play() ainda pendente não pode mais religar este arquivo
     activeSource = null;
     currentFileName = '';
+    // sem fonte, o áudio não precisa ficar rodando
+    audioCtx?.suspend().catch(() => {});
   }
 
   function loadFile(file) {
     ensureAudioGraph();
+    micReq++; // arquivo novo vence um pedido de microfone ainda pendente
     disconnectMic();
+    activeSource = null;
+    const req = ++fileReq;
     if (sourceUrl) URL.revokeObjectURL(sourceUrl);
     sourceUrl = URL.createObjectURL(file);
     audio.src = sourceUrl;
@@ -236,8 +254,23 @@ export function createSoundTilesEngine(outputCanvas) {
       fileSourceNode.connect(analyser);
       fileSourceNode.connect(audioCtx.destination); // continua audível — diferente do Espelho, aqui o som importa
     }
-    activeSource = 'file';
-    return audio.play().then(() => audioCtx.resume());
+    // só vira fonte depois que tocar de verdade: formato que o navegador
+    // não lê (ou autoplay bloqueado) não deixa um "arquivo fantasma".
+    // Retoma o contexto antes (clearSource suspende), ainda dentro do clique.
+    audioCtx.resume().catch(() => {});
+    return audio.play().then(
+      () => {
+        // cancelado/trocado entre o play() e aqui: quem chamou não mexe na tela
+        if (req !== fileReq || destroyed) throw new DOMException('superseded', 'AbortError');
+        activeSource = 'file';
+        return audioCtx.resume();
+      },
+      (err) => {
+        if (req !== fileReq || destroyed) throw new DOMException('superseded', 'AbortError');
+        clearSource();
+        throw err;
+      }
+    );
   }
 
   // --- controles do player (progresso/volume) ----------------------------
@@ -276,6 +309,19 @@ export function createSoundTilesEngine(outputCanvas) {
   // primeiro tick de 'timeupdate'. Devolve a função de limpeza (padrão do
   // projeto pra listener registrado sob demanda, ver cleanupResize em
   // index.js) — quem chama guarda e roda no unmount.
+  // tocar/pausar/acabar pode vir de fora do botão (fim da faixa sem
+  // repetir, tecla de mídia) — o ícone do player acompanha por aqui.
+  function onPlaybackChange(cb) {
+    audio.addEventListener('play', cb);
+    audio.addEventListener('pause', cb);
+    audio.addEventListener('ended', cb);
+    return () => {
+      audio.removeEventListener('play', cb);
+      audio.removeEventListener('pause', cb);
+      audio.removeEventListener('ended', cb);
+    };
+  }
+
   function onAudioProgress(cb) {
     audio.addEventListener('timeupdate', cb);
     audio.addEventListener('loadedmetadata', cb);
@@ -286,13 +332,32 @@ export function createSoundTilesEngine(outputCanvas) {
   }
 
   async function enableMic(deviceId) {
+    // contexto criado ainda dentro do clique (regra de autoplay)
     ensureAudioGraph();
-    clearSource();
+    const req = ++micReq;
     // erro (permissão negada, sem microfone...) é responsabilidade de quem
-    // chamou tratar — mesma decisão do enableWebcam do Espelho.
-    const audioConstraints = deviceId ? { deviceId: { exact: deviceId } } : true;
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
-    activeMicDeviceId = deviceId ?? micStream.getAudioTracks()[0]?.getSettings?.().deviceId ?? null;
+    // chamou tratar — mesma decisão do enableWebcam do Espelho. Os filtros
+    // de voz (eco, ruído, ganho automático) achatam música: desligados.
+    const audioConstraints = {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+    // saiu da aba ou pediu outro no meio do aviso de permissão: fecha este
+    if (destroyed || !audioCtx || req !== micReq) {
+      stream.getTracks().forEach((t) => t.stop());
+      throw new DOMException('superseded', 'AbortError');
+    }
+    // só agora larga a fonte antiga: se o pedido falhar, o arquivo segue tocando
+    clearSource();
+    micStream = stream;
+    const settings = micStream.getAudioTracks()[0]?.getSettings?.() || {};
+    activeMicDeviceId = deviceId ?? settings.deviceId ?? null;
+    // Chrome devolve 'default' aqui, que listMics tira da lista: o groupId
+    // acha o aparelho de verdade pra marcar no seletor
+    activeMicGroupId = settings.groupId ?? null;
     micSourceNode = audioCtx.createMediaStreamSource(micStream);
     // NUNCA conectado a audioCtx.destination — ligar o microfone direto na
     // saída criaria um eco/feedback imediato (a pessoa ouvindo a própria
@@ -303,9 +368,11 @@ export function createSoundTilesEngine(outputCanvas) {
   }
 
   function stopMic() {
+    micReq++;
     if (activeSource !== 'mic') return;
     disconnectMic();
     activeSource = null;
+    audioCtx?.suspend().catch(() => {});
   }
 
   // enumerateDevices() só devolve label/deviceId de verdade DEPOIS de já
@@ -315,7 +382,18 @@ export function createSoundTilesEngine(outputCanvas) {
   async function listMics() {
     if (!navigator.mediaDevices?.enumerateDevices) return [];
     const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter((d) => d.kind === 'audioinput');
+    // Chrome/Edge no Windows repetem o mesmo microfone como "Padrão" e
+    // "Comunicações": tira esses e fica com 1 entrada por aparelho (groupId)
+    const seen = new Set();
+    return devices.filter((d) => {
+      if (d.kind !== 'audioinput') return false;
+      if (d.deviceId === 'default' || d.deviceId === 'communications') return false;
+      if (d.groupId) {
+        if (seen.has(d.groupId)) return false;
+        seen.add(d.groupId);
+      }
+      return true;
+    });
   }
 
   function hasSource() {
@@ -329,8 +407,10 @@ export function createSoundTilesEngine(outputCanvas) {
   }
   function toggleFilePlayback() {
     if (activeSource !== 'file') return;
-    if (audio.paused) audio.play();
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {});
+      audioCtx?.resume().catch(() => {});
+    } else audio.pause();
   }
 
   // --- amostragem do áudio -----------------------------------------------
@@ -347,15 +427,30 @@ export function createSoundTilesEngine(outputCanvas) {
     analyser.getByteFrequencyData(freqData);
     const out = new Float32Array(bands);
     for (let b = 0; b < bands; b++) {
-      const lo = Math.floor(Math.pow(n, b / bands));
-      const hi = Math.max(lo + 1, Math.floor(Math.pow(n, (b + 1) / bands)));
-      let sum = 0;
-      let count = 0;
-      for (let i = lo; i < Math.min(hi, n); i++) {
-        sum += freqData[i];
-        count++;
+      // bordas fracionárias: nos graves várias barras cabem num bin só, e
+      // com bordas inteiras elas liam o MESMO bin (subiam e desciam juntas)
+      const fLo = Math.pow(n, b / bands);
+      const fHi = Math.min(n, Math.pow(n, (b + 1) / bands));
+      let avg;
+      if (fHi - fLo < 1) {
+        // faixa menor que 1 bin: interpola entre os 2 bins vizinhos no meio dela
+        const x = Math.max(0, (fLo + fHi) / 2 - 0.5);
+        const i0 = Math.min(n - 1, Math.floor(x));
+        const i1 = Math.min(n - 1, i0 + 1);
+        const f = x - i0;
+        avg = (freqData[i0] * (1 - f) + freqData[i1] * f) / 255;
+      } else {
+        // média com peso parcial nos bins cortados pelas bordas
+        let sum = 0;
+        let weight = 0;
+        for (let i = Math.floor(fLo); i < Math.min(n, Math.ceil(fHi)); i++) {
+          const w = Math.min(i + 1, fHi) - Math.max(i, fLo);
+          if (w <= 0) continue;
+          sum += freqData[i] * w;
+          weight += w;
+        }
+        avg = weight ? sum / weight / 255 : 0;
       }
-      const avg = count ? sum / count / 255 : 0;
       out[b] = Math.min(1, avg * options.sensitivity);
     }
     return out;
@@ -371,12 +466,22 @@ export function createSoundTilesEngine(outputCanvas) {
 
   // lê o espectro, suaviza e manda pintar — barato (512 bins + uma dezena
   // de barras); o desenho da grade, que é o que pesa, fica com o backend.
+  // parado (sem fonte, ou arquivo pausado/no fim): depois que as barras
+  // assentam, para de pintar — a imagem não muda mais e repintar a grade
+  // inteira 30x/s só gasta CPU. setOptions zera o contador, então ajuste
+  // feito com tudo parado ainda aparece (e sem fonte a grade fica visível).
   function renderFrame(timestamp) {
-    if (!hasSource()) return;
     if (timestamp && timestamp - lastRenderAt < RENDER_MIN_DT) return;
+    const source = hasSource();
+    const idle = !source || (activeSource === 'file' && audio.paused);
+    if (idle && idleFrames > IDLE_FRAMES && !gifRecording && !isRecording()) return;
     lastRenderAt = timestamp || 0;
-    applyAttackRelease(sampleBands(bandCount()));
+    // sem fonte, as barras só descem até a base
+    applyAttackRelease(source ? sampleBands(bandCount()) : new Float32Array(levels.length));
     backend.drawFrame(levels);
+    let peak = 0;
+    for (let b = 0; b < levels.length; b++) peak = Math.max(peak, levels[b]);
+    idleFrames = idle && peak < 1e-3 ? idleFrames + 1 : 0;
   }
 
   // rAF na main thread nos dois modos — é aqui que o AnalyserNode mora. Em
@@ -431,6 +536,8 @@ export function createSoundTilesEngine(outputCanvas) {
   }
 
   function destroy() {
+    destroyed = true;
+    micReq++;
     stop();
     clearSource();
     if (isRecording()) recorder.stop();
@@ -451,6 +558,7 @@ export function createSoundTilesEngine(outputCanvas) {
     isMicActive,
     listMics,
     getActiveMicDeviceId: () => activeMicDeviceId,
+    getActiveMicGroupId: () => activeMicGroupId,
     hasSource,
     isFilePlaying,
     toggleFilePlayback,
@@ -463,6 +571,7 @@ export function createSoundTilesEngine(outputCanvas) {
     setLoop,
     getLoop,
     onAudioProgress,
+    onPlaybackChange,
     // "Cancelar" o arquivo carregado (botão Enviar áudio vira Cancelar
     // enquanto há um arquivo — ver sound-tiles/index.js) — reaproveita a
     // MESMA limpeza que já existe pra quando o microfone assume a fonte.

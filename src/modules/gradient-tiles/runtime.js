@@ -26,8 +26,12 @@ import { createGradientPainter, GIF_FPS, GIF_MAX_SECONDS, RENDER_MIN_DT } from '
 // no worker o laço é um setTimeout no ritmo de RENDER_MIN_DT — dá o mesmo
 // resultado, já que o laço se limita a 24fps de qualquer jeito.
 const inWorker = typeof document === 'undefined';
+// o atraso desconta o tempo que o quadro levou pra pintar (frameStart é
+// marcado no começo do loop): senão o período vira pintura + 41,7ms e o
+// worker cai pra ~15fps em resolução alta.
+let frameStart = 0;
 const scheduleFrame = inWorker
-  ? (fn) => setTimeout(() => fn(performance.now()), RENDER_MIN_DT * 1000)
+  ? (fn) => setTimeout(() => fn(performance.now()), Math.max(0, RENDER_MIN_DT * 1000 - (performance.now() - frameStart)))
   : (fn) => requestAnimationFrame(fn);
 const cancelFrame = inWorker ? clearTimeout : cancelAnimationFrame;
 
@@ -43,6 +47,9 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
   let lastFrameTime = null;
   let time = 0; // acumulador avançado por options.speed — é o que "flui" o gradiente
   let paused = false;
+  // pede um quadro mesmo parado (congelado ou velocidade 0): mudança de
+  // opção precisa aparecer, mas sem repintar a mesma imagem 24x/s.
+  let dirty = true;
 
   // o engine já calculou cols/rows e o tamanho do canvas — aqui só aplica
   // (o canvas de trabalho é NOSSO, seja o da página ou o offscreen).
@@ -51,6 +58,12 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
     gifSize = { width: size.gifWidth, height: size.gifHeight };
+    dirty = true;
+    // parado, o laço não pinta: desenha já (o resize acima limpou o canvas)
+    if (paused || !running || !visible) {
+      renderFrame();
+      dirty = false;
+    }
   }
 
   function renderFrame() {
@@ -61,6 +74,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
 
   function loop(now) {
     frameId = null;
+    frameStart = performance.now();
     if (lastFrameTime == null) lastFrameTime = now;
     const dt = Math.min(0.1, (now - lastFrameTime) / 1000); // trava dt (aba em segundo plano etc.)
     // tolerância de 10% no piso: com o laço por timer (worker), o tick chega
@@ -68,9 +82,10 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
     // pulado e o seguinte viria com o dobro do intervalo (soluço visível).
     if (dt >= RENDER_MIN_DT * 0.9) {
       lastFrameTime = now;
-      if (!paused) {
-        time += dt * options.speed;
+      if (!paused) time += dt * options.speed;
+      if ((!paused && options.speed > 0) || dirty) {
         renderFrame();
+        dirty = false;
       }
     }
     schedule();
@@ -93,6 +108,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
     stop();
     running = true;
     renderFrame();
+    dirty = false;
     lastFrameTime = null;
     schedule();
   }
@@ -113,6 +129,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
       unschedule();
     } else {
       lastFrameTime = null; // mesmo motivo do setPaused: não "pular" o tempo que ficou oculto
+      dirty = true;
       schedule();
     }
   }

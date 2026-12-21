@@ -83,8 +83,10 @@ export function createSelect({ label, options, value, onChange }) {
       row.addEventListener('click', () => {
         currentValue = opt.value;
         updateTriggerLabel();
-        renderOptions();
+        // fecha ANTES de refazer a lista: o foco ainda está na opção e volta
+        // pro gatilho (refazer primeiro jogava o foco no <body>)
         close();
+        renderOptions();
         onChange(currentValue);
       });
       panel.appendChild(row);
@@ -94,6 +96,8 @@ export function createSelect({ label, options, value, onChange }) {
   function close() {
     if (!isOpen) return;
     isOpen = false;
+    // foco numa opção que vai sumir: devolve pro gatilho
+    if (panel.contains(document.activeElement)) trigger.focus();
     wrap.classList.remove('open');
     trigger.setAttribute('aria-expanded', 'false');
     if (outsideClickHandler) {

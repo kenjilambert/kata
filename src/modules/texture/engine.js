@@ -701,12 +701,17 @@ export function createTextureEngine(canvas) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
     }
   }
+  let exporting = false; // PNG grande em andamento
   function ensureSim() {
     if (!canFloat) return false;
     if (!sim) sim = buildSim();
+    // exportando, o canvas muda de tamanho mas a simulação é lida por UV:
+    // refazer aqui apagaria o desenho que cresceu
+    if (sim.w && exporting) return true;
     const w = 360;
     const h = Math.max(64, Math.round((w * canvas.height) / Math.max(1, canvas.width)));
-    if (sim.w === w && sim.h === h) return true;
+    // 1 px de arredondamento não vale recomeçar o desenho
+    if (sim.w === w && Math.abs(sim.h - h) <= 1) return true;
     sim.tex.forEach((t) => gl.deleteTexture(t));
     sim.fb.forEach((b) => gl.deleteFramebuffer(b));
     sim.w = w;
@@ -854,14 +859,20 @@ export function createTextureEngine(canvas) {
   let tPaused = 0;
   const time = () => (playing ? (performance.now() - t0) / 1000 : tPaused);
 
-  let simT = 0;
+  // a Reação tem relógio próprio: cresce mesmo com o movimento desligado e
+  // não acelera quando os controles pedem vários desenhos seguidos
+  let lastSim = performance.now();
   function draw(t) {
     const pal = opts.palette;
     if (!pal) return;
     const reacting = opts.source === 'reaction' && ensureSim();
-    if (reacting && (playing || brush[2] > 0) && t !== simT) {
-      stepSim(Math.round(10 * opts.speed));
-      simT = t;
+    if (reacting && !exporting) {
+      const now = performance.now();
+      const steps = Math.min(40, Math.round(((now - lastSim) / 1000) * 300 * opts.speed));
+      if (steps > 0) {
+        stepSim(steps);
+        lastSim = now;
+      }
     }
     if (srcEl && srcEl.tagName === 'VIDEO') uploadSrc();
     ensurePre();
@@ -941,8 +952,15 @@ export function createTextureEngine(canvas) {
     raf = 0;
     if (lost) return;
     const camera = srcEl && srcEl.tagName === 'VIDEO';
-    const lensMoving = Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001;
-    if (!playing && !camera && !lensMoving && !rec && brush[2] <= 0) return;
+    // lente desligada não aparece (uLens.z = 0): não precisa redesenhar
+    const lensMoving = opts.lens && (Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001);
+    const growing = opts.source === 'reaction' && canFloat;
+    if (!playing && !camera && !lensMoving && !rec && !growing && brush[2] <= 0) return;
+    // exportando, o canvas está gigante: espera voltar ao tamanho da prévia
+    if (exporting) {
+      raf = requestAnimationFrame(loop);
+      return;
+    }
     const now = performance.now();
     if (rec) recFrame();
     else if (document.visibilityState !== 'hidden' && (now - lastDraw >= 31 || lensMoving || brush[2] > 0)) {
@@ -978,6 +996,7 @@ export function createTextureEngine(canvas) {
     kick();
   }
   function reseed() {
+    lastSim = performance.now();
     if (ensureSim()) seedSim();
     draw(time());
   }
@@ -998,14 +1017,20 @@ export function createTextureEngine(canvas) {
     const h = canvas.height;
     const k = longSide / Math.max(w, h);
     lens = [...lensTo];
-    canvas.width = Math.round(w * k);
-    canvas.height = Math.round(h * k);
-    cellScale = k;
-    draw(time());
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-    cellScale = 1;
-    canvas.width = w;
-    canvas.height = h;
+    exporting = true;
+    let blob = null;
+    try {
+      canvas.width = Math.round(w * k);
+      canvas.height = Math.round(h * k);
+      cellScale = k;
+      draw(time());
+      blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    } finally {
+      cellScale = 1;
+      canvas.width = w;
+      canvas.height = h;
+      exporting = false;
+    }
     draw(time());
     return blob;
   }
@@ -1050,6 +1075,13 @@ export function createTextureEngine(canvas) {
         return `<g id="s${i}">${body}</g>`;
       })
       .join('');
+    // formas enviadas como imagem (Azulejo) desenham com máscara: sem o
+    // <mask> nas defs elas sumiriam do SVG
+    const maskDefs = atlasKeysNow
+      .map((k) => defs[k])
+      .filter((d) => d?.maskId && d.maskDataUrl)
+      .map((d) => `<mask id="${d.maskId}" maskContentUnits="objectBoundingBox"><image href="${d.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></mask>`)
+      .join('');
     const k = cs / SZ;
     const out = [];
     for (let y = 0; y < rows; y++)
@@ -1078,7 +1110,7 @@ export function createTextureEngine(canvas) {
         if (swap) out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}"/><use href="#s${shape}" transform="${tf}" style="color:${pal.bg}"/>`);
         else out.push(`<use href="#s${shape}" transform="${tf}" style="color:${ink}"/>`);
       }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${sym}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${maskDefs}${sym}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: out.length };
   }
 
