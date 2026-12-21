@@ -65,6 +65,11 @@ const MODULES = [
     load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
   },
   {
+    id: 'type',
+    label: () => t('tabType'),
+    load: () => import('./modules/type/index.js').then((m) => m.typeModule),
+  },
+  {
     id: 'sound',
     label: () => t('tabSound'),
     load: () => import('./modules/sound-tiles/index.js').then((m) => m.soundTilesModule),
