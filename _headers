@@ -1,10 +1,15 @@
+# Sem o cabeçalho Link automático do Cloudflare Pages (e sem Early Hints):
+# ele vira os modulepreload do HTML em pré-carga ANTES do import map, o
+# navegador resolve os imports sem ?v= e usa cópias velhas (imutáveis por 1
+# ano) de /src. Os modulepreload do próprio HTML continuam, depois do mapa.
 /*
+  ! Link
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-FD0FfZAIQbUwLxs9zXTNRkQagZ4WNT+cLg//stvANp0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-HSfNF2Kq7Hy2j1L9cScKc1/f8IpoP9TNZPo1THWvWqk='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
 
 # fontes auto-hospedadas nunca mudam de conteúdo sem mudar de nome —
 # cache de 1 ano, sem revalidar.

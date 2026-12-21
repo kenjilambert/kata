@@ -40,7 +40,7 @@ const L = {
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com preto', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar',
+    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
   },
   en: {
     themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Figure', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
@@ -64,7 +64,7 @@ const L = {
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With black', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download',
+    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -432,22 +432,23 @@ export const illusionModule = {
       });
       let recBtn;
       recBtn = createButton({
-        label: engine.isRecording() ? tl('stop') : tl('record'),
+        label: engine.isRecording() ? tl('recLoop') : tl('record'),
         variant: 'primary',
-        onClick: async () => {
+        // um loop de 6 s que emenda (o fim funde com o começo) e baixa sozinho
+        onClick: () => {
+          if (engine.isRecording()) return;
           const lab = recBtn.el.querySelector('.control-button-label');
-          if (engine.isRecording()) {
-            const res = await engine.stopRecording();
-            lab.textContent = tl('record');
-            if (res?.blob) downloadBlob(res.blob, `kata-ilusao-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-          } else {
-            if (!S.motion) {
-              S.motion = true;
-              update();
-            }
-            engine.startRecording();
-            lab.textContent = tl('stop');
+          if (!S.motion) {
+            S.motion = true;
+            update();
           }
+          lab.textContent = tl('recLoop');
+          recBtn.el.classList.add('is-busy');
+          engine.recordLoop(6, (res) => {
+            lab.textContent = tl('record');
+            recBtn.el.classList.remove('is-busy');
+            if (res?.blob) downloadBlob(res.blob, `kata-ilusao-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+          });
         },
       });
       recBtn.el.classList.add('ob-video');

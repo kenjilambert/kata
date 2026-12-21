@@ -150,8 +150,9 @@ vec3 wave(vec2 p) {
   float x = log(r) * (1.5 + uTwist * 3.0) - uTime * 0.5;
   float w = uWave == 1 ? tri(x) : sin(x * TAU);
   if (uShapes == 1) {
-    float m = 2.0 * max(6.0, floor(uDensity * 0.5));
-    vec2 g = vec2(a / TAU * m + w * 0.3, log(r) * m / TAU - uTime * 0.25);
+    // menos casas e onda mais curta: com forma em cada casa, mais que isso vira chiado
+    float m = 2.0 * max(4.0, floor(uDensity * 0.3));
+    vec2 g = vec2(a / TAU * m + w * 0.14, log(r) * m / TAU - uTime * 0.25);
     return tileAt(g, m, ps * m / (TAU * r));
   }
   float ph = a / TAU * n + w * 0.45;
@@ -198,7 +199,9 @@ vec3 shimmer(vec2 q, vec2 p) {
   vec2 off = vec2(cos(uTime * 0.9), sin(uTime * 0.9)) * 0.035;
   bool inside = length(p - off) < 0.55;
   vec2 g = inside ? vec2(q.y * k, q.x * k * 4.0) : vec2(q.x * k + uTime * 0.04, q.y * k * 4.0);
-  if (uShapes == 1) return tileAt(vec2(g.x, g.y * 0.5), 0.0, ps * k * 2.0);
+  // casas maiores (as finas viravam chiado), mas ainda deitadas 2:1: é a
+  // diferença de direção dentro/fora que faz o disco tremer
+  if (uShapes == 1) return tileAt(vec2(g.x * 0.5, g.y * 0.25), 0.0, ps * k);
   float idx = floor(g.x) + floor(g.y);
   return idx - 2.0 * floor(idx * 0.5) < 0.5 ? seq(0.0) : seq(1.0);
 }
@@ -480,10 +483,32 @@ export function createIllusionEngine(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // vídeo em loop: grava D segundos e, no fim, funde com o começo (o quadro
+  // de t − D), então o último quadro emenda no primeiro sem pulo
+  let rec = null;
+  function recFrame(t) {
+    if (!rec.on) return draw(t);
+    const rt = t - rec.t0;
+    // o quadro de rt = D é igual ao primeiro: não entra (senão repete)
+    if (rt >= rec.D) return finishLoop();
+    draw(t);
+    rec.ctx.globalAlpha = 1;
+    rec.ctx.drawImage(canvas, 0, 0);
+    const c0 = rec.D - rec.C;
+    if (rt > c0) {
+      const x = Math.min(1, (rt - c0) / rec.C);
+      draw(t - rec.D);
+      rec.ctx.globalAlpha = x * x * (3 - 2 * x);
+      rec.ctx.drawImage(canvas, 0, 0);
+      draw(t);
+    }
+    rec.track.requestFrame();
+  }
   function loop() {
     raf = 0;
     if (!playing) return;
-    if (document.visibilityState !== 'hidden') draw(time());
+    if (rec) recFrame(time());
+    else if (document.visibilityState !== 'hidden') draw(time());
     raf = requestAnimationFrame(loop);
   }
   function start() {
@@ -552,6 +577,33 @@ export function createIllusionEngine(canvas) {
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.start();
   }
+  // grava um loop de `seconds` que emenda; chama onDone({ blob, mimeType })
+  function recordLoop(seconds, onDone) {
+    if (isRecording() || rec) return;
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    chunks = [];
+    // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
+    // exatamente no quadro t0, que é onde o fim vai emendar
+    const stream = out.captureStream(0);
+    recorder = new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec = { t0: 0, D: seconds, C: Math.min(1.5, seconds / 3), ctx: out.getContext('2d'), onDone, track: stream.getVideoTracks()[0], on: true };
+    recorder.start();
+    // (o gravador só avisa que começou depois do primeiro quadro: não dá pra
+    // esperar o aviso; como os quadros vão na mão, começar já é exato)
+    rec.t0 = time();
+    recFrame(rec.t0);
+    start();
+  }
+  function finishLoop() {
+    const r = rec;
+    rec = null;
+    const mimeType = recorder.mimeType || 'video/webm';
+    recorder.onstop = () => r.onDone?.({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+    recorder.stop();
+  }
   function stopRecording() {
     return new Promise((resolve) => {
       if (!isRecording()) return resolve(null);
@@ -568,5 +620,5 @@ export function createIllusionEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { setOptions, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, isRecording, dispose };
+  return { setOptions, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
 }
