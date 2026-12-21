@@ -303,6 +303,7 @@ const STRINGS = {
     soundRepeatButton: 'Repetir',
 
     tabGradient: 'Gradiente',
+    tabIllusion: 'Ilusão',
     gradientFrameFull: 'Tela cheia (ocupa o espaço todo)',
     gradientScaleLabel: 'Escala das manchas',
     gradientTurbulenceLabel: 'Turbulência',
@@ -602,6 +603,7 @@ const STRINGS = {
     soundRepeatButton: 'Repeat',
 
     tabGradient: 'Gradient',
+    tabIllusion: 'Illusion',
     gradientFrameFull: 'Full screen (fills all the space)',
     gradientScaleLabel: 'Blob scale',
     gradientTurbulenceLabel: 'Turbulence',

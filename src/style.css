@@ -4105,3 +4105,8 @@ body {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
 }
+
+/* Ilusão: a segunda linha de figuras não repete o rótulo; arrastar na imagem move o centro */
+.il-row2 { margin-top: -6px; }
+.il-row2 > .control-label { display: none; }
+.il-preview { cursor: crosshair; }

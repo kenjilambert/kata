@@ -55,6 +55,11 @@ const MODULES = [
     load: () => import('./modules/gradient-tiles/index.js').then((m) => m.gradientTilesModule),
   },
   {
+    id: 'illusion',
+    label: () => t('tabIllusion'),
+    load: () => import('./modules/illusion/index.js').then((m) => m.illusionModule),
+  },
+  {
     id: 'sound',
     label: () => t('tabSound'),
     load: () => import('./modules/sound-tiles/index.js').then((m) => m.soundTilesModule),
