@@ -1,6 +1,7 @@
 // Aba Ilusão (ilusão de ótica): figuras de ilusão de ótica, animadas, nas cores do tema do
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
+import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -203,7 +204,7 @@ export const illusionState = {
   reverse: false,
   motion: true,
   center: [0, 0],
-  format: 'portrait',
+  format: 'fill',
   shapesOn: true,
   seed: 1,
   shapeSize: 100,
@@ -369,12 +370,10 @@ export const illusionModule = {
       return;
     }
 
-    const ratio = () => (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     function layout() {
       const r = ratio();
-      previewWrap.style.aspectRatio = `${r}`;
-      previewWrap.style.maxWidth = `${Math.round(window.innerHeight * 0.8 * r)}px`;
-      previewWrap.style.width = '100%';
+      fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(200, rect.width) * dpr;
@@ -714,7 +713,7 @@ export const illusionModule = {
       destroyers.push(themeSelect.destroy);
       // formato: o mesmo seletor visual das outras abas
       const formatPicker = createFrameTilePicker({
-        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
@@ -1135,6 +1134,7 @@ export const illusionModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
       update();
@@ -1143,6 +1143,7 @@ export const illusionModule = {
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
+      offStage,
       offLang,
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointerdown', onDown),

@@ -157,7 +157,9 @@ export const gridIconsModule = {
     // formato de exportação do PNG (o SVG sempre sai quadrado) — só
     // interessa na hora de exportar, não faz parte da "receita" do ícone,
     // então fica fora do state/snapshot (não polui presets nem histórico).
-    let exportFrame = 'square';
+    // abre ocupando a área toda (Tela); 1:1 e os outros viram recortes
+    let exportFrame = 'full';
+    let formatPickerRef = null;
     // multiplicador do PNG exportado (1x = 1500px, ver DEFAULT_PNG_TARGET_SIZE
     // em core/export.js) — só na hora de exportar, fora do state/snapshot.
     let pngScale = 1;
@@ -889,6 +891,12 @@ export const gridIconsModule = {
 
     function setGridEditEnabled(value) {
       state.gridEditEnabled = value;
+      // o controle de blocos só existe no quadrado: liga e já vai pro 1:1
+      if (value && exportFrame !== 'square') {
+        exportFrame = 'square';
+        formatPickerRef?.setValue('square');
+        updatePreviewFrame();
+      }
       // desligar só esconde a grade de arrastar — o resultado editado continua
       // sendo o que aparece na tela até uma ação de "nova direção" descartá-lo.
       if (value && !state.gridOverride) freezeGridOverride();
@@ -1315,8 +1323,19 @@ export const gridIconsModule = {
     // a MESMA grade em mais colunas (paisagem) ou mais linhas (retrato) —
     // ver generateFramedIcon em generator.js. A transição suave de
     // tamanho é só CSS (ver .gi-preview-wrap em style.css).
+    // proporção da área livre do palco: a maior largura e a maior altura
+    // que o preview pode ter (computePreviewBoxSize com proporções extremas)
+    function fullFrameRatio() {
+      const w = computePreviewBoxSize(50).w;
+      const h = computePreviewBoxSize(0.02).h;
+      const r = Math.max(0.4, Math.min(2.6, w / Math.max(1, h)));
+      // perto de quadrado vira quadrado: a grade fica inteira e o controle
+      // de blocos continua valendo
+      return Math.abs(r - 1) < 0.04 ? 1 : r;
+    }
+
     function updatePreviewFrame() {
-      const nominalRatio = EXPORT_FRAME_RATIOS[exportFrame] ?? 1;
+      const nominalRatio = exportFrame === 'full' ? fullFrameRatio() : EXPORT_FRAME_RATIOS[exportFrame] ?? 1;
       // a proporção pedida (nominalRatio, ex.: 4:5 exato) quase nunca cai
       // num número inteiro de colunas/linhas — a composição de verdade
       // (ver generateFramedIcon) usa a proporção REAL que sobra depois de
@@ -1364,6 +1383,7 @@ export const gridIconsModule = {
     // primeira da sidebar, ver mais abaixo, perto de onde ela é montada).
     function frameTileOptions() {
       return [
+        { value: 'full', ratio: stage.isConnected && stage.clientWidth > 200 ? fullFrameRatio() : 1.4, label: t('gradientFrameFull'), caption: t('frameFullShort') },
         { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
         { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
         { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
@@ -3041,6 +3061,7 @@ export const gridIconsModule = {
         value: exportFrame,
         onChange: onFrameChange,
       });
+      formatPickerRef = formatPicker;
       const formatSection = createSection(t('formatSectionTitle'), [formatPicker.el], sectionOptions('format'));
       sidebar.insertBefore(formatSection, sidebar.firstChild);
 

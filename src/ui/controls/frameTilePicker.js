@@ -51,5 +51,12 @@ export function createFrameTilePicker({ options, value, onChange }) {
     row.appendChild(tile);
   });
 
-  return { el: wrap };
+  return {
+    el: wrap,
+    // muda a seleção sem disparar onChange (quem chama já aplicou)
+    setValue(v) {
+      selected = v;
+      tiles.forEach((el, key) => el.classList.toggle('active', key === selected));
+    },
+  };
 }

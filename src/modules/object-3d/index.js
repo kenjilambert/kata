@@ -1,6 +1,7 @@
 // Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -252,7 +253,7 @@ export const objectState = {
   yaw: 0,
   speed: 6,
   breathe: false,
-  format: 'portrait',
+  format: 'fill',
   seed: 7,
 };
 
@@ -405,15 +406,12 @@ export const objectModule = {
     const sliders = {};
 
     function ratio() {
-      return (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+      return (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     }
 
     function layout() {
       const r = ratio();
-      previewWrap.style.aspectRatio = `${r}`;
-      const maxH = window.innerHeight * 0.8;
-      previewWrap.style.maxWidth = `${Math.round(maxH * r)}px`;
-      previewWrap.style.width = '100%';
+      fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(200, rect.width) * dpr;
@@ -975,7 +973,7 @@ export const objectModule = {
       destroyers.push(themeSelect.destroy);
       // formato: o mesmo seletor visual das outras abas
       const formatPicker = createFrameTilePicker({
-        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
@@ -1779,8 +1777,10 @@ export const objectModule = {
 
     const onResize = () => layout();
     window.addEventListener('resize', onResize);
+    const offStage = watchStage(stage, () => onResize());
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
+      offStage();
       window.removeEventListener('keydown', onHandKey);
     };
     cleanupLang = onLangChange(() => {

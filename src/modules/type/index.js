@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
@@ -120,7 +121,7 @@ const BASE_FONTS = [
 const MODES = ['pixel', 'fill', 'outline', 'tone', 'icons'];
 
 export const typeState = {
-  format: 'portrait',
+  format: 'fill',
   text: null, // null = o texto padrão do idioma
   font: 'Space Grotesk',
   weight: 700,
@@ -247,13 +248,11 @@ export const typeModule = {
 
     engine = createTypeEngine(canvas);
 
-    const ratio = () => (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     const dpr = () => Math.min(2, window.devicePixelRatio || 1);
     function layout() {
       const r = ratio();
-      previewWrap.style.aspectRatio = `${r}`;
-      previewWrap.style.maxWidth = `${Math.round(window.innerHeight * 0.8 * r)}px`;
-      previewWrap.style.width = '100%';
+      fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
       const w = Math.max(200, rect.width) * dpr();
       engine.setSize(w, w / r);
@@ -574,7 +573,7 @@ export const typeModule = {
       sidebar.innerHTML = '';
 
       const formatPicker = createFrameTilePicker({
-        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
@@ -810,12 +809,14 @@ export const typeModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
       update();
     });
     cleanup = [
       () => window.removeEventListener('resize', onResize),
+      offStage,
       offLang,
       () => destroyers.forEach((d) => d()),
       offKeys,

@@ -63,7 +63,7 @@ function frameOptions() {
       value: 'full',
       ratio: Math.max(0.4, Math.min(2.5, window.innerWidth / Math.max(1, window.innerHeight))),
       label: t('gradientFrameFull'),
-      caption: 'FULL',
+      caption: t('frameFullShort'),
     },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
@@ -98,7 +98,7 @@ function tilesForFormat(ratio, currentTilesX, currentTilesY) {
 // patternState do Azulejo, vive no escopo do módulo (não dentro de mount())
 // pra sobreviver a trocar de aba e voltar, em vez de resetar toda vez.
 const mosaicState = {
-  format: 'square',
+  format: 'full',
   tilesX: 8,
   tilesY: 8,
   gap: 0,
@@ -195,7 +195,10 @@ export const mosaicModule = {
       // Som, a sidebar do Mosaico (.mo-controls, sem .vt-controls) nunca vira
       // um painel fixo por cima do stage no mobile, fica no fluxo normal
       // embaixo do preview (ver .mo-controls no media query em style.css).
-      const h = Math.max(160, window.innerHeight - top - padBottom - 12);
+      // o botão Embaralhar fica embaixo do preview: reserva a altura dele
+      const gap = parseFloat(cs.rowGap || cs.gap) || 0;
+      const below = stageToolbar.offsetHeight ? stageToolbar.offsetHeight + gap : 0;
+      const h = Math.max(160, window.innerHeight - top - padBottom - 12 - below);
       return { w: Math.round(w), h: Math.round(h) };
     }
 
@@ -793,6 +796,8 @@ export const mosaicModule = {
       });
     };
     window.addEventListener('resize', onResize);
+    // abre ocupando a área toda: mede a caixa depois do primeiro layout
+    if (state.format === 'full') requestAnimationFrame(onResize);
     cleanupResize = () => {
       window.removeEventListener('resize', onResize);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);

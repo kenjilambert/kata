@@ -1,6 +1,7 @@
 // Aba Textura: as formas do Kata bem pequenas, como pixel, redesenhando uma
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
+import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
@@ -97,7 +98,7 @@ const FORMATS = [
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
 
 export const textureState = {
-  format: 'portrait',
+  format: 'fill',
   source: 'noise',
   noise: 'cloud',
   scale: 3,
@@ -202,12 +203,10 @@ export const textureModule = {
       return;
     }
 
-    const ratio = () => (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+    const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     function layout() {
       const r = ratio();
-      previewWrap.style.aspectRatio = `${r}`;
-      previewWrap.style.maxWidth = `${Math.round(window.innerHeight * 0.8 * r)}px`;
-      previewWrap.style.width = '100%';
+      fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(200, rect.width) * dpr;
@@ -414,7 +413,7 @@ export const textureModule = {
       sidebar.innerHTML = '';
 
       const formatPicker = createFrameTilePicker({
-        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
@@ -679,6 +678,7 @@ export const textureModule = {
       resizeRaf = requestAnimationFrame(layout);
     };
     window.addEventListener('resize', onResize);
+    const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
       buildSidebar();
       update();
@@ -687,6 +687,7 @@ export const textureModule = {
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
+      offStage,
       offLang,
       offPaste,
       stopCamera,

@@ -34,7 +34,7 @@ function frameOptions() {
       value: 'full',
       ratio: Math.max(0.4, Math.min(2.5, window.innerWidth / Math.max(1, window.innerHeight))),
       label: t('gradientFrameFull'),
-      caption: 'FULL',
+      caption: t('frameFullShort'),
     },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
