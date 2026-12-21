@@ -4596,13 +4596,19 @@ body {
   padding: 3px 16px 3px 3px;
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--panel);
-  color: var(--text);
+  /* azul com texto preto: o botão principal se separa dos ícones em volta */
+  background: var(--accent-2);
+  color: var(--bg);
   font: inherit;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.mode-trigger:hover {
+  filter: brightness(1.08);
 }
 
 .mode-trigger .app-logo {
@@ -4627,7 +4633,11 @@ body {
   transform: rotate(180deg);
 }
 
-.mode-trigger:focus-visible,
+.mode-trigger:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 .mode-tile:focus-visible,
 .mode-icon:focus-visible {
   outline: 2px solid var(--accent-2);
