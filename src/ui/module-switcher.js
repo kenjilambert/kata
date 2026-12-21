@@ -1,5 +1,6 @@
 import { t, onLangChange } from '../core/i18n.js';
 import { withViewTransition } from './viewTransition.js';
+import { showToast } from './toast.js';
 
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
 const RELOAD_AT_KEY = 'kata-reload-at';
@@ -138,7 +139,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     } catch {
       return false;
     }
-    location.reload();
+    // um arquivo velho guardado no cache faria a mesma aba falhar de novo:
+    // apaga os caches antes (o service worker baixa e confere tudo outra vez)
+    const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))) : Promise.resolve();
+    clear.catch(() => {}).finally(() => location.reload());
     return true;
   }
 
@@ -180,6 +184,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       } catch (err) {
         console.error(`Kata: falha ao carregar o módulo "${mod.id}"`, err);
         if (recoverByReload(mod)) return;
+        showToast(t('moduleLoadError'), { kind: 'error' });
         if (current) markActiveTab(current);
         else content.textContent = t('moduleLoadError');
         return;

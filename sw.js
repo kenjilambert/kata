@@ -21,8 +21,10 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = '11e22f7f1cc3';
-const CACHE_NAME = `kata-${ASSET_VERSION}`;
+const ASSET_VERSION = '4318f5f44c81';
+// "v2": mudou a regra de guardar (confere o hash) — nome novo descarta os
+// caches antigos, que podem ter arquivo velho com versão nova.
+const CACHE_NAME = `kata-v2-${ASSET_VERSION}`;
 
 const PRECACHE = [
   // assets:precache:start
@@ -68,19 +70,53 @@ function isWrongHtml(url, response) {
   return !url.pathname.endsWith('.html') && (response.headers.get('content-type') || '').includes('text/html');
 }
 
+// o ?v= é o começo do sha256 do arquivo (tools/build-assets.py). Confere
+// antes de guardar: durante um deploy o servidor às vezes ainda entrega o
+// arquivo antigo pra URL nova, e aí a versão velha ficava guardada como
+// "imutável" pra sempre (foi o que quebrou a Ilusão num navegador).
+async function matchesVersion(url, response) {
+  const v = url.searchParams.get('v');
+  if (!v || !/^[0-9a-f]{8}$/.test(v)) return true;
+  try {
+    const buf = await response.clone().arrayBuffer();
+    const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))]
+      .slice(0, 4)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return hex === v;
+  } catch {
+    return true;
+  }
+}
+
+async function fetchVerified(request, url) {
+  let response = await fetch(request);
+  if (isWrongHtml(url, response) || (response.ok && !(await matchesVersion(url, response)))) {
+    // pula o cache do navegador
+    response = await fetch(new Request(request, { cache: 'reload' }));
+  }
+  if (response.ok && !isWrongHtml(url, response) && !(await matchesVersion(url, response))) {
+    // ainda velho (cache do servidor): pede com um endereço que ninguém guardou
+    const fresh = new URL(url);
+    fresh.searchParams.set('r', Date.now().toString(36));
+    const again = await fetch(fresh, { cache: 'no-store' });
+    if (again.ok && (await matchesVersion(url, again))) response = again;
+  }
+  return response;
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const url = new URL(request.url);
   const cached = await cache.match(request);
   if (cached && !isWrongHtml(url, cached)) return cached;
   if (cached) await cache.delete(request);
-  let response = await fetch(request);
-  // veio a página no lugar do arquivo (às vezes guardada pelo próprio
-  // navegador): pede de novo direto pro servidor, sem o cache do navegador
-  if (isWrongHtml(url, response)) response = await fetch(new Request(request, { cache: 'reload' }));
-  // só guarda resposta boa e de verdade — um 404, erro de rede ou página no
-  // lugar do arquivo guardado viraria "imutável" pra sempre.
-  if (response.ok && !isWrongHtml(url, response)) cache.put(request, response.clone());
+  const response = await fetchVerified(request, url);
+  // só guarda resposta boa, de verdade e da versão certa: um 404, erro de
+  // rede, página no lugar do arquivo ou arquivo antigo virariam "imutáveis".
+  if (response.ok && !isWrongHtml(url, response) && (await matchesVersion(url, response))) {
+    cache.put(request, response.clone());
+  }
   return response;
 }
 
