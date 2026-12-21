@@ -19,6 +19,7 @@ import { randomSeed, createRng } from '../../core/seed.js';
 import { showToast } from '../../ui/toast.js';
 import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, surfaceCount } from './engine.js';
 import { paletteFromPattern } from './palettes.js';
+import { BUILTIN_PRESETS, snapshot, applyPreset, loadSaved, storeSaved, encodePreset, presetFromHash, HASH_KEY } from './presets.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
@@ -39,7 +40,7 @@ const L = {
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', az: 'Azimute', el: 'Elevação',
     fov: 'Lente (fov)', zoom: 'Zoom', roll: 'Inclinar', offX: 'Deslocar X', offY: 'Deslocar Y', yaw: 'Girar objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
-    png: 'Baixar PNG', record: 'Gravar vídeo', stop: 'Parar e baixar', lucky: 'Estou com sorte', seed: 'Semente',
+    png: 'Baixar PNG', record: 'Gravar vídeo', stop: 'Parar e baixar', lucky: 'Estou com sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar preset', copyLink: 'Copiar link', deletePreset: 'Apagar preset', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', seed: 'Semente',
     newSeed: 'Sortear de novo', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', cubeN: 'Cubinhos por lado', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
     moves: 'Movimentos', rubikAlgo: 'Algoritmo', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
@@ -69,7 +70,7 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', az: 'Azimuth', el: 'Elevation',
     fov: 'Lens (fov)', zoom: 'Zoom', roll: 'Roll', offX: 'Shift X', offY: 'Shift Y', yaw: 'Spin object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
-    png: 'Download PNG', record: 'Record video', stop: 'Stop and download', lucky: "I'm feeling lucky", seed: 'Seed',
+    png: 'Download PNG', record: 'Record video', stop: 'Stop and download', lucky: "I'm feeling lucky", presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save preset', copyLink: 'Copy link', deletePreset: 'Delete preset', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
     newSeed: 'Reroll', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', cubeN: 'Cubies per side', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', rubikAlgo: 'Algorithm', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
@@ -215,6 +216,15 @@ export const objectModule = {
 
     engine = createObjectEngine(canvas);
     const S = objectState;
+    let savedPresets = loadSaved();
+    let presetSel = '';
+    // link com #object=…: abre esse resultado (uma vez; depois limpa o
+    // endereço pra um recarregar não desfazer o que a pessoa mexeu)
+    const fromLink = presetFromHash();
+    if (fromLink && applyPreset(fromLink, S, patternState, { hasObj: false })) {
+      history.replaceState(null, '', location.pathname + location.search);
+      queueMicrotask(() => showToast(tl('presetLoaded')));
+    }
     const sliders = {};
 
     function ratio() {
@@ -567,6 +577,76 @@ export const objectModule = {
       destroyers.forEach((d) => d());
       destroyers = [];
       sidebar.innerHTML = '';
+
+      // ---- presets ----
+      const lang = getLang();
+      const presetOpts = [
+        { value: '', label: tl('presetChoose') },
+        ...BUILTIN_PRESETS.map((p) => ({ value: 'b:' + p.id, label: tl('presetBuiltin') + ' · ' + (p.name[lang] || p.name.pt) })),
+        ...savedPresets.map((p, i) => ({ value: 's:' + i, label: tl('presetMine') + ' · ' + p.name })),
+      ];
+      const presetEls = [
+        createSelect({
+          label: tl('presetPick'),
+          options: presetOpts,
+          value: presetOpts.some((o) => o.value === presetSel) ? presetSel : '',
+          onChange: (v) => {
+            presetSel = v;
+            const pick = v.startsWith('b:')
+              ? BUILTIN_PRESETS.find((p) => 'b:' + p.id === v)?.preset
+              : v.startsWith('s:')
+                ? savedPresets[Number(v.slice(2))]?.preset
+                : null;
+            if (pick && applyPreset(pick, S, patternState, { hasObj: engine.hasObj() })) {
+              update(true);
+              layout();
+            }
+            buildSidebar();
+          },
+        }).el,
+      ];
+      const presetActions = document.createElement('div');
+      presetActions.className = 'mo-actions';
+      const saveBtn = createButton({
+        label: tl('savePreset'),
+        onClick: () => {
+          const base = tl('myPreset');
+          let n = savedPresets.length + 1;
+          while (savedPresets.some((p) => p.name === base + ' ' + n)) n++;
+          savedPresets = [...savedPresets, { name: base + ' ' + n, preset: snapshot(S, patternState) }];
+          storeSaved(savedPresets);
+          presetSel = 's:' + (savedPresets.length - 1);
+          showToast(tl('presetSaved'));
+          buildSidebar();
+        },
+      });
+      const linkBtn = createButton({
+        label: tl('copyLink'),
+        onClick: async () => {
+          const url = location.origin + location.pathname + '#' + HASH_KEY + '=' + encodePreset(snapshot(S, patternState));
+          try {
+            await navigator.clipboard.writeText(url);
+            showToast(tl('linkCopied'));
+          } catch {
+            showToast(tl('linkFail'), { kind: 'error' });
+          }
+        },
+      });
+      presetActions.append(saveBtn.el, linkBtn.el);
+      if (presetSel.startsWith('s:')) {
+        const delBtn = createButton({
+          label: tl('deletePreset'),
+          onClick: () => {
+            savedPresets = savedPresets.filter((_, i) => 's:' + i !== presetSel);
+            storeSaved(savedPresets);
+            presetSel = '';
+            buildSidebar();
+          },
+        });
+        presetActions.append(delBtn.el);
+      }
+      presetEls.push(presetActions);
+      sidebar.appendChild(createSection(tl('presets'), presetEls, { id: 'presets' }));
 
       // ---- objeto ----
       const fileInput = document.createElement('input');

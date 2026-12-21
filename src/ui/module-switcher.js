@@ -255,5 +255,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (current) moveActiveIndicator(current);
   });
 
-  if (modules.length) activate(modules[0]);
+  // link de preset (#<id do módulo>=…) já abre na aba certa
+  const fromHash = modules.find((mod) => location.hash.startsWith('#' + mod.id + '='));
+  if (modules.length) activate(fromHash || modules[0]);
 }

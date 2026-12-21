@@ -76,6 +76,8 @@ Depois abrir `http://localhost:5543`. Cache do `http.server`: se o navegador ser
                         patternState compartilhado (mesmos editores do Azulejo/Espelho; palettes.js
                         só converte). Lados que dividem cor se diferenciam pelo ÍCONE (ou acabamento),
                         nunca por cor fora do tema.
+                        presets.js = presets de fábrica (BUILTIN_PRESETS), salvos (localStorage)
+                        e link #object=<base64url>; module-switcher abre a aba do link.
 /tests               — node --test, só propriedades (sem snapshots de SVG)
 /tools               — build-assets.py (importmap/preload/versões/sw), make-icons.py (ícones PWA)
 ```
