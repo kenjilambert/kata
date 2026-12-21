@@ -10,7 +10,7 @@
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -58,10 +58,16 @@ uniform float uArms;     // Dentro de si: quantas voltas até repetir
 uniform int uFlip;       // Cubos: 0 parados, 1 onda, 2 todos juntos, 3 xadrez
 uniform float uMortar;   // Linhas tortas: espessura da junta
 uniform vec3 uMid;       // a cor do tema mais perto do meio entre clara e escura
+uniform float uTrail;    // rastro: quanto os momentos anteriores ficam
+uniform float uDiskC;    // Disco: centro do círculo de cada lado
+uniform float uDiskR;    // Disco: raio desse círculo
+uniform float uDiskS;    // Disco: meio lado do quadrado do meio (no modelo de Klein)
+uniform int uHidden;     // 3D escondido: qual forma
 out vec4 outColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
 float ps; // tamanho de um pixel em unidades da figura
+float tm; // o tempo deste desenho (o rastro desenha momentos anteriores)
 
 vec3 seq(float i) {
   int k = int(mod(i + uColOff, float(uSeqN)));
@@ -142,12 +148,12 @@ vec3 tunnel(vec2 p) {
   float a = atan(p.y, p.x);
   float n = snapTile(max(8.0, 2.0 * floor(uDensity * 0.5)));
   if (uShapes == 1) {
-    vec2 g = vec2(a / TAU * n, -log(r) * n / TAU + uTime * 0.6);
+    vec2 g = vec2(a / TAU * n, -log(r) * n / TAU + tm * 0.6);
     g.x += g.y * uTwist * 0.5;
     return tileAt(g, n, ps * n / (TAU * r));
   }
   float z = 0.32 / r;
-  float ring = z * uDensity * 0.35 + uTime;
+  float ring = z * uDensity * 0.35 + tm;
   float idx = floor(ring);
   if (uChecker == 1) {
     float m = max(4.0, 2.0 * floor(uDensity * 0.375)); // par: senão o xadrez quebra onde o ângulo fecha
@@ -165,10 +171,10 @@ vec3 spiral(vec2 p) {
   if (uShapes == 1) {
     float m = snapTile(max(6.0, floor(uDensity * 0.5)));
     vec2 L = vec2(a / TAU * m, log(r) * m / TAU);
-    vec2 g = vec2(L.x + L.y * (0.15 + uTwist * 0.8) - uTime * 0.5, L.y - uTime * 0.3);
+    vec2 g = vec2(L.x + L.y * (0.15 + uTwist * 0.8) - tm * 0.5, L.y - tm * 0.3);
     return tileAt(g, m, ps * m / (TAU * r));
   }
-  float ph = a / TAU * n + log(r) * uTwist * 3.5 - uTime;
+  float ph = a / TAU * n + log(r) * uTwist * 3.5 - tm;
   return seq(floor(ph));
 }
 
@@ -177,12 +183,12 @@ vec3 wave(vec2 p) {
   float r = max(length(p), 1e-4);
   float a = atan(p.y, p.x);
   float n = snapSeq(max(6.0, floor(uDensity)));
-  float x = log(r) * (1.5 + uTwist * 3.0) - uTime * 0.5;
+  float x = log(r) * (1.5 + uTwist * 3.0) - tm * 0.5;
   float w = uWave == 1 ? tri(x) : sin(x * TAU);
   if (uShapes == 1) {
     // menos casas e onda mais curta: com forma em cada casa, mais que isso vira chiado
     float m = snapTile(2.0 * max(4.0, floor(uDensity * 0.3)));
-    vec2 g = vec2(a / TAU * m + w * 0.14, log(r) * m / TAU - uTime * 0.25);
+    vec2 g = vec2(a / TAU * m + w * 0.14, log(r) * m / TAU - tm * 0.25);
     return tileAt(g, m, ps * m / (TAU * r));
   }
   float ph = a / TAU * n + w * 0.45;
@@ -197,10 +203,10 @@ vec3 squares(vec2 p) {
   if (uShapes == 1) {
     float m = 4.0 * max(2.0, floor(uDensity / 5.0));
     float a2 = atan(q.y, q.x);
-    vec2 g = vec2(a2 / TAU * m, log(d) * m / TAU - uTime * 0.6);
+    vec2 g = vec2(a2 / TAU * m, log(d) * m / TAU - tm * 0.6);
     return tileAt(g, m, ps * m / (TAU * d));
   }
-  float ph = log(d) * uDensity * 0.45 - uTime;
+  float ph = log(d) * uDensity * 0.45 - tm;
   return seq(floor(ph));
 }
 
@@ -215,9 +221,9 @@ vec3 bulge(vec2 q, vec2 p) {
     if (uShapes == 1) {
       float lat = asin(clamp(p.y / R, -1.0, 1.0));
       float cz = sqrt(max(1.0 - d2 / (R * R), 0.02));
-      return tileAt(vec2(lon * R * k + uTime * 0.6, lat * R * k), 0.0, ps * k / cz);
+      return tileAt(vec2(lon * R * k + tm * 0.6, lat * R * k), 0.0, ps * k / cz);
     }
-    return seq(floor(lon * R * k + uTime));
+    return seq(floor(lon * R * k + tm));
   }
   if (uShapes == 1) return tileAt(q * k + vec2(0.5, 0.0), 0.0, ps * k);
   return seq(floor(q.x * k));
@@ -226,9 +232,9 @@ vec3 bulge(vec2 q, vec2 p) {
 // Tremor: tijolinhos deitados no fundo, em pé dentro do círculo
 vec3 shimmer(vec2 q, vec2 p) {
   float k = uDensity * 0.25;
-  vec2 off = vec2(cos(uTime * 0.9), sin(uTime * 0.9)) * 0.035;
+  vec2 off = vec2(cos(tm * 0.9), sin(tm * 0.9)) * 0.035;
   bool inside = length(p - off) < 0.55;
-  vec2 g = inside ? vec2(q.y * k, q.x * k * 4.0) : vec2(q.x * k + uTime * 0.04, q.y * k * 4.0);
+  vec2 g = inside ? vec2(q.y * k, q.x * k * 4.0) : vec2(q.x * k + tm * 0.04, q.y * k * 4.0);
   // casas maiores (as finas viravam chiado), mas ainda deitadas 2:1: é a
   // diferença de direção dentro/fora que faz o disco tremer
   if (uShapes == 1) return tileAt(vec2(g.x * 0.5, g.y * 0.25), 0.0, ps * k);
@@ -248,7 +254,7 @@ vec3 drift(vec2 p) {
   float v = log(r) * m / TAU;
   float ring = floor(v);
   float dir = mod(ring, 2.0) < 0.5 ? 1.0 : -1.0;
-  float u = a / TAU * m + uTime * 0.15 * dir + ring * 0.5;
+  float u = a / TAU * m + tm * 0.15 * dir + ring * 0.5;
   vec2 l = vec2(fract(u), fract(v)) - 0.5;
   float s = 0.075 * dir;
   if (uShapes == 1) {
@@ -274,7 +280,7 @@ vec3 drift(vec2 p) {
 // Inchaço: uma lente passeando por cima da grade, estufando os ladrilhos
 vec3 swell(vec2 p) {
   float k = uDensity * 0.2;
-  vec2 c = 0.42 * vec2(sin(uTime * 0.35), cos(uTime * 0.27));
+  vec2 c = 0.42 * vec2(sin(tm * 0.35), cos(tm * 0.27));
   vec2 v = p - c;
   float R = 0.8;
   float x = length(v) / R;
@@ -287,7 +293,7 @@ vec3 swell(vec2 p) {
 // girado uInfTurn. O ponto fica no menor quadrado (girado) que o contém.
 vec3 infinite(vec2 p) {
   float lr = log(uInfR);
-  float f = fract(uTime * 0.35);
+  float f = fract(tm * 0.35);
   float k = uInfK;
   if (uInfR < 1.9) k = 2.0 * ceil(k / 2.0); // 1,5 × casas tem que dar inteiro
   float r = max(length(p), 1e-5);
@@ -332,8 +338,8 @@ vec3 cubes(vec2 p) {
   vec2 id = floor((g - gv) * vec2(2.0, 1.1547) + 0.5);
   float dist = length(g - gv) / k;
   float fl = 0.0;
-  if (uFlip == 1) fl = step(0.5, fract(uTime * 0.25 - dist * (0.6 + uTwist * 2.0)));
-  else if (uFlip == 2) fl = step(0.5, fract(uTime * 0.25));
+  if (uFlip == 1) fl = step(0.5, fract(tm * 0.25 - dist * (0.6 + uTwist * 2.0)));
+  else if (uFlip == 2) fl = step(0.5, fract(tm * 0.25));
   else if (uFlip == 3) fl = mod(id.x + floor(id.y * 0.5), 2.0);
   vec2 v = fl > 0.5 ? -gv : gv;
   // três faces entre os raios de 30°, 150° e 270°
@@ -362,7 +368,7 @@ vec3 cafe(vec2 p) {
   float k = max(3.0, uDensity * 0.22);
   vec2 g = p * k;
   float row = floor(g.y);
-  float sh = (tri(row * 0.25 + uTime * 0.12) * 0.5 + 0.5) * (0.2 + uTwist * 0.8);
+  float sh = (tri(row * 0.25 + tm * 0.12) * 0.5 + 0.5) * (0.2 + uTwist * 0.8);
   g.x += sh;
   float m = fract(g.y);
   float mort = 0.03 + uMortar * 0.16;
@@ -376,6 +382,125 @@ vec3 cafe(vec2 p) {
   return mix(c, uMean, smoothstep(0.3, 0.9, f));
 }
 
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 cdiv(vec2 a, vec2 b) { return vec2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b); }
+
+// Disco infinito: quadrados do Azulejo num disco hiperbólico, cada vez
+// menores até a borda, sem nunca acabar (q quadrados em cada canto)
+vec3 disk(vec2 p) {
+  vec2 z = p / 0.96;
+  if (dot(z, z) >= 1.0) return uInk;
+  float sc = 1.0 / 0.96;
+  // o disco desliza (uma translação que respeita a geometria dele)
+  vec2 t = (0.15 + uTwist * 0.5) * vec2(cos(tm * 0.21), sin(tm * 0.17));
+  vec2 den = vec2(1.0, 0.0) + cmul(vec2(t.x, -t.y), z);
+  sc *= (1.0 - dot(t, t)) / dot(den, den);
+  z = cdiv(z + t, den);
+  z = rot(tm * 0.08) * z;
+  float flips = 0.0;
+  float tag = 0.0;
+  float R2 = uDiskR * uDiskR;
+  for (int i = 0; i < 60; i++) {
+    float k = floor(atan(z.y, z.x) / (PI * 0.5) + 0.5);
+    float an = k * PI * 0.5;
+    vec2 d = z - uDiskC * vec2(cos(an), sin(an));
+    float dd = dot(d, d);
+    if (dd >= R2) break;
+    z = uDiskC * vec2(cos(an), sin(an)) + d * (R2 / dd);
+    sc *= R2 / dd;
+    flips += 1.0;
+    tag = mod(tag * 3.0 + k + 1.0, 7.0);
+  }
+  vec2 kz = 2.0 * z / (1.0 + dot(z, z));
+  vec2 uv = clamp(kz / (2.0 * uDiskS) + 0.5, 0.0, 1.0);
+  vec2 id = vec2(flips, tag);
+  vec3 bg, fg;
+  tileColors(id, bg, fg);
+  float f = ps * sc / uDiskS;
+  vec3 c = bg;
+  if (uShapes == 1) c = mix(bg, fg, maskAt(uv, id, f));
+  return mix(c, uMean, smoothstep(0.25, 0.8, f));
+}
+
+// Dobra: listras retas dobradas por ondas largas; onde o mouse olha, uma
+// lente empurra as linhas pros lados. A grossura muda ao longo da linha
+vec3 bend(vec2 p) {
+  float k = uDensity * 0.45;
+  float amp = 0.35 + uTwist;
+  float w = sin(p.x * 2.1 + tm * 0.55) * 0.09 + sin(p.x * 1.05 - tm * 0.33 + p.y * 1.4) * 0.07;
+  vec2 L = uLook * vec2(uRes.x, uRes.y) / min(uRes.x, uRes.y) - uCenter;
+  float lens = exp(-dot(p - L, p - L) * 3.5);
+  float y = p.y + w * amp - (p.y - L.y) * lens * (0.5 + uTwist * 0.8);
+  float ph = y * k;
+  float f = ps * k * (1.0 + lens);
+  if (uShapes == 1) return tileAt(vec2(p.x * k * 0.5 + tm * 0.1, ph), 0.0, f);
+  float th = 0.5 + 0.38 * sin(p.x * 1.6 - tm * 0.4 + floor(ph) * 0.7);
+  float n = floor(ph);
+  vec3 c = fract(ph) < th ? seq(n * 2.0) : seq(n * 2.0 + 1.0);
+  return mix(c, uMean, smoothstep(0.35, 0.9, f));
+}
+
+// 3D escondido: um estereograma. Cada faixa repete a de antes, um pouco
+// mais perto onde a forma escondida está; olhando através da tela ela salta
+float hiddenDepth(vec2 p) {
+  vec2 c = rot(tm * 0.3) * p / (0.9 + 0.08 * sin(tm * 0.6));
+  vec2 l = c * 0.5 + 0.5;
+  if (l.x < 0.0 || l.y < 0.0 || l.x > 1.0 || l.y > 1.0 || uShapeN < 1) return 0.0;
+  float k = mod(float(uHidden), float(uShapeN));
+  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
+  return textureLod(uAtlas, (cell + clamp(l, 0.01, 0.99)) * 0.25, 1.5).a;
+}
+vec3 stereo(vec2 p) {
+  float aspect = uRes.x / min(uRes.x, uRes.y);
+  float P = 2.0 * aspect / max(5.0, floor(uDensity * 0.3));
+  float left = -aspect;
+  float relief = 0.06 + uTwist * 0.12;
+  float x = p.x;
+  for (int i = 0; i < 48; i++) {
+    if (x < left + P) break;
+    x -= P * (1.0 - relief * hiddenDepth(vec2(x - P * 0.5, p.y)));
+  }
+  float cells = 5.0;
+  vec2 g = vec2((x - left) / P * cells, p.y / P * cells);
+  return tileAt(g, 0.0, ps * cells / P);
+}
+
+// Caminhos: ladrilhos de dois arcos que se ligam em caminhos contínuos e
+// giram em onda, refazendo os caminhos
+vec3 truchet(vec2 p) {
+  float k = max(2.0, uDensity * 0.22);
+  vec2 g = p * k;
+  vec2 id = floor(g);
+  vec2 l = fract(g) - 0.5;
+  float o = hash(id) < 0.5 ? 0.0 : 1.0;
+  float dist = length(id / k);
+  float ph = 0.0;
+  if (uFlip == 1) ph = tm * 0.25 - dist * (0.6 + uTwist * 2.0);
+  else if (uFlip == 2) ph = tm * 0.25;
+  else if (uFlip == 3) ph = tm * 0.25 + mod(id.x + id.y, 2.0) * 0.5;
+  float n = floor(ph);
+  float u = fract(ph);
+  o = mod(o + n, 2.0);
+  float turn = uFlip == 0 ? 0.0 : smoothstep(0.7, 1.0, u);
+  l = rot(turn * PI * 0.5) * l;
+  vec2 c1 = o < 0.5 ? vec2(-0.5, -0.5) : vec2(0.5, -0.5);
+  vec2 c2 = -c1;
+  float d1 = length(l - c1), d2 = length(l - c2);
+  float d = min(abs(d1 - 0.5), abs(d2 - 0.5));
+  float wdt = 0.05 + uMortar * 0.2;
+  float f = ps * k;
+  float side = (d1 < 0.5 || d2 < 0.5) ? 0.0 : 1.0;
+  float par = mod(id.x + id.y + o, 2.0);
+  vec3 A, B, band;
+  if (uMode == 0) { A = uLight; B = uInk; band = uMid; }
+  else if (uMode == 1) { A = col(0.0); B = uInk; band = uLight; }
+  else { A = col(0.0); B = col(1.0); band = col(2.0); }
+  if (uInvert == 1) { vec3 t = A; A = B; B = t; }
+  vec3 c = abs(side - par) < 0.5 ? A : B;
+  c = mix(c, band, 1.0 - smoothstep(wdt - f, wdt + f, d));
+  return mix(c, uMean, smoothstep(0.3, 0.9, f));
+}
+
 // Caleidoscópio: fatias espelhadas de uma grade que gira e anda
 vec3 kaleido(vec2 p) {
   float r = length(p);
@@ -385,7 +510,7 @@ vec3 kaleido(vec2 p) {
   float a2 = mod(a, seg);
   if (a2 > seg * 0.5) a2 = seg - a2;
   vec2 v = r * vec2(cos(a2), sin(a2));
-  v = rot(uTime * 0.15 + uTwist) * v + vec2(uTime * 0.12, 0.0);
+  v = rot(tm * 0.15 + uTwist) * v + vec2(tm * 0.12, 0.0);
   float k = uDensity * 0.18;
   return tileAt(v * k, 0.0, ps * k);
 }
@@ -394,11 +519,11 @@ vec3 kaleido(vec2 p) {
 vec3 moire(vec2 p) {
   float k = uDensity * 0.3;
   vec2 g1 = p * k;
-  vec2 g2 = rot(0.05 + uTwist * 0.1 + 0.04 * sin(uTime * 0.4)) * p * k * 1.035;
+  vec2 g2 = rot(0.05 + uTwist * 0.1 + 0.04 * sin(tm * 0.4)) * p * k * 1.035;
   float f = ps * k;
   // sempre listras finas: o efeito precisa de repetição fina (forma vira ruído)
   // uChecker 1 = dois anéis (a torção afasta os centros); 0 = anel e linhas
-  vec2 o = vec2(0.08 + uTwist * 0.3 + 0.1 * sin(uTime * 0.3), 0.0);
+  vec2 o = vec2(0.08 + uTwist * 0.3 + 0.1 * sin(tm * 0.3), 0.0);
   float m1 = step(0.5, fract(length(p + o) * k));
   float m2 = uChecker == 1 ? step(0.5, fract(length(p - o) * k)) : step(0.5, fract(g2.x));
   float band = floor(length(p) * 3.0);
@@ -414,7 +539,7 @@ vec3 pulse(vec2 p) {
   vec2 g = p * k;
   vec2 id = floor(g);
   vec2 cc = (id + 0.5) / k;
-  float s = 0.55 + 0.45 * sin(length(cc) * 6.0 - uTime * 2.5);
+  float s = 0.55 + 0.45 * sin(length(cc) * 6.0 - tm * 2.5);
   vec2 l = (fract(g) - 0.5) / s + 0.5;
   float inside = step(0.0, min(l.x, l.y)) * step(max(l.x, l.y), 1.0);
   float f = ps * k / s;
@@ -429,7 +554,7 @@ vec3 pulse(vec2 p) {
 // Redemoinho: a grade torce pro meio e destorce, como água no ralo
 vec3 swirl(vec2 p) {
   float r = length(p);
-  float th = (0.6 + uTwist * 2.0) * exp(-r * 1.6) * sin(uTime * 0.5) * 2.0;
+  float th = (0.6 + uTwist * 2.0) * exp(-r * 1.6) * sin(tm * 0.5) * 2.0;
   vec2 v = rot(th) * p;
   float k = uDensity * 0.2;
   return tileAt(v * k + 0.5, 0.0, ps * k * (1.0 + abs(th) * 0.4));
@@ -480,21 +605,38 @@ vec3 shade(vec2 frag) {
   if (uKind == 13) return droste(p);
   if (uKind == 14) return cubes(p);
   if (uKind == 15) return cafe(p);
+  if (uKind == 16) return disk(p);
+  if (uKind == 17) return bend(p);
+  if (uKind == 18) return stereo(p);
+  if (uKind == 19) return truchet(p);
   return swirl(p);
 }
 
 void main() {
+  // rastro: o desenho de agora e três momentos antes, cada um mais fraco
+  int E = uTrail > 0.001 ? 4 : 1;
+  int taps = E > 1 ? min(uTaps, 2) : uTaps;
+  float T = float(taps);
+  float gap = 0.08 + uTrail * 0.3;
   vec3 acc = vec3(0.0);
-  float T = float(uTaps);
-  for (int i = 0; i < 4; i++) {
-    if (i >= uTaps) break;
-    for (int j = 0; j < 4; j++) {
-      if (j >= uTaps) break;
-      vec2 o = (vec2(float(i), float(j)) + 0.5) / T - 0.5;
-      acc += shade(gl_FragCoord.xy + o);
+  float wsum = 0.0;
+  for (int e = 0; e < 4; e++) {
+    if (e >= E) break;
+    tm = uTime - float(e) * gap;
+    float w = e == 0 ? 1.0 : pow(0.25 + uTrail * 0.5, float(e));
+    vec3 a = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      if (i >= taps) break;
+      for (int j = 0; j < 4; j++) {
+        if (j >= taps) break;
+        vec2 o = (vec2(float(i), float(j)) + 0.5) / T - 0.5;
+        a += shade(gl_FragCoord.xy + o);
+      }
     }
+    acc += w * a / (T * T);
+    wsum += w;
   }
-  outColor = vec4(acc / (T * T), 1.0);
+  outColor = vec4(acc / wsum, 1.0);
 }`;
 
 function hexToRgb(hex) {
@@ -513,6 +655,18 @@ function midColor(pal, roles) {
   const target = (lum(roles.light) + lum(roles.ink)) / 2;
   const cols = themeColors(pal);
   return cols.reduce((best, c) => (Math.abs(lum(c) - target) < Math.abs(lum(best) - target) ? c : best), cols[0] || roles.light);
+}
+
+// Disco infinito: quadrados com q em cada canto (só dá com q ≥ 5). O lado
+// de cada quadrado é um círculo que cruza a borda do disco em ângulo reto
+function diskGeometry(q) {
+  const a = Math.PI / 4;
+  const b = Math.PI / Math.max(5, Math.min(8, q));
+  const R = Math.acosh(1 / Math.tan(a) / Math.tan(b));
+  const rv = Math.tanh(R / 2);
+  const c = (rv * rv + 1) / (2 * rv * Math.cos(a));
+  const kv = (2 * rv) / (1 + rv * rv);
+  return { c, r: Math.sqrt(c * c - 1), s: kv * Math.cos(a) };
 }
 
 export function createIllusionEngine(canvas) {
@@ -538,7 +692,7 @@ export function createIllusionEngine(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid'])
+  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden'])
     U[n] = gl.getUniformLocation(prog, n);
 
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
@@ -572,7 +726,7 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30 };
+  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0 };
   // o olhar anda suave até onde o mouse está
   let lookCur = [0, 0];
   let lookTo = [0, 0];
@@ -608,7 +762,7 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uTwist, opts.twist);
     gl.uniform1i(U.uWave, opts.wave === 'zigzag' ? 1 : 0);
     gl.uniform1i(U.uChecker, (opts.kind === 'moire' ? opts.moireMix !== 'lines' : opts.checker) ? 1 : 0);
-    gl.uniform1i(U.uRepeat, opts.repeat);
+    gl.uniform1i(U.uRepeat, opts.kind === 'stereo' ? 1 : opts.repeat);
     gl.uniform1i(U.uTaps, taps);
     gl.uniform3fv(U.uSeq, flat);
     gl.uniform1i(U.uSeqN, sq.length);
@@ -645,6 +799,12 @@ export function createIllusionEngine(canvas) {
     gl.uniform1i(U.uFlip, { still: 0, wave: 1, all: 2, checker: 3 }[opts.cubeFlip] ?? 1);
     gl.uniform1f(U.uMortar, Math.max(0, Math.min(1, (opts.mortar ?? 30) / 100)));
     gl.uniform3fv(U.uMid, hexToRgb(midColor(pal, roles)));
+    gl.uniform1f(U.uTrail, opts.motion ? Math.max(0, Math.min(1, (opts.trail || 0) / 100)) : 0);
+    const dk = diskGeometry(opts.diskQ || 5);
+    gl.uniform1f(U.uDiskC, dk.c);
+    gl.uniform1f(U.uDiskR, dk.r);
+    gl.uniform1f(U.uDiskS, dk.s);
+    gl.uniform1i(U.uHidden, Math.max(0, opts.hidden || 0));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

@@ -72,6 +72,12 @@ const L = {
     h_pulse: 'As formas incham e murcham numa onda que sai do centro.',
     h_swirl: 'A grade torce pro meio e destorce, como água no ralo.',
     k_droste: 'Dentro de si', k_cubes: 'Cubos', k_cafe: 'Linhas tortas',
+    k_disk: 'Disco infinito', k_bend: 'Dobra', k_stereo: '3D escondido', k_truchet: 'Caminhos',
+    h_disk: 'Quadrados do Azulejo num disco que nunca acaba: cada vez menores até a borda, e nenhum sobra.',
+    h_bend: 'Listras retas dobradas por ondas largas. Passe o mouse: onde ele está, uma lente afasta as linhas.',
+    h_stereo: 'Tem uma forma escondida em 3D. Olhe através da tela, como se focasse longe, até as faixas se juntarem.',
+    h_truchet: 'Cada casa tem dois arcos que se ligam com os vizinhos em caminhos sem fim; as casas giram e refazem os caminhos.',
+    diskQ: 'Quadrados em cada canto', diskMove: 'Deslize', bendAmt: 'Dobra', relief: 'Relevo', hidden: 'Forma escondida', stripes: 'Faixas', lineW: 'Espessura', trail: 'Rastro', trailHint: 'Cada quadro deixa um eco dos anteriores.',
     h_droste: 'O Infinito enrolado nele mesmo: dar uma volta no centro leva pra dentro da própria imagem.',
     h_cubes: 'Cada hexágono é um cubo. O mesmo desenho visto de cima ou de baixo: os cubos viram do avesso.',
     h_cafe: 'As juntas entre as fileiras são retas, mas parecem inclinadas.',
@@ -104,6 +110,12 @@ const L = {
     h_pulse: 'The shapes swell and shrink in a wave coming out of the center.',
     h_swirl: 'The grid twists toward the middle and untwists, like water in a drain.',
     k_droste: 'Inside itself', k_cubes: 'Cubes', k_cafe: 'Crooked lines',
+    k_disk: 'Endless disk', k_bend: 'Bend', k_stereo: 'Hidden 3D', k_truchet: 'Paths',
+    h_disk: 'Azulejo squares in a disk that never ends: smaller and smaller toward the edge, none left over.',
+    h_bend: 'Straight stripes bent by wide waves. Move the mouse: where it is, a lens pushes the lines apart.',
+    h_stereo: 'There is a shape hidden in 3D. Look through the screen, as if focusing far away, until the strips merge.',
+    h_truchet: 'Each tile has two arcs that join the neighbors into endless paths; the tiles turn and remake the paths.',
+    diskQ: 'Squares at each corner', diskMove: 'Glide', bendAmt: 'Bend', relief: 'Relief', hidden: 'Hidden shape', stripes: 'Strips', lineW: 'Thickness', trail: 'Trail', trailHint: 'Each frame leaves an echo of the previous ones.',
     h_droste: 'The Endless zoom rolled into itself: one turn around the center takes you inside the picture.',
     h_cubes: 'Each hexagon is a cube. The same drawing seen from above or below: the cubes turn inside out.',
     h_cafe: 'The joints between the rows are straight, but they look slanted.',
@@ -161,6 +173,9 @@ export const illusionState = {
   arms: 2,
   cubeFlip: 'wave',
   mortar: 30,
+  trail: 0,
+  diskQ: 5,
+  hidden: 0,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -181,6 +196,10 @@ const FIG_ICONS = {
   droste: '<path d="M1.5 1.5h15v15h-15Zm3 3v9h9v-9Z" fill-rule="evenodd"/><path d="m7.6 5.6 5 1.4-1.4 5-5-1.4Zm1.3 2-.6 2.1 2.1.6.6-2.1Z" fill-rule="evenodd"/>',
   cubes: '<path d="M9 1.5 15.5 5.25 9 9 2.5 5.25Z"/><path d="M2.5 6.6 8.3 10v6.5L2.5 13.1Z"/><path d="M15.5 6.6v6.5l-5.8 3.4V10Zm-1.4 2.4-3 1.8v3.2l3-1.8Z" fill-rule="evenodd"/>',
   cafe: '<path d="M1.5 1.5h4.5v3.6H1.5Zm9 0H15v3.6h-4.5ZM3.6 7.2h4.5v3.6H3.6Zm9 0h3.9v3.6h-3.9ZM1.5 12.9h4.5v3.6H1.5Zm9 0H15v3.6h-4.5Z"/>',
+  disk: '<circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.6 6.6h4.8v4.8H6.6Z"/><path d="M12.6 7.2h2v3.6h-2ZM3.4 7.2h2v3.6h-2ZM7.2 3.4h3.6v2H7.2Zm0 9.2h3.6v2H7.2Z"/>',
+  bend: '<path d="M1.5 3.5q3.5-2 7.5 0t7.5 0v2q-3.5 2-7.5 0t-7.5 0Zm0 5q3.5 3 7.5 0t7.5 0v2q-3.5 3-7.5 0t-7.5 0Zm0 5q3.5-2 7.5 0t7.5 0v2q-3.5 2-7.5 0t-7.5 0Z"/>',
+  stereo: '<path d="M1.5 2h4v14h-4Zm5.5 0h4v14H7Zm5.5 0h4v14h-4Z" opacity=".45"/><path d="M5 6.5h8v5H5Z"/>',
+  truchet: '<path d="M1.5 1.5h7.5a7.5 7.5 0 0 1-7.5 7.5Zm15 0v7.5A7.5 7.5 0 0 1 9 1.5Zm-15 15V9A7.5 7.5 0 0 1 9 16.5Zm15 0H9A7.5 7.5 0 0 1 16.5 9Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -389,6 +408,9 @@ export const illusionModule = {
       S.arms = pick([2, 2, 3, 4]);
       S.cubeFlip = pick(['wave', 'wave', 'all', 'checker', 'still']);
       S.mortar = pick([15, 30, 45]);
+      S.diskQ = pick([5, 5, 6, 7]);
+      S.trail = Math.random() < 0.7 ? 0 : pick([30, 50, 70]);
+      S.hidden = Math.floor(Math.random() * 4);
       S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
@@ -439,9 +461,9 @@ export const illusionModule = {
       // seletor, e o valor marcado só aparece na linha dele
       // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
       const GROUPS = [
-        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'swirl']],
-        ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift']],
-        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire']],
+        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo']],
+        ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
+        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {
@@ -463,7 +485,7 @@ export const illusionModule = {
       pane.appendChild(createSection(tl('figure'), figEls, { id: 'il-figure' }));
 
       // formas (as opções só aparecem com elas ligadas; a Deriva não usa)
-      if (S.kind !== 'drift' && S.kind !== 'moire') {
+      if (!['drift', 'moire', 'truchet'].includes(S.kind)) {
         const shEls = [
           createToggleSwitch({ label: tl('shapesOn'), value: S.shapesOn, onChange: (v) => ((S.shapesOn = v), update(), buildSidebar()) }).el,
         ];
@@ -485,7 +507,9 @@ export const illusionModule = {
       // desenho
       const drawEls = [];
       const STRIPED = ['tunnel', 'spiral', 'wave', 'squares'];
-      if (S.kind === 'infinite' || S.kind === 'droste') {
+      if (S.kind === 'disk') {
+        // sem densidade: o disco já tem todos os tamanhos
+      } else if (S.kind === 'infinite' || S.kind === 'droste') {
         if (S.kind === 'droste')
           drawEls.push(createStepper({ label: tl('arms'), min: 1, max: 4, step: 1, value: S.arms, onChange: (v) => ((S.arms = v), update()) }).el);
         drawEls.push(
@@ -514,7 +538,7 @@ export const illusionModule = {
         const counted = countFor(S.kind, S.shapesOn, 24, N, q) !== null;
         drawEls.push(
           createStepper({
-            label: tl((STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' ? 'density' : 'cells'),
+            label: tl(S.kind === 'stereo' ? 'stripes' : (STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' || (S.kind === 'bend' && !S.shapesOn) ? 'density' : 'cells'),
             min: 0,
             max: vals.length - 1,
             step: 1,
@@ -533,6 +557,19 @@ export const illusionModule = {
         if (S.cubeFlip === 'wave')
           drawEls.push(createSlider({ label: tl('waveWidth'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el);
       }
+      const pct = (key, label, step = 1) =>
+        createSlider({ label: tl(label), min: 0, max: 100, step, value: key === 'twist' ? Math.round(S.twist * 100) : S[key], formatValue: (v) => `${v}%`, onChange: (v) => ((S[key] = key === 'twist' ? v / 100 : v), update()) }).el;
+      if (S.kind === 'disk') drawEls.push(createStepper({ label: tl('diskQ'), min: 5, max: 8, step: 1, value: S.diskQ, onChange: (v) => ((S.diskQ = v), update()) }).el, pct('twist', 'diskMove'));
+      if (S.kind === 'bend') drawEls.push(pct('twist', 'bendAmt'));
+      if (S.kind === 'stereo') {
+        const n = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
+        drawEls.push(pct('twist', 'relief'), createStepper({ label: tl('hidden'), min: 1, max: n, step: 1, value: Math.min(n, (S.hidden || 0) + 1), onChange: (v) => ((S.hidden = v - 1), update()) }).el);
+      }
+      if (S.kind === 'truchet') {
+        drawEls.push(seg('cubeFlip', ['wave', 'all', 'checker', 'still'].map((k) => ({ value: k, label: tl('f_' + k) })), { rebuild: true }));
+        if (S.cubeFlip === 'wave') drawEls.push(pct('twist', 'waveWidth'));
+        drawEls.push(pct('mortar', 'lineW', 5));
+      }
       if (S.kind === 'cafe')
         drawEls.push(
           createSlider({ label: tl('shift'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el,
@@ -544,7 +581,7 @@ export const illusionModule = {
         drawEls.push(
           createToggleSwitch({ label: tl('checker'), value: S.checker, onChange: (v) => ((S.checker = v), update(), buildSidebar()) }).el
         );
-      drawEls.push(seg('repeat', [1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? '1' : `${n}×${n}` }))));
+      if (S.kind !== 'stereo') drawEls.push(seg('repeat', [1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? '1' : `${n}×${n}` }))));
       const center = createButton({
         label: tl('recenter'),
         onClick: () => {
@@ -579,7 +616,15 @@ export const illusionModule = {
       // movimento
       if (S.motion)
         pane.appendChild(
-          createSection(tl('motion'), [seg('speed', ['slow', 'medium', 'fast'].map((k) => ({ value: k, label: tl(k) })))], { id: 'il-motion' })
+          createSection(
+            tl('motion'),
+            [
+              seg('speed', ['slow', 'medium', 'fast'].map((k) => ({ value: k, label: tl(k) }))),
+              createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update()) }).el,
+              hint(tl('trailHint')),
+            ],
+            { id: 'il-motion' }
+          )
         );
       orderSections(pane, { rest: ['il-motion'] });
       sidebar.appendChild(pane);
