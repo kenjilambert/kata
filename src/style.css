@@ -456,9 +456,11 @@ body {
   margin: 0;
   background: transparent;
   /* +15% (era 0 18px / clamp(13px,1.1vw,14px)) */
-  padding: 0 21px;
+  /* com 9 abas a fileira não cabia entre o logo e o idioma em telas de
+     notebook: o respiro lateral encolhe junto com a tela. */
+  padding: 0 clamp(9px, calc((100vw - 760px) / 30), 21px);
   border-radius: var(--radius-pill);
-  font-size: clamp(15px, 1.27vw, 16px);
+  font-size: clamp(14px, 1.27vw, 16px);
   font-family: inherit;
   font-weight: 700;
   white-space: nowrap;
