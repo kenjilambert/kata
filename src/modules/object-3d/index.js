@@ -1,0 +1,757 @@
+// Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
+// formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
+// fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { createSlider } from '../../ui/controls/slider.js';
+import { createSelect } from '../../ui/controls/select.js';
+import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
+import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { createSection } from '../../ui/controls/section.js';
+import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
+import { downloadBlob } from '../../core/export.js';
+import { randomSeed, createRng } from '../../core/seed.js';
+import { showToast } from '../../ui/toast.js';
+import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, surfaceCount } from './engine.js';
+import { PALETTE_KEYS, ALL_PALETTES, clonePalette } from './palettes.js';
+
+// textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
+const L = {
+  pt: {
+    shape: 'Objeto', cube: 'Cubo', tower: 'Torre', sphere: 'Esfera', torus: 'Toro', knot: 'Nó', capsule: 'Cápsula',
+    cylinder: 'Cilindro', obj: 'Modelo importado', importObj: 'Importar .obj / .stl', modelUp: 'Eixo pra cima', height: 'Altura', faces: 'Faces', face: 'Face',
+    all: 'Todas', right: 'Direita', left: 'Esquerda', top: 'Topo', bottom: 'Base', front: 'Frente', back: 'Trás',
+    div: 'Quadrados por lado', icon: 'Ícone', none: 'Nenhum', random: 'Aleatório', iconOrient: 'Rotação do ícone',
+    iconScale: 'Tamanho do ícone', iconDensity: 'Quantos têm ícone', iconStrength: 'Força do ícone',
+    grid: 'Grade', gap: 'Vão entre quadrados', depth: 'Espessura', core: 'Miolo escuro', lines: 'Linhas',
+    lineWeight: 'Peso da linha', density: 'Densidade da grade (malha)', twist: 'Torção',
+    frag: 'Fragmentação', algorithm: 'Algoritmo', band: 'Faixa do gradiente', randomAlg: 'Aleatório', peel: 'Descascar',
+    burst: 'Explosão', wave: 'Onda', swapCount: 'Quantos soltam', swapLift: 'Distância', swapSpin: 'Giro', jitter: 'Bagunça',
+    holes: 'Deixar buraco', color: 'Cor', palette: 'Paleta', gradPos: 'Posição da transição', gradWidth: 'Largura da transição',
+    dither: 'Dither', blocks: 'Cor em blocos', mix: 'Quadrados trocados', invert: 'Inverter', light: 'Luz', ramp: 'Rampa do objeto',
+    bgTop: 'Fundo em cima', bgBottom: 'Fundo embaixo', ink: 'Tinta (linhas)', poster: 'Pôster', bgSplit: 'Corte do fundo',
+    bgSoft: 'Suavidade do fundo', glow: 'Brilho atrás', mirror: 'Espelho', mNone: 'Sem', mH: 'Horizontal', mV: 'Vertical',
+    mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', az: 'Azimute', el: 'Elevação',
+    fov: 'Lente (fov)', zoom: 'Zoom', roll: 'Inclinar', offX: 'Deslocar X', offY: 'Deslocar Y', yaw: 'Girar objeto',
+    format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
+    png: 'Baixar PNG', record: 'Gravar vídeo', stop: 'Parar e baixar', lucky: 'Estou com sorte', seed: 'Semente',
+    newSeed: 'Sortear de novo', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
+    rubik: 'Cubo mágico', cubeN: 'Cubinhos por lado', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
+    moves: 'Movimentos', rubikAlgo: 'Algoritmo', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
+    scramble: 'Quantos giros', turnPartial: 'Giro da próxima camada', turnAnim: 'Embaralhar e desfazer', turnSpeed: 'Giros por segundo',
+    takeApart: 'Desmontar', liftAlgo: 'Quais saem', liftCount: 'Quantos cubinhos saem', liftSteps: 'Até quantos passos',
+    faceColor: 'Cor da face', auto: 'Automática', inkC: 'Tinta', bgC: 'Fundo', stickerMode: 'Cor dos adesivos',
+    byFace: 'Uma cor por face', byRamp: 'Gradiente do tema', bg: 'Fundo', bgMode: 'Fundo', solid: 'Liso',
+    field: 'Campo do Gradiente', bgCells: 'Resolução do fundo', bgScale: 'Tamanho das manchas', bgTurb: 'Turbulência',
+    bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
+    finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez',
+    finishCells: 'Pontos por adesivo', rubikCore: 'Cubinhos de dentro',
+  },
+  en: {
+    shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
+    cylinder: 'Cylinder', obj: 'Imported model', importObj: 'Import .obj / .stl', modelUp: 'Up axis', height: 'Height', faces: 'Faces', face: 'Face',
+    all: 'All', right: 'Right', left: 'Left', top: 'Top', bottom: 'Bottom', front: 'Front', back: 'Back',
+    div: 'Squares per side', icon: 'Icon', none: 'None', random: 'Random', iconOrient: 'Icon rotation',
+    iconScale: 'Icon size', iconDensity: 'How many get an icon', iconStrength: 'Icon strength',
+    grid: 'Grid', gap: 'Gap', depth: 'Thickness', core: 'Dark core', lines: 'Lines',
+    lineWeight: 'Line weight', density: 'Grid density (mesh)', twist: 'Twist',
+    frag: 'Fragments', algorithm: 'Algorithm', band: 'Gradient band', randomAlg: 'Random', peel: 'Peel',
+    burst: 'Burst', wave: 'Wave', swapCount: 'How many break off', swapLift: 'Distance', swapSpin: 'Spin', jitter: 'Jitter',
+    holes: 'Leave holes', color: 'Color', palette: 'Palette', gradPos: 'Transition position', gradWidth: 'Transition width',
+    dither: 'Dither', blocks: 'Blocky color', mix: 'Swapped squares', invert: 'Invert', light: 'Light', ramp: 'Object ramp',
+    bgTop: 'Background top', bgBottom: 'Background bottom', ink: 'Ink (lines)', poster: 'Poster', bgSplit: 'Background split',
+    bgSoft: 'Background softness', glow: 'Glow', mirror: 'Mirror', mNone: 'None', mH: 'Horizontal', mV: 'Vertical',
+    mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', az: 'Azimuth', el: 'Elevation',
+    fov: 'Lens (fov)', zoom: 'Zoom', roll: 'Roll', offX: 'Shift X', offY: 'Shift Y', yaw: 'Spin object',
+    format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
+    png: 'Download PNG', record: 'Record video', stop: 'Stop and download', lucky: "I'm feeling lucky", seed: 'Seed',
+    newSeed: 'Reroll', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
+    rubik: 'Magic cube', cubeN: 'Cubies per side', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
+    moves: 'Moves', rubikAlgo: 'Algorithm', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
+    scramble: 'How many turns', turnPartial: 'Next layer turn', turnAnim: 'Scramble and solve', turnSpeed: 'Turns per second',
+    takeApart: 'Take apart', liftAlgo: 'Which ones', liftCount: 'How many cubies', liftSteps: 'Up to how many steps',
+    faceColor: 'Face color', auto: 'Auto', inkC: 'Ink', bgC: 'Background', stickerMode: 'Sticker color',
+    byFace: 'One color per face', byRamp: 'Theme gradient', bg: 'Background', bgMode: 'Background', solid: 'Solid',
+    field: 'Gradient field', bgCells: 'Background resolution', bgScale: 'Blob size', bgTurb: 'Turbulence',
+    bgFade: 'Fade background', bgMove: 'Moving background',
+    finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker',
+    finishCells: 'Dots per sticker', rubikCore: 'Inner cubies',
+  },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
+
+const FORMATS = [
+  { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
+  { value: 'poster', ratio: 2 / 3, caption: '2:3' },
+  { value: 'square', ratio: 1, caption: '1:1' },
+  { value: 'story', ratio: 9 / 16, caption: '9:16' },
+  { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
+];
+
+function defaultFace(div = 10) {
+  return { div, color: 'auto', finish: 'auto', icon: 'none', iconOrient: 'tl', iconScale: 0.7, iconDensity: 0.35 };
+}
+
+// estado da aba (fica vivo entre trocas de aba)
+export const objectState = {
+  shape: 'rubik',
+  cubeN: 3,
+  explode: 0.06,
+  bodyGap: 0.04,
+  rubikAlgo: 'random',
+  scramble: 14,
+  turnPartial: 0.3,
+  turnAnim: false,
+  turnSpeed: 2,
+  finishCells: 4,
+  liftAlgo: 'random',
+  stickerMode: 'face',
+  modelUp: 'y',
+  height: 1,
+  faces: FACE_KEYS.map(() => defaultFace(9)),
+  faceSel: 'all',
+  gap: 0.1,
+  depth: 0.15,
+  core: true,
+  showLines: true,
+  lineWeight: 0.04,
+  meshDensity: 7,
+  twist: 70,
+  algorithm: 'band',
+  swapCount: 0,
+  swapLift: 1,
+  swapSpin: 40,
+  jitter: 0.35,
+  holes: true,
+  paletteKey: 'kata',
+  paletteName: 'kata',
+  palette: clonePalette('kata'),
+  gradPos: 0.5,
+  gradWidth: 0.35,
+  dither: 0.45,
+  blocks: true,
+  mix: 0.06,
+  invert: false,
+  light: 0.45,
+  iconStrength: 1,
+  bgMode: 'field',
+  bgCells: 26,
+  bgScale: 1,
+  bgTurb: 0.5,
+  bgFade: 0.55,
+  bgMove: false,
+  mirror: 'none',
+  grain: 0.12,
+  caption: false,
+  az: 38,
+  el: 28,
+  fov: 30,
+  zoom: 1.05,
+  roll: 0,
+  offX: 0,
+  offY: 0,
+  yaw: 0,
+  speed: 0,
+  breathe: false,
+  format: 'portrait',
+  seed: 7,
+};
+
+let engine = null;
+let cleanupLang = null;
+let cleanupResize = null;
+
+export const objectModule = {
+  id: 'object',
+  label: () => t('tabObject'),
+
+  async mount(container) {
+    const root = document.createElement('div');
+    root.className = 'mo-layout';
+    const sidebar = document.createElement('div');
+    sidebar.className = 'mo-controls vt-controls';
+    const stage = document.createElement('div');
+    stage.className = 'mo-stage';
+    const resultTitle = document.createElement('div');
+    resultTitle.className = 'mo-result-title';
+    const previewWrap = document.createElement('div');
+    previewWrap.className = 'vt-preview-wrap ob-preview-wrap';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'vt-canvas';
+    previewWrap.appendChild(canvas);
+    stage.appendChild(resultTitle);
+    stage.appendChild(previewWrap);
+    root.appendChild(sidebar);
+    root.appendChild(stage);
+    container.appendChild(root);
+
+    engine = createObjectEngine(canvas);
+    const S = objectState;
+    const sliders = {};
+
+    function ratio() {
+      return (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
+    }
+
+    function layout() {
+      const r = ratio();
+      previewWrap.style.aspectRatio = `${r}`;
+      const maxH = window.innerHeight * 0.8;
+      previewWrap.style.maxWidth = `${Math.round(maxH * r)}px`;
+      previewWrap.style.width = '100%';
+      const rect = previewWrap.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(200, rect.width) * dpr;
+      engine.setSize(w, w / r);
+    }
+
+    // structural = refaz os ladrilhos; false = só uniforms/câmera/fundo
+    function update(structural = true) {
+      engine.setOptions({ ...S }, { structural });
+      resultTitle.textContent = `${t('tabObject')} · ${S.palette.label || S.paletteName}`;
+    }
+
+    // --- helpers de controle ---
+    function slider(key, min, max, step, { fmt, structural = true, scale = 1, label } = {}) {
+      const s = createSlider({
+        label: label ?? tl(key),
+        min,
+        max,
+        step,
+        value: Math.round(S[key] * scale * 1000) / 1000,
+        formatValue: fmt || ((v) => String(v)),
+        onChange: (v) => {
+          S[key] = v / scale;
+          update(structural);
+        },
+      });
+      sliders[key] = { ctl: s, scale };
+      return s.el;
+    }
+    function toggle(key, structural = true) {
+      return createToggleSwitch({
+        label: tl(key === 'showLines' ? 'lines' : key),
+        value: S[key],
+        onChange: (v) => {
+          S[key] = v;
+          update(structural);
+        },
+      }).el;
+    }
+    function select(key, options, structural = true, onAfter) {
+      const s = createSelect({
+        label: tl(key),
+        options,
+        value: S[key],
+        onChange: (v) => {
+          S[key] = v;
+          update(structural);
+          onAfter?.(v);
+        },
+      });
+      return s.el;
+    }
+    const pct = (v) => `${v}%`;
+    const deg = (v) => `${v}°`;
+
+    function selectedFaces() {
+      return S.faceSel === 'all' ? FACE_KEYS.map((_, i) => i) : [FACE_KEYS.indexOf(S.faceSel)];
+    }
+    function faceValue(k) {
+      return S.faces[selectedFaces()[0]][k];
+    }
+    function setFace(k, v) {
+      selectedFaces().forEach((i) => {
+        S.faces[i] = { ...S.faces[i], [k]: v };
+      });
+      update(true);
+    }
+
+    function buildSidebar() {
+      const scrollTop = sidebar.scrollTop;
+      sidebar.innerHTML = '';
+
+      // ---- objeto ----
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.obj,.stl';
+      fileInput.hidden = true;
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files?.[0];
+        if (f) loadObjFile(f);
+        fileInput.value = '';
+      });
+      const importBtn = createButton({ label: tl('importObj'), onClick: () => fileInput.click() });
+      const shapeOpts = ['rubik', 'cube', 'tower', 'sphere', 'torus', 'knot', 'capsule', 'cylinder']
+        .map((v) => ({ value: v, label: tl(v) }))
+        .concat(engine.hasObj() ? [{ value: 'obj', label: tl('obj') }] : []);
+      const isRubik = S.shape === 'rubik';
+      const isTiles = S.shape === 'cube' || S.shape === 'tower';
+      const objEls = [select('shape', shapeOpts, true, () => buildSidebar()), importBtn.el, fileInput];
+      if (isRubik) {
+        objEls.push(slider('cubeN', MIN_N, MAX_N, 1, { fmt: (v) => `${v}×${v}×${v}` }));
+        objEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
+      }
+      if (isTiles) objEls.push(slider('height', 0.4, 2.5, 0.05));
+      if (S.shape === 'obj')
+        objEls.push(
+          select('modelUp', [
+            { value: 'y', label: 'Y' },
+            { value: 'z', label: 'Z' },
+            { value: '-z', label: '-Z' },
+            { value: 'x', label: 'X' },
+          ])
+        );
+      if (!isRubik) objEls.push(slider('twist', -360, 360, 1, { fmt: deg }));
+      objEls.push(slider('yaw', -180, 180, 1, { fmt: deg, structural: false }));
+      sidebar.appendChild(createSection(tl('shape'), objEls, { id: 'shape' }));
+
+      // ---- faces (por face no cubo; geral nas malhas) ----
+      const faceEls = [];
+      if (isRubik) {
+        faceEls.push(
+          createSelect({
+            label: tl('face'),
+            options: [{ value: 'all', label: tl('all') }, ...FACE_KEYS.map((k) => ({ value: k, label: tl(k) }))],
+            value: S.faceSel,
+            onChange: (v) => {
+              S.faceSel = v;
+              buildSidebar();
+            },
+          }).el,
+          createSelect({
+            label: tl('faceColor'),
+            options: [
+              { value: 'auto', label: tl('auto') },
+              ...S.palette.colors.map((c, i) => ({ value: String(i), label: c })),
+              { value: 'ink', label: tl('inkC') },
+              { value: 'bg', label: tl('bgC') },
+            ],
+            value: String(faceValue('color') ?? 'auto'),
+            onChange: (v) => setFace('color', /^\d+$/.test(v) ? Number(v) : v),
+          }).el,
+          createSelect({
+            label: tl('finish'),
+            options: [{ value: 'auto', label: tl('fAuto') }, ...FINISHES.map((k) => ({ value: k, label: tl('f' + k[0].toUpperCase() + k.slice(1)) }))],
+            value: faceValue('finish') || 'auto',
+            onChange: (v) => setFace('finish', v),
+          }).el,
+          slider('finishCells', 2, 10, 1, { structural: false })
+        );
+      }
+      if (isTiles) {
+        faceEls.push(
+          createSelect({
+            label: tl('face'),
+            options: [{ value: 'all', label: tl('all') }, ...FACE_KEYS.map((k) => ({ value: k, label: tl(k) }))],
+            value: S.faceSel,
+            onChange: (v) => {
+              S.faceSel = v;
+              buildSidebar();
+            },
+          }).el,
+          createSlider({
+            label: tl('div'),
+            min: 1,
+            max: 28,
+            step: 1,
+            value: faceValue('div'),
+            onChange: (v) => setFace('div', v),
+          }).el
+        );
+      }
+      faceEls.push(
+        createSelect({
+          label: tl('icon'),
+          options: [
+            { value: 'none', label: tl('none') },
+            { value: 'random', label: tl('random') },
+            ...ICON_SHAPES.map((k) => ({ value: k, label: t(`shape_${k}`) || k })),
+          ],
+          value: faceValue('icon'),
+          onChange: (v) => setFace('icon', v),
+        }).el,
+        createSelect({
+          label: tl('iconOrient'),
+          options: [
+            { value: 'tl', label: '0°' },
+            { value: 'tr', label: '90°' },
+            { value: 'br', label: '180°' },
+            { value: 'bl', label: '270°' },
+            { value: 'random', label: tl('random') },
+          ],
+          value: faceValue('iconOrient'),
+          onChange: (v) => setFace('iconOrient', v),
+        }).el,
+        createSlider({
+          label: tl('iconDensity'),
+          min: 0,
+          max: 100,
+          step: 1,
+          value: Math.round(faceValue('iconDensity') * 100),
+          formatValue: pct,
+          onChange: (v) => setFace('iconDensity', v / 100),
+        }).el,
+        createSlider({
+          label: tl('iconScale'),
+          min: 20,
+          max: 120,
+          step: 1,
+          value: Math.round(faceValue('iconScale') * 100),
+          formatValue: pct,
+          onChange: (v) => setFace('iconScale', v / 100),
+        }).el,
+        slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
+      );
+      sidebar.appendChild(createSection(tl('faces'), faceEls, { id: 'faces' }));
+
+      // ---- grade ----
+      const gridEls = [
+        slider('gap', 0, 50, 1, { fmt: pct, scale: 100 }),
+        slider('depth', 2, 150, 1, { fmt: pct, scale: 100 }),
+        toggle('showLines', false),
+        slider('lineWeight', 0, 20, 0.5, { fmt: pct, scale: 100, structural: false }),
+      ];
+      if (isRubik)
+        gridEls.push(
+          slider('bodyGap', 0, 30, 1, { fmt: pct, scale: 100 }),
+          createToggleSwitch({
+            label: tl('rubikCore'),
+            value: S.core,
+            onChange: (v) => {
+              S.core = v;
+              update(true);
+            },
+          }).el
+        );
+      else if (isTiles) gridEls.push(toggle('core'));
+      else gridEls.push(slider('meshDensity', 2, 30, 0.5, { label: tl('density') }));
+      sidebar.appendChild(createSection(tl('grid'), gridEls, { id: 'grid' }));
+
+      // ---- movimentos e desmontar (cubo mágico) ----
+      if (isRubik) {
+        sidebar.appendChild(
+          createSection(
+            tl('moves'),
+            [
+              select('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) }))),
+              slider('scramble', 0, 60, 1),
+              slider('turnPartial', 0, 100, 1, { fmt: pct, scale: 100 }),
+              toggle('turnAnim'),
+              slider('turnSpeed', 0.2, 8, 0.1, { structural: false }),
+              slider('seed', 1, 999, 1),
+            ],
+            { id: 'moves' }
+          )
+        );
+        sidebar.appendChild(
+          createSection(
+            tl('takeApart'),
+            [
+              select('liftAlgo', [
+                { value: 'random', label: tl('randomAlg') },
+                { value: 'band', label: tl('band') },
+                { value: 'peel', label: tl('peel') },
+                { value: 'burst', label: tl('burst') },
+              ]),
+              slider('swapCount', 0, surfaceCount(S.cubeN), 1, { label: tl('liftCount') }),
+              slider('swapLift', 1, 4, 1, { label: tl('liftSteps') }),
+            ],
+            { id: 'apart' }
+          )
+        );
+      }
+
+      // ---- fragmentação ----
+      if (!isRubik) sidebar.appendChild(
+        createSection(
+          tl('frag'),
+          [
+            select('algorithm', [
+              { value: 'band', label: tl('band') },
+              { value: 'random', label: tl('randomAlg') },
+              { value: 'peel', label: tl('peel') },
+              { value: 'burst', label: tl('burst') },
+              { value: 'wave', label: tl('wave') },
+            ]),
+            slider('swapCount', 0, 600, 1),
+            slider('swapLift', 0, 4, 0.05),
+            slider('swapSpin', 0, 180, 1, { fmt: deg }),
+            slider('jitter', 0, 100, 1, { fmt: pct, scale: 100 }),
+            toggle('holes'),
+            slider('seed', 1, 999, 1),
+          ],
+          { id: 'frag' }
+        )
+      );
+
+      // ---- cor ----
+      const rampSw = createColorSwatches({
+        label: tl('ramp'),
+        colors: S.palette.ramp.map((c) => ({ color: c, weight: 1 })),
+        onChange: (colors) => {
+          S.palette.ramp = colors.map((c) => c.color).slice(0, 8);
+          S.paletteName = 'custom';
+          update(true);
+        },
+      });
+      const colorInput = (labelKey, get, set) => {
+        const row = document.createElement('div');
+        row.className = 'control control-background-color';
+        const lab = document.createElement('span');
+        lab.className = 'control-label';
+        lab.textContent = tl(labelKey);
+        const input = document.createElement('input');
+        input.type = 'color';
+        input.className = 'background-color-input';
+        input.value = get();
+        input.addEventListener('input', () => {
+          set(input.value);
+          S.paletteName = 'custom';
+          update(true);
+        });
+        row.append(lab, input);
+        return row;
+      };
+      sidebar.appendChild(
+        createSection(
+          tl('color'),
+          [
+            createSelect({
+              label: tl('palette'),
+              options: PALETTE_KEYS.map((k) => ({ value: k, label: ALL_PALETTES[k].label })),
+              value: S.paletteKey,
+              onChange: (v) => {
+                S.paletteKey = v;
+                S.paletteName = v;
+                S.palette = clonePalette(v);
+                update(true);
+                buildSidebar();
+              },
+            }).el,
+            ...(isRubik
+              ? [
+                  select('stickerMode', [
+                    { value: 'face', label: tl('byFace') },
+                    { value: 'ramp', label: tl('byRamp') },
+                  ], true, () => buildSidebar()),
+                ]
+              : []),
+            colorInput('bg', () => S.palette.bg, (v) => (S.palette.bg = v)),
+            colorInput('ink', () => S.palette.ink, (v) => (S.palette.ink = v)),
+            ...(!isRubik || S.stickerMode === 'ramp'
+              ? [
+                  rampSw.el,
+                  slider('gradPos', 0, 100, 1, { fmt: pct, scale: 100 }),
+                  slider('gradWidth', 2, 100, 1, { fmt: pct, scale: 100 }),
+                  slider('dither', 0, 100, 1, { fmt: pct, scale: 100 }),
+                  slider('mix', 0, 60, 1, { fmt: pct, scale: 100 }),
+                  ...(isRubik ? [] : [toggle('blocks')]),
+                  toggle('invert'),
+                ]
+              : []),
+            slider('light', 0, 100, 1, { fmt: pct, scale: 100 }),
+          ],
+          { id: 'colors' }
+        )
+      );
+
+      // ---- câmera ----
+      sidebar.appendChild(
+        createSection(
+          tl('camera'),
+          [
+            slider('az', -180, 180, 1, { fmt: deg, structural: false }),
+            slider('el', -89, 89, 1, { fmt: deg, structural: false }),
+            slider('fov', 10, 110, 1, { fmt: deg, structural: false }),
+            slider('zoom', 40, 300, 1, { fmt: pct, scale: 100, structural: false }),
+            slider('roll', -180, 180, 1, { fmt: deg, structural: false }),
+            slider('offX', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
+            slider('offY', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
+          ],
+          { id: 'camera' }
+        )
+      );
+
+      // ---- pôster ----
+      sidebar.appendChild(
+        createSection(
+          tl('poster'),
+          [
+            createSelect({
+              label: tl('format'),
+              options: FORMATS.map((f) => ({ value: f.value, label: f.caption })),
+              value: S.format,
+              onChange: (v) => {
+                S.format = v;
+                layout();
+                update(false);
+              },
+            }).el,
+            select(
+              'mirror',
+              [
+                { value: 'none', label: tl('mNone') },
+                { value: 'h', label: tl('mH') },
+                { value: 'v', label: tl('mV') },
+                { value: 'quad', label: tl('mQuad') },
+                { value: 'kaleido', label: tl('mKaleido') },
+              ],
+              false
+            ),
+            select('bgMode', [
+              { value: 'field', label: tl('field') },
+              { value: 'solid', label: tl('solid') },
+            ], false),
+            slider('bgCells', 6, 80, 1, { structural: false }),
+            slider('bgScale', 20, 300, 1, { fmt: pct, scale: 100, structural: false }),
+            slider('bgTurb', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
+            slider('bgFade', 0, 95, 1, { fmt: pct, scale: 100, structural: false }),
+            toggle('bgMove', false),
+            slider('grain', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
+            toggle('caption', false),
+          ],
+          { id: 'poster' }
+        )
+      );
+
+      // ---- movimento + exportar ----
+      let recBtn;
+      recBtn = createButton({
+        label: engine.isRecording() ? tl('stop') : tl('record'),
+        variant: 'primary',
+        onClick: async () => {
+          if (engine.isRecording()) {
+            const res = await engine.stopRecording();
+            recBtn.el.querySelector('.control-button-label').textContent = tl('record');
+            if (res?.blob) downloadBlob(res.blob, `kata-objeto.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+          } else {
+            engine.startRecording();
+            recBtn.el.querySelector('.control-button-label').textContent = tl('stop');
+          }
+        },
+      });
+      const pngBtn = createButton({
+        label: tl('png'),
+        variant: 'primary',
+        onClick: async () => {
+          const blob = await engine.exportPNG(3000);
+          if (blob) {
+            downloadBlob(blob, `kata-objeto-${S.shape}-${S.paletteKey}-${S.seed}.png`);
+            flashExportSuccess(pngBtn.el);
+          }
+        },
+      });
+      const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
+      const actions = document.createElement('div');
+      actions.className = 'mo-actions';
+      actions.append(luckyBtn.el, pngBtn.el, recBtn.el);
+      sidebar.appendChild(
+        createSection(
+          tl('motion'),
+          [slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false }), toggle('breathe', false), actions],
+          { id: 'export' }
+        )
+      );
+
+      sidebar.scrollTop = scrollTop;
+    }
+
+    // "Estou com sorte": sorteia uma composição de pôster dentro de faixas
+    // que costumam funcionar (nada de câmera dentro do objeto etc.)
+    function lucky() {
+      const rng = createRng(randomSeed());
+      const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+      const r = (a, b) => a + rng() * (b - a);
+      S.paletteKey = rng() < 0.5 ? 'kata' : pick(PALETTE_KEYS);
+      S.paletteName = S.paletteKey;
+      S.palette = clonePalette(S.paletteKey);
+      if (S.shape !== 'obj') S.shape = rng() < 0.7 ? 'rubik' : pick(['cube', 'tower', 'sphere', 'torus', 'knot']);
+      S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
+      S.rubikAlgo = pick(['random', 'random', 'checker', 'stripes', 'cross', 'spiral']);
+      S.scramble = Math.round(r(4, 30));
+      S.turnPartial = rng() < 0.5 ? 0 : r(0.15, 0.5);
+      S.explode = rng() < 0.6 ? r(0, 0.1) : r(0.2, 0.8);
+      S.swapCount = rng() < 0.5 ? 0 : Math.round(r(1, S.cubeN * 3));
+      S.swapLift = Math.round(r(1, 3));
+      S.stickerMode = rng() < 0.75 ? 'face' : 'ramp';
+      S.faces = S.faces.map((f) => ({ ...f, div: Math.round(r(4, 14)) }));
+      S.twist = rng() < 0.6 ? 0 : Math.round(r(-120, 120));
+      S.algorithm = pick(['band', 'random', 'peel', 'burst']);
+      S.gradPos = r(0.3, 0.7);
+      S.gradWidth = r(0.1, 0.6);
+      S.dither = r(0.1, 0.6);
+      S.az = Math.round(r(-180, 180));
+      S.el = Math.round(r(-60, 60));
+      S.fov = Math.round(r(20, 60));
+      S.zoom = r(0.85, 1.4);
+      S.bgMode = rng() < 0.7 ? 'field' : 'solid';
+      S.bgCells = Math.round(r(14, 48));
+      S.bgFade = r(0.3, 0.75);
+      S.seed = Math.floor(r(1, 999));
+      update(true);
+      buildSidebar();
+    }
+
+    async function loadObjFile(file) {
+      try {
+        S.modelUp = await engine.setModelFile(file);
+        S.shape = 'obj';
+        update(true);
+        buildSidebar();
+      } catch (err) {
+        console.error(err);
+        showToast(tl('objFail'), { kind: 'error' });
+      }
+    }
+
+    // arrastar .obj direto no preview
+    previewWrap.addEventListener('dragover', (e) => e.preventDefault());
+    previewWrap.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const f = [...(e.dataTransfer?.files || [])].find((x) => /\.(obj|stl)$/i.test(x.name));
+      if (f) loadObjFile(f);
+    });
+
+    // arrastar no preview gira a câmera (az/el), igual orbitar
+    let drag = null;
+    previewWrap.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, az: S.az, el: S.el };
+      previewWrap.setPointerCapture(e.pointerId);
+    });
+    previewWrap.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      S.az = ((((drag.az - (e.clientX - drag.x) * 0.4 + 180) % 360) + 360) % 360) - 180;
+      S.el = Math.max(-89, Math.min(89, drag.el + (e.clientY - drag.y) * 0.4));
+      if (sliders.az) sliders.az.ctl.value = Math.round(S.az);
+      if (sliders.el) sliders.el.ctl.value = Math.round(S.el);
+      update(false);
+    });
+    const endDrag = () => (drag = null);
+    previewWrap.addEventListener('pointerup', endDrag);
+    previewWrap.addEventListener('pointercancel', endDrag);
+
+    buildSidebar();
+    layout();
+    update(true);
+    engine.start();
+
+    const onResize = () => layout();
+    window.addEventListener('resize', onResize);
+    cleanupResize = () => window.removeEventListener('resize', onResize);
+    cleanupLang = onLangChange(() => {
+      buildSidebar();
+      update(false);
+    });
+
+    // atalho pra testes/automação: window.__kataObject
+    window.__kataObject = { state: S, engine, update, buildSidebar, layout, loadModelFile: loadObjFile };
+  },
+
+  unmount() {
+    cleanupLang?.();
+    cleanupResize?.();
+    cleanupLang = cleanupResize = null;
+    engine?.dispose();
+    engine = null;
+  },
+};

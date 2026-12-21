@@ -69,6 +69,12 @@ Depois abrir `http://localhost:5543`. Cache do `http.server`: se o navegador ser
   gradient-tiles/    — "Gradiente": dither animado sobre gradiente fluido (canvas)
   sound-tiles/       — "Som": espectrômetro reativo (mic/arquivo), player, GIF
   video-tiles/       — "Espelho": webcam/vídeo virando azulejos em tempo real, GIF/gravação
+  object-3d/         — "Objeto": pôster 3D (three.js vendorizado em src/vendor/three, CSP fechado).
+                        rubik.js = modelo PURO do cubo mágico (N³ cubinhos, 6N² adesivos, giros em
+                        inteiros, testado em tests/rubik.test.mjs); engine.js desenha (cubo mágico,
+                        cubo/torre de ladrilhos, malhas e .obj/.stl); palettes.js = temas do core.
+                        Temas têm 3–4 cores: o lado oposto do cubo se diferencia por ACABAMENTO
+                        (pontilhado/listras/xadrez), nunca por cor fora do tema.
 /tests               — node --test, só propriedades (sem snapshots de SVG)
 /tools               — build-assets.py (importmap/preload/versões/sw), make-icons.py (ícones PWA)
 ```

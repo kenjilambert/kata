@@ -54,6 +54,11 @@ const MODULES = [
     load: () => import('./modules/sound-tiles/index.js').then((m) => m.soundTilesModule),
   },
   {
+    id: 'object',
+    label: () => t('tabObject'),
+    load: () => import('./modules/object-3d/index.js').then((m) => m.objectModule),
+  },
+  {
     id: 'video',
     label: () => t('tabVideo'),
     load: () => import('./modules/video-tiles/index.js').then((m) => m.videoTilesModule),

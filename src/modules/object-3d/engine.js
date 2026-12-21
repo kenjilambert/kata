@@ -1,0 +1,1344 @@
+// Motor da aba Objeto: monta a cena 3D (three.js, vendorizado em
+// src/vendor/three — nada de CDN, o CSP do site é fechado em 'self') e
+// compõe o pôster num <canvas> 2D: fundo do tema (sólido ou o campo do módulo
+// Gradiente, com as formas do Azulejo), o render 3D por cima, espelho
+// (simetria), grão e legenda.
+//
+// Três famílias de objeto:
+//   • cubo mágico — N×N×N cubinhos de verdade (corpo + adesivo em cada face
+//     de fora), cada face com a sua cor do tema e o seu ícone; camadas giram
+//     em 90° (embaralhar com semente, padrões, animação embaralha/desfaz) e
+//     o "desmontar" é sempre em passos inteiros de cubinho, nada de giro solto.
+//   • cubo/torre — feitos de LADRILHOS (InstancedMesh, um por célula de cada
+//     face). Cada face tem a sua grade, o seu ícone e a sua densidade de
+//     ícones; ladrilhos podem se soltar (fragmentação) deixando buraco.
+//   • malhas (esfera, toro, nó, .obj importado) — um shader pinta a grade
+//     direto na superfície (triplanar), com a mesma rampa de cor, ícones e
+//     dither em blocos; a fragmentação vem de ladrilhos amostrados na
+//     superfície e soltos ao longo da normal.
+// O twist (torção em Y) é aplicado no shader pros dois, então a torre gira
+// "de verdade", com as linhas acompanhando.
+import * as THREE from '../../vendor/three/three.module.js';
+import { OBJLoader } from '../../vendor/three/OBJLoader.js';
+import { STLLoader } from '../../vendor/three/STLLoader.js';
+import { createRng } from '../../core/seed.js';
+import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
+import { createGradientPainter } from '../gradient-tiles/draw.js';
+import {
+  FACE_KEYS,
+  FACE_BASIS,
+  MIN_N,
+  MAX_N,
+  createCube,
+  resetCube,
+  applyMoves,
+  invertMoves,
+  layerOf,
+  planMoves,
+  surfaceCount,
+} from './rubik.js';
+
+export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
+// acabamentos de adesivo (o índice vai pro shader)
+export const FINISHES = ['solid', 'dots', 'stripes', 'checker'];
+
+export const ICON_SHAPES = VIDEO_SHAPES;
+export const ORIENTS = ['tl', 'tr', 'br', 'bl'];
+const ATLAS_CELL = 128;
+const ATLAS_COUNT = ICON_SHAPES.length * ORIENTS.length;
+const ATLAS_N = Math.ceil(Math.sqrt(ATLAS_COUNT));
+const MAX_RAMP = 8;
+const LIGHT_DIR = new THREE.Vector3(0.45, 0.85, 0.6).normalize();
+
+// --- atlas de ícones (catálogo do Azulejo, 4 rotações cada) --------------
+function buildAtlas() {
+  const c = document.createElement('canvas');
+  c.width = c.height = ATLAS_N * ATLAS_CELL;
+  const ctx = c.getContext('2d');
+  ICON_SHAPES.forEach((key, si) => {
+    ORIENTS.forEach((o, oi) => {
+      const idx = si * ORIENTS.length + oi;
+      const cx = (idx % ATLAS_N) * ATLAS_CELL + ATLAS_CELL / 2;
+      const cy = Math.floor(idx / ATLAS_N) * ATLAS_CELL + ATLAS_CELL / 2;
+      drawVideoShape(ctx, key, o, cx, cy, ATLAS_CELL * 0.98, 1, '#ffffff');
+    });
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function iconIndex(shapeKey, orient) {
+  const si = ICON_SHAPES.indexOf(shapeKey);
+  if (si < 0) return -1;
+  return si * ORIENTS.length + Math.max(0, ORIENTS.indexOf(orient));
+}
+
+// --- shaders -------------------------------------------------------------
+const TWIST_GLSL = /* glsl */ `
+uniform float uTwist;
+uniform float uYMin;
+uniform float uYMax;
+vec3 twistP(vec3 p) {
+  float h = (p.y - (uYMin + uYMax) * 0.5) / max(0.001, uYMax - uYMin);
+  float a = uTwist * h;
+  float c = cos(a), s = sin(a);
+  return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+`;
+
+const TILE_VERT = /* glsl */ `
+${TWIST_GLSL}
+attribute vec3 aData;
+attribute float aFinish;
+varying vec2 vUv;
+varying vec3 vColor;
+varying vec3 vData;
+varying float vFinish;
+void main() {
+  vUv = uv;
+  vData = aData;
+  vFinish = aFinish;
+  #ifdef USE_INSTANCING_COLOR
+    vColor = instanceColor;
+  #else
+    vColor = vec3(1.0);
+  #endif
+  vec4 p = vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+    p = instanceMatrix * p;
+  #endif
+  p.xyz = twistP(p.xyz);
+  gl_Position = projectionMatrix * modelViewMatrix * p;
+}
+`;
+
+const ICON_GLSL = /* glsl */ `
+uniform sampler2D uAtlas;
+uniform float uAtlasN;
+float iconMask(float idx, vec2 uv, float scale) {
+  vec2 iuv = (uv - 0.5) / max(scale, 0.01) + 0.5;
+  if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
+  float cx = mod(idx, uAtlasN);
+  float cy = floor(idx / uAtlasN);
+  vec2 auv = vec2((cx + iuv.x) / uAtlasN, 1.0 - (cy + 1.0 - iuv.y) / uAtlasN);
+  return texture2D(uAtlas, auv).a;
+}
+float lineMask(vec2 f, float w) {
+  if (w <= 0.0001) return 0.0;
+  float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  float aa = fwidth(e) * 0.75;
+  return 1.0 - smoothstep(w - aa, w + aa, e);
+}
+`;
+
+const TILE_FRAG = /* glsl */ `
+uniform vec3 uInk;
+uniform float uLineW;
+uniform float uIconStrength;
+uniform float uFinishCells;
+${ICON_GLSL}
+varying vec2 vUv;
+varying vec3 vColor;
+varying vec3 vData;
+varying float vFinish;
+// 1 = cor do adesivo, 0 = tinta. 1 pontilhado (o dither do Gradiente),
+// 2 listras na diagonal, 3 xadrez.
+float finishMask(float f, vec2 uv) {
+  if (f < 0.5) return 1.0;
+  vec2 g = uv * uFinishCells;
+  if (f < 1.5) {
+    float d = length(fract(g) - 0.5);
+    float aa = fwidth(d) * 0.75;
+    return 1.0 - smoothstep(0.36 - aa, 0.36 + aa, d);
+  }
+  if (f < 2.5) {
+    float x = (g.x + g.y) * 0.5;
+    float w = abs(fract(x) - 0.5);
+    float aa = fwidth(x) * 0.75;
+    return smoothstep(0.25 - aa, 0.25 + aa, w);
+  }
+  vec2 c = floor(g);
+  return mod(c.x + c.y, 2.0);
+}
+void main() {
+  vec3 col = vColor;
+  if (vData.y > 0.5) {
+    col = uInk;
+  } else {
+    col = mix(uInk, col, finishMask(vFinish, vUv));
+    if (vData.x >= 0.0) col = mix(col, uInk, iconMask(vData.x, vUv, vData.z) * uIconStrength);
+    col = mix(col, uInk, lineMask(vUv, uLineW));
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const CORE_VERT = /* glsl */ `
+${TWIST_GLSL}
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(twistP(position), 1.0);
+}
+`;
+const CORE_FRAG = /* glsl */ `
+uniform vec3 uInk;
+void main() { gl_FragColor = vec4(uInk, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const MESH_VERT = /* glsl */ `
+${TWIST_GLSL}
+varying vec3 vObj;
+varying vec3 vN;
+void main() {
+  vObj = position;
+  vN = normal;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(twistP(position), 1.0);
+}
+`;
+
+const MESH_FRAG = /* glsl */ `
+uniform vec3 uInk;
+uniform vec3 uRamp[${MAX_RAMP}];
+uniform float uRampN;
+uniform float uGradPos;
+uniform float uGradWidth;
+uniform float uDither;
+uniform float uBlocks;
+uniform float uMix;
+uniform float uDensity;
+uniform float uLineW;
+uniform float uIconStrength;
+uniform float uIconMode;
+uniform float uIconDensity;
+uniform float uIconScale;
+uniform float uIconOrient;
+uniform float uIconCount;
+uniform float uLight;
+uniform float uSeed;
+uniform float uYMin;
+uniform float uYMax;
+uniform vec3 uLightDir;
+${ICON_GLSL}
+varying vec3 vObj;
+varying vec3 vN;
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13) + uSeed);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+vec3 rampColor(float t) {
+  float n = max(uRampN, 1.0);
+  float s = clamp(t, 0.0, 1.0) * (n - 1.0);
+  vec3 a = uRamp[0];
+  vec3 b = uRamp[0];
+  float fi = floor(s);
+  for (int i = 0; i < ${MAX_RAMP}; i++) {
+    if (float(i) == fi) a = uRamp[i];
+    if (float(i) == min(fi + 1.0, n - 1.0)) b = uRamp[i];
+  }
+  return mix(a, b, s - fi);
+}
+void main() {
+  vec3 n = normalize(vN);
+  vec3 an = abs(n);
+  vec2 c;
+  float axis;
+  bool vertical = true;
+  if (an.x > an.y && an.x > an.z) { c = vObj.zy; axis = 0.0; }
+  else if (an.y > an.z) { c = vObj.xz; axis = 1.0; vertical = false; }
+  else { c = vObj.xy; axis = 2.0; }
+  vec2 g = c * uDensity;
+  vec2 cell = floor(g);
+  vec2 f = fract(g);
+  vec3 key = vec3(cell, axis * 7.0 + sign(dot(n, vec3(1.0, 2.0, 3.0))));
+  float y = vObj.y;
+  if (uBlocks > 0.5 && vertical) y = (cell.y + 0.5) / uDensity;
+  float yN = clamp((y - uYMin) / max(0.001, uYMax - uYMin), 0.0, 1.0);
+  float s = 1.0 - yN;
+  float w = max(0.02, uGradWidth);
+  float t = clamp((s - (uGradPos - w * 0.5)) / w, 0.0, 1.0);
+  t += (hash(key) - 0.5) * uDither;
+  if (hash(key + 11.0) < uMix) t = hash(key + 23.0);
+  t = clamp(t, 0.0, 1.0);
+  if (uBlocks > 0.5) t = min(floor(t * uRampN), uRampN - 1.0) / max(1.0, uRampN - 1.0);
+  vec3 col = rampColor(t);
+  float lam = max(dot(n, uLightDir), 0.0);
+  col *= mix(1.0, 0.55 + 0.6 * lam, uLight);
+  if (uIconMode > -1.5 && hash(key + 41.0) < uIconDensity) {
+    float idx;
+    if (uIconMode >= 0.0) {
+      idx = uIconMode;
+    } else {
+      idx = floor(hash(key + 57.0) * uIconCount * 0.9999);
+      idx = idx - mod(idx, 4.0) + (uIconOrient >= 0.0 ? uIconOrient : floor(hash(key + 71.0) * 3.999));
+    }
+    col = mix(col, uInk, iconMask(idx, f, uIconScale) * uIconStrength);
+  }
+  col = mix(col, uInk, lineMask(f, uLineW));
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+// --- cor (mesma lógica do shader, em JS, pros ladrilhos) ------------------
+function hexToLinear(hex) {
+  return new THREE.Color(hex);
+}
+
+function rampColorJS(t, rampColors, out) {
+  const n = rampColors.length;
+  const s = Math.min(1, Math.max(0, t)) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(s));
+  if (n === 1) return out.copy(rampColors[0]);
+  return out.copy(rampColors[i]).lerp(rampColors[i + 1], s - i);
+}
+
+function cellT(p, yN, rng) {
+  const s = 1 - yN;
+  const w = Math.max(0.02, p.gradWidth);
+  let t = Math.min(1, Math.max(0, (s - (p.gradPos - w / 2)) / w));
+  t += (rng() - 0.5) * p.dither;
+  if (rng() < p.mix) t = rng();
+  t = Math.min(1, Math.max(0, t));
+  if (p.invert) t = 1 - t;
+  const n = p.palette.ramp.length;
+  if (p.blocks) t = Math.min(Math.floor(t * n), n - 1) / Math.max(1, n - 1);
+  return t;
+}
+
+function shadeFor(normal, light) {
+  const lam = Math.max(0, normal.dot(LIGHT_DIR));
+  return 1 + ((0.55 + 0.6 * lam) - 1) * light;
+}
+
+// --- faces do cubo ---------------------------------------------------------
+// ordem fixa (a UI usa os mesmos índices): direita, esquerda, topo, base,
+// frente, trás.
+function faceDefs(hx, hy, hz) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  return [
+    { n: V(1, 0, 0), u: V(0, 0, -1), v: V(0, 1, 0), uLen: 2 * hz, vLen: 2 * hy, c: V(hx, 0, 0) },
+    { n: V(-1, 0, 0), u: V(0, 0, 1), v: V(0, 1, 0), uLen: 2 * hz, vLen: 2 * hy, c: V(-hx, 0, 0) },
+    { n: V(0, 1, 0), u: V(1, 0, 0), v: V(0, 0, -1), uLen: 2 * hx, vLen: 2 * hz, c: V(0, hy, 0) },
+    { n: V(0, -1, 0), u: V(1, 0, 0), v: V(0, 0, 1), uLen: 2 * hx, vLen: 2 * hz, c: V(0, -hy, 0) },
+    { n: V(0, 0, 1), u: V(1, 0, 0), v: V(0, 1, 0), uLen: 2 * hx, vLen: 2 * hy, c: V(0, 0, hz) },
+    { n: V(0, 0, -1), u: V(-1, 0, 0), v: V(0, 1, 0), uLen: 2 * hx, vLen: 2 * hy, c: V(0, 0, -hz) },
+  ];
+}
+
+function pickIcon(face, rng) {
+  if (!face.icon || face.icon === 'none') return -1;
+  if (rng() >= face.iconDensity) return -1;
+  const key = face.icon === 'random' ? ICON_SHAPES[Math.floor(rng() * ICON_SHAPES.length)] : face.icon;
+  const orient = face.iconOrient === 'random' ? ORIENTS[Math.floor(rng() * 4)] : face.iconOrient;
+  return iconIndex(key, orient);
+}
+
+// peso de cada célula pra soltar, conforme o "algoritmo" escolhido
+function fragmentWeight(p, pos, yN, peelDir) {
+  switch (p.algorithm) {
+    case 'random':
+      return 1;
+    case 'peel': {
+      const d = pos.clone().normalize().dot(peelDir);
+      return Math.pow(Math.max(0, d), 4) + 1e-4;
+    }
+    case 'burst':
+      return 0.2 + Math.pow(1 - Math.abs(yN - (1 - p.gradPos)), 2);
+    case 'wave':
+      return 0;
+    case 'band':
+    default: {
+      const s = 1 - yN;
+      const sigma = 0.05 + p.gradWidth * 0.45;
+      return Math.exp(-(((s - p.gradPos) / sigma) ** 2)) + 1e-4;
+    }
+  }
+}
+
+function chooseWeighted(items, count, rng) {
+  const keyed = items
+    .map((it, i) => ({ i, k: it.w > 0 ? Math.pow(rng(), 1 / it.w) : -1 }))
+    .filter((x) => x.k >= 0);
+  keyed.sort((a, b) => b.k - a.k);
+  return new Set(keyed.slice(0, Math.min(count, keyed.length)).map((x) => x.i));
+}
+
+
+const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+
+// --- malhas prontas e .obj -------------------------------------------------
+function normalizeGeometry(geo) {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const center = bb.getCenter(new THREE.Vector3());
+  const size = bb.getSize(new THREE.Vector3());
+  const s = 2.2 / Math.max(size.x, size.y, size.z, 1e-6);
+  geo.translate(-center.x, -center.y, -center.z);
+  geo.scale(s, s, s);
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+export function builtinGeometry(kind) {
+  switch (kind) {
+    case 'sphere':
+      return normalizeGeometry(new THREE.IcosahedronGeometry(1, 24));
+    case 'torus':
+      return normalizeGeometry(new THREE.TorusGeometry(1, 0.42, 96, 192).rotateX(Math.PI / 2.6));
+    case 'knot':
+      return normalizeGeometry(new THREE.TorusKnotGeometry(0.8, 0.28, 300, 48, 2, 3));
+    case 'capsule':
+      return normalizeGeometry(new THREE.CapsuleGeometry(0.6, 1.4, 24, 64));
+    case 'cylinder':
+      return normalizeGeometry(new THREE.CylinderGeometry(0.8, 0.8, 2.2, 96, 48));
+    default:
+      return null;
+  }
+}
+
+// .stl (binário ou texto) -> geometria crua (sem normalizar)
+export function parseStl(buffer) {
+  const geo = new STLLoader().parse(buffer);
+  geo.deleteAttribute('color');
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  return geo;
+}
+
+// modelo importado: aceita .obj e .stl; `up` = qual eixo do arquivo é "cima"
+export function prepareModel(raw, up = 'y') {
+  const g = raw.clone();
+  if (up === 'z') g.rotateX(-Math.PI / 2);
+  else if (up === 'x') g.rotateZ(Math.PI / 2);
+  else if (up === '-z') g.rotateX(Math.PI / 2);
+  return normalizeGeometry(g);
+}
+
+// junta todos os pedaços do .obj numa geometria só (só posição + normal)
+export function parseObj(text) {
+  const group = new OBJLoader().parse(text);
+  const positions = [];
+  const normals = [];
+  let hasAllNormals = true;
+  group.updateMatrixWorld(true);
+  group.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+    let g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+    g.applyMatrix4(obj.matrixWorld);
+    const pa = g.attributes.position.array;
+    for (let i = 0; i < pa.length; i++) positions.push(pa[i]);
+    if (g.attributes.normal) {
+      const na = g.attributes.normal.array;
+      for (let i = 0; i < na.length; i++) normals.push(na[i]);
+    } else hasAllNormals = false;
+  });
+  if (!positions.length) throw new Error('obj-vazio');
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  if (hasAllNormals && normals.length === positions.length) {
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  } else {
+    geo.computeVertexNormals();
+  }
+  return geo;
+}
+
+// amostra pontos na superfície (proporcional à área) — base dos fragmentos
+function sampleSurface(geo, count) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position;
+  const triCount = pos.count / 3;
+  const areas = new Float32Array(triCount);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  let total = 0;
+  for (let i = 0; i < triCount; i++) {
+    a.fromBufferAttribute(pos, i * 3);
+    b.fromBufferAttribute(pos, i * 3 + 1);
+    c.fromBufferAttribute(pos, i * 3 + 2);
+    const area = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+    total += area;
+    areas[i] = total;
+  }
+  const rng = createRng(12345);
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const r = rng() * total;
+    let lo = 0;
+    let hi = triCount - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (areas[mid] < r) lo = mid + 1;
+      else hi = mid;
+    }
+    a.fromBufferAttribute(pos, lo * 3);
+    b.fromBufferAttribute(pos, lo * 3 + 1);
+    c.fromBufferAttribute(pos, lo * 3 + 2);
+    let u = rng();
+    let v = rng();
+    if (u + v > 1) {
+      u = 1 - u;
+      v = 1 - v;
+    }
+    const p = a.clone().addScaledVector(b.clone().sub(a), u).addScaledVector(c.clone().sub(a), v);
+    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    out.push({ p, n });
+  }
+  return out;
+}
+
+function basisFromNormal(n) {
+  const up = Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const u = new THREE.Vector3().crossVectors(up, n).normalize();
+  const v = new THREE.Vector3().crossVectors(n, u).normalize();
+  return { u, v };
+}
+
+// --- motor -----------------------------------------------------------------
+export function createObjectEngine(outputCanvas) {
+  const glCanvas = document.createElement('canvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas: glCanvas,
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
+  const root = new THREE.Group();
+  scene.add(root);
+
+  const atlas = buildAtlas();
+  const shared = {
+    uTwist: { value: 0 },
+    uYMin: { value: -1 },
+    uYMax: { value: 1 },
+    uInk: { value: new THREE.Color('#111') },
+    uLineW: { value: 0.03 },
+    uIconStrength: { value: 1 },
+    uAtlas: { value: atlas },
+    uAtlasN: { value: ATLAS_N },
+    uFinishCells: { value: 4 },
+  };
+
+  const tileMaterial = new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: TILE_VERT,
+    fragmentShader: TILE_FRAG,
+  });
+  const coreMaterial = new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: CORE_VERT,
+    fragmentShader: CORE_FRAG,
+  });
+  const meshUniforms = {
+    ...shared,
+    uRamp: { value: Array.from({ length: MAX_RAMP }, () => new THREE.Color()) },
+    uRampN: { value: 4 },
+    uGradPos: { value: 0.5 },
+    uGradWidth: { value: 0.3 },
+    uDither: { value: 0.3 },
+    uBlocks: { value: 1 },
+    uMix: { value: 0.05 },
+    uDensity: { value: 8 },
+    uIconMode: { value: -2 },
+    uIconDensity: { value: 0 },
+    uIconScale: { value: 0.7 },
+    uIconOrient: { value: -1 },
+    uIconCount: { value: ATLAS_COUNT },
+    uLight: { value: 0.5 },
+    uSeed: { value: 0 },
+    uLightDir: { value: LIGHT_DIR.clone() },
+  };
+  const meshMaterial = new THREE.ShaderMaterial({
+    uniforms: meshUniforms,
+    vertexShader: MESH_VERT,
+    fragmentShader: MESH_FRAG,
+    side: THREE.DoubleSide,
+  });
+
+  const tileGeo = new THREE.BoxGeometry(1, 1, 1);
+  let tileMesh = null;
+  let coreMesh = null;
+  let baseMesh = null;
+  let currentGeometry = null; // malha pronta ou .obj
+  let currentGeometryKey = null;
+  let surfaceSamples = null;
+  let objGeometry = null;
+  let rawModel = null;
+  let rawModelUp = null;
+
+  let params = null;
+  let moved = []; // { index, base: Matrix4 parts, ... } pros ladrilhos soltos (animação)
+  let time = 0;
+  let lastTs = null;
+  let rafId = null;
+  let dirty = true;
+  let running = false;
+  let boundRadius = 1.6;
+  let size = { w: 800, h: 1000 };
+  let recorder = null;
+  let recordChunks = [];
+
+  const grainCanvas = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(256, 256);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.floor(Math.random() * 255);
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  })();
+  const bufferCanvas = document.createElement('canvas');
+
+  function disposeObject(obj) {
+    if (!obj) return;
+    root.remove(obj);
+    if (obj.geometry && obj.geometry !== tileGeo && obj.geometry !== currentGeometry) obj.geometry.dispose();
+    if (obj.isInstancedMesh) obj.dispose();
+  }
+
+  function clearScene() {
+    disposeObject(tileMesh);
+    disposeObject(coreMesh);
+    disposeObject(baseMesh);
+    disposeObject(bodyMesh);
+    tileMesh = coreMesh = baseMesh = bodyMesh = null;
+    rubik = null;
+    moved = [];
+  }
+
+  function makeTileMesh(count) {
+    const geo = tileGeo.clone();
+    const data = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    geo.setAttribute('aData', data);
+    geo.setAttribute('aFinish', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+    const mesh = new THREE.InstancedMesh(geo, tileMaterial, count);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+  const _s = new THREE.Vector3();
+  const _p = new THREE.Vector3();
+  const _c = new THREE.Color();
+  const _basis = new THREE.Matrix4();
+
+  function setMovedMatrix(mv, k) {
+    // k = fator de "respiração" (1 = parado)
+    _p.copy(mv.pos).addScaledVector(mv.offset, k);
+    _q.setFromAxisAngle(mv.axis, mv.angle * (0.7 + 0.3 * k));
+    _q.multiply(mv.rot);
+    _m.compose(_p, _q, mv.scale);
+    tileMesh.setMatrixAt(mv.index, _m);
+  }
+
+  // ---- cubo de ladrilhos ----
+  function buildCube(p) {
+    const rng = createRng(p.seed);
+    const hy = p.shape === 'tower' ? p.height * 1.8 : p.height;
+    const defs = faceDefs(1, hy, 1);
+    const ramp = p.palette.ramp.map(hexToLinear);
+    const cells = [];
+    defs.forEach((d, fi) => {
+      const face = p.faces[fi];
+      const cols = Math.max(1, face.div);
+      const rows = Math.max(1, Math.round((face.div * d.vLen) / d.uLen));
+      const cu = d.uLen / cols;
+      const cv = d.vLen / rows;
+      const depth = Math.max(0.004, p.depth * Math.min(cu, cv));
+      _basis.makeBasis(d.u, d.v, d.n);
+      const rot = new THREE.Quaternion().setFromRotationMatrix(_basis);
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const pos = d.c
+            .clone()
+            .addScaledVector(d.u, -d.uLen / 2 + (i + 0.5) * cu)
+            .addScaledVector(d.v, -d.vLen / 2 + (j + 0.5) * cv)
+            .addScaledVector(d.n, -depth / 2);
+          const yN = (pos.y + hy) / (2 * hy);
+          cells.push({
+            pos,
+            n: d.n,
+            rot,
+            scale: new THREE.Vector3(cu * (1 - p.gap), cv * (1 - p.gap), depth),
+            yN,
+            t: cellT(p, yN, rng),
+            icon: pickIcon(face, rng),
+            iconScale: face.iconScale,
+            fi,
+          });
+        }
+      }
+    });
+
+    const peelDir = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+    const weighted = cells.map((c) => ({ w: fragmentWeight(p, c.pos, c.yN, peelDir) }));
+    const chosen = p.algorithm === 'wave' ? new Set() : chooseWeighted(weighted, p.swapCount, rng);
+
+    const total = cells.length + chosen.size;
+    tileMesh = makeTileMesh(total);
+    const data = tileMesh.geometry.attributes.aData;
+    const shadeN = new THREE.Vector3();
+    let k = 0;
+    cells.forEach((c, idx) => {
+      let pos = c.pos;
+      if (p.algorithm === 'wave') {
+        const r = Math.hypot(c.pos.x, c.pos.z) + c.pos.y * 0.6;
+        pos = c.pos.clone().addScaledVector(c.n, Math.max(0, Math.sin(r * 6 - p.gradPos * 10)) * p.swapLift * 0.12);
+      }
+      const isMoved = chosen.has(idx);
+      _m.compose(pos, c.rot, isMoved && !p.holes ? new THREE.Vector3(0, 0, 0) : c.scale);
+      tileMesh.setMatrixAt(k, _m);
+      rampColorJS(c.t, ramp, _c).multiplyScalar(shadeFor(c.n, p.light));
+      tileMesh.setColorAt(k, _c);
+      data.setXYZ(k, c.icon, isMoved ? 1 : 0, c.iconScale);
+      k++;
+    });
+    cells.forEach((c, idx) => {
+      if (!chosen.has(idx)) return;
+      const r1 = rng();
+      const r2 = rng();
+      const dir = p.algorithm === 'burst' ? c.pos.clone().normalize() : c.n.clone();
+      const jit = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(p.jitter * p.swapLift);
+      const offset = dir.multiplyScalar(p.swapLift * (0.25 + 0.75 * r1)).add(jit);
+      const axis = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+      const angle = ((p.swapSpin * Math.PI) / 180) * (r2 * 2 - 1);
+      const mv = { index: k, pos: c.pos, offset, axis, angle, rot: c.rot, scale: c.scale, phase: rng() * Math.PI * 2 };
+      moved.push(mv);
+      setMovedMatrix(mv, 1);
+      _q.setFromAxisAngle(axis, angle);
+      shadeN.copy(c.n).applyQuaternion(_q);
+      rampColorJS(c.t, ramp, _c).multiplyScalar(shadeFor(shadeN, p.light));
+      tileMesh.setColorAt(k, _c);
+      data.setXYZ(k, c.icon, 0, c.iconScale);
+      k++;
+    });
+    tileMesh.instanceMatrix.needsUpdate = true;
+    tileMesh.instanceColor.needsUpdate = true;
+    data.needsUpdate = true;
+    root.add(tileMesh);
+
+    if (p.core) {
+      const coreGeo = new THREE.BoxGeometry(1.94, hy * 2 - 0.06, 1.94, 4, 64, 4);
+      coreMesh = new THREE.Mesh(coreGeo, coreMaterial);
+      root.add(coreMesh);
+    }
+    shared.uYMin.value = -hy;
+    shared.uYMax.value = hy;
+    boundRadius = Math.sqrt(2 + hy * hy);
+  }
+
+
+  // ---- cubo mágico ----
+  // O estado (posições, giros, quais adesivos existem) vem de rubik.js, em
+  // inteiros. Aqui só vira matriz de instância. São N³ corpos (miolo
+  // incluso: sem ele, a camada de baixo de um giro mostrava um buraco) e
+  // 6N² adesivos.
+  let rubik = null;
+  let bodyMesh = null;
+  const _n = new THREE.Vector3();
+  const _mw = new THREE.Matrix4();
+  const _rotM = new THREE.Matrix4();
+
+  function faceColorHex(p, fi) {
+    const cols = p.palette.colors;
+    const f = p.faces[fi];
+    if (f.color === 'ink') return p.palette.ink;
+    if (f.color === 'bg') return p.palette.bg;
+    if (typeof f.color === 'number' && cols[f.color % cols.length]) return cols[f.color % cols.length];
+    if (cols.length >= 6) return cols[fi];
+    // menos de 6 cores no tema (todos os temas do Kata têm 3 ou 4): cada par
+    // de lados opostos divide a cor, e o lado oposto se diferencia pelo
+    // ACABAMENTO (ver faceFinish), não por uma cor inventada fora do tema.
+    return cols[Math.floor(fi / 2) % cols.length];
+  }
+
+  // acabamento do adesivo: liso, pontilhado (o dither do Gradiente: formas
+  // da cor sobre a tinta), listras ou xadrez. "auto" = liso nos lados +X/+Y/+Z
+  // e pontilhado nos opostos quando o tema não tem 6 cores, pra os 6 lados
+  // nunca se confundirem.
+  function faceFinish(p, fi) {
+    const f = p.faces[fi].finish || 'auto';
+    if (f !== 'auto') return FINISHES.indexOf(f);
+    if (p.palette.colors.length >= 6 || p.stickerMode === 'ramp') return 0;
+    return fi % 2 === 0 ? 0 : FINISHES.indexOf('dots');
+  }
+
+  function buildRubik(p) {
+    const N = Math.max(MIN_N, Math.min(MAX_N, Math.round(p.cubeN)));
+    const rng = createRng(p.seed);
+    const cube = createCube(N);
+    const sd = 0.02 + p.depth * 0.12; // espessura do adesivo (em cubinhos)
+    const body = 1 - Math.min(0.3, p.bodyGap);
+    const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
+    const finishes = FACE_BASIS.map((_, fi) => faceFinish(p, fi));
+    // matriz local de cada adesivo (em unidades de cubinho), uma por face
+    const stickerLocal = FACE_BASIS.map((b) => {
+      const n = new THREE.Vector3(...b.n);
+      _basis.makeBasis(new THREE.Vector3(...b.u), new THREE.Vector3(...b.v), n);
+      const rot = new THREE.Quaternion().setFromRotationMatrix(_basis);
+      return new THREE.Matrix4().compose(n.multiplyScalar(body / 2 + sd / 2), rot, new THREE.Vector3(body * (1 - p.gap), body * (1 - p.gap), sd));
+    });
+    const showCore = p.core !== false;
+    const items = cube.cubies
+      .filter((c) => c.surface || showCore)
+      .map((c) => ({
+        c,
+        lift: 0,
+        stickers: c.stickers.map((fi) => ({
+          fi,
+          icon: pickIcon(p.faces[fi], rng),
+          iconScale: p.faces[fi].iconScale,
+          jitter: rng(),
+          mixR: rng(),
+        })),
+      }));
+
+    // desmontar: escolhe cubinhos DE FORA pelo mesmo "peso" da fragmentação e
+    // empurra pra fora em passos inteiros (1..swapLift cubinhos), no eixo.
+    const liftAlgos = { band: 1, random: 1, peel: 1, burst: 1 };
+    const peelDir = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+    const lp = { ...p, algorithm: liftAlgos[p.liftAlgo] ? p.liftAlgo : 'random' };
+    const weighted = items.map((it) => {
+      if (!it.c.surface) return { w: 0 };
+      const h = new THREE.Vector3(...it.c.home).multiplyScalar(0.5);
+      return { w: fragmentWeight(lp, h, (it.c.home[1] + N - 1) / Math.max(1, 2 * (N - 1)), peelDir) };
+    });
+    const chosen = chooseWeighted(weighted, Math.min(p.swapCount, surfaceCount(N)), rng);
+    items.forEach((it, i) => {
+      if (chosen.has(i)) it.lift = 1 + Math.floor(rng() * Math.max(1, Math.round(p.swapLift)));
+    });
+
+    const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng);
+    const unit = 2 / N;
+    const stickerTotal = items.reduce((s, it) => s + it.stickers.length, 0);
+    tileMesh = makeTileMesh(stickerTotal);
+    bodyMesh = makeTileMesh(items.length);
+    const bd = bodyMesh.geometry.attributes.aData;
+    for (let i = 0; i < items.length; i++) bd.setXYZ(i, -1, 1, 1);
+    bd.needsUpdate = true;
+    const fin = tileMesh.geometry.attributes.aFinish;
+    let k = 0;
+    items.forEach((it) => it.stickers.forEach((st) => fin.setX(k++, finishes[st.fi])));
+    fin.needsUpdate = true;
+    rubik = { N, unit, cube, items, moves, next, faceCols, body, stickerLocal, poseKey: null };
+    shared.uYMin.value = -1;
+    shared.uYMax.value = 1;
+    const maxLift = chosen.size ? Math.max(1, Math.round(p.swapLift)) : 0;
+    boundRadius = Math.sqrt(3) * (1 + p.explode) + unit * maxLift;
+    poseRubik(p);
+    root.add(bodyMesh);
+    root.add(tileMesh);
+  }
+
+  // estado do cubo depois de `done` giros de `seq` (cacheado: na animação o
+  // mesmo estado vale por vários quadros, só a fração do giro muda)
+  function settle(seq, done, key) {
+    const r = rubik;
+    if (r.poseKey === key) return;
+    resetCube(r.cube);
+    applyMoves(r.cube, seq, done);
+    r.poseKey = key;
+  }
+
+  // escreve as matrizes/cores das instâncias: `seq` aplicado até `done` e
+  // `partial` (0..1) do giro seguinte (`turning`).
+  function poseRubik(p, seq = null, done = null, partial = null, turning = null, key = 'static') {
+    const r = rubik;
+    if (!r) return;
+    const list = seq || r.moves;
+    const nDone = done ?? list.length;
+    const nextMv = turning || (seq ? list[nDone] : r.next);
+    const frac = partial ?? p.turnPartial;
+    settle(list, nDone, `${key}:${nDone}`);
+    const turnQ = nextMv && frac > 0 ? new THREE.Quaternion().setFromAxisAngle(AXES[nextMv.axis], (nextMv.turns * Math.PI * frac) / 2) : null;
+
+    const N = r.N;
+    const spacing = (r.unit * (1 + p.explode)) / 2; // pos é "dobrada"
+    const data = tileMesh.geometry.attributes.aData;
+    const ramp = p.palette.ramp.map(hexToLinear);
+    let k = 0;
+    r.items.forEach((it, ci) => {
+      const c = it.c;
+      _p.set(c.pos[0], c.pos[1], c.pos[2]).multiplyScalar(spacing);
+      const R = c.rot;
+      _rotM.set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R[1][1], R[1][2], 0, R[2][0], R[2][1], R[2][2], 0, 0, 0, 0, 1);
+      _q.setFromRotationMatrix(_rotM);
+      if (it.lift) {
+        // eixo dominante da posição atual = pra "fora" daquele lado
+        const a = c.pos.map(Math.abs);
+        const ax = a[0] >= a[1] && a[0] >= a[2] ? 0 : a[1] >= a[2] ? 1 : 2;
+        _p.addScaledVector(AXES[ax], (Math.sign(c.pos[ax]) || 1) * it.lift * r.unit);
+      }
+      if (turnQ && layerOf(N, c.pos, nextMv.axis) === nextMv.layer) {
+        _p.applyQuaternion(turnQ);
+        _q.premultiply(turnQ);
+      }
+      _s.setScalar(r.unit);
+      _mw.compose(_p, _q, _s);
+      _m.copy(_mw).multiply(_basis.makeScale(r.body, r.body, r.body));
+      bodyMesh.setMatrixAt(ci, _m);
+      bodyMesh.setColorAt(ci, _c.set(p.palette.ink));
+      it.stickers.forEach((st) => {
+        _m.multiplyMatrices(_mw, r.stickerLocal[st.fi]);
+        tileMesh.setMatrixAt(k, _m);
+        _n.set(...FACE_BASIS[st.fi].n).applyQuaternion(_q);
+        if (p.stickerMode === 'ramp') {
+          // rampa do tema pela altura (no mundo), com o dither do Gradiente
+          const yN = c.pos[1] / Math.max(1, 2 * (N - 1)) + 0.5;
+          let tt = Math.min(1, Math.max(0, (1 - yN - (p.gradPos - p.gradWidth / 2)) / Math.max(0.02, p.gradWidth)));
+          tt += (st.jitter - 0.5) * p.dither;
+          if (st.mixR < p.mix) tt = st.jitter;
+          tt = Math.min(1, Math.max(0, p.invert ? 1 - tt : tt));
+          const n = ramp.length;
+          tt = Math.min(Math.floor(tt * n), n - 1) / Math.max(1, n - 1);
+          rampColorJS(tt, ramp, _c);
+        } else {
+          _c.copy(r.faceCols[st.fi]);
+        }
+        _c.multiplyScalar(shadeFor(_n, p.light));
+        tileMesh.setColorAt(k, _c);
+        data.setXYZ(k, st.icon, 0, st.iconScale);
+        k++;
+      });
+    });
+    tileMesh.instanceMatrix.needsUpdate = true;
+    tileMesh.instanceColor.needsUpdate = true;
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    bodyMesh.instanceColor.needsUpdate = true;
+    data.needsUpdate = true;
+  }
+
+  // animação: embaralha e desfaz em loop, com uma pausa em cada ponta
+  function animateRubik(p, t) {
+    const r = rubik;
+    const fwd = r.moves.length ? r.moves : [r.next];
+    const M = fwd.length;
+    const seq = fwd.concat(invertMoves(fwd));
+    const hold = 1.5;
+    const total = seq.length + hold * 2;
+    let s = (t * p.turnSpeed) % total;
+    if (s < hold) return poseRubik(p, seq, 0, 0, null, 'anim');
+    s -= hold;
+    if (s >= M && s < M + hold) return poseRubik(p, seq, M, 0, null, 'anim');
+    if (s >= M + hold) s -= hold;
+    if (s >= seq.length) return poseRubik(p, seq, seq.length, 0, null, 'anim');
+    const i = Math.floor(s);
+    const f = s - i;
+    const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+    poseRubik(p, seq, i, e, seq[i], 'anim');
+  }
+
+  // ---- malha (pronta ou .obj) ----
+  function buildMesh(p) {
+    const key = p.shape === 'obj' ? `obj:${p.modelUp}` : p.shape;
+    if (p.shape === 'obj' && rawModel && rawModelUp !== p.modelUp) {
+      if (objGeometry && objGeometry !== currentGeometry) objGeometry.dispose();
+      objGeometry = prepareModel(rawModel, p.modelUp);
+      rawModelUp = p.modelUp;
+      currentGeometryKey = null;
+    }
+    if (currentGeometryKey !== key || (p.shape === 'obj' && currentGeometry !== objGeometry)) {
+      if (currentGeometry && currentGeometry !== objGeometry) currentGeometry.dispose();
+      currentGeometry = p.shape === 'obj' ? objGeometry : builtinGeometry(key);
+      currentGeometryKey = key;
+      surfaceSamples = currentGeometry ? sampleSurface(currentGeometry, 6000) : null;
+    }
+    if (!currentGeometry) return;
+    baseMesh = new THREE.Mesh(currentGeometry, meshMaterial);
+    root.add(baseMesh);
+    const bb = currentGeometry.boundingBox;
+    shared.uYMin.value = bb.min.y;
+    shared.uYMax.value = bb.max.y;
+    boundRadius = currentGeometry.boundingSphere.radius;
+
+    const rng = createRng(p.seed);
+    const ramp = p.palette.ramp.map(hexToLinear);
+    const span = bb.max.y - bb.min.y || 1;
+    const peelDir = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+    const cand = surfaceSamples.map((sm) => {
+      const yN = (sm.p.y - bb.min.y) / span;
+      return { sm, yN, w: fragmentWeight(p, sm.p, yN, peelDir) };
+    });
+    const chosen = p.algorithm === 'wave' ? new Set() : chooseWeighted(cand, p.swapCount, rng);
+    const list = [...chosen].map((i) => cand[i]);
+    const count = list.length * (p.holes ? 2 : 1);
+    if (!count) return;
+    tileMesh = makeTileMesh(count);
+    const data = tileMesh.geometry.attributes.aData;
+    const cellSize = 1 / p.meshDensity;
+    const face = p.faces[0];
+    let k = 0;
+    const shadeN = new THREE.Vector3();
+    list.forEach((c) => {
+      const { u, v } = basisFromNormal(c.sm.n);
+      _basis.makeBasis(u, v, c.sm.n);
+      const rot = new THREE.Quaternion().setFromRotationMatrix(_basis);
+      const scale = new THREE.Vector3(cellSize * (1 - p.gap), cellSize * (1 - p.gap), Math.max(0.004, p.depth * cellSize));
+      const t = cellT(p, c.yN, rng);
+      const icon = pickIcon(face, rng);
+      if (p.holes) {
+        _m.compose(c.sm.p.clone().addScaledVector(c.sm.n, 0.002), rot, new THREE.Vector3(scale.x, scale.y, 0.002));
+        tileMesh.setMatrixAt(k, _m);
+        tileMesh.setColorAt(k, _c.set(p.palette.ink));
+        data.setXYZ(k, -1, 1, 1);
+        k++;
+      }
+      const dir = p.algorithm === 'burst' ? c.sm.p.clone().normalize() : c.sm.n.clone();
+      const jit = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(p.jitter * p.swapLift);
+      const offset = dir.multiplyScalar(p.swapLift * (0.25 + 0.75 * rng())).add(jit);
+      const axis = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+      const angle = ((p.swapSpin * Math.PI) / 180) * (rng() * 2 - 1);
+      const mv = { index: k, pos: c.sm.p.clone().addScaledVector(c.sm.n, scale.z / 2), offset, axis, angle, rot, scale, phase: rng() * Math.PI * 2 };
+      moved.push(mv);
+      setMovedMatrix(mv, 1);
+      _q.setFromAxisAngle(axis, angle);
+      shadeN.copy(c.sm.n).applyQuaternion(_q);
+      rampColorJS(t, ramp, _c).multiplyScalar(shadeFor(shadeN, p.light));
+      tileMesh.setColorAt(k, _c);
+      data.setXYZ(k, icon, 0, face.iconScale);
+      k++;
+    });
+    tileMesh.instanceMatrix.needsUpdate = true;
+    tileMesh.instanceColor.needsUpdate = true;
+    data.needsUpdate = true;
+    root.add(tileMesh);
+  }
+
+  function applyUniforms(p) {
+    shared.uTwist.value = p.shape === 'rubik' ? 0 : (p.twist * Math.PI) / 180;
+    shared.uInk.value.set(p.palette.ink);
+    shared.uLineW.value = p.showLines ? p.lineWeight : 0;
+    shared.uIconStrength.value = p.iconStrength;
+    shared.uFinishCells.value = Math.max(1, p.finishCells ?? 4);
+    const ramp = p.palette.ramp.slice(0, MAX_RAMP);
+    const rampForShader = p.invert ? [...ramp].reverse() : ramp;
+    rampForShader.forEach((hex, i) => meshUniforms.uRamp.value[i].set(hex));
+    meshUniforms.uRampN.value = rampForShader.length;
+    meshUniforms.uGradPos.value = p.gradPos;
+    meshUniforms.uGradWidth.value = p.gradWidth;
+    meshUniforms.uDither.value = p.dither;
+    meshUniforms.uBlocks.value = p.blocks ? 1 : 0;
+    meshUniforms.uMix.value = p.mix;
+    meshUniforms.uDensity.value = p.meshDensity;
+    meshUniforms.uLight.value = p.light;
+    meshUniforms.uSeed.value = (p.seed % 1000) / 1000;
+    const face = p.faces[0];
+    const none = !face.icon || face.icon === 'none';
+    meshUniforms.uIconMode.value = none ? -2 : face.icon === 'random' ? -1 : iconIndex(face.icon, face.iconOrient === 'random' ? 'tl' : face.iconOrient);
+    meshUniforms.uIconOrient.value = face.iconOrient === 'random' ? -1 : ORIENTS.indexOf(face.iconOrient);
+    meshUniforms.uIconDensity.value = none ? 0 : face.iconDensity;
+    meshUniforms.uIconScale.value = face.iconScale;
+  }
+
+  function rebuild() {
+    clearScene();
+    applyUniforms(params);
+    if (params.shape === 'rubik') buildRubik(params);
+    else if (params.shape === 'cube' || params.shape === 'tower') buildCube(params);
+    else buildMesh(params);
+  }
+
+  // ---- câmera ----
+  function placeCamera(w, h) {
+    const p = params;
+    camera.fov = p.fov;
+    camera.aspect = w / h;
+    const el = (Math.max(-89, Math.min(89, p.el)) * Math.PI) / 180;
+    const az = (p.az * Math.PI) / 180;
+    const half = (p.fov * Math.PI) / 360;
+    const fit = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
+    const dist = (boundRadius * 1.08) / Math.sin(fit) / p.zoom;
+    camera.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, 0, 0);
+    camera.rotateZ((p.roll * Math.PI) / 180);
+    camera.near = Math.max(0.01, dist - boundRadius * 4);
+    camera.far = dist + boundRadius * 6;
+    camera.setViewOffset(w, h, -p.offX * w * 0.5, p.offY * h * 0.5, w, h);
+    camera.updateProjectionMatrix();
+  }
+
+  // ---- composição 2D do pôster ----
+  // fundo = o do tema. Em "campo", é o mesmo campo do módulo Gradiente
+  // (formas do Azulejo crescendo/diminuindo com o ruído), pintado num canvas
+  // à parte e esmaecido pra cor de fundo conforme `bgFade`.
+  const bgPainter = createGradientPainter();
+  const bgCanvas = document.createElement('canvas');
+  function drawBackground(ctx, w, h) {
+    const p = params;
+    ctx.fillStyle = p.palette.bg;
+    ctx.fillRect(0, 0, w, h);
+    if (p.bgMode !== 'field') return;
+    const cols = Math.max(4, Math.round(p.bgCells));
+    const cell = w / cols;
+    const rows = Math.ceil(h / cell);
+    bgCanvas.width = w;
+    bgCanvas.height = Math.ceil(rows * cell);
+    const bctx = bgCanvas.getContext('2d');
+    bgPainter.paint(
+      bctx,
+      w,
+      bgCanvas.height,
+      {
+        cols,
+        rows,
+        colors: p.palette.colors.map((color, i) => ({ color, weight: p.palette.weights?.[i] ?? 1 })),
+        background: p.palette.bg,
+        shapesAllowed: p.bgShapes?.length ? p.bgShapes : [],
+        seed: p.seed,
+        scale: p.bgScale,
+        turbulence: p.bgTurb,
+        direction: 135,
+        shapeScale: 1,
+      },
+      p.bgMove ? time * 0.4 : 0
+    );
+    ctx.drawImage(bgCanvas, 0, 0);
+    if (p.bgFade > 0) {
+      ctx.globalAlpha = p.bgFade;
+      ctx.fillStyle = p.palette.bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function applyMirror(ctx, src, w, h) {
+    const m = params.mirror;
+    if (m === 'none') {
+      ctx.drawImage(src, 0, 0, w, h);
+      return;
+    }
+    const hw = w / 2;
+    const hh = h / 2;
+    if (m === 'h') {
+      ctx.drawImage(src, 0, 0, hw, h, 0, 0, hw, h);
+      ctx.save();
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(src, 0, 0, hw, h, 0, 0, hw, h);
+      ctx.restore();
+    } else if (m === 'v') {
+      ctx.drawImage(src, 0, 0, w, hh, 0, 0, w, hh);
+      ctx.save();
+      ctx.translate(0, h);
+      ctx.scale(1, -1);
+      ctx.drawImage(src, 0, 0, w, hh, 0, 0, w, hh);
+      ctx.restore();
+    } else if (m === 'quad') {
+      const quads = [
+        [1, 1, 0, 0],
+        [-1, 1, w, 0],
+        [1, -1, 0, h],
+        [-1, -1, w, h],
+      ];
+      quads.forEach(([sx, sy, tx, ty]) => {
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.scale(sx, sy);
+        ctx.drawImage(src, 0, 0, hw, hh, 0, 0, hw, hh);
+        ctx.restore();
+      });
+    } else if (m === 'kaleido') {
+      // 4 cópias giradas do quadrante de cima/esquerda em volta do centro
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.clip();
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.translate(hw, hh);
+        ctx.rotate((i * Math.PI) / 2);
+        const s = Math.max(hw, hh);
+        ctx.drawImage(src, hw - s, hh - s, s, s, -s, -s, s, s);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
+  function captionText() {
+    const p = params;
+    const what = p.shape === 'rubik' ? `${p.cubeN}×${p.cubeN}×${p.cubeN}` : p.shape;
+    return `KATA / ${what} / ${String(p.seed).padStart(3, '0')}`;
+  }
+
+  function composite(ctx, w, h) {
+    // render 3D no tamanho final
+    if (glCanvas.width !== w || glCanvas.height !== h) renderer.setSize(w, h, false);
+    placeCamera(w, h);
+    root.rotation.y = (params.yaw * Math.PI) / 180 + (time * params.speed * Math.PI) / 180;
+    renderer.render(scene, camera);
+
+    bufferCanvas.width = w;
+    bufferCanvas.height = h;
+    const b = bufferCanvas.getContext('2d');
+    drawBackground(b, w, h);
+    b.drawImage(glCanvas, 0, 0, w, h);
+
+    ctx.clearRect(0, 0, w, h);
+    applyMirror(ctx, bufferCanvas, w, h);
+
+    if (params.grain > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = params.grain;
+      const pat = ctx.createPattern(grainCanvas, 'repeat');
+      const s = Math.max(1, w / 900);
+      pat.setTransform(new DOMMatrix().scale(s, s));
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+
+    if (params.caption) {
+      // etiqueta em bloco, do jeito dos outros pôsteres do Kata
+      const fs = Math.round(Math.max(10, w * 0.02));
+      const txt = captionText();
+      ctx.save();
+      ctx.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
+      const tw = ctx.measureText(txt).width;
+      const pad = fs * 0.55;
+      const x = fs * 1.2;
+      const y = h - fs * 1.2 - fs - pad * 2;
+      ctx.fillStyle = params.palette.colors[0];
+      ctx.fillRect(x, y, tw + pad * 2, fs + pad * 2);
+      ctx.fillStyle = params.palette.ink;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, x + pad, y + pad + fs * 0.55);
+      ctx.restore();
+    }
+  }
+
+  function renderNow() {
+    const ctx = outputCanvas.getContext('2d');
+    if (outputCanvas.width !== size.w || outputCanvas.height !== size.h) {
+      outputCanvas.width = size.w;
+      outputCanvas.height = size.h;
+    }
+    if (rubik && params.turnAnim) animateRubik(params, time);
+    if (params.breathe && moved.length && tileMesh) {
+      moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
+      tileMesh.instanceMatrix.needsUpdate = true;
+    }
+    composite(ctx, size.w, size.h);
+  }
+
+  function isAnimated() {
+    return params && (params.speed !== 0 || params.breathe || (params.shape === 'rubik' && params.turnAnim) || (params.bgMode === 'field' && params.bgMove));
+  }
+
+  function loop(ts) {
+    rafId = null;
+    if (!running) return;
+    if (lastTs != null && isAnimated()) time += Math.min(0.1, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (dirty || isAnimated()) {
+      dirty = false;
+      renderNow();
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  return {
+    setOptions(next, { structural = true } = {}) {
+      params = next;
+      if (structural) rebuild();
+      else applyUniforms(params);
+      dirty = true;
+    },
+    setSize(w, h) {
+      size = { w: Math.max(2, Math.round(w)), h: Math.max(2, Math.round(h)) };
+      dirty = true;
+    },
+    // arquivo de modelo (.obj ou .stl) vindo do input/arrastar
+    async setModelFile(file) {
+      const isStl = /\.stl$/i.test(file.name);
+      rawModel = isStl ? parseStl(await file.arrayBuffer()) : parseObj(await file.text());
+      rawModelUp = null;
+      currentGeometryKey = null;
+      return 'y';
+    },
+    hasObj() {
+      return !!rawModel;
+    },
+    start() {
+      if (running) return;
+      running = true;
+      lastTs = null;
+      rafId = requestAnimationFrame(loop);
+    },
+    stop() {
+      running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+    },
+    // pra quem precisa de um quadro em um tempo exato (gravação/testes)
+    renderAt(t) {
+      time = t;
+      renderNow();
+    },
+    setTime(t) {
+      time = t;
+      dirty = true;
+    },
+    caption: captionText,
+    async exportPNG(longSide = 3000) {
+      const ratio = size.w / size.h;
+      const w = ratio >= 1 ? longSide : Math.round(longSide * ratio);
+      const h = ratio >= 1 ? Math.round(longSide / ratio) : longSide;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      composite(out.getContext('2d'), w, h);
+      const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+      dirty = true;
+      return blob;
+    },
+    startRecording() {
+      const stream = outputCanvas.captureStream(30);
+      const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+      const mimeType = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || 'video/webm';
+      recordChunks = [];
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+      recorder.ondataavailable = (e) => e.data.size && recordChunks.push(e.data);
+      recorder.start(250);
+      return mimeType;
+    },
+    stopRecording() {
+      return new Promise((resolve) => {
+        if (!recorder) return resolve(null);
+        const r = recorder;
+        r.onstop = () => resolve({ blob: new Blob(recordChunks, { type: r.mimeType }), mimeType: r.mimeType });
+        r.stop();
+        recorder = null;
+      });
+    },
+    isRecording() {
+      return !!recorder;
+    },
+    dispose() {
+      this.stop();
+      clearScene();
+      renderer.dispose();
+      atlas.dispose();
+    },
+  };
+}

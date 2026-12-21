@@ -235,6 +235,7 @@ const STRINGS = {
     mosaicRepeatPreviewTitle: 'Prévia de repetição',
 
     tabVideo: 'Espelho',
+    tabObject: 'Objeto',
     videoResultTitle: 'Espelho',
     videoSourceSection: 'Fonte',
     videoUploadButton: 'Enviar vídeo',
@@ -538,6 +539,7 @@ const STRINGS = {
     mosaicRepeatPreviewTitle: 'Repeat preview',
 
     tabVideo: 'Mirror',
+    tabObject: 'Object',
     videoResultTitle: 'Mirror',
     videoSourceSection: 'Source',
     videoUploadButton: 'Upload video',
