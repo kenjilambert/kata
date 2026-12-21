@@ -120,8 +120,11 @@ uniform float uAtlasN;
 float iconMask(float idx, vec2 uv, float scale) {
   vec2 iuv = (uv - 0.5) / max(scale, 0.01) + 0.5;
   if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
-  float cx = mod(idx, uAtlasN);
-  float cy = floor(idx / uAtlasN);
+  // +0.5 antes do floor e cx por subtração: mod()/divisão em float da GPU
+  // erravam a casa quando idx é múltiplo de uAtlasN (ex. 36/9 = 3.999…),
+  // e o ícone da 1ª coluna saía como um pedaço riscado de outro ícone.
+  float cy = floor((idx + 0.5) / uAtlasN);
+  float cx = idx - cy * uAtlasN;
   vec2 auv = vec2((cx + iuv.x) / uAtlasN, 1.0 - (cy + 1.0 - iuv.y) / uAtlasN);
   return texture2D(uAtlas, auv).a;
 }
@@ -1109,7 +1112,7 @@ export function createObjectEngine(outputCanvas) {
         direction: 135,
         shapeScale: 1,
       },
-      p.bgMove ? time * 0.4 : 0
+      p.bgMove ? time * (p.bgSpeed ?? 0.4) : 0
     );
     ctx.drawImage(bgCanvas, 0, 0);
     if (p.bgFade > 0) {

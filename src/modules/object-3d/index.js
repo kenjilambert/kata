@@ -41,7 +41,7 @@ const L = {
     takeApart: 'Desmontar', liftAlgo: 'Quais saem', liftCount: 'Quantos cubinhos saem', liftSteps: 'Até quantos passos',
     faceColor: 'Cor da face', auto: 'Automática', inkC: 'Tinta', bgC: 'Fundo', stickerMode: 'Cor dos adesivos',
     byFace: 'Uma cor por face', byRamp: 'Gradiente do tema', bg: 'Fundo', bgMode: 'Fundo', solid: 'Liso',
-    field: 'Campo do Gradiente', bgCells: 'Resolução do fundo', bgScale: 'Tamanho das manchas', bgTurb: 'Turbulência',
+    field: 'Campo do Gradiente', bgCells: 'Resolução do fundo', bgScale: 'Escala das manchas', bgTurb: 'Turbulência', bgSpeed: 'Velocidade do fundo',
     bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
     finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez',
     finishCells: 'Pontos por adesivo', rubikCore: 'Cubinhos de dentro',
@@ -71,7 +71,7 @@ const L = {
     takeApart: 'Take apart', liftAlgo: 'Which ones', liftCount: 'How many cubies', liftSteps: 'Up to how many steps',
     faceColor: 'Face color', auto: 'Auto', inkC: 'Ink', bgC: 'Background', stickerMode: 'Sticker color',
     byFace: 'One color per face', byRamp: 'Theme gradient', bg: 'Background', bgMode: 'Background', solid: 'Solid',
-    field: 'Gradient field', bgCells: 'Background resolution', bgScale: 'Blob size', bgTurb: 'Turbulence',
+    field: 'Gradient field', bgCells: 'Background resolution', bgScale: 'Blob scale', bgTurb: 'Turbulence', bgSpeed: 'Background speed',
     bgFade: 'Fade background', bgMove: 'Moving background',
     finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker',
     finishCells: 'Dots per sticker', rubikCore: 'Inner cubies',
@@ -87,9 +87,15 @@ const FORMATS = [
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
 
-function defaultFace(div = 10) {
-  return { div, color: 'auto', finish: 'auto', icon: 'none', iconOrient: 'tl', iconScale: 0.7, iconDensity: 0.35 };
+function defaultFace(div = 10, icon = 'none') {
+  return { div, color: 'auto', finish: 'solid', icon, iconOrient: 'tl', iconScale: 0.62, iconDensity: icon === 'none' ? 0.35 : 1 };
 }
+
+// padrão = cubo mágico clássico: cada lado liso, com UM ícone do Azulejo só
+// dele (direita, esquerda, topo, base, frente, trás). Os pares opostos
+// dividem a cor do tema e se diferenciam pelo ícone; como o ícone gira junto
+// com o adesivo, o embaralhado mostra as formas viradas.
+const DEFAULT_FACE_ICONS = ['diamond', 'disc', 'cross', 'hourglass', 'triangle', 'quarterCircle'];
 
 // estado da aba (fica vivo entre trocas de aba)
 export const objectState = {
@@ -99,15 +105,15 @@ export const objectState = {
   bodyGap: 0.04,
   rubikAlgo: 'random',
   scramble: 14,
-  turnPartial: 0.3,
-  turnAnim: false,
-  turnSpeed: 2,
+  turnPartial: 0,
+  turnAnim: true,
+  turnSpeed: 1.5,
   finishCells: 4,
   liftAlgo: 'random',
   stickerMode: 'face',
   modelUp: 'y',
   height: 1,
-  faces: FACE_KEYS.map(() => defaultFace(9)),
+  faces: FACE_KEYS.map((_, i) => defaultFace(9, DEFAULT_FACE_ICONS[i])),
   faceSel: 'all',
   gap: 0.1,
   depth: 0.15,
@@ -134,11 +140,12 @@ export const objectState = {
   light: 0.45,
   iconStrength: 1,
   bgMode: 'field',
-  bgCells: 26,
-  bgScale: 1,
+  bgCells: 16,
+  bgScale: 0.6,
   bgTurb: 0.5,
-  bgFade: 0.55,
-  bgMove: false,
+  bgFade: 0.45,
+  bgMove: true,
+  bgSpeed: 0.15,
   mirror: 'none',
   grain: 0.12,
   caption: false,
@@ -607,6 +614,7 @@ export const objectModule = {
             slider('bgTurb', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
             slider('bgFade', 0, 95, 1, { fmt: pct, scale: 100, structural: false }),
             toggle('bgMove', false),
+            slider('bgSpeed', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
             slider('grain', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
             toggle('caption', false),
           ],
