@@ -45,6 +45,11 @@ const MODULES = [
     load: () => import('./modules/mosaic/index.js').then((m) => m.mosaicModule),
   },
   {
+    id: 'object',
+    label: () => t('tabObject'),
+    load: () => import('./modules/object-3d/index.js').then((m) => m.objectModule),
+  },
+  {
     id: 'gradient',
     label: () => t('tabGradient'),
     load: () => import('./modules/gradient-tiles/index.js').then((m) => m.gradientTilesModule),
@@ -53,11 +58,6 @@ const MODULES = [
     id: 'sound',
     label: () => t('tabSound'),
     load: () => import('./modules/sound-tiles/index.js').then((m) => m.soundTilesModule),
-  },
-  {
-    id: 'object',
-    label: () => t('tabObject'),
-    load: () => import('./modules/object-3d/index.js').then((m) => m.objectModule),
   },
   {
     id: 'video',

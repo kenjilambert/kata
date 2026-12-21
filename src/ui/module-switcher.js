@@ -1,6 +1,9 @@
 import { t, onLangChange } from '../core/i18n.js';
 import { withViewTransition } from './viewTransition.js';
 
+const RELOAD_TAB_KEY = 'kata-reopen-tab';
+const RELOAD_AT_KEY = 'kata-reload-at';
+
 function resolveLabel(mod) {
   return typeof mod.label === 'function' ? mod.label() : mod.label;
 }
@@ -122,6 +125,23 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     resolveImpl(mod).catch(() => {});
   }
 
+  // Página aberta de antes de uma publicação nova: o código da aba vem
+  // misturado (arquivo novo + arquivo velho no cache do navegador) e a aba
+  // não abre. Recarrega a página UMA vez (o HTML novo traz os endereços
+  // novos) e volta direto pra aba que a pessoa clicou.
+  function recoverByReload(mod) {
+    try {
+      const last = Number(sessionStorage.getItem(RELOAD_AT_KEY) || 0);
+      if (Date.now() - last < 30000) return false;
+      sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
+      sessionStorage.setItem(RELOAD_TAB_KEY, mod.id);
+    } catch {
+      return false;
+    }
+    location.reload();
+    return true;
+  }
+
   async function activate(mod) {
     if (busy) {
       // marca a aba clicada na hora (resposta visual imediata), mas só troca
@@ -159,6 +179,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         impl = await resolveImpl(mod);
       } catch (err) {
         console.error(`Kata: falha ao carregar o módulo "${mod.id}"`, err);
+        if (recoverByReload(mod)) return;
         if (current) markActiveTab(current);
         else content.textContent = t('moduleLoadError');
         return;
@@ -257,5 +278,13 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   // link de preset (#<id do módulo>=…) já abre na aba certa
   const fromHash = modules.find((mod) => location.hash.startsWith('#' + mod.id + '='));
-  if (modules.length) activate(fromHash || modules[0]);
+  let reopenId = null;
+  try {
+    reopenId = sessionStorage.getItem(RELOAD_TAB_KEY);
+    sessionStorage.removeItem(RELOAD_TAB_KEY);
+  } catch {
+    /* sem sessionStorage: abre a primeira aba */
+  }
+  const fromReload = modules.find((mod) => mod.id === reopenId);
+  if (modules.length) activate(fromHash || fromReload || modules[0]);
 }
