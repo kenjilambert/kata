@@ -10,7 +10,7 @@
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -51,6 +51,13 @@ uniform int uInvert;     // 1 = troca forma e fundo
 uniform float uInfK;     // Infinito: casas por lado
 uniform float uInfR;     // Infinito: quanto cada quadrado é maior que o de dentro
 uniform float uInfTurn;  // Infinito: giro de um nível pro outro (radianos)
+uniform vec2 uLook;      // pra onde o mouse olha (-1 a 1)
+uniform float uTilt;     // quanto a imagem inclina com o olhar
+uniform float uDepth;    // quanto o fundo anda mais que a frente
+uniform float uArms;     // Dentro de si: quantas voltas até repetir
+uniform int uFlip;       // Cubos: 0 parados, 1 onda, 2 todos juntos, 3 xadrez
+uniform float uMortar;   // Linhas tortas: espessura da junta
+uniform vec3 uMid;       // a cor do tema mais perto do meio entre clara e escura
 out vec4 outColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
@@ -297,6 +304,78 @@ vec3 infinite(vec2 p) {
   return tileAt(g, 0.0, ps * s * k);
 }
 
+// Dentro de si: o Infinito enrolado nele mesmo (como uma gravura que se
+// contém): dar uma volta no centro leva pro nível de dentro. Vale porque o
+// Infinito se repete quando cresce uInfR e gira uInfTurn.
+vec3 droste(vec2 p) {
+  float r = max(length(p), 1e-5);
+  float lr = log(uInfR);
+  vec2 c = vec2(1.0 - uArms * uInfTurn / TAU, uArms * lr / TAU);
+  vec2 w = vec2(log(r), atan(p.y, p.x));
+  vec2 w2 = vec2(w.x * c.x - w.y * c.y, w.x * c.y + w.y * c.x);
+  vec2 p2 = exp(w2.x) * vec2(cos(w2.y), sin(w2.y));
+  ps *= length(c) * exp(w2.x) / r;
+  return infinite(p2);
+}
+
+// Cubos: cada hexágono é um cubo de três faces (clara, cor, escura). O
+// mesmo desenho lido de cima ou de baixo: as faces trocam e o cubo vira do
+// avesso, numa onda que sai do centro
+vec3 cubes(vec2 p) {
+  float k = max(2.0, uDensity * 0.16);
+  vec2 g = p * k;
+  vec2 R = vec2(1.0, 1.7320508);
+  vec2 H = R * 0.5;
+  vec2 a = mod(g, R) - H;
+  vec2 b = mod(g - H, R) - H;
+  vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 id = floor((g - gv) * vec2(2.0, 1.1547) + 0.5);
+  float dist = length(g - gv) / k;
+  float fl = 0.0;
+  if (uFlip == 1) fl = step(0.5, fract(uTime * 0.25 - dist * (0.6 + uTwist * 2.0)));
+  else if (uFlip == 2) fl = step(0.5, fract(uTime * 0.25));
+  else if (uFlip == 3) fl = mod(id.x + floor(id.y * 0.5), 2.0);
+  vec2 v = fl > 0.5 ? -gv : gv;
+  // três faces entre os raios de 30°, 150° e 270°
+  float an = atan(v.y, v.x);
+  float face = an > 0.5236 && an < 2.618 ? 0.0 : (an >= 2.618 || an < -1.5708 ? 1.0 : 2.0);
+  float rr = 0.57735; // raio do hexágono
+  vec2 d0 = rr * vec2(0.8660254, 0.5), d1 = rr * vec2(-0.8660254, 0.5), d2 = rr * vec2(0.0, -1.0);
+  vec2 e1 = face == 0.0 ? d0 : face == 1.0 ? d1 : d2;
+  vec2 e2 = face == 0.0 ? d1 : face == 1.0 ? d2 : d0;
+  float det = e1.x * e2.y - e1.y * e2.x;
+  vec2 uv = vec2(v.x * e2.y - v.y * e2.x, e1.x * v.y - e1.y * v.x) / det;
+  vec3 top = uLight;
+  vec3 side = uMode == 0 ? uInk : col(id.y);
+  vec3 dark = uMode == 2 ? col(id.y + 1.0) : uInk;
+  if (uInvert == 1) { vec3 t = top; top = dark; dark = t; }
+  vec3 c = face == 0.0 ? top : face == 1.0 ? side : dark;
+  vec3 o = face == 0.0 ? side : face == 1.0 ? top : (uMode == 0 ? uLight : side);
+  // forma só na face de cima: nas três o cubo some no meio das formas
+  if (uShapes == 1 && face == 0.0) c = mix(c, o, maskAt(uv, id, ps * k * 1.7));
+  return mix(c, uMean, smoothstep(0.3, 0.9, ps * k * 1.7));
+}
+
+// Linhas tortas: fileiras de ladrilhos retas, cada uma um pouco deslocada,
+// com uma junta fina entre elas. As juntas são retas mas parecem inclinadas
+vec3 cafe(vec2 p) {
+  float k = max(3.0, uDensity * 0.22);
+  vec2 g = p * k;
+  float row = floor(g.y);
+  float sh = (tri(row * 0.25 + uTime * 0.12) * 0.5 + 0.5) * (0.2 + uTwist * 0.8);
+  g.x += sh;
+  float m = fract(g.y);
+  float mort = 0.03 + uMortar * 0.16;
+  float f = ps * k;
+  if (m < mort) return mix(uMid, uMean, smoothstep(0.3, 0.9, f));
+  vec2 id = vec2(floor(g.x), row);
+  vec3 bg, fg;
+  tileColors(vec2(id.x - id.y, id.y), bg, fg);
+  vec3 c = bg;
+  if (uShapes == 1) c = mix(bg, fg, maskAt(vec2(fract(g.x), (m - mort) / (1.0 - mort)), id, f));
+  return mix(c, uMean, smoothstep(0.3, 0.9, f));
+}
+
 // Caleidoscópio: fatias espelhadas de uma grade que gira e anda
 vec3 kaleido(vec2 p) {
   float r = length(p);
@@ -359,6 +438,18 @@ vec3 swirl(vec2 p) {
 vec3 shade(vec2 frag) {
   vec2 q = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y));
   ps = 2.0 / min(uRes.x, uRes.y);
+  if (uTilt > 0.001 && dot(uLook, uLook) > 1e-6) {
+    float F = 2.2;
+    vec2 an = uLook * uTilt * 0.9;
+    vec3 d = vec3(q, F);
+    float cy = cos(an.x), sy = sin(an.x), cx = cos(an.y), sx = sin(an.y);
+    d = vec3(cy * d.x - sy * d.z, d.y, sy * d.x + cy * d.z);
+    d = vec3(d.x, cx * d.y - sx * d.z, sx * d.y + cx * d.z);
+    if (d.z < 0.08) return uMean;
+    float sc = F / d.z;
+    q = d.xy * sc;
+    ps *= sc * sc;
+  }
   if (uRepeat > 1) {
     float R = float(uRepeat);
     vec2 g = q * R * 0.5;
@@ -372,6 +463,8 @@ vec3 shade(vec2 frag) {
     ps *= R;
   }
   vec2 p = q - uCenter;
+  // o fundo (o centro, que é o longe) anda mais que a borda
+  if (uDepth > 0.001) p -= uLook * uDepth * 0.6 * exp(-1.8 * length(p));
   if (uKind == 0) return tunnel(p);
   if (uKind == 1) return spiral(p);
   if (uKind == 2) return wave(p);
@@ -384,6 +477,9 @@ vec3 shade(vec2 frag) {
   if (uKind == 9) return kaleido(p);
   if (uKind == 10) return moire(p);
   if (uKind == 11) return pulse(p);
+  if (uKind == 13) return droste(p);
+  if (uKind == 14) return cubes(p);
+  if (uKind == 15) return cafe(p);
   return swirl(p);
 }
 
@@ -405,6 +501,18 @@ function hexToRgb(hex) {
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.replace(/./g, (c) => c + c) : h.slice(0, 6), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+// a cor do tema (nunca um cinza inventado) mais perto do meio entre a
+// clara e a escura: a junta das Linhas tortas
+function lum(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function midColor(pal, roles) {
+  const target = (lum(roles.light) + lum(roles.ink)) / 2;
+  const cols = themeColors(pal);
+  return cols.reduce((best, c) => (Math.abs(lum(c) - target) < Math.abs(lum(best) - target) ? c : best), cols[0] || roles.light);
 }
 
 export function createIllusionEngine(canvas) {
@@ -430,7 +538,7 @@ export function createIllusionEngine(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn'])
+  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid'])
     U[n] = gl.getUniformLocation(prog, n);
 
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
@@ -464,7 +572,11 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0 };
+  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30 };
+  // o olhar anda suave até onde o mouse está
+  let lookCur = [0, 0];
+  let lookTo = [0, 0];
+  let lookRaf = 0;
   let raf = 0;
   let t0 = performance.now();
   let tPaused = 0; // tempo parado (pra retomar de onde estava)
@@ -522,6 +634,17 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uInfK, Math.max(2, Math.min(10, opts.infCells || 4)));
     gl.uniform1f(U.uInfR, [1.5, 2, 3].includes(opts.infStep) ? opts.infStep : 2);
     gl.uniform1f(U.uInfTurn, ((opts.infTurn || 0) * Math.PI) / 180);
+    if (!rec) {
+      lookCur[0] += (lookTo[0] - lookCur[0]) * 0.16;
+      lookCur[1] += (lookTo[1] - lookCur[1]) * 0.16;
+    }
+    gl.uniform2f(U.uLook, lookCur[0], lookCur[1]);
+    gl.uniform1f(U.uTilt, Math.max(0, Math.min(1, (opts.tilt ?? 40) / 100)));
+    gl.uniform1f(U.uDepth, Math.max(0, Math.min(1, (opts.depth ?? 40) / 100)));
+    gl.uniform1f(U.uArms, Math.max(1, Math.min(4, opts.arms || 2)));
+    gl.uniform1i(U.uFlip, { still: 0, wave: 1, all: 2, checker: 3 }[opts.cubeFlip] ?? 1);
+    gl.uniform1f(U.uMortar, Math.max(0, Math.min(1, (opts.mortar ?? 30) / 100)));
+    gl.uniform3fv(U.uMid, hexToRgb(midColor(pal, roles)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -567,8 +690,22 @@ export function createIllusionEngine(canvas) {
     raf = 0;
   }
 
+  // olhar: o mouse muda pra onde se olha, sem refazer o resto
+  function easeLook() {
+    lookRaf = 0;
+    if (playing) return;
+    draw(tPaused);
+    if (Math.hypot(lookTo[0] - lookCur[0], lookTo[1] - lookCur[1]) > 0.002) lookRaf = requestAnimationFrame(easeLook);
+  }
+  function setLook(x, y, snap = false) {
+    if (rec) return;
+    lookTo = [x, y];
+    if (snap) lookCur = [x, y];
+    if (!playing && !lookRaf) lookRaf = requestAnimationFrame(easeLook);
+  }
   function setOptions(next) {
     opts = { ...opts, ...next };
+    if (next.look) setLook(next.look[0], next.look[1], next.snapLook);
     ensureAtlas(opts.shapes, opts.shapeDefs);
     if (opts.motion) start();
     else {
@@ -586,6 +723,7 @@ export function createIllusionEngine(canvas) {
 
   // PNG no tamanho pedido (lado maior), com 4x4 amostras por pixel
   async function exportPNG(longSide = 3000) {
+    lookCur = [...lookTo];
     const w = canvas.width;
     const h = canvas.height;
     const k = longSide / Math.max(w, h);
@@ -621,6 +759,7 @@ export function createIllusionEngine(canvas) {
   }
   // grava um loop de `seconds` que emenda; chama onDone({ blob, mimeType })
   function recordLoop(seconds, onDone) {
+    lookCur = [...lookTo];
     if (isRecording() || rec) return;
     const out = document.createElement('canvas');
     out.width = canvas.width;
@@ -656,11 +795,12 @@ export function createIllusionEngine(canvas) {
   }
 
   function dispose() {
+    cancelAnimationFrame(lookRaf);
     stop();
     atlasJob++;
     if (isRecording()) recorder.stop();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { setOptions, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
+  return { setOptions, setLook, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
 }

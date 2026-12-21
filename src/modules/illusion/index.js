@@ -71,6 +71,14 @@ const L = {
     h_moire: 'Duas grades quase iguais, uma por cima da outra: aparecem ondas que não estão desenhadas.',
     h_pulse: 'As formas incham e murcham numa onda que sai do centro.',
     h_swirl: 'A grade torce pro meio e destorce, como água no ralo.',
+    k_droste: 'Dentro de si', k_cubes: 'Cubos', k_cafe: 'Linhas tortas',
+    h_droste: 'O Infinito enrolado nele mesmo: dar uma volta no centro leva pra dentro da própria imagem.',
+    h_cubes: 'Cada hexágono é um cubo. O mesmo desenho visto de cima ou de baixo: os cubos viram do avesso.',
+    h_cafe: 'As juntas entre as fileiras são retas, mas parecem inclinadas.',
+    g_depth: 'Profundidade', g_move: 'Movimento', g_trick: 'Engana o olho',
+    look: 'Olhar', lookOn: 'Seguir o mouse', tilt: 'Inclinação', depth: 'Profundidade', lookFront: 'Olhar de frente',
+    lookHint: 'Passe o mouse na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde o mouse para, a imagem fica (é assim que sai no PNG e no vídeo).',
+    arms: 'Voltas até repetir', cubeFlip: 'Virar', f_wave: 'Em onda', f_all: 'Todos', f_checker: 'Alternados', f_still: 'Parados', waveWidth: 'Largura da onda', shift: 'Deslocamento', mortar: 'Junta',
     shapesOn: 'Formas do Kata', shapesHint: 'As mesmas formas do Azulejo: o que você liga aqui vale lá também (até 16 de uma vez). Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
@@ -95,6 +103,14 @@ const L = {
     h_moire: 'Two almost equal grids, one over the other: waves appear that are not drawn.',
     h_pulse: 'The shapes swell and shrink in a wave coming out of the center.',
     h_swirl: 'The grid twists toward the middle and untwists, like water in a drain.',
+    k_droste: 'Inside itself', k_cubes: 'Cubes', k_cafe: 'Crooked lines',
+    h_droste: 'The Endless zoom rolled into itself: one turn around the center takes you inside the picture.',
+    h_cubes: 'Each hexagon is a cube. The same drawing seen from above or below: the cubes turn inside out.',
+    h_cafe: 'The joints between the rows are straight, but they look slanted.',
+    g_depth: 'Depth', g_move: 'Motion', g_trick: 'Eye tricks',
+    look: 'Look', lookOn: 'Follow the mouse', tilt: 'Tilt', depth: 'Depth', lookFront: 'Look straight on',
+    lookHint: 'Move the mouse over the picture: it tilts toward it and the back moves more than the front. Where the mouse stops, the picture stays (that is what goes into the PNG and video).',
+    arms: 'Turns before it repeats', cubeFlip: 'Flip', f_wave: 'In a wave', f_all: 'All', f_checker: 'Alternating', f_still: 'Still', waveWidth: 'Wave width', shift: 'Shift', mortar: 'Joint',
     shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Azulejo: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
@@ -138,6 +154,13 @@ export const illusionState = {
   infStep: 2,
   infTurn: 0,
   moireMix: 'rings',
+  look: [0, 0],
+  lookOn: true,
+  tilt: 40,
+  depth: 40,
+  arms: 2,
+  cubeFlip: 'wave',
+  mortar: 30,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -155,6 +178,9 @@ const FIG_ICONS = {
   moire: '<path d="M2 2h1.4v14H2Zm3.5 0h1.4v14H5.5Zm3.5 0h1.4v14H9Zm3.5 0h1.4v14h-1.4Z"/><path d="M1.5 6 16 3.5v1.3L1.5 7.3Zm0 5L16 8.5v1.3L1.5 12.3Z"/>',
   pulse: '<circle cx="4" cy="4" r="1.6"/><circle cx="9" cy="4" r="2.5"/><circle cx="14" cy="4" r="1.6"/><circle cx="4" cy="9" r="2.5"/><circle cx="9" cy="9" r="3.3"/><circle cx="14" cy="9" r="2.5"/><circle cx="4" cy="14" r="1.6"/><circle cx="9" cy="14" r="2.5"/><circle cx="14" cy="14" r="1.6"/>',
   swirl: '<path d="M9 1.5a7.5 7.5 0 1 1-7.5 7.5h2.4A5.1 5.1 0 1 0 9 3.9a2.6 2.6 0 0 0 0 5.2v2.4A5 5 0 0 1 9 1.5Z"/>',
+  droste: '<path d="M1.5 1.5h15v15h-15Zm3 3v9h9v-9Z" fill-rule="evenodd"/><path d="m7.6 5.6 5 1.4-1.4 5-5-1.4Zm1.3 2-.6 2.1 2.1.6.6-2.1Z" fill-rule="evenodd"/>',
+  cubes: '<path d="M9 1.5 15.5 5.25 9 9 2.5 5.25Z"/><path d="M2.5 6.6 8.3 10v6.5L2.5 13.1Z"/><path d="M15.5 6.6v6.5l-5.8 3.4V10Zm-1.4 2.4-3 1.8v3.2l3-1.8Z" fill-rule="evenodd"/>',
+  cafe: '<path d="M1.5 1.5h4.5v3.6H1.5Zm9 0H15v3.6h-4.5ZM3.6 7.2h4.5v3.6H3.6Zm9 0h3.9v3.6h-3.9ZM1.5 12.9h4.5v3.6H1.5Zm9 0H15v3.6h-4.5Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -306,6 +332,15 @@ export const illusionModule = {
       else begin(e);
     };
     previewWrap.addEventListener('pointerdown', onDown);
+    const onHover = (e) => {
+      if (dragging || !S.lookOn || e.pointerType === 'touch') return;
+      const r = previewWrap.getBoundingClientRect();
+      const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      const y = Math.max(-1, Math.min(1, -(((e.clientY - r.top) / r.height) * 2 - 1)));
+      S.look = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+      engine.setLook(S.look[0], S.look[1]);
+    };
+    previewWrap.addEventListener('pointermove', onHover);
 
     // ---- controles ----
     function toggle(key, label) {
@@ -351,6 +386,10 @@ export const illusionModule = {
       S.infStep = pick([2, 2, 3, 1.5]);
       S.infTurn = Math.random() < 0.5 ? 0 : pick([8, 15, 25]);
       S.moireMix = pick(['rings', 'lines']);
+      S.arms = pick([2, 2, 3, 4]);
+      S.cubeFlip = pick(['wave', 'wave', 'all', 'checker', 'still']);
+      S.mortar = pick([15, 30, 45]);
+      S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
       const k = themeKeys.filter((x) => x !== 'blank');
@@ -398,15 +437,16 @@ export const illusionModule = {
       // figura
       // as figuras em linhas (13 numa linha não cabe): cada linha é um
       // seletor, e o valor marcado só aparece na linha dele
-      const ROWS = [
-        ['tunnel', 'spiral', 'wave', 'squares'],
-        ['bulge', 'shimmer', 'drift'],
-        ['swell', 'infinite', 'kaleido'],
-        ['moire', 'pulse', 'swirl'],
+      // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
+      const GROUPS = [
+        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'swirl']],
+        ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift']],
+        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire']],
       ];
-      const figEls = ROWS.map((row, i) => {
+      const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
+      const figEls = ROWS.map(({ row, label }) => {
         const el = createSegmented({
-          label: i === 0 ? tl('figure') : '',
+          label,
           tiles: true,
           options: row.map((k) => ({ value: k, label: tl('k_' + k), renderIcon: () => figIcon(k) })),
           value: S.kind,
@@ -416,7 +456,7 @@ export const illusionModule = {
             buildSidebar();
           },
         }).el;
-        if (i) el.classList.add('il-row2');
+        if (!label) el.classList.add('il-row2');
         return el;
       });
       figEls.push(hint(tl('h_' + S.kind)));
@@ -445,7 +485,9 @@ export const illusionModule = {
       // desenho
       const drawEls = [];
       const STRIPED = ['tunnel', 'spiral', 'wave', 'squares'];
-      if (S.kind === 'infinite') {
+      if (S.kind === 'infinite' || S.kind === 'droste') {
+        if (S.kind === 'droste')
+          drawEls.push(createStepper({ label: tl('arms'), min: 1, max: 4, step: 1, value: S.arms, onChange: (v) => ((S.arms = v), update()) }).el);
         drawEls.push(
           createStepper({ label: tl('infCells'), min: 2, max: 10, step: 1, value: S.infCells, onChange: (v) => ((S.infCells = v), update()) }).el,
           seg('infStep', [{ value: 2, label: '½' }, { value: 3, label: '⅓' }, { value: 1.5, label: '⅔' }]),
@@ -486,6 +528,16 @@ export const illusionModule = {
         drawEls.push(
           createSlider({ label: tl(S.kind !== 'moire' ? 'twist' : S.moireMix === 'lines' ? 'angle' : 'spread'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
         );
+      if (S.kind === 'cubes') {
+        drawEls.push(seg('cubeFlip', ['wave', 'all', 'checker', 'still'].map((k) => ({ value: k, label: tl('f_' + k) })), { rebuild: true }));
+        if (S.cubeFlip === 'wave')
+          drawEls.push(createSlider({ label: tl('waveWidth'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el);
+      }
+      if (S.kind === 'cafe')
+        drawEls.push(
+          createSlider({ label: tl('shift'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el,
+          createSlider({ label: tl('mortar'), min: 0, max: 100, step: 5, value: S.mortar, formatValue: (v) => `${v}%`, onChange: (v) => ((S.mortar = v), update()) }).el
+        );
       if (S.kind === 'wave')
         drawEls.push(seg('wave', [{ value: 'curve', label: tl('curve') }, { value: 'zigzag', label: tl('zigzag') }], { label: 'waveShape' }));
       if (S.kind === 'tunnel' && !S.shapesOn)
@@ -502,6 +554,16 @@ export const illusionModule = {
       });
       drawEls.push(hint(tl('centerHint')), center.el);
       pane.appendChild(createSection(tl('drawing'), drawEls, { id: 'il-drawing' }));
+
+      // olhar: o mouse inclina a imagem e dá profundidade
+      const lookEls = [createToggleSwitch({ label: tl('lookOn'), value: S.lookOn, onChange: (v) => ((S.lookOn = v), buildSidebar()) }).el];
+      lookEls.push(
+        createSlider({ label: tl('tilt'), min: 0, max: 100, step: 5, value: S.tilt, formatValue: (v) => `${v}%`, onChange: (v) => ((S.tilt = v), update()) }).el,
+        createSlider({ label: tl('depth'), min: 0, max: 100, step: 5, value: S.depth, formatValue: (v) => `${v}%`, onChange: (v) => ((S.depth = v), update()) }).el,
+        createButton({ label: tl('lookFront'), onClick: () => ((S.look = [0, 0]), engine.setLook(0, 0)) }).el,
+        hint(tl('lookHint'))
+      );
+      pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look' }));
 
       // cores
       const colEls = [];
@@ -650,6 +712,7 @@ export const illusionModule = {
       offLang,
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointerdown', onDown),
+      () => previewWrap.removeEventListener('pointermove', onHover),
       () => previewWrap.removeEventListener('touchmove', blockScroll),
     ];
     // atalho pra testes/automação
