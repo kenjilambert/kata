@@ -304,6 +304,7 @@ const STRINGS = {
 
     tabGradient: 'Gradiente',
     tabIllusion: 'Ilusão',
+    tabTexture: 'Textura',
     gradientFrameFull: 'Tela cheia (ocupa o espaço todo)',
     gradientScaleLabel: 'Escala das manchas',
     gradientTurbulenceLabel: 'Turbulência',
@@ -604,6 +605,7 @@ const STRINGS = {
 
     tabGradient: 'Gradient',
     tabIllusion: 'Illusion',
+    tabTexture: 'Texture',
     gradientFrameFull: 'Full screen (fills all the space)',
     gradientScaleLabel: 'Blob scale',
     gradientTurbulenceLabel: 'Turbulence',

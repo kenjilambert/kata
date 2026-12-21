@@ -60,6 +60,11 @@ const MODULES = [
     load: () => import('./modules/illusion/index.js').then((m) => m.illusionModule),
   },
   {
+    id: 'texture',
+    label: () => t('tabTexture'),
+    load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
+  },
+  {
     id: 'sound',
     label: () => t('tabSound'),
     load: () => import('./modules/sound-tiles/index.js').then((m) => m.soundTilesModule),
