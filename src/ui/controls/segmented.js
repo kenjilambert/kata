@@ -1,7 +1,8 @@
 // Escolha única entre poucas opções (2 a 5), todas à vista: um clique troca,
 // sem abrir menu. Pra mais opções que isso, ou nomes longos, use createSelect.
 // Teclado: é um radiogroup (setas trocam a opção, como o padrão da WAI-ARIA).
-export function createSegmented({ label, options, value, onChange }) {
+// tiles: desenho em cima do nome, todas numa linha (pra opções com desenho)
+export function createSegmented({ label, options, value, onChange, tiles = false }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-segmented';
 
@@ -11,7 +12,7 @@ export function createSegmented({ label, options, value, onChange }) {
   wrap.appendChild(labelSpan);
 
   const row = document.createElement('div');
-  row.className = 'segmented-row';
+  row.className = 'segmented-row' + (tiles ? ' segmented-tiles' : '');
   row.setAttribute('role', 'radiogroup');
   row.setAttribute('aria-label', label);
   wrap.appendChild(row);

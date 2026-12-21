@@ -1485,10 +1485,12 @@ export function createObjectEngine(outputCanvas) {
     bufferCanvas.height = h;
     const b = bufferCanvas.getContext('2d');
     drawBackground(b, w, h);
-    b.drawImage(glCanvas, 0, 0, w, h);
 
+    // o espelho vale só pro fundo: espelhar o objeto dobrava ele em cima de si
+    // mesmo (duas metades no mesmo lugar, a textura parecia bugada)
     ctx.clearRect(0, 0, w, h);
     applyMirror(ctx, bufferCanvas, w, h);
+    ctx.drawImage(glCanvas, 0, 0, w, h);
 
     if (params.grain > 0) {
       ctx.save();
@@ -1527,7 +1529,12 @@ export function createObjectEngine(outputCanvas) {
       outputCanvas.width = size.w;
       outputCanvas.height = size.h;
     }
-    if (rubik && params.turnAnim) animateRubik(params, time);
+    if (rubik) {
+      // respirar no cubo: os cubinhos se afastam e voltam, devagar
+      const p = params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params;
+      if (params.turnAnim) animateRubik(p, time);
+      else if (params.breathe) poseRubik(p);
+    }
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;

@@ -52,15 +52,26 @@ export function createStepper({ label, min, max, step = 1, value, formatValue = 
   // segurar repete (depois de uma pausa), como num controle físico
   function hold(btn, dir) {
     let timer = null;
+    // o painel pode se refazer no meio do clique (mudar cubinhos refaz tudo):
+    // aí o botão sai da página e nunca recebe o pointerup. Por isso o soltar é
+    // ouvido na janela e o repetir para se o botão sumiu.
     const stop = () => {
       clearTimeout(timer);
       timer = null;
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stop);
     };
     btn.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      stop();
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
       set(current + dir * step);
       const repeat = (delay) => {
         timer = setTimeout(() => {
+          if (!btn.isConnected) return stop();
           set(current + dir * step);
           repeat(Math.max(40, delay * 0.8));
         }, delay);

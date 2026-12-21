@@ -161,6 +161,11 @@ export function migrateState(S, raw = S) {
   // preset de antes das silhuetas era sempre cubo
   if (raw.silhouette === undefined && !OLD_SHAPES[raw.shape]) S.silhouette = 'cube';
   if (!S.silhouette) S.silhouette = 'cube';
+  // "vão entre cubinhos" saiu do painel (fazia o mesmo que afastar)
+  if (S.bodyGap > 0) {
+    if (!(S.explode > 0)) S.explode = Math.min(1.5, S.bodyGap);
+    S.bodyGap = 0;
+  }
   if (raw.apart === undefined) {
     S.apart = (raw.swapCount ?? 0) > 0;
     if (!S.apart) S.swapCount = 4;
