@@ -14,7 +14,7 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
-import { createIllusionEngine, KINDS } from './engine.js';
+import { createIllusionEngine, KINDS, diskMinQ } from './engine.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
 import { encodePreset, decodePreset } from '../object-3d/presets.js';
@@ -77,6 +77,13 @@ const L = {
     h_bend: 'Listras retas dobradas por ondas largas. Passe o mouse: onde ele está, uma lente afasta as linhas.',
     h_stereo: 'Tem uma forma escondida em 3D. Olhe através da tela, como se focasse longe, até as faixas se juntarem.',
     h_truchet: 'Cada casa tem dois arcos que se ligam com os vizinhos em caminhos sem fim; as casas giram e refazem os caminhos.',
+    k_magnet: 'Ímã', k_fraser: 'Espiral falsa', k_stairs: 'Escada sem fim',
+    h_magnet: 'A grade é puxada pra onde o mouse está e torce em volta dele. Sem o mouse, o ímã passeia sozinho.',
+    h_fraser: 'Só tem círculos, um dentro do outro. A corda torcida e o xadrez do fundo fazem parecer uma espiral.',
+    h_stairs: 'Degraus em volta de um pátio que sobem pra sempre: as casas acesas dão a volta subindo e nunca chegam no alto.',
+    pull: 'Força', ropeTilt: 'Torção da corda', rings: 'Círculos', steps: 'Degraus', diskP: 'Casa', p_3: 'Triângulo', p_4: 'Quadrado', p_6: 'Hexágono', diskQ2: 'Casas em cada canto',
+    effects: 'Efeitos', trailMode: 'Rastro de', tm_time: 'Tempo', tm_zoom: 'Zoom', tm_turn: 'Giro', slices: 'Fatias no tempo', sliceN: 'Quantas fatias', sliceMix: 'Fatias', sm_steps: 'Em degrau', sm_mess: 'Bagunçadas', misreg: 'Desalinhar',
+    fxHint: 'Valem pra qualquer figura. Rastro deixa ecos; Fatias põe cada faixa num momento diferente; Desalinhar imprime a figura duas vezes fora do lugar.',
     diskQ: 'Quadrados em cada canto', diskMove: 'Deslize', bendAmt: 'Dobra', relief: 'Relevo', hidden: 'Forma escondida', stripes: 'Faixas', lineW: 'Espessura', trail: 'Rastro', trailHint: 'Cada quadro deixa um eco dos anteriores.',
     h_droste: 'O Infinito enrolado nele mesmo: dar uma volta no centro leva pra dentro da própria imagem.',
     h_cubes: 'Cada hexágono é um cubo. O mesmo desenho visto de cima ou de baixo: os cubos viram do avesso.',
@@ -115,6 +122,13 @@ const L = {
     h_bend: 'Straight stripes bent by wide waves. Move the mouse: where it is, a lens pushes the lines apart.',
     h_stereo: 'There is a shape hidden in 3D. Look through the screen, as if focusing far away, until the strips merge.',
     h_truchet: 'Each tile has two arcs that join the neighbors into endless paths; the tiles turn and remake the paths.',
+    k_magnet: 'Magnet', k_fraser: 'False spiral', k_stairs: 'Endless stairs',
+    h_magnet: 'The grid is pulled toward the mouse and twists around it. Without the mouse, the magnet wanders on its own.',
+    h_fraser: 'There are only circles, one inside the other. The twisted cord and the checkered back make it look like a spiral.',
+    h_stairs: 'Steps around a courtyard that climb forever: the lit tiles go around climbing and never reach the top.',
+    pull: 'Strength', ropeTilt: 'Cord twist', rings: 'Circles', steps: 'Steps', diskP: 'Tile', p_3: 'Triangle', p_4: 'Square', p_6: 'Hexagon', diskQ2: 'Tiles at each corner',
+    effects: 'Effects', trailMode: 'Trail of', tm_time: 'Time', tm_zoom: 'Zoom', tm_turn: 'Turn', slices: 'Time slices', sliceN: 'How many slices', sliceMix: 'Slices', sm_steps: 'Stepped', sm_mess: 'Scrambled', misreg: 'Misregister',
+    fxHint: 'They work on any figure. Trail leaves echoes; Slices puts each strip at a different moment; Misregister prints the figure twice, out of place.',
     diskQ: 'Squares at each corner', diskMove: 'Glide', bendAmt: 'Bend', relief: 'Relief', hidden: 'Hidden shape', stripes: 'Strips', lineW: 'Thickness', trail: 'Trail', trailHint: 'Each frame leaves an echo of the previous ones.',
     h_droste: 'The Endless zoom rolled into itself: one turn around the center takes you inside the picture.',
     h_cubes: 'Each hexagon is a cube. The same drawing seen from above or below: the cubes turn inside out.',
@@ -176,6 +190,13 @@ export const illusionState = {
   trail: 0,
   diskQ: 5,
   hidden: 0,
+  diskP: 4,
+  trailMode: 'time',
+  slices: 0,
+  sliceN: 12,
+  sliceMix: 'steps',
+  misreg: 0,
+  steps: 7,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -200,6 +221,9 @@ const FIG_ICONS = {
   bend: '<path d="M1.5 3.5q3.5-2 7.5 0t7.5 0v2q-3.5 2-7.5 0t-7.5 0Zm0 5q3.5 3 7.5 0t7.5 0v2q-3.5 3-7.5 0t-7.5 0Zm0 5q3.5-2 7.5 0t7.5 0v2q-3.5 2-7.5 0t-7.5 0Z"/>',
   stereo: '<path d="M1.5 2h4v14h-4Zm5.5 0h4v14H7Zm5.5 0h4v14h-4Z" opacity=".45"/><path d="M5 6.5h8v5H5Z"/>',
   truchet: '<path d="M1.5 1.5h7.5a7.5 7.5 0 0 1-7.5 7.5Zm15 0v7.5A7.5 7.5 0 0 1 9 1.5Zm-15 15V9A7.5 7.5 0 0 1 9 16.5Zm15 0H9A7.5 7.5 0 0 1 16.5 9Z"/>',
+  magnet: '<path d="M3 2h4v7a2 2 0 0 0 4 0V2h4v7a6 6 0 0 1-12 0Z"/><path d="M3 2h4v2.5H3Zm8 0h4v2.5h-4Z" opacity=".5"/>',
+  fraser: '<circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="1.2"/>',
+  stairs: '<path d="M1.5 16.5v-4h4v-4h4v-4h4v-3h3v15Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -411,6 +435,14 @@ export const illusionModule = {
       S.diskQ = pick([5, 5, 6, 7]);
       S.trail = Math.random() < 0.7 ? 0 : pick([30, 50, 70]);
       S.hidden = Math.floor(Math.random() * 4);
+      S.diskP = pick([4, 4, 3, 6]);
+      S.diskQ = diskMinQ(S.diskP) + Math.floor(Math.random() * 3);
+      S.trailMode = pick(['time', 'zoom', 'turn']);
+      S.slices = Math.random() < 0.8 ? 0 : pick([30, 60]);
+      S.sliceN = pick([8, 12, 20]);
+      S.sliceMix = pick(['steps', 'mess']);
+      S.misreg = Math.random() < 0.8 ? 0 : pick([20, 40]);
+      S.steps = 6 + Math.floor(Math.random() * 4);
       S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
@@ -461,9 +493,9 @@ export const illusionModule = {
       // seletor, e o valor marcado só aparece na linha dele
       // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
       const GROUPS = [
-        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo']],
+        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo', 'magnet']],
         ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
-        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend']],
+        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {
@@ -507,8 +539,8 @@ export const illusionModule = {
       // desenho
       const drawEls = [];
       const STRIPED = ['tunnel', 'spiral', 'wave', 'squares'];
-      if (S.kind === 'disk') {
-        // sem densidade: o disco já tem todos os tamanhos
+      if (S.kind === 'disk' || S.kind === 'stairs') {
+        // sem densidade: o disco já tem todos os tamanhos; a escada, os degraus
       } else if (S.kind === 'infinite' || S.kind === 'droste') {
         if (S.kind === 'droste')
           drawEls.push(createStepper({ label: tl('arms'), min: 1, max: 4, step: 1, value: S.arms, onChange: (v) => ((S.arms = v), update()) }).el);
@@ -538,7 +570,7 @@ export const illusionModule = {
         const counted = countFor(S.kind, S.shapesOn, 24, N, q) !== null;
         drawEls.push(
           createStepper({
-            label: tl(S.kind === 'stereo' ? 'stripes' : (STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' || (S.kind === 'bend' && !S.shapesOn) ? 'density' : 'cells'),
+            label: tl(S.kind === 'fraser' ? 'rings' : S.kind === 'stereo' ? 'stripes' : (STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' || (S.kind === 'bend' && !S.shapesOn) ? 'density' : 'cells'),
             min: 0,
             max: vals.length - 1,
             step: 1,
@@ -559,7 +591,18 @@ export const illusionModule = {
       }
       const pct = (key, label, step = 1) =>
         createSlider({ label: tl(label), min: 0, max: 100, step, value: key === 'twist' ? Math.round(S.twist * 100) : S[key], formatValue: (v) => `${v}%`, onChange: (v) => ((S[key] = key === 'twist' ? v / 100 : v), update()) }).el;
-      if (S.kind === 'disk') drawEls.push(createStepper({ label: tl('diskQ'), min: 5, max: 8, step: 1, value: S.diskQ, onChange: (v) => ((S.diskQ = v), update()) }).el, pct('twist', 'diskMove'));
+      if (S.kind === 'disk') {
+        const lo = diskMinQ(S.diskP || 4);
+        if (S.diskQ < lo || S.diskQ > lo + 3) S.diskQ = lo;
+        drawEls.push(
+          seg('diskP', [3, 4, 6].map((n) => ({ value: n, label: tl('p_' + n) })), { rebuild: true }),
+          createStepper({ label: tl(S.diskP === 4 ? 'diskQ' : 'diskQ2'), min: lo, max: lo + 3, step: 1, value: S.diskQ, onChange: (v) => ((S.diskQ = v), update()) }).el,
+          pct('twist', 'diskMove')
+        );
+      }
+      if (S.kind === 'magnet') drawEls.push(pct('twist', 'pull'));
+      if (S.kind === 'fraser') drawEls.push(pct('twist', 'ropeTilt'));
+      if (S.kind === 'stairs') drawEls.push(createStepper({ label: tl('steps'), min: 6, max: 10, step: 1, value: S.steps, onChange: (v) => ((S.steps = v), update()) }).el);
       if (S.kind === 'bend') drawEls.push(pct('twist', 'bendAmt'));
       if (S.kind === 'stereo') {
         const n = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
@@ -594,13 +637,29 @@ export const illusionModule = {
 
       // olhar: o mouse inclina a imagem e dá profundidade
       const lookEls = [createToggleSwitch({ label: tl('lookOn'), value: S.lookOn, onChange: (v) => ((S.lookOn = v), buildSidebar()) }).el];
-      lookEls.push(
+      // no Ímã o mouse puxa a grade: inclinar e profundidade não valem
+      if (S.kind === 'magnet') lookEls.push(hint(tl('h_magnet')));
+      else lookEls.push(
         createSlider({ label: tl('tilt'), min: 0, max: 100, step: 5, value: S.tilt, formatValue: (v) => `${v}%`, onChange: (v) => ((S.tilt = v), update()) }).el,
         createSlider({ label: tl('depth'), min: 0, max: 100, step: 5, value: S.depth, formatValue: (v) => `${v}%`, onChange: (v) => ((S.depth = v), update()) }).el,
         createButton({ label: tl('lookFront'), onClick: () => ((S.look = [0, 0]), engine.setLook(0, 0)) }).el,
         hint(tl('lookHint'))
       );
       pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look' }));
+
+      // efeitos: valem pra qualquer figura
+      const fxEls = [createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update(), (v > 0) !== fxEls.trailOn && buildSidebar()) }).el];
+      fxEls.trailOn = S.trail > 0;
+      if (S.trail > 0) fxEls.push(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) }))));
+      fxEls.push(createSlider({ label: tl('slices'), min: 0, max: 100, step: 5, value: S.slices, formatValue: (v) => `${v}%`, onChange: (v) => ((S.slices = v), update(), (v > 0) !== fxEls.slOn && buildSidebar()) }).el);
+      fxEls.slOn = S.slices > 0;
+      if (S.slices > 0)
+        fxEls.push(
+          createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
+          seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
+        );
+      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
+      pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg) }));
 
       // cores
       const colEls = [];
@@ -620,8 +679,6 @@ export const illusionModule = {
             tl('motion'),
             [
               seg('speed', ['slow', 'medium', 'fast'].map((k) => ({ value: k, label: tl(k) }))),
-              createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update()) }).el,
-              hint(tl('trailHint')),
             ],
             { id: 'il-motion' }
           )

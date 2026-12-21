@@ -10,7 +10,7 @@
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -63,6 +63,14 @@ uniform float uDiskC;    // Disco: centro do círculo de cada lado
 uniform float uDiskR;    // Disco: raio desse círculo
 uniform float uDiskS;    // Disco: meio lado do quadrado do meio (no modelo de Klein)
 uniform int uHidden;     // 3D escondido: qual forma
+uniform float uDiskP;    // Disco: lados de cada casa (3, 4 ou 6)
+uniform int uTrailMode;  // rastro: 0 no tempo, 1 em zoom, 2 girando
+uniform float uSliceN;   // Fatias: quantas (0 = desligado)
+uniform float uSliceAmt; // Fatias: quanto o tempo muda de uma pra outra
+uniform int uSliceMix;   // Fatias: 0 em degrau, 1 bagunçadas
+uniform float uMis;      // Desalinhar: quanto as duas impressões se afastam
+uniform float uSteps;    // Escada: degraus no lado comprido
+uniform vec3 uStairBox;  // Escada: centro na tela e tamanho (feitos no JS)
 out vec4 outColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
@@ -400,9 +408,10 @@ vec3 disk(vec2 p) {
   float flips = 0.0;
   float tag = 0.0;
   float R2 = uDiskR * uDiskR;
+  float sec = TAU / uDiskP;
   for (int i = 0; i < 60; i++) {
-    float k = floor(atan(z.y, z.x) / (PI * 0.5) + 0.5);
-    float an = k * PI * 0.5;
+    float k = floor(atan(z.y, z.x) / sec + 0.5);
+    float an = k * sec;
     vec2 d = z - uDiskC * vec2(cos(an), sin(an));
     float dd = dot(d, d);
     if (dd >= R2) break;
@@ -499,6 +508,111 @@ vec3 truchet(vec2 p) {
   vec3 c = abs(side - par) < 0.5 ? A : B;
   c = mix(c, band, 1.0 - smoothstep(wdt - f, wdt + f, d));
   return mix(c, uMean, smoothstep(0.3, 0.9, f));
+}
+
+// Ímã: a grade é puxada pra onde o mouse está (sem mouse, o ímã passeia)
+vec3 magnet(vec2 p) {
+  vec2 L = dot(uLook, uLook) > 1e-4 ? uLook * uRes / min(uRes.x, uRes.y) - uCenter : 0.38 * vec2(cos(tm * 0.37), sin(tm * 0.29));
+  vec2 d = p - L;
+  float r = max(length(d), 1e-4);
+  float s = 0.4 + uTwist * 2.4;
+  float e = exp(-r * 2.4);
+  float rs = r * (1.0 + s * e);
+  float sw = s * 1.4 * e * sin(tm * 0.4);
+  vec2 v = L + rot(sw) * (d / r) * rs;
+  float k = uDensity * 0.2;
+  return tileAt(v * k + 0.5, 0.0, ps * k * (1.0 + s * e * 1.5));
+}
+
+// Espiral falsa: só círculos, mas cada um feito de uma corda torcida em
+// cima de um fundo em xadrez: o olho jura que é uma espiral
+vec3 fraser(vec2 p) {
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float k = max(3.0, floor(uDensity * 0.22));
+  float u = r * k + 0.25;
+  float ring = floor(u);
+  float fu = fract(u);
+  float n = 2.0 * max(8.0, floor(uDensity * 0.6));
+  float th = a / TAU * n + tm * 0.15;
+  vec3 A, B;
+  tileColors(vec2(0.0, ring), A, B);
+  vec3 bg;
+  if (uShapes == 1) bg = tileAt(vec2(th, u), n, ps * max(n / (TAU * max(r, 0.02)), k));
+  else bg = mod(floor(th) + ring, 2.0) < 1.0 ? A : B;
+  float w = 0.17;
+  float f = ps * k;
+  float band = 1.0 - smoothstep(w - f, w + f, abs(fu - 0.5));
+  // a corda: listras inclinadas em relação ao círculo
+  float tilt = 0.35 + uTwist * 1.3;
+  float m = 2.0 * max(12.0, floor(uDensity * 1.2));
+  float rope = fract(a / TAU * m + (fu - 0.5) / w * tilt * 0.5 + ring * 0.5);
+  vec3 cord = rope < 0.5 ? uLight : uInk;
+  return mix(mix(bg, cord, band), uMean, smoothstep(0.3, 0.9, f));
+}
+
+// Escada sem fim: degraus em volta de um pátio, sempre subindo. Na vista
+// isométrica, subir um degrau é igual a andar um passo na diagonal; por
+// isso os lados compridos e curtos fecham a volta. As casas acesas sobem
+// pra sempre
+vec3 stairs(vec2 p) {
+  float A = uSteps;            // lado comprido
+  float C = A - 4.0;           // lado curto
+  float N = 2.0 * A + 2.0 * C;
+  // a volta anda (C, C, -A, -A) e sobra (-4, -4): na tela isso é igual a
+  // descer 4, então a volta inteira desce 4 e fecha. Ao contrário, sobe pra sempre
+  float rise = -4.0 / N;
+  float u = uStairBox.z;
+  float cs = 0.8660254;
+  vec2 S = p / u + uStairBox.xy;
+  float best = -1e9;
+  vec3 col0 = uInk;
+  float hitTop = 0.0;
+  vec2 hitUv = vec2(0.0);
+  float hitI = -1.0;
+  // um laço só: cada volta é um degrau (lado 1 e 2 compridos, 3 e 4 curtos)
+  for (int n = 0; n < 32; n++) {
+    float i = float(n);
+    if (i >= N) break;
+    vec2 c;
+    if (i < C) c = vec2(i, 0.0);
+    else if (i < 2.0 * C) c = vec2(C, i - C);
+    else if (i < 2.0 * C + A) c = vec2(C - (i - 2.0 * C), C);
+    else c = vec2(C - A, C - (i - 2.0 * C - A));
+    float z = i * rise;
+    // tampa
+    float xmy = S.x / cs;
+    float xpy = 2.0 * (z - S.y);
+    vec2 xy = vec2(xpy + xmy, xpy - xmy) * 0.5;
+    if (xy.x >= c.x && xy.x <= c.x + 1.0 && xy.y >= c.y && xy.y <= c.y + 1.0) {
+      float dep = xy.x + xy.y + z;
+      if (dep > best) { best = dep; col0 = uLight; hitTop = 1.0; hitUv = xy - c; hitI = i; }
+    }
+    // face +x
+    float y1 = c.x + 1.0 - S.x / cs;
+    float z1 = S.y + (c.x + 1.0 + y1) * 0.5;
+    if (y1 >= c.y && y1 <= c.y + 1.0 && z1 <= z && z1 > z - 1.2) {
+      float dep = c.x + 1.0 + y1 + z1;
+      if (dep > best) { best = dep; col0 = uMode == 0 ? uInk : col(i); hitTop = 0.0; }
+    }
+    // face +y
+    float x2 = S.x / cs + c.y + 1.0;
+    float z2 = S.y + (x2 + c.y + 1.0) * 0.5;
+    if (x2 >= c.x && x2 <= c.x + 1.0 && z2 <= z && z2 > z - 1.4) {
+      float dep = x2 + c.y + 1.0 + z2;
+      if (dep > best) { best = dep; col0 = uMode == 2 ? col(i + 1.0) : uInk; hitTop = 0.0; }
+    }
+  }
+  if (best < -1e8) return uInk;
+  vec3 c = col0;
+  if (hitTop > 0.5) {
+    // as casas acesas dão a volta, sempre subindo
+    float lit = mod(hitI + floor(tm * 1.6), max(2.0, floor(N / 4.0)));
+    vec3 fg = uMode == 0 ? uInk : col(hitI);
+    float m = uShapes == 1 ? maskAt(hitUv, vec2(hitI, 0.0), ps / u) : 0.0;
+    c = lit < 1.0 ? mix(fg, uLight, m) : mix(uLight, fg, m);
+  }
+  return c;
 }
 
 // Caleidoscópio: fatias espelhadas de uma grade que gira e anda
@@ -609,32 +723,70 @@ vec3 shade(vec2 frag) {
   if (uKind == 17) return bend(p);
   if (uKind == 18) return stereo(p);
   if (uKind == 19) return truchet(p);
+  if (uKind == 20) return magnet(p);
+  if (uKind == 21) return fraser(p);
+  if (uKind == 22) return stairs(p);
   return swirl(p);
 }
 
+float lum3(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
 void main() {
-  // rastro: o desenho de agora e três momentos antes, cada um mais fraco
+  vec2 frag = gl_FragCoord.xy;
+  float t0 = uTime;
+  // Fatias: cada faixa da imagem num momento diferente (e, bagunçadas,
+  // um pouco fora do lugar)
+  if (uSliceN > 0.5) {
+    float sl = floor(frag.y / uRes.y * uSliceN);
+    float h = fract(sin(sl * 91.7 + uSeed) * 43758.5);
+    t0 -= (uSliceMix == 1 ? h : sl / uSliceN) * uSliceAmt * 8.0;
+    if (uSliceMix == 1) frag.x += (h - 0.5) * uSliceAmt * 0.08 * uRes.x * step(0.6, h);
+  }
+  // rastro: o desenho de agora e três antes (no tempo, em zoom ou girando).
+  // Desalinhar: a mesma figura impressa duas vezes fora do registro; onde
+  // as duas se cruzam, a mais escura fica por cima (só cores da paleta).
+  // Um laço só, com uma chamada só do desenho: o compilador do Windows
+  // demora minutos quando o desenho aparece em mais de um lugar
   int E = uTrail > 0.001 ? 4 : 1;
-  int taps = E > 1 ? min(uTaps, 2) : uTaps;
+  int M = uMis > 0.001 ? 2 : 1;
+  int taps = E > 1 || M > 1 ? min(uTaps, 2) : uTaps;
+  int TT = taps * taps;
+  int total = E * M * TT;
   float T = float(taps);
-  float gap = 0.08 + uTrail * 0.3;
+  vec2 mid = 0.5 * uRes;
   vec3 acc = vec3(0.0);
   float wsum = 0.0;
-  for (int e = 0; e < 4; e++) {
-    if (e >= E) break;
-    tm = uTime - float(e) * gap;
-    float w = e == 0 ? 1.0 : pow(0.25 + uTrail * 0.5, float(e));
-    vec3 a = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-      if (i >= taps) break;
-      for (int j = 0; j < 4; j++) {
-        if (j >= taps) break;
-        vec2 o = (vec2(float(i), float(j)) + 0.5) / T - 0.5;
-        a += shade(gl_FragCoord.xy + o);
+  vec3 cur = vec3(0.0);
+  vec3 first = vec3(0.0);
+  // limite vindo dos uniforms: com limite fixo o compilador desenrola o laço
+  // e copia o desenho inteiro em cada volta (segundos pra abrir a aba)
+  for (int n = 0; n < total; n++) {
+    int e = n / (M * TT);
+    int rem = n - e * M * TT;
+    int mi = rem / TT;
+    int t = rem - mi * TT;
+    int ti = t / taps;
+    int tj = t - ti * taps;
+    float fe = float(e);
+    vec2 fr = frag;
+    float te = t0;
+    if (uTrailMode == 0) te -= fe * (0.08 + uTrail * 0.3);
+    else if (uTrailMode == 1) fr = mid + (frag - mid) / (1.0 + fe * (0.03 + uTrail * 0.09));
+    else fr = mid + rot(fe * (0.03 + uTrail * 0.12)) * (frag - mid);
+    if (mi == 1) fr += uMis * 0.06 * min(uRes.x, uRes.y) * vec2(cos(0.6 + te * 0.2), sin(0.6 + te * 0.2));
+    tm = te;
+    cur += shade(fr + (vec2(float(ti), float(tj)) + 0.5) / T - 0.5);
+    if (t == TT - 1) {
+      vec3 c = cur / float(TT);
+      cur = vec3(0.0);
+      if (mi == 0) first = c;
+      if (mi == M - 1) {
+        vec3 outc = M > 1 && lum3(c) < lum3(first) ? c : first;
+        float w = e == 0 ? 1.0 : pow(0.25 + uTrail * 0.5, fe);
+        acc += w * outc;
+        wsum += w;
       }
     }
-    acc += w * a / (T * T);
-    wsum += w;
   }
   outColor = vec4(acc / wsum, 1.0);
 }`;
@@ -659,14 +811,55 @@ function midColor(pal, roles) {
 
 // Disco infinito: quadrados com q em cada canto (só dá com q ≥ 5). O lado
 // de cada quadrado é um círculo que cruza a borda do disco em ângulo reto
-function diskGeometry(q) {
-  const a = Math.PI / 4;
-  const b = Math.PI / Math.max(5, Math.min(8, q));
+// Escada sem fim: onde a volta cai na tela, pra centralizar e caber
+function stairBox(A) {
+  const C = A - 4;
+  const N = 2 * A + 2 * C;
+  const cs = Math.sqrt(3) / 2;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const c = i < C ? [i, 0] : i < 2 * C ? [C, i - C] : i < 2 * C + A ? [C - (i - 2 * C), C] : [C - A, C - (i - 2 * C - A)];
+    const z = (i * -4) / N;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]])
+      for (const dz of [0, -1.4]) {
+        const X = (c[0] + dx - c[1] - dy) * cs;
+        const Y = z + dz - (c[0] + dx + c[1] + dy) * 0.5;
+        x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      }
+  }
+  return [(x0 + x1) / 2, (y0 + y1) / 2, 1.75 / Math.max(x1 - x0, y1 - y0)];
+}
+
+// casas de p lados, q em cada canto: só existe com (p-2)(q-2) > 4
+export function diskMinQ(p) {
+  return p === 3 ? 7 : p === 6 ? 4 : 5;
+}
+function diskGeometry(p, q) {
+  const a = Math.PI / p;
+  const qq = Math.max(diskMinQ(p), Math.min(diskMinQ(p) + 3, q));
+  const b = Math.PI / qq;
   const R = Math.acosh(1 / Math.tan(a) / Math.tan(b));
   const rv = Math.tanh(R / 2);
   const c = (rv * rv + 1) / (2 * rv * Math.cos(a));
   const kv = (2 * rv) / (1 + rv * rv);
-  return { c, r: Math.sqrt(c * c - 1), s: kv * Math.cos(a) };
+  // a forma fica num quadrado dentro da casa (menor nos triângulos)
+  const inr = kv * Math.cos(a);
+  return { c, r: Math.sqrt(c * c - 1), s: inr * (p === 3 ? 0.62 : p === 6 ? 0.92 : 1) };
+}
+
+// um programa por figura: com as 23 juntas num shader só, o compilador do
+// Windows levava ~15 s pra abrir a aba (cresce muito mais rápido que o
+// código); cada figura sozinha compila em ~0,2 s, na primeira vez que abre
+const DISPATCH_A = '  if (uKind == 0) return tunnel(p);';
+const DISPATCH_B = '  return swirl(p);\n}';
+function fragFor(kind) {
+  const i = FRAG.indexOf(DISPATCH_A);
+  const j = FRAG.indexOf(DISPATCH_B, i);
+  const block = FRAG.slice(i, j);
+  const n = Math.max(0, KINDS.indexOf(kind));
+  const m = block.match(new RegExp('uKind == ' + n + '\\) return ([^;]+);'));
+  const call = m ? m[1] : 'swirl(p)';
+  return FRAG.slice(0, i) + '  return ' + call + ';\n}' + FRAG.slice(j + DISPATCH_B.length);
 }
 
 export function createIllusionEngine(canvas) {
@@ -679,28 +872,67 @@ export function createIllusionEngine(canvas) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     return s;
   };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
+  const vert = compile(gl.VERTEX_SHADER, VERT);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'aPos');
-  gl.enableVertexAttribArray(loc);
-  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {};
-  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden'])
-    U[n] = gl.getUniformLocation(prog, n);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const programs = new Map();
+  let U = {};
+  let curProg = null;
+  // começa a compilar sem esperar (com KHR_parallel_shader_compile o
+  // navegador compila em outra linha; o status só é lido no primeiro uso)
+  function startProgram(kind) {
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, fragFor(kind));
+    gl.compileShader(fs);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vert);
+    gl.attachShader(prog, fs);
+    gl.bindAttribLocation(prog, 0, 'aPos');
+    gl.linkProgram(prog);
+    const P = { prog, fs, U: null };
+    programs.set(kind, P);
+    return P;
+  }
+  function useKind(kind) {
+    let P = programs.get(kind) || startProgram(kind);
+    if (!P.U) {
+      if (!gl.getProgramParameter(P.prog, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.prog));
+      const loc = {};
+      for (const n of UNIFORMS) loc[n] = gl.getUniformLocation(P.prog, n);
+      P.U = loc;
+      gl.useProgram(P.prog);
+      curProg = P.prog;
+      gl.uniform1i(loc.uAtlas, 0);
+    }
+    if (curProg !== P.prog) {
+      gl.useProgram(P.prog);
+      curProg = P.prog;
+    }
+    U = P.U;
+  }
+  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox'];
+  useKind('spiral');
+  // as outras figuras compilam aos poucos, em segundo plano
+  const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
+  let warmTimer = 0;
+  function warmNext() {
+    warmTimer = 0;
+    if (!parallel || gl.isContextLost()) return;
+    const k = KINDS.find((x) => !programs.has(x));
+    if (!k) return;
+    startProgram(k);
+    warmTimer = setTimeout(warmNext, 120);
+  }
+  warmTimer = setTimeout(warmNext, 600);
 
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
   const tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  gl.uniform1i(U.uAtlas, 0);
   let atlasKey = '';
   let shapeN = 0;
   let atlasJob = 0;
@@ -726,7 +958,7 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0 };
+  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7 };
   // o olhar anda suave até onde o mouse está
   let lookCur = [0, 0];
   let lookTo = [0, 0];
@@ -743,6 +975,7 @@ export function createIllusionEngine(canvas) {
   function draw(t, taps = 2) {
     const pal = opts.palette;
     if (!pal) return;
+    useKind(opts.kind);
     const sq = buildSequence(pal, opts.colorMode).slice(0, MAX_SEQ);
     const flat = new Float32Array(MAX_SEQ * 3);
     const mean = [0, 0, 0];
@@ -793,14 +1026,28 @@ export function createIllusionEngine(canvas) {
       lookCur[1] += (lookTo[1] - lookCur[1]) * 0.16;
     }
     gl.uniform2f(U.uLook, lookCur[0], lookCur[1]);
-    gl.uniform1f(U.uTilt, Math.max(0, Math.min(1, (opts.tilt ?? 40) / 100)));
-    gl.uniform1f(U.uDepth, Math.max(0, Math.min(1, (opts.depth ?? 40) / 100)));
+    const pulls = opts.kind === 'magnet';
+    gl.uniform1f(U.uTilt, pulls ? 0 : Math.max(0, Math.min(1, (opts.tilt ?? 40) / 100)));
+    gl.uniform1f(U.uDepth, pulls ? 0 : Math.max(0, Math.min(1, (opts.depth ?? 40) / 100)));
     gl.uniform1f(U.uArms, Math.max(1, Math.min(4, opts.arms || 2)));
     gl.uniform1i(U.uFlip, { still: 0, wave: 1, all: 2, checker: 3 }[opts.cubeFlip] ?? 1);
     gl.uniform1f(U.uMortar, Math.max(0, Math.min(1, (opts.mortar ?? 30) / 100)));
     gl.uniform3fv(U.uMid, hexToRgb(midColor(pal, roles)));
-    gl.uniform1f(U.uTrail, opts.motion ? Math.max(0, Math.min(1, (opts.trail || 0) / 100)) : 0);
-    const dk = diskGeometry(opts.diskQ || 5);
+    const tmode = { time: 0, zoom: 1, turn: 2 }[opts.trailMode] ?? 0;
+    // no tempo, o rastro só existe com movimento; em zoom ou girando, sempre
+    gl.uniform1f(U.uTrail, opts.motion || tmode ? Math.max(0, Math.min(1, (opts.trail || 0) / 100)) : 0);
+    gl.uniform1i(U.uTrailMode, tmode);
+    gl.uniform1f(U.uSliceN, (opts.slices || 0) > 0 ? Math.max(2, Math.min(48, opts.sliceN || 12)) : 0);
+    gl.uniform1f(U.uSliceAmt, Math.max(0, Math.min(1, (opts.slices || 0) / 100)));
+    gl.uniform1i(U.uSliceMix, opts.sliceMix === 'mess' ? 1 : 0);
+    gl.uniform1f(U.uMis, Math.max(0, Math.min(1, (opts.misreg || 0) / 100)));
+    const stA = Math.max(6, Math.min(10, opts.steps || 7));
+    gl.uniform1f(U.uSteps, stA);
+    const sb = stairBox(stA);
+    gl.uniform3f(U.uStairBox, sb[0], sb[1], sb[2]);
+    const dP = [3, 4, 6].includes(opts.diskP) ? opts.diskP : 4;
+    gl.uniform1f(U.uDiskP, dP);
+    const dk = diskGeometry(dP, opts.diskQ || 5);
     gl.uniform1f(U.uDiskC, dk.c);
     gl.uniform1f(U.uDiskR, dk.r);
     gl.uniform1f(U.uDiskS, dk.s);
@@ -829,11 +1076,24 @@ export function createIllusionEngine(canvas) {
     }
     rec.track.requestFrame();
   }
-  function loop() {
+  // qualidade que se ajusta: se os quadros passam de ~40 ms, desenha com uma
+  // amostra por pixel até voltar a ficar leve (PNG e vídeo usam sempre a cheia)
+  let lastFrame = 0;
+  let slowEma = 16;
+  let liveTaps = 2;
+  function loop(now) {
     raf = 0;
     if (!playing) return;
     if (rec) recFrame(time());
-    else if (document.visibilityState !== 'hidden') draw(time());
+    else if (document.visibilityState !== 'hidden') {
+      if (lastFrame && now) {
+        slowEma = slowEma * 0.9 + Math.min(200, now - lastFrame) * 0.1;
+        if (liveTaps === 2 && slowEma > 40) liveTaps = 1;
+        else if (liveTaps === 1 && slowEma < 22) liveTaps = 2;
+      }
+      lastFrame = now || 0;
+      draw(time(), liveTaps);
+    }
     raf = requestAnimationFrame(loop);
   }
   function start() {
@@ -955,6 +1215,7 @@ export function createIllusionEngine(canvas) {
   }
 
   function dispose() {
+    clearTimeout(warmTimer);
     cancelAnimationFrame(lookRaf);
     stop();
     atlasJob++;
