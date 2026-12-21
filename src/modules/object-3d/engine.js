@@ -96,10 +96,13 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vData;
 varying float vFinish;
+varying float vSide;
 void main() {
   vUv = uv;
   vData = aData;
   vFinish = aFinish;
+  // lateral da caixinha (normal local fora de ±Z) — ver STICKER_SIDES_INK
+  vSide = abs(normal.z) < 0.5 ? 1.0 : 0.0;
   #ifdef USE_INSTANCING_COLOR
     vColor = instanceColor;
   #else
@@ -146,6 +149,7 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying vec3 vData;
 varying float vFinish;
+varying float vSide;
 // 1 = cor do adesivo, 0 = tinta. 1 pontilhado (o dither do Gradiente),
 // 2 listras na diagonal, 3 xadrez.
 float finishMask(float f, vec2 uv) {
@@ -167,6 +171,12 @@ float finishMask(float f, vec2 uv) {
 }
 void main() {
   vec3 col = vColor;
+  #ifdef STICKER_SIDES_INK
+  // adesivo do cubo mágico: só a face de cima é colorida; as laterais finas
+  // ficam na tinta (senão aparecia um fiapo de cor na quina de cada adesivo)
+  if (vSide > 0.5) col = uInk;
+  else
+  #endif
   if (vData.y > 0.5) {
     col = uInk;
   } else {
@@ -539,6 +549,12 @@ export function createObjectEngine(outputCanvas) {
     vertexShader: TILE_VERT,
     fragmentShader: TILE_FRAG,
   });
+  const stickerMaterial = new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: TILE_VERT,
+    fragmentShader: TILE_FRAG,
+    defines: { STICKER_SIDES_INK: 1 },
+  });
   const coreMaterial = new THREE.ShaderMaterial({
     uniforms: shared,
     vertexShader: CORE_VERT,
@@ -625,12 +641,12 @@ export function createObjectEngine(outputCanvas) {
     moved = [];
   }
 
-  function makeTileMesh(count) {
+  function makeTileMesh(count, material = tileMaterial) {
     const geo = tileGeo.clone();
     const data = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     geo.setAttribute('aData', data);
     geo.setAttribute('aFinish', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
-    const mesh = new THREE.InstancedMesh(geo, tileMaterial, count);
+    const mesh = new THREE.InstancedMesh(geo, material, count);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     mesh.frustumCulled = false;
     return mesh;
@@ -832,7 +848,7 @@ export function createObjectEngine(outputCanvas) {
     const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng);
     const unit = 2 / N;
     const stickerTotal = items.reduce((s, it) => s + it.stickers.length, 0);
-    tileMesh = makeTileMesh(stickerTotal);
+    tileMesh = makeTileMesh(stickerTotal, stickerMaterial);
     bodyMesh = makeTileMesh(items.length);
     const bd = bodyMesh.geometry.attributes.aData;
     for (let i = 0; i < items.length; i++) bd.setXYZ(i, -1, 1, 1);

@@ -88,11 +88,13 @@ const FORMATS = [
 ];
 
 function defaultFace(div = 10, icon = 'none') {
-  return { div, color: 'auto', finish: 'solid', icon, iconOrient: 'tl', iconScale: 0.62, iconDensity: icon === 'none' ? 0.35 : 1 };
+  return { div, color: 'auto', finish: 'solid', icon, iconOrient: 'tl', iconScale: icon === 'none' ? 0.7 : 1.02, iconDensity: icon === 'none' ? 0.35 : 1 };
 }
 
-// padrão = cubo mágico clássico: cada lado liso, com UM ícone do Azulejo só
-// dele (direita, esquerda, topo, base, frente, trás). Os pares opostos
+// padrão = cubo mágico clássico: cor colada em cor (sem vão, sem linha), e
+// cada lado com UM ícone do Azulejo só dele, ocupando o lado inteiro (102%:
+// o atlas desenha a forma com 2% de margem, que virava um filete de cor)
+// (direita, esquerda, topo, base, frente, trás). Os pares opostos
 // dividem a cor do tema e se diferenciam pelo ícone; como o ícone gira junto
 // com o adesivo, o embaralhado mostra as formas viradas.
 const DEFAULT_FACE_ICONS = ['diamond', 'disc', 'cross', 'hourglass', 'triangle', 'quarterCircle'];
@@ -101,8 +103,8 @@ const DEFAULT_FACE_ICONS = ['diamond', 'disc', 'cross', 'hourglass', 'triangle',
 export const objectState = {
   shape: 'rubik',
   cubeN: 3,
-  explode: 0.06,
-  bodyGap: 0.04,
+  explode: 0,
+  bodyGap: 0,
   rubikAlgo: 'random',
   scramble: 14,
   turnPartial: 0,
@@ -115,10 +117,10 @@ export const objectState = {
   height: 1,
   faces: FACE_KEYS.map((_, i) => defaultFace(9, DEFAULT_FACE_ICONS[i])),
   faceSel: 'all',
-  gap: 0.1,
+  gap: 0,
   depth: 0.15,
   core: true,
-  showLines: true,
+  showLines: false,
   lineWeight: 0.04,
   meshDensity: 7,
   twist: 70,
