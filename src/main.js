@@ -1,6 +1,6 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
-import { renderDynamicLogo, renderSoundLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderTypeLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -106,7 +106,13 @@ function updateLogoAndFavicon(moduleId) {
       ? renderSoundLogo()
       : currentModuleId === 'object'
         ? renderObjectLogo()
-        : renderDynamicLogo(gridSize);
+        : currentModuleId === 'illusion'
+          ? renderIllusionLogo()
+          : currentModuleId === 'texture'
+            ? renderTextureLogo()
+            : currentModuleId === 'type'
+              ? renderTypeLogo()
+              : renderDynamicLogo(gridSize);
   logoEl.innerHTML = logoSvg;
   // aba Gradiente: logo fica girando de cor sozinho (ver @keyframes
   // logo-hue-cycle em style.css) — as outras abas não ganham essa classe,
@@ -150,6 +156,16 @@ setInterval(() => {
   if (currentModuleId !== 'sound' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 198);
+
+// Ilusão: os quartos de círculo giram em onda; Textura: o dither anda devagar
+setInterval(() => {
+  if (currentModuleId !== 'illusion' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 160);
+setInterval(() => {
+  if (currentModuleId !== 'texture' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 140);
 
 // Objeto: o cubinho do logo gira uma camada por vez (6 quadros por giro)
 setInterval(() => {

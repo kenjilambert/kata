@@ -112,3 +112,67 @@ export function renderSoundLogo() {
     appearance: { transparentBackground: true },
   });
 }
+
+// ---- logos das abas Ilusão, Textura e Fontes ---------------------------
+// Mesma regra do resto: formas do Kata, só creme/azul/vermelho, fundo
+// transparente, 40px. Cada um lembra a proposta da aba.
+const CREAM = '#f1eec0';
+const BLUE = '#3aa1d8';
+const RED = '#ea4530';
+const ORIENTS = ['tl', 'tr', 'br', 'bl'];
+
+// Ilusão: 3×3 de quartos de círculo girando em onda diagonal — o mesmo
+// truque das figuras da aba (a forma não se move, só a direção muda e o
+// olho vê movimento).
+let illusionLogoStep = 0;
+export function renderIllusionLogo() {
+  const size = 3;
+  illusionLogoStep += 1;
+  const grid = Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => ({
+      shape: 'quarterCircle',
+      orientation: ORIENTS[(Math.floor(illusionLogoStep / 2) + r + c) % 4],
+      color: (r + c) % 2 === 0 ? RED : r === 1 && c === 1 ? CREAM : BLUE,
+    }))
+  );
+  return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
+}
+
+// Textura: dither ordenado (Bayer 4×4) de pontinhos, com o degradê andando
+// devagar — cheio de um lado, rarefeito do outro, como o dither da aba.
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+let textureLogoStep = 0;
+const TEXTURE_LEVELS = [1, 0.7, 0.45, 0.2];
+const TEXTURE_COLS = [RED, BLUE, BLUE, CREAM];
+export function renderTextureLogo() {
+  const size = 4;
+  textureLogoStep += 1;
+  const shift = Math.floor(textureLogoStep / 8) % size;
+  const grid = Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => {
+      const k = (c + shift) % size;
+      const on = (BAYER4[r][c] + 0.5) / 16 < TEXTURE_LEVELS[k];
+      if (!on) return { shape: 'blank' };
+      return { shape: k === 0 ? 'square' : 'disc', color: TEXTURE_COLS[k] };
+    })
+  );
+  return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
+}
+
+// Fontes: a letra K montada com formas do Kata (haste, braços, encontro).
+// Parada: tipo é coisa estática.
+export function renderTypeLogo() {
+  const size = 3;
+  const B = { shape: 'blank' };
+  const grid = [
+    [{ shape: 'square', color: RED }, B, { shape: 'triangle', orientation: 'bl', color: BLUE }],
+    [{ shape: 'square', color: RED }, { shape: 'diamond', color: CREAM }, B],
+    [{ shape: 'square', color: RED }, B, { shape: 'triangle', orientation: 'tl', color: BLUE }],
+  ];
+  return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
+}
