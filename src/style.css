@@ -3501,7 +3501,7 @@ body {
 
   /* mesmo mecanismo acima, aba Som (.vt-controls reaproveitada — ver
      .mo-controls.vt-controls em sound-tiles/index.js —, ids st-cat-* pra
-     não colidir com vt-cat-*/gt-cat-* dos outros dois). */
+     não colidir com vt-cat e gt-cat dos outros dois). */
   .vt-controls:has(#st-cat-source:checked) [data-section-id='source'],
   .vt-controls:has(#st-cat-format:checked) [data-section-id='format'],
   .vt-controls:has(#st-cat-grid:checked) [data-section-id='grid'],
