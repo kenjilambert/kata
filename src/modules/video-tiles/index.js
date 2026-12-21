@@ -19,6 +19,11 @@ import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js
 import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createVideoTilesEngine } from './engine.js';
+import { createHistory } from '../../ui/history.js';
+import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+
+// o que o Espelho lê da receita compartilhada (o resto é videoState)
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount'];
 
 // mesmas 4 opções do seletor "Formato" do Azulejo (ver frameTileOptions em
 // grid-icons/index.js) — reaproveitadas ao pé da letra (mesmo componente
@@ -84,6 +89,7 @@ const videoState = {
 };
 
 let cleanupLang = null;
+let cleanupHistory = null;
 let engine = null;
 let recordTimerId = null;
 let gifTimerId = null;
@@ -196,6 +202,7 @@ export const videoTilesModule = {
         paletteColors: patternState.colors,
         shapesAllowed: patternState.shapesAllowed,
       });
+      history?.recordSoon();
       const { cols, rows } = engine.getGridSize();
       if (isFull) {
         // largura/altura em px explícitas — ocupar a caixa toda, não manter
@@ -226,6 +233,25 @@ export const videoTilesModule = {
     function updateSourceHint() {
       sourceHint.hidden = engine.hasSource();
     }
+
+    // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
+    // Guarda só os ajustes — a fonte (câmera/vídeo) fica a que estiver tocando.
+    const history = createHistory({
+      id: 'video',
+      capture: () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) }),
+      restore: (snap) => {
+        if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, snap.s);
+        restorePattern(snap?.p);
+        buildSidebar();
+        applyOptionsAndMaybePalette();
+      },
+      canvas: () => canvas,
+    });
+    const offHistoryKeys = history.listenKeys();
+    cleanupHistory = () => {
+      offHistoryKeys();
+      history.destroy();
+    };
 
     let recordButton;
     let gifButton;
@@ -636,7 +662,8 @@ export const videoTilesModule = {
       actions.appendChild(recordButton.el);
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
-      sidebar.appendChild(createSection(t('videoRecordSection'), [actions], { id: 'record' }));
+      sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
+      history.refresh();
       orderSections(sidebar);
 
       // --- aba de categorias (só no mobile) --- mesmo mecanismo de
@@ -742,6 +769,10 @@ export const videoTilesModule = {
   },
 
   unmount() {
+    if (cleanupHistory) {
+      cleanupHistory();
+      cleanupHistory = null;
+    }
     stopRecordTimerCleanup();
     stopGifTimerCleanup();
     if (engine) {

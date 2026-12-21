@@ -18,6 +18,11 @@ import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js
 import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createSoundTilesEngine } from './engine.js';
+import { createHistory } from '../../ui/history.js';
+import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+
+// o que o Som lê da receita compartilhada (o resto é soundState)
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount'];
 
 // mesmas 4 proporções do Espelho/Gradiente + "Tela cheia" (ver frameOptions
 // em gradient-tiles/index.js) — "full" não tem proporção fixa: o ratio aqui
@@ -67,6 +72,7 @@ const soundState = {
 };
 
 let cleanupLang = null;
+let cleanupHistory = null;
 let engine = null;
 let recordTimerId = null;
 let gifTimerId = null;
@@ -158,6 +164,7 @@ export const soundTilesModule = {
         paletteColors: patternState.colors,
         shapesAllowed: patternState.shapesAllowed,
       });
+      history?.recordSoon();
       const { cols, rows } = engine.getGridSize();
       if (isFull) {
         // largura/altura em px explícitas — a ideia é ocupar a caixa toda,
@@ -178,6 +185,25 @@ export const soundTilesModule = {
     function updateSourceHint() {
       sourceHint.hidden = engine.hasSource();
     }
+
+    // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
+    // Guarda só os ajustes — a fonte (áudio/microfone) fica a que estiver tocando.
+    const history = createHistory({
+      id: 'sound',
+      capture: () => ({ s: structuredClone(soundState), p: pickPattern(PATTERN_KEYS) }),
+      restore: (snap) => {
+        if (snap?.s && typeof snap.s === 'object') Object.assign(soundState, snap.s);
+        restorePattern(snap?.p);
+        buildSidebar();
+        applyOptionsAndMaybePalette();
+      },
+      canvas: () => canvas,
+    });
+    const offHistoryKeys = history.listenKeys();
+    cleanupHistory = () => {
+      offHistoryKeys();
+      history.destroy();
+    };
 
     let recordButton;
     let gifButton;
@@ -905,7 +931,8 @@ export const soundTilesModule = {
       actions.appendChild(recordButton.el);
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
-      sidebar.appendChild(createSection(t('videoRecordSection'), [actions], { id: 'record' }));
+      sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
+      history.refresh();
       orderSections(sidebar);
 
       // aba de categorias no mobile — mesmo mecanismo do Espelho/Gradiente,
@@ -1008,6 +1035,10 @@ export const soundTilesModule = {
   },
 
   unmount() {
+    if (cleanupHistory) {
+      cleanupHistory();
+      cleanupHistory = null;
+    }
     stopRecordTimerCleanup();
     stopGifTimerCleanup();
     if (engine) {

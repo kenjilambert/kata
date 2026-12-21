@@ -96,6 +96,13 @@ export function createHistory({ id, capture, restore, canvas, limit = 40 }) {
   });
   backBtn.el.classList.add('kh-back');
   fwdBtn.el.classList.add('kh-forward');
+  // setas curtas no botão; o nome completo vai no title e no leitor de tela
+  for (const [b, k, g] of [[backBtn, 'back', '‹'], [fwdBtn, 'forward', '›']]) {
+    const lab = b.el.querySelector('.control-button-label');
+    if (lab) lab.textContent = g;
+    b.el.title = tl(k) + (k === 'back' ? ' (Ctrl+Z)' : ' (Ctrl+Shift+Z)');
+    b.el.setAttribute('aria-label', tl(k));
+  }
   listBtn.el.classList.add('kh-toggle');
   row.append(backBtn.el, fwdBtn.el, listBtn.el);
   const strip = document.createElement('div');

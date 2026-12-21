@@ -13,6 +13,11 @@ import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js
 import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createGradientTilesEngine } from './engine.js';
+import { createHistory } from '../../ui/history.js';
+import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+
+// o que o Gradiente lê da receita compartilhada (o resto é gradientState)
+const PATTERN_KEYS = ['background', 'shapesAllowed', 'customShapes', 'customShapeCounter'];
 
 // mesmas 4 opções de Formato do Espelho/Azulejo (ver frameOptions em
 // video-tiles/index.js) — função (não lista fixa) pra ler t() de novo a
@@ -67,6 +72,7 @@ let cleanupResize = null;
 let engine = null;
 let recordTimerId = null;
 let gifTimerId = null;
+let cleanupHistory = null;
 
 function formatSeconds(totalMs) {
   const s = Math.floor(totalMs / 1000);
@@ -154,6 +160,7 @@ export const gradientTilesModule = {
         background: patternState.background || '#141210',
         shapesAllowed: patternState.shapesAllowed,
       });
+      history?.recordSoon();
       const { cols, rows } = engine.getGridSize();
       if (isFull) {
         // largura/altura em px explícitas: aspect-ratio não serve aqui, a
@@ -170,6 +177,24 @@ export const gradientTilesModule = {
         previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
       }
     }
+
+    // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas)
+    const history = createHistory({
+      id: 'gradient',
+      capture: () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) }),
+      restore: (snap) => {
+        if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, snap.g);
+        restorePattern(snap?.p);
+        buildSidebar();
+        applyOptions();
+      },
+      canvas: () => canvas,
+    });
+    const offHistoryKeys = history.listenKeys();
+    cleanupHistory = () => {
+      offHistoryKeys();
+      history.destroy();
+    };
 
     let recordButton;
     let gifButton;
@@ -403,7 +428,8 @@ export const gradientTilesModule = {
       actions.appendChild(recordButton.el);
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
-      sidebar.appendChild(createSection(t('videoRecordSection'), [actions], { id: 'record' }));
+      sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
+      history.refresh();
       orderSections(sidebar);
 
       // aba de categorias no mobile — mesmo mecanismo do Espelho (ver
@@ -503,6 +529,10 @@ export const gradientTilesModule = {
   },
 
   unmount() {
+    if (cleanupHistory) {
+      cleanupHistory();
+      cleanupHistory = null;
+    }
     if (recordTimerId) {
       clearInterval(recordTimerId);
       recordTimerId = null;

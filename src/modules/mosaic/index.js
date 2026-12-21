@@ -18,6 +18,21 @@ import { gradientPreviewBackground } from '../../core/gradient.js';
 import { buildMosaicSvg } from './generator.js';
 import { loadThemes } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { createHistory } from '../../ui/history.js';
+import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+
+// tudo o que o Mosaico lê da receita do Azulejo (ver buildMosaicSvg) — as
+// imagens (guia/estrutura) ficam de fora: o histórico guarda só valores.
+const PATTERN_KEYS = [
+  'themeKey', 'seed', 'resolution', 'fillDensity', 'subdivisionChance', 'detailGradient',
+  'fillEnabled', 'strokeEnabled', 'strokeColor', 'strokeWidth', 'strokeOutlineWidth',
+  'gradientFillEnabled', 'gradientFillAngle', 'gradientStops',
+  'grainEnabled', 'grainIntensity', 'grainSize', 'grainColor',
+  'rotation', 'symmetry', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter',
+  'harmonyBaseColor', 'harmonyCount', 'transparentBg', 'blackIcon', 'invertColors',
+];
+// do mosaicState, só a imagem da máscara (elemento/URL) não entra
+const MOSAIC_SKIP = ['maskImageUrl', 'maskImageEl'];
 
 const GRADIENT_SHAPES = ['linear', 'radial', 'reflected'];
 // direção/ângulo faz sentido pra linear e refletido; só o radial usa um
@@ -121,6 +136,7 @@ let cleanupPaste = null;
 let cleanupLang = null;
 let cleanupGradientShapeSelect = null;
 let cleanupResize = null;
+let cleanupHistory = null;
 
 export const mosaicModule = {
   id: 'mosaic',
@@ -192,11 +208,76 @@ export const mosaicModule = {
       label: t('mosaicShuffleButton'),
       variant: 'primary',
       onClick: () => {
+        // cada sorteio é uma versão própria no histórico
+        history.record();
         state.mosaicSeed = randomSeed();
         render();
+        rasterThumb().then(() => history.record());
       },
     });
     stageToolbar.appendChild(shuffleButton.el);
+
+    // o preview é SVG (não canvas): a miniatura do histórico sai de um
+    // canvas pequeno redesenhado a partir do SVG logo depois de cada render
+    const thumbCanvas = document.createElement('canvas');
+    let lastSvg = '';
+    let thumbTimer = 0;
+    let thumbToken = 0;
+    let thumbDrawn = false;
+    function rasterThumb() {
+      clearTimeout(thumbTimer);
+      const token = ++thumbToken;
+      const svg = lastSvg;
+      return new Promise((resolve) => {
+        if (!svg) return resolve();
+        const img = new Image();
+        img.onload = () => {
+          if (token === thumbToken) {
+            const w = img.naturalWidth || state.tilesX * TILE_SIZE;
+            const h = img.naturalHeight || state.tilesY * TILE_SIZE;
+            const k = 160 / Math.max(w, h, 1);
+            thumbCanvas.width = Math.max(1, Math.round(w * k));
+            thumbCanvas.height = Math.max(1, Math.round(h * k));
+            const ctx = thumbCanvas.getContext('2d');
+            ctx.clearRect(0, 0, thumbCanvas.width, thumbCanvas.height);
+            ctx.drawImage(img, 0, 0, thumbCanvas.width, thumbCanvas.height);
+            thumbDrawn = true;
+          }
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = svgToDataUri(svg);
+      });
+    }
+
+    const history = createHistory({
+      id: 'mosaic',
+      capture: () => {
+        const m = {};
+        for (const [k, v] of Object.entries(state)) if (!MOSAIC_SKIP.includes(k)) m[k] = v && typeof v === 'object' ? structuredClone(v) : v;
+        return { m, p: pickPattern(PATTERN_KEYS) };
+      },
+      restore: (snap) => {
+        const m = snap?.m && typeof snap.m === 'object' ? snap.m : {};
+        for (const [k, v] of Object.entries(m)) {
+          if (MOSAIC_SKIP.includes(k) || !(k in state)) continue;
+          if (k === 'densityMask' && v && typeof v === 'object') Object.assign(state.densityMask, v);
+          else state[k] = v;
+        }
+        restorePattern(snap?.p);
+        buildSidebar();
+        render();
+      },
+      canvas: () => (thumbDrawn ? thumbCanvas : null),
+    });
+    history.el.style.flexBasis = '100%';
+    stageToolbar.appendChild(history.el);
+    const offHistoryKeys = history.listenKeys();
+    cleanupHistory = () => {
+      clearTimeout(thumbTimer);
+      offHistoryKeys();
+      history.destroy();
+    };
 
     // ao estilo da prévia de padrão do Illustrator: 3x3 cópias do mesmo
     // tile, a do meio em opacidade cheia (é o resultado real) e as 8 ao
@@ -239,6 +320,10 @@ export const mosaicModule = {
         maskImageEl: state.maskImageEl,
       });
       preview.innerHTML = svg;
+      lastSvg = svg;
+      clearTimeout(thumbTimer);
+      thumbTimer = setTimeout(rasterThumb, 150);
+      history.recordSoon();
 
       repeatPreviewWrap.style.display = state.seamless ? '' : 'none';
       if (state.seamless) {
@@ -727,6 +812,10 @@ export const mosaicModule = {
   },
 
   unmount() {
+    if (cleanupHistory) {
+      cleanupHistory();
+      cleanupHistory = null;
+    }
     if (cleanupPaste) {
       cleanupPaste();
       cleanupPaste = null;
