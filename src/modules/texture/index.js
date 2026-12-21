@@ -21,7 +21,12 @@ import { createTextureEngine } from './engine.js';
 
 const L = {
   pt: {
-    source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera',
+    source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_reaction: 'Reação',
+    reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Labirinto', r_coral: 'Coral', r_split: 'Divide',
+    reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
+    sub: 'Casas que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Onde dividir',
+    subHint: 'Casas grandes onde a imagem é lisa, pequenas onde tem detalhe.', flowAlign: 'Formas seguem a imagem',
+    layer: 'Camada por cima', l_none: 'Nada', l_fill: 'Cheia', l_outline: 'Contorno', l2Mult: 'Tamanho da camada',
     noise: 'Ruído', n_cloud: 'Nuvem', n_cells: 'Células', n_veins: 'Veios', n_grain: 'Grão', scale: 'Tamanho do ruído',
     upload: 'Enviar imagem', draw: 'Desenhar', pasteHint: 'Ou cole uma imagem (Ctrl+V).', noImage: 'Envie, cole ou desenhe uma imagem.',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
@@ -31,7 +36,7 @@ const L = {
     h_dither: 'Cada casa vira uma cor do tema; entre duas cores, um padrão mistura as duas.',
     h_lines: 'Linhas como gravura: mais grossas onde é escuro.',
     cell: 'Tamanho da forma', contrast: 'Contraste', bright: 'Brilho', invert: 'Inverter claro e escuro', mix: 'Misturar formas', turn: 'Girar formas',
-    dist: 'Distorção', d_none: 'Nada', d_wave: 'Onda', d_flow: 'Fluxo', d_swirl: 'Redemoinho', d_glitch: 'Falha', d_mirror: 'Espelho', amount: 'Força',
+    dist: 'Distorção', d_none: 'Nada', d_wave: 'Onda', d_flow: 'Fluxo', d_swirl: 'Redemoinho', d_glitch: 'Falha', d_mirror: 'Espelho', d_drip: 'Escorrer', amount: 'Força',
     lens: 'Lente no mouse', lensHint: 'Passe o mouse na imagem: as formas embaixo dele crescem.',
     shapes: 'Formas', shapesHint: 'As mesmas formas do Azulejo. Na Forma por tom, cada forma ligada vira um tom.',
     colors: 'Cores', color: 'Cores', c_palette: 'Tema', c_two: 'Duas', c_image: 'Da imagem',
@@ -39,7 +44,12 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando o loop…',
   },
   en: {
-    source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera',
+    source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
+    reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Maze', r_coral: 'Coral', r_split: 'Split',
+    reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
+    sub: 'Tiles that split', s0: 'Even', s1: 'One level', s2: 'Two levels', detail: 'Where to split',
+    subHint: 'Big tiles where the picture is smooth, small where there is detail.', flowAlign: 'Shapes follow the picture',
+    layer: 'Layer on top', l_none: 'None', l_fill: 'Filled', l_outline: 'Outline', l2Mult: 'Layer size',
     noise: 'Noise', n_cloud: 'Cloud', n_cells: 'Cells', n_veins: 'Veins', n_grain: 'Grain', scale: 'Noise size',
     upload: 'Upload image', draw: 'Draw', pasteHint: 'Or paste an image (Ctrl+V).', noImage: 'Upload, paste or draw an image.',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
@@ -49,7 +59,7 @@ const L = {
     h_dither: 'Each tile becomes a theme color; between two colors, a pattern mixes them.',
     h_lines: 'Lines like an engraving: thicker where it is dark.',
     cell: 'Shape size', contrast: 'Contrast', bright: 'Brightness', invert: 'Swap light and dark', mix: 'Mix shapes', turn: 'Turn shapes',
-    dist: 'Distortion', d_none: 'None', d_wave: 'Wave', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Mirror', amount: 'Strength',
+    dist: 'Distortion', d_none: 'None', d_wave: 'Wave', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Mirror', d_drip: 'Drip', amount: 'Strength',
     lens: 'Lens on the mouse', lensHint: 'Move the mouse over the picture: the shapes under it grow.',
     shapes: 'Shapes', shapesHint: 'The same shapes as Azulejo. In Shape by tone, each shape you turn on becomes a tone.',
     colors: 'Colors', color: 'Colors', c_palette: 'Theme', c_two: 'Two', c_image: 'From the image',
@@ -87,6 +97,12 @@ export const textureState = {
   motion: true,
   speed: 'medium',
   seed: 1,
+  reaction: 'maze',
+  sub: 0,
+  detail: 50,
+  flowAlign: false,
+  layer2: 'none',
+  l2Mult: 3,
 };
 const DEFAULT_STATE = structuredClone(textureState);
 
@@ -99,6 +115,11 @@ const PRESETS = [
   { id: 'engrave', name: { pt: 'Gravura', en: 'Engraving' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'lines', cell: 8, dist: 'flow', amount: 50 } },
   { id: 'glitch', name: { pt: 'Falha', en: 'Glitch' }, state: { source: 'noise', noise: 'veins', mode: 'dither', cell: 8, dist: 'glitch', amount: 70, mix: true } },
   { id: 'mirror', name: { pt: 'Caleidoscópio', en: 'Kaleidoscope' }, state: { source: 'noise', noise: 'cells', scale: 3, mode: 'halftone', cell: 12, dist: 'mirror', amount: 40, turn: true } },
+  { id: 'grow', name: { pt: 'Labirinto vivo', en: 'Living maze' }, state: { source: 'reaction', reaction: 'maze', mode: 'tone', cell: 9, dist: 'none', contrast: 140 } },
+  { id: 'coral', name: { pt: 'Coral', en: 'Coral' }, state: { source: 'reaction', reaction: 'coral', mode: 'halftone', cell: 12, dist: 'none', layer2: 'outline', l2Mult: 4 } },
+  { id: 'split', name: { pt: 'Casas que dividem', en: 'Splitting tiles' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'tone', cell: 8, sub: 2, detail: 60, dist: 'flow', amount: 30 } },
+  { id: 'current', name: { pt: 'Correnteza', en: 'Current' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'halftone', cell: 11, flowAlign: true, dist: 'flow', amount: 50 } },
+  { id: 'drip', name: { pt: 'Tinta escorrendo', en: 'Dripping ink' }, state: { source: 'gradient', mode: 'dither', cell: 9, dist: 'drip', amount: 70, color: 'two' } },
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
 ];
 
@@ -220,9 +241,20 @@ export const textureModule = {
     const onMove = (e) => {
       if (e.pointerType === 'touch') return;
       const r = previewWrap.getBoundingClientRect();
-      engine.setLens((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, S.lens);
+      const x = (e.clientX - r.left) / r.width;
+      const y = 1 - (e.clientY - r.top) / r.height;
+      engine.setLens(x, y, S.lens);
+      if (S.source === 'reaction') engine.setBrush(x, y, e.buttons === 1);
     };
-    const onLeave = () => engine.setLens(0.5, 0.5, false);
+    const onLeave = () => (engine.setLens(0.5, 0.5, false), engine.setBrush(0, 0, false));
+    const onUp = () => engine.setBrush(0, 0, false);
+    const onDown = (e) => {
+      if (S.source !== 'reaction') return;
+      const r = previewWrap.getBoundingClientRect();
+      engine.setBrush((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, true);
+    };
+    previewWrap.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
     previewWrap.addEventListener('pointermove', onMove);
     previewWrap.addEventListener('pointerleave', onLeave);
 
@@ -251,13 +283,19 @@ export const textureModule = {
 
     function lucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
-      if (S.source !== 'image' && S.source !== 'camera') S.source = pick(['noise', 'noise', 'noise', 'gradient']);
+      if (S.source !== 'image' && S.source !== 'camera') S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
       S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines']);
       S.cell = pick([5, 7, 9, 12, 16]);
       S.contrast = pick([100, 130, 160]);
-      S.dist = pick(['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror']);
+      S.dist = pick(['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror', 'drip']);
+      S.reaction = pick(['spots', 'maze', 'coral', 'split']);
+      S.sub = pick([0, 0, 1, 2]);
+      S.detail = pick([30, 50, 70]);
+      S.flowAlign = Math.random() < 0.3;
+      S.layer2 = pick(['none', 'none', 'none', 'fill', 'outline']);
+      S.l2Mult = pick([3, 4, 6]);
       S.amount = pick([20, 40, 60, 80]);
       S.mix = Math.random() < 0.4;
       S.turn = Math.random() < 0.4;
@@ -294,7 +332,7 @@ export const textureModule = {
       const srcEls = [
         createSegmented({
           label: tl('source'),
-          options: ['noise', 'gradient', 'image', 'camera'].map((v) => ({ value: v, label: tl('s_' + v) })),
+          options: ['noise', 'gradient', ...(engine.canReact() ? ['reaction'] : []), 'image', 'camera'].map((v) => ({ value: v, label: tl('s_' + v) })),
           value: S.source,
           onChange: (v) => {
             if (v === 'camera') return startCamera();
@@ -325,6 +363,12 @@ export const textureModule = {
         );
         srcEls.push(file, row, hint(srcImage ? tl('pasteHint') : tl('noImage') + ' ' + tl('pasteHint')));
       }
+      if (S.source === 'reaction')
+        srcEls.push(
+          seg('reaction', ['spots', 'maze', 'coral', 'split'], { label: 'reaction' }),
+          createButton({ label: tl('reseed'), onClick: () => engine.reseed() }).el,
+          hint(tl('reactHint'))
+        );
       if (S.source === 'camera')
         srcEls.push(createButton({ label: tl('cameraOff'), onClick: () => (stopCamera(), (S.source = 'noise'), syncSource(), update(), buildSidebar()) }).el);
       sidebar.appendChild(createSection(tl('source'), srcEls, { id: 'source' }));
@@ -339,11 +383,32 @@ export const textureModule = {
         toggle('invert'),
       ];
       if (S.mode !== 'lines' && S.mode !== 'tone') modeEls.push(toggle('mix'));
-      if (S.mode !== 'lines') modeEls.push(toggle('turn'));
+      if (S.mode !== 'lines') {
+        modeEls.push(toggle('turn'), toggle('flowAlign'));
+        modeEls.push(
+          createSegmented({
+            label: tl('sub'),
+            options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('s' + v) })),
+            value: String(S.sub),
+            onChange: (v) => ((S.sub = +v), update(), buildSidebar()),
+          }).el
+        );
+        if (S.sub > 0) modeEls.push(slider('detail', 0, 100, 5), hint(tl('subHint')));
+      }
+      modeEls.push(
+        createSegmented({
+          label: tl('layer'),
+          options: ['none', 'fill', 'outline'].map((v) => ({ value: v, label: tl('l_' + v) })),
+          value: S.layer2,
+          onChange: (v) => ((S.layer2 = v), update(), buildSidebar()),
+        }).el
+      );
+      if (S.layer2 !== 'none')
+        modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
       sidebar.appendChild(createSection(tl('texture'), modeEls, { id: 'tx-texture' }));
 
       // distorção
-      const distEls = [seg('dist', ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror'], { rebuild: true })];
+      const distEls = [seg('dist', ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'], { rebuild: true })];
       if (S.dist !== 'none') distEls.push(slider('amount', 0, 100, 5));
       distEls.push(toggle('lens'), hint(tl('lensHint')));
       sidebar.appendChild(createSection(tl('dist'), distEls, { id: 'tx-dist' }));
@@ -431,7 +496,7 @@ export const textureModule = {
       sidebar.scrollTop = scrollTop;
     }
 
-    if (S.source === 'camera') S.source = 'noise';
+    if (S.source === 'camera' || (S.source === 'reaction' && !engine.canReact())) S.source = 'noise';
     syncSource();
     buildSidebar();
     layout();
@@ -456,6 +521,8 @@ export const textureModule = {
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointermove', onMove),
       () => previewWrap.removeEventListener('pointerleave', onLeave),
+      () => previewWrap.removeEventListener('pointerdown', onDown),
+      () => window.removeEventListener('pointerup', onUp),
     ];
     window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage };
   },

@@ -38,6 +38,12 @@ uniform float uOrder[16]; // formas da menos cheia pra mais cheia
 uniform int uMix;         // 1 = cada casa sorteia a forma
 uniform int uTurn;        // 1 = cada casa gira a forma
 uniform float uSeed;
+uniform int uSub;         // subdividir: 0, 1 ou 2 níveis onde tem detalhe
+uniform float uSubT;      // quanto detalhe pede casa menor
+uniform int uFlowAlign;   // 1 = a forma gira pro lado que a imagem corre
+uniform int uLayer2;      // camada por cima: 0 nada, 1 cheia, 2 contorno
+uniform float uL2Mult;    // tamanho da camada por cima (× a casa)
+uniform sampler2D uSim;   // Reação: o desenho que cresce sozinho
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -89,6 +95,7 @@ vec3 srcColor(vec2 uv) {
     vec2 s = ar > uSrcAspect ? vec2(1.0, uSrcAspect / ar) : vec2(ar / uSrcAspect, 1.0);
     return texture(uSrc, (uv - 0.5) * s + 0.5).rgb;
   }
+  if (uSource == 3) return vec3(clamp(1.0 - texture(uSim, uv).g * 3.2, 0.0, 1.0));
   if (uSource == 1) {
     vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
     float a = atan(c.y, c.x);
@@ -112,6 +119,12 @@ vec2 distort(vec2 uv, float row) {
     float band = floor(row / 3.0);
     float h = hash(vec2(band, floor(uTh * 1.27)));
     if (h > 0.62) uv.x += (hash(vec2(band, 3.0 + floor(uTh * 1.27))) - 0.5) * A * 0.5;
+  } else if (uDist == 6) {
+    // escorrer: cada coluna desce um tanto, como tinta pingando
+    float colx = floor(uv.x * uRes.x / max(uCell, 1.0));
+    float h = hash(vec2(colx, 11.0));
+    float drip = smoothstep(0.35, 1.0, noise3(vec3(colx * 0.37, uv.y * 2.0, 0.0) + vec3(0.0, 0.6 * cos(uTh), 0.6 * sin(uTh))));
+    uv.y += A * 0.45 * h * drip;
   } else if (uDist == 5) {
     vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
     float m = 6.0;
@@ -140,9 +153,10 @@ float bayer(vec2 p) {
   int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
   return (float(m[i]) + 0.5) / 16.0;
 }
-float shapeMask(vec2 l, float k, float rq, float f) {
+float shapeMask(vec2 l, float k, float rq, float f, float ang) {
   if (uShapeN < 1) return step(length(l - 0.5), 0.45);
   vec2 c = l - 0.5;
+  if (ang != 0.0) c = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * c;
   if (rq == 1.0) c = vec2(-c.y, c.x);
   else if (rq == 2.0) c = -c;
   else if (rq == 3.0) c = vec2(c.y, -c.x);
@@ -170,64 +184,103 @@ vec3 nearestTone(vec3 c, float jitter) {
   return out1;
 }
 
+float toneUV(vec2 uv, float row) { return tone(srcColor(distort(uv, row))); }
+
 void main() {
   vec2 px = gl_FragCoord.xy;
   vec2 res = uRes;
-  float cs = max(uCell, 1.0);
+  float base = max(uCell, 1.0);
+  float row = px.y / base;
+  // subdividir: começa com casas grandes e parte onde a imagem muda muito
+  float cs = base * pow(2.0, float(uSub));
   vec2 id = floor(px / cs);
+  for (int lv = 0; lv < 2; lv++) {
+    if (lv >= uSub) break;
+    float a = toneUV((id + vec2(0.25, 0.25)) * cs / res, row);
+    float b = toneUV((id + vec2(0.75, 0.25)) * cs / res, row);
+    float c = toneUV((id + vec2(0.25, 0.75)) * cs / res, row);
+    float d = toneUV((id + vec2(0.75, 0.75)) * cs / res, row);
+    float rng = max(max(a, b), max(c, d)) - min(min(a, b), min(c, d));
+    if (rng < uSubT) break;
+    cs *= 0.5;
+    id = floor(px / cs);
+  }
   vec2 l = fract(px / cs);
-  float f = 1.0 / cs; // tamanho do pixel em casas
-  float rq = uTurn == 1 ? floor(hash(id + 17.0) * 4.0) : 0.0;
-  float pick = uMix == 1 ? floor(hash(id + 3.0) * float(max(uShapeN, 1))) : 0.0;
+  float f = 1.0 / cs;
+  vec2 key = id * cs / base; // a mesma casa sorteia igual em qualquer tamanho
+  float rq = uTurn == 1 ? floor(hash(key + 17.0) * 4.0) : 0.0;
+  float pick = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : 0.0;
 
+  vec3 col;
   if (uMode == 3) {
     // linhas: cada fileira de casas é uma linha, mais grossa onde é escuro
-    vec2 uv = distort(px / res, id.y);
+    vec2 uv = distort(px / res, row);
     vec3 sc = srcColor(uv);
     float t = tone(sc);
     float th = (1.0 - t) * 0.95;
-    float d = abs(l.y - 0.5);
-    float m = 1.0 - smoothstep(th * 0.5 - f, th * 0.5 + f, d);
+    float lb = fract(px.y / base);
+    float d = abs(lb - 0.5);
+    float m = 1.0 - smoothstep(th * 0.5 - 1.0 / base, th * 0.5 + 1.0 / base, d);
     vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.85);
-    outColor = vec4(mix(uBg, ink, m), 1.0);
-    return;
+    col = mix(uBg, ink, m);
+  } else {
+    vec2 cuv = (id + 0.5) * cs / res;
+    vec2 uv = distort(cuv, row);
+    vec3 sc = srcColor(uv);
+    float t = tone(sc);
+    float ang = 0.0;
+    if (uFlowAlign == 1) {
+      float e = cs / res.x;
+      float gx = toneUV(cuv + vec2(e, 0.0), row) - toneUV(cuv - vec2(e, 0.0), row);
+      float gy = toneUV(cuv + vec2(0.0, e), row) - toneUV(cuv - vec2(0.0, e), row);
+      if (abs(gx) + abs(gy) > 0.002) ang = atan(gy, gx);
+    }
+    if (uMode == 0) {
+      float s = sqrt(1.0 - t) * 1.08;
+      vec2 q = (l - 0.5) / max(s, 0.001) + 0.5;
+      float m = s < 0.02 ? 0.0 : shapeMask(q, pick, rq, f / max(s, 0.05), ang);
+      vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.6);
+      col = mix(uBg, ink, m);
+    } else if (uMode == 1) {
+      float b = bayer(id);
+      vec3 c;
+      if (uColor == 1) c = t > b ? uTones[0] : uBg;
+      else if (uColor == 2) c = nearestTone(sc + (b - 0.5) * 0.3, 0.0);
+      else {
+        int n = max(uToneN, 1);
+        float v = t * float(n);
+        float bs = floor(v);
+        float idx = clamp((v - bs) > b ? bs + 1.0 : bs, 0.0, float(n));
+        c = idx < 0.5 ? uBg : uTones[int(float(n) - idx)];
+      }
+      col = mix(uBg, c, shapeMask(l, pick, rq, f, ang));
+    } else {
+      int n = max(uShapeN, 1);
+      int k = int(clamp(floor((1.0 - t) * float(n)), 0.0, float(n - 1)));
+      float m = t > 0.97 ? 0.0 : shapeMask(l, uOrder[k], rq, f, ang);
+      vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.7);
+      col = mix(uBg, ink, m);
+    }
   }
 
-  vec2 uv = distort((id + 0.5) * cs / res, id.y);
-  vec3 sc = srcColor(uv);
-  float t = tone(sc);
-  vec3 col;
-  if (uMode == 0) {
-    // meio-tom: a forma cresce onde é escuro
-    float s = sqrt(1.0 - t) * 1.08;
-    vec2 q = (l - 0.5) / max(s, 0.001) + 0.5;
-    float m = s < 0.02 ? 0.0 : shapeMask(q, pick, rq, f / max(s, 0.05));
-    vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.6);
-    col = mix(uBg, ink, m);
-  } else if (uMode == 1) {
-    // pontilhado: cada casa vira uma das cores do tema, misturando as duas
-    // mais perto pelo padrão; a forma é o "pixel"
-    float b = bayer(id);
-    vec3 c;
-    if (uColor == 1) c = t > b ? uTones[0] : uBg;
-    else if (uColor == 2) c = nearestTone(sc + (b - 0.5) * 0.3, 0.0);
-    else {
-      // níveis: o fundo (o mais escuro) e as cores do tema
-      int n = max(uToneN, 1);
-      float v = t * float(n);
-      float base = floor(v);
-      float idx = clamp((v - base) > b ? base + 1.0 : base, 0.0, float(n));
-      c = idx < 0.5 ? uBg : uTones[int(float(n) - idx)];
+  // camada por cima: formas maiores, cheias ou só o contorno
+  if (uLayer2 > 0) {
+    float s2 = base * uL2Mult;
+    vec2 id2 = floor(px / s2);
+    vec2 l2 = fract(px / s2);
+    float t2 = toneUV((id2 + 0.5) * s2 / res, row);
+    float sz = sqrt(1.0 - t2);
+    float f2 = 1.0 / s2;
+    float k2 = uMix == 1 ? floor(hash(id2 + 9.0) * float(max(uShapeN, 1))) : 0.0;
+    float r2 = uTurn == 1 ? floor(hash(id2 + 21.0) * 4.0) : 0.0;
+    vec2 q = (l2 - 0.5) / max(sz, 0.001) + 0.5;
+    float m2 = sz < 0.08 ? 0.0 : shapeMask(q, k2, r2, f2 / max(sz, 0.05), 0.0);
+    if (uLayer2 == 2) {
+      vec2 qi = (l2 - 0.5) / max(sz * 0.78, 0.001) + 0.5;
+      m2 = max(0.0, m2 - (sz < 0.1 ? 0.0 : shapeMask(qi, k2, r2, f2 / max(sz, 0.05), 0.0)));
     }
-    col = mix(uBg, c, shapeMask(l, pick, rq, f));
-  } else {
-    // forma por tom: claro pede forma vazia, escuro forma cheia
-    int n = max(uShapeN, 1);
-    int k = int(clamp(floor((1.0 - t) * float(n)), 0.0, float(n - 1)));
-    float sh = uOrder[k];
-    float m = t > 0.97 ? 0.0 : shapeMask(l, sh, rq, f);
-    vec3 ink = uColor == 2 ? nearestTone(sc, 0.0) : uColor == 1 ? uTones[max(uToneN - 1, 0)] : toneColor(t * 0.7);
-    col = mix(uBg, ink, m);
+    vec3 c2 = uToneN > 1 ? uTones[uToneN > 2 ? 1 : 0] : uTones[0];
+    col = mix(col, c2, m2);
   }
   outColor = vec4(col, 1.0);
 }`;
@@ -244,8 +297,35 @@ const lum = (hex) => {
 
 const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3 };
 const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3 };
-const DISTS = { none: 0, wave: 1, flow: 2, swirl: 3, glitch: 4, mirror: 5 };
-const SOURCES = { noise: 0, gradient: 1, image: 2, camera: 2 };
+const DISTS = { none: 0, wave: 1, flow: 2, swirl: 3, glitch: 4, mirror: 5, drip: 6 };
+const SOURCES = { noise: 0, gradient: 1, image: 2, camera: 2, reaction: 3 };
+// Reação: alimentação e morte de cada padrão (as receitas clássicas)
+const REACTIONS = { spots: [0.03, 0.062], maze: [0.029, 0.057], coral: [0.0545, 0.062], split: [0.0367, 0.0649] };
+
+const SIM_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uPrev;
+uniform vec2 uSimRes;
+uniform vec2 uFK;
+uniform vec3 uBrush;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSimRes;
+  vec2 e = 1.0 / uSimRes;
+  vec2 c = texture(uPrev, uv).rg;
+  vec2 lap = -c
+    + 0.2 * (texture(uPrev, uv + vec2(e.x, 0.0)).rg + texture(uPrev, uv - vec2(e.x, 0.0)).rg + texture(uPrev, uv + vec2(0.0, e.y)).rg + texture(uPrev, uv - vec2(0.0, e.y)).rg)
+    + 0.05 * (texture(uPrev, uv + e).rg + texture(uPrev, uv - e).rg + texture(uPrev, uv + vec2(e.x, -e.y)).rg + texture(uPrev, uv + vec2(-e.x, e.y)).rg);
+  float a = c.x, b = c.y;
+  float r = a * b * b;
+  a += lap.x - r + uFK.x * (1.0 - a);
+  b += 0.5 * lap.y + r - (uFK.y + uFK.x) * b;
+  if (uBrush.z > 0.0) {
+    vec2 d = (uv - uBrush.xy) * vec2(uSimRes.x / uSimRes.y, 1.0);
+    if (length(d) < uBrush.z) b = 0.9;
+  }
+  outColor = vec4(clamp(a, 0.0, 1.0), clamp(b, 0.0, 1.0), 0.0, 1.0);
+}`;
 
 export function createTextureEngine(canvas) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
@@ -270,7 +350,7 @@ export function createTextureEngine(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed'])
+  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim'])
     U[n] = gl.getUniformLocation(prog, n);
 
   const mkTex = () => {
@@ -287,6 +367,97 @@ export function createTextureEngine(canvas) {
   const srcTex = mkTex();
   gl.uniform1i(U.uAtlas, 0);
   gl.uniform1i(U.uSrc, 1);
+  gl.uniform1i(U.uSim, 2);
+
+  // Reação: duas texturas que se alternam (a de antes gera a de agora)
+  const canFloat = !!gl.getExtension('EXT_color_buffer_float');
+  let sim = null;
+  function buildSim() {
+    const sp = gl.createProgram();
+    gl.attachShader(sp, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(sp, compile(gl.FRAGMENT_SHADER, SIM_FRAG));
+    gl.bindAttribLocation(sp, loc, 'aPos');
+    gl.linkProgram(sp);
+    if (!gl.getProgramParameter(sp, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(sp));
+    const su = {};
+    for (const n of ['uPrev', 'uSimRes', 'uFK', 'uBrush']) su[n] = gl.getUniformLocation(sp, n);
+    return { prog: sp, U: su, tex: [], fb: [], w: 0, h: 0, cur: 0 };
+  }
+  function seedSim() {
+    if (!sim) return;
+    const { w, h } = sim;
+    const data = new Float32Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      data[i * 4] = 1;
+      data[i * 4 + 3] = 1;
+    }
+    // sementes: quadradinhos espalhados
+    const n = 18 + Math.floor(Math.random() * 14);
+    for (let k = 0; k < n; k++) {
+      const cx = Math.floor(Math.random() * w);
+      const cy = Math.floor(Math.random() * h);
+      const r = 2 + Math.floor(Math.random() * 5);
+      for (let y = -r; y <= r; y++)
+        for (let x = -r; x <= r; x++) {
+          const px = (cx + x + w) % w;
+          const py = (cy + y + h) % h;
+          data[(py * w + px) * 4 + 1] = 1;
+        }
+    }
+    for (const t of sim.tex) {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+    }
+  }
+  function ensureSim() {
+    if (!canFloat) return false;
+    if (!sim) sim = buildSim();
+    const w = 360;
+    const h = Math.max(64, Math.round((w * canvas.height) / Math.max(1, canvas.width)));
+    if (sim.w === w && sim.h === h) return true;
+    sim.tex.forEach((t) => gl.deleteTexture(t));
+    sim.fb.forEach((b) => gl.deleteFramebuffer(b));
+    sim.w = w;
+    sim.h = h;
+    sim.tex = [0, 1].map(() => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      return t;
+    });
+    sim.fb = sim.tex.map((t) => {
+      const b = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return b;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    seedSim();
+    return true;
+  }
+  let brush = [0, 0, 0];
+  function stepSim(n) {
+    if (!sim) return;
+    gl.useProgram(sim.prog);
+    gl.viewport(0, 0, sim.w, sim.h);
+    gl.uniform2f(sim.U.uSimRes, sim.w, sim.h);
+    gl.uniform2fv(sim.U.uFK, REACTIONS[opts.reaction] || REACTIONS.maze);
+    gl.uniform1i(sim.U.uPrev, 3);
+    for (let i = 0; i < n; i++) {
+      gl.uniform3f(sim.U.uBrush, brush[0], brush[1], i === 0 ? brush[2] : 0);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, sim.tex[sim.cur]);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sim.fb[1 - sim.cur]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      sim.cur = 1 - sim.cur;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(prog);
+  }
 
   // formas: a imagem delas e a ordem da menos cheia pra mais cheia
   let shapeN = 0;
@@ -363,16 +534,27 @@ export function createTextureEngine(canvas) {
   let tPaused = 0;
   const time = () => (playing ? (performance.now() - t0) / 1000 : tPaused);
 
+  let simT = 0;
   function draw(t) {
     const pal = opts.palette;
     if (!pal) return;
+    const reacting = opts.source === 'reaction' && ensureSim();
+    if (reacting && (playing || brush[2] > 0) && t !== simT) {
+      stepSim(Math.round(10 * opts.speed));
+      simT = t;
+    }
     if (srcEl && srcEl.tagName === 'VIDEO') uploadSrc();
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTh, ((t * opts.speed) / loopSec) * Math.PI * 2);
     gl.uniform1i(U.uHasSrc, hasSrc ? 1 : 0);
     gl.uniform1f(U.uSrcAspect, srcAspect);
-    gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' ? 2 : SOURCES[opts.source] ?? 0);
+    gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' ? 2 : opts.source === 'reaction' && !reacting ? 0 : SOURCES[opts.source] ?? 0);
+    gl.uniform1i(U.uSub, Math.max(0, Math.min(2, opts.sub || 0)));
+    gl.uniform1f(U.uSubT, 0.08 + (1 - (opts.detail ?? 50) / 100) * 0.4);
+    gl.uniform1i(U.uFlowAlign, opts.flowAlign ? 1 : 0);
+    gl.uniform1i(U.uLayer2, { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
+    gl.uniform1f(U.uL2Mult, opts.l2Mult || 3);
     gl.uniform1i(U.uNoise, NOISES[opts.noise] ?? 0);
     gl.uniform1f(U.uScale, opts.scale);
     gl.uniform1f(U.uCell, Math.max(2, opts.cell * cellScale * (window.devicePixelRatio > 1 ? 1 : 1)));
@@ -404,6 +586,8 @@ export function createTextureEngine(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, atlasTex);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, reacting ? sim.tex[sim.cur] : srcTex);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -412,7 +596,7 @@ export function createTextureEngine(canvas) {
     raf = 0;
     const camera = srcEl && srcEl.tagName === 'VIDEO';
     const lensMoving = Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001;
-    if (!playing && !camera && !lensMoving && !rec) return;
+    if (!playing && !camera && !lensMoving && !rec && brush[2] <= 0) return;
     if (rec) recFrame();
     else if (document.visibilityState !== 'hidden') draw(time());
     raf = requestAnimationFrame(loop);
@@ -438,6 +622,14 @@ export function createTextureEngine(canvas) {
     else stop();
     draw(time());
     kick();
+  }
+  function setBrush(x, y, on) {
+    brush = [x, y, on ? 0.025 : 0];
+    kick();
+  }
+  function reseed() {
+    if (ensureSim()) seedSim();
+    draw(time());
   }
   function setLens(x, y, on) {
     lensTo = [x, y, on ? 1 : 0];
@@ -507,5 +699,5 @@ export function createTextureEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { setOptions, setSource, setLens, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  return { setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }
