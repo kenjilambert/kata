@@ -455,6 +455,17 @@ const MAIN_FRAG = FRAG.slice(0, CUT_A) + 'uniform sampler2D uPre; // a imagem da
 export function createTextureEngine(canvas) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!gl) throw new Error('WebGL2');
+  // a placa de vídeo desistiu (memória, driver, aba em segundo plano): para
+  // o laço e avisa quem montou, em vez de deixar a tela em branco
+  let onLost = null;
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    onLost?.();
+  });
   const compile = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -924,13 +935,20 @@ export function createTextureEngine(canvas) {
   }
 
   let rec = null;
+  // em movimento basta 30 quadros por segundo: metade do trabalho da placa
+  let lastDraw = 0;
   function loop() {
     raf = 0;
+    if (lost) return;
     const camera = srcEl && srcEl.tagName === 'VIDEO';
     const lensMoving = Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001;
     if (!playing && !camera && !lensMoving && !rec && brush[2] <= 0) return;
+    const now = performance.now();
     if (rec) recFrame();
-    else if (document.visibilityState !== 'hidden') draw(time());
+    else if (document.visibilityState !== 'hidden' && (now - lastDraw >= 31 || lensMoving || brush[2] > 0)) {
+      lastDraw = now;
+      draw(time());
+    }
     raf = requestAnimationFrame(loop);
   }
   const kick = () => {
@@ -1131,5 +1149,5 @@ export function createTextureEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  return { onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }

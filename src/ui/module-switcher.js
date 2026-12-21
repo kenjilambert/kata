@@ -276,6 +276,18 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (current) moveActiveIndicator(current);
   });
 
+  // a pílula ativa acompanha a largura real dos botões: a janela mudando de
+  // tamanho (o respiro das abas é em vw), a fonte terminando de carregar ou a
+  // fileira rolando de lado mudavam as posições e ela ficava entre duas abas
+  const followActive = () => current && moveActiveIndicator(current);
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(followActive);
+    ro.observe(tabs);
+    buttons.forEach(({ btn }) => ro.observe(btn));
+  }
+  window.addEventListener('resize', followActive);
+  document.fonts?.ready?.then(followActive);
+
   // link de preset (#<id do módulo>=…) já abre na aba certa
   const fromHash = modules.find((mod) => location.hash.startsWith('#' + mod.id + '='));
   let reopenId = null;

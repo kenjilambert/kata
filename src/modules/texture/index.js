@@ -24,6 +24,9 @@ import { createTextureEngine } from './engine.js';
 
 const L = {
   pt: {
+    glFail: 'Este navegador não conseguiu ligar o desenho em placa de vídeo (WebGL2) que a Textura usa. Tente outro navegador ou atualize este.',
+    glLost: 'A placa de vídeo parou de desenhar a Textura (pode ser falta de memória). Feche outras abas pesadas e tente de novo.',
+    glRetry: 'Tentar de novo',
     source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_reaction: 'Reação',
     reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Labirinto', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
@@ -55,6 +58,9 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando o loop…',
   },
   en: {
+    glFail: "This browser couldn't start the graphics-card drawing (WebGL2) Texture uses. Try another browser or update this one.",
+    glLost: 'The graphics card stopped drawing Texture (maybe out of memory). Close other heavy tabs and try again.',
+    glRetry: 'Try again',
     source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
     reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Maze', r_coral: 'Coral', r_split: 'Split',
     reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
@@ -201,18 +207,42 @@ export const textureModule = {
       engine = createTextureEngine(canvas);
     } catch (err) {
       console.error(err);
-      previewWrap.textContent = 'WebGL2';
+      previewWrap.classList.add('tx-fail');
+      previewWrap.textContent = tl('glFail');
       return;
     }
+    engine.onContextLost(() => {
+      previewWrap.classList.add('tx-fail');
+      previewWrap.textContent = '';
+      const msg = document.createElement('p');
+      msg.textContent = tl('glLost');
+      const again = createButton({ label: tl('glRetry'), variant: 'primary', onClick: () => location.reload() });
+      previewWrap.append(msg, again.el);
+    });
 
     const ratio = () => (S.format === FILL_VALUE ? fillRatio(stage, previewWrap) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    // nitidez da prévia: a tela de retina pediria 4× os pixels; a Textura
+    // calcula cada pixel, então a prévia ao vivo fica em até ~1 megapixel
+    // (o PNG exportado continua no tamanho cheio)
+    const LIVE_PIXELS = 1.0e6;
+    let scaleK = 1;
+    function liveScale(cssW, cssH) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const k = Math.min(dpr, Math.sqrt(LIVE_PIXELS / Math.max(1, cssW * cssH)));
+      return Math.max(0.5, k);
+    }
     function layout() {
+      if (!engine) return;
       const r = ratio();
       fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(200, rect.width) * dpr;
-      engine.setSize(w, w / r);
+      const cssW = Math.max(200, rect.width);
+      const k = liveScale(cssW, cssW / r);
+      engine.setSize(cssW * k, (cssW * k) / r);
+      if (Math.abs(k - scaleK) > 0.01) {
+        scaleK = k;
+        update();
+      }
     }
     function themeName() {
       const k = patternState.themeKey;
@@ -222,10 +252,9 @@ export const textureModule = {
       if (!engine) return;
       // pintando, o dedo desenha em vez de rolar a página
       previewWrap.style.touchAction = S.paintOn ? 'none' : '';
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
       engine.setOptions({
         ...S,
-        cell: S.cell * dpr,
+        cell: S.cell * scaleK,
         speed: SPEEDS[S.speed] ?? 1,
         palette: paletteFromPattern(patternState, themeName()),
         shapes: patternState.shapesAllowed || [],

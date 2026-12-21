@@ -4455,3 +4455,21 @@ body {
     margin-left: auto;
   }
 }
+
+/* Textura: aviso no lugar da imagem quando a placa de vídeo falha */
+.tx-preview.tx-fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+  background: var(--bg);
+}
+.tx-preview.tx-fail p {
+  margin: 0;
+  max-width: 360px;
+  line-height: 1.5;
+}
