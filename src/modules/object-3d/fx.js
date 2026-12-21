@@ -111,11 +111,12 @@ function mosaicImage(px, p) {
   const pick = (i) => shapes[((i % shapes.length) + shapes.length) % shapes.length];
   const ORI = ['tl', 'tr', 'br', 'bl'];
   if (p.mosaicPic === 'pattern') {
-    // um ladrilho do Azulejo a cada 3 cubos (9 pixels; 2 nos mosaicos pequenos): menos que isso a forma some
+    // um ladrilho do Azulejo a cada 3 cubos (9 pixels). Mosaico pequeno:
+    // menos ladrilhos e maiores (2×2), senão a forma vira ruído
     ctx.fillStyle = pal.ink;
     ctx.fillRect(0, 0, px, px);
-    const cell = px >= 27 ? 9 : 6;
-    const n = Math.ceil(px / cell);
+    const n = px >= 27 ? Math.round(px / 9) : px >= 12 ? 2 : 1;
+    const cell = px / n;
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const k = i + j;

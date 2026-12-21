@@ -217,6 +217,43 @@ export const BUILTIN_PRESETS = [
       },
     },
   },
+  // efeitos de imagem (post.js)
+  {
+    id: 'ink-echo',
+    name: { pt: 'Carimbo', en: 'Stamp' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 3, puzzle: 'cube', faces: Array.from({ length: 6 }, (_, i) => side(['triangle', 'quarterCircle', 'disc'][i % 3])), bgMode: 'solid', outlineOn: true, outlineW: 10, outlineColor: 'c1', echoOn: true, echoN: 4, echoShift: 0.55, az: 32, el: 24, zoom: 0.95 },
+    },
+  },
+  {
+    id: 'shape-screen',
+    name: { pt: 'Retícula', en: 'Screen' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', silhouette: 'sphere', faces: Array.from({ length: 6 }, () => side('disc', { iconOrient: 'random' })), dotOn: true, dotCells: 44, dotMode: 'color', dotMix: true, bgMode: 'solid', zoom: 1.1, format: 'square' },
+    },
+  },
+  {
+    id: 'floor-mirror',
+    name: { pt: 'Chão espelhado', en: 'Mirror floor' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', puzzle: 'pyramid', faces: Array.from({ length: 6 }, () => side('triangle')), bgMode: 'solid', reflectOn: true, reflectAmt: 0.75, reflectStripes: true, outlineOn: true, outlineW: 5, outlineColor: 'c1', offY: 0.18, zoom: 0.85, el: 18 },
+    },
+  },
+  {
+    id: 'xray-glow',
+    name: { pt: 'Planta', en: 'Blueprint' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 4, cubeH: 4, faces: Array.from({ length: 6 }, () => side('diamond')), xray: true, spring: true, springAmount: 0.6, bgMode: 'solid', echoOn: true, echoN: 2, echoShift: 0.2, format: 'square' },
+    },
+  },
 ];
 
 // campos que não entram num preset: derivados ou que dependem de arquivo

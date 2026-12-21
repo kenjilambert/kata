@@ -21,6 +21,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { OBJLoader } from '../../vendor/three/OBJLoader.js';
 import { STLLoader } from '../../vendor/three/STLLoader.js';
+import { createPost } from './post.js';
 import { createRng } from '../../core/seed.js';
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
 import { createGradientPainter } from '../gradient-tiles/draw.js';
@@ -696,6 +697,8 @@ export function createObjectEngine(outputCanvas) {
   let mosaic = null; // Mosaico de cubos
   let fractal = null; // Cubo dentro de cubo
   const xray = createXray();
+  const post = createPost();
+  let liveComposite = true;
   const push = createPush();
   const xrayCanvas = document.createElement('canvas');
   const meshUniforms = {
@@ -2036,7 +2039,9 @@ export function createObjectEngine(outputCanvas) {
       ctx.drawImage(xrayCanvas, 0, 0, w, h);
       ctx.restore();
     }
-    ctx.drawImage(glCanvas, 0, 0, w, h);
+    // o objeto, com os efeitos de imagem (contorno, eco, retícula, reflexo).
+    // Raio X: as linhas engrossam junto com o tamanho da imagem
+    post.draw(ctx, xr ? post.thicken(glCanvas, w, h) : glCanvas, w, h, params, time, { live: liveComposite });
 
     if (params.grain > 0) {
       ctx.save();
@@ -2450,7 +2455,9 @@ export function createObjectEngine(outputCanvas) {
       const out = document.createElement('canvas');
       out.width = w;
       out.height = h;
+      liveComposite = false;
       composite(out.getContext('2d'), w, h);
+      liveComposite = true;
       const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
       dirty = true;
       return blob;
