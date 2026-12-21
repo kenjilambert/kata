@@ -2,6 +2,7 @@ import { t, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
+import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -513,29 +514,10 @@ export const videoTilesModule = {
       // dropdown em si é o genérico (createIconSelect) em vez do combo
       // com posicionamento próprio do Azulejo, pra não duplicar aquele
       // tanto de código só pra isso.
-      function renderThemeDots(key) {
-        const wrap = document.createElement('span');
-        wrap.className = 'theme-combo-preview';
-        themePreviewColorsFor(key, themes)
-          .slice(0, 4)
-          .forEach((color) => {
-            const dot = document.createElement('span');
-            dot.className = 'theme-combo-dot';
-            dot.style.background = color;
-            wrap.appendChild(dot);
-          });
-        return wrap;
-      }
-      const themeSelect = createIconSelect({
-        label: t('themeLabel'),
-        options: [
-          ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => renderThemeDots('custom') }] : []),
-          ...themeKeys.map((key) => ({ value: key, label: t(`theme_${key}`), renderIcon: () => renderThemeDots(key) })),
-        ],
-        value: patternState.themeKey ?? themeKeys[0],
-        onChange: (value) => {
-          if (value === 'custom') return;
-          applyTheme(value, themes);
+      // o mesmo seletor de tema de todas as abas
+      const themeSelect = createPatternTheme({
+        themes,
+        onChange: () => {
           buildSidebar();
           applyOptionsAndMaybePalette();
         },
@@ -550,7 +532,7 @@ export const videoTilesModule = {
             { value: 'grayscale', label: t('videoColorModeGrayscale') },
             { value: 'source', label: t('videoColorModeSource') },
             { value: 'palette', label: t('videoColorModePalette') },
-            { value: 'custom', label: t('videoColorModeCustom') },
+            ...(videoState.colorMode === 'custom' ? [{ value: 'custom', label: t('videoColorModeCustom') }] : []),
             { value: 'gradient', label: t('videoColorModeGradient') },
           ],
           value: videoState.colorMode,
@@ -583,31 +565,8 @@ export const videoTilesModule = {
         // MESMOS controles de cor do Azulejo (createColorSwatches + girar
         // matiz), editando o patternState.colors compartilhado direto —
         // não uma paleta separada só do Espelho.
-        const colorSwatches = createColorSwatches({
-          label: t('paletteLabel'),
-          colors: patternState.colors,
-          onChange: (colors) => {
-            patternState.colors = colors;
-            patternState.themeKey = 'custom';
-            applyOptionsAndMaybePalette();
-          },
-        });
-        colorElements.push(colorSwatches.el);
-
-        const ROTATE_COLORS_HUE_STEP = 30;
-        const rotateColorsButton = createButton({
-          label: t('rotateColorsButton'),
-          onClick: () => {
-            patternState.colors = patternState.colors.map((entry) => {
-              const { h, s, l } = hexToHsl(entry.color);
-              return { ...entry, color: hslToHex(h + ROTATE_COLORS_HUE_STEP, s, l) };
-            });
-            patternState.themeKey = 'custom';
-            buildSidebar();
-            applyOptionsAndMaybePalette();
-          },
-        });
-        colorElements.push(rotateColorsButton.el);
+        // paleta e girar cores: o mesmo bloco de todas as abas
+        colorElements.push(...createPatternColors({ background: false, onChange: applyOptionsAndMaybePalette, onRebuild: buildSidebar }));
       }
       if (videoState.colorMode === 'custom') {
         // paleta própria do Espelho — mesmo controle (createColorSwatches),
@@ -639,26 +598,10 @@ export const videoTilesModule = {
         });
         colorElements.push(gradientSwatches.el);
       }
-      const bgRow = document.createElement('div');
-      bgRow.className = 'control control-background-color';
-      const bgLabel = document.createElement('span');
-      bgLabel.className = 'control-label';
-      bgLabel.textContent = t('backgroundColorLabel');
-      const bgInput = document.createElement('input');
-      bgInput.type = 'color';
-      bgInput.className = 'background-color-input';
-      bgInput.value = patternState.background || '#141210';
-      bgInput.addEventListener('input', () => {
-        // mesmo fundo do Azulejo (patternState.background) — não um separado
-        // só do Espelho.
-        patternState.background = bgInput.value;
-        patternState.themeKey = 'custom';
-        applyOptionsAndMaybePalette();
-      });
-      bgRow.appendChild(bgLabel);
-      bgRow.appendChild(bgInput);
-      colorElements.push(bgRow);
+      colorElements.push(createPatternBackground({ onChange: applyOptionsAndMaybePalette }));
       sidebar.appendChild(createSection(t('videoColorSection'), colorElements, { id: 'colors' }));
+      // gerar paleta a partir de 1 cor: só faz sentido com a paleta do tema
+      if (videoState.colorMode === 'palette') sidebar.appendChild(createPatternHarmonySection({ onChange: applyOptionsAndMaybePalette, onRebuild: buildSidebar }));
 
       freezeButton = createButton({
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
@@ -694,6 +637,7 @@ export const videoTilesModule = {
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
       sidebar.appendChild(createSection(t('videoRecordSection'), [actions], { id: 'record' }));
+      orderSections(sidebar);
 
       // --- aba de categorias (só no mobile) --- mesmo mecanismo de
       // :has() + radio escondido do Azulejo (ver comentário grandão em

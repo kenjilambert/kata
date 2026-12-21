@@ -21,7 +21,8 @@ import { randomSeed, createRng } from '../../core/seed.js';
 import { showToast } from '../../ui/toast.js';
 import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, surfaceCount } from './engine.js';
 import { paletteFromPattern } from './palettes.js';
-import { createPatternColors, createPatternHarmonySection } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternHarmonySection, createPatternTheme } from '../../ui/patternEditors.js';
+import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, encodePreset, presetFromHash, HASH_KEY } from './presets.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
@@ -880,46 +881,27 @@ export const objectModule = {
       presetEls.push(presetActions);
 
       // ---- tema: o mesmo do Azulejo/Espelho (muda objeto E fundo) ----
-      function renderThemeDots(key) {
-        const wrap = document.createElement('span');
-        wrap.className = 'theme-combo-preview';
-        themePreviewColorsFor(key, themes)
-          .slice(0, 4)
-          .forEach((color) => {
-            const dot = document.createElement('span');
-            dot.className = 'theme-combo-dot';
-            dot.style.background = color;
-            wrap.appendChild(dot);
-          });
-        return wrap;
-      }
-      const themeSelect = createIconSelect({
-        label: t('themeLabel'),
-        options: [
-          ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => renderThemeDots('custom') }] : []),
-          ...themeKeys.map((key) => ({ value: key, label: t(`theme_${key}`), renderIcon: () => renderThemeDots(key) })),
-        ],
-        value: patternState.themeKey ?? themeKeys[0],
-        onChange: (value) => {
-          if (value === 'custom') return;
-          applyTheme(value, themes);
+      const themeSelect = createPatternTheme({
+        themes,
+        onChange: () => {
           S.inkOverride = null;
           update(true);
           buildSidebar();
         },
       });
       destroyers.push(themeSelect.destroy);
-      const formatSeg = createSegmented({
-        label: tl('format'),
-        options: FORMATS.map((f) => ({ value: f.value, label: f.caption })),
+      // formato: o mesmo seletor visual das outras abas
+      const formatPicker = createFrameTilePicker({
+        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
           layout();
           update(false);
         },
-      }).el;
-      sidebar.appendChild(createSection(tl('themeFormat'), [themeSelect.el, formatSeg], { id: 'theme' }));
+      });
+      sidebar.appendChild(createSection(t('formatSectionTitle'), [formatPicker.el], { id: 'format' }));
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
 
       // ---- Objeto | Fundo: dois menus, um de cada vez ----
       const switcher = document.createElement('div');

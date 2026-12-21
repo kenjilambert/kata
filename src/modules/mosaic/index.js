@@ -16,6 +16,8 @@ import { randomSeed } from '../../core/seed.js';
 import { patternState } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
 import { buildMosaicSvg } from './generator.js';
+import { loadThemes } from '../../core/themes.js';
+import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 
 const GRADIENT_SHAPES = ['linear', 'radial', 'reflected'];
 // direção/ângulo faz sentido pra linear e refletido; só o radial usa um
@@ -125,6 +127,9 @@ export const mosaicModule = {
   label: () => t('tabMosaic'),
 
   async mount(container) {
+    // tema, formas e cores: os mesmos do Azulejo, editáveis daqui também
+    const themes = await loadThemes();
+    let destroyTheme = null;
     // pattern = a "receita" do Azulejo, sempre lida ao vivo (é o mesmo
     // objeto compartilhado — qualquer mudança feita na aba Azulejo aparece
     // aqui na próxima vez que esta aba for montada, e vice-versa).
@@ -312,6 +317,8 @@ export const mosaicModule = {
     }
 
     function buildSidebar() {
+      destroyTheme?.();
+      destroyTheme = null;
       sidebar.innerHTML = '';
 
       const framePicker = createFrameTilePicker({
@@ -628,6 +635,14 @@ export const mosaicModule = {
         seamlessElements.push(aiHint);
       }
       sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements));
+
+      const themeSelect = createPatternTheme({ themes, onChange: () => (render(), buildSidebar()) });
+      destroyTheme = themeSelect.destroy;
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
+      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: render })], { id: 'shapes' }));
+      sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: render, onRebuild: buildSidebar }), { id: 'colors' }));
+      sidebar.appendChild(createPatternHarmonySection({ onChange: render, onRebuild: buildSidebar }));
+      orderSections(sidebar);
 
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),

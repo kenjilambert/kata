@@ -12,6 +12,8 @@ import { createShapeToggleGrid } from './controls/shapeToggleGrid.js';
 import { createButton } from './controls/button.js';
 import { createStepper } from './controls/stepper.js';
 import { createSection } from './controls/section.js';
+import { createIconSelect } from './controls/iconSelect.js';
+import { applyTheme, themePreviewColorsFor } from '../core/themes.js';
 
 const HUE_STEP = 30;
 
@@ -41,14 +43,22 @@ export function createPatternShapes({ label = t('shapesSection'), shapes = allSh
 }
 
 // paleta + girar cores (+ cor do fundo): o bloco "Cores" de sempre
-export function createPatternColors({ onChange, onRebuild, background = true, custom = markCustom }) {
+// source: de onde vêm as cores (padrão: a paleta do tema, compartilhada).
+// A aba Gradiente passa o próprio gradiente e o mesmo bloco serve.
+const THEME_SOURCE = {
+  get: () => patternState.colors,
+  set: (c) => (patternState.colors = c),
+  shared: true,
+};
+export function createPatternColors({ onChange, onRebuild, background = true, custom = markCustom, source = THEME_SOURCE, label = t('paletteLabel') }) {
   const els = [];
+  const touched = () => source.shared && custom();
   const swatches = createColorSwatches({
-    label: t('paletteLabel'),
-    colors: patternState.colors,
+    label,
+    colors: source.get(),
     onChange: (colors) => {
-      patternState.colors = colors;
-      custom();
+      source.set(colors);
+      touched();
       onChange?.();
     },
   });
@@ -56,36 +66,99 @@ export function createPatternColors({ onChange, onRebuild, background = true, cu
   const rotate = createButton({
     label: t('rotateColorsButton'),
     onClick: () => {
-      patternState.colors = patternState.colors.map((e) => {
-        const { h, s, l } = hexToHsl(e.color);
-        return { ...e, color: hslToHex(h + HUE_STEP, s, l) };
-      });
-      custom();
+      source.set(
+        source.get().map((e) => {
+          const { h, s, l } = hexToHsl(e.color);
+          return { ...e, color: hslToHex(h + HUE_STEP, s, l) };
+        })
+      );
+      touched();
       onChange?.();
       onRebuild?.();
     },
   });
   els.push(rotate.el);
-  if (background) {
-    const row = document.createElement('div');
-    row.className = 'control control-background-color';
-    const lab = document.createElement('span');
-    lab.className = 'control-label';
-    lab.textContent = t('backgroundColorLabel');
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.className = 'background-color-input';
-    input.setAttribute('aria-label', t('backgroundColorLabel'));
-    input.value = patternState.background || '#0a0a0a';
-    input.addEventListener('input', () => {
-      patternState.background = input.value;
-      custom();
-      onChange?.();
-    });
-    row.append(lab, input);
-    els.push(row);
-  }
+  if (background) els.push(createPatternBackground({ onChange, custom }));
   return els;
+}
+
+// cor do fundo: a mesma de todas as abas
+export function createPatternBackground({ onChange, custom = markCustom, label = t('backgroundColorLabel') }) {
+  const row = document.createElement('div');
+  row.className = 'control control-background-color';
+  const lab = document.createElement('span');
+  lab.className = 'control-label';
+  lab.textContent = label;
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.className = 'background-color-input';
+  input.setAttribute('aria-label', label);
+  input.value = patternState.background || '#0a0a0a';
+  input.addEventListener('input', () => {
+    patternState.background = input.value;
+    custom();
+    onChange?.();
+  });
+  row.append(lab, input);
+  return row;
+}
+
+// tema: o mesmo seletor (com as bolinhas das cores) em todas as abas
+export function createPatternTheme({ themes, onChange, label = t('themeLabel') }) {
+  const keys = Object.keys(themes);
+  const dots = (key) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'theme-combo-preview';
+    themePreviewColorsFor(key, themes)
+      .slice(0, 4)
+      .forEach((c) => {
+        const d = document.createElement('span');
+        d.className = 'theme-combo-dot';
+        d.style.background = c;
+        wrap.appendChild(d);
+      });
+    return wrap;
+  };
+  return createIconSelect({
+    label,
+    options: [
+      ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => dots('custom') }] : []),
+      ...keys.map((key) => ({ value: key, label: t(`theme_${key}`), renderIcon: () => dots(key) })),
+    ],
+    value: patternState.themeKey ?? keys[0],
+    onChange: (v) => {
+      if (v === 'custom') return;
+      applyTheme(v, themes);
+      onChange?.(v);
+    },
+  });
+}
+
+// A ordem das seções é a mesma em toda aba (a do Azulejo):
+//   Formato, Tema, a fonte (som, vídeo, imagem), o que é só da aba,
+//   Formas, Cores, Gerar paleta, o resto (rest), Gravação.
+// Vale pelo data-section-id; seção sem id conta como "só da aba".
+const HEAD = ['format', 'theme', 'source', 'reference'];
+const TAIL = ['shapes', 'colors', 'harmony'];
+const END = ['record', 'export', 'presets', 'share'];
+export function orderSections(container, { rest = [] } = {}) {
+  const secs = [...container.children].filter((el) => el.classList.contains('control-section'));
+  if (secs.length < 2) return;
+  const rank = (el, i) => {
+    const id = el.dataset.sectionId || '';
+    if (HEAD.includes(id)) return HEAD.indexOf(id);
+    if (TAIL.includes(id)) return 200 + TAIL.indexOf(id);
+    if (rest.includes(id)) return 300 + rest.indexOf(id);
+    if (END.includes(id)) return 400 + END.indexOf(id);
+    return 100 + i * 0.01; // só da aba: no meio, na ordem em que veio
+  };
+  const marker = document.createComment('sections');
+  container.insertBefore(marker, secs[0]);
+  secs
+    .map((el, i) => ({ el, r: rank(el, i) }))
+    .sort((a, b) => a.r - b.r)
+    .forEach(({ el }) => container.insertBefore(el, marker));
+  marker.remove();
 }
 
 // gerar paleta a partir de uma cor (o mesmo do Azulejo), numa seção fechada

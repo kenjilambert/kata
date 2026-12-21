@@ -3,6 +3,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
+import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -358,33 +359,16 @@ export const gradientTilesModule = {
       ];
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
 
-      const gradientSwatches = createColorSwatches({
+      // o mesmo bloco de cores das outras abas, só que as cores são o gradiente
+      const gradientColorEls = createPatternColors({
+        background: false,
         label: t('videoGradientLabel'),
-        colors: gradientState.colors,
-        onChange: (colors) => {
-          gradientState.colors = colors;
-          applyOptions();
-        },
+        source: { get: () => gradientState.colors, set: (c) => (gradientState.colors = c) },
+        onChange: applyOptions,
+        onRebuild: buildSidebar,
       });
-      const bgRow = document.createElement('div');
-      bgRow.className = 'control control-background-color';
-      const bgLabel = document.createElement('span');
-      bgLabel.className = 'control-label';
-      bgLabel.textContent = t('backgroundColorLabel');
-      const bgInput = document.createElement('input');
-      bgInput.type = 'color';
-      bgInput.className = 'background-color-input';
-      bgInput.value = patternState.background || '#141210';
-      bgInput.addEventListener('input', () => {
-        // mesmo fundo compartilhado do Azulejo/Espelho — não um separado só
-        // da aba Gradiente.
-        patternState.background = bgInput.value;
-        patternState.themeKey = 'custom';
-        applyOptions();
-      });
-      bgRow.appendChild(bgLabel);
-      bgRow.appendChild(bgInput);
-      sidebar.appendChild(createSection(t('colorsSection'), [gradientSwatches.el, bgRow], { id: 'colors' }));
+      gradientColorEls.push(createPatternBackground({ onChange: applyOptions }));
+      sidebar.appendChild(createSection(t('colorsSection'), gradientColorEls, { id: 'colors' }));
 
       freezeButton = createButton({
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
@@ -420,6 +404,7 @@ export const gradientTilesModule = {
       actions.appendChild(gifButton.el);
       actions.appendChild(frameButton.el);
       sidebar.appendChild(createSection(t('videoRecordSection'), [actions], { id: 'record' }));
+      orderSections(sidebar);
 
       // aba de categorias no mobile — mesmo mecanismo do Espelho (ver
       // comentário grandão em video-tiles/index.js / grid-icons/index.js),

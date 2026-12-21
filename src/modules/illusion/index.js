@@ -19,7 +19,8 @@ import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
 import { encodePreset, decodePreset } from '../object-3d/presets.js';
 import { showToast } from '../../ui/toast.js';
-import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection } from '../../ui/patternEditors.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
+import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 
 // presets salvos neste navegador e link com #illusion=…
 const SAVE_KEY = 'kata-illusion-presets';
@@ -366,43 +367,26 @@ export const illusionModule = {
       sidebar.innerHTML = '';
 
       // tema e formato
-      const renderDots = (key) => {
-        const wrap = document.createElement('span');
-        wrap.className = 'theme-combo-preview';
-        themePreviewColorsFor(key, themes).slice(0, 4).forEach((c) => {
-          const d = document.createElement('span');
-          d.className = 'theme-combo-dot';
-          d.style.background = c;
-          wrap.appendChild(d);
-        });
-        return wrap;
-      };
-      const themeSelect = createIconSelect({
-        label: t('themeLabel'),
-        options: [
-          ...(patternState.themeKey === 'custom' ? [{ value: 'custom', label: t('customThemeLabel'), renderIcon: () => renderDots('custom') }] : []),
-          ...themeKeys.map((key) => ({ value: key, label: t(`theme_${key}`), renderIcon: () => renderDots(key) })),
-        ],
-        value: patternState.themeKey ?? themeKeys[0],
-        onChange: (v) => {
-          if (v === 'custom') return;
-          applyTheme(v, themes);
+      const themeSelect = createPatternTheme({
+        themes,
+        onChange: () => {
           update();
           buildSidebar();
         },
       });
       destroyers.push(themeSelect.destroy);
-      const formatSeg = createSegmented({
-        label: tl('format'),
-        options: FORMATS.map((f) => ({ value: f.value, label: f.caption })),
+      // formato: o mesmo seletor visual das outras abas
+      const formatPicker = createFrameTilePicker({
+        options: FORMATS.map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
         value: S.format,
         onChange: (v) => {
           S.format = v;
           layout();
           update();
         },
-      }).el;
-      sidebar.appendChild(createSection(tl('themeFormat'), [themeSelect.el, formatSeg], { id: 'il-theme' }));
+      });
+      sidebar.appendChild(createSection(t('formatSectionTitle'), [formatPicker.el], { id: 'format' }));
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
 
       const pane = document.createElement('div');
       pane.className = 'ob-pane';
@@ -455,7 +439,7 @@ export const illusionModule = {
             hint(tl('shapesHint'))
           );
         }
-        pane.appendChild(createSection(tl('shapes'), shEls, { id: 'il-shapes' }));
+        pane.appendChild(createSection(tl('shapes'), shEls, { id: 'shapes' }));
       }
 
       // desenho
@@ -527,14 +511,15 @@ export const illusionModule = {
         colEls.push(createButton({ label: tl('colorShift'), onClick: () => ((S.colorShift = ((S.colorShift || 0) + 1) % 12), update()) }).el);
       }
       colEls.unshift(...createPatternColors({ onChange: () => update(), onRebuild: () => buildSidebar() }));
-      pane.appendChild(createSection(tl('colors'), colEls, { id: 'il-colors' }));
-      pane.appendChild(createPatternHarmonySection({ onChange: () => update(), onRebuild: () => buildSidebar(), id: 'il-harmony' }));
+      pane.appendChild(createSection(tl('colors'), colEls, { id: 'colors' }));
+      pane.appendChild(createPatternHarmonySection({ onChange: () => update(), onRebuild: () => buildSidebar(), id: 'harmony' }));
 
       // movimento
       if (S.motion)
         pane.appendChild(
           createSection(tl('motion'), [seg('speed', ['slow', 'medium', 'fast'].map((k) => ({ value: k, label: tl(k) })))], { id: 'il-motion' })
         );
+      orderSections(pane, { rest: ['il-motion'] });
       sidebar.appendChild(pane);
 
       // dock: presets e exportar
