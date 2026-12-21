@@ -1,3 +1,15 @@
+// Troca de aba do Kata: "grade de modos".
+//
+// No topo fica um botão só, com o logo e o nome da aba aberta. Ao apertar:
+//   - abre embaixo uma grade 3×3 com o logo e o nome de cada modo;
+//   - ao mesmo tempo os outros modos saem de trás do botão, como ícones
+//     redondos dos dois lados (só em tela larga).
+// Dá pra escolher por qualquer um dos dois. Passar o mouse num ícone do lado
+// aumenta o quadrado dele na grade (que tem o nome), e vice-versa.
+// Os logos dos ícones animam enquanto o menu está aberto.
+//
+// A Galeria (mod.aside) não é um modo: não entra na grade, abre pelo botão
+// próprio do canto (mod.asideButton, ver main.js).
 import { t, onLangChange } from '../core/i18n.js';
 import { withViewTransition } from './viewTransition.js';
 import { showToast } from './toast.js';
@@ -5,103 +17,244 @@ import { showToast } from './toast.js';
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
 const RELOAD_AT_KEY = 'kata-reload-at';
 
+// de quanto em quanto tempo cada logo muda com o menu aberto (ms) — os
+// mesmos ritmos do logo do topo (ver os setInterval em main.js)
+const ICON_TICK = { sound: 198, illusion: 120, texture: 140, object: 110 };
+const ICON_TICK_DEFAULT = 1000;
+
+const CHEVRON = '<svg class="mode-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 function resolveLabel(mod) {
   return typeof mod.label === 'function' ? mod.label() : mod.label;
 }
 
-export function createModuleSwitcher(container, modules, tabsContainer, { onActivate } = {}) {
+export function createModuleSwitcher(container, modules, tabsContainer, { onActivate, iconFor, logoEl, panelHost } = {}) {
   let current = null;
-
-  const tabs = document.createElement('div');
-  tabs.className = 'module-tabs';
-  // semântica de tabs (ARIA Tabs pattern) — antes eram <button> soltos com
-  // só uma classe .active visual, sem nada pra leitor de tela entender que
-  // é um seletor de view.
-  tabs.setAttribute('role', 'tablist');
-
-  // pílula ativa — UM elemento só (não mais uma bolha própria por botão
-  // que só cresce/some), reposicionado e recolorido em cima do botão
-  // certo a cada troca (ver moveActiveIndicator). É isso que deixa o
-  // View Transitions MORFAR ela deslizando e mudando de cor de uma aba
-  // pra outra — como o segmented control do iOS/Safari — em vez de só
-  // sumir aqui e aparecer ali.
-  const activeIndicator = document.createElement('div');
-  activeIndicator.className = 'tab-active-indicator';
-  activeIndicator.setAttribute('aria-hidden', 'true');
-  tabs.appendChild(activeIndicator);
+  const modes = modules.filter((m) => !m.aside);
 
   const content = document.createElement('div');
   content.className = 'module-content';
-  content.setAttribute('role', 'tabpanel');
+  content.setAttribute('role', 'region');
   content.id = 'module-content-panel';
-  // as abas moraram dentro do próprio #app antes — agora vivem no header,
-  // do lado do logo (ver index.html/main.js), então quem chama decide onde
-  // elas entram. Sem tabsContainer, cai de volta pro jeito antigo.
-  (tabsContainer ?? container).appendChild(tabs);
+  content.setAttribute('aria-labelledby', 'mode-trigger');
   container.appendChild(content);
 
-  // troca de aba é SERIALIZADA. mount() pode ser async (o Espelho espera o
-  // themes.json, por ex.) e antes isso rodava sem await: clicar em duas abas
-  // rápido fazia o mount da primeira terminar DEPOIS do da segunda e injetar
-  // a interface dela dentro do painel da outra — dava duas sidebars/dois
-  // canvas na tela ao mesmo tempo, e o motor da aba abandonada ficava rodando
-  // pra sempre sem ninguém poder pará-lo (unmount() dela já tinha rodado
-  // antes do motor existir). Agora, um clique que chega durante um mount fica
-  // guardado em `pending` e só é aplicado quando o anterior termina —
-  // guardando só o ÚLTIMO pedido (rajada de cliques não empilha montagens).
-  let busy = false;
-  let pending = null;
+  // ---- botão + ícones dos lados ----
+  const nav = document.createElement('div');
+  nav.className = 'mode-nav';
+  const sideL = document.createElement('div');
+  sideL.className = 'mode-side mode-side-left';
+  const sideR = document.createElement('div');
+  sideR.className = 'mode-side mode-side-right';
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.id = 'mode-trigger';
+  trigger.className = 'mode-trigger';
+  trigger.setAttribute('aria-haspopup', 'true');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', 'mode-panel');
+  if (logoEl) trigger.appendChild(logoEl);
+  const triggerLabel = document.createElement('span');
+  triggerLabel.className = 'mode-trigger-label';
+  trigger.appendChild(triggerLabel);
+  trigger.insertAdjacentHTML('beforeend', CHEVRON);
+  nav.append(sideL, trigger, sideR);
+  (tabsContainer ?? container).appendChild(nav);
 
-  // 2 cores só (--accent/--accent-2, as mesmas de sempre no resto do
-  // app), revezando por posição — dá pra ter mais abas do que cores sem
-  // repetir cor em vizinhas na maioria dos casos, sem inventar tom novo
-  // nenhum fora da paleta da marca.
-  function colorForIndex(index) {
-    return index % 2 === 0 ? 'var(--accent)' : 'var(--accent-2)';
+  // ---- grade ----
+  const panel = document.createElement('div');
+  panel.className = 'mode-panel';
+  panel.id = 'mode-panel';
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', t('modesMenu'));
+  panel.hidden = true;
+  (panelHost ?? nav).appendChild(panel);
+
+  // um ícone de logo por modo, em dois lugares (lado e grade): o mesmo SVG
+  const icoEls = new Map(); // id -> [span, span]
+  function iconSpan(mod) {
+    const s = document.createElement('span');
+    s.className = 'mode-ico';
+    s.setAttribute('aria-hidden', 'true');
+    if (mod.id === 'gradient') s.classList.add('logo-hue-cycle');
+    if (!icoEls.has(mod.id)) icoEls.set(mod.id, []);
+    icoEls.get(mod.id).push(s);
+    return s;
   }
 
-  function moveActiveIndicator(mod) {
-    const btn = tabs.querySelector(`[data-id="${mod.id}"]`);
-    // aba fora da fileira (Galeria): a pílula some em vez de ficar parada
-    activeIndicator.style.opacity = btn ? '' : '0';
-    if (!btn) return;
-    activeIndicator.style.left = `${btn.offsetLeft}px`;
-    activeIndicator.style.top = `${btn.offsetTop}px`;
-    activeIndicator.style.width = `${btn.offsetWidth}px`;
-    activeIndicator.style.height = `${btn.offsetHeight}px`;
-    activeIndicator.style.background = colorForIndex(modules.indexOf(mod));
+  const tiles = modes.map((mod) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mode-tile';
+    b.dataset.id = mod.id;
+    b.id = `module-tab-${mod.id}`;
+    const name = document.createElement('span');
+    name.className = 'mode-tile-name';
+    name.textContent = resolveLabel(mod);
+    b.append(iconSpan(mod), name);
+    b.addEventListener('click', () => choose(mod));
+    b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
+    b.addEventListener('pointerleave', () => link(mod.id, false));
+    b.addEventListener('focus', () => prefetch(mod));
+    panel.appendChild(b);
+    return { mod, b, name };
+  });
+
+  const sideIcons = new Map(); // id -> button
+  modes.forEach((mod) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mode-icon';
+    b.dataset.id = mod.id;
+    b.tabIndex = -1; // pelo teclado a grade já cobre tudo
+    b.setAttribute('aria-label', resolveLabel(mod));
+    b.appendChild(iconSpan(mod));
+    b.addEventListener('click', () => choose(mod));
+    b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
+    b.addEventListener('pointerleave', () => link(mod.id, false));
+    sideIcons.set(mod.id, b);
+  });
+
+  function link(id, on) {
+    sideIcons.get(id)?.classList.toggle('is-linked', on);
+    tiles.find((x) => x.mod.id === id)?.b.classList.toggle('is-linked', on);
+  }
+
+  // os outros modos (sem o aberto), metade de cada lado do botão; a
+  // distância até o botão vira o atraso da animação de saída
+  function layoutSides() {
+    const others = modes.filter((m) => m !== current);
+    const half = Math.ceil(others.length / 2);
+    const left = others.slice(0, half);
+    const right = others.slice(half);
+    sideL.replaceChildren(...left.map((m) => sideIcons.get(m.id)));
+    sideR.replaceChildren(...right.map((m) => sideIcons.get(m.id)));
+    left.forEach((m, i) => {
+      const el = sideIcons.get(m.id);
+      el.style.setProperty('--d', String(left.length - i));
+      el.style.setProperty('--dir', '1');
+    });
+    right.forEach((m, i) => {
+      const el = sideIcons.get(m.id);
+      el.style.setProperty('--d', String(i + 1));
+      el.style.setProperty('--dir', '-1');
+    });
+  }
+
+  // ---- logos animados enquanto aberto ----
+  let tickTimer = 0;
+  const lastTick = new Map();
+  function paintIcons(force = false) {
+    const now = performance.now();
+    modes.forEach((mod) => {
+      const els = icoEls.get(mod.id);
+      if (!els) return;
+      let svg;
+      if (current === mod && logoEl) {
+        // o da aba aberta já anima no topo: copia de lá (sem andar 2x)
+        svg = logoEl.innerHTML;
+      } else {
+        const every = ICON_TICK[mod.id] ?? ICON_TICK_DEFAULT;
+        if (!force && now - (lastTick.get(mod.id) ?? 0) < every) return;
+        lastTick.set(mod.id, now);
+        svg = iconFor ? iconFor(mod.id) : '';
+      }
+      els.forEach((el) => {
+        if (el.innerHTML !== svg) el.innerHTML = svg;
+      });
+    });
+  }
+
+  // ---- abrir / fechar ----
+  let open = false;
+  let settleT = 0;
+  function setOpen(v, { focusTile = false } = {}) {
+    if (v === open) return;
+    open = v;
+    trigger.setAttribute('aria-expanded', String(v));
+    clearTimeout(settleT);
+    clearInterval(tickTimer);
+    tiles.forEach(({ mod }) => link(mod.id, false));
+    if (v) {
+      layoutSides();
+      paintIcons(true);
+      panel.hidden = false;
+      // um quadro antes de ligar a classe, pra animação de entrada rodar
+      requestAnimationFrame(() => {
+        if (!open) return;
+        nav.classList.add('open');
+        panel.classList.add('open');
+      });
+      settleT = setTimeout(() => nav.classList.add('settled'), 520);
+      tickTimer = setInterval(() => document.visibilityState !== 'hidden' && paintIcons(), 60);
+      if (focusTile) (tiles.find((x) => x.mod === current) ?? tiles[0])?.b.focus();
+      document.addEventListener('pointerdown', onOutside, true);
+      document.addEventListener('keydown', onKey, true);
+    } else {
+      nav.classList.remove('open', 'settled');
+      panel.classList.remove('open');
+      settleT = setTimeout(() => !open && (panel.hidden = true), 220);
+      document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('keydown', onKey, true);
+    }
+  }
+  function onOutside(e) {
+    if (nav.contains(e.target) || panel.contains(e.target)) return;
+    setOpen(false);
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      trigger.focus();
+      return;
+    }
+    const i = tiles.findIndex((x) => x.b === document.activeElement);
+    if (i < 0) return;
+    const cols = 3;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const n = tiles.length;
+    tiles[(i + step + n) % n].b.focus();
+  }
+  trigger.addEventListener('click', () => setOpen(!open));
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpen(true, { focusTile: true });
+    }
+  });
+  panel.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !panel.contains(e.relatedTarget) && !nav.contains(e.relatedTarget)) setOpen(false);
+  });
+
+  function choose(mod) {
+    setOpen(false);
+    activate(mod);
   }
 
   function markActiveTab(mod) {
-    tabs.querySelectorAll('[role="tab"]').forEach((b) => {
-      const isActive = b.dataset.id === mod.id;
-      b.classList.toggle('active', isActive);
-      b.setAttribute('aria-selected', String(isActive));
-      b.tabIndex = isActive ? 0 : -1;
+    triggerLabel.textContent = resolveLabel(mod);
+    tiles.forEach(({ mod: m, b }) => {
+      const on = m === mod;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     });
     modules.forEach((m) => {
       if (!m.asideButton) return;
       m.asideButton.classList.toggle('active', m === mod);
       m.asideButton.setAttribute('aria-pressed', String(m === mod));
     });
-    moveActiveIndicator(mod);
-    content.setAttribute('aria-labelledby', `module-tab-${mod.id}`);
-    // no mobile a fileira de abas rola na horizontal (ver .module-tabs no
-    // media query de style.css) — sem isso, abrir o site numa aba que está
-    // fora da parte visível da fileira não mostrava qual está selecionada.
-    if (tabs.scrollWidth > tabs.clientWidth) {
-      tabs
-        .querySelector('[role="tab"].active')
-        ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    }
   }
 
   // módulos chegam como "descritores" (id + label + load(), ver MODULES em
   // main.js) — o código de verdade (mount/unmount) só desce na PRIMEIRA
   // ativação, via import() dinâmico, e fica guardado em mod.impl pras
   // próximas. Um módulo já "completo" (com mount direto, sem load) também
-  // é aceito, pro switcher continuar servindo pra qualquer objeto no
-  // formato antigo { id, label, mount, unmount }.
+  // é aceito.
   function resolveImpl(mod) {
     if (mod.impl) return Promise.resolve(mod.impl);
     if (!mod.load) {
@@ -117,7 +270,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         })
         .catch((err) => {
           // falha de rede não vira cache permanente de erro — a próxima
-          // tentativa (outro clique na aba) busca de novo.
+          // tentativa busca de novo.
           mod.loading = null;
           throw err;
         });
@@ -125,10 +278,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     return mod.loading;
   }
 
-  // pré-busca o código da aba assim que a pessoa DEMONSTRA interesse
-  // (mouse em cima / foco por teclado / dedo encostando), antes do clique —
-  // na prática o clique já encontra o módulo baixado e a troca fica
-  // instantânea, sem pagar o custo de baixar tudo na carga inicial.
+  // pré-busca o código da aba quando a pessoa demonstra interesse (mouse em
+  // cima / foco), antes do clique
   function prefetch(mod) {
     resolveImpl(mod).catch(() => {});
   }
@@ -153,38 +304,25 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     return true;
   }
 
+  let busy = false;
+  let pending = null;
   async function activate(mod) {
     if (busy) {
-      // marca a aba clicada na hora (resposta visual imediata), mas só troca
-      // de verdade quando a montagem em curso terminar.
+      // marca na hora (resposta visual imediata), troca quando a montagem
+      // em curso terminar
       pending = mod;
       markActiveTab(mod);
       return;
     }
     busy = true;
-    // direção do slide (ver .module-content[view-transition-name] no
-    // style.css) — igual ao segmented control do iOS: aba mais pra
-    // DIREITA na barra desliza entrando pela direita (o conteúdo velho
-    // sai pela esquerda), e vice-versa. Antes da PRIMEIRA aba (current
-    // ainda null) cai em "forward" por padrão, sem sentido nenhum já que
-    // não existe conteúdo anterior pra cross-fade contra.
+    // direção do slide do conteúdo (ver .module-content[view-transition-name])
     const fromIndex = current ? modules.indexOf(current) : -1;
     const toIndex = modules.indexOf(mod);
     document.documentElement.dataset.moduleTransitionDir = toIndex >= fromIndex ? 'forward' : 'backward';
     try {
-      // troca de ABA — cross-fade + slide do CONTEÚDO via View Transition
-      // (ver ui/viewTransition.js). A pílula ativa NÃO entra nessa lista:
-      // ela morfa por transition CSS comum (ver .tab-active-indicator em
-      // style.css) — um View Transition renderiza a peça numa camada por
-      // cima de tudo, sem respeitar o formato/recorte do trilho por baixo,
-      // e dava a impressão dela "saindo do trilho e voltando" no meio do
-      // movimento. markActiveTab (chamado já no início, fora do VT) muda
-      // left/top/width/height/background dela direto — a transition CSS
-      // cuida do resto sozinha, sem VT nenhum.
       markActiveTab(mod);
       // baixa o código ANTES de desmontar a aba atual — se a rede falhar, a
-      // aba de antes continua inteira na tela em vez de sumir e deixar um
-      // painel vazio no lugar.
+      // aba de antes continua inteira na tela
       let impl;
       try {
         impl = await resolveImpl(mod);
@@ -214,101 +352,19 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (next && next !== current) await activate(next);
   }
 
-  // pílula "PillNav" (inspirado no componente React Bits do mesmo nome,
-  // reimplementado aqui em CSS/JS puro — o projeto não usa build step nem
-  // dependências, então em vez de puxar React+GSAP pro site inteiro só
-  // por causa de 1 componente, a ideia visual foi recriada com o que já
-  // temos, em CSS: um círculo que "sobe" de baixo da pílula ao passar o
-  // mouse/ativar, cobrindo o botão com uma cor sólida (ver
-  // .pill-hover-circle em style.css) — o texto (acima do círculo, via
-  // z-index) já troca de cor sozinho pelas mesmas classes .active/:hover,
-  // sem precisar de uma segunda cópia do texto por cima.
-  function createPillLabel(text) {
-    const circle = document.createElement('span');
-    circle.className = 'pill-hover-circle';
-    circle.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('span');
-    label.className = 'pill-label';
-    label.textContent = text;
-    return { circle, label };
-  }
-
-  // módulo "aside" (a Galeria) não é um modo: não entra na fileira de abas,
-  // abre por um botão próprio no canto (mod.asideButton, ver main.js)
   modules.forEach((mod) => {
     if (!mod.aside || !mod.asideButton) return;
-    mod.asideButton.addEventListener('click', () => activate(mod));
+    mod.asideButton.addEventListener('click', () => (setOpen(false), activate(mod)));
     mod.asideButton.addEventListener('pointerenter', () => prefetch(mod));
   });
 
-  const buttons = modules.filter((mod) => !mod.aside).map((mod) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.id = mod.id;
-    btn.id = `module-tab-${mod.id}`;
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', 'false');
-    btn.setAttribute('aria-controls', content.id);
-    btn.tabIndex = -1;
-    const { circle, label } = createPillLabel(resolveLabel(mod));
-    btn.appendChild(circle);
-    btn.appendChild(label);
-    btn.addEventListener('click', () => activate(mod));
-    btn.addEventListener('pointerenter', () => prefetch(mod));
-    btn.addEventListener('focus', () => prefetch(mod));
-    tabs.appendChild(btn);
-    return { mod, btn, label };
-  });
-
-  // ARIA Tabs pattern: setinhas esquerda/direita movem o foco entre as
-  // abas habilitadas (roving tabindex — só a aba ativa fica no fluxo do
-  // Tab normal do teclado).
-  tabs.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const enabled = buttons.map((b) => b.btn);
-    const from = enabled.indexOf(document.activeElement);
-    if (from === -1) return;
-    e.preventDefault();
-    const dir = e.key === 'ArrowRight' ? 1 : -1;
-    const next = enabled[(from + dir + enabled.length) % enabled.length];
-    next.focus();
-    next.click();
-  });
-
-  const comingSoonTab = document.createElement('button');
-  comingSoonTab.type = 'button';
-  comingSoonTab.className = 'module-tab-disabled';
-  comingSoonTab.disabled = true;
-  comingSoonTab.setAttribute('role', 'tab');
-  comingSoonTab.setAttribute('aria-disabled', 'true');
-  comingSoonTab.textContent = t('comingSoonTab');
-  tabs.appendChild(comingSoonTab);
-
   onLangChange(() => {
-    buttons.forEach(({ mod, label }) => {
-      label.textContent = resolveLabel(mod);
-    });
-    comingSoonTab.textContent = t('comingSoonTab');
-    // o texto novo (pt/en têm tamanhos diferentes, ex. "Espelho" x "Mirror")
-    // muda a largura do próprio botão — sem reposicionar a pílula aqui, ela
-    // ficava com a largura/posição ANTIGA (de antes da troca), grudada torta
-    // em cima do botão que já mudou de tamanho.
-    if (current) moveActiveIndicator(current);
+    tiles.forEach(({ mod, name }) => (name.textContent = resolveLabel(mod)));
+    sideIcons.forEach((b, id) => b.setAttribute('aria-label', resolveLabel(modes.find((m) => m.id === id))));
+    panel.setAttribute('aria-label', t('modesMenu'));
+    if (current) triggerLabel.textContent = resolveLabel(current);
   });
 
-  // a pílula ativa acompanha a largura real dos botões: a janela mudando de
-  // tamanho (o respiro das abas é em vw), a fonte terminando de carregar ou a
-  // fileira rolando de lado mudavam as posições e ela ficava entre duas abas
-  const followActive = () => current && moveActiveIndicator(current);
-  if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(followActive);
-    ro.observe(tabs);
-    buttons.forEach(({ btn }) => ro.observe(btn));
-  }
-  window.addEventListener('resize', followActive);
-  document.fonts?.ready?.then(followActive);
-
-  // link de preset (#<id do módulo>=…) já abre na aba certa
   const fromHash = modules.find((mod) => location.hash.startsWith('#' + mod.id + '='));
   let reopenId = null;
   try {
@@ -321,7 +377,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   if (modules.length) activate(fromHash || fromReload || modules[0]);
 
   return {
-    // trocar de aba por código (ex.: a Galeria abrindo um item na aba dele)
     activateById(id) {
       const mod = modules.find((m) => m.id === id);
       if (mod) activate(mod);

@@ -101,29 +101,24 @@ const langSwitcherEl = document.getElementById('lang-switcher');
 // densidade da grade sinaliza qual dos dois tá aberto.
 let currentModuleId = null;
 
+// o logo de cada aba (o do topo e os do menu de modos usam o mesmo)
+function logoSvgFor(id) {
+  // Som: 3 barrinhas de espectrômetro; Objeto: cubo mágico 2×2 girando as
+  // camadas; Ilusão, Textura, Fontes e Galeria têm desenho próprio; as outras
+  // sorteiam uma grade de formas (3×3 no Mosaico, 2×2 nas demais)
+  if (id === 'sound') return renderSoundLogo();
+  if (id === 'object') return renderObjectLogo();
+  if (id === 'illusion') return renderIllusionLogo();
+  if (id === 'texture') return renderTextureLogo();
+  if (id === 'type') return renderTypeLogo();
+  if (id === 'gallery') return renderGalleryLogo();
+  return renderDynamicLogo(id === 'mosaic' ? 3 : 2);
+}
+
 let lastLogoSvg = '';
 function updateLogoAndFavicon(moduleId) {
   if (moduleId) currentModuleId = moduleId;
-  const gridSize = currentModuleId === 'mosaic' ? 3 : 2;
-  // aba Som: em vez da grade aleatória de sempre, 3 barrinhas de
-  // espectrômetro (ver renderSoundLogo em dynamicLogo.js) — lembra o
-  // próprio módulo, não é só mais um padrão de formas soltas.
-  // aba Objeto: cubo mágico 2×2 parado, só as camadas girando (ver
-  // ui/objectLogo.js) — embaralha e desfaz em loop, como o cubo da aba.
-  const logoSvg =
-    currentModuleId === 'sound'
-      ? renderSoundLogo()
-      : currentModuleId === 'object'
-        ? renderObjectLogo()
-        : currentModuleId === 'illusion'
-          ? renderIllusionLogo()
-          : currentModuleId === 'texture'
-            ? renderTextureLogo()
-            : currentModuleId === 'type'
-              ? renderTypeLogo()
-              : currentModuleId === 'gallery'
-                ? renderGalleryLogo()
-                : renderDynamicLogo(gridSize);
+  const logoSvg = logoSvgFor(currentModuleId);
   // os intervalos chamam isto várias vezes por segundo; só mexe no DOM
   // (logo e favicon) quando o desenho mudou de verdade
   logoEl.classList.toggle('logo-hue-cycle', currentModuleId === 'gradient');
@@ -221,7 +216,12 @@ onLangChange(renderLangSwitcher);
 
 const app = document.getElementById('app');
 const moduleTabsSlot = document.getElementById('module-tabs-slot');
-const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, { onActivate: updateLogoAndFavicon });
+const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
+  onActivate: updateLogoAndFavicon,
+  iconFor: logoSvgFor,
+  logoEl,
+  panelHost: document.querySelector('.app-header'),
+});
 setTabNavigator((id) => switcher.activateById(id));
 
 // Service worker (ver sw.js): offline + cache-first do que tem ?v=. Só em

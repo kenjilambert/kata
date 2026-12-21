@@ -4552,3 +4552,258 @@ body {
     height: 34px;
   }
 }
+
+/* ---------- menu de modos (ui/module-switcher.js) ----------
+   Um botão com o logo e o nome da aba aberta. Aberto: os outros modos saem
+   de trás dele como ícones (um de cada lado, em tela larga) e a grade 3×3
+   com os nomes desce embaixo. */
+.mode-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-side-left {
+  justify-content: flex-end;
+}
+
+.mode-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 3px 16px 3px 3px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mode-trigger .app-logo {
+  width: 40px;
+  height: 40px;
+  background: var(--bg);
+}
+
+.mode-trigger .app-logo svg {
+  width: 24px;
+  height: 24px;
+}
+
+.mode-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.3s var(--ease-expressive);
+}
+
+.mode-trigger[aria-expanded='true'] .mode-chevron {
+  transform: rotate(180deg);
+}
+
+.mode-trigger:focus-visible,
+.mode-tile:focus-visible,
+.mode-icon:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.mode-ico {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.mode-ico svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.mode-ico.logo-hue-cycle svg {
+  animation: logo-hue-cycle 6s linear infinite;
+}
+
+/* ícones do lado: fechado, ficam encolhidos atrás do botão; aberto, saem
+   em fila (quem está mais perto do botão sai primeiro) */
+.mode-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--dir, 1) * var(--d, 1) * 50px)) scale(0.4);
+  transition: transform 0.45s var(--ease-expressive), opacity 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.mode-nav.open .mode-icon {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: calc(var(--d, 1) * 40ms);
+}
+
+.mode-nav.open.settled .mode-icon {
+  transition-delay: 0s;
+}
+
+.mode-nav.open .mode-icon:hover,
+.mode-nav.open .mode-icon.is-linked {
+  transform: scale(1.2);
+  background: var(--bg);
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+.mode-panel {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 50%;
+  z-index: 60;
+  width: 468px;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--panel);
+  opacity: 0;
+  transform: translate(-50%, -8px) scale(0.97);
+  transform-origin: top center;
+  transition: opacity 0.18s ease, transform 0.3s var(--ease-expressive);
+}
+
+.mode-panel[hidden] {
+  display: none;
+}
+
+.mode-panel.open {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.mode-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.3s var(--ease-expressive), border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.mode-tile .mode-ico {
+  width: 40px;
+  height: 40px;
+  background: var(--panel);
+}
+
+/* mouse no quadrado OU no ícone do lado correspondente: o quadrado cresce */
+.mode-tile:hover,
+.mode-tile.is-linked {
+  z-index: 1;
+  transform: scale(1.07);
+  border-color: var(--accent-2);
+}
+
+.mode-tile.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.mode-tile.active .mode-ico {
+  background: var(--bg);
+}
+
+/* o botão é pequeno: fica centralizado em qualquer tela a partir de tablet
+   (a faixa compacta antiga existia por causa da fileira comprida de abas) */
+@media (min-width: 769px) {
+  .brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    flex: none;
+    margin: 0;
+  }
+}
+
+/* sem largura pros ícones do lado: fica só o botão e a grade */
+@media (max-width: 1139px) {
+  .mode-side {
+    display: none;
+  }
+  .mode-nav {
+    display: block;
+  }
+}
+
+@media (max-width: 768px) {
+  .mode-trigger {
+    height: 38px;
+    padding: 2px 12px 2px 2px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .mode-trigger .app-logo {
+    width: 34px;
+    height: 34px;
+  }
+  .mode-trigger .app-logo svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mode-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    transform: translateY(-8px) scale(0.97);
+  }
+  .mode-panel.open {
+    transform: none;
+  }
+  .mode-tile {
+    padding: 10px;
+    font-size: 13px;
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-icon,
+  .mode-tile,
+  .mode-panel,
+  .mode-chevron {
+    transition-duration: 0.01s;
+    transition-delay: 0s !important;
+  }
+}
