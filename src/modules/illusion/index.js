@@ -17,6 +17,24 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { createIllusionEngine, KINDS } from './engine.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
+import { encodePreset, decodePreset } from '../object-3d/presets.js';
+import { showToast } from '../../ui/toast.js';
+
+// presets salvos neste navegador e link com #illusion=…
+const SAVE_KEY = 'kata-illusion-presets';
+function loadMine() {
+  try {
+    const l = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+    return Array.isArray(l) ? l.filter((p) => p && typeof p.name === 'string' && p.state) : [];
+  } catch {
+    return [];
+  }
+}
+function storeMine(list) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(list));
+  } catch {}
+}
 
 // Quantas listras/casas a figura desenha com essa densidade (as mesmas contas
 // do shader). Serve pra o + e o − só pararem em valores que mudam a imagem e
@@ -55,7 +73,7 @@ const L = {
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com preto', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
-    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
+    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
   },
   en: {
@@ -79,7 +97,7 @@ const L = {
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With black', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
-    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
+    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
   },
 };
@@ -160,6 +178,21 @@ export const illusionModule = {
     const S = illusionState;
     let destroyers = [];
     let presetSel = 'default';
+    let mine = loadMine();
+    const snap = () => ({ state: structuredClone(S), theme: patternState.themeKey || null });
+    function applySnap(p) {
+      if (!p || typeof p.state !== 'object') return false;
+      Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+      if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
+      return true;
+    }
+    // link com #illusion=…: abre esse resultado uma vez e limpa o endereço
+    const hm = /^#illusion=(.+)$/.exec(location.hash || '');
+    if (hm && applySnap(decodePreset(hm[1]))) {
+      presetSel = '';
+      history.replaceState(null, '', location.pathname + location.search);
+      queueMicrotask(() => showToast(tl('presetLoaded')));
+    }
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -497,6 +530,7 @@ export const illusionModule = {
       const presetOpts = [
         { value: 'default', label: tl('presetDefault') },
         ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })),
+        ...mine.map((p, i) => ({ value: 's:' + i, label: tl('presetMine') + ' · ' + p.name })),
       ];
       const presetSelect = createSelect({
         label: tl('presetPick'),
@@ -506,6 +540,7 @@ export const illusionModule = {
           presetSel = v;
           const keepFormat = S.format;
           Object.assign(S, structuredClone(DEFAULT_STATE), { format: keepFormat });
+          if (v.startsWith('s:')) applySnap(mine[Number(v.slice(2))]);
           const p = PRESETS.find((x) => x.id === v);
           if (p) {
             Object.assign(S, structuredClone(p.state));
@@ -553,7 +588,43 @@ export const illusionModule = {
       dock.className = 'ob-dock';
       const r1 = document.createElement('div');
       r1.className = 'ob-dock-row ob-dock-presets';
-      r1.append(presetSelect.el);
+      const saveBtn = createButton({
+        label: tl('savePreset'),
+        onClick: () => {
+          let n = mine.length + 1;
+          while (mine.some((p) => p.name === tl('myPreset') + ' ' + n)) n++;
+          mine = [...mine, { name: tl('myPreset') + ' ' + n, ...snap() }];
+          storeMine(mine);
+          presetSel = 's:' + (mine.length - 1);
+          showToast(tl('presetSaved'));
+          buildSidebar();
+        },
+      });
+      const linkBtn = createButton({
+        label: tl('copyLink'),
+        onClick: async () => {
+          const url = location.origin + location.pathname + '#illusion=' + encodePreset(snap());
+          try {
+            await navigator.clipboard.writeText(url);
+            showToast(tl('linkCopied'));
+          } catch {
+            showToast(tl('linkFail'), { kind: 'error' });
+          }
+        },
+      });
+      r1.append(presetSelect.el, saveBtn.el, linkBtn.el);
+      if (presetSel.startsWith('s:')) {
+        const delBtn = createButton({
+          label: tl('deletePreset'),
+          onClick: () => {
+            mine = mine.filter((_, i) => 's:' + i !== presetSel);
+            storeMine(mine);
+            presetSel = 'default';
+            buildSidebar();
+          },
+        });
+        r1.append(delBtn.el);
+      }
       const r2 = document.createElement('div');
       r2.className = 'ob-dock-row';
       r2.append(luckyBtn.el, pngBtn.el, recBtn.el);

@@ -40,11 +40,11 @@ const L = {
     dither: 'Dither', blocks: 'Cor em blocos', mix: 'Quadrados trocados', invert: 'Inverter', light: 'Luz', ramp: 'Rampa do objeto',
     bgTop: 'Fundo em cima', bgBottom: 'Fundo embaixo', ink: 'Tinta (linhas)', poster: 'Pôster', bgSplit: 'Corte do fundo',
     bgSoft: 'Suavidade do fundo', glow: 'Brilho atrás', mirror: 'Espelhar o fundo', presetDefault: 'Padrão', presetEdited: 'editado', mNone: 'Sem', mH: 'Horizontal', mV: 'Vertical',
-    mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', az: 'Câmera em volta', el: 'Câmera de cima',
+    mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', framing: 'Enquadramento', az: 'Câmera em volta', el: 'Câmera de cima',
     fov: 'Lente', zoom: 'Zoom', roll: 'Inclinar', offX: 'Mover pro lado', offY: 'Mover pra cima', yaw: 'Virar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
     png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', seed: 'Semente',
-    newSeed: 'Sortear de novo', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
+    newSeed: 'Outra mistura', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
     moves: 'Movimentos', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
     scramble: 'Quantos giros', turnPartial: 'Giro da próxima camada', turnAnim: 'Embaralhar e desfazer', _old_turnSpeed: 0,
@@ -71,11 +71,11 @@ const L = {
     dither: 'Dither', blocks: 'Blocky color', mix: 'Swapped squares', invert: 'Invert', light: 'Light', ramp: 'Object ramp',
     bgTop: 'Background top', bgBottom: 'Background bottom', ink: 'Ink (lines)', poster: 'Poster', bgSplit: 'Background split',
     bgSoft: 'Background softness', glow: 'Glow', mirror: 'Mirror the background', presetDefault: 'Default', presetEdited: 'edited', mNone: 'None', mH: 'Horizontal', mV: 'Vertical',
-    mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', az: 'Camera around', el: 'Camera from above',
+    mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
     png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
-    newSeed: 'Reroll', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
+    newSeed: 'Another mix', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
     scramble: 'How many turns', turnPartial: 'Next layer turn', turnAnim: 'Scramble and solve', _old_turnSpeed: 0,
@@ -119,6 +119,12 @@ const BG_SPEEDS = [
   { key: 'medium', value: 0.4 },
   { key: 'fast', value: 0.9 },
 ];
+const TURN_SPEEDS = [
+  { key: 'slow', value: 0.8 },
+  { key: 'medium', value: 1.5 },
+  { key: 'fast', value: 3 },
+];
+const nearestTurn = (v) => TURN_SPEEDS.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)).key;
 const nearestSpeed = (v) => BG_SPEEDS.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)).key;
 
 // estado da aba (fica vivo entre trocas de aba)
@@ -681,7 +687,7 @@ export const objectModule = {
           buildSidebar();
         },
       });
-      return createStepper({ label: tl('seed'), min: 1, max: 999, value: S.seed, extra: dice.el, onChange: (v) => ((S.seed = v), update(true)) }).el;
+      return dice.el;
     }
     function hint(text) {
       const p = document.createElement('p');
@@ -1302,7 +1308,18 @@ export const objectModule = {
         ];
         const g = document.createElement('div');
         g.className = 'ob-sub';
-        if (S.turnAnim) g.append(slider('turnSpeed', 0.2, 8, 0.1, { structural: false, fmt: (v) => `${String(v).replace('.', getLang() === 'pt' ? ',' : '.')} ${tl('perSec')}` }));
+        if (S.turnAnim)
+          g.append(
+            createSegmented({
+              label: tl('turnSpeed'),
+              options: TURN_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
+              value: nearestTurn(S.turnSpeed),
+              onChange: (v) => {
+                S.turnSpeed = TURN_SPEEDS.find((sp) => sp.key === v).value;
+                update(false);
+              },
+            }).el
+          );
         else g.append(slider('turnPartial', 0, 100, 1, { scale: 100, fmt: (v) => `${Math.round(v * 0.9)}°`, label: tl('turnPartialDeg') }));
         mvEls.push(g, seedStepper());
         if (!isImp) objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
@@ -1351,13 +1368,16 @@ export const objectModule = {
         slider('az', -180, 180, 1, { fmt: deg, structural: false }),
         slider('el', -89, 89, 1, { fmt: deg, structural: false }),
         slider('zoom', 40, 300, 1, { fmt: (v) => `${(v / 100).toFixed(2)}×`, scale: 100, structural: false }),
+        toggle('breathe', false),
+      ];
+      objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
+      const frameEls = [
         slider('fov', 10, 110, 1, { fmt: deg, structural: false }),
         slider('roll', -180, 180, 1, { fmt: deg, structural: false }),
         slider('offX', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
         slider('offY', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
-        toggle('breathe', false),
       ];
-      objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
+      objPane.appendChild(createSection(tl('framing'), frameEls, { id: 'framing', collapsed: true }));
 
       // ================= FUNDO =================
       const bgEls = [

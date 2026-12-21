@@ -4100,7 +4100,8 @@ body {
 /* Objeto: os dois botões de cima (em movimento / montado), lado a lado */
 .ob-quick {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* duas colunas só quando o rótulo cabe numa linha; senão uma por linha */
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
   gap: 8px 16px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
