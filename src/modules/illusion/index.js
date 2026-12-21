@@ -196,7 +196,7 @@ const SPEEDS = { slow: 0.4, medium: 1, fast: 2 };
 export const illusionState = {
   kind: 'spiral',
   density: 24,
-  twist: 0.5,
+  twist: 0,
   wave: 'curve',
   checker: false,
   repeat: 1,
@@ -218,7 +218,7 @@ export const illusionState = {
   infTurn: 0,
   moireMix: 'rings',
   look: [0, 0],
-  lookOn: true,
+  lookOn: false,
   tilt: 40,
   depth: 40,
   arms: 2,
@@ -259,6 +259,16 @@ export const illusionState = {
   grid: 0,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
+
+// o controle "twist" é Torção nestas figuras (abre no 0, figura no básico);
+// nas outras ele é força/curva/relevo e abre no meio, senão a figura some
+const TWIST_IS_TWIST = new Set(['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'swirl']);
+const twistStart = (k) => (TWIST_IS_TWIST.has(k) ? 0 : 0.5);
+// zoom (em %): sem teto prático, em escala de potência de 2
+const ZOOM_MIN = 1.5;
+const ZOOM_MAX = 1.6e6;
+const clampZoom = (z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+const fmtZoom = (z) => (z < 10 ? z.toFixed(1) : Math.round(z).toLocaleString('pt-BR')) + '%';
 
 // desenho pequeno de cada figura (pro seletor)
 const FIG_ICONS = {
@@ -643,7 +653,9 @@ export const illusionModule = {
     let wheelT = 0;
     const onWheel = (e) => {
       e.preventDefault();
-      S.zoom = Math.round(Math.max(25, Math.min(400, S.zoom * Math.exp(-e.deltaY * 0.0012))));
+      // sem arredondar e sem teto: o zoom vai até onde a figura aguentar
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      S.zoom = clampZoom(S.zoom * Math.exp(-dy * 0.0015));
       update();
       clearTimeout(wheelT);
       wheelT = setTimeout(buildSidebar, 250);
@@ -781,6 +793,7 @@ export const illusionModule = {
           value: S.kind,
           onChange: (v) => {
             S.kind = v;
+            S.twist = twistStart(v);
             update();
             buildSidebar();
           },
@@ -919,7 +932,7 @@ export const illusionModule = {
         },
       });
       drawEls.push(
-        createSlider({ label: tl('zoom'), min: 25, max: 400, step: 5, value: S.zoom, formatValue: (v) => `${v}%`, onChange: (v) => ((S.zoom = v), update()) }).el,
+        createSlider({ label: tl('zoom'), min: -120, max: 280, step: 1, value: Math.round(Math.log2(clampZoom(S.zoom || 100) / 100) * 20), formatValue: (v) => fmtZoom(100 * 2 ** (v / 20)), onChange: (v) => ((S.zoom = clampZoom(100 * 2 ** (v / 20))), update()) }).el,
         hint(tl('zoomHint')),
         hint(tl('centerHint')),
         center.el
@@ -927,10 +940,24 @@ export const illusionModule = {
       pane.appendChild(createSection(tl('drawing'), drawEls, { id: 'il-drawing' }));
 
       // olhar: o mouse inclina a imagem e dá profundidade
-      const lookEls = [createToggleSwitch({ label: tl('lookOn'), value: S.lookOn, onChange: (v) => ((S.lookOn = v), buildSidebar()) }).el];
+      const lookEls = [
+        createToggleSwitch({
+          label: tl('lookOn'),
+          value: S.lookOn,
+          onChange: (v) => {
+            S.lookOn = v;
+            // desligou: a imagem volta a olhar de frente
+            if (!v) {
+              S.look = [0, 0];
+              engine?.setLook(0, 0);
+            }
+            buildSidebar();
+          },
+        }).el,
+      ];
       // no Ímã o mouse puxa a grade: inclinar e profundidade não valem
       if (S.kind === 'magnet') lookEls.push(hint(tl('h_magnet')));
-      else lookEls.push(
+      else if (S.lookOn) lookEls.push(
         createSlider({ label: tl('tilt'), min: 0, max: 100, step: 5, value: S.tilt, formatValue: (v) => `${v}%`, onChange: (v) => ((S.tilt = v), update()) }).el,
         createSlider({ label: tl('depth'), min: 0, max: 100, step: 5, value: S.depth, formatValue: (v) => `${v}%`, onChange: (v) => ((S.depth = v), update()) }).el,
         createButton({ label: tl('lookFront'), onClick: () => ((S.look = [0, 0]), engine.setLook(0, 0)) }).el,
@@ -1063,7 +1090,8 @@ export const illusionModule = {
           if (v.startsWith('s:')) applySnap(mine[Number(v.slice(2))]);
           const p = PRESETS.find((x) => x.id === v);
           if (p) {
-            Object.assign(S, structuredClone(p.state));
+            // os presets foram feitos com a torção no meio
+            Object.assign(S, { twist: 0.5 }, structuredClone(p.state));
             if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
           }
           update();

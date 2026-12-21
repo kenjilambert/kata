@@ -171,7 +171,7 @@ float snapTile(float n) {
 
 vec3 tunnel(vec2 p) {
   float r = length(p);
-  if (r < 0.012) return uInk;
+  if (r < ps * 1.5) return uInk;
   float a = atan(p.y, p.x);
   float n = snapTile(max(8.0, 2.0 * floor(uDensity * 0.5)));
   if (uShapes == 1) {
@@ -192,7 +192,7 @@ vec3 tunnel(vec2 p) {
 
 // Espiral: braços que giram pra dentro (espiral logarítmica)
 vec3 spiral(vec2 p) {
-  float r = max(length(p), 1e-4);
+  float r = max(length(p), 1e-20);
   float a = atan(p.y, p.x);
   float n = snapSeq(max(4.0, floor(uDensity * 0.75)));
   if (uShapes == 1) {
@@ -1280,7 +1280,7 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: true, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7, zoom: 100, avFlip: 'noise', avFreq: 60, avSplit: 1, avFaces: false, avColor: 'row', avEdge: 0, paintOp: 'invert', warp: 0 };
+  let opts = { kind: 'spiral', density: 24, twist: 0, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: false, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7, zoom: 100, avFlip: 'noise', avFreq: 60, avSplit: 1, avFaces: false, avColor: 'row', avEdge: 0, paintOp: 'invert', warp: 0 };
   let ptr = [0, 0];
   // o olhar anda suave até onde o mouse está
   let lookCur = [0, 0];
@@ -1315,7 +1315,7 @@ export function createIllusionEngine(canvas) {
     gl.uniform1i(U.uKind, Math.max(0, KINDS.indexOf(opts.kind)));
     gl.uniform2f(U.uCenter, opts.center[0], opts.center[1]);
     gl.uniform1f(U.uDensity, opts.density);
-    gl.uniform1f(U.uZoom, Math.max(0.1, (opts.zoom ?? 100) / 100));
+    gl.uniform1f(U.uZoom, Math.max(0.01, (opts.zoom ?? 100) / 100));
     gl.uniform1i(U.uAvFlip, { still: 0, rings: 1, lines: 2, noise: 3, mouse: 4, alt: 5 }[opts.avFlip] ?? 3);
     gl.uniform1f(U.uAvFreq, (opts.avFreq ?? 60) / 100);
     gl.uniform1i(U.uAvSplit, Math.max(0, Math.min(2, opts.avSplit ?? 0)));
