@@ -404,7 +404,7 @@ export const textureModule = {
       }).el;
     }
     const slider = (key, min, max, step, fmt = (v) => `${v}%`) =>
-      createSlider({ label: tl(key), min, max, step, value: S[key], formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
+      createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 

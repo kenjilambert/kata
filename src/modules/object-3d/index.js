@@ -720,6 +720,7 @@ export const objectModule = {
         max,
         step,
         value: Math.round(S[key] * scale * 1000) / 1000,
+        def: typeof DEFAULT_STATE[key] === 'number' ? Math.round(DEFAULT_STATE[key] * scale * 1000) / 1000 : undefined,
         formatValue: fmt || ((v) => String(v)),
         onChange: (v) => {
           S[key] = v / scale;

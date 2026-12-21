@@ -815,7 +815,7 @@ export const illusionModule = {
             createPatternShapes({ onChange: () => update() }),
             shuffle.el,
             seg('shapeRhythm', ['row', 'alt', 'one'].map((k) => ({ value: k, label: tl('r_' + k) })), { label: 'rhythm' }),
-            createSlider({ label: tl('shapeSize'), min: 40, max: 100, step: 5, value: S.shapeSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.shapeSize = v), update()) }).el,
+            createSlider({ label: tl('shapeSize'), min: 40, max: 100, step: 5, value: S.shapeSize, def: DEFAULT_STATE.shapeSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.shapeSize = v), update()) }).el,
             createToggleSwitch({ label: tl('shapeTurn'), value: S.shapeTurn, onChange: (v) => ((S.shapeTurn = v), update()) }).el,
             createToggleSwitch({ label: tl('invert'), value: S.invert, onChange: (v) => ((S.invert = v), update()) }).el,
             hint(tl('shapesHint'))
@@ -835,7 +835,7 @@ export const illusionModule = {
         drawEls.push(
           createStepper({ label: tl('infCells'), min: 2, max: 10, step: 1, value: S.infCells, onChange: (v) => ((S.infCells = v), update()) }).el,
           seg('infStep', [{ value: 2, label: '½' }, { value: 3, label: '⅓' }, { value: 1.5, label: '⅔' }]),
-          createSlider({ label: tl('infTurn'), min: 0, max: 45, step: 1, value: S.infTurn, formatValue: (v) => `${v}°`, onChange: (v) => ((S.infTurn = v), update()) }).el,
+          createSlider({ label: tl('infTurn'), min: 0, max: 45, step: 1, value: S.infTurn, def: DEFAULT_STATE.infTurn, formatValue: (v) => `${v}°`, onChange: (v) => ((S.infTurn = v), update()) }).el,
           hint(tl('infHint'))
         );
       } else {
@@ -915,7 +915,7 @@ export const illusionModule = {
       if (S.kind === 'cafe')
         drawEls.push(
           createSlider({ label: tl('shift'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el,
-          createSlider({ label: tl('mortar'), min: 0, max: 100, step: 5, value: S.mortar, formatValue: (v) => `${v}%`, onChange: (v) => ((S.mortar = v), update()) }).el
+          createSlider({ label: tl('mortar'), min: 0, max: 100, step: 5, value: S.mortar, def: DEFAULT_STATE.mortar, formatValue: (v) => `${v}%`, onChange: (v) => ((S.mortar = v), update()) }).el
         );
       if (S.kind === 'wave')
         drawEls.push(seg('wave', [{ value: 'curve', label: tl('curve') }, { value: 'zigzag', label: tl('zigzag') }], { label: 'waveShape' }));
@@ -932,7 +932,7 @@ export const illusionModule = {
         },
       });
       drawEls.push(
-        createSlider({ label: tl('zoom'), min: -120, max: 280, step: 1, value: Math.round(Math.log2(clampZoom(S.zoom || 100) / 100) * 20), formatValue: (v) => fmtZoom(100 * 2 ** (v / 20)), onChange: (v) => ((S.zoom = clampZoom(100 * 2 ** (v / 20))), update()) }).el,
+        createSlider({ label: tl('zoom'), min: -120, max: 280, step: 1, value: Math.round(Math.log2(clampZoom(S.zoom || 100) / 100) * 20), def: 0, formatValue: (v) => fmtZoom(100 * 2 ** (v / 20)), onChange: (v) => ((S.zoom = clampZoom(100 * 2 ** (v / 20))), update()) }).el,
         hint(tl('zoomHint')),
         hint(tl('centerHint')),
         center.el
@@ -958,26 +958,26 @@ export const illusionModule = {
       // no Ímã o mouse puxa a grade: inclinar e profundidade não valem
       if (S.kind === 'magnet') lookEls.push(hint(tl('h_magnet')));
       else if (S.lookOn) lookEls.push(
-        createSlider({ label: tl('tilt'), min: 0, max: 100, step: 5, value: S.tilt, formatValue: (v) => `${v}%`, onChange: (v) => ((S.tilt = v), update()) }).el,
-        createSlider({ label: tl('depth'), min: 0, max: 100, step: 5, value: S.depth, formatValue: (v) => `${v}%`, onChange: (v) => ((S.depth = v), update()) }).el,
+        createSlider({ label: tl('tilt'), min: 0, max: 100, step: 5, value: S.tilt, def: DEFAULT_STATE.tilt, formatValue: (v) => `${v}%`, onChange: (v) => ((S.tilt = v), update()) }).el,
+        createSlider({ label: tl('depth'), min: 0, max: 100, step: 5, value: S.depth, def: DEFAULT_STATE.depth, formatValue: (v) => `${v}%`, onChange: (v) => ((S.depth = v), update()) }).el,
         createButton({ label: tl('lookFront'), onClick: () => ((S.look = [0, 0]), engine.setLook(0, 0)) }).el,
         hint(tl('lookHint'))
       );
       pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look' }));
 
       // efeitos: valem pra qualquer figura
-      const fxEls = [createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update(), (v > 0) !== fxEls.trailOn && buildSidebar()) }).el];
+      const fxEls = [createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, def: DEFAULT_STATE.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update(), (v > 0) !== fxEls.trailOn && buildSidebar()) }).el];
       fxEls.trailOn = S.trail > 0;
       if (S.trail > 0) fxEls.push(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) }))));
-      fxEls.push(createSlider({ label: tl('slices'), min: 0, max: 100, step: 5, value: S.slices, formatValue: (v) => `${v}%`, onChange: (v) => ((S.slices = v), update(), (v > 0) !== fxEls.slOn && buildSidebar()) }).el);
+      fxEls.push(createSlider({ label: tl('slices'), min: 0, max: 100, step: 5, value: S.slices, def: DEFAULT_STATE.slices, formatValue: (v) => `${v}%`, onChange: (v) => ((S.slices = v), update(), (v > 0) !== fxEls.slOn && buildSidebar()) }).el);
       fxEls.slOn = S.slices > 0;
       if (S.slices > 0)
         fxEls.push(
           createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
           seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
         );
-      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 100, step: 5, value: S.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
-      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
+      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 100, step: 5, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
+      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
 
       // texto: um título por cima, recortado ou com a figura dentro
@@ -1008,7 +1008,7 @@ export const illusionModule = {
           textEls.push(seg('textColor', tcols.map((c, i) => ({ value: i, label: i === 0 ? tl('tc_light') : tl('tc_n') + ' ' + i }))));
         }
         textEls.push(
-          createSlider({ label: tl('textSize'), min: 30, max: 100, step: 5, value: S.textSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.textSize = v), update()) }).el,
+          createSlider({ label: tl('textSize'), min: 30, max: 100, step: 5, value: S.textSize, def: DEFAULT_STATE.textSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.textSize = v), update()) }).el,
           seg('textPos', ['top', 'middle', 'bottom'].map((k) => ({ value: k, label: tl('tp_' + k) }))),
           seg('textAlign', ['left', 'center', 'right'].map((k) => ({ value: k, label: tl('ta_' + k) }))),
           hint(tl('textHint'))
@@ -1024,12 +1024,12 @@ export const illusionModule = {
       frameEls.cutOn = S.cut > 0;
       if (S.cut > 0)
         frameEls.push(
-          createSlider({ label: tl('cutSize'), min: 40, max: 130, step: 5, value: S.cutSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.cutSize = v), update()) }).el,
+          createSlider({ label: tl('cutSize'), min: 40, max: 130, step: 5, value: S.cutSize, def: DEFAULT_STATE.cutSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.cutSize = v), update()) }).el,
           toggle('cutInvert'),
           hint(tl('frameHint'))
         );
       frameEls.push(
-        createSlider({ label: tl('margin'), min: 0, max: 20, step: 1, value: S.margin, formatValue: (v) => `${v}%`, onChange: (v) => ((S.margin = v), update()) }).el,
+        createSlider({ label: tl('margin'), min: 0, max: 20, step: 1, value: S.margin, def: DEFAULT_STATE.margin, formatValue: (v) => `${v}%`, onChange: (v) => ((S.margin = v), update()) }).el,
         seg('grid', [0, 2, 3, 4, 6].map((n) => ({ value: n, label: n === 0 ? tl('gridNone') : `${n}×${n}` })))
       );
       pane.appendChild(createSection(tl('frame'), frameEls, { id: 'il-frame', collapsed: !(S.cut || S.margin || S.grid) }));
@@ -1039,7 +1039,7 @@ export const illusionModule = {
       paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
       if (S.paintOn)
         paintEls.push(
-          createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
+          createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, def: DEFAULT_STATE.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
           createToggleSwitch({ label: tl('eraser'), value: S.eraser, onChange: (v) => (S.eraser = v) }).el
         );
       paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), history.record()) }).el, hint(tl('paintHint')));

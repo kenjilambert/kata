@@ -14,7 +14,7 @@
 // teclado só por isso, os elementos continuam existindo (menos DOM
 // condicional == menos bug), só ficam com `hidden` (nunca ocupam espaço
 // nem saem do layout normal dos outros sliders do site).
-export function createSlider({
+function createTrackSlider({
   label,
   min,
   max,
@@ -209,4 +209,203 @@ export function createSlider({
       return currentValue;
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Slider "em linha" (o padrão do site): a própria linha é o controle. Nome à
+// esquerda, valor à direita, a linha enche de azul até o valor e o texto
+// inverte onde o azul passa. A linha inteira é área de arraste.
+//   - Shift ao arrastar (ou nas setas): ajuste fino / passo ×10 nas setas
+//   - clicar no número: digitar o valor exato (Enter confirma, Esc cancela)
+//   - arrastar pelo número: ajusta a partir do valor atual, sem pular
+//   - dois cliques (ou Delete): volta ao padrão `def`, quando a aba informa
+//     um; o tracinho no pé da linha mostra onde ele fica
+// O trilho antigo (createTrackSlider acima) continua só pros usos sem
+// rótulo ou em pé (player da aba Som).
+function parseShown(s) {
+  let t = String(s).replace(/[^\d.,+-]/g, '');
+  if (!t) return NaN;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return parseFloat(t);
+}
+
+function createRowSlider({ label, min, max, step = 1, value, def, formatValue = (v) => String(v), onChange }) {
+  const el = document.createElement('div');
+  el.className = 'control rs';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'slider');
+  el.setAttribute('aria-label', label);
+  el.setAttribute('aria-valuemin', String(min));
+  el.setAttribute('aria-valuemax', String(max));
+
+  const layer = (on) => {
+    const l = document.createElement('div');
+    l.className = on ? 'rs-layer rs-on' : 'rs-layer';
+    if (on) l.setAttribute('aria-hidden', 'true');
+    const n = document.createElement('span');
+    n.className = 'rs-name';
+    n.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'rs-val';
+    l.append(n, v);
+    return l;
+  };
+  const edge = document.createElement('i');
+  edge.className = 'rs-edge';
+  el.append(layer(false), layer(true), edge);
+  const vals = el.querySelectorAll('.rs-val');
+
+  const clamp = (v) => Math.min(max, Math.max(min, v));
+  const stepify = (v) => Math.round((Math.round((v - min) / step) * step + min) * 1e6) / 1e6;
+  const ratioOf = (v) => (max === min ? 0 : (v - min) / (max - min));
+  const hasDef = typeof def === 'number' && Number.isFinite(def);
+  let cur = clamp(value);
+  if (hasDef) el.style.setProperty('--d', String(ratioOf(clamp(def))));
+  el.classList.toggle('rs-has-def', hasDef);
+
+  function paint() {
+    el.style.setProperty('--p', String(ratioOf(cur)));
+    const txt = formatValue(cur);
+    vals.forEach((v) => (v.textContent = txt));
+    el.setAttribute('aria-valuenow', String(cur));
+    el.setAttribute('aria-valuetext', txt);
+  }
+  function commit(v) {
+    const next = stepify(clamp(v));
+    if (next === cur) return;
+    cur = next;
+    paint();
+    onChange?.(cur);
+  }
+
+  // valor digitado está na unidade MOSTRADA (ex.: o Zoom mostra % mas guarda
+  // outra escala): acha o valor interno cujo texto chega mais perto
+  function fromTyped(n) {
+    const count = Math.round((max - min) / step);
+    if (!(count <= 5000)) return n;
+    let best = n;
+    let bestD = Infinity;
+    for (let i = 0; i <= count; i++) {
+      const v = stepify(min + i * step);
+      const shown = parseShown(formatValue(v));
+      if (!Number.isFinite(shown)) continue;
+      const d = Math.abs(shown - n);
+      if (d < bestD) {
+        bestD = d;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || el.querySelector('.rs-input')) return;
+    const onValue = Boolean(e.target.classList?.contains('rs-val'));
+    const r = el.getBoundingClientRect();
+    const w = r.width || 1;
+    drag = { x: e.clientX, w, raw: onValue ? ratioOf(cur) : (e.clientX - r.left) / w, moved: false, onValue };
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* segue sem captura */
+    }
+    if (!onValue) {
+      el.classList.add('dragging');
+      commit(min + Math.min(1, Math.max(0, drag.raw)) * (max - min));
+    }
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (drag.onValue && !drag.moved && Math.abs(dx) < 3) return;
+    drag.moved = true;
+    drag.x = e.clientX;
+    el.classList.add('dragging');
+    el.classList.toggle('fine', e.shiftKey);
+    drag.raw = Math.min(1, Math.max(0, drag.raw + (dx / drag.w) * (e.shiftKey ? 0.1 : 1)));
+    commit(min + drag.raw * (max - min));
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    el.classList.remove('dragging', 'fine');
+    try {
+      el.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ok */
+    }
+    if (d.onValue && !d.moved && e.type === 'pointerup') openInput();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('dblclick', (e) => {
+    if (!hasDef || e.target.classList?.contains('rs-val') || el.querySelector('.rs-input')) return;
+    commit(def);
+  });
+
+  function openInput() {
+    if (el.querySelector('.rs-input')) return;
+    const input = document.createElement('input');
+    input.className = 'rs-input';
+    input.inputMode = 'decimal';
+    input.value = formatValue(cur);
+    input.setAttribute('aria-label', label);
+    el.appendChild(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const close = (apply) => {
+      if (done) return;
+      done = true;
+      const n = parseShown(input.value);
+      input.remove();
+      if (apply && Number.isFinite(n)) commit(fromTyped(n));
+      el.focus({ preventScroll: true });
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') close(true);
+      else if (e.key === 'Escape') close(false);
+    });
+    input.addEventListener('blur', () => close(true));
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('dblclick', (e) => e.stopPropagation());
+  }
+
+  el.addEventListener('keydown', (e) => {
+    if (e.target !== el) return;
+    const big = (max - min) / 10 || step;
+    const k = e.shiftKey ? 10 : 1;
+    const moves = { ArrowRight: step * k, ArrowUp: step * k, ArrowLeft: -step * k, ArrowDown: -step * k, PageUp: big, PageDown: -big, Home: min - cur, End: max - cur };
+    if (e.key in moves) {
+      e.preventDefault();
+      commit(cur + moves[e.key]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      openInput();
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && hasDef) {
+      e.preventDefault();
+      commit(def);
+    }
+  });
+
+  paint();
+  return {
+    el,
+    set value(v) {
+      cur = stepify(clamp(v));
+      paint();
+    },
+    get value() {
+      return cur;
+    },
+  };
+}
+
+export function createSlider(opts) {
+  if (opts.orientation === 'vertical' || opts.hideLabel || opts.hideValueBox) return createTrackSlider(opts);
+  return createRowSlider(opts);
 }

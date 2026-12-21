@@ -4807,3 +4807,135 @@ body {
     transition-delay: 0s !important;
   }
 }
+
+/* ---------- slider em linha (ui/controls/slider.js, createRowSlider) ----------
+   A linha é o controle: nome à esquerda, valor à direita, enche de azul até o
+   valor. Duas camadas com o mesmo texto: a de cima (preto no azul) é cortada
+   na largura do valor, então o texto inverte exatamente onde o azul passa. */
+.rs {
+  --p: 0;
+  --d: 0;
+  position: relative;
+  flex-shrink: 0;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease;
+}
+
+/* linhas seguidas ficam coladas (6px) em vez do respiro normal da seção */
+.control-section-body-inner > .rs + .rs {
+  margin-top: -16px;
+}
+
+.rs:hover,
+.rs.dragging {
+  border-color: var(--accent-2);
+}
+
+.rs:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.rs-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--text);
+}
+
+.rs-layer.rs-on {
+  background: var(--accent-2);
+  color: var(--bg);
+  clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0);
+  pointer-events: none;
+}
+
+/* a camada de baixo fica no fluxo e dá a altura: nome comprido quebra em
+   duas linhas em vez de cortar */
+.rs-layer:not(.rs-on) {
+  position: relative;
+  min-height: 36px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.rs-name {
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rs-val {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.rs-layer:not(.rs-on) .rs-val {
+  cursor: text;
+}
+
+/* tracinho no pé: onde fica o valor padrão (só quando a aba informa um) */
+.rs-has-def .rs-layer::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--d) * (100% - 2px));
+  width: 2px;
+  height: 6px;
+  background: currentColor;
+}
+
+/* a borda do azul é o pegador: creme, vermelho enquanto arrasta */
+.rs-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--p) * (100% - 3px));
+  width: 3px;
+  background: var(--text);
+  pointer-events: none;
+  transition: background-color 0.12s ease;
+}
+
+.rs.dragging .rs-edge,
+.rs.fine .rs-edge {
+  background: var(--accent);
+}
+
+.rs-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  outline: 2px solid var(--accent-2);
+  outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+  .rs,
+  .rs-layer:not(.rs-on) {
+    min-height: 42px;
+  }
+}

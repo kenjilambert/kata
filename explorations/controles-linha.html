@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kata: controles em linha</title>
+<!-- Exploração (não vai pro site): proposta de controle em que a própria linha
+     é o slider (nome à esquerda, valor à direita), ao lado do controle de hoje.
+     Usa o CSS e os controles de verdade do site pra comparar no tamanho real.
+     Abrir pelo servidor local (rodar.cmd) em /explorations/controles-linha.html. -->
+<link rel="stylesheet" href="../src/style.css">
+<style>
+html, body { height: auto; overflow: auto; }
+body { margin: 0; padding: 28px 28px 80px; background: var(--bg); color: var(--text); display: block; }
+.x-head h1 { margin: 0 0 6px; font-size: 30px; font-weight: 700; }
+.x-head p { margin: 0 0 28px; max-width: 72ch; color: var(--text-muted); font-size: 15px; line-height: 1.45; }
+.x-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px; }
+.x-col h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+.x-col .x-sub { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); max-width: 320px; min-height: 36px; }
+.x-panel { width: 320px; display: flex; flex-direction: column; gap: 26px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 24px; }
+.x-size { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.x-how { margin: 44px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; max-width: 1060px; }
+.x-how div { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+.x-how b { display: block; margin-bottom: 4px; color: var(--text); font-size: 15px; }
+
+/* ================= a proposta ================= */
+
+/* lista de linhas: coladas (6px), não os 22px de hoje — cada linha já é uma
+   caixa, não precisa de respiro pra separar rótulo de trilho */
+.rs-list { display: flex; flex-direction: column; gap: 6px; }
+.rs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.rs {
+  --p: 0; /* 0..1 — onde está o valor */
+  --d: 0; /* 0..1 — onde fica o padrão */
+  position: relative;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y; /* rolar a barra lateral com o dedo continua funcionando */
+  -webkit-user-select: none;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease;
+}
+.rs:hover, .rs.dragging { border-color: var(--accent-2); }
+.rs:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+/* duas camadas com o MESMO texto: a de baixo (creme no preto) e a de cima
+   (preto no azul), cortada na largura do valor — o texto inverte exatamente
+   onde o preenchimento passa */
+.rs-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+}
+.rs-layer.rs-on {
+  background: var(--accent-2);
+  color: var(--bg);
+  clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0);
+  pointer-events: none;
+}
+.rs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-val { flex-shrink: 0; font-weight: 700; }
+.rs-layer:not(.rs-on) .rs-val { cursor: text; }
+
+/* tracinho no pé da linha: onde fica o valor padrão (inverte junto com o texto) */
+.rs-layer::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--d) * (100% - 2px));
+  width: 2px;
+  height: 6px;
+  background: currentColor;
+}
+
+/* a borda do preenchimento é o "pegador": creme, vermelho enquanto arrasta */
+.rs-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--p) * (100% - 3px));
+  width: 3px;
+  background: var(--text);
+  pointer-events: none;
+  transition: background-color 0.12s ease;
+}
+.rs.dragging .rs-edge, .rs.fine .rs-edge { background: var(--accent); }
+
+.rs-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  padding: 0 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  outline: 2px solid var(--accent-2);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+
+/* "voltar ao padrão" da seção: só aparece quando algo saiu do padrão */
+.rs-reset {
+  flex-shrink: 0;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-reset:hover { border-color: var(--accent); color: var(--accent); }
+.rs-reset[hidden] { display: none; }
+
+/* presets com nome: fileira de pílulas que rola de lado */
+.pc { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin: 0 -24px; padding-left: 24px; padding-right: 24px; }
+.pc::-webkit-scrollbar { display: none; }
+.pc button { flex-shrink: 0; height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pc button:hover { border-color: var(--accent-2); }
+.pc button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+</style>
+</head>
+<body>
+<div class="x-head">
+  <h1>Controles em linha</h1>
+  <p>A mesma seção da Ilusão, com os mesmos 8 controles, de três jeitos. Tudo aqui funciona: arraste, segure Shift, clique no número, dê dois cliques.</p>
+</div>
+
+<div class="x-cols">
+  <div class="x-col">
+    <h2>Hoje</h2>
+    <p class="x-sub">Nome em cima, trilho fino, caixinha do valor ao lado.</p>
+    <div class="x-panel" id="p-now"></div>
+    <p class="x-size" id="s-now"></p>
+  </div>
+  <div class="x-col">
+    <h2>Proposta: a linha é o slider</h2>
+    <p class="x-sub">Nome à esquerda, valor à direita, a linha inteira enche. O texto inverte onde o azul passa.</p>
+    <div class="x-panel" id="p-row"></div>
+    <p class="x-size" id="s-row"></p>
+  </div>
+  <div class="x-col">
+    <h2>Proposta: grade de 2 colunas</h2>
+    <p class="x-sub">Só pra controles de nome curto. Nome comprido corta com reticências.</p>
+    <div class="x-panel" id="p-grid"></div>
+    <p class="x-size" id="s-grid"></p>
+  </div>
+</div>
+
+<div class="x-how">
+  <div><b>Arrastar em qualquer ponto</b>A linha inteira é a área de arraste (38 px de altura, contra 20 px do trilho de hoje).</div>
+  <div><b>Shift = ajuste fino</b>Segurando Shift o arraste anda 10 vezes mais devagar. A borda fica vermelha.</div>
+  <div><b>Clicar no número = digitar</b>Abre um campo pra escrever o valor exato. Enter confirma, Esc cancela.</div>
+  <div><b>Arrastar o número = sem pulo</b>Puxar pelo número ajusta a partir do valor atual, sem saltar pra onde o mouse está.</div>
+  <div><b>Dois cliques = volta ao padrão</b>O tracinho no pé da linha mostra onde fica o padrão.</div>
+  <div><b>Voltar a seção inteira</b>O botão "Padrão" no título só aparece quando algum controle saiu do padrão.</div>
+</div>
+
+<script type="module">
+import { createSlider } from '../src/ui/controls/slider.js';
+import { createSection } from '../src/ui/controls/section.js';
+import { createToggleSwitch } from '../src/ui/controls/toggleSwitch.js';
+
+// os 8 sliders de verdade da Ilusão (nomes, faixas e padrões de illusion/index.js)
+const pct = (v) => `${v}%`;
+const DEFS = [
+  { key: 'zoom', label: 'Zoom', min: 25, max: 400, step: 1, def: 100, fmt: pct },
+  { key: 'twist', label: 'Torção', min: 0, max: 100, step: 1, def: 0, fmt: pct },
+  { key: 'warp', label: 'Ondular', min: 0, max: 100, step: 5, def: 0, fmt: pct },
+  { key: 'trail', label: 'Rastro', min: 0, max: 100, step: 5, def: 0, fmt: pct },
+  { key: 'slices', label: 'Fatias', min: 0, max: 100, step: 5, def: 0, fmt: pct },
+  { key: 'misreg', label: 'Fora de registro', min: 0, max: 100, step: 5, def: 0, fmt: pct },
+  { key: 'margin', label: 'Margem', min: 0, max: 20, step: 1, def: 0, fmt: pct },
+  { key: 'tilt', label: 'Inclinação', min: 0, max: 100, step: 5, def: 40, fmt: pct },
+];
+const START = { zoom: 180, twist: 35, warp: 0, trail: 60, slices: 0, misreg: 15, margin: 4, tilt: 40 };
+const PRESETS = ['Padrão', 'Nuvem de formas', 'Pedra', 'Mármore', 'Jornal', 'Gravura', 'Varredura', 'Falha'];
+
+// ---------- o controle novo (mesma interface do createSlider + `def`) ----------
+function createRowSlider({ label, min, max, step = 1, value, def = min, formatValue = (v) => String(v), onChange }) {
+  const el = document.createElement('div');
+  el.className = 'control rs';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'slider');
+  el.setAttribute('aria-label', label);
+  el.setAttribute('aria-valuemin', String(min));
+  el.setAttribute('aria-valuemax', String(max));
+  const layer = (on) => {
+    const l = document.createElement('div');
+    l.className = 'rs-layer' + (on ? ' rs-on' : '');
+    if (on) l.setAttribute('aria-hidden', 'true');
+    const n = document.createElement('span');
+    n.className = 'rs-name';
+    n.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'rs-val';
+    l.append(n, v);
+    return l;
+  };
+  const base = layer(false);
+  const on = layer(true);
+  const edge = document.createElement('i');
+  edge.className = 'rs-edge';
+  el.append(base, on, edge);
+  const vals = el.querySelectorAll('.rs-val');
+
+  const clamp = (v) => Math.min(max, Math.max(min, v));
+  const stepify = (v) => Math.round((Math.round((v - min) / step) * step + min) * 1e6) / 1e6;
+  const ratioOf = (v) => (max === min ? 0 : (v - min) / (max - min));
+  let cur = clamp(value);
+  el.style.setProperty('--d', String(ratioOf(clamp(def))));
+
+  function paint() {
+    el.style.setProperty('--p', String(ratioOf(cur)));
+    const txt = formatValue(cur);
+    vals.forEach((v) => (v.textContent = txt));
+    el.setAttribute('aria-valuenow', String(cur));
+    el.setAttribute('aria-valuetext', txt);
+  }
+  function commit(v, silent) {
+    const next = stepify(clamp(v));
+    if (next === cur) return;
+    cur = next;
+    paint();
+    if (!silent) onChange?.(cur);
+  }
+
+  // arraste: posição "crua" (0..1) que anda com o mouse; Shift divide o passo por 10
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || el.querySelector('.rs-input')) return;
+    const onValue = e.target.classList?.contains('rs-val');
+    const r = el.getBoundingClientRect();
+    drag = { x: e.clientX, w: r.width || 1, raw: onValue ? ratioOf(cur) : (e.clientX - r.left) / (r.width || 1), moved: false, onValue };
+    try { el.setPointerCapture(e.pointerId); } catch { /* segue sem captura */ }
+    if (!onValue) {
+      el.classList.add('dragging');
+      commit(min + drag.raw * (max - min));
+    }
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 3 && drag.onValue) return;
+    drag.moved = true;
+    drag.x = e.clientX;
+    el.classList.add('dragging');
+    el.classList.toggle('fine', e.shiftKey);
+    drag.raw = Math.min(1, Math.max(0, drag.raw + (dx / drag.w) * (e.shiftKey ? 0.1 : 1)));
+    commit(min + drag.raw * (max - min));
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    el.classList.remove('dragging', 'fine');
+    try { el.releasePointerCapture(e.pointerId); } catch { /* ok */ }
+    if (d.onValue && !d.moved && e.type === 'pointerup') openInput();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('dblclick', (e) => {
+    if (e.target.classList?.contains('rs-val')) return;
+    commit(def);
+  });
+
+  function openInput() {
+    if (el.querySelector('.rs-input')) return;
+    const input = document.createElement('input');
+    input.className = 'rs-input';
+    input.inputMode = 'decimal';
+    input.value = String(cur);
+    input.setAttribute('aria-label', label);
+    el.appendChild(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const close = (apply) => {
+      if (done) return;
+      done = true;
+      const n = parseFloat(input.value.replace(',', '.'));
+      input.remove();
+      if (apply && Number.isFinite(n)) commit(n);
+      el.focus();
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') close(true);
+      else if (e.key === 'Escape') close(false);
+    });
+    input.addEventListener('blur', () => close(true));
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+
+  el.addEventListener('keydown', (e) => {
+    const big = (max - min) / 10 || step;
+    const k = e.shiftKey ? 10 : 1;
+    const moves = { ArrowRight: step * k, ArrowUp: step * k, ArrowLeft: -step * k, ArrowDown: -step * k, PageUp: big, PageDown: -big, Home: min - cur, End: max - cur };
+    if (e.key in moves) {
+      e.preventDefault();
+      commit(cur + moves[e.key]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      openInput();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      commit(def);
+    }
+  });
+
+  paint();
+  return {
+    el,
+    set value(v) { cur = stepify(clamp(v)); paint(); },
+    get value() { return cur; },
+  };
+}
+
+// ---------- montagem das três colunas ----------
+function build(panel, kind) {
+  const S = { ...START };
+  const ctrls = {};
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'rs-reset';
+  resetBtn.textContent = 'Padrão';
+  const sync = () => (resetBtn.hidden = DEFS.every((d) => S[d.key] === d.def));
+  const make = kind === 'now' ? createSlider : createRowSlider;
+  const els = DEFS.map((d) => {
+    const c = make({ label: d.label, min: d.min, max: d.max, step: d.step, value: S[d.key], def: d.def, formatValue: d.fmt, onChange: (v) => ((S[d.key] = v), sync()) });
+    ctrls[d.key] = c;
+    return c.el;
+  });
+  let body = els;
+  if (kind !== 'now') {
+    const list = document.createElement('div');
+    list.className = kind === 'grid' ? 'rs-grid' : 'rs-list';
+    list.append(...els);
+    body = [list];
+    const chips = document.createElement('div');
+    chips.className = 'pc';
+    PRESETS.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.classList.toggle('on', i === 1);
+      b.addEventListener('click', () => chips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)));
+      chips.appendChild(b);
+    });
+    panel.appendChild(createSection('Presets', [chips], { id: 'presets' }));
+  }
+  body.push(createToggleSwitch({ label: 'Seguir o mouse', value: false, onChange: () => {} }).el);
+  const section = createSection('Efeitos', body, { id: 'fx' });
+  if (kind !== 'now') {
+    section.querySelector('.control-section-header').appendChild(resetBtn);
+    resetBtn.addEventListener('click', () => {
+      DEFS.forEach((d) => ((S[d.key] = d.def), (ctrls[d.key].value = d.def)));
+      sync();
+    });
+    sync();
+  }
+  panel.appendChild(section);
+  return section;
+}
+
+const sections = { now: build(document.getElementById('p-now'), 'now'), row: build(document.getElementById('p-row'), 'row'), grid: build(document.getElementById('p-grid'), 'grid') };
+// altura só dos 8 sliders (sem o título da seção nem o botão de ligar)
+function measure() {
+  const h = {};
+  for (const k of ['now', 'row', 'grid']) {
+    const items = [...sections[k].querySelectorAll('.control-slider, .rs')];
+    const top = Math.min(...items.map((e) => e.getBoundingClientRect().top));
+    const bottom = Math.max(...items.map((e) => e.getBoundingClientRect().bottom));
+    h[k] = Math.round(bottom - top);
+  }
+  document.getElementById('s-now').textContent = `8 controles: ${h.now} px de altura`;
+  document.getElementById('s-row').textContent = `8 controles: ${h.row} px (${Math.round((1 - h.row / h.now) * 100)}% menos)`;
+  document.getElementById('s-grid').textContent = `8 controles: ${h.grid} px (${Math.round((1 - h.grid / h.now) * 100)}% menos)`;
+  window.__heights = h;
+}
+requestAnimationFrame(() => requestAnimationFrame(measure));
+document.fonts?.ready.then(measure);
+</script>
+</body>
+</html>
