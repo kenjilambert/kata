@@ -46,7 +46,13 @@ export const FINISHES = ['solid', 'dots', 'stripes', 'checker'];
 
 export const ICON_SHAPES = VIDEO_SHAPES;
 export const ORIENTS = ['tl', 'tr', 'br', 'bl'];
-const ATLAS_CELL = 128;
+// cada ícone ocupa ATLAS_CELL px BORDA A BORDA (sem margem nenhuma), dentro
+// de uma casa com ATLAS_PAD px a mais de cada lado onde a borda do próprio
+// ícone é esticada pra fora — o filtro da textura (e os mipmaps) lê o próprio
+// ícone na beirada, nunca a casa vizinha nem o vazio
+const ATLAS_CELL = 256;
+const ATLAS_PAD = 8;
+const ATLAS_SLOT = ATLAS_CELL + 2 * ATLAS_PAD;
 const ATLAS_COUNT = ICON_SHAPES.length * ORIENTS.length;
 const ATLAS_N = Math.ceil(Math.sqrt(ATLAS_COUNT));
 const MAX_RAMP = 8;
@@ -55,14 +61,23 @@ const LIGHT_DIR = new THREE.Vector3(0.45, 0.85, 0.6).normalize();
 // --- atlas de ícones (catálogo do Azulejo, 4 rotações cada) --------------
 function buildAtlas() {
   const c = document.createElement('canvas');
-  c.width = c.height = ATLAS_N * ATLAS_CELL;
+  c.width = c.height = ATLAS_N * ATLAS_SLOT;
   const ctx = c.getContext('2d');
+  const P = ATLAS_PAD;
+  const C = ATLAS_CELL;
   ICON_SHAPES.forEach((key, si) => {
     ORIENTS.forEach((o, oi) => {
       const idx = si * ORIENTS.length + oi;
-      const cx = (idx % ATLAS_N) * ATLAS_CELL + ATLAS_CELL / 2;
-      const cy = Math.floor(idx / ATLAS_N) * ATLAS_CELL + ATLAS_CELL / 2;
-      drawVideoShape(ctx, key, o, cx, cy, ATLAS_CELL * 0.98, 1, '#ffffff');
+      const x0 = (idx % ATLAS_N) * ATLAS_SLOT;
+      const y0 = Math.floor(idx / ATLAS_N) * ATLAS_SLOT;
+      const ix = x0 + P;
+      const iy = y0 + P;
+      drawVideoShape(ctx, key, o, ix + C / 2, iy + C / 2, C, 1, '#ffffff');
+      // estica a última linha/coluna de pixels do ícone pra dentro da margem
+      ctx.drawImage(c, ix, iy, C, 1, ix, y0, C, P); // cima
+      ctx.drawImage(c, ix, iy + C - 1, C, 1, ix, iy + C, C, P); // baixo
+      ctx.drawImage(c, ix, y0, 1, C + 2 * P, x0, y0, P, C + 2 * P); // esquerda (com cantos)
+      ctx.drawImage(c, ix + C - 1, y0, 1, C + 2 * P, ix + C, y0, P, C + 2 * P); // direita
     });
   });
   const tex = new THREE.CanvasTexture(c);
@@ -122,22 +137,29 @@ void main() {
 const ICON_GLSL = /* glsl */ `
 uniform sampler2D uAtlas;
 uniform float uAtlasN;
+uniform float uAtlasPad; // margem da casa, em fração da casa
 float iconMask(float idx, vec2 uv, float scale) {
   vec2 iuv = (uv - 0.5) / max(scale, 0.01) + 0.5;
-  if (scale >= 0.999) {
-    // ícone do tamanho do lado (ou maior): a borda da forma no atlas tem
-    // 1% de margem e um pixel de antisserrilhado, que viravam um filete de
-    // cor entre dois adesivos. Prende a leitura um pouco pra dentro da casa:
-    // a forma vai até a borda e nada vaza da casa vizinha.
-    iuv = clamp(iuv, 0.03, 0.97);
-  } else if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
+  // ícone do tamanho do lado ou maior: a forma vai até a borda do adesivo
+  // (o atlas desenha borda a borda), então o ícone de um adesivo encosta no
+  // do vizinho. Menor que o lado: fora do quadrado do ícone não tem nada.
+  if (scale >= 0.999) iuv = clamp(iuv, 0.0, 1.0);
+  else if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
   // +0.5 antes do floor e cx por subtração: mod()/divisão em float da GPU
   // erravam a casa quando idx é múltiplo de uAtlasN (ex. 36/9 = 3.999…),
   // e o ícone da 1ª coluna saía como um pedaço riscado de outro ícone.
   float cy = floor((idx + 0.5) / uAtlasN);
   float cx = idx - cy * uAtlasN;
-  vec2 auv = vec2((cx + iuv.x) / uAtlasN, 1.0 - (cy + 1.0 - iuv.y) / uAtlasN);
-  return texture2D(uAtlas, auv).a;
+  float inner = 1.0 - 2.0 * uAtlasPad;
+  vec2 auv = vec2(
+    (cx + uAtlasPad + iuv.x * inner) / uAtlasN,
+    1.0 - (cy + uAtlasPad + (1.0 - iuv.y) * inner) / uAtlasN
+  );
+  // recorte nítido em qualquer tamanho: em vez de usar o alfa borrado da
+  // textura direto, corta em 50% com um antisserrilhado de ~1 pixel de tela
+  float a = texture2D(uAtlas, auv).a;
+  float w = max(fwidth(a), 0.0001);
+  return clamp((a - 0.5) / w + 0.5, 0.0, 1.0);
 }
 float lineMask(vec2 f, float w) {
   if (w <= 0.0001) return 0.0;
@@ -359,9 +381,12 @@ function setIconPool(keys) {
   iconPool = ok.length ? ok : ICON_SHAPES;
 }
 
-function pickIcon(face, rng) {
+function pickIcon(face, rng, exact) {
   if (!face.icon || face.icon === 'none') return -1;
-  if (rng() >= face.iconDensity) return -1;
+  // exact: quem decide se tem ícone é quem chama (cubo mágico: um número
+  // exato de adesivos por lado); senão é sorteio pela proporção
+  if (exact === false) return -1;
+  if (exact === undefined && rng() >= face.iconDensity) return -1;
   const key = face.icon === 'random' ? iconPool[Math.floor(rng() * iconPool.length)] : face.icon;
   const orient = face.iconOrient === 'random' ? ORIENTS[Math.floor(rng() * 4)] : face.iconOrient;
   return iconIndex(key, orient);
@@ -557,6 +582,7 @@ export function createObjectEngine(outputCanvas) {
     uIconStrength: { value: 1 },
     uAtlas: { value: atlas },
     uAtlasN: { value: ATLAS_N },
+    uAtlasPad: { value: ATLAS_PAD / ATLAS_SLOT },
     uFinishCells: { value: 4 },
   };
 
@@ -827,18 +853,55 @@ export function createObjectEngine(outputCanvas) {
     const body = 1 - Math.min(0.3, p.bodyGap);
     const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
     const finishes = FACE_BASIS.map((_, fi) => faceFinish(p, fi));
-    // matriz local de cada adesivo (em unidades de cubinho), uma por face
-    const stickerLocal = FACE_BASIS.map((b) => {
+    // matriz local de cada adesivo (em unidades de cubinho, no referencial
+    // do cubinho). Sem vão, o adesivo passa 0,4% do cubinho SÓ pro lado onde
+    // tem outro adesivo da mesma face: encostando exato, o arredondamento das
+    // matrizes abria uma fresta de subpixel (o corpo preto aparecia como uma
+    // linha fininha); passando também na quina do cubo, a sobra de um lado
+    // brigava com o adesivo do outro lado e a aresta saía tracejada.
+    const OVER = 0.004;
+    const stickerMatrix = (fi, home) => {
+      const b = FACE_BASIS[fi];
       const n = new THREE.Vector3(...b.n);
-      _basis.makeBasis(new THREE.Vector3(...b.u), new THREE.Vector3(...b.v), n);
+      const u = new THREE.Vector3(...b.u);
+      const v = new THREE.Vector3(...b.v);
+      _basis.makeBasis(u, v, n);
       const rot = new THREE.Quaternion().setFromRotationMatrix(_basis);
-      // sem vão: o adesivo passa 0,4% do cubinho de cada lado. Encostando
-      // exato, o arredondamento das matrizes abria uma fresta de subpixel e o
-      // corpo preto aparecia como uma linha fininha entre os adesivos.
-      const side = p.gap > 0 ? body * (1 - p.gap) : body + 0.008;
-      return new THREE.Matrix4().compose(n.multiplyScalar(body / 2 + sd / 2), rot, new THREE.Vector3(side, side, sd));
-    });
+      const center = n.clone().multiplyScalar(body / 2 + sd / 2);
+      if (p.gap > 0) {
+        const side = body * (1 - p.gap);
+        return new THREE.Matrix4().compose(center, rot, new THREE.Vector3(side, side, sd));
+      }
+      const edge = N - 1;
+      const du = home[0] * b.u[0] + home[1] * b.u[1] + home[2] * b.u[2];
+      const dv = home[0] * b.v[0] + home[1] * b.v[1] + home[2] * b.v[2];
+      // na quina do cubo, o adesivo passa só até o MEIO da espessura do
+      // adesivo do outro lado (sd/2): fecha a quina sem deixar o corpo preto à
+      // mostra, e a lateral deste adesivo (na tinta) fica escondida dentro do
+      // outro. Passando a espessura inteira, essa lateral caía no mesmo plano
+      // da face do vizinho e virava um fio escuro na aresta.
+      const uP = du < edge ? OVER : sd / 2;
+      const uM = du > -edge ? OVER : sd / 2;
+      const vP = dv < edge ? OVER : sd / 2;
+      const vM = dv > -edge ? OVER : sd / 2;
+      center.addScaledVector(u, (uP - uM) / 2).addScaledVector(v, (vP - vM) / 2);
+      return new THREE.Matrix4().compose(center, rot, new THREE.Vector3(body + uP + uM, body + vP + vM, sd));
+    };
     const showCore = p.core !== false;
+    // ícones por lado: um número EXATO de adesivos (round(proporção × N²)),
+    // escolhidos por um sorteio à parte (não mexe no resto da semente)
+    const withIcon = new Set();
+    const pickRng = createRng((p.seed || 1) * 7919 + 13);
+    FACE_BASIS.forEach((_, fi) => {
+      const spots = [];
+      cube.cubies.forEach((c, ci) => { if (c.stickers.includes(fi)) spots.push(ci + ':' + fi); });
+      for (let i = spots.length - 1; i > 0; i--) {
+        const j = Math.floor(pickRng() * (i + 1));
+        [spots[i], spots[j]] = [spots[j], spots[i]];
+      }
+      const n = Math.round(Math.min(1, Math.max(0, p.faces[fi].iconDensity)) * spots.length);
+      spots.slice(0, n).forEach((k) => withIcon.add(k));
+    });
     const items = cube.cubies
       .filter((c) => c.surface || showCore)
       .map((c) => ({
@@ -846,7 +909,8 @@ export function createObjectEngine(outputCanvas) {
         lift: 0,
         stickers: c.stickers.map((fi) => ({
           fi,
-          icon: pickIcon(p.faces[fi], rng),
+          local: stickerMatrix(fi, c.home),
+          icon: pickIcon(p.faces[fi], rng, withIcon.has(cube.cubies.indexOf(c) + ':' + fi)),
           iconScale: p.faces[fi].iconScale,
           jitter: rng(),
           mixR: rng(),
@@ -871,7 +935,11 @@ export function createObjectEngine(outputCanvas) {
     const { moves, next } = planMoves(N, p.rubikAlgo, p.scramble, rng);
     const unit = 2 / N;
     const stickerTotal = items.reduce((s, it) => s + it.stickers.length, 0);
-    tileMesh = makeTileMesh(stickerTotal, stickerMaterial);
+    // laterais do adesivo: na tinta quando tem vão (aí a espessura aparece e
+    // uma lateral colorida virava fiapo de cor na quina); sem vão o adesivo é
+    // uma folha e a quina deixa ver um fio da lateral — na tinta ele virava
+    // uma linha escura na aresta, na cor do adesivo some
+    tileMesh = makeTileMesh(stickerTotal, p.gap > 0 ? stickerMaterial : tileMaterial);
     bodyMesh = makeTileMesh(items.length);
     const bd = bodyMesh.geometry.attributes.aData;
     for (let i = 0; i < items.length; i++) bd.setXYZ(i, -1, 1, 1);
@@ -880,7 +948,7 @@ export function createObjectEngine(outputCanvas) {
     let k = 0;
     items.forEach((it) => it.stickers.forEach((st) => fin.setX(k++, finishes[st.fi])));
     fin.needsUpdate = true;
-    rubik = { N, unit, cube, items, moves, next, faceCols, body, stickerLocal, poseKey: null };
+    rubik = { N, unit, cube, items, moves, next, faceCols, body, poseKey: null };
     shared.uYMin.value = -1;
     shared.uYMax.value = 1;
     const maxLift = chosen.size ? Math.max(1, Math.round(p.swapLift)) : 0;
@@ -939,7 +1007,7 @@ export function createObjectEngine(outputCanvas) {
       bodyMesh.setMatrixAt(ci, _m);
       bodyMesh.setColorAt(ci, _c.set(p.palette.ink));
       it.stickers.forEach((st) => {
-        _m.multiplyMatrices(_mw, r.stickerLocal[st.fi]);
+        _m.multiplyMatrices(_mw, st.local);
         tileMesh.setMatrixAt(k, _m);
         _n.set(...FACE_BASIS[st.fi].n).applyQuaternion(_q);
         if (p.stickerMode === 'ramp') {

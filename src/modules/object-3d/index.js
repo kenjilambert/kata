@@ -27,7 +27,7 @@ const L = {
     cylinder: 'Cilindro', obj: 'Modelo importado', importObj: 'Importar .obj / .stl', modelUp: 'Eixo pra cima', height: 'Altura', faces: 'Faces', face: 'Face',
     all: 'Todas', right: 'Direita', left: 'Esquerda', top: 'Topo', bottom: 'Base', front: 'Frente', back: 'Trás',
     div: 'Quadrados por lado', icon: 'Ícone', none: 'Nenhum', random: 'Aleatório', iconOrient: 'Rotação do ícone',
-    iconScale: 'Tamanho do ícone', iconDensity: 'Quantos têm ícone', iconStrength: 'Força do ícone',
+    iconScale: 'Tamanho do ícone', iconDensity: 'Quantos têm ícone', iconCount: 'Adesivos com ícone (por lado)', iconStrength: 'Opacidade do ícone',
     grid: 'Grade', gap: 'Vão entre quadrados', depth: 'Espessura', core: 'Miolo escuro', lines: 'Linhas',
     lineWeight: 'Peso da linha', density: 'Densidade da grade (malha)', twist: 'Torção',
     frag: 'Fragmentação', algorithm: 'Algoritmo', band: 'Faixa do gradiente', randomAlg: 'Aleatório', peel: 'Descascar',
@@ -57,7 +57,7 @@ const L = {
     cylinder: 'Cylinder', obj: 'Imported model', importObj: 'Import .obj / .stl', modelUp: 'Up axis', height: 'Height', faces: 'Faces', face: 'Face',
     all: 'All', right: 'Right', left: 'Left', top: 'Top', bottom: 'Bottom', front: 'Front', back: 'Back',
     div: 'Squares per side', icon: 'Icon', none: 'None', random: 'Random', iconOrient: 'Icon rotation',
-    iconScale: 'Icon size', iconDensity: 'How many get an icon', iconStrength: 'Icon strength',
+    iconScale: 'Icon size', iconDensity: 'How many get an icon', iconCount: 'Stickers with an icon (per side)', iconStrength: 'Icon opacity',
     grid: 'Grid', gap: 'Gap', depth: 'Thickness', core: 'Dark core', lines: 'Lines',
     lineWeight: 'Line weight', density: 'Grid density (mesh)', twist: 'Twist',
     frag: 'Fragments', algorithm: 'Algorithm', band: 'Gradient band', randomAlg: 'Random', peel: 'Peel',
@@ -485,6 +485,22 @@ export const objectModule = {
       hint.className = 'ob-net-hint';
       hint.textContent = tl('netHint');
       els.push(hint);
+      // tamanho do ícone em todos os lados (100% = o ícone cobre o lado e
+      // encosta no do adesivo vizinho; menor = sobra a cor do adesivo em volta)
+      els.push(
+        createSlider({
+          label: tl('iconScale'),
+          min: 20,
+          max: 100,
+          step: 1,
+          value: Math.round(Math.min(1, S.faces[0].iconScale) * 100),
+          formatValue: pct,
+          onChange: (v) => {
+            S.faces = S.faces.map((fc) => ({ ...fc, iconScale: v / 100 }));
+            update(true);
+          },
+        }).el
+      );
       els.push(createButton({ label: tl('shuffleIcons'), onClick: shuffleSides }).el);
       return els;
     }
@@ -570,7 +586,10 @@ export const objectModule = {
       const isTiles = S.shape === 'cube' || S.shape === 'tower';
       const objEls = [select('shape', shapeOpts, true, () => buildSidebar()), importBtn.el, fileInput];
       if (isRubik) {
+        // o tamanho muda quantos adesivos cada lado tem: refaz o painel (o
+        // máximo de 'Adesivos com ícone' acompanha) depois de soltar
         objEls.push(slider('cubeN', MIN_N, MAX_N, 1, { fmt: (v) => `${v}×${v}×${v}` }));
+        objEls[objEls.length - 1].addEventListener('change', () => buildSidebar());
         objEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
       }
       if (isTiles) objEls.push(slider('height', 0.4, 2.5, 0.05));
@@ -703,24 +722,41 @@ export const objectModule = {
           value: faceValue('iconOrient'),
           onChange: (v) => setFace('iconOrient', v),
         }).el,
-        createSlider({
-          label: tl('iconDensity'),
-          min: 0,
-          max: 100,
-          step: 1,
-          value: Math.round(faceValue('iconDensity') * 100),
-          formatValue: pct,
-          onChange: (v) => setFace('iconDensity', v / 100),
-        }).el,
-        createSlider({
-          label: tl('iconScale'),
-          min: 20,
-          max: 120,
-          step: 1,
-          value: Math.round(faceValue('iconScale') * 100),
-          formatValue: pct,
-          onChange: (v) => setFace('iconScale', v / 100),
-        }).el,
+        // cubo mágico: número exato de adesivos com ícone em cada lado (0 a
+        // N×N); nas outras formas o número de casas varia, então é proporção
+        isRubik
+          ? createSlider({
+              label: tl('iconCount'),
+              min: 0,
+              max: S.cubeN * S.cubeN,
+              step: 1,
+              value: Math.round(faceValue('iconDensity') * S.cubeN * S.cubeN),
+              formatValue: (v) => v + ' / ' + S.cubeN * S.cubeN,
+              onChange: (v) => setFace('iconDensity', v / (S.cubeN * S.cubeN)),
+            }).el
+          : createSlider({
+              label: tl('iconDensity'),
+              min: 0,
+              max: 100,
+              step: 1,
+              value: Math.round(faceValue('iconDensity') * 100),
+              formatValue: pct,
+              onChange: (v) => setFace('iconDensity', v / 100),
+            }).el,
+        // no cubo mágico o tamanho fica nos Lados (vale pra todos)
+        ...(isRubik
+          ? []
+          : [
+              createSlider({
+                label: tl('iconScale'),
+                min: 20,
+                max: 120,
+                step: 1,
+                value: Math.round(faceValue('iconScale') * 100),
+                formatValue: pct,
+                onChange: (v) => setFace('iconScale', v / 100),
+              }).el,
+            ]),
         slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
       );
       sidebar.appendChild(createSection(tl('faces'), faceEls, { id: 'faces' }));
