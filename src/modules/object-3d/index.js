@@ -50,7 +50,7 @@ const L = {
     field: 'Campo do Gradiente', bgCells: 'Resolução do fundo', bgScale: 'Escala das manchas', bgTurb: 'Turbulência', bgSpeed: 'Velocidade do fundo', bgFull: 'Formas coladas', bgColors: 'Cores do fundo', bgMono: 'Preto e branco', bgTheme: 'Cores do tema',
     bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
     finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez',
-    finishCells: 'Pontos por adesivo', sides: 'Lados', themeIcons: 'Usar ícones do tema', shuffleIcons: 'Sortear ícones', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
+    finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
     shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
@@ -80,7 +80,7 @@ const L = {
     field: 'Gradient field', bgCells: 'Background resolution', bgScale: 'Blob scale', bgTurb: 'Turbulence', bgSpeed: 'Background speed', bgFull: 'Shapes touching', bgColors: 'Background colors', bgMono: 'Black and white', bgTheme: 'Theme colors',
     bgFade: 'Fade background', bgMove: 'Moving background',
     finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker',
-    finishCells: 'Dots per sticker', sides: 'Sides', themeIcons: 'Use theme icons', shuffleIcons: 'Shuffle icons', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
+    finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: 'Icons (up to 6, one per side)', netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -280,18 +280,213 @@ export const objectModule = {
       if ((was === 'none' || !was) && icon !== 'none') Object.assign(f, { iconScale: 1, iconDensity: 1 });
       S.faces[i] = f;
     }
-    // um ícone por lado tirado das formas ligadas; lados que dividem a cor
-    // (pares opostos, com tema de 3 cores) ficam com formas diferentes
-    function iconsFromShapes(shuffle) {
-      let pool = (patternState.shapesAllowed || []).filter((k) => ICON_SHAPES.includes(k));
-      if (!pool.length) pool = [...ICON_SHAPES];
-      if (shuffle) {
-        const rng = createRng(randomSeed());
-        pool = pool.map((k) => [rng(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    // ---- lados: os ícones escolhidos e onde cada um fica ----
+    // Os ícones "escolhidos" são simplesmente os que estão nos lados (sem
+    // estado à parte): ligar um ícone põe ele num lado vazio ou repetido;
+    // desligar devolve esses lados pros outros escolhidos (ou deixa vazio).
+    const isIcon = (k) => k && k !== 'none' && k !== 'random';
+    function chosenIcons() {
+      return [...new Set(S.faces.map((f) => f.icon).filter(isIcon))];
+    }
+    function faceHex(fi) {
+      const cols = S.palette.colors;
+      const c = S.faces[fi].color;
+      if (c === 'ink') return S.palette.ink;
+      if (c === 'bg') return S.palette.bg;
+      if (typeof c === 'number' && cols[c % cols.length]) return cols[c % cols.length];
+      if (cols.length >= 6) return cols[fi];
+      return cols[Math.floor(fi / 2) % cols.length];
+    }
+    function toggleSideIcon(key) {
+      const chosen = chosenIcons();
+      if (chosen.includes(key)) {
+        const rest = chosen.filter((k) => k !== key);
+        S.faces.forEach((f, i) => {
+          if (f.icon !== key) return;
+          if (!rest.length) return setFaceIcon(i, 'none');
+          // o menos usado, e diferente do lado oposto (que divide a cor)
+          const used = (k) => S.faces.filter((x) => x.icon === k).length;
+          const opp = S.faces[i ^ 1].icon;
+          const pick = [...rest].sort((a, b) => (a === opp) - (b === opp) || used(a) - used(b))[0];
+          setFaceIcon(i, pick);
+        });
+      } else {
+        if (chosen.length >= FACE_KEYS.length) return;
+        let target = S.faces.findIndex((f) => !isIcon(f.icon));
+        if (target < 0) {
+          // sem lado vazio: pega um lado cujo ícone se repete em outro
+          for (let i = S.faces.length - 1; i >= 0 && target < 0; i--)
+            if (S.faces.filter((x) => x.icon === S.faces[i].icon).length > 1) target = i;
+        }
+        if (target >= 0) setFaceIcon(target, key);
       }
-      FACE_KEYS.forEach((_, i) => setFaceIcon(i, pool[i % pool.length]));
       update(true);
       buildSidebar();
+    }
+    function shuffleSides() {
+      const rng = createRng(randomSeed());
+      const icons = S.faces.map((f) => f.icon);
+      for (let i = icons.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [icons[i], icons[j]] = [icons[j], icons[i]];
+      }
+      icons.forEach((k, i) => setFaceIcon(i, k));
+      update(true);
+      buildSidebar();
+    }
+    function placeIcon(fi, key) {
+      setFaceIcon(fi, key);
+      update(true);
+      buildSidebar();
+    }
+    function swapSides(a, b) {
+      if (a === b) return;
+      const ka = S.faces[a].icon;
+      setFaceIcon(a, S.faces[b].icon);
+      setFaceIcon(b, ka);
+      update(true);
+      buildSidebar();
+    }
+
+    // ícone "armado" pelo toque (toca no ícone, depois no lado) — sobrevive
+    // ao rebuild da barra
+    let armedIcon = null;
+
+    // arrastar com o dedo ou o mouse (pointer events: funciona no celular).
+    // Solto em cima de um lado do cubo aberto = coloca/troca; sem arrastar
+    // (só um toque) = onTap.
+    function makeDraggable(el, { icon, face, onTap }) {
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button > 0) return;
+        e.preventDefault();
+        const sx = e.clientX;
+        const sy = e.clientY;
+        let ghost = null;
+        const move = (ev) => {
+          if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+          if (!ghost) {
+            ghost = el.cloneNode(true);
+            ghost.classList.add('ob-drag-ghost');
+            document.body.appendChild(ghost);
+          }
+          ghost.style.left = `${ev.clientX}px`;
+          ghost.style.top = `${ev.clientY}px`;
+          document.querySelectorAll('.ob-net-face.drop').forEach((x) => x.classList.remove('drop'));
+          document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ob-net-face')?.classList.add('drop');
+        };
+        const upHandler = (ev) => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', upHandler);
+          window.removeEventListener('pointercancel', upHandler);
+          if (!ghost) return onTap?.();
+          ghost.remove();
+          const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ob-net-face');
+          if (!target) return buildSidebar();
+          const fi = Number(target.dataset.face);
+          if (face != null) swapSides(face, fi);
+          else placeIcon(fi, icon);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', upHandler);
+        window.addEventListener('pointercancel', upHandler);
+      });
+    }
+
+    function buildSidesEditor() {
+      const els = [];
+      const chosen = chosenIcons();
+      const full = chosen.length >= FACE_KEYS.length;
+
+      // 1) escolher os ícones — mesma grade de formas das outras abas,
+      //    com limite de 6 (o número de lados do cubo)
+      const pick = document.createElement('div');
+      pick.className = 'control control-shape-grid';
+      const pickLabel = document.createElement('span');
+      pickLabel.className = 'control-label';
+      pickLabel.textContent = `${tl('sideIcons')} · ${chosen.length}/${FACE_KEYS.length}`;
+      const row = document.createElement('div');
+      row.className = 'shape-toggle-row';
+      ICON_SHAPES.filter((k) => SHAPES[k]).forEach((k) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'shape-toggle';
+        b.title = t(`shape_${k}`) || k;
+        const on = chosen.includes(k);
+        b.classList.toggle('active', on);
+        b.disabled = !on && full;
+        b.innerHTML = `<svg viewBox="0 0 26 26" width="26" height="26">${SHAPES[k].draw(26, 'currentColor', 'tl')}</svg>`;
+        b.addEventListener('click', () => toggleSideIcon(k));
+        row.appendChild(b);
+      });
+      pick.append(pickLabel, row);
+      els.push(pick);
+
+      // 2) os escolhidos, prontos pra arrastar (e o "vazio")
+      const tray = document.createElement('div');
+      tray.className = 'ob-net-tray';
+      [...chosen, 'none'].forEach((k) => {
+        const chip = document.createElement('div');
+        chip.className = 'ob-net-chip';
+        chip.classList.toggle('armed', armedIcon === k);
+        chip.title = k === 'none' ? tl('emptySide') : t(`shape_${k}`) || k;
+        chip.innerHTML =
+          k === 'none'
+            ? '<span class="ob-net-empty">–</span>'
+            : `<svg viewBox="0 0 26 26" width="26" height="26">${SHAPES[k].draw(26, 'currentColor', 'tl')}</svg>`;
+        makeDraggable(chip, {
+          icon: k,
+          onTap: () => {
+            armedIcon = armedIcon === k ? null : k;
+            buildSidebar();
+          },
+        });
+        tray.appendChild(chip);
+      });
+      els.push(tray);
+
+      // 3) o cubo aberto, como papel: topo em cima, a faixa do meio é
+      //    esquerda · frente · direita · trás, a base embaixo
+      const net = document.createElement('div');
+      net.className = 'ob-net';
+      const SPOTS = [
+        { fi: 2, r: 1, c: 2 },
+        { fi: 1, r: 2, c: 1 },
+        { fi: 4, r: 2, c: 2 },
+        { fi: 0, r: 2, c: 3 },
+        { fi: 5, r: 2, c: 4 },
+        { fi: 3, r: 3, c: 2 },
+      ];
+      SPOTS.forEach(({ fi, r, c }) => {
+        const cell = document.createElement('div');
+        cell.className = 'ob-net-face';
+        cell.dataset.face = String(fi);
+        cell.style.gridRow = String(r);
+        cell.style.gridColumn = String(c);
+        cell.style.background = faceHex(fi);
+        cell.style.color = S.palette.ink;
+        cell.title = tl(FACE_KEYS[fi]);
+        const k = S.faces[fi].icon;
+        if (isIcon(k) && SHAPES[k]) cell.innerHTML = `<svg viewBox="0 0 40 40">${SHAPES[k].draw(40, 'currentColor', S.faces[fi].iconOrient === 'random' ? 'tl' : S.faces[fi].iconOrient || 'tl')}</svg>`;
+        makeDraggable(cell, {
+          face: fi,
+          onTap: () => {
+            if (!armedIcon) return;
+            const k2 = armedIcon;
+            armedIcon = null;
+            placeIcon(fi, k2);
+          },
+        });
+        net.appendChild(cell);
+      });
+      els.push(net);
+
+      const hint = document.createElement('p');
+      hint.className = 'ob-net-hint';
+      hint.textContent = tl('netHint');
+      els.push(hint);
+      els.push(createButton({ label: tl('shuffleIcons'), onClick: shuffleSides }).el);
+      return els;
     }
 
     // --- helpers de controle ---
@@ -424,27 +619,9 @@ export const objectModule = {
       destroyers.push(themeSelect.destroy);
       sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
 
-      // ---- lados: qual ícone do Azulejo vai em cada lado do cubo ----
-      if (isRubik) {
-        const sideEls = FACE_KEYS.map((k, i) => {
-          const c = createIconSelect({
-            label: tl(k),
-            options: iconOptions(),
-            value: S.faces[i].icon || 'none',
-            onChange: (v) => {
-              setFaceIcon(i, v);
-              update(true);
-            },
-          });
-          destroyers.push(c.destroy);
-          return c.el;
-        });
-        sideEls.push(
-          createButton({ label: tl('themeIcons'), onClick: () => iconsFromShapes(false) }).el,
-          createButton({ label: tl('shuffleIcons'), onClick: () => iconsFromShapes(true) }).el
-        );
-        sidebar.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
-      }
+      // ---- lados: escolher até 6 ícones e arrastar cada um pro seu lado
+      //      num cubo aberto (no cubo girando, esquerda/direita não existe) ----
+      if (isRubik) sidebar.appendChild(createSection(tl('sides'), buildSidesEditor(), { id: 'sides' }));
 
       // ---- faces (por face no cubo; geral nas malhas) ----
       const faceEls = [];

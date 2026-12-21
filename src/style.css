@@ -3770,3 +3770,72 @@ body {
 .ob-shape-icon svg {
   display: block;
 }
+
+/* aba Objeto — editor de lados: ícones escolhidos + cubo aberto */
+.ob-net-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ob-net-chip {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+  cursor: grab;
+  user-select: none;
+}
+.ob-net-chip.armed {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ob-net-empty {
+  font-size: 18px;
+  color: var(--text-muted);
+}
+.ob-net {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, auto);
+  gap: 3px;
+  margin-top: 4px;
+}
+.ob-net-face {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.12s;
+}
+.ob-net-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ob-net-face.drop {
+  outline-color: var(--accent);
+}
+.ob-net-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.ob-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%) scale(1.1);
+  pointer-events: none;
+  opacity: 0.9;
+}

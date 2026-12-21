@@ -1,6 +1,7 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
 import { renderDynamicLogo, renderSoundLogo } from './ui/dynamicLogo.js';
+import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 
@@ -83,7 +84,14 @@ function updateLogoAndFavicon(moduleId) {
   // aba Som: em vez da grade aleatória de sempre, 3 barrinhas de
   // espectrômetro (ver renderSoundLogo em dynamicLogo.js) — lembra o
   // próprio módulo, não é só mais um padrão de formas soltas.
-  const logoSvg = currentModuleId === 'sound' ? renderSoundLogo() : renderDynamicLogo(gridSize);
+  // aba Objeto: cubo mágico 2×2 parado, só as camadas girando (ver
+  // ui/objectLogo.js) — embaralha e desfaz em loop, como o cubo da aba.
+  const logoSvg =
+    currentModuleId === 'sound'
+      ? renderSoundLogo()
+      : currentModuleId === 'object'
+        ? renderObjectLogo()
+        : renderDynamicLogo(gridSize);
   logoEl.innerHTML = logoSvg;
   // aba Gradiente: logo fica girando de cor sozinho (ver @keyframes
   // logo-hue-cycle em style.css) — as outras abas não ganham essa classe,
@@ -127,6 +135,12 @@ setInterval(() => {
   if (currentModuleId !== 'sound' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 198);
+
+// Objeto: o cubinho do logo gira uma camada por vez (6 quadros por giro)
+setInterval(() => {
+  if (currentModuleId !== 'object' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 110);
 
 document.title = 'Kata';
 
