@@ -62,6 +62,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   function moveActiveIndicator(mod) {
     const btn = tabs.querySelector(`[data-id="${mod.id}"]`);
+    // aba fora da fileira (Galeria): a pílula some em vez de ficar parada
+    activeIndicator.style.opacity = btn ? '' : '0';
     if (!btn) return;
     activeIndicator.style.left = `${btn.offsetLeft}px`;
     activeIndicator.style.top = `${btn.offsetTop}px`;
@@ -76,6 +78,11 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       b.classList.toggle('active', isActive);
       b.setAttribute('aria-selected', String(isActive));
       b.tabIndex = isActive ? 0 : -1;
+    });
+    modules.forEach((m) => {
+      if (!m.asideButton) return;
+      m.asideButton.classList.toggle('active', m === mod);
+      m.asideButton.setAttribute('aria-pressed', String(m === mod));
     });
     moveActiveIndicator(mod);
     content.setAttribute('aria-labelledby', `module-tab-${mod.id}`);
@@ -226,7 +233,15 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     return { circle, label };
   }
 
-  const buttons = modules.map((mod) => {
+  // módulo "aside" (a Galeria) não é um modo: não entra na fileira de abas,
+  // abre por um botão próprio no canto (mod.asideButton, ver main.js)
+  modules.forEach((mod) => {
+    if (!mod.aside || !mod.asideButton) return;
+    mod.asideButton.addEventListener('click', () => activate(mod));
+    mod.asideButton.addEventListener('pointerenter', () => prefetch(mod));
+  });
+
+  const buttons = modules.filter((mod) => !mod.aside).map((mod) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.id = mod.id;

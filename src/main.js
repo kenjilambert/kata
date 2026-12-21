@@ -82,6 +82,8 @@ const MODULES = [
   },
   {
     id: 'gallery',
+    aside: true,
+    asideButton: document.getElementById('module-tab-gallery'),
     label: () => t('tabGallery'),
     load: () => import('./modules/gallery/index.js').then((m) => m.galleryModule),
   },
@@ -187,6 +189,17 @@ setInterval(() => {
 }, 110);
 
 document.title = 'Kata';
+
+// botão da Galeria (fora da fileira de modos, ao lado do PT/EN)
+const GALLERY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
+function renderGalleryButton() {
+  const b = document.getElementById('module-tab-gallery');
+  b.innerHTML = GALLERY_ICON + '<span class="gallery-button-label"></span>';
+  b.querySelector('span').textContent = t('tabGallery');
+  b.setAttribute('aria-label', t('tabGallery'));
+}
+renderGalleryButton();
+onLangChange(renderGalleryButton);
 
 function renderLangSwitcher() {
   langSwitcherEl.innerHTML = '';

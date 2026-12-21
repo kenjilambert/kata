@@ -4423,7 +4423,7 @@ body {
 /* tablet / janela estreita (769–1060px): as 10 abas não cabem centralizadas
    entre o logo e o PT/EN. A fileira deixa de flutuar no meio, ocupa o espaço
    que sobra e rola de lado, como no celular. */
-@media (min-width: 769px) and (max-width: 1060px) {
+@media (min-width: 769px) and (max-width: 1090px) {
   .brand {
     position: static;
     transform: none;
@@ -4472,4 +4472,83 @@ body {
   margin: 0;
   max-width: 360px;
   line-height: 1.5;
+}
+
+/* canto direito do topo: PT/EN e a Galeria (que não é um modo, por isso
+   fica fora da fileira de abas). Quem empurra pro canto é este grupo. */
+.header-actions {
+  margin-left: auto;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.header-actions .lang-switcher {
+  margin-left: 0;
+}
+
+.gallery-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.gallery-button svg {
+  color: var(--accent);
+  transition: color 0.2s ease;
+}
+
+.gallery-button:hover {
+  border-color: var(--accent);
+}
+
+.gallery-button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.gallery-button.active svg {
+  color: currentColor;
+}
+
+.gallery-button:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1399px) {
+  .gallery-button {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gallery-button-label {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-actions {
+    margin-left: 8px;
+    gap: 6px;
+  }
+  .gallery-button {
+    width: 34px;
+    height: 34px;
+  }
 }
