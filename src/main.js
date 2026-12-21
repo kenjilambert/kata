@@ -161,7 +161,7 @@ setInterval(() => {
 setInterval(() => {
   if (currentModuleId !== 'illusion' || !pageVisible()) return;
   updateLogoAndFavicon();
-}, 160);
+}, 120);
 setInterval(() => {
   if (currentModuleId !== 'texture' || !pageVisible()) return;
   updateLogoAndFavicon();

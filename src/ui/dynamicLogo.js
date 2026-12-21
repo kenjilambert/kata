@@ -121,21 +121,32 @@ const BLUE = '#3aa1d8';
 const RED = '#ea4530';
 const ORIENTS = ['tl', 'tr', 'br', 'bl'];
 
-// Ilusão: 3×3 de quartos de círculo girando em onda diagonal — o mesmo
-// truque das figuras da aba (a forma não se move, só a direção muda e o
-// olho vê movimento).
+// Ilusão: o cubo do Avesso. O mesmo hexágono, com as três faces (creme,
+// vermelho, azul), vira de dentro pra fora: ora visto de cima, ora de baixo.
+// A silhueta não muda; só a leitura do olho, que é a ilusão da aba.
 let illusionLogoStep = 0;
 export function renderIllusionLogo() {
-  const size = 3;
   illusionLogoStep += 1;
-  const grid = Array.from({ length: size }, (_, r) =>
-    Array.from({ length: size }, (_, c) => ({
-      shape: 'quarterCircle',
-      orientation: ORIENTS[(Math.floor(illusionLogoStep / 2) + r + c) % 4],
-      color: (r + c) % 2 === 0 ? RED : r === 1 && c === 1 ? CREAM : BLUE,
-    }))
-  );
-  return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
+  const up = Math.floor(illusionLogoStep / 9) % 2 === 0;
+  const S = LOGO_ICON_SIZE;
+  const cx = S / 2;
+  const r = S * 0.46;
+  const k = Math.sqrt(3) / 2;
+  // vértices do hexágono (ponta pra cima) e o centro
+  const P = [0, 1, 2, 3, 4, 5].map((i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 3;
+    return [cx + r * Math.cos(a), cx + r * Math.sin(a)];
+  });
+  const C = [cx, cx];
+  const pt = (p) => p.map((v) => v.toFixed(2)).join(',');
+  const poly = (pts, fill) => `<polygon points="${pts.map(pt).join(' ')}" fill="${fill}"/>`;
+  // visto de cima: topo creme (0,1,C,5), lados vermelho/azul embaixo
+  // visto de baixo: base creme (3,4,C,2), lados em cima
+  const faces = up
+    ? [poly([P[0], P[1], C, P[5]], CREAM), poly([P[5], C, P[3], P[4]], RED), poly([C, P[1], P[2], P[3]], BLUE)]
+    : [poly([P[3], P[4], C, P[2]], CREAM), poly([P[4], P[5], P[0], C], BLUE), poly([C, P[0], P[1], P[2]], RED)];
+  void k;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${faces.join('')}</svg>`;
 }
 
 // Textura: dither ordenado (Bayer 4×4) de pontinhos, com o degradê andando

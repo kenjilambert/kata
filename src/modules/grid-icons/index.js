@@ -157,8 +157,8 @@ export const gridIconsModule = {
     // formato de exportação do PNG (o SVG sempre sai quadrado) — só
     // interessa na hora de exportar, não faz parte da "receita" do ícone,
     // então fica fora do state/snapshot (não polui presets nem histórico).
-    // abre ocupando a área toda (Tela); 1:1 e os outros viram recortes
-    let exportFrame = 'full';
+    // o Azulejo sempre abre quadrado (1:1); Tela fica como opção
+    let exportFrame = 'square';
     let formatPickerRef = null;
     // multiplicador do PNG exportado (1x = 1500px, ver DEFAULT_PNG_TARGET_SIZE
     // em core/export.js) — só na hora de exportar, fora do state/snapshot.
@@ -477,6 +477,8 @@ export const gridIconsModule = {
       // ciclo de setas), mas não deve ser o tema que a pessoa vê na
       // primeiríssima visita — pula pro primeiro tema "de verdade".
       applyTheme(themeKeys.find((key) => key !== 'blank') ?? themeKeys[0]);
+      // o Azulejo sempre abre numa grade 3×3
+      state.resolution = 3;
     }
 
     const root = document.createElement('div');
