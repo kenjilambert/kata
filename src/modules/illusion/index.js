@@ -88,6 +88,10 @@ const L = {
     brush: 'Tamanho do pincel', eraser: 'Borracha', clearPaint: 'Limpar pintura',
     paintHint: 'Com o pincel ligado, arrastar pinta em vez de mover o centro. A pintura fica por cima de qualquer figura e sai no PNG.',
     paintHintAv: 'No Avesso, Inverte vira os cubos onde você pinta.',
+    tc_light: 'Clara', tc_n: 'Cor',
+    textSec: 'Texto', textInput: 'O que escrever', textPh: 'Um título pro pôster', textOp: 'O texto', to_over: 'Por cima', to_inside: 'Figura dentro', to_cut: 'Recortado', to_invert: 'Inverte',
+    textColor: 'Cor do texto', textSize: 'Tamanho', textPos: 'Onde', tp_top: 'Em cima', tp_middle: 'No meio', tp_bottom: 'Embaixo', textAlign: 'Alinhar', ta_left: 'Esquerda', ta_center: 'Centro', ta_right: 'Direita',
+    textHint: 'Figura dentro: a ilusão só aparece dentro das letras. Recortado: as letras vazam a figura.',
     h_magnet: 'A grade é puxada pra onde o mouse está e torce em volta dele. Sem o mouse, o ímã passeia sozinho.',
     h_fraser: 'Só tem círculos, um dentro do outro. A corda torcida e o xadrez do fundo fazem parecer uma espiral.',
     h_stairs: 'Degraus em volta de um pátio que sobem pra sempre: as casas acesas dão a volta subindo e nunca chegam no alto.',
@@ -143,6 +147,10 @@ const L = {
     brush: 'Brush size', eraser: 'Eraser', clearPaint: 'Clear painting',
     paintHint: 'With the brush on, dragging paints instead of moving the center. The painting sits over any figure and goes into the PNG.',
     paintHintAv: 'In Inside out, Inverts flips the cubes where you paint.',
+    tc_light: 'Light', tc_n: 'Color',
+    textSec: 'Text', textInput: 'What to write', textPh: 'A title for the poster', textOp: 'The text', to_over: 'On top', to_inside: 'Figure inside', to_cut: 'Cut out', to_invert: 'Inverts',
+    textColor: 'Text color', textSize: 'Size', textPos: 'Where', tp_top: 'Top', tp_middle: 'Middle', tp_bottom: 'Bottom', textAlign: 'Align', ta_left: 'Left', ta_center: 'Center', ta_right: 'Right',
+    textHint: 'Figure inside: the illusion only shows inside the letters. Cut out: the letters punch through the figure.',
     h_magnet: 'The grid is pulled toward the mouse and twists around it. Without the mouse, the magnet wanders on its own.',
     h_fraser: 'There are only circles, one inside the other. The twisted cord and the checkered back make it look like a spiral.',
     h_stairs: 'Steps around a courtyard that climb forever: the lit tiles go around climbing and never reach the top.',
@@ -229,6 +237,12 @@ export const illusionState = {
   paintOp: 'invert',
   brush: 4,
   eraser: false,
+  text: '',
+  textOp: 'inside',
+  textColor: 0,
+  textSize: 100,
+  textPos: 'middle',
+  textAlign: 'center',
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -283,11 +297,29 @@ export const illusionModule = {
     let destroyers = [];
     let presetSel = 'default';
     let mine = loadMine();
-    const snap = () => ({ state: structuredClone(S), theme: patternState.themeKey || null });
+    const snap = () => ({
+      state: structuredClone(S),
+      theme: patternState.themeKey || null,
+      // as cores vão junto: um tema editado abre igual em outro navegador
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      paint: engine?.getPaint?.() || null,
+    });
+    let pendingPaint = null;
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return false;
       Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
       if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
+      if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
+        patternState.themeKey = p.theme || 'custom';
+        if (p.pattern.background) patternState.background = p.pattern.background;
+        patternState.colors = structuredClone(p.pattern.colors);
+        if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+      }
+      pendingPaint = p.paint || '';
+      if (engine) {
+        engine.setPaint(pendingPaint);
+        pendingPaint = null;
+      }
       return true;
     }
     // link com #illusion=…: abre esse resultado uma vez e limpa o endereço
@@ -317,6 +349,8 @@ export const illusionModule = {
 
     try {
       engine = createIllusionEngine(canvas);
+      if (pendingPaint) engine.setPaint(pendingPaint);
+      pendingPaint = null;
     } catch (err) {
       console.error(err);
       previewWrap.textContent = 'WebGL2';
@@ -346,8 +380,11 @@ export const illusionModule = {
       return pal;
     }
     function update() {
+      const tpal = illusionPalette();
+      const tcols = [tpal.ramp[0] || '#f1eec0', ...themeColors(tpal)];
       engine.setOptions({
         ...S,
+        textColor: tcols[Math.min(tcols.length - 1, S.textColor || 0)],
         speed: SPEEDS[S.speed] ?? 1,
         palette: illusionPalette(),
         shapes: patternState.shapesAllowed || [],
@@ -759,6 +796,42 @@ export const illusionModule = {
       fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 100, step: 5, value: S.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
       fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
+
+      // texto: um título por cima, recortado ou com a figura dentro
+      const textArea = document.createElement('textarea');
+      textArea.className = 'control-textarea';
+      textArea.rows = 2;
+      textArea.placeholder = tl('textPh');
+      textArea.value = S.text;
+      textArea.setAttribute('aria-label', tl('textInput'));
+      textArea.addEventListener('input', () => {
+        const had = !!S.text.trim();
+        S.text = textArea.value;
+        update();
+        if (had !== !!S.text.trim()) {
+          buildSidebar();
+          sidebar.querySelector('.control-textarea')?.focus();
+        }
+      });
+      const textLabel = document.createElement('label');
+      textLabel.className = 'control-label';
+      textLabel.textContent = tl('textInput');
+      const textEls = [textLabel, textArea];
+      if (S.text.trim()) {
+        textEls.push(seg('textOp', ['inside', 'cut', 'over', 'invert'].map((k) => ({ value: k, label: tl('to_' + k) })), { rebuild: true }));
+        if (S.textOp === 'over' || S.textOp === 'inside') {
+          const tpal = illusionPalette();
+          const tcols = [tpal.ramp[0] || '#f1eec0', ...themeColors(tpal)];
+          textEls.push(seg('textColor', tcols.map((c, i) => ({ value: i, label: i === 0 ? tl('tc_light') : tl('tc_n') + ' ' + i }))));
+        }
+        textEls.push(
+          createSlider({ label: tl('textSize'), min: 30, max: 100, step: 5, value: S.textSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.textSize = v), update()) }).el,
+          seg('textPos', ['top', 'middle', 'bottom'].map((k) => ({ value: k, label: tl('tp_' + k) }))),
+          seg('textAlign', ['left', 'center', 'right'].map((k) => ({ value: k, label: tl('ta_' + k) }))),
+          hint(tl('textHint'))
+        );
+      }
+      pane.appendChild(createSection(tl('textSec'), textEls, { id: 'il-text', collapsed: !S.text.trim() }));
 
       // pincel: pintar por cima da figura, como num pôster
       const paintEls = [createToggleSwitch({ label: tl('paintOn'), value: S.paintOn, onChange: (v) => ((S.paintOn = v), buildSidebar()) }).el];

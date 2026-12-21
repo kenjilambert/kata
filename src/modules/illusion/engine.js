@@ -80,6 +80,9 @@ uniform vec2 uPtr;       // mouse no espaço da figura
 uniform sampler2D uPaint; // pincel: onde a pessoa pintou (vermelho = pintado)
 uniform int uPaintOp;    // 0 nada, 1 trocar cores, 2 fundo, 3 inverter
 uniform float uWarp;     // Ondular: ondas que passam pela figura inteira
+uniform sampler2D uText; // texto do pôster (vermelho = letra)
+uniform int uTextOp;     // 0 nada, 1 por cima, 2 só dentro, 3 recortado, 4 inverte
+uniform vec3 uTextCol;
 uniform float uSteps;    // Escada: degraus no lado comprido
 uniform vec3 uStairBox;  // Escada: centro na tela e tamanho (feitos no JS)
 out vec4 outColor;
@@ -888,6 +891,13 @@ void main() {
       res = mix(res, alt, pm);
     }
   }
+  if (uTextOp > 0) {
+    float tk = texture(uText, gl_FragCoord.xy / uRes).r;
+    if (uTextOp == 1) res = mix(res, uTextCol, tk);
+    else if (uTextOp == 2) res = mix(uTextCol, res, tk);
+    else if (uTextOp == 3) res = mix(res, uInk, tk);
+    else res = mix(res, palNext(palNext(res)), tk);
+  }
   outColor = vec4(res, 1.0);
 }`;
 
@@ -1007,6 +1017,7 @@ export function createIllusionEngine(canvas) {
       curProg = P.prog;
       gl.uniform1i(loc.uAtlas, 0);
       if (loc.uPaint) gl.uniform1i(loc.uPaint, 2);
+      if (loc.uText) gl.uniform1i(loc.uText, 3);
     }
     if (curProg !== P.prog) {
       gl.useProgram(P.prog);
@@ -1014,7 +1025,7 @@ export function createIllusionEngine(canvas) {
     }
     U = P.U;
   }
-  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp'];
+  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol'];
   useKind('spiral');
   // as outras figuras compilam aos poucos, em segundo plano
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
@@ -1097,6 +1108,119 @@ export function createIllusionEngine(canvas) {
     paintDirty = true;
   }
 
+  // pintura em texto curto (pro link e pros presets): 128 colunas, 1 bit por
+  // casa, em sequências de mesmo valor
+  function getPaint() {
+    if (!paintUsed) return null;
+    const W = 128;
+    const H = Math.max(1, Math.round((W * paintCv.height) / paintCv.width));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const x = c.getContext('2d');
+    x.drawImage(paintCv, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data;
+    const runs = [];
+    let cur = 0;
+    let n = 0;
+    for (let i = 0; i < W * H; i++) {
+      const b = d[i * 4] > 127 ? 1 : 0;
+      if (b === cur) n++;
+      else runs.push(n.toString(36)), (cur = b), (n = 1);
+    }
+    runs.push(n.toString(36));
+    return W + 'x' + H + ':' + runs.join('.');
+  }
+  function setPaint(str) {
+    clearPaint();
+    const m = /^(\d+)x(\d+):(.*)$/.exec(str || '');
+    if (!m) return;
+    const W = +m[1];
+    const H = +m[2];
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const x = c.getContext('2d');
+    const img = x.createImageData(W, H);
+    let i = 0;
+    let b = 0;
+    for (const r of m[3].split('.')) {
+      const n = parseInt(r, 36) || 0;
+      for (let k = 0; k < n && i < W * H; k++, i++) {
+        img.data[i * 4] = b ? 255 : 0;
+        img.data[i * 4 + 3] = 255;
+      }
+      b = 1 - b;
+    }
+    x.putImageData(img, 0, 0);
+    paintCtx.imageSmoothingEnabled = true;
+    paintCtx.drawImage(c, 0, 0, paintCv.width, paintCv.height);
+    paintUsed = true;
+    paintDirty = true;
+    if (!playing && !rec) draw(tPaused);
+  }
+
+  // texto do pôster: desenhado numa imagem do tamanho da tela, refeita só
+  // quando o texto, o tamanho ou o quadro mudam
+  const textCv = document.createElement('canvas');
+  const textCtx = textCv.getContext('2d');
+  let textKey = '';
+  let textOn = false;
+  const textTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE3);
+  gl.bindTexture(gl.TEXTURE_2D, textTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.activeTexture(gl.TEXTURE0);
+  let fontReady = false;
+  document.fonts?.load('700 100px "Space Grotesk"').then(() => {
+    fontReady = true;
+    textKey = '';
+    if (!playing && !rec) draw(tPaused);
+  });
+  function ensureText() {
+    const txt = (opts.text || '').trim();
+    textOn = !!txt && opts.textOp && opts.textOp !== 'none';
+    if (!textOn) return;
+    const W = canvas.width;
+    const H = canvas.height;
+    const key = [txt, opts.textSize, opts.textPos, opts.textAlign, W, H, fontReady].join('|');
+    if (key === textKey) return;
+    textKey = key;
+    textCv.width = W;
+    textCv.height = H;
+    textCtx.fillStyle = '#000';
+    textCtx.fillRect(0, 0, W, H);
+    const lines = txt.toUpperCase().split(/\n/);
+    const pad = Math.min(W, H) * 0.06;
+    // o maior tamanho em que a linha mais longa cabe na largura
+    textCtx.font = '700 100px "Space Grotesk", sans-serif';
+    const widest = Math.max(...lines.map((l) => textCtx.measureText(l).width), 1);
+    let px = (100 * (W - 2 * pad)) / widest;
+    px = Math.min(px, ((H - 2 * pad) / lines.length) * 1.1);
+    px *= (opts.textSize ?? 100) / 100;
+    const lh = px * 0.98;
+    textCtx.font = '700 ' + px + 'px "Space Grotesk", sans-serif';
+    textCtx.fillStyle = '#f00';
+    textCtx.textBaseline = 'alphabetic';
+    const align = opts.textAlign || 'center';
+    textCtx.textAlign = align;
+    const x = align === 'left' ? pad : align === 'right' ? W - pad : W / 2;
+    const block = lh * lines.length;
+    const pos = opts.textPos || 'middle';
+    let y0 = pos === 'top' ? pad : pos === 'bottom' ? H - pad - block : (H - block) / 2;
+    lines.forEach((l, i) => textCtx.fillText(l, x, y0 + lh * (i + 1) - lh * 0.12));
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, textTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCv);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
   const tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
@@ -1172,6 +1296,11 @@ export function createIllusionEngine(canvas) {
     gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
     gl.uniform1i(U.uPaintOp, paintUsed ? { none: 0, swap: 1, bg: 2, invert: 3 }[opts.paintOp] ?? 0 : 0);
     gl.uniform1f(U.uWarp, (opts.warp ?? 0) / 100);
+    ensureText();
+    gl.uniform1i(U.uTextOp, textOn ? { over: 1, inside: 2, cut: 3, invert: 4 }[opts.textOp] ?? 0 : 0);
+    gl.uniform3fv(U.uTextCol, hexToRgb(opts.textColor || '#f2ecc8'));
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, textTex);
     uploadPaint();
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, paintTex);
@@ -1413,5 +1542,5 @@ export function createIllusionEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { paintAt, endPaint, clearPaint, hasPaint: () => paintUsed, setOptions, setLook, setPointer, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
+  return { getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paintUsed, setOptions, setLook, setPointer, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
 }
