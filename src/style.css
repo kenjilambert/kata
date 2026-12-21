@@ -4562,6 +4562,14 @@ body {
   border-radius: 50%;
 }
 
+/* o logo é redesenhado várias vezes por segundo. Se o mouse apertasse em cima
+   do desenho e ele fosse trocado antes de soltar, o navegador perdia o clique:
+   quem recebe o mouse é sempre o botão */
+.mode-ico,
+.mode-trigger > * {
+  pointer-events: none;
+}
+
 .mode-ico svg {
   display: block;
   width: 24px;
