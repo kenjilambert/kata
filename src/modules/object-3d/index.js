@@ -26,7 +26,7 @@ import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeS
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 const L = {
   pt: {
-    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Suave", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro",
+    themeHint: "Muda as cores do objeto e do fundo juntos.", blockObject: "Objeto", tabObj: "Objeto", tabBg: "Fundo", themeFormat: "Tema e formato", bgNone: "Sem fundo", bgNoneHint: "Transparente: o PNG sai só com o objeto, pra usar em cima de outra coisa.", finish2: "Acabamento da imagem", blockObjectSub: "o cubo e tudo que está nele", blockBg: "Fundo", blockBgSub: "o que fica atrás do objeto", blockImage: "Imagem", blockImageSub: "vale pros dois juntos", form: "Forma", sil_cube: "Cubo", sil_round: "Suave", sil_sphere: "Esfera", sil_cylinder: "Cilindro", sil_capsule: "Cápsula", silhouette: "Silhueta", cubeN: "Largura (cubinhos)", cubeH: "Altura (cubinhos)", sameAsCube: "cubo", towerHint: "Torre: nos lados só cabe meia volta, como nas torres de verdade.", importHint: "Um modelo seu vira objeto vestido de ícones (não gira como o cubo).", editingAll: "Editando todos os lados. Toque num lado do cubo aberto pra editar só ele.", editingOne: "Editando só o lado marcado.", editAll: "Editar todos os lados", of: "de", mixed: "Misturado", ofSticker: "do adesivo", icons: "Ícones", objColors: "Cores do objeto", stickers: "Adesivos e peças", gapOn: "Separar adesivos", perSec: "giros/s", turnPartialDeg: "Camada girando (parada)", apart: "Soltar peças", cubie: "cubinho", cubies: "cubinhos", bgColorLabel: "Cor do fundo", perRow: "por linha", slow: "Devagar", medium: "Médio", fast: "Rápido", bgSection: "Fundo", bgShapes: "Formas do fundo", grainOn: "Grão", grainAmount: "Quantidade de grão", rubikAlgo: "Padrão dos giros", turnSpeed: "Velocidade", bgCells: "Formas", bgScale: "Tamanho das manchas", bgSpeed: "Velocidade", core: "Cubinhos de dentro",
     shape: 'Objeto', cube: 'Cubo', tower: 'Torre', sphere: 'Esfera', torus: 'Toro', knot: 'Nó', capsule: 'Cápsula',
     cylinder: 'Cilindro', obj: 'Modelo importado', importObj: 'Importar .obj / .stl', modelUp: 'Eixo pra cima', height: 'Altura', faces: 'Faces', face: 'Face',
     all: 'Todas', right: 'Direita', left: 'Esquerda', top: 'Topo', bottom: 'Base', front: 'Frente', back: 'Trás',
@@ -43,7 +43,7 @@ const L = {
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', az: 'Câmera em volta', el: 'Câmera de cima',
     fov: 'Lente', zoom: 'Zoom', roll: 'Inclinar', offX: 'Mover pro lado', offY: 'Mover pra cima', yaw: 'Virar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
-    png: 'Baixar PNG', record: 'Gravar vídeo', stop: 'Parar e baixar', lucky: 'Estou com sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar preset', copyLink: 'Copiar link', deletePreset: 'Apagar preset', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', seed: 'Semente',
+    png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', seed: 'Semente',
     newSeed: 'Sortear de novo', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
     moves: 'Movimentos', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
@@ -57,7 +57,7 @@ const L = {
     finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
-    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Soft", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies",
+    themeHint: "Changes the colors of the object and the background together.", blockObject: "Object", tabObj: "Object", tabBg: "Background", themeFormat: "Theme and format", bgNone: "None", bgNoneHint: "Transparent: the PNG comes out with only the object, to place over something else.", finish2: "Image finish", blockObjectSub: "the cube and everything on it", blockBg: "Background", blockBgSub: "what sits behind the object", blockImage: "Image", blockImageSub: "applies to both", form: "Shape", sil_cube: "Cube", sil_round: "Soft", sil_sphere: "Sphere", sil_cylinder: "Cylinder", sil_capsule: "Capsule", silhouette: "Silhouette", cubeN: "Width (cubies)", cubeH: "Height (cubies)", sameAsCube: "cube", towerHint: "Tower: the sides only fit half turns, like real tower puzzles.", importHint: "Your own model, dressed in icons (it does not turn like the cube).", editingAll: "Editing every side. Tap a side of the unfolded cube to edit only that one.", editingOne: "Editing only the marked side.", editAll: "Edit every side", of: "of", mixed: "Mixed", ofSticker: "of sticker", icons: "Icons", objColors: "Object colors", stickers: "Stickers and pieces", gapOn: "Separate stickers", perSec: "turns/s", turnPartialDeg: "Layer turning (still)", apart: "Pull pieces out", cubie: "cubie", cubies: "cubies", bgColorLabel: "Background color", perRow: "per row", slow: "Slow", medium: "Medium", fast: "Fast", bgSection: "Background", bgShapes: "Background shapes", grainOn: "Grain", grainAmount: "Grain amount", rubikAlgo: "Turn pattern", turnSpeed: "Speed", bgCells: "Shapes", bgScale: "Blob size", bgSpeed: "Speed", core: "Inner cubies",
     shape: 'Object', cube: 'Cube', tower: 'Tower', sphere: 'Sphere', torus: 'Torus', knot: 'Knot', capsule: 'Capsule',
     cylinder: 'Cylinder', obj: 'Imported model', importObj: 'Import .obj / .stl', modelUp: 'Up axis', height: 'Height', faces: 'Faces', face: 'Face',
     all: 'All', right: 'Right', left: 'Left', top: 'Top', bottom: 'Bottom', front: 'Front', back: 'Back',
@@ -74,7 +74,7 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
-    png: 'Download PNG', record: 'Record video', stop: 'Stop and download', lucky: "I'm feeling lucky", presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save preset', copyLink: 'Copy link', deletePreset: 'Delete preset', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
+    png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', seed: 'Seed',
     newSeed: 'Reroll', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
@@ -242,6 +242,7 @@ export const objectModule = {
     migrateState(S);
     let savedPresets = loadSaved();
     let presetSel = 'default';
+    let panelTab = 'object';
     // link com #object=…: abre esse resultado (uma vez; depois limpa o
     // endereço pra um recarregar não desfazer o que a pessoa mexeu)
     const fromLink = presetFromHash();
@@ -291,6 +292,7 @@ export const objectModule = {
         { structural }
       );
       resultTitle.textContent = `${t('tabObject')} · ${themeName()}`;
+      previewWrap.classList.toggle('ob-transparent', S.bgMode === 'none');
     }
     // mexer em tema/cor/forma compartilhados = virar "Personalizado"
     function customized() {
@@ -733,6 +735,13 @@ export const objectModule = {
               : v.startsWith('s:')
                 ? savedPresets[Number(v.slice(2))]?.preset
                 : null;
+            if (pick) {
+              // parte do Padrão: nada do preset anterior fica pra trás
+              const keepObj = S.shape === 'obj';
+              Object.assign(S, structuredClone(DEFAULT_STATE));
+              if (keepObj && engine.hasObj()) S.shape = 'obj';
+              S.inkOverride = null;
+            }
             if (pick && applyPreset(pick, S, patternState, { hasObj: engine.hasObj() })) {
               update(true);
               layout();
@@ -782,7 +791,6 @@ export const objectModule = {
         presetActions.append(delBtn.el);
       }
       presetEls.push(presetActions);
-      sidebar.appendChild(createSection(tl('presets'), presetEls, { id: 'presets' }));
 
       // ---- tema: o mesmo do Azulejo/Espelho (muda objeto E fundo) ----
       function renderThemeDots(key) {
@@ -814,10 +822,44 @@ export const objectModule = {
         },
       });
       destroyers.push(themeSelect.destroy);
-      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el, hint(tl('themeHint'))], { id: 'theme' }));
+      const formatSeg = createSegmented({
+        label: tl('format'),
+        options: FORMATS.map((f) => ({ value: f.value, label: f.caption })),
+        value: S.format,
+        onChange: (v) => {
+          S.format = v;
+          layout();
+          update(false);
+        },
+      }).el;
+      sidebar.appendChild(createSection(tl('themeFormat'), [themeSelect.el, formatSeg], { id: 'theme' }));
+
+      // ---- Objeto | Fundo: dois menus, um de cada vez ----
+      const switcher = document.createElement('div');
+      switcher.className = 'ob-switch';
+      switcher.setAttribute('role', 'tablist');
+      [['object', tl('tabObj')], ['bg', tl('tabBg')]].forEach(([id, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ob-switch-tab ob-switch-' + id;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(panelTab === id));
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          if (panelTab === id) return;
+          panelTab = id;
+          buildSidebar();
+          sidebar.scrollTop = 0;
+        });
+        switcher.appendChild(b);
+      });
+      sidebar.appendChild(switcher);
+      const objPane = document.createElement('div');
+      objPane.className = 'ob-pane';
+      const bgPane = document.createElement('div');
+      bgPane.className = 'ob-pane';
 
       // ================= OBJETO =================
-      sidebar.appendChild(blockHead(tl('blockObject'), tl('blockObjectSub'), ''));
       const isRubik = S.shape === 'rubik';
       const isObj = S.shape === 'obj';
 
@@ -893,7 +935,7 @@ export const objectModule = {
           slider('twist', -360, 360, 1, { fmt: deg })
         );
       formEls.push(createButton({ label: tl('importObj'), onClick: () => fileInput.click() }).el, fileInput, hint(tl('importHint')));
-      sidebar.appendChild(createSection(tl('form'), formEls, { id: 'shape' }));
+      objPane.appendChild(createSection(tl('form'), formEls, { id: 'shape' }));
 
       // ---- lados (cubo aberto) + o que vale pro lado escolhido ----
       if (isRubik) {
@@ -964,7 +1006,7 @@ export const objectModule = {
           slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
         );
         sideEls.push(sub);
-        sidebar.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
+        objPane.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
       } else {
         // modelo importado: um ícone só, espalhado pela malha
         const iconSel = createIconSelect({
@@ -985,7 +1027,7 @@ export const objectModule = {
             createSlider({ label: tl('iconScale'), min: 20, max: 120, step: 1, value: Math.round(faceValue('iconScale') * 100), formatValue: pct, onChange: (v) => setFace('iconScale', v / 100) }).el,
             slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
           );
-        sidebar.appendChild(createSection(tl('icons'), icEls, { id: 'sides' }));
+        objPane.appendChild(createSection(tl('icons'), icEls, { id: 'sides' }));
       }
 
       // ---- cores do objeto ----
@@ -1036,7 +1078,7 @@ export const objectModule = {
         ...(S.inkOverride ? [createButton({ label: tl('inkAuto'), onClick: () => { S.inkOverride = null; update(true); buildSidebar(); } }).el] : []),
         slider('light', 0, 100, 1, { fmt: pct, scale: 100 })
       );
-      sidebar.appendChild(createSection(tl('objColors'), colorEls, { id: 'colors' }));
+      objPane.appendChild(createSection(tl('objColors'), colorEls, { id: 'colors' }));
 
       // gerar paleta a partir de 1 cor (o mesmo do Azulejo) — fechado
       const harmonyRow = document.createElement('div');
@@ -1064,7 +1106,7 @@ export const objectModule = {
         value: patternState.harmonyCount,
         onChange: (v) => (patternState.harmonyCount = v),
       });
-      sidebar.appendChild(createSection(t('harmonySectionTitle'), [harmonyRow, harmonyCount.el], { id: 'harmony', collapsed: true }));
+      objPane.appendChild(createSection(t('harmonySectionTitle'), [harmonyRow, harmonyCount.el], { id: 'harmony', collapsed: true }));
 
       // ---- adesivos e peças (cubo mágico) ----
       if (isRubik) {
@@ -1083,7 +1125,7 @@ export const objectModule = {
           stEls.push(g);
         }
         stEls.push(toggle('core'));
-        sidebar.appendChild(createSection(tl('stickers'), stEls, { id: 'grid' }));
+        objPane.appendChild(createSection(tl('stickers'), stEls, { id: 'grid' }));
 
         // ---- giros ----
         const mvEls = [
@@ -1096,7 +1138,7 @@ export const objectModule = {
         if (S.turnAnim) g.append(slider('turnSpeed', 0.2, 8, 0.1, { structural: false, fmt: (v) => `${String(v).replace('.', getLang() === 'pt' ? ',' : '.')} ${tl('perSec')}` }));
         else g.append(slider('turnPartial', 0, 100, 1, { scale: 100, fmt: (v) => `${Math.round(v * 0.9)}°`, label: tl('turnPartialDeg') }));
         mvEls.push(g, seedStepper());
-        sidebar.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
+        objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
       }
 
       // ---- desmontar / soltar pedaços ----
@@ -1133,7 +1175,7 @@ export const objectModule = {
           );
         apEls.push(g);
       }
-      sidebar.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !S.apart }));
+      objPane.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !S.apart }));
 
       // ---- câmera e giro do objeto ----
       const camEls = [
@@ -1148,20 +1190,24 @@ export const objectModule = {
         slider('offY', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
         toggle('breathe', false),
       ];
-      sidebar.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
+      objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: true }));
 
       // ================= FUNDO =================
-      sidebar.appendChild(blockHead(tl('blockBg'), tl('blockBgSub'), 'bg'));
       const bgEls = [
         seg('bgMode', [
           { value: 'field', label: tl('field') },
           { value: 'solid', label: tl('solid') },
+          { value: 'none', label: tl('bgNone') },
         ], { structural: false, after: () => buildSidebar() }),
-        colorInput('bgColorLabel', () => patternState.background || S.palette.bg, (v) => {
-          patternState.background = v;
-          customized();
-        }),
       ];
+      if (S.bgMode === 'none') bgEls.push(hint(tl('bgNoneHint')));
+      else
+        bgEls.push(
+          colorInput('bgColorLabel', () => patternState.background || S.palette.bg, (v) => {
+            patternState.background = v;
+            customized();
+          })
+        );
       if (S.bgMode === 'field') {
         const g = document.createElement('div');
         g.className = 'ob-sub';
@@ -1202,7 +1248,7 @@ export const objectModule = {
           );
         bgEls.push(g);
       }
-      sidebar.appendChild(createSection(tl('bgSection'), bgEls, { id: 'bg' }));
+      bgPane.appendChild(createSection(tl('bgSection'), bgEls, { id: 'bg' }));
 
       // formas do fundo (as do Azulejo; também é de onde o ícone "Aleatório" sorteia)
       if (S.bgMode === 'field') {
@@ -1218,22 +1264,11 @@ export const objectModule = {
             update(true);
           },
         });
-        sidebar.appendChild(createSection(tl('bgShapes'), [shapesGrid.el], { id: 'shapes' }));
+        bgPane.appendChild(createSection(tl('bgShapes'), [shapesGrid.el], { id: 'shapes' }));
       }
 
       // ================= IMAGEM (os dois juntos) =================
-      sidebar.appendChild(blockHead(tl('blockImage'), tl('blockImageSub'), 'img'));
       const imgEls = [
-        createSegmented({
-          label: tl('format'),
-          options: FORMATS.map((f) => ({ value: f.value, label: f.caption })),
-          value: S.format,
-          onChange: (v) => {
-            S.format = v;
-            layout();
-            update(false);
-          },
-        }).el,
         toggle('grainOn', false, () => buildSidebar()),
       ];
       if (S.grainOn) {
@@ -1243,7 +1278,7 @@ export const objectModule = {
         imgEls.push(g);
       }
       imgEls.push(toggle('caption', false));
-      sidebar.appendChild(createSection(tl('poster'), imgEls, { id: 'poster' }));
+      bgPane.appendChild(createSection(tl('finish2'), imgEls, { id: 'poster' }));
 
       // ---- exportar ----
       let recBtn;
@@ -1275,8 +1310,17 @@ export const objectModule = {
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
       const actions = document.createElement('div');
       actions.className = 'mo-actions';
-      actions.append(luckyBtn.el, pngBtn.el, recBtn.el);
-      sidebar.appendChild(createSection(tl('export'), [actions], { id: 'export' }));
+      sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
+      const dock = document.createElement('div');
+      dock.className = 'ob-dock';
+      const dockPresets = document.createElement('div');
+      dockPresets.className = 'ob-dock-row ob-dock-presets';
+      dockPresets.append(presetEls[0], ...presetActions.children);
+      const dockExport = document.createElement('div');
+      dockExport.className = 'ob-dock-row';
+      dockExport.append(luckyBtn.el, pngBtn.el, recBtn.el);
+      dock.append(dockPresets, dockExport);
+      sidebar.appendChild(dock);
 
       sidebar.scrollTop = scrollTop;
     }

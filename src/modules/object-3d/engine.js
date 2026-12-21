@@ -1181,8 +1181,11 @@ export function createObjectEngine(outputCanvas) {
         tileMesh.setMatrixAt(k, _mw);
         _n.copy(st.nHome).applyQuaternion(_q);
         if (p.stickerMode === 'ramp') {
-          // rampa do tema pela altura (no mundo), com o dither do Gradiente
-          const yN = c.pos[1] / Math.max(1, 2 * (r.H - 1)) + 0.5;
+          // rampa do tema pela altura de ONDE O ADESIVO NASCEU (resolvido),
+          // com o dither do Gradiente. A cor é do adesivo e viaja com ele,
+          // como num cubo de verdade; pela altura de agora, a cor trocava
+          // de uma vez no fim de cada giro e a imagem piscava sem parar.
+          const yN = c.home[1] / Math.max(1, 2 * (r.H - 1)) + 0.5;
           let tt = Math.min(1, Math.max(0, (1 - yN - (p.gradPos - p.gradWidth / 2)) / Math.max(0.02, p.gradWidth)));
           tt += (st.jitter - 0.5) * p.dither;
           if (st.mixR < p.mix) tt = st.jitter;
@@ -1365,6 +1368,8 @@ export function createObjectEngine(outputCanvas) {
   const bgCanvas = document.createElement('canvas');
   function drawBackground(ctx, w, h) {
     const p = params;
+    // sem fundo: transparente (o PNG sai com o recorte do objeto)
+    if (p.bgMode === 'none') return;
     ctx.fillStyle = p.palette.bg;
     ctx.fillRect(0, 0, w, h);
     if (p.bgMode !== 'field') return;
@@ -1502,6 +1507,13 @@ export function createObjectEngine(outputCanvas) {
       ctx.fillStyle = pat;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
+      // sem fundo: o grão fica só em cima do objeto
+      if (params.bgMode === 'none') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(glCanvas, 0, 0, w, h);
+        ctx.restore();
+      }
     }
 
     if (params.caption) {
