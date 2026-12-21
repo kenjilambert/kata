@@ -21,7 +21,7 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = 'bb3b1973ab4e';
+const ASSET_VERSION = '8ce0b9a25ff5';
 const CACHE_NAME = `kata-${ASSET_VERSION}`;
 
 const PRECACHE = [

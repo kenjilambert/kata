@@ -43,13 +43,21 @@ uniform float uSeed;
 uniform int uMode;      // 0 duas cores, 1 com preto, 2 só cores
 uniform vec3 uCols[4];  // as cores do tema sem a tinta
 uniform int uColN;
+uniform float uColOff;   // por qual cor a sequência começa
+uniform float uShapeSize; // tamanho da forma dentro da casa (0.4 a 1)
+uniform int uRhythm;     // 0 uma forma por linha, 1 alternando, 2 uma só
+uniform int uShapeTurn;  // 1 = as formas giram de casa em casa
+uniform int uInvert;     // 1 = troca forma e fundo
+uniform float uInfK;     // Infinito: casas por lado
+uniform float uInfR;     // Infinito: quanto cada quadrado é maior que o de dentro
+uniform float uInfTurn;  // Infinito: giro de um nível pro outro (radianos)
 out vec4 outColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
 float ps; // tamanho de um pixel em unidades da figura
 
 vec3 seq(float i) {
-  int k = int(mod(i, float(uSeqN)));
+  int k = int(mod(i + uColOff, float(uSeqN)));
   return uSeq[k];
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -66,9 +74,11 @@ float maskAt(vec2 l, vec2 id, float f) {
   if (uShapeN < 1) return 0.0;
   // uma forma por anel/linha e a rotação em ordem (como um padrão do
   // Azulejo): a ilusão precisa de ritmo, sorteio em cada casa vira ruído
-  float k = floor(hash(vec2(3.0, id.y)) * float(uShapeN));
-  float rq = mod(id.x + id.y, 4.0);
-  vec2 c = l - 0.5;
+  float N = float(uShapeN);
+  float k = uRhythm == 1 ? mod(id.x + id.y, N) : floor(hash(vec2(3.0, uRhythm == 2 ? 0.0 : id.y)) * N);
+  float rq = uShapeTurn == 1 ? mod(id.x + id.y, 4.0) : 0.0;
+  vec2 c = (l - 0.5) / uShapeSize;
+  if (cheb(c) > 0.5) return 0.0;
   if (rq == 1.0) c = vec2(-c.y, c.x);
   else if (rq == 2.0) c = -c;
   else if (rq == 3.0) c = vec2(c.y, -c.x);
@@ -82,7 +92,7 @@ float maskAt(vec2 l, vec2 id, float f) {
 // volta (ângulo), então o id também. Ladrilho menor que o pixel vira a cor
 // média do tema em vez de chiado.
 vec3 col(float i) {
-  int k = int(mod(i, float(uColN)));
+  int k = int(mod(i + uColOff, float(uColN)));
   return uCols[k];
 }
 // cores de um ladrilho: fundo e forma
@@ -90,10 +100,11 @@ vec3 col(float i) {
 //   com preto:  cada anel/linha numa cor do tema, alternando com a tinta
 //   só cores:   as cores do tema em xadrez, sem tinta
 void tileColors(vec2 id, out vec3 bg, out vec3 fg) {
-  float par = mod(id.x + id.y, 2.0);
+  float par = mod(id.x + id.y + uColOff, 2.0);
   if (uMode == 0) { bg = par < 0.5 ? uLight : uInk; fg = par < 0.5 ? uInk : uLight; }
   else if (uMode == 1) { vec3 r = col(id.y); bg = par < 0.5 ? uInk : r; fg = par < 0.5 ? r : uInk; }
   else { bg = col(id.x + id.y); fg = col(id.x + id.y + 1.0); }
+  if (uInvert == 1) { vec3 t = bg; bg = fg; fg = t; }
 }
 vec3 tileAt(vec2 g, float wrap, float f) {
   vec2 id = floor(g);
@@ -106,11 +117,23 @@ vec3 tileAt(vec2 g, float wrap, float f) {
 }
 
 // Túnel: anéis que vêm na sua direção
+// quantas fatias numa volta: tem que fechar certo no ângulo onde a volta
+// emenda (à esquerda do centro). Liso: múltiplo do número de cores da
+// sequência. Ladrilhos: par (xadrez) e, só com cores, múltiplo delas também
+float snapSeq(float n) {
+  float N = float(uSeqN);
+  return N * max(2.0, floor(n / N + 0.5));
+}
+float snapTile(float n) {
+  float q = uMode == 2 ? (mod(float(uColN), 2.0) == 0.0 ? float(uColN) : 2.0 * float(uColN)) : 2.0;
+  return q * max(2.0, floor(n / q + 0.5));
+}
+
 vec3 tunnel(vec2 p) {
   float r = length(p);
   if (r < 0.012) return uInk;
   float a = atan(p.y, p.x);
-  float n = max(8.0, 2.0 * floor(uDensity * 0.5));
+  float n = snapTile(max(8.0, 2.0 * floor(uDensity * 0.5)));
   if (uShapes == 1) {
     vec2 g = vec2(a / TAU * n, -log(r) * n / TAU + uTime * 0.6);
     g.x += g.y * uTwist * 0.5;
@@ -131,9 +154,9 @@ vec3 tunnel(vec2 p) {
 vec3 spiral(vec2 p) {
   float r = max(length(p), 1e-4);
   float a = atan(p.y, p.x);
-  float n = max(4.0, floor(uDensity * 0.75));
+  float n = snapSeq(max(4.0, floor(uDensity * 0.75)));
   if (uShapes == 1) {
-    float m = max(6.0, floor(uDensity * 0.5));
+    float m = snapTile(max(6.0, floor(uDensity * 0.5)));
     vec2 L = vec2(a / TAU * m, log(r) * m / TAU);
     vec2 g = vec2(L.x + L.y * (0.15 + uTwist * 0.8) - uTime * 0.5, L.y - uTime * 0.3);
     return tileAt(g, m, ps * m / (TAU * r));
@@ -146,12 +169,12 @@ vec3 spiral(vec2 p) {
 vec3 wave(vec2 p) {
   float r = max(length(p), 1e-4);
   float a = atan(p.y, p.x);
-  float n = max(6.0, floor(uDensity));
+  float n = snapSeq(max(6.0, floor(uDensity)));
   float x = log(r) * (1.5 + uTwist * 3.0) - uTime * 0.5;
   float w = uWave == 1 ? tri(x) : sin(x * TAU);
   if (uShapes == 1) {
     // menos casas e onda mais curta: com forma em cada casa, mais que isso vira chiado
-    float m = 2.0 * max(4.0, floor(uDensity * 0.3));
+    float m = snapTile(2.0 * max(4.0, floor(uDensity * 0.3)));
     vec2 g = vec2(a / TAU * m + w * 0.14, log(r) * m / TAU - uTime * 0.25);
     return tileAt(g, m, ps * m / (TAU * r));
   }
@@ -253,15 +276,24 @@ vec3 swell(vec2 p) {
   return tileAt(g, 0.0, ps * k * m);
 }
 
-// Infinito: zoom sem fim, cada quadrado de dentro é o de fora em metade
+// Infinito: zoom sem fim. Cada nível é o de fora, uInfR vezes menor e
+// girado uInfTurn. O ponto fica no menor quadrado (girado) que o contém.
 vec3 infinite(vec2 p) {
-  float d = max(cheb(p), 1e-5);
-  float T = uTime * 0.35;
-  float z = log2(d) + fract(T);
-  float L = floor(z);
-  float s = exp2(fract(T) - L);
-  float k = max(2.0, floor(uDensity / 6.0));
-  vec2 g = p * s * k;
+  float lr = log(uInfR);
+  float f = fract(uTime * 0.35);
+  float k = uInfK;
+  if (uInfR < 1.9) k = 2.0 * ceil(k / 2.0); // 1,5 × casas tem que dar inteiro
+  float r = max(length(p), 1e-5);
+  float L0 = floor(log(r / 1.4143) / lr + f) - 1.0;
+  float L = L0;
+  vec2 q = p;
+  for (int i = 0; i < 6; i++) {
+    L = L0 + float(i);
+    q = rot(-(L - f) * uInfTurn) * p;
+    if (cheb(q) < exp((L + 1.0 - f) * lr)) break;
+  }
+  float s = exp((f - L) * lr);
+  vec2 g = q * s * k;
   return tileAt(g, 0.0, ps * s * k);
 }
 
@@ -286,12 +318,14 @@ vec3 moire(vec2 p) {
   vec2 g2 = rot(0.05 + uTwist * 0.1 + 0.04 * sin(uTime * 0.4)) * p * k * 1.035;
   float f = ps * k;
   // sempre listras finas: o efeito precisa de repetição fina (forma vira ruído)
-  vec2 o = vec2(0.18 + 0.1 * sin(uTime * 0.3), 0.0);
+  // uChecker 1 = dois anéis (a torção afasta os centros); 0 = anel e linhas
+  vec2 o = vec2(0.08 + uTwist * 0.3 + 0.1 * sin(uTime * 0.3), 0.0);
   float m1 = step(0.5, fract(length(p + o) * k));
-  float m2 = uShapes == 1 ? step(0.5, fract(length(p - o) * k)) : step(0.5, fract(g2.x));
+  float m2 = uChecker == 1 ? step(0.5, fract(length(p - o) * k)) : step(0.5, fract(g2.x));
   float band = floor(length(p) * 3.0);
-  vec3 a1 = uMode == 0 ? uLight : col(band);
-  vec3 c = mix(uInk, a1, abs(m1 - m2));
+  vec3 a1 = uMode == 0 ? (mod(uColOff, 2.0) < 0.5 ? uLight : uInk) : col(band);
+  vec3 a0 = uMode == 2 ? col(band + 1.0) : uMode == 0 && mod(uColOff, 2.0) >= 0.5 ? uLight : uInk;
+  vec3 c = mix(a0, a1, abs(m1 - m2));
   return mix(c, uMean, smoothstep(0.3, 0.9, f));
 }
 
@@ -396,7 +430,7 @@ export function createIllusionEngine(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN'])
+  for (const n of ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn'])
     U[n] = gl.getUniformLocation(prog, n);
 
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
@@ -430,7 +464,7 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1 };
+  let opts = { kind: 'spiral', density: 24, twist: 0.5, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0 };
   let raf = 0;
   let t0 = performance.now();
   let tPaused = 0; // tempo parado (pra retomar de onde estava)
@@ -461,7 +495,7 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uDensity, opts.density);
     gl.uniform1f(U.uTwist, opts.twist);
     gl.uniform1i(U.uWave, opts.wave === 'zigzag' ? 1 : 0);
-    gl.uniform1i(U.uChecker, opts.checker ? 1 : 0);
+    gl.uniform1i(U.uChecker, (opts.kind === 'moire' ? opts.moireMix !== 'lines' : opts.checker) ? 1 : 0);
     gl.uniform1i(U.uRepeat, opts.repeat);
     gl.uniform1i(U.uTaps, taps);
     gl.uniform3fv(U.uSeq, flat);
@@ -480,6 +514,14 @@ export function createIllusionEngine(canvas) {
     cols.forEach((c, i) => cf.set(hexToRgb(c), i * 3));
     gl.uniform3fv(U.uCols, cf);
     gl.uniform1i(U.uColN, cols.length);
+    gl.uniform1f(U.uColOff, opts.colorShift || 0);
+    gl.uniform1f(U.uShapeSize, Math.max(0.3, Math.min(1, (opts.shapeSize ?? 100) / 100)));
+    gl.uniform1i(U.uRhythm, opts.shapeRhythm === 'alt' ? 1 : opts.shapeRhythm === 'one' ? 2 : 0);
+    gl.uniform1i(U.uShapeTurn, opts.shapeTurn === false ? 0 : 1);
+    gl.uniform1i(U.uInvert, opts.invert ? 1 : 0);
+    gl.uniform1f(U.uInfK, Math.max(2, Math.min(10, opts.infCells || 4)));
+    gl.uniform1f(U.uInfR, [1.5, 2, 3].includes(opts.infStep) ? opts.infStep : 2);
+    gl.uniform1f(U.uInfTurn, ((opts.infTurn || 0) * Math.PI) / 180);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

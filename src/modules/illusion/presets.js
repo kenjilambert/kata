@@ -2,7 +2,8 @@
 // jeito diferente. "state" é aplicado por cima do Padrão.
 export const PRESETS = [
   { id: 'deep', name: { pt: 'Poço de formas', en: 'Shape well' }, state: { kind: 'tunnel', density: 40, twist: 0.3, colorMode: 'ink' } },
-  { id: 'zoom', name: { pt: 'Zoom sem fim', en: 'Endless zoom' }, state: { kind: 'infinite', density: 30, colorMode: 'ink' } },
+  { id: 'zoom', name: { pt: 'Zoom sem fim', en: 'Endless zoom' }, state: { kind: 'infinite', infCells: 5, colorMode: 'ink' } },
+  { id: 'zoomTurn', name: { pt: 'Zoom em espiral', en: 'Spiral zoom' }, state: { kind: 'infinite', infCells: 4, infStep: 1.5, infTurn: 12, colorMode: 'colors', shapeRhythm: 'one' } },
   { id: 'lens', name: { pt: 'Lente', en: 'Lens' }, state: { kind: 'swell', density: 44, colorMode: 'two' } },
   { id: 'kaleido', name: { pt: 'Caleidoscópio', en: 'Kaleidoscope' }, state: { kind: 'kaleido', density: 36, twist: 0.2, colorMode: 'ink' } },
   { id: 'moire', name: { pt: 'Ondas fantasma', en: 'Ghost waves' }, state: { kind: 'moire', density: 40, twist: 0.2, colorMode: 'two' } },

@@ -16,6 +16,22 @@ import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { createIllusionEngine, KINDS } from './engine.js';
 import { PRESETS } from './presets.js';
+import { buildSequence, themeColors } from './sequence.js';
+
+// Quantas listras/casas a figura desenha com essa densidade (as mesmas contas
+// do shader). Serve pra o + e o − só pararem em valores que mudam a imagem e
+// pra mostrar o número de verdade. null = a figura muda a cada passo.
+const fl = Math.floor;
+function countFor(kind, shapes, d, N, q) {
+  const sSeq = (n) => N * Math.max(2, fl(n / N + 0.5));
+  const sTile = (n) => q * Math.max(2, fl(n / q + 0.5));
+  if (kind === 'tunnel' && shapes) return sTile(Math.max(8, 2 * fl(d * 0.5)));
+  if (kind === 'spiral') return shapes ? sTile(Math.max(6, fl(d * 0.5))) : sSeq(Math.max(4, fl(d * 0.75)));
+  if (kind === 'wave') return shapes ? sTile(2 * Math.max(4, fl(d * 0.3))) : sSeq(Math.max(6, fl(d)));
+  if (kind === 'squares' && shapes) return 4 * Math.max(2, fl(d / 5));
+  if (kind === 'drift') return Math.max(8, fl(d * 0.6));
+  return null;
+}
 
 const L = {
   pt: {
@@ -30,7 +46,7 @@ const L = {
     h_drift: 'Borda clara de um lado, escura do outro: mesmo parado, parece que gira.',
     k_swell: 'Inchaço', k_infinite: 'Infinito', k_kaleido: 'Caleidoscópio', k_moire: 'Moiré', k_pulse: 'Pulso', k_swirl: 'Redemoinho',
     h_swell: 'Uma lente passeando por cima da grade: os ladrilhos estufam e voltam.',
-    h_infinite: 'Zoom sem fim: cada quadrado de dentro é o de fora, pela metade.',
+    h_infinite: 'Zoom sem fim: cada quadrado de dentro repete o de fora, menor.',
     h_kaleido: 'Fatias espelhadas de uma grade que gira e anda.',
     h_moire: 'Duas grades quase iguais, uma por cima da outra: aparecem ondas que não estão desenhadas.',
     h_pulse: 'As formas incham e murcham numa onda que sai do centro.',
@@ -39,7 +55,7 @@ const L = {
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com preto', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
-    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar',
+    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
   },
   en: {
@@ -54,7 +70,7 @@ const L = {
     h_drift: 'A light edge on one side, a dark one on the other: even still, it seems to turn.',
     k_swell: 'Swell', k_infinite: 'Infinite', k_kaleido: 'Kaleidoscope', k_moire: 'Moiré', k_pulse: 'Pulse', k_swirl: 'Whirlpool',
     h_swell: 'A lens wandering over the grid: the tiles swell and settle back.',
-    h_infinite: 'Endless zoom: each inner square is the outer one, at half size.',
+    h_infinite: 'Endless zoom: each inner square repeats the outer one, smaller.',
     h_kaleido: 'Mirrored slices of a grid that turns and moves.',
     h_moire: 'Two almost equal grids, one over the other: waves appear that are not drawn.',
     h_pulse: 'The shapes swell and shrink in a wave coming out of the center.',
@@ -63,7 +79,7 @@ const L = {
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With black', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
-    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center',
+    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
   },
 };
@@ -93,6 +109,15 @@ export const illusionState = {
   format: 'portrait',
   shapesOn: true,
   seed: 1,
+  shapeSize: 100,
+  shapeRhythm: 'row',
+  shapeTurn: true,
+  invert: false,
+  colorShift: 0,
+  infCells: 4,
+  infStep: 2,
+  infTurn: 0,
+  moireMix: 'rings',
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -274,6 +299,15 @@ export const illusionModule = {
       S.colorMode = pick(['two', 'ink', 'ink', 'colors']);
       S.shapesOn = Math.random() < 0.8;
       S.seed = 1 + Math.floor(Math.random() * 996);
+      S.shapeRhythm = pick(['row', 'row', 'alt', 'one']);
+      S.shapeSize = pick([100, 100, 85, 70]);
+      S.shapeTurn = Math.random() < 0.8;
+      S.invert = Math.random() < 0.3;
+      S.colorShift = Math.floor(Math.random() * 4);
+      S.infCells = 3 + Math.floor(Math.random() * 4);
+      S.infStep = pick([2, 2, 3, 1.5]);
+      S.infTurn = Math.random() < 0.5 ? 0 : pick([8, 15, 25]);
+      S.moireMix = pick(['rings', 'lines']);
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
       const k = themeKeys.filter((x) => x !== 'blank');
@@ -362,20 +396,68 @@ export const illusionModule = {
       figEls.push(hint(tl('h_' + S.kind)));
       pane.appendChild(createSection(tl('figure'), figEls, { id: 'il-figure' }));
 
-      // desenho
-      const drawEls = [
-        createToggleSwitch({ label: tl('shapesOn'), value: S.shapesOn, onChange: (v) => ((S.shapesOn = v), update(), buildSidebar()) }).el,
-      ];
-      if (S.shapesOn) {
-        const shuffle = createButton({ label: tl('reshuffle'), onClick: () => ((S.seed = 1 + Math.floor(Math.random() * 996)), update()) });
-        drawEls.push(shuffle.el, hint(tl('shapesHint')));
+      // formas (as opções só aparecem com elas ligadas; a Deriva não usa)
+      if (S.kind !== 'drift' && S.kind !== 'moire') {
+        const shEls = [
+          createToggleSwitch({ label: tl('shapesOn'), value: S.shapesOn, onChange: (v) => ((S.shapesOn = v), update(), buildSidebar()) }).el,
+        ];
+        if (S.shapesOn) {
+          const shuffle = createButton({ label: tl('reshuffle'), onClick: () => ((S.seed = 1 + Math.floor(Math.random() * 996)), update()) });
+          shEls.push(
+            shuffle.el,
+            seg('shapeRhythm', ['row', 'alt', 'one'].map((k) => ({ value: k, label: tl('r_' + k) })), { label: 'rhythm' }),
+            createSlider({ label: tl('shapeSize'), min: 40, max: 100, step: 5, value: S.shapeSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.shapeSize = v), update()) }).el,
+            createToggleSwitch({ label: tl('shapeTurn'), value: S.shapeTurn, onChange: (v) => ((S.shapeTurn = v), update()) }).el,
+            createToggleSwitch({ label: tl('invert'), value: S.invert, onChange: (v) => ((S.invert = v), update()) }).el,
+            hint(tl('shapesHint'))
+          );
+        }
+        pane.appendChild(createSection(tl('shapes'), shEls, { id: 'il-shapes' }));
       }
-      drawEls.push(
-        createStepper({ label: tl('density'), min: 6, max: 64, step: 2, value: S.density, onChange: (v) => ((S.density = v), update()) }).el
-      );
+
+      // desenho
+      const drawEls = [];
+      const STRIPED = ['tunnel', 'spiral', 'wave', 'squares'];
+      if (S.kind === 'infinite') {
+        drawEls.push(
+          createStepper({ label: tl('infCells'), min: 2, max: 10, step: 1, value: S.infCells, onChange: (v) => ((S.infCells = v), update()) }).el,
+          seg('infStep', [{ value: 2, label: '½' }, { value: 3, label: '⅓' }, { value: 1.5, label: '⅔' }]),
+          createSlider({ label: tl('infTurn'), min: 0, max: 45, step: 1, value: S.infTurn, formatValue: (v) => `${v}°`, onChange: (v) => ((S.infTurn = v), update()) }).el,
+          hint(tl('infHint'))
+        );
+      } else {
+        if (S.kind === 'moire')
+          drawEls.push(seg('moireMix', [{ value: 'rings', label: tl('m_rings') }, { value: 'lines', label: tl('m_lines') }], { rebuild: true }));
+        // só os valores que mudam a imagem; o número mostrado é o que se vê
+        const pal = paletteFromPattern(patternState, themeName());
+        const N = Math.min(8, buildSequence(pal, S.colorMode).length) || 2;
+        const cN = Math.min(4, themeColors(pal).length) || 2;
+        const q = S.colorMode === 'colors' ? (cN % 2 ? 2 * cN : cN) : 2;
+        const vals = [];
+        let last;
+        for (let d = 6; d <= 64; d += 2) {
+          const c = countFor(S.kind, S.shapesOn, d, N, q);
+          if (c === null) vals.push({ d, c: d });
+          else if (c !== last) vals.push({ d, c }), (last = c);
+        }
+        let idx = vals.findIndex((v) => v.d >= S.density);
+        if (idx < 0) idx = vals.length - 1;
+        const counted = countFor(S.kind, S.shapesOn, 24, N, q) !== null;
+        drawEls.push(
+          createStepper({
+            label: tl((STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' ? 'density' : 'cells'),
+            min: 0,
+            max: vals.length - 1,
+            step: 1,
+            value: idx,
+            formatValue: (i) => String(counted ? vals[i].c : vals[i].d),
+            onChange: (i) => ((S.density = vals[i].d), update()),
+          }).el
+        );
+      }
       if (['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'moire', 'swirl'].includes(S.kind) && !(S.kind === 'tunnel' && !S.checker && !S.shapesOn))
         drawEls.push(
-          createSlider({ label: tl('twist'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
+          createSlider({ label: tl(S.kind !== 'moire' ? 'twist' : S.moireMix === 'lines' ? 'angle' : 'spread'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
         );
       if (S.kind === 'wave')
         drawEls.push(seg('wave', [{ value: 'curve', label: tl('curve') }, { value: 'zigzag', label: tl('zigzag') }], { label: 'waveShape' }));
@@ -397,7 +479,10 @@ export const illusionModule = {
       // cores
       const colEls = [];
       if (S.kind === 'drift') colEls.push(hint(tl('driftColors')));
-      else colEls.push(seg('colorMode', [{ value: 'two', label: tl('c_two') }, { value: 'ink', label: tl('c_ink') }, { value: 'colors', label: tl('c_colors') }]));
+      else {
+        colEls.push(seg('colorMode', [{ value: 'two', label: tl('c_two') }, { value: 'ink', label: tl('c_ink') }, { value: 'colors', label: tl('c_colors') }], { rebuild: true }));
+        colEls.push(createButton({ label: tl('colorShift'), onClick: () => ((S.colorShift = ((S.colorShift || 0) + 1) % 12), update()) }).el);
+      }
       pane.appendChild(createSection(tl('colors'), colEls, { id: 'il-colors' }));
 
       // movimento
