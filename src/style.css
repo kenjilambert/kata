@@ -458,7 +458,7 @@ body {
   /* +15% (era 0 18px / clamp(13px,1.1vw,14px)) */
   /* com 9 abas a fileira não cabia entre o logo e o idioma em telas de
      notebook: o respiro lateral encolhe junto com a tela. */
-  padding: 0 clamp(9px, calc((100vw - 760px) / 30), 21px);
+  padding: 0 clamp(8px, calc((100vw - 900px) / 34), 21px);
   border-radius: var(--radius-pill);
   font-size: clamp(14px, 1.27vw, 16px);
   font-family: inherit;
@@ -878,6 +878,20 @@ body {
      (cantos só arredondados) por padrão, ficando com formato diferente
      do "Novo azulejo" (variant primary, que já ganha --radius-pill). */
   border-radius: var(--radius-pill);
+}
+
+/* guardar na galeria: só o ícone, redondo, ao lado dos três */
+.gi-stage-toolbar .gi-save-button {
+  flex: 0 0 auto;
+  width: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent-2);
+}
+.gi-save-button svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* botão "Novo azulejo" (regenerar) — o único da trilha que fica AZUL (não
@@ -2343,7 +2357,16 @@ body {
 }
 .kh-row {
   grid-auto-flow: row;
-  grid-template-columns: 48px 48px minmax(0, 1fr);
+  grid-template-columns: 48px 48px minmax(0, 1fr) 48px;
+}
+.kh-save {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--accent-2);
+}
+.kh-save svg {
+  display: block;
 }
 .kh-back .control-button-label,
 .kh-forward .control-button-label {
@@ -4225,3 +4248,210 @@ body {
 .il-row2 { margin-top: -6px; }
 .il-row2 > .control-label { display: none; }
 .il-preview { cursor: crosshair; }
+
+/* ---- aba Galeria ---- */
+.gl-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.gl-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+.gl-title {
+  margin: 0;
+  font-size: clamp(36px, 4.4vw, 64px);
+  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.gl-count {
+  margin: 8px 0 0;
+  color: var(--accent-2);
+  font-weight: 700;
+  font-size: 15px;
+}
+.gl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gl-filter {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gl-filter.is-active {
+  background: var(--gl-c, var(--text));
+  border-color: var(--gl-c, var(--text));
+  color: var(--bg);
+}
+.gl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px 18px;
+  align-items: start;
+}
+.gl-grid.is-empty {
+  flex: 1;
+  grid-template-columns: 1fr;
+  place-items: center;
+}
+.gl-item {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gl-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+  cursor: pointer;
+}
+.gl-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gl-thumb:hover,
+.gl-thumb:focus-visible {
+  border-color: var(--gl-c, var(--accent-2));
+  outline: none;
+}
+.gl-cap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+.gl-tag {
+  color: var(--gl-c, var(--text));
+  font-weight: 700;
+}
+.gl-date {
+  color: var(--text-muted);
+  flex: 1;
+}
+.gl-del {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gl-del:hover,
+.gl-del.is-sure {
+  color: var(--accent);
+  font-weight: 700;
+}
+.gl-empty {
+  max-width: 420px;
+  text-align: center;
+  padding: 40px 0;
+}
+.gl-empty-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  color: var(--accent);
+}
+.gl-empty-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.gl-empty-title {
+  margin: 0 0 10px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+}
+.gl-empty-body {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.gl-note {
+  margin: auto 0 0;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+@media (max-width: 768px) {
+  .gl-page {
+    padding: 20px 16px 24px;
+  }
+  .gl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .gl-cap {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .gl-date {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+
+/* tablet / janela estreita (769–1060px): as 10 abas não cabem centralizadas
+   entre o logo e o PT/EN. A fileira deixa de flutuar no meio, ocupa o espaço
+   que sobra e rola de lado, como no celular. */
+@media (min-width: 769px) and (max-width: 1060px) {
+  .brand {
+    position: static;
+    transform: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 12px;
+  }
+  .header-tabs-slot {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .module-tabs {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
+  }
+  .module-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .module-tabs button,
+  .module-tab-disabled {
+    flex-shrink: 0;
+  }
+  .lang-switcher {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+}

@@ -185,3 +185,14 @@ export function renderTypeLogo() {
   ];
   return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
 }
+
+// Galeria: duas peças guardadas, uma por cima da outra, e o marcador
+// vermelho (o mesmo desenho do botão "Guardar na galeria") preso na da frente
+export function renderGalleryLogo() {
+  const S = LOGO_ICON_SIZE;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">` +
+    `<rect x="3" y="13" width="23" height="23" fill="${BLUE}"/>` +
+    `<rect x="14" y="4" width="23" height="23" fill="${CREAM}"/>` +
+    `<path d="M21 4h10v17l-5-4.2-5 4.2z" fill="${RED}"/>` +
+    `</svg>`;
+}

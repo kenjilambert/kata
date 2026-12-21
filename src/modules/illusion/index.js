@@ -1106,18 +1106,6 @@ export const illusionModule = {
       dock.className = 'ob-dock';
       const r1 = document.createElement('div');
       r1.className = 'ob-dock-row ob-dock-presets';
-      const saveBtn = createButton({
-        label: tl('savePreset'),
-        onClick: () => {
-          let n = mine.length + 1;
-          while (mine.some((p) => p.name === tl('myPreset') + ' ' + n)) n++;
-          mine = [...mine, { name: tl('myPreset') + ' ' + n, ...snap() }];
-          storeMine(mine);
-          presetSel = 's:' + (mine.length - 1);
-          showToast(tl('presetSaved'));
-          buildSidebar();
-        },
-      });
       const linkBtn = createButton({
         label: tl('copyLink'),
         onClick: async () => {
@@ -1130,7 +1118,7 @@ export const illusionModule = {
           }
         },
       });
-      r1.append(presetSelect.el, saveBtn.el, linkBtn.el);
+      r1.append(presetSelect.el, linkBtn.el);
       if (presetSel.startsWith('s:')) {
         const delBtn = createButton({
           label: tl('deletePreset'),

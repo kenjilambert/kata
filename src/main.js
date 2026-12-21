@@ -1,9 +1,10 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderTypeLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
+import { setTabNavigator } from './core/gallery.js';
 
 initCustomCursor();
 
@@ -79,6 +80,11 @@ const MODULES = [
     label: () => t('tabVideo'),
     load: () => import('./modules/video-tiles/index.js').then((m) => m.videoTilesModule),
   },
+  {
+    id: 'gallery',
+    label: () => t('tabGallery'),
+    load: () => import('./modules/gallery/index.js').then((m) => m.galleryModule),
+  },
 ];
 
 const logoEl = document.getElementById('app-logo');
@@ -113,7 +119,9 @@ function updateLogoAndFavicon(moduleId) {
             ? renderTextureLogo()
             : currentModuleId === 'type'
               ? renderTypeLogo()
-              : renderDynamicLogo(gridSize);
+              : currentModuleId === 'gallery'
+                ? renderGalleryLogo()
+                : renderDynamicLogo(gridSize);
   // os intervalos chamam isto várias vezes por segundo; só mexe no DOM
   // (logo e favicon) quando o desenho mudou de verdade
   logoEl.classList.toggle('logo-hue-cycle', currentModuleId === 'gradient');
@@ -200,7 +208,8 @@ onLangChange(renderLangSwitcher);
 
 const app = document.getElementById('app');
 const moduleTabsSlot = document.getElementById('module-tabs-slot');
-createModuleSwitcher(app, MODULES, moduleTabsSlot, { onActivate: updateLogoAndFavicon });
+const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, { onActivate: updateLogoAndFavicon });
+setTabNavigator((id) => switcher.activateById(id));
 
 // Service worker (ver sw.js): offline + cache-first do que tem ?v=. Só em
 // produção — no dev (`py -m http.server`) um SW servindo do cache é

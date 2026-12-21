@@ -40,6 +40,7 @@ import {
   buildCustomShapeDefs as buildCustomShapeDefsFromList,
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
+import { addToGallery, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const LINEAR_GRADIENT_DIRECTIONS = [
   'left-to-right',
@@ -630,6 +631,28 @@ export const gridIconsModule = {
     stageToolbar.appendChild(variationsButton.el);
     stageToolbar.appendChild(luckyButton.el);
 
+    // guardar na galeria: o mesmo snapshot dos presets + miniatura do SVG
+    async function handleSaveToGallery(btnEl) {
+      try {
+        const snap = JSON.parse(JSON.stringify(buildBaseSnapshot()));
+        const thumb = await thumbFromSvg(currentFramedIconSvg);
+        await addToGallery({ tab: 'grid-icons', snap, thumb, ratio: EXPORT_FRAME_RATIOS[exportFrame] || 1 });
+        if (btnEl) flashExportSuccess(btnEl);
+        showToast(t('gallerySavedToast'), { kind: 'success', duration: 1800 });
+      } catch (err) {
+        console.error(err);
+        showToast(t('gallerySaveFailToast'), { kind: 'error' });
+      }
+    }
+    const saveGalleryButton = document.createElement('button');
+    saveGalleryButton.type = 'button';
+    saveGalleryButton.className = 'control-button control-button-default gi-save-button';
+    saveGalleryButton.innerHTML = TOOLBAR_ICONS.save;
+    saveGalleryButton.title = t('gallerySaveButton');
+    saveGalleryButton.setAttribute('aria-label', t('gallerySaveButton'));
+    saveGalleryButton.addEventListener('click', () => handleSaveToGallery(saveGalleryButton));
+    stageToolbar.appendChild(saveGalleryButton);
+
     // no mobile, os mesmos 3 botões viram ícones numa trilha vertical à
     // ESQUERDA do preview (em vez de pílulas com texto embaixo dele) — dá
     // mais altura livre pro painel de ajustes logo abaixo (ver
@@ -676,6 +699,10 @@ export const gridIconsModule = {
     toolbarRail.appendChild(regenerateRailButton);
     toolbarRail.appendChild(variationsRailButton);
     toolbarRail.appendChild(luckyRailButton);
+    const saveRailButton = createToolbarRailButton(TOOLBAR_ICONS.save, t('gallerySaveButton'), 'default', () =>
+      handleSaveToGallery(null)
+    );
+    toolbarRail.appendChild(saveRailButton);
     toolbarRail.appendChild(exportRailButton);
 
     // aba "Resultado / Variações / Histórico" — no desktop vira uma trilha
@@ -3185,6 +3212,12 @@ export const gridIconsModule = {
     render();
     renderHistory();
     applySnapshotFromLocationHash();
+    // veio da Galeria: abre o item guardado
+    const fromGallery = takePendingOpen('grid-icons');
+    if (fromGallery) {
+      applySnapshot(fromGallery);
+      showToast(t('galleryOpenedToast'), { kind: 'success', duration: 1800 });
+    }
 
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleStructureImage(file) });
 

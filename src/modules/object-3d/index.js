@@ -923,19 +923,6 @@ export const objectModule = {
       ];
       const presetActions = document.createElement('div');
       presetActions.className = 'mo-actions';
-      const saveBtn = createButton({
-        label: tl('savePreset'),
-        onClick: () => {
-          const base = tl('myPreset');
-          let n = savedPresets.length + 1;
-          while (savedPresets.some((p) => p.name === base + ' ' + n)) n++;
-          savedPresets = [...savedPresets, { name: base + ' ' + n, preset: snapshot(S, patternState) }];
-          storeSaved(savedPresets);
-          presetSel = 's:' + (savedPresets.length - 1);
-          showToast(tl('presetSaved'));
-          buildSidebar();
-        },
-      });
       const linkBtn = createButton({
         label: tl('copyLink'),
         onClick: async () => {
@@ -948,7 +935,7 @@ export const objectModule = {
           }
         },
       });
-      presetActions.append(saveBtn.el, linkBtn.el);
+      presetActions.append(linkBtn.el);
       if (presetSel.startsWith('s:')) {
         const delBtn = createButton({
           label: tl('deletePreset'),

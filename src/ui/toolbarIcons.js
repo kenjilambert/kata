@@ -17,6 +17,8 @@ export const TOOLBAR_ICONS = {
   variations: icon('<rect x="7" y="7" width="12" height="12" rx="1.5"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/>'),
   // estrela de 5 pontas — "sorte".
   lucky: icon('<path d="M12 3l2.2 5.6 6 .5-4.5 4 1.3 5.9L12 15.9 6.9 19l1.3-5.9-4.5-4 6-.5z"/>'),
+  // marcador — guardar na galeria (o mesmo desenho do botão das outras abas)
+  save: icon('<path d="M6 3h12v18l-6-5-6 5z"/>'),
   // seta pra cima saindo de uma bandeja — "exportar" (ícone clássico de
   // share/export, ex.: iOS). 4º ícone da trilha do preview, só no mobile.
   export: icon(

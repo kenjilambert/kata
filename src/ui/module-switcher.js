@@ -287,4 +287,12 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   }
   const fromReload = modules.find((mod) => mod.id === reopenId);
   if (modules.length) activate(fromHash || fromReload || modules[0]);
+
+  return {
+    // trocar de aba por código (ex.: a Galeria abrindo um item na aba dele)
+    activateById(id) {
+      const mod = modules.find((m) => m.id === id);
+      if (mod) activate(mod);
+    },
+  };
 }

@@ -3,11 +3,16 @@
 // (a aba decide o que é isso em capture/restore). O histórico fica na memória
 // por aba: trocar de aba e voltar não perde nada; recarregar a página perde.
 import { getLang } from '../core/i18n.js';
-import { createButton } from './controls/button.js';
+import { createButton, flashExportSuccess } from './controls/button.js';
+import { addToGallery, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
+import { showToast } from './toast.js';
+
+// marcador: guardar na galeria
+const SAVE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
 
 const L = {
-  pt: { back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão' },
-  en: { back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version' },
+  pt: { back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -117,7 +122,32 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     b.el.setAttribute('aria-label', tl(k));
   }
   listBtn.el.classList.add('kh-toggle');
-  row.append(backBtn.el, fwdBtn.el, listBtn.el);
+  // guardar na galeria: o estado inteiro (igual ao do histórico) + miniatura
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'control-button control-button-default kh-save';
+  saveBtn.innerHTML = SAVE_ICON;
+  saveBtn.title = tl('save');
+  saveBtn.setAttribute('aria-label', tl('save'));
+  saveBtn.addEventListener('click', async () => {
+    flush();
+    let snap;
+    try {
+      snap = JSON.parse(JSON.stringify(capture()));
+    } catch {
+      return showToast(tl('saveFail'), { kind: 'error' });
+    }
+    const src = canvas?.();
+    try {
+      await addToGallery({ tab: id, snap, thumb: thumbFromCanvas(src), ratio: src?.width && src?.height ? src.width / src.height : 1 });
+      flashExportSuccess(saveBtn);
+      showToast(tl('saved'), { kind: 'success', duration: 1800 });
+    } catch (err) {
+      console.error(err);
+      showToast(tl('saveFail'), { kind: 'error' });
+    }
+  });
+  row.append(backBtn.el, fwdBtn.el, listBtn.el, saveBtn);
   const strip = document.createElement('div');
   strip.className = 'kh-strip';
   strip.setAttribute('role', 'list');
@@ -175,6 +205,26 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
 
   render();
+
+  // veio da Galeria: aplica o item assim que a aba terminar de montar
+  const fromGallery = takePendingOpen(id);
+  if (fromGallery) {
+    setTimeout(() => {
+      if (!el.isConnected) return;
+      restoring = true;
+      try {
+        restore(fromGallery);
+      } catch (err) {
+        console.error(err);
+      }
+      setTimeout(() => {
+        restoring = false;
+        record();
+        showToast(tl('opened'), { kind: 'success', duration: 1800 });
+      }, 120);
+    }, 150);
+  }
+
   return {
     el,
     record,

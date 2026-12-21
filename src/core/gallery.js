@@ -1,0 +1,134 @@
+// Galeria: o que a pessoa guardou, em qualquer aba, fica neste navegador
+// (IndexedDB, que aguenta as miniaturas sem estourar o limite do
+// localStorage). Cada item é o mesmo estado que o Histórico da aba usa,
+// então reabrir devolve tudo editável, na aba certa.
+//
+// item = { id, tab, snap, thumb, ratio, createdAt }
+
+const DB_NAME = 'kata-gallery';
+const STORE = 'items';
+let dbPromise = null;
+const listeners = new Set();
+
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('no indexedDB'));
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+        store.createIndex('createdAt', 'createdAt');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }).catch((err) => {
+    dbPromise = null;
+    throw err;
+  });
+  return dbPromise;
+}
+
+function run(mode, fn) {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        const out = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => resolve(out?.result ?? out);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      })
+  );
+}
+
+function changed() {
+  listeners.forEach((f) => {
+    try {
+      f();
+    } catch {}
+  });
+}
+
+export function onGalleryChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export async function addToGallery({ tab, snap, thumb = '', ratio = 1 }) {
+  const id = await run('readwrite', (s) => s.add({ tab, snap, thumb, ratio, createdAt: Date.now() }));
+  changed();
+  return id;
+}
+
+export async function listGallery() {
+  const items = await run('readonly', (s) => s.getAll());
+  return (items || []).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function removeFromGallery(id) {
+  await run('readwrite', (s) => s.delete(id));
+  changed();
+}
+
+// miniatura maior que a do Histórico (a galeria mostra em grade)
+export function thumbFromCanvas(src, size = 360) {
+  if (!src || !src.width || !src.height) return '';
+  try {
+    const k = size / Math.max(src.width, src.height);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(src.width * k));
+    c.height = Math.max(1, Math.round(src.height * k));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  } catch {
+    return '';
+  }
+}
+
+export function thumbFromSvg(svgString, size = 360) {
+  return new Promise((resolve) => {
+    if (!svgString) return resolve('');
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth || size;
+      const h = img.naturalHeight || size;
+      const c = document.createElement('canvas');
+      const k = size / Math.max(w, h);
+      c.width = Math.max(1, Math.round(w * k));
+      c.height = Math.max(1, Math.round(h * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try {
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      } catch {
+        resolve('');
+      }
+    };
+    img.onerror = () => resolve('');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+  });
+}
+
+// ---- abrir um item na aba dele ----
+// a Galeria deixa o item aqui e troca de aba; a aba, ao montar, pega e aplica
+let pending = null;
+export function setPendingOpen(tab, snap) {
+  pending = { tab, snap };
+}
+export function takePendingOpen(tab) {
+  if (!pending || pending.tab !== tab) return null;
+  const p = pending;
+  pending = null;
+  return p.snap;
+}
+
+// quem troca de aba (main.js registra o seletor de abas aqui)
+let navigate = null;
+export function setTabNavigator(fn) {
+  navigate = fn;
+}
+export function openTab(id) {
+  navigate?.(id);
+}
