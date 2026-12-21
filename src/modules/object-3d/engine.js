@@ -122,7 +122,13 @@ uniform sampler2D uAtlas;
 uniform float uAtlasN;
 float iconMask(float idx, vec2 uv, float scale) {
   vec2 iuv = (uv - 0.5) / max(scale, 0.01) + 0.5;
-  if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
+  if (scale >= 0.999) {
+    // ícone do tamanho do lado (ou maior): a borda da forma no atlas tem
+    // 1% de margem e um pixel de antisserrilhado, que viravam um filete de
+    // cor entre dois adesivos. Prende a leitura um pouco pra dentro da casa:
+    // a forma vai até a borda e nada vaza da casa vizinha.
+    iuv = clamp(iuv, 0.03, 0.97);
+  } else if (iuv.x < 0.0 || iuv.y < 0.0 || iuv.x > 1.0 || iuv.y > 1.0) return 0.0;
   // +0.5 antes do floor e cx por subtração: mod()/divisão em float da GPU
   // erravam a casa quando idx é múltiplo de uAtlasN (ex. 36/9 = 3.999…),
   // e o ícone da 1ª coluna saía como um pedaço riscado de outro ícone.
@@ -813,7 +819,11 @@ export function createObjectEngine(outputCanvas) {
       const n = new THREE.Vector3(...b.n);
       _basis.makeBasis(new THREE.Vector3(...b.u), new THREE.Vector3(...b.v), n);
       const rot = new THREE.Quaternion().setFromRotationMatrix(_basis);
-      return new THREE.Matrix4().compose(n.multiplyScalar(body / 2 + sd / 2), rot, new THREE.Vector3(body * (1 - p.gap), body * (1 - p.gap), sd));
+      // sem vão: o adesivo passa 0,4% do cubinho de cada lado. Encostando
+      // exato, o arredondamento das matrizes abria uma fresta de subpixel e o
+      // corpo preto aparecia como uma linha fininha entre os adesivos.
+      const side = p.gap > 0 ? body * (1 - p.gap) : body + 0.008;
+      return new THREE.Matrix4().compose(n.multiplyScalar(body / 2 + sd / 2), rot, new THREE.Vector3(side, side, sd));
     });
     const showCore = p.core !== false;
     const items = cube.cubies
@@ -1126,7 +1136,10 @@ export function createObjectEngine(outputCanvas) {
         scale: p.bgScale,
         turbulence: p.bgTurb,
         direction: 135,
-        shapeScale: 1,
+        // "formas coladas": o tamanho de cada forma (valor do campo × escala) é
+        // preso em 1 no desenho, então uma escala alta deixa toda forma do
+        // tamanho da casa — sem espaço entre elas; a cor continua vindo do campo
+        shapeScale: p.bgFull ? 1000 : 1,
       },
       p.bgMove ? time * (p.bgSpeed ?? 0.4) : 0
     );
