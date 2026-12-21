@@ -19,6 +19,7 @@ import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
 import { encodePreset, decodePreset } from '../object-3d/presets.js';
 import { showToast } from '../../ui/toast.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection } from '../../ui/patternEditors.js';
 
 // presets salvos neste navegador e link com #illusion=…
 const SAVE_KEY = 'kata-illusion-presets';
@@ -69,9 +70,9 @@ const L = {
     h_moire: 'Duas grades quase iguais, uma por cima da outra: aparecem ondas que não estão desenhadas.',
     h_pulse: 'As formas incham e murcham numa onda que sai do centro.',
     h_swirl: 'A grade torce pro meio e destorce, como água no ralo.',
-    shapesOn: 'Formas do Kata', shapesHint: 'As formas são as do tema, as mesmas do Azulejo. Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
+    shapesOn: 'Formas do Kata', shapesHint: 'As mesmas formas do Azulejo: o que você liga aqui vale lá também (até 16 de uma vez). Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
     density: 'Listras', twist: 'Torção', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
-    repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com preto', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
+    repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', copyLink: 'Link', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', linkCopied: 'Link copiado: quem abrir vê este resultado', linkFail: 'Não deu pra copiar o link', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
@@ -93,9 +94,9 @@ const L = {
     h_moire: 'Two almost equal grids, one over the other: waves appear that are not drawn.',
     h_pulse: 'The shapes swell and shrink in a wave coming out of the center.',
     h_swirl: 'The grid twists toward the middle and untwists, like water in a drain.',
-    shapesOn: 'Kata shapes', shapesHint: 'The shapes come from the theme, the same as in Azulejo. Off, the figure is plain.', reshuffle: 'Shuffle shapes',
+    shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Azulejo: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
-    repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With black', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
+    repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', copyLink: 'Link', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', linkCopied: 'Link copied: whoever opens it sees this result', linkFail: "Couldn't copy the link", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
@@ -234,12 +235,20 @@ export const illusionModule = {
       const k = patternState.themeKey;
       return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
     }
+    // a cor do fundo do Kata é a escura que entra entre as outras (a do
+    // Com o fundo e a das bordas): o mesmo Cor do fundo das outras abas
+    function illusionPalette() {
+      const pal = paletteFromPattern(patternState, themeName());
+      if (patternState.background) pal.ink = patternState.background;
+      return pal;
+    }
     function update() {
       engine.setOptions({
         ...S,
         speed: SPEEDS[S.speed] ?? 1,
-        palette: paletteFromPattern(patternState, themeName()),
+        palette: illusionPalette(),
         shapes: patternState.shapesAllowed || [],
+        shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
     }
@@ -437,6 +446,7 @@ export const illusionModule = {
         if (S.shapesOn) {
           const shuffle = createButton({ label: tl('reshuffle'), onClick: () => ((S.seed = 1 + Math.floor(Math.random() * 996)), update()) });
           shEls.push(
+            createPatternShapes({ onChange: () => update() }),
             shuffle.el,
             seg('shapeRhythm', ['row', 'alt', 'one'].map((k) => ({ value: k, label: tl('r_' + k) })), { label: 'rhythm' }),
             createSlider({ label: tl('shapeSize'), min: 40, max: 100, step: 5, value: S.shapeSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.shapeSize = v), update()) }).el,
@@ -462,7 +472,7 @@ export const illusionModule = {
         if (S.kind === 'moire')
           drawEls.push(seg('moireMix', [{ value: 'rings', label: tl('m_rings') }, { value: 'lines', label: tl('m_lines') }], { rebuild: true }));
         // só os valores que mudam a imagem; o número mostrado é o que se vê
-        const pal = paletteFromPattern(patternState, themeName());
+        const pal = illusionPalette();
         const N = Math.min(8, buildSequence(pal, S.colorMode).length) || 2;
         const cN = Math.min(4, themeColors(pal).length) || 2;
         const q = S.colorMode === 'colors' ? (cN % 2 ? 2 * cN : cN) : 2;
@@ -516,7 +526,9 @@ export const illusionModule = {
         colEls.push(seg('colorMode', [{ value: 'two', label: tl('c_two') }, { value: 'ink', label: tl('c_ink') }, { value: 'colors', label: tl('c_colors') }], { rebuild: true }));
         colEls.push(createButton({ label: tl('colorShift'), onClick: () => ((S.colorShift = ((S.colorShift || 0) + 1) % 12), update()) }).el);
       }
+      colEls.unshift(...createPatternColors({ onChange: () => update(), onRebuild: () => buildSidebar() }));
       pane.appendChild(createSection(tl('colors'), colEls, { id: 'il-colors' }));
+      pane.appendChild(createPatternHarmonySection({ onChange: () => update(), onRebuild: () => buildSidebar(), id: 'il-harmony' }));
 
       // movimento
       if (S.motion)

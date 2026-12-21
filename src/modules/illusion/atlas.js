@@ -11,8 +11,9 @@ export const ATLAS_MAX = ATLAS_GRID * ATLAS_GRID;
 // quando o tema não diz quais formas usar
 export const FALLBACK_SHAPES = ['quarterCircle', 'triangle', 'diamond', 'disc', 'cornerNotch', 'hourglass'];
 
-export function atlasKeys(allowed) {
-  const keys = (allowed || []).filter((k) => SHAPES[k]);
+// defs: as formas que dá pra desenhar (o catálogo + as da pessoa)
+export function atlasKeys(allowed, defs = SHAPES) {
+  const keys = (allowed || []).filter((k) => defs[k]);
   return (keys.length ? keys : FALLBACK_SHAPES).slice(0, ATLAS_MAX);
 }
 
@@ -25,16 +26,40 @@ function loadSvg(svg) {
   });
 }
 
-export async function buildAtlas(keys) {
+// forma enviada como imagem (máscara): o claro é a forma. Vira alfa.
+async function maskCell(url, S) {
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = reject;
+    i.src = url;
+  });
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, S, S);
+  const d = x.getImageData(0, 0, S, S);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const lum = (d.data[i] * 0.299 + d.data[i + 1] * 0.587 + d.data[i + 2] * 0.114) * (d.data[i + 3] / 255);
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+    d.data[i + 3] = lum;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+
+export async function buildAtlas(keys, defs = SHAPES) {
   const S = ATLAS_CELL;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S * ATLAS_GRID;
   const ctx = canvas.getContext('2d');
   const imgs = await Promise.all(
-    keys.map((k) =>
-      loadSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${SHAPES[k].draw(S, '#ffffff', 'tl', {})}</svg>`)
-    )
+    keys.map((k) => {
+      const def = defs[k] || SHAPES[k];
+      if (def.maskDataUrl) return maskCell(def.maskDataUrl, S).catch(() => null);
+      return loadSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${def.draw(S, '#ffffff', 'tl', {})}</svg>`).catch(() => null);
+    })
   );
-  imgs.forEach((img, i) => ctx.drawImage(img, (i % ATLAS_GRID) * S, Math.floor(i / ATLAS_GRID) * S, S, S));
+  imgs.forEach((img, i) => img && ctx.drawImage(img, (i % ATLAS_GRID) * S, Math.floor(i / ATLAS_GRID) * S, S, S));
   return canvas;
 }

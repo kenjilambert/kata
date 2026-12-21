@@ -442,13 +442,13 @@ export function createIllusionEngine(canvas) {
   let atlasKey = '';
   let shapeN = 0;
   let atlasJob = 0;
-  function ensureAtlas(allowed) {
-    const keys = atlasKeys(allowed);
+  function ensureAtlas(allowed, defs) {
+    const keys = atlasKeys(allowed, defs || undefined);
     const key = keys.join(',');
     if (key === atlasKey) return;
     atlasKey = key;
     const job = ++atlasJob;
-    buildAtlas(keys)
+    buildAtlas(keys, defs || undefined)
       .then((img) => {
         if (job !== atlasJob || !gl) return;
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -569,7 +569,7 @@ export function createIllusionEngine(canvas) {
 
   function setOptions(next) {
     opts = { ...opts, ...next };
-    ensureAtlas(opts.shapes);
+    ensureAtlas(opts.shapes, opts.shapeDefs);
     if (opts.motion) start();
     else {
       stop();

@@ -21,6 +21,7 @@ import { randomSeed, createRng } from '../../core/seed.js';
 import { showToast } from '../../ui/toast.js';
 import { createObjectEngine, ICON_SHAPES, FACE_KEYS, FINISHES, MIN_N, MAX_N, surfaceCount } from './engine.js';
 import { paletteFromPattern } from './palettes.js';
+import { createPatternColors, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, encodePreset, presetFromHash, HASH_KEY } from './presets.js';
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
@@ -1203,28 +1204,8 @@ export const objectModule = {
       }
 
       // ---- cores do objeto ----
-      const colorSw = createColorSwatches({
-        label: t('paletteLabel'),
-        colors: patternState.colors,
-        onChange: (colors) => {
-          patternState.colors = colors;
-          customized();
-          update(true);
-        },
-      });
-      const rotateBtn = createButton({
-        label: t('rotateColorsButton'),
-        onClick: () => {
-          patternState.colors = patternState.colors.map((e) => {
-            const { h, s: sat, l } = hexToHsl(e.color);
-            return { ...e, color: hslToHex(h + 30, sat, l) };
-          });
-          customized();
-          update(true);
-          buildSidebar();
-        },
-      });
-      const colorEls = [colorSw.el, rotateBtn.el];
+      // paleta e girar cores: o mesmo bloco de todas as abas (o fundo fica na aba Fundo)
+      const colorEls = createPatternColors({ background: false, custom: customized, onChange: () => update(true), onRebuild: () => buildSidebar() });
       if (isRubik)
         colorEls.push(
           seg('stickerMode', [
@@ -1253,32 +1234,7 @@ export const objectModule = {
       objPane.appendChild(createSection(tl('objColors'), colorEls, { id: 'colors' }));
 
       // gerar paleta a partir de 1 cor (o mesmo do Azulejo) — fechado
-      const harmonyRow = document.createElement('div');
-      harmonyRow.className = 'harmony-row';
-      const harmonyInput = document.createElement('input');
-      harmonyInput.type = 'color';
-      harmonyInput.title = t('harmonyBaseColorLabel');
-      harmonyInput.setAttribute('aria-label', t('harmonyBaseColorLabel'));
-      harmonyInput.value = patternState.harmonyBaseColor;
-      harmonyInput.addEventListener('input', () => (patternState.harmonyBaseColor = harmonyInput.value));
-      const harmonyBtn = createButton({
-        label: t('generateHarmonyButton'),
-        onClick: () => {
-          patternState.colors = generateHarmoniousPalette(patternState.harmonyBaseColor, patternState.harmonyCount);
-          customized();
-          update(true);
-          buildSidebar();
-        },
-      });
-      harmonyRow.append(harmonyInput, harmonyBtn.el);
-      const harmonyCount = createStepper({
-        label: t('harmonyCountLabel'),
-        min: 1,
-        max: 8,
-        value: patternState.harmonyCount,
-        onChange: (v) => (patternState.harmonyCount = v),
-      });
-      objPane.appendChild(createSection(t('harmonySectionTitle'), [harmonyRow, harmonyCount.el], { id: 'harmony', collapsed: true }));
+      objPane.appendChild(createPatternHarmonySection({ custom: customized, onChange: () => update(true), onRebuild: () => buildSidebar() }));
 
       // ---- adesivos e peças (cubo mágico) ----
       if (isRubik) {
