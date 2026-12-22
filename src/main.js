@@ -284,8 +284,8 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   panelHost: document.querySelector('.app-header'),
 });
 setTabNavigator((id) => switcher.activateById(id));
-mountPins(renderStudioLogo());
-dressModePanel(document.getElementById('mode-panel'), renderStudioLogo(), () => switcher.closeMenu());
+mountPins(renderStudioLogo({ onRed: true }));
+dressModePanel(document.getElementById('mode-panel'), renderStudioLogo({ onRed: true }), () => switcher.closeMenu());
 
 // Service worker (ver sw.js): offline + cache-first do que tem ?v=. Só em
 // produção — no dev (`py -m http.server`) um SW servindo do cache é

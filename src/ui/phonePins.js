@@ -1,29 +1,15 @@
-// Studio e Câmera sempre à vista no celular: dois botões fixos no canto de
-// baixo, ao alcance do dedão, em qualquer aba. Os mesmos dois abrem o menu de
-// modos; no pé dele ficam a Galeria e o idioma, que se usam bem menos.
+// Studio sempre à vista no celular: um botão fixo no canto de baixo, ao alcance
+// do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
+// ficam a Galeria e o idioma, que se usam bem menos.
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
-import { PHONE_ICON } from './phone.js';
 
 const L = {
-  pt: { studio: 'Studio', camera: 'Câmera', gallery: 'Galeria', useCamera: 'Abrir a câmera no Studio' },
-  en: { studio: 'Studio', camera: 'Camera', gallery: 'Gallery', useCamera: 'Open the camera in Studio' },
+  pt: { studio: 'Studio', gallery: 'Galeria' },
+  en: { studio: 'Studio', gallery: 'Gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const SAVED = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
-
-// outra aba pediu a câmera: o Studio pega o recado quando termina de montar
-let asked = false;
-export function askCamera() {
-  asked = true;
-  window.dispatchEvent(new Event('kata:camera')); // o Studio já aberto atende na hora
-  if (asked) openTab('studio');
-}
-export function takeCamera() {
-  const was = asked;
-  asked = false;
-  return was;
-}
 
 const make = (cls, icon, onClick) => {
   const b = document.createElement('button');
@@ -38,24 +24,19 @@ const make = (cls, icon, onClick) => {
   return b;
 };
 
-function pair(cls, logo, done) {
-  const studio = make(`${cls} is-studio`, logo, () => (done?.(), openTab('studio')));
-  const cam = make(`${cls} is-cam`, PHONE_ICON.cam, () => (done?.(), askCamera()));
-  const name = () => {
-    studio.lastChild.textContent = tl('studio');
-    cam.lastChild.textContent = tl('camera');
-    cam.setAttribute('aria-label', tl('useCamera'));
-  };
+function studioButton(cls, logo, done) {
+  const b = make(`${cls} is-studio`, logo, () => (done?.(), openTab('studio')));
+  const name = () => (b.lastChild.textContent = tl('studio'));
   name();
   onLangChange(name);
-  return [studio, cam];
+  return b;
 }
 
-/** Os dois botões fixos. Quem mostra e esconde é o CSS (só no celular). */
+/** O botão fixo. Quem mostra e esconde é o CSS (só no celular). */
 export function mountPins(logo) {
   const box = document.createElement('div');
   box.className = 'phone-pins';
-  box.append(...pair('pin', logo));
+  box.append(studioButton('pin', logo));
   document.body.append(box);
 }
 
@@ -63,7 +44,7 @@ export function mountPins(logo) {
 export function dressModePanel(panel, logo, close) {
   const head = document.createElement('div');
   head.className = 'mode-head';
-  head.append(...pair('mode-big', logo, close));
+  head.append(studioButton('mode-big', logo, close));
   const foot = document.createElement('div');
   foot.className = 'mode-foot';
   const gallery = make('mode-small', SAVED, () => (close(), openTab('gallery')));

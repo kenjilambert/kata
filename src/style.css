@@ -5691,7 +5691,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .ob-dock { position: static; box-shadow: none; margin-top: 12px; }
 }
 
-/* ==== Studio e Câmera em destaque no celular (ui/phonePins.js) ==== */
+/* ==== Studio em destaque no celular (ui/phonePins.js) ==== */
 .phone-pins, .mode-head, .mode-foot { display: none; }
 @media (max-width: 768px) {
   .phone-pins {
@@ -5733,24 +5733,20 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
     transition: transform 0.16s var(--ease-smooth);
   }
   .pin:active, .mode-big:active { transform: scale(0.95); }
-  .pin.is-studio, .mode-big.is-studio { background: var(--accent-2); }
-  .pin.is-cam, .mode-big.is-cam { background: var(--accent); }
+  .pin.is-studio, .mode-big.is-studio { background: var(--accent); }
   .pin:focus-visible, .mode-big:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-  .pin[aria-pressed='true'] { background: var(--text); }
   .pin-ico { display: grid; place-items: center; }
-  .pin-ico svg { display: block; width: 22px; height: 22px; }
-  /* no Studio só falta a câmera: o nome dele já está no topo */
-  .studio-phone .pin.is-studio { display: none; }
-  .studio-phone:has(.is-typing) .phone-pins { display: none; }
-  .ps-bar { padding-right: 136px; }
-  .studio-phone .pp-tabs { padding-right: 72px; }
-  /* na Galeria não há ferramentas: os dois ocupam a faixa toda */
+  .pin-ico svg { display: block; width: 26px; height: 26px; }
+  /* dentro do Studio não precisa: o nome dele já está no topo */
+  .studio-phone .phone-pins { display: none; }
+  .ps-bar { padding-right: 82px; }
+  /* na Galeria não há ferramentas: ele ocupa a faixa toda */
   body:not(.studio-phone, .phone-ui) .phone-pins { left: 0; }
   body:not(.studio-phone, .phone-ui) .pin { flex: 1; grid-auto-flow: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
   body:not(.studio-phone, .phone-ui) :is(.lang-switcher, #module-tab-studio) { display: none; }
   .gl-page { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
-  /* menu de modos: os dois grandes em cima, Galeria e idioma no pé */
+  /* menu de modos: o Studio grande em cima, Galeria e idioma no pé */
   .mode-head, .mode-foot { display: flex; grid-column: 1 / -1; gap: 6px; }
   .mode-big {
     flex: 1;

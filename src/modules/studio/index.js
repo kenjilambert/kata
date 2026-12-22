@@ -39,7 +39,6 @@ import { createHandles, turn, inside, snapFrame } from './handles.js';
 import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
 import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
-import { takeCamera } from '../../ui/phonePins.js';
 import { showWhile } from '../../ui/loader.js';
 import { createCamera } from './camera.js';
 import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreScroll, createPager, createOptionStrip, createTabBar, openSheet } from '../../ui/phone.js';
@@ -2412,22 +2411,11 @@ export const studioModule = {
       if (id === 'layers' || id === 'light') stage.classList.add('ph-live');
       buildSidebar();
     }
-    // a câmera mora no botão vermelho fixo (ui/phonePins.js)
-    const pinCam = () => document.querySelector('.phone-pins .is-cam');
-    const paintPin = () => pinCam()?.setAttribute('aria-pressed', String(phone.matches && tab === 'cam' && !folded_));
-    const onCamera = () => {
-      if (!here() || !takeCamera()) return;
-      if (!phone.matches) return useCamera();
-      if (tab === 'cam' && !folded_) foldPanel(true);
-      else goTab('cam');
-    };
-    window.addEventListener('kata:camera', onCamera);
     function foldPanel(v) {
       folded_ = v;
       root.classList.toggle('is-folded', v);
       const b = sidebar.querySelector('.pp-tab.is-on');
       b?.setAttribute('aria-expanded', String(!v));
-      paintPin();
       layout();
     }
     function paintTop({ back, forward }) {
@@ -2637,8 +2625,7 @@ export const studioModule = {
         );
       }
       const panel = div('pp-panel pp-in-' + tab, ...phonePanel());
-      paintPin();
-      const names = ['add', 'fx', 'layers', 'light', 'presets', 'brush', 'colors', 'format', 'motion', 'plan'];
+      const names = ['add', 'cam', 'fx', 'layers', 'light', 'presets', 'brush', 'colors', 'format', 'motion', 'plan'];
       const tabs = createTabBar(names.map((id) => ({ id, name: tl('tab_' + id) })), tab, (id) => (id === 'add' ? addSheet() : id === tab ? foldPanel(!folded_) : goTab(id)));
       sidebar.append(panel, tabs);
       restoreScroll(sidebar);
@@ -2830,7 +2817,6 @@ export const studioModule = {
       () => document.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,
-      () => (window.removeEventListener('kata:camera', onCamera), pinCam()?.setAttribute('aria-pressed', 'false')),
       offPaste,
       () => window.removeEventListener('paste', onPasteVideo),
       stopCamera,
@@ -2853,8 +2839,6 @@ export const studioModule = {
       if (isVideoFile(sent)) useVideo(sent);
       else usePhoto(sent, 0);
     }
-    // veio pelo botão da câmera
-    if (takeCamera()) tab === 'cam' && !folded_ ? useCamera() : phone.matches ? goTab('cam') : useCamera();
     // uma vez por visita: solta fotos que nenhuma peça guardada usa mais
     if (!swept) {
       swept = true;

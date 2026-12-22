@@ -168,18 +168,19 @@ export function renderTextureLogo() {
 
 // Studio: a lente que abre a aba, encaixada numa peça do Azulejo (dois arcos).
 // Ela olha em volta devagar.
+// No botão vermelho do celular sai só em preto e creme, sem o fundo.
 let studioLogoStep = 0;
-export function renderStudioLogo() {
+export function renderStudioLogo({ onRed = false } = {}) {
   studioLogoStep += 1;
   const u = LOGO_ICON_SIZE / 24;
   const t = studioLogoStep * 0.12;
   const n = (v) => (v * u).toFixed(2);
   const [x, y] = [12 + 1.5 * Math.sin(t), 12 + 1.1 * Math.sin(t * 0.7)];
   return wrapSvg(
-    `<rect width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}" fill="${RED}"/>` +
-      `<path d="M${n(2)} ${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(2)}H${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(22)}Z" fill="${BLUE}"/>` +
-      `<circle cx="${n(x)}" cy="${n(y)}" r="${n(6.2)}" fill="#0a0a0a"/>` +
-      `<ellipse cx="${n(x - 2)}" cy="${n(y - 2.4)}" rx="${n(1.5)}" ry="${n(2.2)}" transform="rotate(35 ${n(x - 2)} ${n(y - 2.4)})" fill="#f1eec0"/>`
+    (onRed ? '' : `<rect width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}" fill="${RED}"/>`) +
+      `<path d="M${n(2)} ${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(2)}H${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(22)}Z" fill="${onRed ? '#0a0a0a' : BLUE}"/>` +
+      `<circle cx="${n(x)}" cy="${n(y)}" r="${n(6.2)}" fill="${onRed ? CREAM : '#0a0a0a'}"/>` +
+      `<ellipse cx="${n(x - 2)}" cy="${n(y - 2.4)}" rx="${n(1.5)}" ry="${n(2.2)}" transform="rotate(35 ${n(x - 2)} ${n(y - 2.4)})" fill="${onRed ? '#0a0a0a' : '#f1eec0'}"/>`
   );
 }
 
