@@ -2,7 +2,10 @@
 // com as formas do Kata bem pequenas, como pixel. Quatro jeitos (meio-tom,
 // pontilhado, forma por tom, linhas), distorções por cima e uma lente que
 // segue o mouse. O tempo anda num círculo: o vídeo emenda o fim no começo.
+// Camadas de tinta (ink.js) é outro shader, ligado só quando alguém usa.
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
+import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
 
 const MAX_TONES = 8;
 
@@ -170,7 +173,11 @@ float shapeMask(vec2 l, float k, float rq, float f, float ang) {
   else if (rq == 2.0) c = -c;
   else if (rq == 3.0) c = vec2(c.y, -c.x);
   if (max(abs(c.x), abs(c.y)) > 0.5) return 0.0;
+#ifdef REVEAL
+  c = clamp(c + 0.5, 0.012, 0.988); // casa gigante: não pega o fio da borda do atlas
+#else
   c = clamp(c + 0.5, 0.004, 0.996);
+#endif
   vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
   float g = f * 0.25;
   return textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
@@ -193,7 +200,12 @@ vec3 nearestTone(vec3 c, float jitter) {
   return out1;
 }
 
-float toneUV(vec2 uv, float row) { return tone(textureLod(uPre, uv, 0.0).rgb); }
+#ifdef REVEAL
+float gLod = 0.0;         // casa gigante lê a média do pedaço, não um ponto
+#else
+#define gLod 0.0
+#endif
+float toneUV(vec2 uv, float row) { return tone(textureLod(uPre, uv, gLod).rgb); }
 
 // poucos tons
 float post(float t) {
@@ -248,7 +260,7 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     if (inside != (uMaskOn == 1)) return C;
   }
   if (op == 3) return C;
-  vec3 sc = textureLod(uPre, cuv, 0.0).rgb;
+  vec3 sc = textureLod(uPre, cuv, gLod).rgb;
   float t = tone(sc);
   // bordas e "formas seguem a imagem" usam a mesma conta: o quanto o tom muda
   if (uEdge > 0.001 || (uFlowAlign == 1 && !lines)) {
@@ -331,6 +343,10 @@ vec3 drawCell(Cell C, vec2 l, float f) {
   return mix(uBg, ink, m);
 }
 
+#ifdef REVEAL
+${REVEAL_GLSL}
+#endif
+
 void main() {
   vec2 px = gl_FragCoord.xy;
   vec2 res = uRes;
@@ -340,11 +356,32 @@ void main() {
   // subdividir: começa com casas grandes e parte onde a imagem muda muito
   float cs = base;
   vec2 id = floor(px);
+  float grow = 1.0;
   if (!data) {
     cs = base * pow(2.0, float(uSub));
+    bool whole = true;
+#ifdef REVEAL
+    // nasce em casas gigantes que se partem até o tamanho de sempre
+    float revG = 1.0;
+    int up = max(0, uRevLv - uSub);
+    if (uRev != 3) {
+      cs *= pow(2.0, float(up));
+      float lane = floor(px.y / cs);
+      for (int i = 0; i < 6; i++) {
+        vec2 rid = floor(px / cs);
+        revG = revEnv(revOrder((rid + 0.5) * cs / res, rid, lane), revW());
+        if (i >= up) break;
+        float first = uRev == 4 ? 0.0 : 0.3;
+        if (revG < first + (1.0 - first) * float(i + 1) / float(up + 1)) { whole = false; break; }
+        cs *= 0.5;
+      }
+      if (uRev != 4) grow = revPop(revG / 0.3);
+      gLod = max(0.0, log2(cs / base));
+    }
+#endif
     id = floor(px / cs);
     for (int lv = 0; lv < 2; lv++) {
-      if (lv >= uSub) break;
+      if (lv >= uSub || !whole) break;
       vec2 o = cs / res;
       vec4 q = tone4((id + 0.5) * o, vec2(-0.25, -0.25) * o, vec2(0.25, -0.25) * o, vec2(-0.25, 0.25) * o, vec2(0.25, 0.25) * o, row);
       float rng = max(max(q.x, q.y), max(q.z, q.w)) - min(min(q.x, q.y), min(q.z, q.w));
@@ -357,6 +394,9 @@ void main() {
   vec2 uv = px / res;
   bool lines = !data && uMode == 3 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5);
   Cell C = cellAt(id, lines ? uv : (id + 0.5) * cs / res, cs, base, row, lines);
+#ifdef REVEAL
+  if (uRev == 3) grow = revPop(revEnv(clamp((C.t - 0.15) / 0.7, 0.0, 1.0), revW()));
+#endif
   if (data) {
     // SVG: este pixel é uma casa; guarda forma, giro, cor e tamanho
     float tot = mod(C.rot * 1.5707963 + C.ang + 6.2831853, 6.2831853) / 6.2831853;
@@ -365,12 +405,29 @@ void main() {
   }
   vec3 col;
   if (lines) {
-    float th = (1.0 - C.t) * 0.95;
-    float d = abs(fract(px.y / base) - 0.5);
-    float m = C.ci >= 8 ? 0.0 : 1.0 - smoothstep(th * 0.5 - 1.0 / base, th * 0.5 + 1.0 / base, d);
+#ifdef REVEAL
+    float lh = cs / pow(2.0, float(uSub));
+#else
+    float lh = base;
+#endif
+    float th = (1.0 - C.t) * 0.95 * grow;
+    float d = abs(fract(px.y / lh) - 0.5);
+    float m = C.ci >= 8 || grow < 0.01 ? 0.0 : 1.0 - smoothstep(th * 0.5 - 1.0 / lh, th * 0.5 + 1.0 / lh, d);
     col = mix(uBg, pal(min(C.ci, 7)), m);
   } else {
+#ifdef REVEAL
+    vec2 l = fract(px / cs) - 0.5;
+    if (uRev == 3) {
+      // pelo tom: cada forma chega girando
+      float a = (1.0 - min(grow, 1.0)) * 1.5707963;
+      l = mat2(cos(a), sin(a), -sin(a), cos(a)) * l;
+    }
+    l /= max(grow, 0.001);
+    float side = max(abs(l.x), abs(l.y));
+    col = grow < 0.01 || side > 0.5 ? uBg : drawCell(C, l + 0.5, 1.0 / (cs * max(grow, 0.05)));
+#else
     col = drawCell(C, fract(px / cs), 1.0 / cs);
+#endif
   }
 
   // camada por cima: formas maiores, cheias ou só o contorno
@@ -380,6 +437,9 @@ void main() {
     vec2 l2 = fract(px / s2);
     float t2 = toneUV((id2 + 0.5) * s2 / res, row);
     float sz = sqrt(1.0 - t2);
+#ifdef REVEAL
+    sz *= revPop(uRev == 3 ? revEnv(t2, revW()) : uRev == 4 ? revEnv(0.75, 0.25) : revEnv(revOrder((id2 + 0.5) * s2 / res, id2, floor(px.y / s2)), revW()));
+#endif
     float f2 = 1.0 / s2;
     float k2 = uMix == 1 ? floor(hash(id2 + 9.0) * float(max(uShapeN, 1))) : 0.0;
     float r2 = uTurn == 1 ? floor(hash(id2 + 21.0) * 4.0) : 0.0;
@@ -484,6 +544,30 @@ export function createTextureEngine(canvas) {
   };
   const preProg = link(PRE_FRAG);
   const prog = link(MAIN_FRAG);
+  // shaders de quem usa: montados uma vez, na primeira vez que alguém liga.
+  // Se a placa recusar, a aba segue sem eles.
+  const lazy = {};
+  function program(name, src, samplers) {
+    if (name in lazy) return lazy[name];
+    try {
+      const p = link(src);
+      const u = {};
+      for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+        const key = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '');
+        u[key] = gl.getUniformLocation(p, key);
+      }
+      gl.useProgram(p);
+      for (const [k, unit] of Object.entries(samplers)) if (u[k]) gl.uniform1i(u[k], unit);
+      lazy[name] = { p, u };
+    } catch (err) {
+      console.error('Textura:', name, err);
+      lazy[name] = null;
+    }
+    return lazy[name];
+  }
+  const revealProg = () => program('reveal', MAIN_FRAG.replace('precision highp float;', '#define REVEAL 1\nprecision highp float;'), { uAtlas: 0, uSrc: 1, uSim: 2, uPaint: 4, uMask: 5, uPre: 7 });
+  const sepProg = () => program('sep', SEP_FRAG, { uPaint: 4, uMask: 5, uPre: 7 });
+  const inkProg = () => program('ink', INK_FRAG, { uAtlas: 0, uPaint: 4, uSep: 6 });
   gl.useProgram(prog);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -532,6 +616,35 @@ export function createTextureEngine(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pre.w, pre.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, pre.fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pre.tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // média da imagem (mipmaps): só quando as casas gigantes do Revelar pedem
+  function preMips(on) {
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, pre.tex);
+    if (on) gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, on ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR);
+  }
+
+  // separação das tintas: quanto de cada uma em cada ponto (um canal por tinta)
+  const SEP_SIDE = 1024;
+  const sep = { tex: null, fb: null, w: 0, h: 0 };
+  function ensureSep() {
+    const k = Math.min(1, SEP_SIDE / Math.max(canvas.width, canvas.height));
+    const w = Math.max(1, Math.round(canvas.width * k));
+    const h = Math.max(1, Math.round(canvas.height * k));
+    if (sep.tex && sep.w === w && sep.h === h) return;
+    if (sep.tex) gl.deleteTexture(sep.tex);
+    sep.fb = sep.fb || gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE6);
+    sep.tex = mkTex();
+    sep.w = w;
+    sep.h = h;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sep.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sep.tex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -760,6 +873,7 @@ export function createTextureEngine(canvas) {
   let shapeN = 0;
   let order = [];
   let quad = new Float32Array(256);
+  let fills = new Float32Array(16).fill(0.7); // quanto cada forma enche a casa
   let atlasKeysNow = [];
   let atlasKey = '';
   let atlasJob = 0;
@@ -782,6 +896,8 @@ export function createTextureEngine(canvas) {
           return a;
         });
         order = keys.map((_, i) => i).sort((x, y) => fill[x] - fill[y]);
+        fills = new Float32Array(16).fill(0.7);
+        fill.forEach((a, i) => (fills[i] = a / ((S * S * 255) / 4)));
         // encaixe: quanto cada forma enche cada quarto da casa, nos 4 giros
         // (mesma conta do shader: y pra cima na tela, a imagem lida de cima)
         quad = new Float32Array(64 * 4);
@@ -826,6 +942,7 @@ export function createTextureEngine(canvas) {
   function setSource(el) {
     srcEl = el;
     hasSrc = !!el;
+    if (!isFile()) frame = null;
     if (!el) return draw(time());
     const w = el.videoWidth || el.naturalWidth || el.width;
     const h = el.videoHeight || el.naturalHeight || el.height;
@@ -833,13 +950,31 @@ export function createTextureEngine(canvas) {
     uploadSrc();
     draw(time());
   }
+  // vídeo enviado passa por um canvas 2D: ele já vem de pé (celular grava
+  // deitado e só anota o giro) e um 4K não sobe inteiro a cada quadro
+  const FILE_SIDE = 1280;
+  let frame = null;
+  const isFile = () => !!srcEl && srcEl.tagName === 'VIDEO' && !srcEl.srcObject;
+  function fileFrame() {
+    const k = Math.min(1, FILE_SIDE / Math.max(srcEl.videoWidth, srcEl.videoHeight));
+    const w = Math.max(1, Math.round(srcEl.videoWidth * k));
+    const h = Math.max(1, Math.round(srcEl.videoHeight * k));
+    frame = frame || document.createElement('canvas');
+    if (frame.width !== w || frame.height !== h) {
+      frame.width = w;
+      frame.height = h;
+    }
+    frame.getContext('2d').drawImage(srcEl, 0, 0, w, h);
+    return frame;
+  }
   function uploadSrc() {
     if (!srcEl) return;
-    if (srcEl.tagName === 'VIDEO' && srcEl.readyState < 2) return;
+    if (srcEl.tagName === 'VIDEO' && (srcEl.readyState < 2 || !srcEl.videoWidth)) return;
+    const pic = isFile() ? fileFrame() : srcEl;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcEl);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     if (srcEl.videoWidth) srcAspect = srcEl.videoWidth / srcEl.videoHeight;
   }
@@ -847,7 +982,7 @@ export function createTextureEngine(canvas) {
   let opts = {
     source: 'noise', noise: 'cloud', scale: 3, cell: 10, mode: 'tone', dist: 'flow', amount: 30, lens: true,
     contrast: 120, bright: 0, invert: false, color: 'palette', mix: false, turn: false, motion: true, speed: 1, seed: 1,
-    palette: null, shapes: [], shapeDefs: null,
+    palette: null, shapes: [], shapeDefs: null, inks: 3, inkSlip: 0, inkAngle: 30, reveal: 'none',
   };
   let lens = [0.5, 0.5, 0];
   let lensTo = [0.5, 0.5, 0];
@@ -857,6 +992,7 @@ export function createTextureEngine(canvas) {
   let playing = false;
   let t0 = performance.now();
   let tPaused = 0;
+  let still = false; // a imagem inteira, sem o Revelar (miniatura, SVG)
   const time = () => (playing ? (performance.now() - t0) / 1000 : tPaused);
 
   // a Reação tem relógio próprio: cresce mesmo com o movimento desligado e
@@ -890,34 +1026,114 @@ export function createTextureEngine(canvas) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, pre.fb);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // segunda: as formas
-    gl.useProgram(prog);
-    setUniforms(U, t, reacting, pal);
-    gl.uniform4fv(U.uQuad, quad);
-    gl.uniform1i(U.uData, 0);
+    // segunda: as formas (e, por cima, as tintas onde elas valem)
+    const mixed = paint.used && opts.paintOp === 'mode';
+    const ink = (opts.mode === 'ink' || (mixed && opts.mode2 === 'ink')) && sepProg() && inkProg();
+    const revOn = !!REVEALS[opts.reveal] && opts.motion && !still;
+    const rev = revOn && !(ink && opts.mode === 'ink' && !mixed) ? revealProg() : null;
     uploadLayer(paint);
     uploadLayer(mask);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-    gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, pre.tex);
+    preMips(!!rev);
+    if (!ink || opts.mode !== 'ink' || mixed) {
+      const u = rev ? rev.u : U;
+      gl.useProgram(rev ? rev.p : prog);
+      setUniforms(u, t, reacting, pal);
+      gl.uniform4fv(u.uQuad, quad);
+      gl.uniform1i(u.uData, 0);
+      if (rev) setReveal(u, t);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (ink) {
+      drawSep(pal);
+      const { p, u } = inkProg();
+      gl.useProgram(p);
+      setInk(u, pal);
+      setReveal(u, revOn ? t : null);
+      gl.uniform1i(u.uWhere, !mixed ? 0 : opts.mode === 'ink' ? 1 : 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.useProgram(prog);
+  }
+  // Revelar: a fase da volta; t nulo = desligado
+  function setReveal(u, t) {
+    const turns = t == null ? 0 : (t * opts.speed) / loopSec;
+    gl.uniform1i(u.uRev, t == null ? 0 : REVEALS[opts.reveal] || 0);
+    gl.uniform1f(u.uRevPh, turns - Math.floor(turns));
+    gl.uniform1i(u.uRevLv, revealLevels(opts.reveal, opts.cell * cellScale, canvas.width, canvas.height));
+  }
+  function drawSep(pal) {
+    ensureSep();
+    const { p, u } = sepProg();
+    const plan = inkPlan(pal, opts.inks);
+    gl.useProgram(p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sep.fb);
+    gl.viewport(0, 0, sep.w, sep.h);
+    gl.uniform2f(u.uSepRes, sep.w, sep.h);
+    gl.uniform1i(u.uPaintOp, paint.used ? PAINT_OPS[opts.paintOp] ?? 0 : 0);
+    gl.uniform1i(u.uMaskOn, maskText && opts.maskOn ? (opts.maskSide === 'out' ? 2 : 1) : 0);
+    gl.uniform1f(u.uContrast, opts.contrast / 100);
+    gl.uniform1f(u.uBright, opts.bright / 100);
+    gl.uniform1i(u.uInvert, opts.invert ? 1 : 0);
+    gl.uniform1i(u.uLevels, opts.posterize ? Math.max(2, Math.min(6, opts.levels || 3)) : 0);
+    gl.uniform1i(u.uInkN, plan.inks.length);
+    gl.uniform1i(u.uInkLight, plan.light ? 1 : 0);
+    gl.uniform1i(u.uBySrc, opts.color === 'image' && hasSrc ? 1 : 0);
+    gl.uniform3fv(u.uBg, hexRgb(pal.bg));
+    const c = new Float32Array(MAX_INKS * 3);
+    plan.inks.forEach((h, i) => c.set(hexRgb(h), i * 3));
+    gl.uniform3fv(u.uInk, c);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    // a média de cada casa sai dos mipmaps: uma leitura por tinta
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, sep.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  function setInk(u, pal) {
+    const plan = inkPlan(pal, opts.inks);
+    const n = plan.inks.length;
+    gl.uniform2f(u.uRes, canvas.width, canvas.height);
+    gl.uniform1f(u.uCell, Math.max(2, opts.cell * cellScale));
+    gl.uniform1f(u.uSepK, sep.w / canvas.width);
+    gl.uniform1i(u.uShapeN, shapeN);
+    gl.uniform1fv(u.uFill, fills);
+    // formas magras (anel, cruz) não seguram a tinta: só entram se não tiver outra
+    const all = Array.from({ length: shapeN }, (_, i) => i);
+    const fat = all.filter((i) => fills[i] > 0.42);
+    const use = fat.length ? fat : all;
+    gl.uniform1fv(u.uShape, [0, 1, 2, 3].map((k) => (use.length ? use[k % use.length] : 0)));
+    const pf = new Float32Array(MAX_INKS * 4);
+    plates(n, opts.inkAngle, opts.inkSlip, canvas.width, canvas.height).forEach((q, k) => pf.set([Math.cos(q.a), Math.sin(q.a), q.x, q.y], k * 4));
+    gl.uniform4fv(u.uPlate, pf);
+    const cf = new Float32Array(16 * 3);
+    plan.cross.forEach((h, i) => cf.set(hexRgb(h), i * 3));
+    gl.uniform3fv(u.uCross, cf);
+    gl.uniform1i(u.uInkN, n);
+    gl.uniform1i(u.uMix, opts.mix ? 1 : 0);
+    gl.uniform1i(u.uTurn, opts.turn ? 1 : 0);
+    gl.uniform1f(u.uSeed, opts.seed % 997);
+    gl.uniform1i(u.uData, 0);
   }
   function setUniforms(U, t, reacting, pal) {
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTh, ((t * opts.speed) / loopSec) * Math.PI * 2);
     gl.uniform1i(U.uHasSrc, hasSrc ? 1 : 0);
     gl.uniform1f(U.uSrcAspect, srcAspect);
-    gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' ? 2 : opts.source === 'reaction' && !reacting ? 0 : SOURCES[opts.source] ?? 0);
-    gl.uniform1i(U.uSub, Math.max(0, Math.min(2, opts.sub || 0)));
+    gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' || opts.source === 'video' ? 2 : opts.source === 'reaction' && !reacting ? 0 : SOURCES[opts.source] ?? 0);
+    // nas tintas as casas são iguais e não tem camada por cima
+    const inky = opts.mode === 'ink';
+    gl.uniform1i(U.uSub, inky ? 0 : Math.max(0, Math.min(2, opts.sub || 0)));
     gl.uniform1f(U.uSubT, 0.08 + (1 - (opts.detail ?? 50) / 100) * 0.4);
-    gl.uniform1i(U.uFlowAlign, opts.flowAlign ? 1 : 0);
-    gl.uniform1i(U.uLayer2, { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
+    gl.uniform1i(U.uFlowAlign, opts.flowAlign && !inky ? 1 : 0);
+    gl.uniform1i(U.uLayer2, inky ? 0 : { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
     gl.uniform1f(U.uL2Mult, opts.l2Mult || 3);
     gl.uniform1i(U.uNoise, NOISES[opts.noise] ?? 0);
     gl.uniform1f(U.uScale, opts.scale);
     gl.uniform1f(U.uCell, Math.max(2, opts.cell * cellScale * (window.devicePixelRatio > 1 ? 1 : 1)));
-    gl.uniform1i(U.uMode, MODES[opts.mode] ?? 2);
+    gl.uniform1i(U.uMode, MODES[inky ? opts.mode2 : opts.mode] ?? 2);
     gl.uniform1i(U.uDist, DISTS[opts.dist] ?? 0);
     gl.uniform1f(U.uAmt, opts.amount / 100);
     gl.uniform3f(U.uLens, lens[0], lens[1], opts.lens ? lens[2] : 0);
@@ -942,7 +1158,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uPaintOp, paint.used ? PAINT_OPS[opts.paintOp] ?? 0 : 0);
     gl.uniform1i(U.uMaskOn, maskText && opts.maskOn ? (opts.maskSide === 'out' ? 2 : 1) : 0);
     gl.uniform1i(U.uLevels, opts.posterize ? Math.max(2, Math.min(6, opts.levels || 3)) : 0);
-    gl.uniform1f(U.uEdge, opts.edges ? Math.max(0.01, (opts.edgeAmt ?? 50) / 100) : 0);
+    gl.uniform1f(U.uEdge, opts.edges && !inky ? Math.max(0.01, (opts.edgeAmt ?? 50) / 100) : 0);
   }
 
   let rec = null;
@@ -951,13 +1167,13 @@ export function createTextureEngine(canvas) {
   function loop() {
     raf = 0;
     if (lost) return;
-    const camera = srcEl && srcEl.tagName === 'VIDEO';
+    const camera = srcEl && srcEl.tagName === 'VIDEO' && !(isFile() && srcEl.paused);
     // lente desligada não aparece (uLens.z = 0): não precisa redesenhar
     const lensMoving = opts.lens && (Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001);
     const growing = opts.source === 'reaction' && canFloat;
     if (!playing && !camera && !lensMoving && !rec && !growing && brush[2] <= 0) return;
     const now = performance.now();
-    if (rec) recFrame();
+    if (rec) rec.recorder && recFrame();
     else if (document.visibilityState !== 'hidden' && (now - lastDraw >= 31 || lensMoving || brush[2] > 0)) {
       lastDraw = now;
       draw(time());
@@ -1038,7 +1254,110 @@ export function createTextureEngine(canvas) {
 
   // SVG: uma passada pequena (uma casa por pixel) diz forma, giro, cor e
   // tamanho de cada casa; o desenho de cada forma vem do catálogo do Kata
+  // SVG sai com a imagem inteira: o Revelar fica de fora
   function exportSVG() {
+    if (!opts.palette || opts.mode === 'lines' || !shapeN) return null;
+    still = true;
+    try {
+      return opts.mode === 'ink' ? inkSVG() : gridSVG();
+    } finally {
+      still = false;
+      draw(time());
+    }
+  }
+  const SZ = 100;
+  function svgSymbols() {
+    const defs = opts.shapeDefs || {};
+    const sym = atlasKeysNow
+      .map((k, i) => {
+        const def = defs[k];
+        const body = def?.draw ? def.draw(SZ, 'currentColor', 'tl', {}) : `<circle cx="50" cy="50" r="45" fill="currentColor"/>`;
+        return `<g id="s${i}">${body}</g>`;
+      })
+      .join('');
+    // formas enviadas como imagem (Azulejo) desenham com máscara: sem o
+    // <mask> nas defs elas sumiriam do SVG
+    const maskDefs = atlasKeysNow
+      .map((k) => defs[k])
+      .filter((d) => d?.maskId && d.maskDataUrl)
+      .map((d) => `<mask id="${d.maskId}" maskContentUnits="objectBoundingBox"><image href="${d.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></mask>`)
+      .join('');
+    return maskDefs + sym;
+  }
+  // lê uma passada de dados (uma casa por pixel) do shader ligado agora
+  function readCells(cols, rows) {
+    const fb = gl.createFramebuffer();
+    const tx = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+    gl.viewport(0, 0, cols, rows);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const px = new Uint8Array(cols * rows * 4);
+    gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(tx);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    return px;
+  }
+  // tintas: um grupo por tinta, já separado pra imprimir. No papel claro elas
+  // multiplicam; no escuro a mais clara fica por cima.
+  function inkSVG() {
+    const pal = opts.palette;
+    const W = canvas.width;
+    const H = canvas.height;
+    const cs = Math.max(2, opts.cell);
+    const half = Math.ceil(Math.hypot(W, H) / cs / 2) + 3;
+    if (half > 250 || ((W * H) / (cs * cs)) * opts.inks > 90000) return { tooMany: true };
+    draw(time());
+    if (!inkProg()) return null;
+    const { p, u } = inkProg();
+    const plan = inkPlan(pal, opts.inks);
+    const place = plates(plan.inks.length, opts.inkAngle, opts.inkSlip, W, H);
+    const bg = hexRgb(pal.bg);
+    let count = 0;
+    const layers = plan.inks.map((hex, k) => {
+      gl.useProgram(p);
+      gl.uniform1i(u.uData, k + 1);
+      const px = readCells(512, 512);
+      gl.uniform1i(u.uData, 0);
+      const { a, x, y } = place[k];
+      const out = [];
+      for (let j = 256 - half; j < 256 + half; j++)
+        for (let i = 256 - half; i < 256 + half; i++) {
+          const o = (j * 512 + i) * 4;
+          const size = (px[o + 2] / 255) * 2;
+          if (size < 0.02) continue;
+          const qx = (i - 256 + 0.5) * cs;
+          const qy = (j - 256 + 0.5) * cs;
+          const cx = Math.cos(a) * qx - Math.sin(a) * qy + W / 2 + x;
+          const cy = H - (Math.sin(a) * qx + Math.cos(a) * qy + H / 2 + y);
+          if (cx < -cs || cy < -cs || cx > W + cs || cy > H + cs) continue;
+          count++;
+          const at = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) rotate(${((-a * 180) / Math.PI).toFixed(2)}) scale(${(cs / SZ).toFixed(4)} ${(-cs / SZ).toFixed(4)})`;
+          // casa cheia: um tico maior, pra não abrir fresta entre vizinhas
+          if (size > 1.95) {
+            out.push(`<rect x="-51" y="-51" width="102" height="102" transform="${at}"/>`);
+            continue;
+          }
+          const shape = Math.round((px[o] / 255) * 64);
+          const turn = Math.round((px[o + 1] / 255) * 4) * -90;
+          const core = (px[o + 3] / 255) * 100;
+          const mid = core > 1 ? `<rect x="${(-core).toFixed(1)}" y="${(-core).toFixed(1)}" width="${(core * 2).toFixed(1)}" height="${(core * 2).toFixed(1)}"${size > 1 ? '' : ` transform="${at}"`}/>` : '';
+          const use = mid + `<use href="#s${shape}" transform="${size > 1 ? '' : at + ' '}scale(${size.toFixed(3)}) rotate(${turn}) translate(-50 -50)"/>`;
+          out.push(size > 1 ? `<g transform="${at}" clip-path="url(#casa)">${use}</g>` : use);
+        }
+      // multiplicar pede a tinta sem a cor do papel; no escuro a mais clara cobre
+      const ink = plan.light ? `rgb(${hexRgb(hex).map((v, i) => Math.round(Math.min(1, v / Math.max(0.02, bg[i])) * 255)).join(',')})` : hex;
+      return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${out.join('')}</g>`;
+    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${svgSymbols()}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate"><rect width="${W}" height="${H}" fill="${pal.bg}"/>${layers.join('')}</g></svg>`;
+    return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
+  }
+  function gridSVG() {
     const pal = opts.palette;
     if (!pal || opts.mode === 'lines' || !shapeN) return null;
     const W = canvas.width;
@@ -1067,22 +1386,7 @@ export function createTextureEngine(canvas) {
     gl.activeTexture(gl.TEXTURE0);
     draw(time());
     const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
-    const defs = opts.shapeDefs || {};
-    const SZ = 100;
-    const sym = atlasKeysNow
-      .map((k, i) => {
-        const def = defs[k];
-        const body = def?.draw ? def.draw(SZ, 'currentColor', 'tl', {}) : `<circle cx="50" cy="50" r="45" fill="currentColor"/>`;
-        return `<g id="s${i}">${body}</g>`;
-      })
-      .join('');
-    // formas enviadas como imagem (Azulejo) desenham com máscara: sem o
-    // <mask> nas defs elas sumiriam do SVG
-    const maskDefs = atlasKeysNow
-      .map((k) => defs[k])
-      .filter((d) => d?.maskId && d.maskDataUrl)
-      .map((d) => `<mask id="${d.maskId}" maskContentUnits="objectBoundingBox"><image href="${d.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></mask>`)
-      .join('');
+    const symbols = svgSymbols();
     const k = cs / SZ;
     const out = [];
     for (let y = 0; y < rows; y++)
@@ -1111,17 +1415,18 @@ export function createTextureEngine(canvas) {
         if (swap) out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}"/><use href="#s${shape}" transform="${tf}" style="color:${pal.bg}"/>`);
         else out.push(`<use href="#s${shape}" transform="${tf}" style="color:${ink}"/>`);
       }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${maskDefs}${sym}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: out.length };
   }
 
   // vídeo: uma volta inteira do tempo, então o fim emenda no começo
-  function pickMime() {
-    const list = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
+  function pickMime(sound) {
+    const list = sound ? ['video/mp4;codecs="avc1,mp4a.40.2"', 'video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/webm;codecs="vp9,opus"', 'video/webm;codecs="vp8,opus"', 'video/webm'] : ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
     return list.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   }
   function recFrame() {
     const t = (performance.now() - rec.start) / 1000;
+    if (rec.file) return fileRecFrame();
     if (t >= rec.dur) {
       if (rec.recorder.state !== 'inactive') rec.recorder.stop();
       return;
@@ -1149,8 +1454,23 @@ export function createTextureEngine(canvas) {
     }
     rec.track.requestFrame?.();
   }
+  // vídeo enviado: a gravação segue o relógio do arquivo, do começo ao fim
+  function fileRecFrame() {
+    const at = srcEl?.currentTime || 0;
+    // o arquivo travou (disco, formato torto): fecha com o que já tem
+    const stuck = performance.now() - rec.start > (rec.dur * 2 + 10) * 1000;
+    if (srcEl !== rec.el) return rec.recorder.state !== 'inactive' && rec.recorder.stop();
+    if (srcEl.ended || at >= rec.dur - 0.01 || stuck) {
+      if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+      return;
+    }
+    draw(rec.from + (rec.span * at) / rec.dur);
+    rec.track.requestFrame?.();
+    rec.onTime?.(at, rec.dur);
+  }
   // size: [largura, altura] do vídeo, ou null pra gravar no tamanho da prévia
-  function recordLoop(size, onDone) {
+  // file: { cue, release, dur, onTime } quando a fonte é um vídeo enviado
+  function recordLoop(size, onDone, file) {
     if (rec || !window.MediaRecorder) return onDone?.(null);
     const home = [canvas.width, canvas.height];
     const restore = () => {
@@ -1165,7 +1485,20 @@ export function createTextureEngine(canvas) {
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       cellScale = w / home[0];
-      startRec(restore, onDone);
+      if (!file) return startRec(restore, onDone);
+      rec = { recorder: null }; // já conta como gravando enquanto o vídeo volta pro começo
+      draw(time());
+      file
+        .cue()
+        .then((sound) => !dead && startRec(restore, onDone, file, sound))
+        .catch((err) => {
+          console.error(err);
+          file.release();
+          if (dead) return;
+          restore();
+          draw(time());
+          onDone?.(null);
+        });
     } catch (err) {
       console.error(err);
       restore();
@@ -1173,7 +1506,7 @@ export function createTextureEngine(canvas) {
       onDone?.(null);
     }
   }
-  function startRec(restore, onDone) {
+  function startRec(restore, onDone, file, sound) {
     const noLoop = opts.source === 'reaction' || opts.source === 'camera';
     let comp = null;
     if (noLoop) {
@@ -1182,12 +1515,15 @@ export function createTextureEngine(canvas) {
       comp.height = canvas.height;
     }
     const stream = (comp || canvas).captureStream(0);
-    const mimeType = pickMime();
-    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6 } : undefined);
+    if (sound) stream.addTrack(sound);
+    const mimeType = pickMime(!!sound);
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
     const chunks = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
-      stream.getTracks().forEach((tr) => tr.stop());
+      // a trilha de som é do vídeo enviado e serve pra próxima gravação
+      stream.getTracks().forEach((tr) => tr !== sound && tr.stop());
+      file?.release();
       // trocou de aba no meio: o pedaço gravado não fecha o loop, joga fora
       if (dead) return;
       const type = recorder.mimeType || mimeType || 'video/webm';
@@ -1196,7 +1532,17 @@ export function createTextureEngine(canvas) {
       onDone?.({ blob: new Blob(chunks, { type }), mimeType: type });
     };
     lens = [...lensTo];
-    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: loopSec / opts.speed, from: time(), comp, first: null };
+    const turn = loopSec / opts.speed;
+    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: turn, from: time(), comp, first: null };
+    // Revelar começa do nada: o vídeo abre no nascimento e fecha no sumiço
+    if (opts.motion && REVEALS[opts.reveal]) rec.from = 0;
+    if (file) {
+      // voltas inteiras do movimento dentro do vídeo; parado, fica parado
+      Object.assign(rec, { file, el: srcEl, dur: file.dur, onTime: file.onTime, span: opts.motion ? Math.max(1, Math.round(file.dur / turn)) * turn : 0 });
+      // o arquivo só anda com o gravador já ligado: não perde o começo
+      const el = srcEl;
+      recorder.onstart = () => el.play().catch(() => {});
+    }
     recorder.start();
     recFrame();
     kick();
@@ -1207,9 +1553,25 @@ export function createTextureEngine(canvas) {
     dead = true;
     cancelAnimationFrame(raf);
     playing = false;
-    if (rec && rec.recorder.state !== 'inactive') rec.recorder.stop();
+    if (rec?.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  // Revelar ligado agora: começa do começo
+  function rewind() {
+    t0 = performance.now();
+    tPaused = 0;
+    draw(time());
+  }
+  // o canvas com a imagem inteira, só enquanto quem chamou copia (miniatura)
+  function stillCanvas() {
+    if (rec || !opts.motion || !REVEALS[opts.reveal]) return canvas;
+    still = true;
+    draw(time());
+    still = false;
+    queueMicrotask(() => !dead && draw(time()));
+    return canvas;
+  }
+
+  return { rewind, stillCanvas, kick, onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }
