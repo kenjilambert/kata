@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git * --hard*)",
+      "Bash(git clean *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear*)",
+      "Bash(git branch -D *)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git * --hard*)",
+      "PowerShell(git clean *)",
+      "PowerShell(git stash drop *)",
+      "PowerShell(git stash clear*)",
+      "PowerShell(git branch -D *)"
+    ]
+  }
+}
