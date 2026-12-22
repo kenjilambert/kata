@@ -9,8 +9,8 @@ import { PNG_SIZES, getPngSize, setPngSize, getVideoMode, setVideoMode, sizeFor,
 import { setPendingImage, openTab } from '../core/gallery.js';
 
 const L = {
-  pt: { title: 'Exportar', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', toTexture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
-  en: { title: 'Export', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', toTexture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
+  pt: { title: 'Exportar', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', photo: 'Levar pra Foto', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
+  en: { title: 'Export', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', photo: 'Send to Photo', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 let collapsed = true;
@@ -20,10 +20,11 @@ let collapsed = true;
  * @param {() => number} o.ratio    proporção atual (largura/altura)
  * @param {boolean} [o.png]         mostra o tamanho da imagem (padrão: sim)
  * @param {boolean} [o.video]       mostra o tamanho do vídeo
- * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura
+ * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura e pra Foto
+ * @param {string} [o.from]         a própria aba (não leva pra ela mesma)
  * @param {HTMLElement[]} [o.extra] controles só da aba, no fim
  */
-export function createExportSection({ ratio, png = true, video = false, toTexture, extra = [] }) {
+export function createExportSection({ ratio, png = true, video = false, toTexture, from, extra = [] }) {
   const els = [];
   const hint = () => {
     const p = document.createElement('p');
@@ -58,10 +59,10 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     paints.push(paint);
     els.push(seg.el, h);
   }
-  if (toTexture) {
-    let busy = false;
+  let busy = false;
+  for (const target of toTexture ? ['texture', 'photo'].filter((x) => x !== from) : []) {
     const b = createButton({
-      label: tl('toTexture'),
+      label: tl(target),
       onClick: async () => {
         if (busy) return;
         busy = true;
@@ -71,15 +72,15 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
           const blob = await toTexture(1500);
           if (!blob) throw new Error('sem imagem');
           if (!b.el.isConnected) return; // saiu da aba no meio
-          setPendingImage(blob);
-          openTab('texture');
+          setPendingImage(blob, target);
+          openTab(target);
         } catch (err) {
           if (err?.quiet) return;
           console.error(err);
           showToast(tl('fail'), { kind: 'error' });
         } finally {
           busy = false;
-          lab.textContent = tl('toTexture');
+          lab.textContent = tl(target);
         }
       },
     });

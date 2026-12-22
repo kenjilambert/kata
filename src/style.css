@@ -5181,3 +5181,169 @@ body {
     animation: none;
   }
 }
+
+/* ---- aba Foto ---- */
+.ph-preview { cursor: grab; }
+.ph-preview:active { cursor: grabbing; }
+.ph-photos,
+.ph-examples,
+.ph-grid {
+  display: grid;
+  gap: 8px;
+}
+.ph-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ph-examples { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ph-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ph-grid-s { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ph-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.ph-tile canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--border);
+  border-radius: var(--radius-md);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s ease;
+}
+.ph-grid-s .ph-tile canvas,
+.ph-grid-m .ph-tile canvas { aspect-ratio: 4 / 3; }
+.ph-tile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-grid .ph-tile span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ph-mini { font-size: 11px; }
+.ph-tile:hover,
+.ph-tile.is-on { color: var(--text); }
+.ph-tile:hover canvas { outline-color: var(--accent-2); }
+.ph-tile.is-on canvas { outline-color: var(--accent); }
+.ph-tile:focus-visible { outline: none; }
+.ph-tile:focus-visible canvas,
+.ph-add:focus-visible { outline: 2px solid var(--accent-2); }
+.ph-add {
+  aspect-ratio: 1;
+  align-self: start;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+.ph-add:hover { border-color: var(--accent-2); }
+.ph-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ph-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.ph-card.is-open { border-color: var(--accent-2); }
+.ph-card.is-moving { border-color: var(--accent); position: relative; z-index: 2; }
+.ph-card.is-off .ph-name { color: var(--text-faint); text-decoration: line-through; }
+.ph-card-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 10px;
+}
+.ph-name {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ph-switch .control-label { display: none; }
+.ph-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 12px;
+}
+.ph-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ph-icon svg { pointer-events: none; }
+.ph-icon:hover { color: var(--text); background: var(--border); }
+.ph-icon.is-on { color: var(--accent); }
+.ph-grip { cursor: grab; touch-action: none; }
+.ph-tools {
+  display: flex;
+  justify-content: space-between;
+}
+.ph-patterns {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.ph-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ph-swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ph-swatch.is-none { background: linear-gradient(to top right, transparent 46%, var(--accent) 46% 54%, transparent 54%); }
+.ph-swatch[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
+.ph-text {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 15px;
+  line-height: 1.35;
+}
+textarea.ph-text { resize: vertical; min-height: 56px; }
+.ph-var canvas { display: block; width: 100%; height: 100%; }
+.gl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: auto;
+}
+.gl-foot .gl-note { margin: 0; max-width: 60ch; }
+.gl-copy { display: flex; gap: 8px; }

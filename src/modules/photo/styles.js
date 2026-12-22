@@ -1,0 +1,89 @@
+// Estilos prontos da aba Foto e a receita da Sorte. Um estilo é uma pilha de
+// efeitos e, quando pede, uma segunda foto por cima. As cores são sempre as do
+// tema aberto.
+import { makeFx, randomValues, valuesOf, paramIndex, P, FX, MAX_STACK, isSpread } from './effects.js';
+
+const dither = (o) => makeFx('dither', o);
+const at = (fx, w) => ({ ...fx, w });
+
+// over: o que muda na foto de cima (a segunda, ou uma cópia da primeira)
+export const STYLES = [
+  { id: 'kata', n: ['Ícones', 'Icons'], stack: () => [dither({ pat: P.icons, dot: 3, size: 14, color: 1, order: 1, flat: 45 })] },
+  { id: 'tiles', n: ['Azulejo', 'Tiles'], stack: () => [makeFx('tiles', { count: 8, depth: 4, detail: 85 })] },
+  { id: 'swap', n: ['Peças trocadas', 'Swapped tiles'], over: { blend: 10, zoom: 190, neg: true, tint: 1 }, stack: () => [dither({ pat: P.sand, dot: 2, color: 1, order: 5, flat: 50 })] },
+  { id: 'maze', n: ['Labirinto', 'Maze'], stack: () => [makeFx('tunnel', { n: 9, step: 78, turn: 12 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'inks', n: ['Tintas', 'Inks'], stack: () => [makeFx('inks', { size: 11, slip: 45 })] },
+  { id: 'grad', n: ['Degradê', 'Gradient'], stack: () => [makeFx('grad', { kind: 0, mix: 2, amt: 100, angle: 90, order: 2 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'sun', n: ['Raios', 'Rays'], stack: () => [makeFx('grad', { kind: 3, mix: 3, amt: 100, rep: 6, order: 1 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'blobs', n: ['Manchas', 'Blobs'], stack: () => [makeFx('grad', { kind: 2, mix: 1, amt: 100, rep: 2, order: 3 }), dither({ pat: P.icons, dot: 2, size: 14, color: 0, flat: 0 })] },
+  { id: 'blocks', n: ['Blocos 3D', '3D blocks'], stack: () => [makeFx('blocks', { count: 40, high: 70, up: 1 })] },
+  { id: 'type', n: ['Letras', 'Letters'], stack: () => [dither({ pat: P.letters, dot: 2, size: 44, color: 1, order: 3, flat: 15 })] },
+  { id: 'double', n: ['Dupla exposição', 'Double exposure'], over: { blend: 8, zoom: 230, flip: true, tint: 2 }, stack: () => [dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'triple', n: ['Eco de cores', 'Color echo'], stack: () => [makeFx('echo', { count: 5, dist: 22, mix: 1 }), makeFx('split', { amt: 60 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'scan', n: ['Scanner', 'Scanner'], stack: () => [makeFx('scan', { amt: 80, n: 4 }), dither({ pat: P.lines, dot: 1, size: 9, angle: 0, color: 1, order: 3, flat: 20 })] },
+  { id: 'topo', n: ['Curvas', 'Contours'], stack: () => [makeFx('contour', { n: 12, soft: 3, line: 2 })] },
+  { id: 'glass', n: ['Vidro', 'Glass'], stack: () => [makeFx('glass', { n: 16, amt: 80, shade: 0 }), dither({ pat: P.sand, dot: 2, color: 1, order: 2, flat: 35 })] },
+  { id: 'iconglass', n: ['Vidro de ícones', 'Icon glass'], stack: () => [makeFx('relief', { count: 4, amt: 90 }), dither({ pat: P.waves, dot: 2, size: 12, color: 1, order: 4 })] },
+  { id: 'flow', n: ['Líquido', 'Liquid'], stack: () => [makeFx('flow', { amt: 55 }), dither({ pat: P.atkinson, dot: 2, color: 0, flat: 20 })] },
+  { id: 'slices', n: ['Fatias', 'Slices'], stack: () => [makeFx('slices', { n: 6, amt: 55, zoom: 90 }), dither({ pat: P.rings, dot: 2, size: 10, color: 1, order: 2, flat: 30 })] },
+  { id: 'sort', n: ['Escorrido', 'Dripping'], stack: () => [makeFx('sort', { len: 70 }), dither({ pat: P.sand, dot: 2, color: 1, order: 1, flat: 40 })] },
+  { id: 'sheet', n: ['Repetição', 'Repeat'], stack: () => [makeFx('grid', { cols: 3, rows: 3, vary: 2, amt: 80 }), dither({ pat: P.dots, dot: 1, size: 9, color: 1, order: 3 })] },
+  { id: 'window', n: ['Janelas', 'Windows'], stack: () => [makeFx('window', { count: 2, out: 1 }), at(dither({ pat: P.spiral, dot: 2, size: 11, color: 1, order: 2 }), 0)] },
+];
+
+const pickOf = (a, rnd) => a[Math.floor(rnd() * a.length)];
+const ENDS = ['dither', 'dither', 'dither', 'dither', 'dither', 'inks', 'tiles', 'contour', 'blocks'];
+const STARTS = ['tunnel', 'window', 'relief', 'echo', 'grid', 'wave', 'swirl', 'lens', 'glass', 'melt', 'stretch', 'flow', 'slices', 'shuffle', 'sort', 'scan', 'mirror', 'grad', 'grad', 'grad', 'grad'];
+
+/** Uma receita sorteada: 0 a 2 distorções e um acabamento nas cores do tema. */
+export function recipe(rnd = Math.random) {
+  const out = [];
+  const many = rnd() < 0.2 ? 0 : rnd() < 0.7 ? 1 : 2;
+  for (let i = 0; i < many; i++) {
+    const id = pickOf(STARTS.filter((x) => !out.some((f) => f.id === x)), rnd);
+    out.push({ ...makeFx(id), v: randomValues(id, rnd), w: rnd() < 0.2 ? pickOf([1, 2, 3, 4], rnd) : 0 });
+  }
+  const end = pickOf(ENDS, rnd);
+  const f = { ...makeFx(end), v: randomValues(end, rnd) };
+  if (end === 'dither') {
+    // os padrões do Kata saem mais que os clássicos
+    const set = (k, v) => (f.v[paramIndex('dither', k)] = v);
+    const pat = rnd() < 0.7 ? Math.floor(rnd() * (P.scales + 1)) : f.v[0];
+    set('pat', pat);
+    if (rnd() < 0.6) set('dot', pickOf([2, 2, 3, 3, 4], rnd));
+    if (isSpread(pat)) set('grow', 0);
+  }
+  out.push(f);
+  // azulejo que mostra a foto crua: o pontilhado por cima traz as cores do tema
+  if (end === 'tiles' && f.v[paramIndex('tiles', 'fill')] !== 0) out.push(dither({ pat: P.sand, dot: 2, color: 2 }));
+  return out;
+}
+
+/** Troca as receitas soltas e guarda os efeitos travados, cada um no seu lugar. */
+export function mixLocked(old, fresh) {
+  const kept = old.filter((f) => f.lock);
+  if (!kept.length) return fresh;
+  const out = fresh.filter((f) => !kept.some((k) => k.id === f.id));
+  old.forEach((f, i) => f.lock && out.splice(Math.min(i, out.length), 0, f));
+  return out.slice(0, MAX_STACK);
+}
+
+/** Uma prima da pilha: os mesmos efeitos, com os valores mexidos. */
+export function mutate(stack, rnd = Math.random) {
+  return stack.map((f) => {
+    if (f.lock) return f;
+    const free = randomValues(f.id, rnd);
+    return {
+      ...f,
+      v: FX[f.id].p.map((p, i) => {
+        if (p.t === 'd') return free[i];
+        if (p.k === 'order') return rnd() < 0.6 ? free[i] : f.v[i];
+        if (p.t === 's') return rnd() < 0.3 ? free[i] : f.v[i];
+        if (p.t === 't') return rnd() < 0.2 ? 1 - f.v[i] : f.v[i];
+        const x = f.v[i] + (rnd() - 0.5) * (p.hi - p.lo) * 0.7;
+        return Math.min(p.max, Math.max(p.min, Math.round(x / p.step) * p.step));
+      }),
+    };
+  });
+}
+export { valuesOf };

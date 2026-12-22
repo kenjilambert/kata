@@ -166,6 +166,21 @@ export function renderTextureLogo() {
   return wrapSvg(dots);
 }
 
+// Foto: um olho em pontos quadrados grandes, como a aba redesenha uma foto. A
+// íris olha de um lado pro outro.
+let photoLogoStep = 0;
+const PHOTO_EYE = ['..rrrr..', '.rccccr.', 'rccccccr', 'rccccccr', '.rccccr.', '..rrrr..'];
+export function renderPhotoLogo() {
+  photoLogoStep += 1;
+  const c = LOGO_ICON_SIZE / 8;
+  const look = Math.round(1.4 * Math.sin(photoLogoStep * 0.12));
+  let out = '';
+  const dot = (x, y, fill) => (out += `<rect x="${x * c}" y="${(y + 1) * c}" width="${c + 0.15}" height="${c + 0.15}" fill="${fill}"/>`);
+  PHOTO_EYE.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && dot(x, y, ch === 'r' ? RED : CREAM)));
+  for (let y = 1; y < 5; y++) for (let x = 2; x < 6; x++) dot(x + look, y, (x === 3 || x === 4) && (y === 2 || y === 3) ? '#0a0a0a' : BLUE);
+  return wrapSvg(out);
+}
+
 // Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade
 // e as formas crescem e mudam por onde ela passa: ponto, disco, losango e,
 // no miolo, quadrado.

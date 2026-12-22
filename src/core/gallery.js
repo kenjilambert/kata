@@ -57,8 +57,10 @@ export function onGalleryChange(fn) {
   return () => listeners.delete(fn);
 }
 
-export async function addToGallery({ tab, snap, thumb = '', ratio = 1 }) {
-  const id = await run('readwrite', (s) => s.add({ tab, snap, thumb, ratio, createdAt: Date.now() }));
+export async function addToGallery({ tab, snap, thumb = '', ratio = 1, createdAt = Date.now() }) {
+  const id = await run('readwrite', (s) => s.add({ tab, snap, thumb, ratio, createdAt }));
+  // pede pro navegador não apagar sozinho quando o disco enche
+  navigator.storage?.persist?.().catch(() => {});
   changed();
   return id;
 }
@@ -149,15 +151,16 @@ export function takeOpenedId() {
   return id;
 }
 
-// ---- levar uma imagem pra Textura ----
+// ---- levar uma imagem pra Textura ou pra Foto ----
 let pendingImage = null;
-export function setPendingImage(blob) {
-  pendingImage = blob;
+export function setPendingImage(blob, tab = 'texture') {
+  pendingImage = { blob, tab };
 }
-export function takePendingImage() {
-  const b = pendingImage;
+export function takePendingImage(tab = 'texture') {
+  if (pendingImage?.tab !== tab) return null;
+  const { blob } = pendingImage;
   pendingImage = null;
-  return b;
+  return blob;
 }
 
 // quem troca de aba (main.js registra o seletor de abas aqui)

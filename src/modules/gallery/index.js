@@ -3,6 +3,9 @@
 // numa peça abre ela de novo, editável, na aba de onde veio.
 import { getLang, onLangChange, t } from '../../core/i18n.js';
 import { listGallery, removeFromGallery, onGalleryChange, setPendingOpen, openTab } from '../../core/gallery.js';
+import { exportGallery, importGallery } from '../../core/galleryBackup.js';
+import { downloadBlob } from '../../core/export.js';
+import { createButton } from '../../ui/controls/button.js';
 import { showToast } from '../../ui/toast.js';
 import { flipChildren, ghostOut, slidePill, swapIn } from '../../ui/motion.js';
 
@@ -17,7 +20,13 @@ const L = {
     deleted: 'Apagado da galeria',
     emptyTitle: 'Nada guardado ainda',
     emptyBody: 'Em qualquer aba, aperte o marcador ao lado do Histórico. No Azulejo, ele fica ao lado de "Estou com sorte". A peça aparece aqui e abre de novo do jeito que estava.',
-    note: 'A galeria fica neste navegador. Limpar os dados do site apaga ela.',
+    note: 'A galeria fica neste navegador. Limpar os dados do site apaga ela: baixe uma cópia de vez em quando.',
+    backup: 'Baixar cópia',
+    restore: 'Abrir cópia',
+    backupFail: 'Não deu pra montar a cópia.',
+    restoreBad: 'Esse arquivo não é uma cópia da galeria do Kata.',
+    restored: (n) => (n === 1 ? '1 peça trazida' : `${n} peças trazidas`),
+    restoredNone: 'Tudo dessa cópia já estava aqui',
     fail: 'Não deu pra abrir a galeria neste navegador.',
   },
   en: {
@@ -30,7 +39,13 @@ const L = {
     deleted: 'Deleted from the gallery',
     emptyTitle: 'Nothing saved yet',
     emptyBody: 'In any tab, press the bookmark next to History. In Tile, it sits next to "I\'m feeling lucky". The piece shows up here and opens again just as it was.',
-    note: 'The gallery lives in this browser. Clearing the site data deletes it.',
+    note: 'The gallery lives in this browser. Clearing the site data deletes it: download a copy now and then.',
+    backup: 'Download a copy',
+    restore: 'Open a copy',
+    backupFail: "Couldn't build the copy.",
+    restoreBad: "That file isn't a Kata gallery copy.",
+    restored: (n) => (n === 1 ? '1 piece brought in' : `${n} pieces brought in`),
+    restoredNone: 'Everything in that copy was already here',
     fail: "Couldn't open the gallery in this browser.",
   },
 };
@@ -44,6 +59,7 @@ const TABS = [
   ['gradient', 'tabGradient'],
   ['illusion', 'tabIllusion'],
   ['texture', 'tabTexture'],
+  ['photo', 'tabPhoto'],
   ['type', 'tabType'],
   ['sound', 'tabSound'],
   ['video', 'tabVideo'],
@@ -74,12 +90,42 @@ export const galleryModule = {
     const filters = document.createElement('div');
     filters.className = 'gl-filters';
     filters.setAttribute('role', 'group');
+    // cópia de segurança: baixar tudo num arquivo, e abrir de volta
+    const copyRow = document.createElement('div');
+    copyRow.className = 'gl-copy';
     head.append(titleWrap, filters);
     const grid = document.createElement('div');
     grid.className = 'gl-grid';
     const note = document.createElement('p');
     note.className = 'gl-note';
-    root.append(head, grid, note);
+    const foot = document.createElement('div');
+    foot.className = 'gl-foot';
+    foot.append(note, copyRow);
+    root.append(head, grid, foot);
+    const pick = document.createElement('input');
+    pick.type = 'file';
+    pick.accept = '.json,application/json';
+    pick.hidden = true;
+    pick.addEventListener('change', async () => {
+      const file = pick.files[0];
+      pick.value = '';
+      if (!file) return;
+      const res = await file
+        .text()
+        .then((text) => importGallery(text, TABS.map(([id]) => id)))
+        .catch((err) => (console.error(err), null));
+      if (!res) return showToast(tl('restoreBad'), { kind: 'error' });
+      showToast(res.added ? tl('restored')(res.added) : tl('restoredNone'), { kind: res.added ? 'success' : 'info' });
+    });
+    async function download() {
+      try {
+        const { blob } = await exportGallery();
+        downloadBlob(blob, `kata-galeria-${new Date().toISOString().slice(0, 10)}.json`);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('backupFail'), { kind: 'error' });
+      }
+    }
     container.appendChild(root);
 
     // a miniatura continua a mesma quando a lista se refaz, senão ela pisca
@@ -96,6 +142,7 @@ export const galleryModule = {
       count.textContent = tl('count')(items.length);
       note.textContent = tl('note');
       note.hidden = !items.length;
+      copyRow.replaceChildren(...(items.length ? [createButton({ label: tl('backup'), onClick: download }).el] : []), createButton({ label: tl('restore'), onClick: () => pick.click() }).el);
 
       // filtros: só as abas que têm alguma peça
       filters.innerHTML = '';

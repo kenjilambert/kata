@@ -1,6 +1,6 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderPhotoLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -59,6 +59,11 @@ const MODULES = [
     id: 'texture',
     label: () => t('tabTexture'),
     load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
+  },
+  {
+    id: 'photo',
+    label: () => t('tabPhoto'),
+    load: () => import('./modules/photo/index.js').then((m) => m.photoModule),
   },
   {
     id: 'object',
@@ -120,6 +125,7 @@ function logoSvgFor(id) {
   if (id === 'object') return renderObjectLogo();
   if (id === 'illusion') return renderIllusionLogo();
   if (id === 'texture') return renderTextureLogo();
+  if (id === 'photo') return renderPhotoLogo();
   if (id === 'gradient') return renderGradientLogo();
   if (id === 'type') return renderTypeLogo();
   if (id === 'gallery') return renderGalleryLogo();
@@ -182,6 +188,11 @@ setInterval(() => {
 }, 120);
 setInterval(() => {
   if (currentModuleId !== 'texture' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 140);
+
+setInterval(() => {
+  if (currentModuleId !== 'photo' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 140);
 

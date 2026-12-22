@@ -939,7 +939,7 @@ export const textureModule = {
         if (S.reveal !== 'none') motEls.push(hint(tl('revealHint')));
       }
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture' });
       sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['tx-motion'] });
 

@@ -48,8 +48,7 @@ async function maskCell(url, S) {
   return c;
 }
 
-export async function buildAtlas(keys, defs = SHAPES) {
-  const S = ATLAS_CELL;
+export async function buildAtlas(keys, defs = SHAPES, S = ATLAS_CELL) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S * ATLAS_GRID;
   const ctx = canvas.getContext('2d');
