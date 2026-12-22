@@ -15,7 +15,8 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
-import { createIllusionEngine, KINDS, diskMinQ } from './engine.js';
+import { createIllusionEngine, KINDS, diskMinQ, loopSeconds, mazeSize } from './engine.js';
+import { MAZE_SHAPES } from './maze.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
@@ -59,6 +60,13 @@ function countFor(kind, shapes, d, N, q) {
   if (kind === 'wave') return shapes ? sTile(2 * Math.max(4, fl(d * 0.3))) : sSeq(Math.max(6, fl(d)));
   if (kind === 'squares' && shapes) return 4 * Math.max(2, fl(d / 5));
   if (kind === 'drift') return Math.max(8, fl(d * 0.6));
+  if (kind === 'maze') {
+    // o número que aparece é o de casas de fora a fora
+    const n = mazeSize(d);
+    if (illusionState.mazeShape === 'round') return 2 * Math.max(2, Math.round(n / 2)) + 1;
+    if (illusionState.mazeShape === 'hex') return 2 * Math.max(2, Math.round((n - 1) / 2)) + 1;
+    return n;
+  }
   return null;
 }
 
@@ -123,6 +131,14 @@ const L = {
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
+    k_maze: 'Labirinto', h_maze: 'Um labirinto de verdade: só um caminho liga a entrada à saída. As formas andam por ele, e as paredes de cada lado ficam numa cor.',
+    mazeShape: 'Desenho', ms_square: 'Quadrado', ms_round: 'Redondo', ms_hex: 'Colmeia', mazeCells: 'Casas por lado', mazeWall: 'Espessura da parede',
+    mazeFill: 'Corredores', mf_sides: 'Lisos', mf_waves: 'Em ondas', mazePath: 'Mostrar o caminho', mazeNew: 'Sortear outro',
+    mazePickBtn: 'Escolher entrada e saída', mazePick1: 'Clique na borda do labirinto, onde o caminho começa.', mazePick2: 'Agora clique onde ele termina.', mazePickOff: 'Voltar pro sorteio', mazeCancel: 'Cancelar',
+    mix: 'Misturar figuras', mixOn: 'Misturar com outra', mixKind: 'Segunda figura', mixWay: 'Como',
+    mw_invert: 'Inverte', mw_halves: 'Faixas', mw_checker: 'Xadrez', mw_shape: 'Na forma', mw_turns: 'Revezar',
+    mh_invert: 'Onde a segunda figura é clara, a primeira troca as cores.', mh_halves: 'As duas lado a lado, em metades ou em mais faixas.', mh_checker: 'Uma casa mostra uma figura, a vizinha mostra a outra.', mh_shape: 'A segunda figura só aparece dentro de uma forma do Kata.', mh_turns: 'Uma figura dá lugar à outra em losangos que crescem, e no fim volta a primeira.',
+    mixDensity: 'Casas da segunda', mn_halves: 'Quantas faixas', mn_checker: 'Casas por lado', mn_shape: 'Formas por lado', mn_turns: 'Losangos por lado', mixAngle: 'Ângulo', mixShape: 'Qual forma', mixKind3: 'Terceira figura', mixKind4: 'Quarta figura', mixNone: 'Nenhuma',
     close: 'Fechar',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
@@ -186,6 +202,14 @@ const L = {
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
+    k_maze: 'Maze', h_maze: 'A real maze: only one path links the entrance to the exit. The shapes walk along it, and the walls on each side get their own color.',
+    mazeShape: 'Layout', ms_square: 'Square', ms_round: 'Round', ms_hex: 'Honeycomb', mazeCells: 'Cells per side', mazeWall: 'Wall thickness',
+    mazeFill: 'Corridors', mf_sides: 'Plain', mf_waves: 'In waves', mazePath: 'Show the path', mazeNew: 'Draw another',
+    mazePickBtn: 'Choose entrance and exit', mazePick1: 'Click the edge of the maze where the path starts.', mazePick2: 'Now click where it ends.', mazePickOff: 'Back to random', mazeCancel: 'Cancel',
+    mix: 'Mix figures', mixOn: 'Mix with another', mixKind: 'Second figure', mixWay: 'How',
+    mw_invert: 'Inverts', mw_halves: 'Bands', mw_checker: 'Checker', mw_shape: 'In a shape', mw_turns: 'Take turns',
+    mh_invert: 'Where the second figure is light, the first one swaps its colors.', mh_halves: 'Both side by side, in halves or in more bands.', mh_checker: 'One tile shows one figure, the next shows the other.', mh_shape: 'The second figure only shows inside a Kata shape.', mh_turns: 'One figure gives way to the other in growing diamonds, and the first one returns at the end.',
+    mixDensity: 'Tiles in the second', mn_halves: 'How many bands', mn_checker: 'Tiles per side', mn_shape: 'Shapes per side', mn_turns: 'Diamonds per side', mixAngle: 'Angle', mixShape: 'Which shape', mixKind3: 'Third figure', mixKind4: 'Fourth figure', mixNone: 'None',
     close: 'Close',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
   },
@@ -265,6 +289,22 @@ export const illusionState = {
   cutInvert: false,
   margin: 0,
   grid: 0,
+  mazeShape: 'square',
+  mazeSeed: 1,
+  mazePath: true,
+  mazeFill: 'sides',
+  mazePick: false,
+  mazeFrom: [0, 0],
+  mazeTo: [0, 0],
+  mixOn: false,
+  mixWay: 'invert',
+  mixKind: 'tunnel',
+  mixDensity: 20,
+  mixN: 2,
+  mixAngle: 0,
+  mixShape: 1,
+  mixKind3: 'none',
+  mixKind4: 'none',
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -305,7 +345,15 @@ const ENUMS = {
   diskP: [3, 4, 6],
   avSplit: [0, 1, 2],
   grid: [0, 2, 3, 4, 6],
+  mazeShape: MAZE_SHAPES,
+  mazeFill: ['sides', 'waves'],
+  mixWay: ['invert', 'halves', 'checker', 'shape', 'turns'],
+  mixKind: KINDS,
+  mixKind3: ['none', ...KINDS],
+  mixKind4: ['none', ...KINDS],
 };
+// quantas faixas, casas ou placas cada jeito de misturar traz ao ser escolhido
+const MIX_N = { invert: 2, halves: 2, checker: 4, shape: 1, turns: 6 };
 // limites dos números, os mesmos do painel: um link mexido não trava a placa
 const PCT = [0, 100];
 const RANGES = {
@@ -313,6 +361,7 @@ const RANGES = {
   tilt: PCT, depth: PCT, arms: [1, 4], mortar: PCT, trail: PCT, diskQ: [3, 10], hidden: [0, 15], slices: PCT, sliceN: [2, 48],
   misreg: PCT, steps: [6, 10], warp: PCT, avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
   cut: [0, 16], cutSize: [40, 130], margin: [0, 20],
+  mazeSeed: [1, 997], mixDensity: [6, 64], mixN: [1, 12], mixAngle: [0, 180], mixShape: [1, 16],
 };
 const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const HEX6 = /^#[0-9a-f]{6}$/i;
@@ -353,6 +402,7 @@ const FIG_ICONS = {
   fraser: '<circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="9" cy="9" r="1.2"/>',
   stairs: '<path d="M1.5 16.5v-4h4v-4h4v-4h4v-3h3v15Z"/>',
   avesso: '<path d="M5 1.5 9 3.8 5 6.1 1 3.8Z"/><path d="M9 6.2v4.6l-4 2.3V8.5Z"/><path d="M13 4.9 17 7.2v4.6l-4-2.3Z"/><path d="M13 11.9l4 2.3-4 2.3-4-2.3Z"/><path d="M1 10.6l4 2.3v3.6L1 14.2Z"/>',
+  maze: '<path d="M1.5 1.5h15v15h-9v-2.4h6.6V3.9H3.9v12.6H1.5Zm4.8 4.8h5.4v5.4H6.3V9.3h3V8.7h-3Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -401,7 +451,7 @@ export const illusionModule = {
         if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
         if (RANGES[k]) clean[k] = Math.round(clampTo(v, ...RANGES[k]));
         else if (k === 'twist') clean[k] = clampTo(v, 0, 1);
-        else if (Array.isArray(d)) clean[k] = v.map((n) => (k === 'look' ? clampTo(n, -1, 1) : clampTo(n, -1.5, 1.5)));
+        else if (Array.isArray(d)) clean[k] = v.map((n) => (k === 'look' ? clampTo(n, -1, 1) : k.startsWith('maze') ? clampTo(n, -4, 4) : clampTo(n, -1.5, 1.5)));
         else clean[k] = v;
       }
       Object.assign(S, structuredClone(DEFAULT_STATE), clean);
@@ -596,6 +646,18 @@ export const illusionModule = {
       if (r() < 0.4) v.shapeRhythm = pick(['row', 'alt', 'one']);
       if (r() < 0.25) v.invert = !v.invert;
       if (r() < 0.3) v.colorMode = pick(['two', 'ink', 'colors']);
+      if (v.kind === 'maze' || (v.mixOn && v.mixKind === 'maze')) {
+        v.mazeSeed = 1 + Math.floor(r() * 996);
+        v.mazePick = false;
+        if (r() < 0.35) v.mazeShape = pick(MAZE_SHAPES);
+        if (r() < 0.25) v.mazeFill = v.mazeFill === 'waves' ? 'sides' : 'waves';
+        if (r() < 0.4) v.mortar = pick([10, 30, 45, 60]);
+      }
+      if (v.mixOn) {
+        if (r() < 0.4) v.mixDensity = 2 * Math.floor(6 + r() * 16);
+        if (r() < 0.3) v.mixAngle = pick([0, 45, 90, 135]);
+        if (r() < 0.3) v.mixN = Math.max(1, Math.min(12, v.mixN + pick([-2, -1, 1, 2])));
+      }
       if (r() < 0.3) v.zoom = Math.round(v.zoom * pick([0.7, 0.85, 1.25, 1.5]));
       if (v.kind === 'avesso') {
         if (r() < 0.6) v.avFreq = pick([30, 45, 60, 75, 90, 100]);
@@ -726,8 +788,34 @@ export const illusionModule = {
       const r = canvas.getBoundingClientRect();
       engine.paintAt((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, S.brush / 100, S.eraser, start);
     };
+    // Labirinto: escolher entrada e saída com dois cliques (0 = não está
+    // escolhendo, 1 = falta a entrada, 2 = falta a saída)
+    let picking = 0;
+    function setPicking(n) {
+      picking = n;
+      previewWrap.classList.toggle('il-picking', n > 0);
+    }
+    function pickPoint(e) {
+      const p = figPoint(e).map((v, i) => clampTo(v - S.center[i], -4, 4));
+      if (picking === 1) {
+        S.mazeFrom = p;
+        setPicking(2);
+        return buildSidebar();
+      }
+      S.mazeTo = p;
+      S.mazePick = true;
+      S.mazePath = true;
+      setPicking(0);
+      update();
+      buildSidebar();
+      history.record();
+    }
     const onDown = (e) => {
       if (e.button > 0) return;
+      if (picking) {
+        e.preventDefault();
+        return pickPoint(e);
+      }
       if (S.paintOn) {
         e.preventDefault();
         dragging = true;
@@ -877,6 +965,20 @@ export const illusionModule = {
       S.avColor = pick(['row', 'cube', 'one']);
       S.avEdge = Math.random() < 0.7 ? 0 : pick([20, 40]);
       S.warp = Math.random() < 0.8 ? 0 : pick([20, 40, 70]);
+      S.mazeShape = pick(MAZE_SHAPES);
+      S.mazeSeed = 1 + Math.floor(Math.random() * 996);
+      S.mazeFill = Math.random() < 0.7 ? 'sides' : 'waves';
+      S.mazePath = Math.random() < 0.85;
+      S.mazePick = false;
+      setPicking(0);
+      // de vez em quando, uma segunda figura entra junto
+      S.mixOn = Math.random() < 0.18;
+      S.mixWay = pick(['invert', 'halves', 'checker', 'shape']);
+      S.mixKind = pick(KINDS.filter((x) => x !== S.kind && x !== 'stereo'));
+      S.mixDensity = 10 + 2 * Math.floor(Math.random() * 15);
+      S.mixN = pick({ invert: [2], halves: [2, 2, 3, 6], checker: [2, 3, 4, 6], shape: [1, 1, 2, 3] }[S.mixWay]);
+      S.mixAngle = pick([0, 45, 90, 135]);
+      S.mixShape = 1 + Math.floor(Math.random() * 6);
       S.zoom = 100;
       S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
@@ -929,6 +1031,7 @@ export const illusionModule = {
       // seletor, e o valor marcado só aparece na linha dele
       // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
       const GROUPS = [
+        ['', ['maze']],
         ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo', 'magnet']],
         ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
         ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs', 'avesso']],
@@ -943,6 +1046,7 @@ export const illusionModule = {
           onChange: (v) => {
             S.kind = v;
             S.twist = twistStart(v);
+            setPicking(0);
             update();
             buildSidebar();
           },
@@ -952,6 +1056,70 @@ export const illusionModule = {
       });
       figEls.push(hint(tl('h_' + S.kind)));
       pane.appendChild(createSection(tl('figure'), figEls, { id: 'il-figure' }));
+
+      // misturar: uma segunda figura junto com a primeira
+      const mixEls = [
+        createToggleSwitch({
+          label: tl('mixOn'),
+          value: S.mixOn,
+          onChange: (v) => {
+            S.mixOn = v;
+            // a mesma figura duas vezes não mostra nada: começa com outra
+            if (v && S.mixKind === S.kind) S.mixKind = S.kind === 'tunnel' ? 'maze' : 'tunnel';
+            update();
+            buildSidebar();
+          },
+        }).el,
+      ];
+      if (S.mixOn) {
+        const figSelect = (key, none) =>
+          createSelect({
+            label: tl(key),
+            options: [...(none ? [{ value: 'none', label: tl('mixNone') }] : []), ...['maze', ...KINDS.filter((k) => k !== 'maze')].map((k) => ({ value: k, label: tl('k_' + k) }))],
+            value: S[key],
+            onChange: (v) => {
+              S[key] = v;
+              update();
+              buildSidebar();
+            },
+          }).el;
+        const wayRow = (row, label) => {
+          const el = createSegmented({
+            label,
+            options: row.map((k) => ({ value: k, label: tl('mw_' + k) })),
+            value: S.mixWay,
+            onChange: (v) => {
+              S.mixWay = v;
+              S.mixN = MIX_N[v];
+              // revezar é movimento: parado, não apareceria
+              if (v === 'turns') S.motion = true;
+              update();
+              buildSidebar();
+            },
+          }).el;
+          if (!label) el.classList.add('il-row2');
+          return el;
+        };
+        mixEls.push(figSelect('mixKind'));
+        const second = [S.mixKind, ...(S.mixWay === 'turns' ? [S.mixKind3, S.mixKind4] : [])];
+        if (S.mixWay === 'turns') {
+          mixEls.push(figSelect('mixKind3', true));
+          if (S.mixKind3 !== 'none') mixEls.push(figSelect('mixKind4', true));
+        }
+        mixEls.push(wayRow(['invert', 'halves', 'checker'], tl('mixWay')), wayRow(['shape', 'turns'], ''), hint(tl('mh_' + S.mixWay)));
+        // Disco, Infinito e outras não têm esse número
+        if (second.some((k) => k !== 'none' && !['disk', 'stairs', 'infinite', 'droste'].includes(k)))
+          mixEls.push(createStepper({ label: tl('mixDensity'), min: 6, max: 64, step: 2, value: S.mixDensity, onChange: (v) => ((S.mixDensity = v), update()) }).el);
+        if (S.mixWay !== 'invert')
+          mixEls.push(createStepper({ label: tl('mn_' + S.mixWay), min: S.mixWay === 'shape' || S.mixWay === 'turns' ? 1 : 2, max: 12, step: 1, value: S.mixN, onChange: (v) => ((S.mixN = v), update()) }).el);
+        if (S.mixWay === 'halves')
+          mixEls.push(createSlider({ label: tl('mixAngle'), min: 0, max: 180, step: 5, value: S.mixAngle, def: DEFAULT_STATE.mixAngle, formatValue: (v) => `${v}°`, onChange: (v) => ((S.mixAngle = v), update()) }).el);
+        if (S.mixWay === 'shape') {
+          const nS = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
+          mixEls.push(createStepper({ label: tl('mixShape'), min: 1, max: nS, step: 1, value: Math.min(S.mixShape, nS), onChange: (v) => ((S.mixShape = v), update()) }).el);
+        }
+      }
+      pane.appendChild(createSection(tl('mix'), mixEls, { id: 'il-mix', collapsed: !S.mixOn }));
 
       // formas (as opções só aparecem com elas ligadas; a Deriva não usa)
       if (!['drift', 'moire', 'truchet'].includes(S.kind)) {
@@ -1007,7 +1175,7 @@ export const illusionModule = {
         const counted = countFor(S.kind, S.shapesOn, 24, N, q) !== null;
         drawEls.push(
           createStepper({
-            label: tl(S.kind === 'fraser' ? 'rings' : S.kind === 'stereo' ? 'stripes' : (STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' || (S.kind === 'bend' && !S.shapesOn) ? 'density' : 'cells'),
+            label: tl(S.kind === 'maze' ? 'mazeCells' : S.kind === 'fraser' ? 'rings' : S.kind === 'stereo' ? 'stripes' : (STRIPED.includes(S.kind) && !S.shapesOn) || S.kind === 'moire' || (S.kind === 'bend' && !S.shapesOn) ? 'density' : 'cells'),
             min: 0,
             max: vals.length - 1,
             step: 1,
@@ -1025,6 +1193,25 @@ export const illusionModule = {
         drawEls.push(seg('cubeFlip', ['wave', 'all', 'checker', 'still'].map((k) => ({ value: k, label: tl('f_' + k) })), { rebuild: true }));
         if (S.cubeFlip === 'wave')
           drawEls.push(createSlider({ label: tl('waveWidth'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el);
+      }
+      if (S.kind === 'maze') {
+        const redraw = (o) => {
+          Object.assign(S, o);
+          update();
+          buildSidebar();
+        };
+        drawEls.unshift(
+          seg('mazeShape', MAZE_SHAPES.map((k) => ({ value: k, label: tl('ms_' + k) })), { rebuild: true }),
+          createButton({ label: tl('mazeNew'), onClick: () => redraw({ mazeSeed: 1 + Math.floor(Math.random() * 996), mazePick: false }) }).el
+        );
+        drawEls.push(
+          createSlider({ label: tl('mazeWall'), min: 0, max: 100, step: 5, value: S.mortar, def: DEFAULT_STATE.mortar, formatValue: (v) => `${v}%`, onChange: (v) => ((S.mortar = v), update()) }).el,
+          seg('mazeFill', ['sides', 'waves'].map((k) => ({ value: k, label: tl('mf_' + k) }))),
+          toggle('mazePath')
+        );
+        if (picking) drawEls.push(hint(tl('mazePick' + picking)), createButton({ label: tl('mazeCancel'), onClick: () => (setPicking(0), buildSidebar()) }).el);
+        else drawEls.push(createButton({ label: tl('mazePickBtn'), onClick: () => (setPicking(1), buildSidebar()) }).el);
+        if (S.mazePick && !picking) drawEls.push(createButton({ label: tl('mazePickOff'), onClick: () => redraw({ mazePick: false }) }).el);
       }
       const pct = (key, label, step = 1) =>
         createSlider({ label: tl(label), min: 0, max: 100, step, value: key === 'twist' ? Math.round(S.twist * 100) : S[key], formatValue: (v) => `${v}%`, onChange: (v) => ((S[key] = key === 'twist' ? v / 100 : v), update()) }).el;
@@ -1264,7 +1451,7 @@ export const illusionModule = {
             update();
           }
           engine.recordLoop(
-            6,
+            loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }),
             (res) => {
               paintRec();
               if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
