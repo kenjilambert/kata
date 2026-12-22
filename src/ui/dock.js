@@ -6,7 +6,7 @@
 //   4. baixar: SVG ou GIF, PNG e Vídeo
 // Cor com função: só o que se baixa mais (PNG e Vídeo) tem o botão cheio. Nos
 // outros a cor fica no ícone: azul cria, vermelho = guardado ou gravando.
-// brilhos de 4 pontas (a estrela de 5 pontas lê como "favorito")
+// brilhos de 4 pontas (a estrela de 5 pontas parecia "favorito")
 const STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.8 4.6Q11.56 11.64 18.6 13.4Q11.56 15.16 9.8 22.2Q8.04 15.16 1 13.4Q8.04 11.64 9.8 4.6z" fill="currentColor"/><path class="dk-glint" d="M18.6 1Q19.48 4.52 23 5.4Q19.48 6.28 18.6 9.8Q17.72 6.28 14.2 5.4Q17.72 4.52 18.6 1z" fill="currentColor"/><path class="dk-glint" d="M19.3 15.6Q19.94 18.16 22.5 18.8Q19.94 19.44 19.3 22Q18.66 19.44 16.1 18.8Q18.66 18.16 19.3 15.6z" fill="currentColor"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';

@@ -165,7 +165,7 @@ export function renderTextureLogo() {
   return wrapSvg(dots);
 }
 
-// Gradiente: um pedaço do campo que a aba gera. Uma mancha passeia pela grade
+// Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade
 // e as formas crescem e mudam por onde ela passa: ponto, disco, losango e,
 // no miolo, quadrado.
 let gradientLogoStep = 0;
