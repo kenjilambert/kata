@@ -21,7 +21,9 @@ Nada pago no site: sem API de IA, sem backend com custo, sem serviço cobrado. Q
 
 ## Publicação
 
-O caminho automático é push em `main` → GitHub Actions (`.github/workflows/deploy.yml`) → kata.kenjilambert.com. Ele depende do segredo `CLOUDFLARE_API_TOKEN` no GitHub e em 21/12/2026 falhava por falta dele, então confira em `/actions` se publicou. À mão, no PC do Kenji: `publicar.cmd`. Trate a `main` como produção: trabalhe em branch, mostre um print da tela pro Kenji e só leve pra `main` quando ele disser "publica". Vale até pra ajuste pequeno. O Cloudflare não está ligado ao GitHub pelo painel, quem publica é o workflow.
+Trate a `main` como produção: trabalhe em branch, mostre um print da tela pro Kenji e só leve pra `main` quando ele disser "publica". Vale até pra ajuste pequeno.
+
+Quando ele disser "publica", faça tudo sem pedir passo manual: leve pra `main`, dê push e, no PC do Kenji, rode `publicar.cmd /auto` com a `main` atualizada e sem mudança local. Ele usa o login do wrangler que já existe lá. Confira em kata.kenjilambert.com se a versão nova entrou. O GitHub Actions roda build e testes a cada push, mas só publica se existir o segredo `CLOUDFLARE_API_TOKEN` no repositório.
 
 ## O que o código não deixa óbvio
 

@@ -5,6 +5,7 @@ rem O jeito normal de publicar e so dar git push na main (o GitHub Actions
 rem faz o resto) - este arquivo e o plano B, se o Actions nao estiver
 rem funcionando. Ele roda o build de assets, os testes, e sobe so os arquivos
 rem do site. Se os testes falharem, NAO publica.
+rem Com /auto (publicar.cmd /auto) nao espera tecla no fim: e o que o Claude usa.
 setlocal
 cd /d "%~dp0"
 set "PATH=C:\Program Files\nodejs;%PATH%"
@@ -33,12 +34,12 @@ call npx -y wrangler@latest pages deploy dist --project-name kata --branch main 
 rmdir /s /q dist
 echo.
 echo Publicado. Confira em https://kata.kenjilambert.com
-pause
+if /i not "%~1"=="/auto" pause
 exit /b 0
 
 :erro
 echo.
 echo DEU ERRO - nada foi publicado. Leia a mensagem acima. Se for o build ou
 echo os testes, o site em producao continua como estava.
-pause
+if /i not "%~1"=="/auto" pause
 exit /b 1
