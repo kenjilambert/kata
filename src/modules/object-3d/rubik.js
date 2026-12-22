@@ -169,6 +169,17 @@ export function isSolved(cube) {
   return facelets(cube).every((f) => f.every((x) => x === f[0]));
 }
 
+// montado de verdade: todas as peças juntas no lugar, viradas do mesmo jeito.
+// Com foto, a cor do lado não basta: o centro girado mostra o pedaço torto.
+export function isWhole(cube) {
+  const R = cube.cubies[0].rot;
+  return cube.cubies.every((c) => {
+    if (!c.surface) return true;
+    const p = mulMV(R, c.home);
+    return p.every((v, i) => v === c.pos[i]) && c.rot.every((row, i) => row.every((v, j) => v === R[i][j]));
+  });
+}
+
 // Movimentos = { axis 0|1|2, layer 0..N−1, turns ±1|2 }. Devolve os giros
 // aplicados (`moves`, no máximo `count`) e o PRÓXIMO giro (`next`), que é o que
 // fica "no meio do caminho" no controle de giro parcial. Padrões fixos (xadrez,

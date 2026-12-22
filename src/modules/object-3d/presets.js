@@ -40,6 +40,8 @@ const TROPICAL_PATTERN = {
   ],
 };
 
+const PLAIN = Array.from({ length: 6 }, () => side('none'));
+
 // Presets que vêm com o Kata. Cada um diz só o que muda em relação ao
 // Padrão (escolher um preset parte do Padrão; ver index.js). A ideia é
 // mostrar o alcance da aba: silhuetas, torre, peças soltas, sem fundo.
@@ -221,6 +223,43 @@ export const BUILTIN_PRESETS = [
       },
     },
   },
+  // foto no cubo e parede de cubos (com as imagens do Kata, sem arquivo)
+  {
+    id: 'picture-puzzle',
+    name: { pt: 'Quebra-cabeça', en: 'Picture puzzle' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 5, cubeH: 5, puzzle: 'cube', faces: PLAIN, photoOn: true, photoMode: 'whole', photoSides: 'each', photoArt: 0, scramble: 9, seed: 12, turnSpeed: 1.5, speed: 0, az: 33, el: 24, zoom: 1.1, light: 0.25, bgMode: 'solid', bgMove: false, format: 'square' },
+    },
+  },
+  {
+    id: 'shape-cat',
+    name: { pt: 'Gato em formas', en: 'Cat in shapes' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', cubeN: 12, cubeH: 12, puzzle: 'cube', faces: PLAIN, photoOn: true, photoMode: 'shapes', photoSides: 'same', photoArt: 5, scramble: 6, seed: 31, turnSpeed: 1.5, speed: 0, az: 28, el: 20, zoom: 1.15, light: 0.25, bgMode: 'solid', bgMove: false, format: 'square' },
+    },
+  },
+  {
+    id: 'mural',
+    name: { pt: 'Mural', en: 'Mural' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', puzzle: 'mosaic', faces: PLAIN, mosaicN: 14, mosaicPic: 'photo', photoMode: 'shapes', photoArt: 0, wallView: 'front', wallFill: true, wallOrder: 'wave', scramble: 10, seed: 3, turnSpeed: 1.5, speed: 0, az: 0, el: 0, zoom: 1, light: 0.25, bgMode: 'solid', bgMove: false, format: 'square' },
+    },
+  },
+  {
+    id: 'staircase',
+    name: { pt: 'Escadaria', en: 'Staircase' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', puzzle: 'mosaic', faces: PLAIN, mosaicN: 6, mosaicPic: 'pattern', wallView: 'iso', wallFill: true, wallOrder: 'wave', scramble: 10, seed: 8, turnSpeed: 1.5, speed: 0, az: 45, el: 35.264, zoom: 1, light: 0.6, bgMode: 'solid', bgMove: false, format: 'portrait' },
+    },
+  },
   // efeitos de imagem (post.js)
   {
     id: 'ink-echo',
@@ -343,7 +382,11 @@ const RANGES = {
   cubeH: [MIN_N, MAX_N],
   scramble: [0, 60],
   impSize: [3, 9],
-  mosaicN: [2, 10],
+  mosaicN: [2, 20],
+  photoArt: [0, 1e6],
+  photoZoom: [1, 4],
+  photoX: [-1, 1],
+  photoY: [-1, 1],
   fractalN: [2, 3],
   finishCells: [2, 10],
   manyN: [1, 12],
@@ -361,7 +404,7 @@ const RANGES = {
 };
 
 // contagens: número quebrado num link desalinhava as peças
-const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed']);
+const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'photoArt', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed']);
 
 // opções conhecidas de cada seletor (as do painel e as de presets antigos)
 const ENUMS = {
@@ -369,7 +412,12 @@ const ENUMS = {
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
   impVariant: ['triangle', 'cube'],
-  mosaicPic: ['one', 'pattern'],
+  mosaicPic: ['one', 'pattern', 'photo'],
+  wallView: ['front', 'iso'],
+  wallOrder: ['together', 'wave', 'shuffle'],
+  photoMode: ['whole', 'shapes'],
+  photoSides: ['same', 'each'],
+  photoSrc: ['kata', 'mine'],
   outlineColor: ['ink', 'c0', 'c1', 'c2'],
   echoLag: ['short', 'long'],
   dotMode: ['color', 'size'],

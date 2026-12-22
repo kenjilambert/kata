@@ -11,6 +11,7 @@
 // casca) e escreve a profundidade do ponto certo. Sem malha esculpida, sem
 // adesivo esmagado na casca.
 import * as THREE from '../../vendor/three/three.module.js';
+import { PHOTO_VERT } from './photo.js';
 
 export const MAX_PLANES = 12;
 export const MAX_STICKERS = 3;
@@ -142,6 +143,10 @@ uniform float uIconStrength;
 uniform float uFinishCells;
 uniform float uLight;
 uniform vec3 uLightDir;
+uniform highp sampler2DArray uPhoto;
+uniform float uPhotoOn;
+uniform vec3 uPal[10];
+${PHOTO_VERT}
 ${ICON_GLSL}
 ${FINISH_GLSL}
 flat varying int vId;
@@ -306,6 +311,9 @@ void main() {
   }
   if (tN > tF) discard;
   vec3 p = o + d * tN;
+  // derivadas do ponto (contínuas na peça toda): a foto lê com elas
+  vec3 pdx = dFdx(p);
+  vec3 pdy = dFdy(p);
 
   // qual adesivo: no plano de fora, o daquele lado; na casca, o lado da
   // peça que mais aponta pra cá (na bolinha, a partir do centro dela)
@@ -324,14 +332,18 @@ void main() {
   }
   vec3 nW = normalize(vRot * nN);
   vec3 col = uInk;
+  int pf = slot >= 0 ? int(px(${T_STICK} + slot * 2).x + 0.5) : 0;
+  vec3 pa = photoAt(pf, p);
+  vec3 pic = textureGrad(uPhoto, vec3(clamp(pa.xy, 0.0, 1.0), pa.z), photoAt(pf, p + pdx).xy - pa.xy, photoAt(pf, p + pdy).xy - pa.xy).rgb;
   if (slot >= 0) {
     vec4 st = px(${T_STICK} + slot * 2);
-    vec3 base = px(${T_STICK} + slot * 2 + 1).rgb;
+    vec3 base = uPhotoOn > 0.5 ? pic : px(${T_STICK} + slot * 2 + 1).rgb;
+    vec3 mark = st.w < -0.5 ? uPal[int(-st.w - 0.5)] : uInk;
     int fi = int(st.x + 0.5);
     vec3 rel = p - uvc;
     vec2 uv = vec2(dot(rel, uFaceU[fi]), dot(rel, uFaceV[fi])) / uvs + 0.5;
     col = mix(uInk, base, finishMask(st.w, uv));
-    if (st.y >= 0.0) col = mix(col, uInk, iconMask(st.y, uv, st.z) * uIconStrength);
+    if (st.y >= 0.0) col = mix(col, mark, iconMask(st.y, uv, st.z) * uIconStrength);
     col = mix(col, uInk, lineMask(uv, uLineW));
     if (uGap > 0.0) {
       float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
