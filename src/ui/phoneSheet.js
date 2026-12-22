@@ -230,7 +230,7 @@ function mountSheet(panel, id) {
     from = e.clientY;
     grab.setPointerCapture(e.pointerId);
   });
-  grab.addEventListener('pointermove', (e) => {
+  const pull = (e) => {
     if (from == null) return;
     const d = e.clientY - from;
     if (Math.abs(d) < 24) return;
@@ -239,8 +239,11 @@ function mountSheet(panel, id) {
     if (d < 0) sheet.classList.add('is-tall');
     else if (tall) sheet.classList.remove('is-tall');
     else show(null);
-  });
-  grab.addEventListener('pointerup', () => {
+  };
+  grab.addEventListener('pointermove', pull);
+  grab.addEventListener('pointerup', (e) => {
+    // puxão rápido numa aba pesada: pode soltar sem ter chegado nenhum movimento
+    pull(e);
     if (from == null) return;
     from = null;
     show(null);
