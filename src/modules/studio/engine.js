@@ -3,11 +3,10 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
-import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, TEXT, SHEET, POSTER, SAMPLES, sampleFrag } from './shaders.js';
+import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, SHEET, SAMPLES, sampleFrag } from './shaders.js';
 import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED } from './effects.js';
 import { FLOW } from './grain.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
-import { drawPoster } from './poster.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
 
@@ -16,7 +15,7 @@ export { SAMPLES };
 // o mesmo na tela, no PNG de 4K e na tela de outra pessoa.
 const REF = 900;
 const ICON = 256;
-const MAX_TEX = 2400; // lado maior de uma foto na placa
+export const MAX_TEX = 2400; // lado maior de uma foto na placa
 export const XEROX = 11; // misturas daqui pra cima entram depois dos efeitos
 export const LOOP = 6; // segundos de uma volta, na velocidade normal
 const SORT_SIDE = 560;
@@ -78,8 +77,6 @@ export function createPhotoEngine(canvas) {
   const fxProg = (id) => program(id, () => HEAD + (id === 'dither' ? DITHER : FX[id].glsl) + TAIL);
   const layerProg = () => program('#layer', () => HEAD + LAYER);
   const sheetProg = () => program('#sheet', () => HEAD + SHEET);
-  const posterProg = () => program('#poster', () => HEAD + POSTER);
-  const textProg = () => program('#text', () => HEAD + TEXT);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const downProg = () => program('#down', () => HEAD + DOWN);
   const flowProg = () => program('#flow', () => HEAD + FLOW);
@@ -524,117 +521,8 @@ export function createPhotoEngine(canvas) {
     return c;
   }
 
-  // ---- texto ----
-  const textTex = (gl.activeTexture(gl.TEXTURE7), mkTex());
-  let textKey = '';
-  let textSpan = [0, 0];
-  let textBox = null; // onde o texto ficou, pra caixa com alças
-  function ensureText(T, w, h) {
-    const k = Math.min(1, 2400 / Math.max(w, h));
-    const W = Math.max(2, Math.round(w * k));
-    const H = Math.max(2, Math.round(h * k));
-    const key = [W, H, T.text, T.font, T.size, T.x, T.y, T.fit, T.lead, T.turn, T.rot].join('|');
-    if (key === textKey) return;
-    textKey = key;
-    const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const x = cv.getContext('2d');
-    x.fillStyle = '#fff';
-    x.textAlign = 'center';
-    x.textBaseline = 'alphabetic';
-    const lines = String(T.text).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8);
-    const base = 200;
-    const font = `700 ${base}px ${T.font === 'Space Grotesk' ? '"Space Grotesk", system-ui, sans-serif' : T.font}`;
-    x.font = font;
-    const boxes = lines.map((l) => {
-      const m = x.measureText(l);
-      return { l, m, w: Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight), up: Math.max(1, m.actualBoundingBoxAscent), dn: Math.max(0, m.actualBoundingBoxDescent) };
-    });
-    const turned = T.turn === 1;
-    const AW = turned ? H : W;
-    const AH = turned ? W : H;
-    // Linha cheia: cada linha vai de um lado ao outro. Senão, todas no mesmo corpo
-    const widest = Math.max(1, ...boxes.map((b) => b.w));
-    const gap = (T.lead / 100) * 0.22 * base;
-    let scale = boxes.map((b) => ((AW * 0.94) / (T.fit ? b.w : widest)) * (T.size / 100));
-    const total = () => boxes.reduce((s, b, i) => s + (b.up + b.dn) * scale[i] + (i ? gap * Math.min(scale[i], scale[i - 1]) : 0), 0);
-    // não passa da altura (a não ser que peçam maior que 100%)
-    const over = total() / (AH * 0.94 * Math.max(1, T.size / 100));
-    if (over > 1) scale = scale.map((s) => s / over);
-    const tall = total();
-    x.save();
-    x.translate(W / 2 + (T.x / 100) * W * 0.5, H / 2 + (T.y / 100) * H * 0.5);
-    x.rotate(((T.rot || 0) * Math.PI) / 180);
-    const wide = Math.max(1, ...boxes.map((b, i) => b.w * scale[i]));
-    textBox = { cx: 0.5 + T.x / 200, cy: 0.5 + T.y / 200, w: (turned ? tall : wide) / H, h: (turned ? wide : tall) / H, rot: T.rot || 0 };
-    if (turned) x.rotate(-Math.PI / 2);
-    let y = -tall / 2;
-    boxes.forEach((b, i) => {
-      if (i) y += gap * Math.min(scale[i], scale[i - 1]);
-      y += b.up * scale[i];
-      x.save();
-      x.translate(((b.m.actualBoundingBoxLeft - b.m.actualBoundingBoxRight) / 2) * scale[i], y);
-      x.scale(scale[i], scale[i]);
-      x.fillText(b.l, 0, 0);
-      x.restore();
-      y += b.dn * scale[i];
-    });
-    x.restore();
-    const cy = 0.5 - T.y / 200;
-    const half = (turned ? W * 0.94 : tall) / 2 / H + 0.02;
-    textSpan = [cy - half, cy + half];
-    gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, textTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  }
 
-  // ---- cartaz: barras e letra em cor chapada ----
-  const posterTex = {}; // um par por destino (peça, miniaturas)
-  // mede a imagem pronta embaixo de cada letra. Uma vez por mudança, pra a base
-  // não ficar piscando no vídeo
-  let optTick = 0;
-  function lookOf(R, name, from, w, h, common) {
-    const k = 120 / Math.max(w, h);
-    const gw = Math.max(4, Math.round(w * k));
-    const gh = Math.max(4, Math.round(h * k));
-    const tag = name === 'main' ? `${optTick}|${gw}|${gh}` : '';
-    if (tag && R.tag === tag) return;
-    R.tag = tag;
-    const px = shrink(from, gw, gh, () => common(copyProg()));
-    gl.viewport(0, 0, w, h);
-    const L = new Float32Array(gw * gh);
-    for (let i = 0; i < L.length; i++) L[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
-    R.look = (x, y, a, b) => {
-      const x0 = Math.max(0, Math.floor(x * gw));
-      const x1 = Math.min(gw, Math.ceil((x + a) * gw));
-      const y0 = Math.max(0, Math.floor((1 - y - b) * gh));
-      const y1 = Math.min(gh, Math.ceil((1 - y) * gh));
-      // a letra comprida some num pedaço só: conta também o pior quarto
-      const part = [0, 0, 0, 0];
-      const long = x1 - x0 > y1 - y0;
-      let bad = 0;
-      let sum = 0;
-      let n = 0;
-      for (let j = y0; j < y1; j++)
-        for (let i = x0; i < x1; i++) {
-          let m = 0;
-          let c = 0;
-          for (let q = Math.max(0, j - 6); q <= Math.min(gh - 1, j + 6); q += 2) for (let p = Math.max(0, i - 6); p <= Math.min(gw - 1, i + 6); p += 2) ((m += L[q * gw + p]), c++);
-          const ink = m / c > 0.5 ? 0 : 0.92;
-          if (Math.abs(L[j * gw + i] - ink) < 0.34) {
-            bad++;
-            part[Math.min(3, Math.floor(long ? ((i - x0) * 4) / (x1 - x0) : ((j - y0) * 4) / (y1 - y0)))]++;
-          }
-          sum += L[j * gw + i];
-          n++;
-        }
-      return { busy: n > 0 && (bad / n > 0.075 || Math.max(...part) / (n / 4) > 0.3), light: sum / Math.max(1, n) > 0.5 };
-    };
-    R.key = '';
-  }
+
   // a prancha é desenhada em 2D no tamanho certo e guardada até mudar
   let planTex = null;
   let planKey = '';
@@ -655,31 +543,10 @@ export function createPhotoEngine(canvas) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
-  function ensurePoster(name, T, w, h, palette, from, common) {
-    let R = posterTex[name];
-    gl.activeTexture(gl.TEXTURE7);
-    if (!R) R = posterTex[name] = { over: mkTex(), neg: mkTex(), key: '' };
-    if (T.base) lookOf(R, name, from, w, h, common);
-    const pal = { dark: palette.ramp[0], light: palette.ramp.at(-1) };
-    const key = JSON.stringify([w, h, T, pal, fontTick]);
-    if (key === R.key) return R;
-    R.key = key;
-    const made = drawPoster(w, h, { ...T, look: R.look }, pal);
-    R.boxes = made.boxes;
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    for (const k of ['over', 'neg']) {
-      gl.bindTexture(gl.TEXTURE_2D, R[k]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, made[k]);
-    }
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    return R;
-  }
   let fontTick = 0;
 
   // ---- estado ----
-  let opts = { layers: [], stack: [], palette: null, shapes: null, shapeDefs: null, motion: false, speed: 1, amount: 60, drift: 0, center: [0, 0], text: null, poster: null, letters: 'KATA' };
+  let opts = { layers: [], stack: [], palette: null, shapes: null, shapeDefs: null, motion: false, speed: 1, amount: 60, drift: 0, center: [0, 0], letters: 'KATA' };
   let playing = false;
   let raf = 0;
   let t0 = performance.now();
@@ -773,7 +640,14 @@ export function createPhotoEngine(canvas) {
     }
     const lp = shown.length ? layerProg() : null;
     // o xerox entra por cima de tudo, sem pontilhar
-    const isXerox = (l) => l !== shown[0] && l.blend >= XEROX;
+    // e o que a pessoa pôs por cima dos efeitos também
+    const late = (l) => l.top || (l !== shown[0] && l.blend >= XEROX);
+    const base = shown.find((l) => !late(l));
+    if (shown.length && !base) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[0].fb);
+      gl.clearColor(...palette.bg, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     const drawLayer = (l, mask) => {
       const i = shown.indexOf(l);
       if (!lp) return;
@@ -785,7 +659,9 @@ export function createPhotoEngine(canvas) {
       bind(4, m.tex);
       bind(5, l.cut > 0 || mask ? cutOf(m, l.cut || 35) : white);
       gl.uniform1i(u.uMaskOut, mask ? 1 : 0);
-      gl.uniform1i(u.uFirst, i === 0 ? 1 : 0);
+      gl.uniform1i(u.uFirst, l === base && !mask ? 1 : 0);
+      gl.uniform1i(u.uHole, l.hole ? 1 : 0);
+      if (l.hole) gl.uniform3fv(u.uHoleC, hexToRgb(l.hole));
       gl.uniform1f(u.uLA, m.aspect);
       gl.uniform1f(u.uZoom, l.zoom / 100);
       gl.uniform1f(u.uRot, (-l.rot * Math.PI) / 180);
@@ -796,14 +672,14 @@ export function createPhotoEngine(canvas) {
       gl.uniform4f(u.uCrop, (l.cl || 0) / 100, (l.cb || 0) / 100, (l.cr || 0) / 100, (l.ct || 0) / 100);
       gl.uniform1fv(u['uAdj[0]'] ?? u.uAdj, ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu'].map((k) => (l[k] || 0) / 100));
       gl.uniform1f(u.uNeg, l.neg ? 1 : 0);
-      const dr = (mv > 0 ? o.drift / 100 : 0) * 0.09;
+      const dr = (mv > 0 && !l.top ? o.drift / 100 : 0) * 0.09;
       const a = phase + i * 2.2;
       gl.uniform2f(u.uPos, l.x / 100 + Math.cos(a) * dr, -l.y / 100 + Math.sin(a) * dr);
       gl.uniform3f(u.uLv, ...(l.auto ? [m.info.lo, m.info.hi, m.info.gamma] : [0, 1, 1]));
       const ink = palette.colors[(l.tint - 1) % Math.max(1, palette.colors.length)] || [1, 1, 1];
       gl.uniform1i(u.uTint, l.tint > 0 ? 1 : 0);
       gl.uniform3fv(u.uInk, ink);
-      gl.uniform1i(u.uBlend, i === 0 ? 0 : l.blend);
+      gl.uniform1i(u.uBlend, l === base ? 0 : l.blend);
       gl.uniform1i(u.uShape, l.shape > 0 && icons.n ? (l.shape - 1) % icons.n : -1);
       gl.uniform3fv(u.uDark, hexToRgb(palette.ramp[0]));
       gl.uniform3fv(u.uLight, hexToRgb(palette.ramp.at(-1)));
@@ -811,12 +687,12 @@ export function createPhotoEngine(canvas) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb);
       tri();
     };
-    shown.filter((l) => !isXerox(l)).forEach((l) => drawLayer(l));
+    shown.filter((l) => !late(l)).forEach((l) => drawLayer(l));
     const on = o.stack.filter((f) => f.on);
     // assunto: a foto de baixo sem o fundo
     if (on.some((f) => f.w === 11 || f.w === 12)) {
       const M = pool(name + ':subj', w, h);
-      if (shown.length) drawLayer(shown[0], M.t[0]);
+      if (base) drawLayer(base, M.t[0]);
       bind(11, M.t[0].tex);
     }
     const wantPast = on.some((f) => FX[f.id].hist);
@@ -827,25 +703,6 @@ export function createPhotoEngine(canvas) {
     }
     const pastOn = name === 'main' && past.n > 0 ? 1 : 0;
     const beat = name === 'main' && o.sound ? o.sound() : null;
-
-    const T = o.text;
-    const drawText = () => {
-      const pr = textProg();
-      if (!pr) return;
-      ensureText(T, w, h);
-      common(pr);
-      const { u } = pr;
-      bind(4, textTex);
-      const col = (i) => (i <= 0 ? palette.bg : palette.colors[(i - 1) % Math.max(1, palette.colors.length)] || [1, 1, 1]);
-      gl.uniform1i(u.uMode, T.mode);
-      gl.uniform3fv(u.uInk, col(T.ink));
-      gl.uniform1i(u.uBandOn, T.band > 0 ? 1 : 0);
-      gl.uniform3fv(u.uBand, col(T.band - 1));
-      gl.uniform2f(u.uSpan, textSpan[0], textSpan[1]);
-      pass(false);
-    };
-    const hasText = T && T.on && String(T.text).trim();
-    if (hasText && T.under) drawText();
 
     // efeitos
     bind(8, paintTex);
@@ -895,6 +752,8 @@ export function createPhotoEngine(canvas) {
       }
       gl.uniform1fv(u.uP, Float32Array.from({ length: 16 }, (_, i) => f.v[i] ?? 0));
       gl.uniform1i(u.uW, f.w || 0);
+      gl.uniform1f(u.uFm, (f.m ?? 100) / 100);
+      gl.uniform1i(u.uFb, f.b || 0);
       gl.uniform1i(u.uM, mod);
       gl.uniform1f(u.uMa, val('modAmt') / 100);
       gl.uniform1f(u.uMs, Math.max(1, val('modSize')));
@@ -908,7 +767,7 @@ export function createPhotoEngine(canvas) {
       gl.viewport(0, 0, w, h);
       pass(def.mip || f.w === 15, from);
     }
-    shown.filter(isXerox).forEach((l) => drawLayer(l));
+    shown.filter(late).forEach((l) => drawLayer(l));
     const sp = name === 'main' && o.plan ? sheetProg() : null;
     if (sp) {
       ensurePlan(o.plan, w, h);
@@ -916,16 +775,6 @@ export function createPhotoEngine(canvas) {
       bind(4, planTex);
       pass(false);
     }
-    const pp = o.poster?.layout ? posterProg() : null;
-    if (pp) {
-      const R = ensurePoster(name, o.poster, w, h, palette, P.t[P.i], common);
-      common(pp);
-      useRamp(pp.u, palette.ramp);
-      bind(4, R.over);
-      bind(5, R.neg);
-      pass(true);
-    }
-    if (hasText && !T.under) drawText();
     return P;
   }
 
@@ -957,8 +806,8 @@ export function createPhotoEngine(canvas) {
     const gw = Math.max(4, Math.round(w * k));
     const gh = Math.max(4, Math.round(h * k));
     const px = shrink(from, gw, gh, () => common(copyProg()));
-    const [dir, lo, hi, len, rev] = f.v;
-    const out = sortOffsets(px, gw, gh, { vertical: dir === 1, lo: Math.min(lo, hi) / 100, hi: Math.max(lo, hi) / 100, len: len / 100, reverse: rev === 1 });
+    const [dir, lo, hi, len, rev, gap = 0, , wide = 1] = f.v;
+    const out = sortOffsets(px, gw, gh, { vertical: dir === 1, lo: Math.min(lo, hi) / 100, hi: Math.max(lo, hi) / 100, len: len / 100, reverse: rev === 1, gap: gap / 100, wide });
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, sortTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gw, gh, 0, gl.RED, gl.FLOAT, out);
@@ -1018,7 +867,6 @@ export function createPhotoEngine(canvas) {
   }
   function setOptions(next) {
     opts = { ...opts, ...next };
-    optTick++;
     if (next.palette) pal = readPalette(next.palette);
     if ('shapes' in next) ensureIcons(opts.shapes, opts.shapeDefs);
     if (opts.stack.some((f) => f.on && f.id === 'dither' && f.v[D.pat] === PAT.letters)) ensureLetters(opts.letters);
@@ -1158,7 +1006,7 @@ export function createPhotoEngine(canvas) {
   function exportSVG() {
     const last = opts.stack.filter((f) => f.on).at(-1);
     if (!last || last.id !== 'dither') return { why: 'last' };
-    if (last.w || opts.stack.some((f) => f.on && f.w >= MIXED && FX[f.id].points)) return { why: 'where' };
+    if (last.w || last.b || (last.m ?? 100) < 100 || opts.stack.some((f) => f.on && f.w >= MIXED && FX[f.id].points)) return { why: 'where' };
     if (last.v[D.point] && !isIconPat(last.v[D.pat]) && last.v[D.dot] >= 4) return { why: 'point' };
     const w = canvas.width;
     const h = canvas.height;
@@ -1276,9 +1124,6 @@ export function createPhotoEngine(canvas) {
   return {
     setOptions, setSize, setMedia, dropMedia, sample, mediaThumb, mini, toCanvas, invalidate,
     media: (key) => media.get(key),
-    // onde o texto e as letras do cartaz estão na peça
-    textBox: () => (opts.text?.on ? textBox : null),
-    posterBoxes: () => (opts.poster?.layout ? posterTex.main?.boxes || [] : []),
     hasMedia: (key) => media.has(key),
     renderNow: () => draw(time()),
     pushAt, getPush, setPush, hasPush: () => pushed,
@@ -1288,7 +1133,7 @@ export function createPhotoEngine(canvas) {
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),
     // a fonte terminou de carregar: redesenha letras e texto
-    fontsChanged: () => ((letters.key = ''), (textKey = ''), fontTick++),
+    fontsChanged: () => ((letters.key = ''), fontTick++),
     dispose,
   };
 }

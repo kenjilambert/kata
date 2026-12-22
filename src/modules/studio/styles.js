@@ -27,7 +27,7 @@ export const STYLES = [
   { id: 'iconglass', n: ['Vidro de ícones', 'Icon glass'], stack: () => [makeFx('relief', { count: 4, amt: 90 }), dither({ pat: P.waves, dot: 2, size: 12, color: 1, order: 4 })] },
   { id: 'flow', n: ['Líquido', 'Liquid'], stack: () => [makeFx('flow', { amt: 55 }), dither({ pat: P.atkinson, dot: 2, color: 0, flat: 20 })] },
   { id: 'slices', n: ['Fatias', 'Slices'], stack: () => [makeFx('slices', { n: 6, amt: 55, zoom: 90 }), dither({ pat: P.rings, dot: 2, size: 10, color: 1, order: 2, flat: 30 })] },
-  { id: 'sort', n: ['Escorrido', 'Dripping'], stack: () => [makeFx('sort', { len: 70 }), dither({ pat: P.sand, dot: 2, color: 1, order: 1, flat: 40 })] },
+  { id: 'sort', n: ['Escorrido', 'Dripping'], stack: () => [makeFx('sort', { len: 70, gap: 0 }), dither({ pat: P.sand, dot: 2, color: 1, order: 1, flat: 40 })] },
   { id: 'sheet', n: ['Repetição', 'Repeat'], stack: () => [makeFx('grid', { cols: 3, rows: 3, vary: 2, amt: 80 }), dither({ pat: P.dots, dot: 1, size: 9, color: 1, order: 3 })] },
   { id: 'window', n: ['Janelas', 'Windows'], stack: () => [makeFx('window', { count: 2, out: 1 }), at(dither({ pat: P.spiral, dot: 2, size: 11, color: 1, order: 2 }), 0)] },
 ];

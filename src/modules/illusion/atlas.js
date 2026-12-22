@@ -17,7 +17,7 @@ export function atlasKeys(allowed, defs = SHAPES) {
   return (keys.length ? keys : FALLBACK_SHAPES).slice(0, ATLAS_MAX);
 }
 
-function loadSvg(svg) {
+export function loadSvg(svg) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -27,7 +27,7 @@ function loadSvg(svg) {
 }
 
 // forma enviada como imagem (máscara): o claro é a forma. Vira alfa.
-async function maskCell(url, S) {
+export async function maskCell(url, S) {
   const img = await new Promise((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);

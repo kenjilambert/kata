@@ -28,9 +28,11 @@ float icon(vec2 p,int L){ p=clamp(p,.003,.997); return textureLod(uIcons,(vec2(f
 
 // onde o efeito vale, e a saída
 export const TAIL = `
-uniform sampler2D uUnder,uPaint,uSubj;
+uniform sampler2D uUnder,uPaint,uSubj; uniform float uFm; uniform int uFb;
 void main(){
   vec4 a=uW>=9?textureLod(uUnder,vUv,0.):S(vUv); vec4 b=fx(vUv);
+  // cada efeito com a própria opacidade e mistura, como uma camada
+  if(uFb>0||uFm<1.){ vec3 g=S(vUv).rgb,c=clamp(b.rgb,0.,1.),o=c; if(uFb==1) o=g*c; else if(uFb==2) o=1.-(1.-g)*(1.-c); else if(uFb==3) o=max(g,c); else if(uFb==4) o=min(g,c); else if(uFb==5) o=abs(g-c); else if(uFb==6) o=mix(2.*g*c,1.-2.*(1.-g)*(1.-c),step(.5,g)); b.rgb=mix(g,o,uFm); }
   if(uW>=9){
     float m;
     if(uW<11){ m=step(.5,textureLod(uPaint,vUv,0.).r); if(uW==10) m=1.-m; }
@@ -116,7 +118,7 @@ vec4 fx(vec2 uv){
 
 // ---- uma foto por cima do que já tem ----
 export const LAYER = `
-uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uAdj[8]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut; uniform vec3 uDark,uLight;
+uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uAdj[8]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut; uniform vec3 uDark,uLight,uHoleC; uniform int uHole;
 vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z));
   c=(c-.5)*(uAdj[1]>0.?1.+uAdj[1]*1.6:1.+uAdj[1]*.85)+.5+uAdj[0]*.45; c*=vec3(1.+uAdj[5]*.28,1.+uAdj[5]*.02,1.-uAdj[5]*.28);
   float l=clamp(lum(c),0.,1.); c+=uAdj[2]*.55*l*(1.-l)*(1.-smoothstep(.1,.7,l))*3.+uAdj[2]*.12*(1.-smoothstep(0.,.4,l)); c+=uAdj[3]*.55*l*(1.-l)*smoothstep(.3,.9,l)*3.+uAdj[3]*.12*smoothstep(.6,1.,l);
@@ -128,6 +130,7 @@ void main(){
   // desfoque e nitidez: a média em volta, em medida da foto
   if(uAdj[6]!=0.||uAdj[7]>0.){ float R=uAdj[7]>0.?uAdj[7]*uAdj[7]*.07+.001:.004; vec2 rr=vec2(R/uLA,R); float bl=max(lo,log2(max(1.,R*float(textureSize(uL,0).y)*.45))); vec4 m=vec4(0.); for(int i=0;i<16;i++){ float f=float(i)+.5, r=sqrt(f/16.), an=f*2.39996; m+=textureLod(uL,q+vec2(cos(an),sin(an))*r*rr,bl); } m/=16.; if(uAdj[7]>0.) t=m; if(uAdj[6]>0.) t.rgb=clamp(t.rgb+(t.rgb-(uAdj[7]>0.?textureLod(uL,q,bl+2.):m).rgb)*uAdj[6]*2.2,0.,1.); } vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
+  if(uHole==1){ a=1.-a; c=uHoleC; }
   if(uMaskOut==1){ outC=vec4(vec3(a),1.); return; }
   c=lev(c);
   if(uShape>=0){ vec2 g=(vUv-.5-uPos)*vec2(asp,1.)/(min(asp,1.)*min(1.,uZoom)*.94); float v=icon(g+.5,uShape); a*=smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,v); if(any(greaterThan(abs(g),vec2(.5)))) a=0.; }
@@ -148,26 +151,10 @@ void main(){
   outC=vec4(mix(base,o,a*k),1.);
 }`;
 
-// ---- texto: a letra é uma imagem (alfa); mode 0 foto dentro, 1 cor, 2 negativo ----
-export const TEXT = `
-uniform sampler2D uL; uniform int uMode,uBandOn; uniform vec3 uInk,uBand; uniform vec2 uSpan;
-void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uL,vUv,0.).a; vec3 o;
-  if(uBandOn==1&&vUv.y>uSpan.x&&vUv.y<uSpan.y) c=uMode==0?c:uBand;
-  if(uMode==0) o=mix(uInk,c,a); else if(uMode==1) o=mix(c,uInk,a); else o=mix(c,1.-c,a);
-  outC=vec4(o,1.); }`;
-
-// ---- letra e barras do cartaz: cor chapada, e a letra que fica escura ou clara
-// conforme a região embaixo dela ----
 // a prancha do blueprint: uma imagem pronta por cima de tudo
 export const SHEET = `
 uniform sampler2D uL;
 void main(){ vec4 o=textureLod(uL,vUv,0.); outC=vec4(S(vUv).rgb*(1.-o.a)+o.rgb,1.); }`;
-export const POSTER = `
-uniform sampler2D uL,uCut;
-void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uCut,vUv,0.).a; vec4 o=textureLod(uL,vUv,0.);
-  if(a>0.){ float l=lum(SL(vUv,log2(max(uRes.x,uRes.y)/9.)).rgb); c=mix(c,uRamp[l>.5?0:max(0,uRn-1)],a); }
-  outC=vec4(c*(1.-o.a)+o.rgb,1.); }`;
-
 // ---- fotos de exemplo: desenhadas na hora, sem arquivo e sem foto de ninguém ----
 // uma bola de vidro preto: brilho duro, reflexo de janela e a luz que vaza na borda
 const BALL = `vec3 ball(vec2 q,vec3 rimA,vec3 rimB){ float r=length(q); vec3 N=vec3(q,sqrt(max(0.,1.-r*r))); vec3 c=vec3(.012,.012,.02);

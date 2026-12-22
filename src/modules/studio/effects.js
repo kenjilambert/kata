@@ -231,8 +231,8 @@ export const EFFECTS = [
     glsl: `vec4 fx(vec2 uv){
       int k=int(uP[0]); float a=radians(uP[2])+uMv*uPh; vec2 dir=vec2(cos(a),sin(a))*uP[1]*.004;
       int mx=int(uP[5]); vec3 o=mx==0?vec3(1.):mx==3?vec3(1.):vec3(0.);
-      for(int i=0;i<8;i++){ if(i>=k) break; float f=float(i)-float(k-1)*.5;
-        vec2 p=Q(uv); p=rot(radians(uP[3])*f)*p/(1.+uP[4]*.01*f*.6)-dir*f; vec3 c=SL(iQ(p),0.).rgb;
+      for(int i=0;i<24;i++){ if(i>=k) break; float f=float(i)-float(k-1)*.5;
+        vec2 p=Q(uv); p=rot(radians(uP[3])*f)*p/max(.04,1.+uP[4]*.01*f*.6)-dir*f; vec3 c=SL(iQ(p),0.).rgb;
         o=mx==0?min(o,c):mx==1?max(o,c):mx==2?o+c/float(k):o*mix(vec3(1.),c,.75); }
       return vec4(o,1.); }`,
   },
@@ -353,14 +353,14 @@ export const EFFECTS = [
   },
   {
     id: 'shuffle', g: 'break', n: ['Blocos trocados', 'Swapped blocks'],
-    p: [n('n', 'Blocos na largura', 'Blocks across', 2, 30, 1, 8, 3, 16), r('amt', 'Quantos trocam', 'How many swap', 0, 100, 5, 45, '%', 20, 90), b('turn', 'Girar blocos', 'Turn blocks', 0), d()],
+    p: [n('n', 'Blocos na largura', 'Blocks across', 2, 30, 1, 8, 3, 16), r('amt', 'Quantos trocam', 'How many swap', 0, 100, 5, 45, '%', 20, 90), b('turn', 'Girar blocos', 'Turn blocks', 0), d(), n('far', 'Até onde vão', 'How far they go', 1, 60, 1, 5, 3, 12)],
     glsl: `vec4 fx(vec2 uv){ float s=uRes.x/uP[0]; vec2 px=uv*uRes, id=floor(px/s), f=fract(px/s); float t=floor(uMv*uPh/6.2831853*6.); vec2 sd=vec2(uP[3]*1.7+t*3.,uP[3]);
-      if(hash(id+sd)<uP[1]*.01){ id+=floor((vec2(hash(id*1.3+sd),hash(id*2.1+sd))-.5)*5.); if(uP[2]>.5) f=rot(floor(hash(id+sd*3.)*4.)*1.5707963)*(f-.5)+.5; } return SL((id+f)*s/uRes,0.); }`,
+      if(hash(id+sd)<uP[1]*.01){ id+=floor((vec2(hash(id*1.3+sd),hash(id*2.1+sd))-.5)*uP[4]); if(uP[2]>.5) f=rot(floor(hash(id+sd*3.)*4.)*1.5707963)*(f-.5)+.5; } return SL(1.-abs(mod((id+f)*s/uRes,2.)-1.),0.); }`,
   },
   {
     id: 'sort', g: 'break', n: ['Ordenar pixels', 'Pixel sort'], cpu: 'sort',
-    p: [s('dir', 'Direção', 'Direction', [['Deitado', 'Horizontal'], ['Em pé', 'Vertical']], 1), r('lo', 'A partir do tom', 'From tone', 0, 100, 1, 30, '%', 10, 55), r('hi', 'Até o tom', 'To tone', 0, 100, 1, 85, '%', 70, 100), r('len', 'Comprimento', 'Length', 2, 100, 1, 40, '%', 15, 90), b('rev', 'Inverter ordem', 'Reverse order', 0)],
-    glsl: `vec4 fx(vec2 uv){ ivec2 sz=textureSize(uAux,0); float o=texelFetch(uAux,min(ivec2(uv*vec2(sz)),sz-1),0).r; return SL(uP[0]>.5?vec2(uv.x,uv.y+o/float(sz.y)):vec2(uv.x+o/float(sz.x),uv.y),0.); }`,
+    p: [s('dir', 'Direção', 'Direction', [['Deitado', 'Horizontal'], ['Em pé', 'Vertical']], 1), r('lo', 'A partir do tom', 'From tone', 0, 100, 1, 30, '%', 10, 55), r('hi', 'Até o tom', 'To tone', 0, 100, 1, 85, '%', 70, 100), r('len', 'Comprimento', 'Length', 2, 100, 1, 40, '%', 15, 90), b('rev', 'Inverter ordem', 'Reverse order', 0), { ...r('gap', 'Passa por cima do contorno', 'Runs over edges', 0, 100, 1, 45, '%', 0, 30), was: 0 }, r('pull', 'Esticar', 'Stretch', 0, 800, 5, 100, '%', 100, 220), r('wide', 'Grossura da faixa', 'Band width', 1, 80, 1, 1, '', 1, 6)],
+    glsl: `vec4 MR(vec2 u,float l){ return SL(1.-abs(mod(u,2.)-1.),l); } vec4 fx(vec2 uv){ ivec2 sz=textureSize(uAux,0); float o=texelFetch(uAux,min(ivec2(uv*vec2(sz)),sz-1),0).r*uP[6]*.01; return MR(uP[0]>.5?vec2(uv.x,uv.y+o/float(sz.y)):vec2(uv.x+o/float(sz.x),uv.y),0.); }`,
   },
   {
     id: 'split', g: 'break', n: ['Separar cores', 'Color split'],
@@ -461,9 +461,55 @@ export const EFFECTS = [
   },
 ];
 
+export const REACH = {
+  // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
+  // de sempre (lo e hi), e a mão pode levar até a foto se desfazer
+  dither: { dot: [1, 64], size: [4, 240], modAmt: [0, 400], modSize: [4, 600] },
+  dust: { dot: [1, 48], modAmt: [0, 400], modSize: [4, 600] },
+  hair: { dot: [1, 48], force: [0, 500], modAmt: [0, 400], modSize: [4, 600] },
+  cuts: { dot: [1, 48], modAmt: [0, 400], modSize: [4, 600] },
+  pull: { dot: [1, 48], force: [0, 300], modAmt: [0, 400], modSize: [4, 600] },
+  pore: { dot: [1, 48], force: [0, 500], modAmt: [0, 400], modSize: [4, 600] },
+  smear: { amt: [0, 500] },
+  tiles: { count: [1, 80] },
+  tunnel: { step: [20, 98], turn: [-180, 180] },
+  blocks: { count: [2, 200] },
+  inks: { size: [2, 240], slip: [0, 800], amt: [10, 400] },
+  grad: { rep: [1, 60], size: [5, 400] },
+  contour: { n: [2, 100], line: [0, 40] },
+  echo: { count: [2, 24], dist: [0, 400], spin: [-180, 180], zoom: [-200, 200] },
+  grid: { cols: [1, 40], rows: [1, 40], amt: [0, 300] },
+  window: { count: [1, 60] },
+  mirror: { n: [2, 60] },
+  wave: { amt: [0, 600], len: [1, 200] },
+  swirl: { amt: [-800, 800], size: [10, 400] },
+  lens: { amt: [-500, 500], size: [10, 400] },
+  glass: { n: [1, 240], amt: [0, 600] },
+  relief: { count: [1, 80], amt: [0, 600], shade: [0, 300] },
+  melt: { amt: [0, 600], size: [1, 240] },
+  stretch: { wob: [0, 800] },
+  polar: { zoom: [5, 800] },
+  flow: { amt: [0, 600], size: [2, 300] },
+  scan: { amt: [0, 500], n: [1, 80], col: [0, 800] },
+  slices: { n: [2, 240], amt: [0, 400], zoom: [0, 400] },
+  shuffle: { n: [2, 120] },
+  split: { amt: [0, 800] },
+  corrupt: { amt: [0, 400], size: [4, 240] },
+  tv: { curve: [0, 500], jit: [0, 800], size: [1, 80] },
+  stars: { amt: [0, 800], len: [2, 200] },
+  grain: { amt: [0, 400], size: [1, 48] },
+  paper: { fiber: [0, 300], fold: [0, 300] },
+  tune: { con: [-100, 400], mid: [-300, 300], sat: [-100, 600] },
+  detail: { amt: [0, 1000] },
+  blur: { amt: [0, 600] },
+  brush: { size: [2, 80] },
+  edges: { size: [1, 48] },
+};
+for (const e of EFFECTS) for (const [k, [min, max]] of Object.entries(REACH[e.id] || {})) Object.assign(e.p.find((p) => p.k === k), { min, max });
+
 export const FX = Object.fromEntries(EFFECTS.map((e) => [e.id, e]));
 export const defaults = (id) => FX[id].p.map((p) => p.def);
-export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, lock: false, v: FX[id].p.map((p) => over[p.k] ?? p.def) });
+export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, m: 100, b: 0, lock: false, v: FX[id].p.map((p) => over[p.k] ?? p.def) });
 export const valuesOf = (fx) => Object.fromEntries(FX[fx.id].p.map((p, i) => [p.k, fx.v[i]]));
 export const paramIndex = (id, k) => FX[id].p.findIndex((p) => p.k === k);
 export const visible = (fx, p) => !FX[fx.id].show?.[p.k] || FX[fx.id].show[p.k](valuesOf(fx));
@@ -479,10 +525,13 @@ export function cleanStack(list) {
       id: f.id,
       on: f.on !== false,
       lock: f.lock === true,
+      m: Number.isFinite(f.m) ? Math.min(100, Math.max(0, Math.round(f.m))) : 100,
+      b: Number.isInteger(f.b) && f.b >= 0 && f.b <= 6 ? f.b : 0,
       w: Number.isInteger(f.w) && f.w >= 0 && f.w < WHERE.length ? f.w : 0,
+      // controle que não existia quando a peça foi guardada: o valor que não muda nada
       v: FX[f.id].p.map((p, i) => {
         const x = Array.isArray(f.v) ? f.v[i] : undefined;
-        return Number.isFinite(x) ? Math.min(p.max, Math.max(p.min, Math.round(x / p.step) * p.step)) : p.def;
+        return Number.isFinite(x) ? Math.min(p.max, Math.max(p.min, Math.round(x / p.step) * p.step)) : (Array.isArray(f.v) && f.v.length ? (p.was ?? p.def) : p.def);
       }),
     }));
 }

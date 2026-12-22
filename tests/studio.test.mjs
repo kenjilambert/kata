@@ -134,3 +134,25 @@ test('Studio: caixa com alças faz a conta certa', () => {
   assert.ok(pullFrame(f, 1, 1, [0.7, 0.7], [0.8, 0.8], 1).w > f.w);
   assert.ok(Number.isFinite(spinFrame(f, [0.5, 0.2], [0.8, 0.5], 1).rot));
 });
+
+test('Studio: camada de fora é conferida', async () => {
+  const { cleanPiece, PIECE } = await import('../src/modules/studio/pieces.js');
+  assert.ok(PIECE.test('text:abc1') && !PIECE.test('text:<x>') && !PIECE.test('own:1'));
+  const t = cleanPiece('text:a', { s: 'x'.repeat(900), w: 9999, ink: 'red', plate: '#ff0000', line: -4, font: 'zz' }, () => false);
+  assert.equal(t.s.length, 300);
+  assert.deepEqual([t.w, t.ink, t.plate, t.line, t.font], [900, 1, '#ff0000', 0, 'kata']);
+});
+
+test('Studio: presets com letra viram camadas dentro do quadro', async () => {
+  const { posterPieces, LAYOUTS } = await import('../src/modules/studio/poster.js');
+  const T = { name: 'Kata', jp: '', num: '', facts: 'um | dois', bars: ['#0a0a0a', '#ea4530'], stamp: '#ea4530' };
+  for (const asp of [0.667, 1, 3])
+    for (let i = 1; i < LAYOUTS.length; i++) {
+      const list = posterPieces(i, asp, T, { dark: '#0a0a0a', light: '#f1eec0' }, () => 2.5);
+      assert.ok(list.some((o) => o.kind === 'text' && o.t.s === 'Kata'), LAYOUTS[i]);
+      for (const o of list) {
+        assert.ok([o.x, o.y, o.zoom, o.sx, o.sy].every(Number.isFinite), LAYOUTS[i]);
+        assert.ok(o.box[0] >= -0.01 && o.box[0] + o.box[2] <= 1.01 && o.box[1] >= -0.01 && o.box[1] + o.box[3] <= 1.01, `${LAYOUTS[i]} ${asp}`);
+      }
+    }
+});

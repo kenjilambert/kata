@@ -1,0 +1,143 @@
+// Texto e forma como camada: cada um vira uma imagem com transparência, e daí em
+// diante move, escala, gira, mistura, corta e recebe efeito como uma foto.
+import { SHAPES } from '../grid-icons/shapes.js';
+import { loadSvg, maskCell } from '../illusion/atlas.js';
+
+export const PIECE = /^(text|form):[\w-]{1,32}$/;
+export const isPiece = (l) => PIECE.test(l?.src || '');
+export const isText = (l) => isPiece(l) && l.src.startsWith('text:');
+let count = 0;
+export const pieceId = (kind) => `${kind}:${Date.now().toString(36)}${(count++).toString(36)}`;
+
+// ink e plate: número = cor do tema (0 é o fundo), #rrggbb = cor fixa, '' = sem
+export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, ...over });
+export const newForm = (over = {}) => ({ form: 'rect', ink: 1, ...over });
+const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
+const inkOk = (c, def) => (Number.isInteger(c) && c >= 0 && c <= 8 ? c : isHex(c) || (c === '' && def === '') ? c : def);
+const num = (v, a, b, def) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : def);
+export const MAX_TEXT = 300;
+
+/** O conteúdo de uma camada que veio de fora, nos limites. */
+export function cleanPiece(src, t, fontOk) {
+  if (src.startsWith('form:')) return { form: typeof t?.form === 'string' ? t.form.slice(0, 60) : 'rect', ink: inkOk(t?.ink, 1) };
+  const d = newText();
+  return {
+    s: String(t?.s ?? d.s).slice(0, MAX_TEXT),
+    font: fontOk(t?.font) ? t.font : 'kata',
+    w: num(t?.w, 300, 900, 700), align: Math.round(num(t?.align, 0, 2, 0)), track: num(t?.track, -20, 200, 0), lead: num(t?.lead, -60, 300, 0),
+    fit: t?.fit === true, col: t?.col === true, ink: inkOk(t?.ink, 1), plate: inkOk(t?.plate, ''), pad: num(t?.pad, 0, 200, 20),
+    line: num(t?.line, 0, 40, 0), lineInk: inkOk(t?.lineInk, 0), hole: t?.hole === true,
+  };
+}
+
+// letras pequenas que, de cima pra baixo, sobem pro canto direito da casa
+const SMALL = /[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]/;
+const TURNED = /[ー〜～…（）()「」『』\-–—]/;
+/**
+ * O texto numa tela do tamanho justo da tinta.
+ * T: o conteúdo, com ink, plate e lineInk já em cor. css: a família da fonte.
+ * Devolve { canvas, em } (em = quantos pixels tem o corpo da letra).
+ */
+export function drawText(T, css, max = 2400) {
+  const c = document.createElement('canvas');
+  const x = c.getContext('2d');
+  const B = 200;
+  const lines = String(T.s).split('\n').map((l) => l.trimEnd());
+  while (lines.length > 1 && !lines.at(-1)) lines.pop();
+  if (!lines.some((l) => l.trim())) lines.splice(0, lines.length, ' ');
+  const font = `${T.w} ${B}px ${css}`;
+  const gap = (T.track / 100) * B;
+  const setUp = () => {
+    x.font = font;
+    x.textBaseline = 'alphabetic';
+    if ('letterSpacing' in x) x.letterSpacing = `${gap}px`;
+    x.lineJoin = 'round';
+  };
+  setUp();
+  const cells = []; // { s, x, y, k, turned }
+  let W = 1;
+  let H = 1;
+  if (T.col) {
+    const step = B * (1 + T.track / 100);
+    const colW = B * (1.05 + T.lead / 100);
+    const cols = lines.map((l) => [...l.replace(/\s+/g, '')]);
+    W = B + colW * (cols.length - 1);
+    H = Math.max(1, ...cols.map((l) => B + step * (l.length - 1)));
+    cols.forEach((l, i) => l.forEach((s, j) => cells.push({ s, x: W - B / 2 - colW * i, y: B / 2 + step * j, mid: true, turned: TURNED.test(s), small: SMALL.test(s) })));
+  } else {
+    const boxes = lines.map((s) => {
+      const m = x.measureText(s || ' ');
+      return { s, l: m.actualBoundingBoxLeft, w: Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight - ('letterSpacing' in x ? gap : 0)), up: Math.max(1, m.actualBoundingBoxAscent), dn: Math.max(0, m.actualBoundingBoxDescent) };
+    });
+    W = Math.max(...boxes.map((b) => b.w));
+    const cap = x.measureText('H').actualBoundingBoxAscent || B * 0.7;
+    let y = 0;
+    boxes.forEach((b, i) => {
+      const k = T.fit ? W / b.w : 1;
+      // primeira linha: pela tinta; as outras: altura de maiúscula e o espaço pedido
+      y += i === 0 ? b.up * k : (T.fit ? b.up * k : cap) + (cap * (0.35 + T.lead / 100)) * (T.fit ? Math.min(k, 1.5) : 1);
+      cells.push({ s: b.s, x: b.l * k + (T.fit ? 0 : ((W - b.w) * T.align) / 2), y, k });
+      if (i === boxes.length - 1 || T.fit) y += b.dn * k;
+    });
+    H = Math.max(1, y);
+  }
+  const edge = (T.line / 100) * B;
+  const pad = edge / 2 + (T.plate ? (T.pad / 100) * B : 0);
+  const k = Math.min(3, max / Math.max(W + pad * 2, H + pad * 2));
+  c.width = Math.max(1, Math.ceil((W + pad * 2) * k));
+  c.height = Math.max(1, Math.ceil((H + pad * 2) * k));
+  setUp();
+  if (T.plate) {
+    x.fillStyle = T.plate;
+    x.fillRect(0, 0, c.width, c.height);
+  }
+  x.scale(k, k);
+  x.translate(pad, pad);
+  x.fillStyle = T.ink;
+  x.strokeStyle = T.lineInk || T.ink;
+  for (const o of cells) {
+    x.save();
+    x.translate(o.x, o.y);
+    if (o.mid) {
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      if (o.turned) {
+        x.rotate(Math.PI / 2);
+        if (o.s === 'ー') x.scale(1, -1);
+      } else if (o.small) x.translate(B * 0.1, -B * 0.1);
+    } else x.scale(o.k, o.k);
+    if (edge) {
+      x.lineWidth = edge;
+      x.strokeText(o.s, 0, 0);
+    }
+    x.fillText(o.s, 0, 0);
+    x.restore();
+  }
+  return { canvas: c, em: B * k };
+}
+
+/** A forma numa tela quadrada. Retângulo sai na hora; as do Azulejo, numa promessa. */
+export function drawForm(T, defs, side = 1200) {
+  const c = document.createElement('canvas');
+  const def = T.form === 'rect' ? null : defs[T.form] || SHAPES[T.form];
+  c.width = c.height = def ? side : 16;
+  const x = c.getContext('2d');
+  const tint = () => {
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = T.ink;
+    x.fillRect(0, 0, c.width, c.height);
+    return { canvas: c, em: c.height };
+  };
+  if (!def) {
+    x.fillStyle = T.ink;
+    x.fillRect(0, 0, 16, 16);
+    return { canvas: c, em: 16 };
+  }
+  const img = def.maskDataUrl
+    ? maskCell(def.maskDataUrl, side)
+    : loadSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" width="${side}" height="${side}">${def.draw(side, '#ffffff', 'tl', {})}</svg>`);
+  return img.then((i) => (x.drawImage(i, 0, 0, side, side), tint()));
+}
+
+/** Quantas alturas de quadro a camada mede com zoom 100 (a conta do shader). */
+export const unitOf = (ratio, aspect) => Math.max(ratio / aspect, 1);

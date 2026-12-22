@@ -135,9 +135,10 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
  * @param {boolean} [o.share]  botão Link (padrão: sim)
  * @param {(snap: any) => any} [o.forLink]  tira do estado o que não cabe num link
  * @param {(snap: any) => any} [o.cleanLink]  confere limites do que veio de um link; null recusa
+ * @param {(snap: any) => any} [o.linkShape]  completa o estado de agora com o que um link pode trazer a mais
  * @param {boolean} [o.readLink]  false quando a própria aba lê o #<aba>= (padrão: sim)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, share = true, forLink, cleanLink, readLink = true }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, share = true, forLink, cleanLink, linkShape, readLink = true }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
@@ -375,7 +376,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   if (fromLink !== undefined) {
     let clean = null;
     try {
-      clean = fromLink && matchShape(fromLink, JSON.parse(JSON.stringify(capture())));
+      clean = fromLink && matchShape(fromLink, JSON.parse(JSON.stringify(linkShape ? linkShape(capture()) : capture())));
       if (clean && !Object.keys(clean).length) clean = null;
       if (clean && cleanLink) clean = cleanLink(clean);
     } catch (err) {

@@ -170,8 +170,9 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
     const xs = corner.map((p) => p[0]);
     const ys = corner.map((p) => p[1]);
     const bw = bar.offsetWidth;
-    const mid = Math.max(bw / 2 + 6, Math.min(s.width - bw / 2 - 6, (Math.min(...xs) + Math.max(...xs)) / 2));
-    const top = Math.max(6, Math.min(s.height - 50, Math.min(...ys) - 52));
+    const left = window.innerWidth > 768 ? 60 : 6; // as ferramentas ficam desse lado
+    const mid = Math.max(bw / 2 + left, Math.min(s.width - bw / 2 - 6, (Math.min(...xs) + Math.max(...xs)) / 2));
+    const top = Math.max(6, Math.min(s.height - bar.offsetHeight - 2, Math.min(...ys) - bar.offsetHeight - 4));
     bar.style.transform = `translate(${mid - bw / 2}px, ${top}px)`;
     body.setAttribute('aria-label', o.name);
     root.classList.toggle('is-crop', !!o.crop);

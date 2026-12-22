@@ -22,34 +22,35 @@ import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { showToast } from '../../ui/toast.js';
 import { leave } from '../../ui/motion.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
-import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
-import { createPhotoEngine, SAMPLES, XEROX } from './engine.js';
+import { createPhotoEngine, SAMPLES, XEROX, MAX_TEX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PAINTED, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
-import { scoreResult, hexToRgb } from './dither.js';
+import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
 import { readPhoto, readShape, drawPlan, paintPlan, planSvg } from './blueprint.js';
-import { LAYOUTS, factsOf } from './poster.js';
+import { LAYOUTS, posterPieces, readable } from './poster.js';
+import { isPiece, isText, PIECE, pieceId, newText as textPiece, newForm, cleanPiece, drawText, drawForm, unitOf, MAX_TEXT } from './pieces.js';
 import { createHandles, turn, inside, snapFrame } from './handles.js';
-import { POSTERS, LIME, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
+import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
 import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
 
 const L = {
   pt: {
-    photos: 'Camadas', addPhoto: '+ Foto por cima', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
+    rect: 'Retângulo', addText: '+ Texto', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
-    adjust: 'Luz e cor da foto', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Quanto detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Pontilhar, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
-    frame: 'Enquadrar', del: 'Tirar foto', up: 'Trazer pra cima', play: 'Tocar', pause: 'Pausar',
-    drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto ou letra da imagem pra mover, escalar e girar. A roda do mouse dá zoom.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
+    adjust: 'Luz e cor da camada', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Quanto detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Pontilhar, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
+    frame: 'Enquadrar', del: 'Apagar camada', up: 'Trazer pra cima', play: 'Tocar', pause: 'Pausar',
+    drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois cliques num texto pra escrever. A roda do mouse dá zoom.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
     brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
     styles: 'Estilos', effects: 'Efeitos', addFx: '+ Efeito', closeFx: 'Fechar lista', where: 'Onde', on: 'Ligar ou desligar', lock: 'Travar: a Sorte não mexe', shuffle: 'Sortear este efeito', remove: 'Tirar efeito', move: 'Mudar a ordem (arraste, ou setas do teclado)', dup: 'Repetir efeito',
-    fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 12 efeitos, o limite.', pattern: 'Padrão', more: 'Mais padrões', less: 'Menos padrões', letters: 'Letras do padrão',
+    fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 12 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
     text: 'Texto', textOn: 'Texto na imagem', textBox: 'O que escrever', tMode: 'Letra', t_0: 'Foto dentro', t_1: 'Cor', t_2: 'Negativo', ink: 'Cor da letra', inkOut: 'Cor de fora', font: 'Fonte', f_kata: 'Kata (Space Grotesk)', f_sans: 'Do sistema', f_serif: 'Serifada', f_mono: 'Mono', size: 'Tamanho', x: 'Pro lado', y: 'Pra baixo', lead: 'Espaço entre linhas', fit: 'Cada linha enche a largura', turn: 'Texto em pé', band: 'Faixa atrás', under: 'Efeitos passam no texto',
     shapes: 'Formas', shapesHint: 'As formas ligadas viram o pontilhado e as peças.', colors: 'Cores', motion: 'Movimento', move_: 'Animar', speed: 'Velocidade', slow: 'Lenta', medium: 'Média', fast: 'Rápida', amount: 'Quanto mexe', drift: 'Fotos passeiam',
     lucky: 'Sorte', variations: 'Variações', varTitle: 'Escolha uma variação', varHint: 'A do meio é a de agora. Efeitos travados não mudam.', varAgain: 'Outras 8', close: 'Fechar',
@@ -57,15 +58,15 @@ const L = {
     svgLast: 'O SVG precisa do Pontilhar como último efeito da lista.', svgWhere: 'Pro SVG, deixe o Pontilhar valendo na imagem toda.', svgPoint: 'Pro SVG, desligue "Ponto vira ícone".', svgText: 'Pro SVG, ligue "Efeitos passam no texto".', svgMany: 'São pontos demais pra um SVG. Aumente o tamanho do ponto.',
     badPhoto: 'Não deu pra abrir essa imagem.', badVideo: 'Não deu pra abrir esse vídeo.', cameraFail: 'Não deu pra abrir a câmera. Libere o acesso no navegador.', lost: 'A foto dessa peça não está mais neste navegador. Pus um exemplo no lugar.', noSave: 'A foto abriu, mas não coube no navegador: ela some quando você fechar.', none: 'Não',
     custom: 'Sua mistura',
-    posters: 'Cartazes', postersHint: 'Cada um traz enquadramento, pontilhado, cores e barras. A Sorte sorteia entre eles enquanto um cartaz estiver em uso.', posterColors: 'Usar as cores do cartaz', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG não leva letra de cartaz nem xerox. Use o PNG.',
+    posters: 'Com letras', postersHint: 'Cada um monta fotos, textos e formas em camadas soltas. Depois de aplicar, mexa em cada uma em Camadas.', posterColors: 'Usar as cores do preset', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG leva só o que está embaixo dos efeitos. Nas camadas, desligue Por cima dos efeitos.',
   },
   en: {
-    photos: 'Layers', addPhoto: '+ Photo on top', upload: 'Upload photo', video: 'Video', camera: 'Camera',
+    rect: 'Rectangle', addText: '+ Text', addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
     adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or an Azulejo shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file is not a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
     frame: 'Reframe', del: 'Remove photo', up: 'Bring forward', play: 'Play', pause: 'Pause',
-    drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo or letters on the image to move, scale and turn. The mouse wheel zooms.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
+    drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo, text or shape on the image to move, scale and turn. Double-click text to edit it. The mouse wheel zooms.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
     brush: 'Brush size', clearPush: 'Undo pushes',
     styles: 'Styles', effects: 'Effects', addFx: '+ Effect', closeFx: 'Close list', where: 'Where', on: 'Turn on or off', lock: 'Lock: Lucky leaves it alone', shuffle: 'Shuffle this effect', remove: 'Remove effect', move: 'Change order (drag, or arrow keys)', dup: 'Repeat effect',
     fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That is 12 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
@@ -76,7 +77,7 @@ const L = {
     svgLast: 'SVG needs Dither as the last effect in the list.', svgWhere: 'For SVG, set Dither to the whole image.', svgPoint: 'For SVG, turn off "Dots become icons".', svgText: 'For SVG, turn on "Effects run over the text".', svgMany: 'Too many dots for an SVG. Make the dots bigger.',
     badPhoto: "Couldn't open that image.", badVideo: "Couldn't open that video.", cameraFail: "Couldn't open the camera. Allow access in the browser.", lost: "This piece's photo is no longer in this browser. An example took its place.", noSave: "The photo opened but didn't fit in the browser: it goes away when you close.", none: 'No',
     custom: 'Your mix',
-    posters: 'Posters', postersHint: 'Each one brings framing, dither, colors and bars. Lucky picks among them while a poster is in use.', posterColors: 'Use the poster colors', base: 'Plate behind letters when the photo gets in the way', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'SVG leaves out poster type and xerox. Use the PNG.',
+    posters: 'With type', postersHint: 'Each one builds photos, text and shapes as separate layers. After applying, edit each one in Layers.', posterColors: 'Use the preset colors', base: 'Plate behind letters when the photo gets in the way', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'The SVG only carries what sits below the effects. In Layers, turn off Above the effects.',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -105,14 +106,14 @@ const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto 
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
 const DRAGS = ['photo', 'center', 'push', 'paint', 'erase'];
-const MAX_LAYERS = 6;
+const MAX_LAYERS = 24;
 // ajustes de cada foto: 0 = como veio
 const LIGHT = [['br', 'light'], ['co', 'contrast'], ['sh', 'shadows'], ['hi', 'highlights'], ['sa', 'sat'], ['te', 'temp'], ['shp', 'sharp'], ['blu', 'blurry']];
 const CROPS = ['cl', 'cr', 'ct', 'cb'];
 const zeros = (list) => Object.fromEntries(list.map((k) => [k, 0]));
 const REC_MAX = 60;
 
-export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...over });
+export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, top: false, set: false, hole: '', on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...over });
 const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, rot: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
 // bars vazio = as cores do tema, na ordem
 const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true, base: true, move: {} });
@@ -136,12 +137,15 @@ export const defaultState = () => ({
   amount: 60,
   drift: 30,
 });
+// as de cima dos efeitos ficam sempre no fim da lista
+const byLevel = (list) => [...list.filter((l) => !l.top), ...list.filter((l) => l.top)];
+let pieceRatio = 0; // o formato em que os textos e as formas foram medidos
 const photoState = defaultState();
 let push = '';
 let painted = '';
 
 // ---- o que veio de um link ----
-const LAYER_RANGES = { x: [-200, 200, 0.1], y: [-200, 200, 0.1], zoom: [10, 2000, 1], rot: [-180, 180, 1], op: [0, 100, 5], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [5, 1000, 0.1], sy: [5, 1000, 0.1], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.1]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [k === 'shp' || k === 'blu' ? 0 : -100, 100, 1]])) };
+const LAYER_RANGES = { x: [-200, 200, 0.01], y: [-200, 200, 0.01], zoom: [0.5, 4000, 0.01], rot: [-180, 180, 0.1], op: [0, 100, 1], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [0.2, 4000, 0.01], sy: [0.2, 4000, 0.01], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.1]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [k === 'shp' || k === 'blu' ? 0 : -100, 100, 1]])) };
 const MOVE_RANGES = { x: [-150, 150, 0.1], y: [-150, 150, 0.1], s: [10, 800, 0.1], r: [-180, 180, 1] };
 const BLOCKS = ['name', 'jp', 'num', 'facts'];
 const TEXT_RANGES = { mode: [0, 2, 1], ink: [0, 8, 1], size: [5, 400, 0.1], x: [-200, 200, 0.1], y: [-200, 200, 0.1], rot: [-180, 180, 1], lead: [-50, 200, 5], turn: [0, 1, 1], band: [0, 9, 1] };
@@ -161,7 +165,12 @@ export function cleanState(s) {
   const d = defaultState();
   const out = take(d, s, RANGES);
   out.format = [FILL_VALUE, ...FORMATS.map((f) => f.value)].includes(s?.format) ? s.format : d.format;
-  out.layers = (Array.isArray(s?.layers) ? s.layers : []).slice(0, MAX_LAYERS).map((l) => ({ ...take(newLayer(''), l, LAYER_RANGES), src: SRC.test(l?.src) ? l.src : 'sample:lens' }));
+  const anyFont = (f) => typeof f === 'string' && (Object.hasOwn(FONTS, f) || Object.hasOwn(JP_FONTS, f) || OWN_FONT.test(f));
+  out.layers = (Array.isArray(s?.layers) ? s.layers : []).slice(0, MAX_LAYERS).map((l) => {
+    const own = take(newLayer(''), l, LAYER_RANGES);
+    return PIECE.test(l?.src || '') ? { ...own, src: l.src, t: cleanPiece(l.src, l.t, anyFont) } : { ...own, src: SRC.test(l?.src) ? l.src : 'sample:lens' };
+  });
+  out.layers = byLevel(out.layers);
   if (!out.layers.length) out.layers = d.layers;
   out.stack = Array.isArray(s?.stack) ? cleanStack(s.stack) : d.stack;
   out.style = STYLES.some((x) => x.id === s?.style) ? s.style : '';
@@ -199,7 +208,8 @@ const plain = (s) => s.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>
 function forLink(p) {
   p.push = '';
   p.paint = '';
-  p.state.layers.forEach((l) => !l.src.startsWith('sample:') && (l.src = 'sample:lens'));
+  p.state.layers.forEach((l) => !l.src.startsWith('sample:') && !isPiece(l) && (l.src = 'sample:lens'));
+  p.state.layers.forEach((l) => l.t?.s && (l.t.s = plain(l.t.s)));
   p.state.text.text = plain(p.state.text.text);
   p.state.letters = plain(p.state.letters);
   p.state.hidden = plain(p.state.hidden);
@@ -210,7 +220,7 @@ function cleanLink(p, themes) {
   if (!p?.state) return null;
   const pat = p.pattern || {};
   const state = cleanState(p.state);
-  state.layers.forEach((l) => !l.src.startsWith('sample:') && (l.src = 'sample:lens'));
+  state.layers.forEach((l) => !l.src.startsWith('sample:') && !isPiece(l) && (l.src = 'sample:lens'));
   return {
     state,
     theme: p.theme && Object.hasOwn(themes, p.theme) ? p.theme : 'custom',
@@ -302,13 +312,13 @@ export const studioModule = {
     let recBtn = null;
     let pngBtn = null;
     let sel = 0; // foto escolhida
-    let pick = 'photo'; // o que está escolhido: a foto, o texto ou uma letra do cartaz
     let cropping = false;
     let ear = null; // o som que mexe nos pontos (microfone ou música)
     let openFx = S.stack.at(-1) || null; // efeito aberto na lista
     let picking = false; // lista de efeitos pra somar
     let morePats = false;
 
+    let sideTab = window.matchMedia('(max-width: 1180px)').matches ? 'edit' : 'layers';
     const sidebar = div('mo-controls vt-controls ob-controls');
     const stage = div('mo-stage');
     const resultTitle = div('mo-result-title');
@@ -317,7 +327,10 @@ export const studioModule = {
     canvas.className = 'vt-canvas';
     previewWrap.appendChild(canvas);
     stage.append(resultTitle, previewWrap);
-    const root = div('mo-layout', sidebar, stage);
+    // camadas, presets, cores e formato: à direita, em abas; à esquerda só o que edita
+    const side = div('mo-controls ob-controls ph-side');
+    const root = div('mo-layout ph-layout', sidebar, stage, side);
+    const narrow = window.matchMedia('(max-width: 1180px)');
     container.appendChild(root);
 
     try {
@@ -343,6 +356,7 @@ export const studioModule = {
       relayout = eng.isRecording();
       if (relayout) return;
       const r = (shownRatio = ratio());
+      fitPieces(r);
       fitPreview(stage, previewWrap, r);
       const rect = previewWrap.getBoundingClientRect();
       const w = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
@@ -358,13 +372,134 @@ export const studioModule = {
       return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
     };
     const palette = () => paletteFromPattern(patternState, themeName());
-    const textFor = (T) => ({ ...T, font: latinCss(T.font) });
     const themeHex = () => [...palette().colors].slice(0, 8);
-    const posterFor = (T = S.poster) => ({
-      layout: T.layout, name: T.name, jp: T.jp, num: T.num, facts: T.facts, base: T.base, move: T.move,
-      fontCss: [700, latinCss(T.font)], jpCss: [T.jpFont === 'mincho' ? 600 : 800, japanCss(T.jpFont)],
-      bars: T.bars.length ? T.bars : [palette().bg, ...themeHex()], stamp: T.stamp || themeHex()[0] || '#ea4530',
-    });
+
+    // ---- texto e formas: cada camada vira uma imagem ----
+    const cssOf = (f) => (Object.hasOwn(JP_FONTS, f) ? japanCss(f) : latinCss(f));
+    const hexOf = (c) => (c === '' ? '' : typeof c === 'string' ? c : c === 0 ? palette().bg : themeHex()[(c - 1) % Math.max(1, themeHex().length)] || '#f1eec0');
+    const drawn = new Map(); // camada → { key, canvas, em }
+    let fontTick = 0;
+    const fontsNew = () => (fontTick++, eng.fontsChanged());
+    function syncPieces(list, small = false) {
+      for (const l of list) {
+        if (!isPiece(l)) continue;
+        l.hole = isText(l) && l.t.hole ? hexOf(l.t.ink) : '';
+        const T = { ...l.t, ink: hexOf(l.t.ink) };
+        if (isText(l)) Object.assign(T, { plate: hexOf(T.plate), lineInk: hexOf(T.lineInk) });
+        const key = JSON.stringify([T, isText(l) ? fontTick : 0]);
+        const old = drawn.get(l.src);
+        if (old?.key === key) continue;
+        const put = (r) => (drawn.set(l.src, { key, ...r }), eng.setMedia(l.src, r.canvas));
+        const r = isText(l) ? drawText(T, cssOf(T.font), small ? 480 : MAX_TEX) : drawForm(T, allShapeDefs(), small ? 160 : 1400);
+        if (r.then) {
+          // enquanto a forma nova carrega, a de antes continua na imagem
+          drawn.set(l.src, { ...old, key });
+          r.then((x) => {
+            if (!here() || drawn.get(l.src)?.key !== key) return;
+            put(x);
+            update();
+            buildSidebar();
+          }).catch((err) => console.warn('Studio: forma', err));
+        } else put(r);
+      }
+    }
+    function dropPieces() {
+      const used = new Set(S.layers.map((l) => l.src));
+      for (const src of drawn.keys()) if (!used.has(src) && !src.includes(':p-')) (drawn.delete(src), eng.dropMedia(src));
+    }
+    // o corpo da letra em % da altura da imagem
+    const bodyOf = (l) => {
+      const d = drawn.get(l.src);
+      return d?.canvas ? (unitOf(shownRatio, d.canvas.width / d.canvas.height) * l.zoom * d.em) / d.canvas.height : 0;
+    };
+    const setBody = (l, v) => {
+      const d = drawn.get(l.src);
+      if (d?.canvas) l.zoom = lim((v * d.canvas.height) / d.em / unitOf(shownRatio, d.canvas.width / d.canvas.height), 0.5, 4000);
+    };
+    // muda o texto sem mudar o tamanho da letra; o lado do alinhamento fica parado
+    function editText(l, change, grow = false) {
+      const was = layerBox(l);
+      const body = bodyOf(l);
+      change();
+      syncPieces([l]);
+      if (body) setBody(l, body);
+      const now = layerBox(l);
+      if (grow && was && now) {
+        const d = turn([((now.W - was.W) / 2) * (1 - l.t.align), (now.H - was.H) / 2], l.rot);
+        l.x = lim(l.x + (d[0] / shownRatio) * 100, -200, 200);
+        l.y = lim(l.y + d[1] * 100, -200, 200);
+      }
+      update();
+      refreshRow(l);
+    }
+    // o formato mudou: texto e forma continuam do mesmo tamanho na peça
+    function fitPieces(r) {
+      const was = pieceRatio;
+      pieceRatio = r;
+      if (!was || was === r) return;
+      for (const l of S.layers) {
+        const d = drawn.get(l.src);
+        if (!d?.canvas) continue;
+        const a = d.canvas.width / d.canvas.height;
+        const k = unitOf(was, a) / unitOf(r, a);
+        if (l.t.form === 'rect') Object.assign(l, { sx: (l.sx * k * r) / was, sy: l.sy * k });
+        else l.zoom *= k;
+      }
+    }
+    const measure = (o) => {
+      const { canvas: c } = drawText({ ...o, ink: '#ffffff', plate: '', lineInk: '' }, cssOf(o.font), 400);
+      return c.width / c.height;
+    };
+    const toLayers = (list, id) =>
+      list.map((o, i) => newLayer(`${o.kind}:${id ? `p-${id}-${i}` : pieceId('x').slice(2)}`, { t: o.t, x: o.x, y: o.y, zoom: o.zoom, sx: o.sx, sy: o.sy, rot: o.rot || 0, auto: false, top: true, set: true }));
+    // letra solta em cima da foto: escura ou clara, pelo que está embaixo dela
+    function chooseInk(list, pal, over) {
+      if (!list.some((o) => o.auto)) return list;
+      const w = 90;
+      const h = Math.max(8, Math.round(w / shownRatio));
+      const img = eng.mini(w, h, over);
+      for (const o of list) {
+        if (!o.auto || !img) continue;
+        let sum = 0;
+        let n = 0;
+        const [x, y, a, b] = o.box;
+        for (let j = Math.max(0, Math.floor(y * h)); j < Math.min(h, Math.ceil((y + b) * h)); j++)
+          for (let i = Math.max(0, Math.floor(x * w)); i < Math.min(w, Math.ceil((x + a) * w)); i++) {
+            const k = (j * w + i) * 4;
+            sum += 0.299 * img.data[k] + 0.587 * img.data[k + 1] + 0.114 * img.data[k + 2];
+            n++;
+          }
+        const g = Math.round(n ? sum / n : 0).toString(16).padStart(2, '0');
+        o.t.ink = readable(`#${g}${g}${g}`, pal.dark, pal.light);
+      }
+      return list;
+    }
+    // peça antiga (o texto e a letra do cartaz de antes): vira camadas soltas
+    function modernize() {
+      const { text: T, poster: Q } = S;
+      const add = [];
+      if (Q.layout) {
+        const ramp = toneRamp(themeHex(), palette().bg);
+        const pal = { dark: ramp[0], light: ramp.at(-1) };
+        const made = posterPieces(Q.layout, shownRatio, { ...Q, bars: Q.bars.length ? Q.bars : [palette().bg, ...themeHex()], stamp: Q.stamp || themeHex()[0] || pal.light }, pal, measure);
+        for (const o of made) {
+          const m = Q.move[o.key];
+          if (m && o.key !== 'bar') Object.assign(o, { x: o.x + m.x, y: o.y + m.y, zoom: (o.zoom * m.s) / 100, rot: (o.rot || 0) + m.r });
+        }
+        add.push(...toLayers(chooseInk(made, pal, {})));
+      } else if (T.on && T.text.trim()) {
+        const t = textPiece({ s: T.text, font: T.font, fit: T.fit, align: 1, lead: T.lead - 40, hole: T.mode === 0, ink: T.mode === 2 ? '#ffffff' : T.ink, plate: T.mode && T.band > 0 ? T.band - 1 : '' });
+        const la = measure(t);
+        const k = T.size / 100;
+        const [w, h] = T.turn ? [1, shownRatio] : [shownRatio, 1];
+        const high = Math.min((w * 0.94 * k) / la, h * 0.94 * Math.max(1, k));
+        add.push(newLayer(pieceId('text'), { t, x: T.x / 2, y: T.y / 2, rot: T.rot - (T.turn ? 90 : 0), zoom: (100 * high) / unitOf(shownRatio, la), auto: false, top: !T.under, blend: T.mode === 2 ? 5 : 0 }));
+      }
+      S.layers = byLevel([...S.layers, ...add].slice(0, MAX_LAYERS));
+      S.text = newText();
+      S.poster = { ...newPoster(), id: Q.id, colors: Q.colors };
+    }
+    const firstText = () => S.layers.find((l) => isText(l) && l.on)?.t.s.split('\n')[0].trim() || '';
     // ---- blueprint ----
     const lumHex = (c) => { const [r, g, b] = hexToRgb(c); return 0.299 * r + 0.587 * g + 0.114 * b; };
     // a cor mais azul do tema, escurecida com o fundo dele: papel de blueprint
@@ -387,7 +522,7 @@ export const studioModule = {
         data = def && !def.maskDataUrl ? { shape: readShape(def.draw(1000, '#ffffff', 'tl', {})) } : null;
       } else {
         const k = 360 / Math.max(shownRatio, 1);
-        const img = eng.mini(Math.round(k * shownRatio), Math.round(k), { stack: [], text: null, poster: null });
+        const img = eng.mini(Math.round(k * shownRatio), Math.round(k), { stack: [], layers: S.layers.filter((l) => !l.top) });
         data = img && { photo: readPhoto(img.data, img.width, img.height, { detail: o.detail }) };
       }
       planRead = { key, data };
@@ -399,7 +534,7 @@ export const studioModule = {
       const what = o.shape ? shapeName(o.shape) : srcName(l.src);
       return drawPlan(w, h, {
         ...planRead.data, sheet: o.sheet, hatch: o.hatch, dims: o.dims, cut: o.cut ? o.at : -1, px: [W, H],
-        title: S.poster.name.trim() || what,
+        title: firstText() || what,
         rows: [[tl('pSource'), what], [tl('pSize'), `${thin(W)} × ${thin(H)} px`], [tl('pRatio'), ratioName()], [tl('pDate'), new Date().toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR')]],
         words: { cut: tl('pCut'), center: tl('pCenter'), detail: tl('pDetail') },
       });
@@ -421,7 +556,7 @@ export const studioModule = {
       const paper = o.paper || planPaper();
       const ink = o.ink || planInk(o.sheet ? paper : palette().bg);
       return {
-        key: JSON.stringify([planRead.key, o, paper, ink, S.poster.name, getLang(), getPngSize()]),
+        key: JSON.stringify([planRead.key, o, paper, ink, firstText(), getLang(), getPngSize()]),
         draw: (x, w, h) => paintPlan(x, planPrims(w, h), ink, o.sheet ? paper : null, w, h, o.sheet ? paper : palette().bg),
         svg: () => {
           const [w, h] = sizeFor(shownRatio, 2000);
@@ -455,6 +590,9 @@ export const studioModule = {
     const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
     function update() {
       if (!here()) return;
+      if (S.text.on || S.poster.layout) modernize();
+      syncPieces(S.layers);
+      dropPieces();
       eng.setOptions({
         layers: S.layers,
         stack: S.stack,
@@ -462,8 +600,6 @@ export const studioModule = {
         letters: S.letters,
         hidden: S.hidden,
         sound: ear ? ear.levels : null,
-        text: textFor(S.text),
-        poster: posterFor(),
         plan: planFor(),
         motion: S.motion,
         speed: SPEEDS[S.speed],
@@ -491,6 +627,7 @@ export const studioModule = {
     // ---- fotos ----
     async function ensure(src) {
       if (src.startsWith('sample:')) return !!eng.sample(src.slice(7));
+      if (PIECE.test(src)) return true;
       if (eng.hasMedia(src)) return true;
       if (!src.startsWith('photo:')) return false;
       const id = src.slice(6);
@@ -597,17 +734,25 @@ export const studioModule = {
         if (here()) showToast(tl('badPhoto'), { kind: 'error' });
       }
     }
-    async function useFiles(files) {
+    const pics = () => S.layers.filter((l) => !isPiece(l) && !l.copy);
+    // onde entra a próxima: no lugar do exemplo que ninguém mexeu, ou numa camada nova
+    function slot() {
+      const own = pics();
+      if (own.length === 1 && own[0].src.startsWith('sample:')) return S.layers.indexOf(own[0]);
+      if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull')), -1;
+      const at = S.layers.filter((l) => !l.top).length;
+      S.layers.splice(at, 0, newLayer(own[0]?.src || 'sample:lens'));
+      return at;
+    }
+    async function useFiles(files, into = -1) {
       const v = files.find(isVideoFile);
-      if (v) return useVideo(v);
-      const imgs = files.filter((f) => f.type.startsWith('image/')).slice(0, MAX_LAYERS);
-      for (let k = 0; k < imgs.length; k++) {
-        // várias de uma vez: a primeira troca a escolhida, as outras entram por cima
-        if (k && S.layers.length < MAX_LAYERS) {
-          S.layers.push(newLayer(S.layers[sel].src, { blend: BLEND_ORDER[k - 1] }));
-          sel = S.layers.length - 1;
-        } else if (k) break;
-        await usePhoto(imgs[k], sel);
+      if (v) return useVideo(v, into);
+      for (const file of files.filter((x) => x.type.startsWith('image/')).slice(0, MAX_LAYERS)) {
+        const i = into >= 0 ? into : slot();
+        if (i < 0) return;
+        into = -1;
+        sel = i;
+        await usePhoto(file, i);
       }
     }
     function stopCamera() {
@@ -616,7 +761,7 @@ export const studioModule = {
       camStream = null;
       if (here()) eng.dropMedia('camera');
     }
-    async function useCamera() {
+    async function useCamera(into = -1) {
       if (busyRec()) return;
       const req = ++camReq;
       let stream = null;
@@ -631,7 +776,8 @@ export const studioModule = {
         camStream?.getTracks().forEach((tr) => tr.stop());
         camStream = stream;
         eng.setMedia('camera', v, true);
-        setSource(sel, 'camera');
+        const at = into >= 0 ? into : slot();
+        if (at >= 0) setSource((sel = at), 'camera');
       } catch (err) {
         stream?.getTracks().forEach((tr) => tr.stop());
         if (req !== camReq || !here()) return;
@@ -657,10 +803,12 @@ export const studioModule = {
       eng.setMedia('video', clip.el, true);
       return true;
     }
-    async function useVideo(file) {
+    async function useVideo(file, into = -1) {
       if (busyRec()) return;
       try {
-        if (await openClip(file)) setSource(sel, 'video');
+        if (!(await openClip(file))) return;
+        const at = into >= 0 ? into : slot();
+        if (at >= 0) setSource((sel = at), 'video');
       } catch (err) {
         console.warn('Foto: vídeo', err);
         if (here()) showToast(tl('badVideo'), { kind: 'error', duration: 5000 });
@@ -678,7 +826,7 @@ export const studioModule = {
     let thumbRaf = 0;
     let thumbTimer = 0;
     let look = ''; // muda quando a foto, as cores ou as formas mudam
-    const lookKey = () => JSON.stringify([S.layers[0], S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, S.poster.name, S.poster.jp, S.poster.num, S.poster.facts, S.poster.font, S.poster.jpFont, S.poster.colors, eng.iconCount()]);
+    const lookKey = () => JSON.stringify([pics()[0], pics()[1]?.src, S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, shownRatio.toFixed(2), S.poster.colors]);
     function freshThumbs() {
       clearTimeout(thumbTimer);
       thumbTimer = setTimeout(() => {
@@ -729,7 +877,7 @@ export const studioModule = {
     const clearThumbs = () => (seen.disconnect(), thumbs.clear());
     // as fotos de baixo pra uma miniatura, com a cópia que o estilo pede
     const baseLayers = (over) => {
-      const own = S.layers.filter((l) => !l.copy);
+      const own = pics();
       const first = own[0] || S.layers[0];
       if (!over) return [first];
       return [first, newLayer(own[1]?.src || first.src, { ...over, copy: true })];
@@ -757,10 +905,11 @@ export const studioModule = {
     };
     // duas fotos da pessoa já lá: o estilo só muda como a de cima se mistura
     function overLayers(over) {
-      const own = S.layers.filter((l) => !l.copy);
-      if (!over) return own;
-      if (own.length > 1) return own.map((l, i) => (i === 1 ? { ...l, blend: over.blend, tint: over.tint || 0, neg: !!over.neg } : l));
-      return [own[0], newLayer(own[0].src, { x: own[0].x, y: own[0].y, ...over, copy: true })];
+      const rest = S.layers.filter((l) => !l.copy);
+      const own = pics();
+      if (!over || !own.length) return rest;
+      if (own.length > 1) return rest.map((l) => (l === own[1] ? { ...l, blend: over.blend, tint: over.tint || 0, neg: !!over.neg } : l));
+      return rest.flatMap((l) => (l === own[0] ? [l, newLayer(l.src, { x: l.x, y: l.y, ...over, copy: true })] : [l]));
     }
     function useStyle(st) {
       history.record();
@@ -779,8 +928,8 @@ export const studioModule = {
     function makePoster(p, { rnd = null, asp = shownRatio } = {}) {
       const { stack, bars } = rnd ? shufflePoster(p, rnd) : { stack: p.stack(), bars: [...p.bars] };
       const f = posterFrame(p, rnd);
-      const own = S.layers.filter((l) => !l.copy);
-      const first = { ...own[0], zoom: f.zoom, rot: f.rot, flip: false };
+      const own = pics();
+      const first = { ...(own[0] || newLayer('sample:lens')), zoom: f.zoom, rot: f.rot, flip: false };
       const center = place(first, { at: f.at, cover: true, asp });
       const layers = [first];
       if (own[1]) layers.push(...own.slice(1).map((l, i) => (i || !p.over ? l : { ...l, blend: p.over.blend })));
@@ -788,31 +937,34 @@ export const studioModule = {
       // com as cores do tema, as barras também saem dele
       const own2 = S.poster.colors;
       const pattern = own2 ? posterPattern(p) : null;
-      const poster = { ...S.poster, move: {}, id: p.id, layout: p.layout, bars: own2 ? bars : [], stamp: own2 ? p.pal[1] : '' };
-      return { p, stack, layers, center, pattern, poster };
+      const hex = own2 ? p.pal : [palette().bg, ...themeHex()];
+      const ramp = toneRamp(hex.slice(1), hex[0]);
+      const pal = { dark: ramp[0], light: ramp.at(-1) };
+      // o nome que a pessoa já escreveu continua
+      const name = S.layers.find((l) => l.set && isText(l))?.t.s.split('\n')[0].trim() || 'Kata';
+      const over = { stack, layers, center, ...(pattern ? { palette: { bg: pattern.background, colors: pattern.colors.map((c) => c.color) } } : {}) };
+      const pieces = toLayers(chooseInk(posterPieces(p.layout, asp, { name, bars: own2 ? bars : hex, stamp: hex[1] }, pal, measure), pal, over), p.id);
+      syncPieces(pieces, true);
+      const mine = S.layers.filter((l) => isPiece(l) && !l.set);
+      return { p, stack, layers: byLevel([...layers, ...pieces, ...mine]), center, pattern };
     }
     function usePoster(made) {
       history.record();
-      if (S.format === FILL_VALUE) {
-        S.format = 'poster';
-        layout();
-        made = makePoster(made.p);
-      }
       applyPoster(made);
     }
-    function applyPoster({ p, stack, layers, center, pattern, poster }) {
+    function applyPoster({ p, stack, layers, center, pattern }) {
       S.stack = mixLocked(S.stack, stack);
-      S.layers = layers;
+      // cada peça ganha o próprio número: dá pra mexer, repetir e guardar
+      S.layers = layers.map((l) => (l.src.includes(':p-') ? { ...l, src: pieceId(l.src.slice(0, 4)) } : l));
       S.center = center;
-      S.poster = poster;
+      S.poster.id = p.id;
       S.style = '';
-      S.text.on = false;
       if (pattern) {
         patternState.background = pattern.background;
         patternState.colors = pattern.colors;
         patternState.themeKey = 'custom';
       }
-      sel = Math.min(sel, S.layers.length - 1);
+      sel = Math.max(0, S.layers.findIndex((l) => !isPiece(l)));
       openFx = S.stack.at(-1);
       update();
       buildSidebar();
@@ -820,7 +972,7 @@ export const studioModule = {
     }
     const miniOf = (made, w, h, unit) =>
       eng.mini(w, h, {
-        stack: made.stack, layers: made.layers, center: made.center, text: null, poster: posterFor(made.poster), unit,
+        stack: made.stack, layers: made.layers, center: made.center, unit,
         ...(made.pattern ? { palette: { bg: made.pattern.background, colors: made.pattern.colors.map((c) => c.color) } } : {}),
       });
     // cortes diferentes da mesma foto, medidos na miniatura com os efeitos de
@@ -835,7 +987,7 @@ export const studioModule = {
         const list = structuredClone(layers);
         list[0].zoom = 130 + Math.round(Math.random() * 230);
         const center = place(list[0], { at: [thirds[(i + Math.floor(Math.random() * 3)) % 3], thirds[Math.floor(i / 3) % 3]], cover: true });
-        const o = { layers: list, center, text: null, poster: null };
+        const o = { layers: list, center };
         const src = eng.mini(w, h, { ...o, stack: [] });
         const out = eng.mini(w, h, { ...o, stack });
         if (!src || !out) break;
@@ -853,7 +1005,6 @@ export const studioModule = {
       S.layers = best.layers;
       S.center = best.center;
       sel = 0;
-      pick = 'photo';
       update();
       buildSidebar();
       history.record();
@@ -864,11 +1015,11 @@ export const studioModule = {
       const long = 150;
       const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
       const h = Math.round(shownRatio >= 1 ? long / shownRatio : long);
-      const src = eng.mini(w, h, { stack: [], text: null, poster: null });
+      const src = eng.mini(w, h, { stack: [] });
       let best = null;
       for (let i = 0; i < 4; i++) {
         const made = makePoster(pickPoster(S.poster.id), { rnd: Math.random });
-        const out = miniOf({ ...made, poster: { ...made.poster, layout: 0 } }, w, h);
+        const out = miniOf(made, w, h);
         if (!out || !src) break;
         const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.12;
         if (!best || score > best.score) best = { score, made };
@@ -878,19 +1029,19 @@ export const studioModule = {
     // sorteia várias receitas, mede cada uma numa miniatura e fica com a melhor
     function lucky() {
       if (busyRec()) return;
-      if (S.poster.layout && S.poster.id) return luckyPoster();
+      if (S.poster.id) return luckyPoster();
       history.record();
       const long = 150;
       const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
       const h = Math.round(shownRatio >= 1 ? long / shownRatio : long);
-      const src = eng.mini(w, h, { stack: [], text: null });
+      const src = eng.mini(w, h, { stack: [] });
       let best = null;
       const until = performance.now() + 420;
       for (let i = 0; i < 9 && (i < 3 || performance.now() < until); i++) {
         const over = Math.random() < 0.3 ? { blend: [10, 8, 9, 7, 2][Math.floor(Math.random() * 5)], zoom: 130 + Math.floor(Math.random() * 14) * 10, flip: Math.random() < 0.5, neg: Math.random() < 0.3, tint: Math.floor(Math.random() * 4) } : null;
         const stack = mixLocked(S.stack, recipe());
         const layers = overLayers(over);
-        const out = eng.mini(w, h, { stack, layers, text: null });
+        const out = eng.mini(w, h, { stack, layers });
         if (!out || !src) break;
         const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.08;
         if (!best || score > best.score) best = { score, stack, layers };
@@ -1018,8 +1169,9 @@ export const studioModule = {
         eng.setPaint(typeof p.paint === 'string' ? p.paint : '');
         sel = Math.min(sel, S.layers.length - 1);
         openFx = S.stack[openAt] || S.stack.at(-1) || null;
-        if (format !== S.format) layout();
-        if (S.layers.every((l) => eng.hasMedia(l.src))) {
+        pieceRatio = 0;
+        layout();
+        if (S.layers.every((l) => isPiece(l) || eng.hasMedia(l.src))) {
           update();
           buildSidebar();
         } else ensureAll();
@@ -1048,6 +1200,12 @@ export const studioModule = {
       stage: () => previewWrap,
       forLink,
       cleanLink: (p) => cleanLink(p, themes),
+      // a peça aberta pode não ter texto, forma ou efeito; a do link pode
+      linkShape: (p) => {
+        p.state.layers = [{ ...newLayer(''), t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), form: '' } }];
+        p.state.stack = [makeFx('dither')];
+        return p;
+      },
     });
     const offKeys = history.listenKeys();
 
@@ -1137,7 +1295,6 @@ export const studioModule = {
       wheelTimer = setTimeout(() => here() && history.record(), 350);
     };
     // ---- o que está escolhido, e a caixa com alças em volta ----
-    // pick: 'photo' (S.layers[sel]), 'text' ou uma letra do cartaz
     const layerBox = (l) => {
       const m = eng.media(l.src);
       if (!m) return null;
@@ -1148,29 +1305,10 @@ export const studioModule = {
       const o = turn([((l.cl - l.cr) / 200) * W, ((l.ct - l.cb) / 200) * H], l.rot);
       return { W, H, frame: { cx: 0.5 + l.x / 100 + o[0] / shownRatio, cy: 0.5 + l.y / 100 + o[1], w: W * (1 - (l.cl + l.cr) / 100), h: H * (1 - (l.ct + l.cb) / 100), rot: l.rot } };
     };
-    function boxOf(what = pick) {
-      if (what === 'photo') return S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null;
-      if (what === 'text') return S.poster.layout ? null : eng.textBox();
-      return eng.posterBoxes().find((b) => b.key === what) || null;
-    }
+    const boxOf = () => (S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null);
     const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
     function setBox(f, how) {
-      if (pick === 'text') {
-        const T = S.text;
-        const was = eng.textBox();
-        if (how === 'scale' && was) T.size = lim((T.size * f.w) / was.w, 5, 400);
-        T.x = lim((f.cx - 0.5) * 200, -200, 200);
-        T.y = lim((f.cy - 0.5) * 200, -200, 200);
-        T.rot = f.rot;
-      } else if (pick !== 'photo') {
-        const was = boxOf();
-        if (!was) return;
-        const m = (S.poster.move[pick] ||= { x: 0, y: 0, s: 100, r: 0 });
-        if (how === 'scale') m.s = lim((m.s * f.w) / was.w, 10, 800);
-        m.x = lim(m.x + (f.cx - was.cx) * 100, -150, 150);
-        m.y = lim(m.y + (f.cy - was.cy) * 100, -150, 150);
-        m.r = f.rot;
-      } else {
+      {
         const l = S.layers[sel];
         if (l.lock) return;
         const now = layerBox(l);
@@ -1183,10 +1321,10 @@ export const studioModule = {
           l.ct = lim(((c[1] - f.h / 2) / now.H + 0.5) * 100, 0, 90);
           l.cb = lim((0.5 - (c[1] + f.h / 2) / now.H) * 100, 0, 90 - l.ct);
         } else {
-          if (how === 'scale') l.zoom = lim((l.zoom * f.w) / now.frame.w, 10, 2000);
+          if (how === 'scale') l.zoom = lim((l.zoom * f.w) / now.frame.w, 0.5, 4000);
           if (how === 'side') {
-            l.sx = lim((l.sx * f.w) / now.frame.w, 5, 1000);
-            l.sy = lim((l.sy * f.h) / now.frame.h, 5, 1000);
+            l.sx = lim((l.sx * f.w) / now.frame.w, 0.2, 4000);
+            l.sy = lim((l.sy * f.h) / now.frame.h, 0.2, 4000);
           }
           l.rot = f.rot;
           const next = layerBox(l);
@@ -1198,22 +1336,17 @@ export const studioModule = {
       paintZoom();
       update();
     }
-    // clicou: letra primeiro (é pequena), depois a foto já escolhida, depois a de cima
+    // clicou: texto e forma primeiro (são pequenos), depois a foto já escolhida, depois a de cima
     function pickAt(p) {
-      const was = `${pick}|${sel}`;
-      const letter = eng.posterBoxes().filter((b) => inside(b, p, shownRatio)).at(-1)?.key;
-      const text = boxOf('text');
-      if (letter) pick = letter;
-      else if (text && inside(text, p, shownRatio)) pick = 'text';
-      else {
-        const hit = (l) => l?.on && !l.lock && layerBox(l) && inside(layerBox(l).frame, p, shownRatio);
-        pick = 'photo';
-        if (!hit(S.layers[sel])) {
-          const i = S.layers.findLastIndex(hit);
-          if (i >= 0) sel = i;
-        }
+      const was = sel;
+      const hit = (l) => l?.on && !l.lock && layerBox(l) && inside(layerBox(l).frame, p, shownRatio);
+      const now = S.layers[sel];
+      if (!(isPiece(now) && hit(now))) {
+        const top = S.layers.findLastIndex((l) => isPiece(l) && hit(l));
+        if (top >= 0) sel = top;
+        else if (!hit(now)) sel = Math.max(0, S.layers.findLastIndex(hit) >= 0 ? S.layers.findLastIndex(hit) : sel);
       }
-      if (was !== `${pick}|${sel}`) {
+      if (was !== sel) {
         cropping = false;
         // refazer o painel no meio do toque é caro: espera a mão soltar
         requestAnimationFrame(() => here() && buildSidebar());
@@ -1221,7 +1354,7 @@ export const studioModule = {
     }
     const painting = () => S.drag === 'paint' || S.drag === 'erase';
     const paintTo = (a, b) => eng.paintAt(a[0], 1 - a[1], b[0], 1 - b[1], S.brush / 200, S.drag === 'paint');
-    const pickName = () => (pick === 'photo' ? srcName(S.layers[sel].src) : tl(pick === 'facts' ? 'factsShort' : pick));
+    const pickName = () => nameOf(S.layers[sel]);
     function flipLayer(l, key, a, b) {
       l[key] = !l[key];
       [l[a], l[b]] = [l[b], l[a]];
@@ -1245,30 +1378,74 @@ export const studioModule = {
     function doubleLayer(i) {
       if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
       const l = structuredClone(S.layers[i]);
-      S.layers.splice(i + 1, 0, { ...l, copy: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
+      S.layers.splice(i + 1, 0, { ...l, ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
       sel = i + 1;
-      pick = 'photo';
       update();
       buildSidebar();
       history.record();
     }
-    function moveLayer(from, to) {
-      if (to < 0 || to >= S.layers.length || from === to) return;
+    // a ordem como aparece no painel: por cima dos efeitos, os efeitos, embaixo
+    const ordered = () => [...S.layers.filter((l) => l.top).reverse(), 'fx', ...S.layers.filter((l) => !l.top).reverse()];
+    function moveLayer(l, to) {
+      const list = ordered();
+      const from = list.indexOf(l);
+      if (from < 0 || to < 0 || to >= list.length || from === to) return buildSidebar();
       const chosen = S.layers[sel];
-      const [l] = S.layers.splice(from, 1);
-      S.layers.splice(to, 0, l);
-      sel = S.layers.indexOf(chosen);
+      list.splice(from, 1);
+      list.splice(to, 0, l);
+      const at = list.indexOf('fx');
+      list.forEach((o, i) => o !== 'fx' && (o.top = i < at));
+      S.layers = [...list.slice(at + 1).reverse(), ...list.slice(0, at).reverse()];
+      sel = Math.max(0, S.layers.indexOf(chosen));
       S.style = '';
       update();
       buildSidebar();
       history.record();
     }
+    const stepLayer = (l, d) => moveLayer(l, ordered().indexOf(l) + d);
+    function addLayer(l) {
+      if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull')), false;
+      history.record();
+      S.layers.push(l);
+      sel = S.layers.length - 1;
+      cropping = false;
+      S.drag = 'photo';
+      stage.classList.add('ph-live');
+      if (sideTab !== 'layers') sideTab = 'layers';
+      update();
+      buildSidebar();
+      history.record();
+      return true;
+    }
+    // a cor do tema que mais se destaca do fundo
+    const brightInk = () => {
+      const L = (h) => hexToRgb(h).reduce((a, v, i) => a + v * [0.299, 0.587, 0.114][i], 0);
+      const base = L(palette().bg);
+      const list = themeHex().map((h, i) => [Math.abs(L(h) - base), i + 1]);
+      return list.sort((a, b) => b[0] - a[0])[0]?.[1] || 1;
+    };
+    function focusText() {
+      const area = root.querySelector('.ph-type');
+      area?.focus({ preventScroll: false });
+      area?.select();
+    }
+    function addText() {
+      const t = textPiece({ s: tl('text'), ink: brightInk(), align: 1 });
+      const la = measure(t);
+      const n = S.layers.filter(isText).length;
+      const high = Math.min((shownRatio * 0.5) / la, 0.3);
+      if (addLayer(newLayer(pieceId('text'), { t, y: (n % 5) * 8, zoom: (100 * high) / unitOf(shownRatio, la), auto: false, top: true }))) focusText();
+    }
+    function addForm() {
+      const form = (patternState.shapesAllowed || []).find((k) => allShapeDefs()[k]) || 'quarterCircle';
+      const n = S.layers.filter((l) => isPiece(l) && !isText(l)).length;
+      addLayer(newLayer(pieceId('form'), { t: newForm({ form, ink: 1 + (n % Math.max(1, themeHex().length)) }), x: (n % 4) * 5, y: (n % 4) * 5, zoom: 40 / unitOf(shownRatio, 1), auto: false, top: true }));
+    }
     // os botões que andam com a caixa
     const bar = div('ph-bar');
     let barFor = '';
     function paintBar() {
-      const isPhoto = pick === 'photo';
-      const key = [pick, sel, S.layers.length, cropping, getLang(), S.layers[sel].lock].join('|');
+      const key = [S.layers[sel].src, sel, S.layers.length, cropping, getLang(), S.layers[sel].lock].join('|');
       if (key === barFor) return;
       barFor = key;
       const l = S.layers[sel];
@@ -1276,10 +1453,9 @@ export const studioModule = {
         const f = boxOf();
         if (f) (setBox({ ...f, rot: ((f.rot + 270) % 360) - 180 }, 'spin'), buildSidebar(), history.record());
       });
-      const reset = iconBtn('frame', tl(isPhoto ? 'frame' : 'backHome'), () => {
-        if (isPhoto) (Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) }), frame(l));
-        else if (pick === 'text') Object.assign(S.text, { x: 0, y: 0, rot: 0, size: 100 });
-        else delete S.poster.move[pick];
+      const reset = iconBtn('frame', tl(isPiece(l) ? 'backHome' : 'frame'), () => {
+        if (isPiece(l)) Object.assign(l, { x: 0, y: 0, rot: 0, flip: false, flipV: false, ...(l.t.form === 'rect' ? {} : { sx: 100, sy: 100 }), ...zeros(CROPS) });
+        else (Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) }), frame(l));
         update();
         buildSidebar();
         history.record();
@@ -1287,17 +1463,15 @@ export const studioModule = {
       const crop = iconBtn('crop', tl('crop'), () => ((cropping = !cropping), (barFor = ''), paintBox()), cropping ? 'is-on' : '');
       crop.setAttribute('aria-pressed', String(cropping));
       bar.replaceChildren(
-        ...(isPhoto && l.lock
+        ...(l.lock
           ? [iconBtn('lock', tl('unlock'), () => ((l.lock = false), update(), buildSidebar()), 'is-on')]
-          : isPhoto
-            ? [
+          : [
                 iconBtn('flipH', tl('flip'), () => flipLayer(l, 'flip', 'cl', 'cr')),
                 iconBtn('flipV', tl('flipV'), () => flipLayer(l, 'flipV', 'ct', 'cb')),
                 quarter, crop, reset,
                 iconBtn('copy', tl('double'), () => doubleLayer(sel)),
-                ...(S.layers.length > 1 ? [iconBtn('up', tl('up'), () => moveLayer(sel, sel + 1)), iconBtn('down', tl('downL'), () => moveLayer(sel, sel - 1)), iconBtn('trash', tl('del'), () => removeLayer(sel))] : []),
-              ]
-            : [quarter, reset])
+                ...(S.layers.length > 1 ? [iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), iconBtn('trash', tl('del'), () => removeLayer(sel))] : []),
+              ])
       );
     }
     const handles = createHandles({
@@ -1308,8 +1482,8 @@ export const studioModule = {
       get: () => {
         if (S.drag !== 'photo' || isFull() || eng.isRecording()) return null;
         const frame = boxOf();
-        const locked = pick === 'photo' && S.layers[sel].lock;
-        return frame && { frame, name: pickName(), sides: pick === 'photo' && !locked, crop: cropping && pick === 'photo' };
+        const locked = S.layers[sel].lock;
+        return frame && { frame, name: pickName(), sides: !locked, crop: cropping };
       },
       set: setBox,
       commit: () => (buildSidebar(), history.record()),
@@ -1320,7 +1494,7 @@ export const studioModule = {
         if (by && f) {
           const k = e.shiftKey ? 0.05 : 0.005;
           setBox({ ...f, cx: f.cx + by[0] * k, cy: f.cy + by[1] * k }, 'move');
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && pick === 'photo' && S.layers.length > 1) removeLayer(sel);
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && S.layers.length > 1) removeLayer(sel);
         else return;
         e.preventDefault();
         e.stopPropagation();
@@ -1380,13 +1554,22 @@ export const studioModule = {
     // tocou fora da área da imagem: a caixa some e sobra só a peça
     const onAway = (e) => !stage.contains(e.target) && stage.classList.remove('ph-live');
     document.addEventListener('pointerdown', onAway);
+    // camada escolhida: Delete apaga, esteja o foco na imagem ou na lista
+    const onDelete = (e) => {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || !stage.classList.contains('ph-live') || S.drag !== 'photo' || S.layers.length < 2) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable], [role=slider], [role=dialog]') || document.querySelector('.il-var-overlay, [aria-modal=true]')) return;
+      e.preventDefault();
+      removeLayer(sel);
+    };
+    document.addEventListener('keydown', onDelete);
+    stage.addEventListener('dblclick', () => S.drag === 'photo' && isText(S.layers[sel]) && (sideTab !== 'layers' && ((sideTab = 'layers'), buildSidebar()), focusText()));
     previewWrap.style.touchAction = 'none';
     previewWrap.addEventListener('pointerdown', onDown);
     previewWrap.addEventListener('pointermove', onMove);
     previewWrap.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    const offPaste = listenForPaste(window, { onImage: (b) => usePhoto(b) });
+    const offPaste = listenForPaste(window, { onImage: (b) => useFiles([b]) });
     const onPasteVideo = (e) => {
       const f = [...(e.clipboardData?.files || [])].find(isVideoFile);
       if (f) useVideo(f);
@@ -1424,8 +1607,7 @@ export const studioModule = {
     }
     function saveSvg(btn) {
       if (busyRec()) return;
-      if (S.text.on && !S.text.under) return showToast(tl('svgText'));
-      if (S.poster.layout || S.layers.some((l, i) => i && l.on !== false && l.blend >= XEROX)) return showToast(tl('svgPoster'), { duration: 5000 });
+      if (!S.plan.on && S.layers.some((l, i) => l.on && (l.top || (i && l.blend >= XEROX)))) return showToast(tl('svgPoster'), { duration: 6000 });
       const plan = planFor();
       if (plan) {
         downloadBlob(new Blob([plan.svg()], { type: 'image/svg+xml' }), fileName() + '-blueprint.svg');
@@ -1546,7 +1728,12 @@ export const studioModule = {
       if (!p) return showToast(tl('recipeFail'), { kind: 'error', duration: 4500 });
       history.record();
       // a receita muda a peça, não a foto: fica a que está na tela
-      p.state.layers.forEach((l, i) => (l.src = S.layers[l.copy ? 0 : i]?.src || S.layers[0].src));
+      {
+        // as fotos são as de agora; texto e forma da receita vêm junto
+        const own = pics();
+        let at = 0;
+        p.state.layers.forEach((l) => !isPiece(l) && (l.src = (l.copy ? own[0] : own[at++])?.src || own[0]?.src || 'sample:lens'));
+      }
       restoreSnap(p);
       history.record();
       showToast(tl('recipeOk'), { kind: 'success' });
@@ -1577,96 +1764,179 @@ export const studioModule = {
       wrap.append(labelOf(label), area);
       return wrap;
     }
+    // o nome e a miniatura na lista acompanham o que está sendo escrito
+    function refreshRow(l) {
+      const b = root.querySelector(`.ph-layer-name[data-src="${l.src}"]`);
+      if (!b) return;
+      b.querySelector('canvas')?.replaceWith(layerThumb(l));
+      b.querySelector('div').firstChild.textContent = nameOf(l);
+      const head = root.querySelector('.ph-chosen');
+      if (head && S.layers[sel] === l) head.textContent = nameOf(l);
+    }
+    const nameOf = (l) => (isText(l) ? l.t.s.split('\n')[0].trim() || tl('text') : isPiece(l) ? (l.t.form === 'rect' ? tl('rect') : shapeName(l.t.form)) : srcName(l.src));
     const srcName = (src) => (src.startsWith('sample:') ? tl('s_' + src.slice(7)) : src === 'video' || src === 'camera' ? tl('s_' + src) : tl('own'));
 
     let paintZoom = () => {};
+    // cor do tema ou qualquer outra
+    function inkPicker(label, value, set, none = false) {
+      const el = swatches(label, [...(none ? [{ value: '', name: tl('none') }] : []), ...themeSwatches(0, true)], value, set);
+      const any = document.createElement('input');
+      any.type = 'color';
+      any.className = 'ph-any' + (typeof value === 'string' && value ? ' is-on' : '');
+      any.value = hexOf(value) || '#ffffff';
+      any.title = tl('anyInk');
+      any.setAttribute('aria-label', `${label}: ${tl('anyInk')}`);
+      any.addEventListener('input', () => (any.classList.add('is-on'), set(any.value)));
+      el.querySelector('.ph-swatch-row').append(any);
+      return el;
+    }
+    function textControls(l) {
+      const T = l.t;
+      const set = (key, grow) => (v) => editText(l, () => (T[key] = v), grow);
+      const box = textInput(tl('textBox'), T.s, MAX_TEXT, 2, set('s', true));
+      box.querySelector('.ph-text').classList.add('ph-type');
+      const range = (key, label, min, max, step, unit, def, grow = false) => createSlider({ label, min, max, step, value: T[key], def, formatValue: (v) => `${v}${unit}`, onChange: set(key, grow) }).el;
+      const flag = (key, label, grow = true) => createToggleSwitch({ label, value: T[key], onChange: (v) => (set(key, grow)(v), buildSidebar()) }).el;
+      const body = createSlider({ label: tl('body'), min: 1, max: 200, step: 0.5, value: Math.round(bodyOf(l) * 2) / 2, formatValue: (v) => `${v}%`, onChange: (v) => (setBody(l, v), update()) });
+      paintZoom = () => (body.value = Math.min(200, Math.round(bodyOf(l) * 2) / 2));
+      return [
+        box,
+        body.el,
+        inkPicker(tl('ink'), T.ink, set('ink')),
+        ...fontPicker(T, 'font', tl('font'), FONTS, (change) => editText(l, change)),
+        range('w', tl('weight'), 300, 900, 100, '', 700),
+        T.col ? null : createSegmented({ label: tl('align'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('al_' + v) })), value: String(T.align), onChange: (v) => set('align')(+v) }).el,
+        range('track', tl('track'), -20, 200, 1, '%', 0),
+        range('lead', tl('lead'), -60, 300, 1, '%', 0),
+        T.col ? null : flag('fit', tl('fit')),
+        flag('col', tl('col')),
+        range('line', tl('outline'), 0, 40, 0.5, '%', 0),
+        T.line > 0 ? inkPicker(tl('outlineInk'), T.lineInk, set('lineInk')) : null,
+        inkPicker(tl('plate'), T.plate, (v) => (set('plate')(v), buildSidebar()), true),
+        T.plate !== '' ? range('pad', tl('platePad'), 0, 200, 1, '%', 20) : null,
+        createToggleSwitch({
+          label: tl('hole'),
+          value: T.hole,
+          onChange: (v) => {
+            editText(l, () => ((T.hole = v), v && (T.ink = 0)));
+            buildSidebar();
+          },
+        }).el,
+      ].filter(Boolean);
+    }
+    function formControls(l) {
+      const T = l.t;
+      const grid = div('ph-forms');
+      ['rect', ...Object.keys(allShapeDefs())].forEach((k) => {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 64;
+        cv.classList.add('is-ready');
+        Promise.resolve(drawForm({ form: k, ink: '#f1eec0' }, allShapeDefs(), 64)).then((r) => cv.getContext('2d').drawImage(r.canvas, 6, 6, 52, 52), () => {});
+        const b = tileButton({ label: k === 'rect' ? tl('rect') : shapeName(k), canvas: cv, on: T.form === k, onClick: () => ((T.form = k), update(), buildSidebar(), history.record()) });
+        grid.append(b);
+      });
+      const z = createSlider({ label: tl('zoomForm'), min: 1, max: 400, step: 0.5, value: Math.min(400, l.zoom), formatValue: (v) => `${v}%`, onChange: (v) => ((l.zoom = v), update()) });
+      paintZoom = () => (z.value = Math.min(400, Math.round(l.zoom * 2) / 2));
+      return [z.el, inkPicker(tl('formInk'), T.ink, (v) => ((T.ink = v), update(), refreshRow(l))), div('control', labelOf(tl('planWhich')), grid)];
+    }
+    // a miniatura de uma camada: texto e forma em cima de uma cor que contrasta
+    function layerThumb(o) {
+      if (!isPiece(o)) return eng.mediaThumb(o.src, 88) || document.createElement('canvas');
+      const c = document.createElement('canvas');
+      c.width = c.height = 88;
+      const x = c.getContext('2d');
+      const d = drawn.get(o.src)?.canvas;
+      x.fillStyle = readable(hexOf(o.t.ink), '#0a0a0a', '#f1eec0');
+      x.fillRect(0, 0, 88, 88);
+      if (d) {
+        const k = Math.min(72 / d.width, 72 / d.height);
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(d, 44 - (d.width * k) / 2, 44 - (d.height * k) / 2, d.width * k, d.height * k);
+      }
+      return c;
+    }
     function photoSection() {
       const l = S.layers[sel];
-      const list = div('ph-list ph-layers');
-      const T = S.poster.layout ? eng.posterBoxes()[0]?.key : S.text.on ? 'text' : '';
-      if (T) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'ph-layer-name';
-        b.append(Object.assign(document.createElement('span'), { className: 'ph-letter', textContent: 'A' }), Object.assign(document.createElement('span'), { textContent: tl('text') }));
-        b.addEventListener('click', () => ((pick = T), (S.drag = 'photo'), stage.classList.add('ph-live'), buildSidebar()));
-        const row = div('ph-layer' + (pick !== 'photo' ? ' is-on' : ''), b);
-        list.append(row);
-      }
-      // a de cima da pilha aparece em cima
-      const rows = div('ph-list');
-      [...S.layers.entries()].reverse().forEach(([i, o]) => {
-        const cv = eng.mediaThumb(o.src, 88) || document.createElement('canvas');
+      const rows = div('ph-list ph-layers');
+      ordered().forEach((o, at) => {
+        if (o === 'fx') {
+          const n = S.stack.filter((f) => f.on).length;
+          return rows.append(div('ph-fx-line', `${tl('effects')} (${n})`));
+        }
+        const i = S.layers.indexOf(o);
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'ph-layer-name';
         const small = document.createElement('small');
-        small.textContent = i ? nm(BLENDS[o.blend]) : tl('bottom');
-        b.append(cv, div('', srcName(o.src), small));
-        b.setAttribute('aria-pressed', String(pick === 'photo' && i === sel));
-        b.addEventListener('click', () => ((sel = i), (pick = 'photo'), (S.drag = 'photo'), (cropping = false), stage.classList.add('ph-live'), buildSidebar()));
-        const row = div('ph-layer' + (pick === 'photo' && i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off'));
-        const grip = iconBtn('grip', `${srcName(o.src)}: ${tl('move')}`, () => {}, 'ph-grip');
-        sortable(grip, row, (at) => moveLayer(i, S.layers.length - 1 - at), (d) => moveLayer(i, i - d));
+        small.textContent = [o.blend && i ? nm(BLENDS[o.blend]) : '', o.op < 100 ? `${o.op}%` : ''].filter(Boolean).join(', ');
+        b.append(layerThumb(o), div('', nameOf(o), small));
+        b.setAttribute('aria-pressed', String(i === sel));
+        b.addEventListener('click', () => ((sel = i), (S.drag = 'photo'), (cropping = false), stage.classList.add('ph-live'), buildSidebar()));
+        b.dataset.src = o.src;
+        const row = div('ph-layer' + (i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off'));
+        const grip = iconBtn('grip', `${nameOf(o)}: ${tl('move')}`, () => {}, 'ph-grip');
+        sortable(grip, row, (to) => moveLayer(o, to), (d) => moveLayer(o, at + d));
         const see = iconBtn(o.on ? 'eye' : 'hide', tl(o.on ? 'hideL' : 'showL'), () => ((o.on = !o.on), update(), buildSidebar(), history.record()));
         const lock = iconBtn(o.lock ? 'lock' : 'open', tl(o.lock ? 'unlock' : 'lockL'), () => ((o.lock = !o.lock), update(), buildSidebar()), o.lock ? 'is-on' : '');
         row.append(grip, b, see, lock);
         rows.append(row);
       });
-      list.append(rows);
-      const add = createButton({
-        label: tl('addPhoto'),
-        onClick: () => {
-          const used = S.layers.map((o) => o.src);
-          const id = SAMPLES.find((x) => !used.includes('sample:' + x)) || 'flower';
-          eng.sample(id);
-          S.layers.push(newLayer('sample:' + id, { blend: BLEND_ORDER[(S.layers.length - 1) % 3] }));
-          sel = S.layers.length - 1;
-          pick = 'photo';
-          S.style = '';
-          update();
-          buildSidebar();
-          history.record();
-        },
-      }).el;
-      const pickImg = filePick('image/*', useFiles, true);
-      const pickVid = filePick('video/*', ([f]) => useVideo(f));
-      const send = createButton({ label: tl('upload'), variant: 'primary', onClick: () => pickImg.click() }).el;
-      const row = div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: useCamera }).el);
-      const ex = div('ph-examples');
-      SAMPLES.forEach((id) => {
-        const cv = eng.mediaThumb('sample:' + id, 72);
-        if (!cv) return;
-        cv.classList.add('is-ready');
-        ex.appendChild(tileButton({ label: tl('s_' + id), canvas: cv, on: l.src === 'sample:' + id, cls: 'ph-mini', onClick: () => setSource(sel, 'sample:' + id) }));
-      });
-      const els = [list, S.layers.length < MAX_LAYERS && add, pickImg, pickVid, send, row, div('control', labelOf(tl('examples')), ex)].filter(Boolean);
-      if (l.src === 'video' && clip)
-        els.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
-      if (sel > 0) {
-        els.push(
-          createSelect({ label: tl('blend'), options: BLEND_ORDER.map((i) => ({ value: String(i), label: nm(BLENDS[i]) })), value: String(l.blend), onChange: (v) => ((l.blend = +v), touched()) }).el,
-          slider(l, 'op', tl('op'), 0, 100, 5, '%', 100)
-        );
+      const pickImg = filePick('image/*', (list) => useFiles(list), true);
+      const pickOne = filePick('image/*', (list) => useFiles(list.slice(0, 1), S.layers.indexOf(l)));
+      const pickVid = filePick('video/*', ([f]) => useVideo(f, S.layers.indexOf(l)));
+      const els = [
+        div('ph-new', createButton({ label: tl('addPhoto'), onClick: () => pickImg.click() }).el, createButton({ label: tl('addText'), onClick: addText }).el, createButton({ label: tl('addForm'), onClick: addForm }).el),
+        pickImg, pickOne, pickVid,
+        rows,
+        labelOf(nameOf(l)),
+      ];
+      els[els.length - 1].classList.add('ph-chosen');
+      if (isText(l)) els.push(...textControls(l));
+      else if (isPiece(l)) els.push(...formControls(l));
+      const base = S.layers.find((o) => o.on && !o.top) === l;
+      if (!base) els.push(createSelect({ label: tl('blend'), options: BLEND_ORDER.map((i) => ({ value: String(i), label: nm(BLENDS[i]) })), value: String(l.blend), onChange: (v) => ((l.blend = +v), touched()) }).el);
+      els.push(
+        slider(l, 'op', tl('op'), 0, 100, 1, '%', 100),
+        createToggleSwitch({
+          label: tl('aboveFx'),
+          value: l.top,
+          onChange: (v) => {
+            l.top = v;
+            S.layers = byLevel(S.layers);
+            sel = S.layers.indexOf(l);
+            update();
+            buildSidebar();
+            history.record();
+          },
+        }).el
+      );
+      if (!isPiece(l)) {
+        const ex = div('ph-examples');
+        SAMPLES.forEach((id) => {
+          const cv = eng.mediaThumb('sample:' + id, 72);
+          if (!cv) return;
+          cv.classList.add('is-ready');
+          ex.appendChild(tileButton({ label: tl('s_' + id), canvas: cv, on: l.src === 'sample:' + id, cls: 'ph-mini', onClick: () => setSource(sel, 'sample:' + id) }));
+        });
+        const z = createSlider({ label: tl('zoom'), min: 10, max: 600, step: 5, value: Math.min(600, l.zoom), def: 100, formatValue: (v) => `${v}%`, onChange: (v) => ((l.zoom = v), update()) });
+        paintZoom = () => (z.value = Math.min(600, Math.round(l.zoom)));
+        els.push(z.el, createButton({ label: tl('swapPhoto'), onClick: () => pickOne.click() }).el, div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: () => useCamera(S.layers.indexOf(l)) }).el), div('control', labelOf(tl('examples')), ex));
+        if (l.src === 'video' && clip)
+          els.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
       }
-      const z = createSlider({ label: tl('zoom'), min: 10, max: 600, step: 5, value: Math.min(600, l.zoom), def: 100, formatValue: (v) => `${v}%`, onChange: (v) => ((l.zoom = v), update()) });
-      paintZoom = () => {
-        z.value = Math.min(600, Math.round(l.zoom));
-      };
-      els.push(z.el);
       const num = (key, label, min, max, unit = '%', def = 0, o = l) => slider(o, key, label, min, max, 0.1, unit, def);
       const spot = [
         num('x', tl('x'), -100, 100),
         num('y', tl('y'), -100, 100),
         slider(l, 'rot', tl('rot'), -180, 180, 1, '°', 0),
-        num('sx', tl('wide'), 10, 300, '%', 100),
-        num('sy', tl('tall'), 10, 300, '%', 100),
+        num('sx', tl('wide'), 1, 400, '%', 100),
+        num('sy', tl('tall'), 1, 400, '%', 100),
         toggle(l, 'flip', tl('flip')),
         toggle(l, 'flipV', tl('flipV')),
         createToggleSwitch({ label: tl('crop'), value: cropping || CROPS.some((k) => l[k] > 0), onChange: (v) => ((cropping = v), v || Object.assign(l, zeros(CROPS)), v && stage.classList.add('ph-live'), update(), buildSidebar()) }).el,
       ];
       if (cropping || CROPS.some((k) => l[k] > 0)) spot.push(...CROPS.map((k) => num(k, tl(k), 0, 90)));
-      els.push(
+      if (!isPiece(l)) els.push(
         div(
           'ob-dock-row',
           createButton({ label: tl('frame'), onClick: () => (frame(l), update(), buildSidebar(), history.record()) }).el,
@@ -1683,33 +1953,36 @@ export const studioModule = {
           }).el
         )
       );
-      if (sel === 0) els.push(createButton({ label: tl('strong'), onClick: strongCrop }).el);
+      if (sel === 0 && !isPiece(l)) els.push(createButton({ label: tl('strong'), onClick: strongCrop }).el);
       const more = [
-        toggle(l, 'auto', tl('auto')),
+        ...(isPiece(l) ? [] : [toggle(l, 'auto', tl('auto'))]),
         ...LIGHT.map(([k, name]) => slider(l, k, tl(name), k === 'shp' || k === 'blu' ? 0 : -100, 100, 1, '', 0)),
         swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())),
         toggle(l, 'neg', tl('neg')),
-        createToggleSwitch({ label: tl('cut'), value: l.cut > 0, onChange: (v) => ((l.cut = v ? 35 : 0), update(), buildSidebar()) }).el,
+        ...(isPiece(l) ? [] : [createToggleSwitch({ label: tl('cut'), value: l.cut > 0, onChange: (v) => ((l.cut = v ? 35 : 0), update(), buildSidebar()) }).el]),
       ];
       if (l.cut > 0) more.push(slider(l, 'cut', tl('cutTol'), 5, 100, 5, '%', 35));
-      more.push(createToggleSwitch({ label: tl('shape'), value: l.shape > 0, onChange: (v) => ((l.shape = v ? 1 : 0), update(), buildSidebar()) }).el);
+      if (!isPiece(l)) more.push(createToggleSwitch({ label: tl('shape'), value: l.shape > 0, onChange: (v) => ((l.shape = v ? 1 : 0), update(), buildSidebar()) }).el);
       if (l.shape > 0) more.push(createStepper({ label: tl('shapeN'), min: 1, max: Math.max(1, eng.iconCount()), step: 1, value: Math.min(l.shape, Math.max(1, eng.iconCount())), onChange: (v) => ((l.shape = v), update()) }).el);
       more.push(createButton({ label: tl('resetLight'), onClick: () => (Object.assign(l, zeros(LIGHT.map(([k]) => k)), { tint: 0, neg: false }), update(), buildSidebar(), history.record()) }).el);
       // a ferramenta da mão: o tamanho e como desfazer
-      if (S.drag === 'push' || painting()) els.push(slider(S, 'brush', tl('brush'), 5, 60, 1, '%', 22, () => {}));
-      els.push(hint(tl({ photo: 'dragHint', center: 'centerHint', push: 'pushHint', paint: 'paintHint', erase: 'paintHint' }[S.drag])));
-      if (eng.hasPush()) els.push(createButton({ label: tl('clearPush'), onClick: () => (eng.setPush(''), buildSidebar(), history.record()) }).el);
-      if (eng.hasPaint()) els.push(createButton({ label: tl('clearPaint'), onClick: () => (eng.setPaint(''), buildSidebar(), history.record()) }).el);
-      els.push(hint(tl('photoHint')));
-      return [sec(tl('photos'), els, 'source'), sec(tl('spot'), spot, 'ph-spot', true), sec(tl('adjust'), more, 'ph-adjust', true)];
+      const tool = [];
+      if (S.drag === 'push' || painting()) tool.push(slider(S, 'brush', tl('brush'), 5, 60, 1, '%', 22, () => {}));
+      if (S.drag !== 'photo') tool.push(hint(tl({ center: 'centerHint', push: 'pushHint', paint: 'paintHint', erase: 'paintHint' }[S.drag])));
+      if (eng.hasPush()) tool.push(createButton({ label: tl('clearPush'), onClick: () => (eng.setPush(''), buildSidebar(), history.record()) }).el);
+      if (eng.hasPaint()) tool.push(createButton({ label: tl('clearPaint'), onClick: () => (eng.setPaint(''), buildSidebar(), history.record()) }).el);
+      if (!isPiece(l)) els.push(hint(tl('photoHint')));
+      return [div('ph-stack', ...els), sec(tl('spot'), spot, 'ph-spot', true), sec(tl('adjust'), more, 'ph-adjust', true), tool.length ? sec(tl('d_' + S.drag), tool, 'ph-tool') : null];
     }
 
     function posterSection() {
       const grid = div('ph-grid ph-posters');
+      grid.style.setProperty('--tile', String(Math.max(0.5, Math.min(2, shownRatio))));
       POSTERS.forEach((p) => {
-        const cv = thumbCanvas(`poster:${p.id}:${S.poster.colors}`, 160, 240, () => {
-          const m = makePoster(p, { asp: 2 / 3 });
-          return { stack: m.stack, layers: m.layers, center: m.center, text: null, poster: posterFor(m.poster), unit: 0.4, ...(m.pattern ? { palette: { bg: m.pattern.background, colors: m.pattern.colors.map((c) => c.color) } } : {}) };
+        const asp = Math.max(0.5, Math.min(2, shownRatio));
+        const cv = thumbCanvas(`poster:${p.id}:${S.poster.colors}`, 160, Math.round(160 / asp), () => {
+          const m = makePoster(p, { asp });
+          return { stack: m.stack, layers: m.layers, center: m.center, unit: 0.4, ...(m.pattern ? { palette: { bg: m.pattern.background, colors: m.pattern.colors.map((c) => c.color) } } : {}) };
         });
         const el = tileButton({ label: nm(p.n), canvas: cv, on: S.poster.id === p.id, onClick: () => usePoster(makePoster(p)) });
         posterTiles.push({ id: p.id, el });
@@ -1721,7 +1994,7 @@ export const studioModule = {
     function styleSection() {
       const grid = div('ph-grid');
       styleTiles = STYLES.map((st) => {
-        const cv = thumbCanvas('style:' + st.id, 132, 132, () => ({ stack: st.stack(), layers: baseLayers(st.over), text: null, unit: 0.34 }));
+        const cv = thumbCanvas('style:' + st.id, 132, 132, () => ({ stack: st.stack(), layers: baseLayers(st.over), unit: 0.34 }));
         const el = tileButton({ label: nm(st.n), canvas: cv, on: S.style === st.id, onClick: () => useStyle(st) });
         grid.appendChild(el);
         return { id: st.id, el };
@@ -1744,6 +2017,7 @@ export const studioModule = {
       };
       if (p.k === 'pat') return patternPicker(fx, i);
       if (p.t === 'r') return createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
+      if (p.t === 'n' && p.max - p.min > 30) return createSlider({ label, min: p.min, max: p.max, step: 1, value: fx.v[i], def: p.def, onChange: set }).el;
       if (p.t === 'n') return createStepper({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], onChange: set }).el;
       if (p.t === 't') return createToggleSwitch({ label, value: fx.v[i] === 1, onChange: (v) => set(+v) }).el;
       if (p.t === 'd') return createButton({ label, onClick: () => set(1 + Math.floor(Math.random() * 98)) }).el;
@@ -1753,14 +2027,22 @@ export const studioModule = {
     function patternPicker(fx, i) {
       const cur = fx.v[i];
       const wrap = div('control ph-patterns', labelOf(tl('pattern')));
-      const all = morePats || PATTERNS[cur][3] !== 'kata';
-      for (const [g, ...name] of PATTERN_GROUPS) {
-        if (g !== 'kata' && !all) continue;
-        if (g !== 'kata') wrap.appendChild(hint(nm(name)));
+      const now = thumbCanvas('pat:' + PATTERNS[cur][0], 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: cur, dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
+      const pickOne = document.createElement('button');
+      pickOne.type = 'button';
+      pickOne.className = 'ph-pattern-now';
+      pickOne.setAttribute('aria-expanded', String(morePats));
+      const word = document.createElement('small');
+      word.textContent = tl(morePats ? 'less' : 'more');
+      pickOne.append(now, div('', nm(PATTERNS[cur].slice(1, 3)), word));
+      pickOne.addEventListener('click', () => ((morePats = !morePats), buildSidebar()));
+      wrap.appendChild(pickOne);
+      for (const [g, ...name] of morePats ? PATTERN_GROUPS : []) {
+        wrap.appendChild(hint(nm(name)));
         const grid = div('ph-grid ph-grid-s');
         PATTERNS.forEach(([id, pt, en, group], k) => {
           if (group !== g) return;
-          const cv = thumbCanvas('pat:' + id, 96, 72, () => ({ layers: baseLayers(), text: null, unit: 0.5, stack: [makeFx('dither', { pat: k, dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
+          const cv = thumbCanvas('pat:' + id, 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: k, dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
           grid.appendChild(
             tileButton({
               label: nm([pt, en]), canvas: cv, on: k === cur, cls: 'ph-mini',
@@ -1770,7 +2052,6 @@ export const studioModule = {
         });
         wrap.appendChild(grid);
       }
-      if (PATTERNS[cur][3] === 'kata') wrap.appendChild(createButton({ label: tl(all ? 'less' : 'more'), onClick: () => ((morePats = !morePats), buildSidebar()) }).el);
       if (cur === P.letters) wrap.appendChild(textInput(tl('letters'), S.letters, 16, 0, (v) => ((S.letters = v), touched())));
       return wrap;
     }
@@ -1873,6 +2154,8 @@ export const studioModule = {
           div(
             'ph-card-body',
             ...def.p.flatMap((p, k) => (p.k === 'mod' && fx.v[k] === 5 ? [param(fx, k), textInput(tl('hidden'), S.hidden, 24, 0, (v) => ((S.hidden = v), touched()))] : [param(fx, k)])),
+            slider(fx, 'm', tl('fxMix'), 0, 100, 1, '%', 100, touched),
+            createSelect({ label: tl('blend'), options: [0, 1, 2, 3, 4, 5, 6].map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched()) }).el,
             createSelect({ label: tl('where'), options: WHERE.map((w, k) => ({ value: String(k), label: nm(w) })), value: String(fx.w), onChange: (v) => ((fx.w = +v), touched()) }).el,
             tools
           )
@@ -1898,17 +2181,17 @@ export const studioModule = {
     function fxSection() {
       const list = div('ph-list ph-fxs', ...S.stack.map(fxCard));
       const els = [];
-      if (S.stack.length) els.push(list);
-      else els.push(hint(tl('fxNone')));
       const add = createButton({ label: tl(picking ? 'closeFx' : 'addFx'), variant: picking ? 'default' : 'primary', onClick: () => ((picking = !picking), buildSidebar()) });
       add.el.setAttribute('aria-expanded', String(picking));
       els.push(add.el);
+      if (S.stack.length && !picking) els.push(list);
+      else if (!picking) els.push(hint(tl('fxNone')));
       if (picking) {
         for (const [g, ...name] of GROUPS) {
           els.push(labelOf(nm(name)));
           const grid = div('ph-grid ph-grid-m');
           EFFECTS.filter((e) => e.g === g).forEach((e) => {
-            const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), text: null, unit: 0.34, stack: [makeFx(e.id)] }));
+            const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
             grid.appendChild(tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => addFx(e.id) }));
           });
           els.push(grid);
@@ -1924,7 +2207,7 @@ export const studioModule = {
       try {
         o[key] = await addFont(file, name);
         if (!here()) return;
-        eng.fontsChanged();
+        fontsNew();
         update();
         buildSidebar();
         history.record();
@@ -1933,11 +2216,11 @@ export const studioModule = {
         if (here()) showToast(tl('fontFail'), { kind: 'error' });
       }
     }
-    function fontPicker(o, key, label, set) {
+    function fontPicker(o, key, label, set, done) {
       const own = new Set(ownFonts().map((n) => 'own:' + n));
       if (OWN_FONT.test(o[key])) own.add(o[key]);
       const els = [
-        createSelect({ label, options: [...Object.keys(set), ...own].map((k) => ({ value: k, label: fontName(k) })), value: o[key], onChange: (v) => ((o[key] = v), eng.fontsChanged(), update()) }).el,
+        createSelect({ label, options: [...Object.keys(set), ...own].map((k) => ({ value: k, label: fontName(k) })), value: o[key], onChange: (v) => done(() => (o[key] = v)) }).el,
       ];
       const pick = filePick('.ttf,.otf,.woff,.woff2', ([f]) => useFont(f, o, key));
       const row = div('ob-dock-row', createButton({ label: tl('sendFont'), onClick: () => pick.click() }).el);
@@ -1965,86 +2248,12 @@ export const studioModule = {
     let warned = '';
     function checkFonts() {
       loadFonts().then(() => {
-        const used = S.poster.layout ? [S.poster.font, ...(S.poster.jp ? [S.poster.jpFont] : [])] : S.text.on ? [S.text.font] : [];
+        const used = S.layers.filter(isText).map((l) => l.t.font);
         const miss = used.find((f) => !hasFont(f));
         if (!miss || miss === warned || !here()) return;
         warned = miss;
         showToast(tl('noFont').replace('{n}', miss.slice(4)), { duration: 6000 });
       });
-    }
-
-    // ---- letra do cartaz ----
-    function posterText() {
-      const T = S.poster;
-      const id = LAYOUTS[T.layout][0];
-      const text = (k, rows = 0) => textInput(tl(k), T[k], POSTER_TEXT[k], rows, (v) => ((T[k] = v), update()));
-      const els = [];
-      if (pick !== 'photo' && pick !== 'text') {
-        const m = (T.move[pick] ||= { x: 0, y: 0, s: 100, r: 0 });
-        els.push(hint(`${tl('chosen')}: ${pickName()}`), slider(m, 'x', tl('x'), -100, 100, 0.1, '%', 0), slider(m, 'y', tl('y'), -100, 100, 0.1, '%', 0), slider(m, 's', tl('size'), 10, 400, 0.1, '%', 100), slider(m, 'r', tl('rot'), -180, 180, 1, '°', 0));
-      }
-      if (id === 'number') els.push(text('num'));
-      els.push(text('name'), text('jp'), text('facts', 3), hint(tl('factsHint')));
-      els.push(
-        createButton({
-          label: tl('fillFacts'),
-          onClick: () => {
-            const [w, h] = sizeFor(shownRatio, getPngSize());
-            const f = FORMATS.find((x) => x.value === S.format);
-            T.facts = [f && `${styleName()} | ${f.caption}`, `${w} × ${h} px | PNG`, [palette().bg, ...themeHex()].slice(0, 5).join(' ')].filter(Boolean).join('\n');
-            update();
-            buildSidebar();
-            history.record();
-          },
-        }).el
-      );
-      els.push(...fontPicker(T, 'font', tl('font'), FONTS));
-      if (T.jp) els.push(...fontPicker(T, 'jpFont', tl('jpFont'), JP_FONTS));
-      els.push(hint(tl('fontsHint')), toggle(T, 'base', tl('base')));
-      const colors = [...new Set([palette().bg, ...themeHex(), LIME])];
-      if (id !== 'frame') {
-        const n = { number: 1, band: 1, stamp: 0, foot: factsOf(T.facts).length || 2, tall: Math.min(3, factsOf(T.facts).length), bars: 6 }[id];
-        const row = div('ph-swatch-row');
-        const now = posterFor().bars;
-        for (let i = 0; i < n; i++) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'ph-swatch';
-          const paint = () => {
-            const c = now[i % now.length];
-            b.style.background = c;
-            b.title = c;
-            b.setAttribute('aria-label', `${tl('bars')} ${i + 1}: ${c}`);
-          };
-          paint();
-          // cada clique passa pra próxima cor
-          b.addEventListener('click', () => {
-            const all = Array.from({ length: n }, (_, k) => now[k % now.length]);
-            all[i] = colors[(colors.indexOf(all[i]) + 1) % colors.length];
-            now.splice(0, now.length, ...all);
-            T.bars = [...now];
-            paint();
-            update();
-          });
-          row.appendChild(b);
-        }
-        if (n) els.push(div('control ph-swatches', labelOf(tl('bars')), row));
-        if (n > 1)
-          els.push(
-            createButton({
-              label: tl('barsMix'),
-              onClick: () => {
-                const all = Array.from({ length: n }, (_, k) => now[k % now.length]);
-                all.unshift(all.pop());
-                T.bars = all;
-                update();
-                buildSidebar();
-              },
-            }).el
-          );
-        if ((id === 'stamp' || id === 'tall') && T.jp) els.push(swatches(tl('stamp'), colors.map((c) => ({ value: c, color: c, name: c })), posterFor().stamp, (v) => ((T.stamp = v), update())));
-      }
-      return els;
     }
 
     // ---- saídas a mais, na seção Exportar ----
@@ -2074,7 +2283,7 @@ export const studioModule = {
         return b.el;
       };
       const pickRecipe = filePick('.json,application/json', ([f]) => openRecipe(f));
-      const parts = (kind) => eng.exportParts(...sizeFor(shownRatio, getPngSize()), kind, posterFor().bars);
+      const parts = (kind) => eng.exportParts(...sizeFor(shownRatio, getPngSize()), kind, S.layers.filter(isPiece).map((l) => hexOf(l.t.ink)));
       return [
         job(tl('clear'), async () => downloadBlob(await parts('clear'), fileName() + '-sem-fundo.png')),
         job(tl('inks'), async () => {
@@ -2088,43 +2297,18 @@ export const studioModule = {
       ];
     }
 
-    function textSection() {
-      const T = S.text;
-      const where = createSelect({ label: tl('layout'), options: LAYOUTS.map(([, ...n], i) => ({ value: String(i), label: nm(n) })), value: String(S.poster.layout), onChange: (v) => ((S.poster.layout = +v), update(), buildSidebar(), history.record()) }).el;
-      if (S.poster.layout) return sec(tl('text'), [where, ...posterText()], 'ph-text');
-      const els = [where, toggle(T, 'on', tl('textOn'), true)];
-      if (T.on) {
-        const later = () => update();
-        els.push(
-          textInput(tl('textBox'), T.text, 200, 2, (v) => ((T.text = v), later())),
-          createSegmented({ label: tl('tMode'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('t_' + v) })), value: String(T.mode), onChange: (v) => ((T.mode = +v), T.mode === 1 && T.ink === 0 && (T.ink = 1), T.mode === 0 && (T.ink = 0), update(), buildSidebar()) }).el
-        );
-        if (T.mode < 2) els.push(swatches(tl(T.mode ? 'ink' : 'inkOut'), themeSwatches(0, true), T.ink, (v) => ((T.ink = v), update())));
-        els.push(
-          ...fontPicker(T, 'font', tl('font'), FONTS),
-          toggle(T, 'fit', tl('fit')),
-          slider(T, 'size', tl('size'), 10, 300, 1, '%', 100),
-          slider(T, 'x', tl('x'), -100, 100, 0.1, '%', 0),
-          slider(T, 'y', tl('y'), -100, 100, 0.1, '%', 0),
-          slider(T, 'rot', tl('rot'), -180, 180, 1, '°', 0),
-          slider(T, 'lead', tl('lead'), -50, 200, 5, '%', 40),
-          toggle(T, 'turn', tl('turn'))
-        );
-        if (T.mode > 0) els.push(swatches(tl('band'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, true)], T.band, (v) => ((T.band = v), update())));
-        els.push(toggle(T, 'under', tl('under')));
-      }
-      return sec(tl('text'), els, 'ph-text', !T.on);
-    }
-
     function buildSidebar() {
       if (!here()) return;
       const scrollTop = sidebar.scrollTop;
+      const sideTop = side.querySelector('.ph-pane:not([hidden])')?.scrollTop || 0;
       destroyers.forEach((d) => d());
       destroyers = [];
       clearThumbs();
       posterTiles = [];
       sidebar.innerHTML = '';
-      if (pick !== 'photo' && !boxOf()) pick = 'photo';
+      side.innerHTML = '';
+      const single = narrow.matches;
+      side.hidden = single;
       paintTools();
       paintBox();
 
@@ -2135,17 +2319,20 @@ export const studioModule = {
           S.format = v;
           layout();
           update();
+          buildSidebar();
         },
       });
-      sidebar.appendChild(sec(t('formatSectionTitle'), [formatPicker.el], 'format'));
       // tema trocado à mão: as barras seguem as cores dele
-      const themeSelect = createPatternTheme({ themes, onChange: () => ((S.poster.bars = []), (S.poster.stamp = ''), update(), buildSidebar()) });
+      const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
-      const [photos, spot, adjust] = photoSection();
-      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, spot, adjust, posterSection(), styleSection(), fxSection(), planSection(), textSection());
-      sidebar.appendChild(sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'));
-      sidebar.appendChild(sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'));
-      sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
+      const [photos, spot, adjust, tool] = photoSection();
+      const left = [tool, fxSection(), spot, adjust, planSection()].filter(Boolean);
+      const colors = [
+        sec(t('themeSectionTitle'), [themeSelect.el], 'theme'),
+        sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'),
+        createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
+        sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'),
+      ];
       const motEls = [toggle(S, 'motion', tl('move_'), true)];
       if (S.motion)
         motEls.push(
@@ -2154,10 +2341,56 @@ export const studioModule = {
           slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
         );
       motEls.push(...soundControls());
-      sidebar.appendChild(sec(tl('motion'), motEls, 'ph-motion'));
+      left.push(sec(tl('motion'), motEls, 'ph-motion'));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
-      sidebar.appendChild(exportSec.el);
-      orderSections(sidebar, { rest: ['ph-motion'] });
+      const panes = {
+        ...(single ? { edit: left } : {}),
+        layers: [photos],
+        presets: [styleSection(), posterSection()],
+        colors,
+        format: [sec(t('formatSectionTitle'), [formatPicker.el], 'format'), exportSec.el],
+      };
+      const host = single ? sidebar : side;
+      if (!panes[sideTab]) sideTab = 'layers';
+      const tabs = div('ph-tabs');
+      tabs.setAttribute('role', 'tablist');
+      const show = (id, focus) => {
+        if (single && sideTab !== id) sidebar.scrollTop = 0;
+        sideTab = id;
+        for (const b of tabs.children) {
+          const on = b.dataset.tab === id;
+          b.setAttribute('aria-selected', String(on));
+          b.tabIndex = on ? 0 : -1;
+          if (on && focus) b.focus();
+        }
+        for (const p of host.querySelectorAll('.ph-pane')) p.hidden = p.dataset.tab !== id;
+      };
+      const ids = Object.keys(panes);
+      const bodies = ids.map((id, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-tab';
+        b.dataset.tab = id;
+        b.id = 'ph-tab-' + id;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-controls', 'ph-pane-' + id);
+        b.textContent = tl('tab_' + id);
+        b.addEventListener('click', () => show(id));
+        b.addEventListener('keydown', (e) => {
+          const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (d) (e.preventDefault(), show(ids[(i + d + ids.length) % ids.length], true));
+        });
+        tabs.append(b);
+        const p = div('ph-pane', ...panes[id]);
+        p.id = 'ph-pane-' + id;
+        p.dataset.tab = id;
+        p.setAttribute('role', 'tabpanel');
+        p.setAttribute('aria-labelledby', b.id);
+        return p;
+      });
+      host.append(tabs, ...bodies);
+      if (!single) sidebar.append(...left);
+      show(sideTab);
 
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       paintRec();
@@ -2175,6 +2408,8 @@ export const studioModule = {
       );
       history.refresh();
       sidebar.scrollTop = scrollTop;
+      const open = side.querySelector('.ph-pane:not([hidden])');
+      if (open) open.scrollTop = sideTop;
       pumpThumbs();
     }
 
@@ -2186,11 +2421,13 @@ export const studioModule = {
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:lens'));
     update();
     buildSidebar();
-    if (S.layers.some((l) => !eng.hasMedia(l.src))) ensureAll();
+    if (S.layers.some((l) => !isPiece(l) && !eng.hasMedia(l.src))) ensureAll();
     // a letra do Kata pode chegar depois do primeiro quadro
-    document.fonts?.load('700 40px "Space Grotesk"').then(() => here() && (eng.fontsChanged(), update()), () => {});
+    document.fonts?.load('700 40px "Space Grotesk"').then(() => here() && (fontsNew(), update()), () => {});
     const firstRaf = requestAnimationFrame(layout);
 
+    const onNarrow = () => here() && (layout(), buildSidebar());
+    narrow.addEventListener('change', onNarrow);
     let resizeRaf = 0;
     const onResize = () => {
       cancelAnimationFrame(resizeRaf);
@@ -2210,6 +2447,7 @@ export const studioModule = {
       offKeys,
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
+      () => narrow.removeEventListener('change', onNarrow),
       () => document.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,
@@ -2220,13 +2458,14 @@ export const studioModule = {
       closeClip,
       clearThumbs,
       () => destroyers.forEach((d) => d()),
+      () => document.removeEventListener('keydown', onDelete),
       () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(planTimer), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
     ];
     window.__kataStudio = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, clip: () => clip };
-    loadFonts().then(() => here() && (eng.fontsChanged(), update(), buildSidebar(), checkFonts()));
+    loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');
     if (sent) {

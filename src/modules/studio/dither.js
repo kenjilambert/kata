@@ -226,14 +226,20 @@ export function modField(px, w, h, { kind, amt, size, phase = 0, center = [0.5, 
  * Ordenar pixels: devolve de quantos pixels de distância cada ponto deve ler.
  * Assim a foto grande é lida com a mesma conta feita na pequena.
  */
-export function sortOffsets(px, w, h, { vertical, lo, hi, len, reverse }) {
+export function sortOffsets(px, w, h, { vertical, lo, hi, len, reverse, gap = 0, wide = 1 }) {
   const out = new Float32Array(w * h);
   const N = vertical ? h : w;
   const M = vertical ? w : h;
   const max = Math.max(2, Math.round(N * len));
   const L = new Float32Array(N);
   const at = (m, i) => (vertical ? i * w + m : m * w + i);
+  const hop = Math.round(N * gap * 0.5);
   for (let m = 0; m < M; m++) {
+    // faixa grossa: as linhas dela andam juntas
+    if (m % wide) {
+      for (let i = 0; i < N; i++) out[at(m, i)] = out[at(m - 1, i)];
+      continue;
+    }
     for (let i = 0; i < N; i++) {
       const o = at(m, i) * 4;
       L[i] = (0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2]) / 255;
@@ -247,7 +253,12 @@ export function sortOffsets(px, w, h, { vertical, lo, hi, len, reverse }) {
         continue;
       }
       let b = a;
-      while (b < N && b - a < cap && L[b] >= lo && L[b] <= hi) b++;
+      let miss = 0;
+      while (b < N && b - a < cap && miss <= hop) {
+        miss = L[b] >= lo && L[b] <= hi ? 0 : miss + 1;
+        b++;
+      }
+      b -= miss;
       if (b - a > 1) {
         const idx = Array.from({ length: b - a }, (_, k) => a + k).sort((p, q) => (reverse ? L[q] - L[p] : L[p] - L[q]) || p - q);
         for (let k = 0; k < idx.length; k++) out[at(m, a + k)] = idx[k] - (a + k);
