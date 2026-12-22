@@ -1,6 +1,14 @@
 // Presets da aba Ilusão. Nomes simples, cada um mostrando uma figura de um
 // jeito diferente. "state" é aplicado por cima do Padrão.
 export const PRESETS = [
+  { id: 'maze', name: { pt: 'Labirinto', en: 'Maze' }, state: { kind: 'maze', density: 24, mortar: 30, mazeSeed: 1 } },
+  { id: 'mazeRound', name: { pt: 'Labirinto redondo', en: 'Round maze' }, state: { kind: 'maze', mazeShape: 'round', density: 28, mazeSeed: 9 } },
+  { id: 'mazeHex', name: { pt: 'Colmeia', en: 'Honeycomb' }, state: { kind: 'maze', mazeShape: 'hex', density: 28, mazeSeed: 12 } },
+  { id: 'mazeWaves', name: { pt: 'Labirinto em ondas', en: 'Maze in waves' }, state: { kind: 'maze', mazeShape: 'round', density: 32, mazeFill: 'waves', mazePath: false } },
+  { id: 'mixSpiral', name: { pt: 'Labirinto na espiral', en: 'Maze in the spiral' }, state: { kind: 'spiral', density: 24, twist: 0.4, mixOn: true, mixWay: 'invert', mixKind: 'maze', mixDensity: 16 } },
+  { id: 'mixRays', name: { pt: 'Raios quadrados', en: 'Square rays' }, state: { kind: 'wave', density: 24, twist: 0.5, colorMode: 'two', shapesOn: false, mixOn: true, mixWay: 'invert', mixKind: 'squares', mixDensity: 10 } },
+  { id: 'mixHalves', name: { pt: 'Meio a meio', en: 'Half and half' }, state: { kind: 'tunnel', density: 36, twist: 0.3, mixOn: true, mixWay: 'halves', mixKind: 'cubes', mixDensity: 24, mixN: 2 } },
+  { id: 'mixTurns', name: { pt: 'Revezamento', en: 'Relay' }, state: { kind: 'tunnel', density: 36, twist: 0.3, mixOn: true, mixWay: 'turns', mixKind: 'maze', mixKind3: 'cubes', mixDensity: 22, mixN: 6 } },
   { id: 'avesso', name: { pt: 'Avesso', en: 'Inside out' }, state: { kind: 'avesso', density: 64, avFlip: 'noise', avFreq: 70, avSplit: 1, colorMode: 'ink', shapeRhythm: 'alt', colorShift: 2, motion: false, tilt: 0, depth: 0, format: 'landscape' } },
   { id: 'avessoWave', name: { pt: 'Avesso em ondas', en: 'Inside out in waves' }, state: { kind: 'avesso', density: 48, avFlip: 'rings', avFreq: 45, avSplit: 0, warp: 40, colorMode: 'colors', avColor: 'cube', tilt: 0, depth: 0 } },
   { id: 'avessoMouse', name: { pt: 'Avesso no mouse', en: 'Inside out on the mouse' }, state: { kind: 'avesso', density: 40, avFlip: 'mouse', avFreq: 50, avSplit: 2, avEdge: 25, colorMode: 'ink', lookOn: false, tilt: 0, depth: 0 } },

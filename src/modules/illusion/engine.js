@@ -10,8 +10,9 @@
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 import { sizeFor } from '../../core/exportSize.js';
+import { buildMaze, mazeDims, MAZE_PERIOD } from './maze.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso', 'maze'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -91,6 +92,17 @@ uniform float uMargin;   // Margem: fração do lado menor
 uniform float uGridN;    // Grade: casas por lado (0 = sem)
 uniform float uSteps;    // Escada: degraus no lado comprido
 uniform vec3 uStairBox;  // Escada: centro na tela e tamanho (feitos no JS)
+uniform highp usampler2D uMz;  // Labirinto: as casas (ver maze.js)
+uniform highp sampler2D uMzP;  // Labirinto: os pontos do caminho
+uniform int uMzK;        // Labirinto: 0 quadrado, 1 redondo, 2 hexágono
+uniform vec4 uMzBox;     // Labirinto: casas (ou anéis) e tamanho da casa
+uniform float uMzW;      // Labirinto: espessura da parede (fração da casa)
+uniform float uMzL;      // Labirinto: comprimento do caminho, em casas (0 = escondido)
+uniform vec3 uMzC[5];    // Labirinto: corredor A, corredor B, parede A, parede B, rastro
+uniform vec3 uMzS;       // Labirinto: a forma em cima do rastro
+uniform vec3 uMzV[4];    // Labirinto: cores das ondas
+uniform float uMzVN;     // Labirinto: quantas (0 = corredor liso)
+uniform int uPost;       // 0 = só a figura (moldura, pincel e texto vêm depois, na mistura)
 out vec4 outColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
@@ -113,13 +125,7 @@ float hash(vec2 p) {
 
 // máscara da forma do ladrilho: l em [0,1], id do ladrilho, f = tamanho do
 // pixel em ladrilhos (pra escolher a nitidez da imagem das formas)
-float maskAt(vec2 l, vec2 id, float f) {
-  if (uShapeN < 1) return 0.0;
-  // uma forma por anel/linha e a rotação em ordem (como um padrão do
-  // Azulejo): a ilusão precisa de ritmo, sorteio em cada casa vira ruído
-  float N = float(uShapeN);
-  float k = uRhythm == 1 ? mod(id.x + id.y, N) : floor(hash(vec2(3.0, uRhythm == 2 ? 0.0 : id.y)) * N);
-  float rq = uShapeTurn == 1 ? mod(id.x + id.y, 4.0) : 0.0;
+float maskK(vec2 l, float k, float rq, float f) {
   vec2 c = (l - 0.5) / uShapeSize;
   if (cheb(c) > 0.5) return 0.0;
   if (rq == 1.0) c = vec2(-c.y, c.x);
@@ -134,6 +140,14 @@ float maskAt(vec2 l, vec2 id, float f) {
   float tpp = f * 128.0 / uShapeSize; // forma menor que a casa: mais texels por pixel
   if (tpp < 1.0) a = clamp((a - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
   return a;
+}
+float maskAt(vec2 l, vec2 id, float f) {
+  if (uShapeN < 1) return 0.0;
+  // uma forma por anel/linha e a rotação em ordem (como um padrão do
+  // Azulejo): a ilusão precisa de ritmo, sorteio em cada casa vira ruído
+  float N = float(uShapeN);
+  float k = uRhythm == 1 ? mod(id.x + id.y, N) : floor(hash(vec2(3.0, uRhythm == 2 ? 0.0 : id.y)) * N);
+  return maskK(l, k, uShapeTurn == 1 ? mod(id.x + id.y, 4.0) : 0.0, f);
 }
 
 // um ladrilho do Azulejo nas coordenadas g. wrap > 0: a coordenada x dá a
@@ -768,6 +782,249 @@ vec3 swirl(vec2 p) {
   return tileAt(v * k + 0.5, 0.0, ps * k * (1.0 + abs(th) * 0.4));
 }
 
+// Labirinto: cada pixel acha a casa dele, a distância até cada lado e lê na
+// imagem de dados se o lado é parede. O caminho enche de cor da entrada até a
+// saída e depois esvazia; as formas andam por ele sem parar
+bool mzBit(uint v, int i) { return ((v >> uint(i)) & 1u) == 1u; }
+vec4 mzPoint(int i) {
+  i = clamp(i, 0, int(uMzL) * 2 + 2);
+  return texelFetch(uMzP, ivec2(i % 256, i / 256), 0);
+}
+// a máscara, sem ler a beirada da forma vizinha na imagem das formas (virava
+// um risco fino do lado da forma)
+float mzMask(vec2 l, float k, float rq, float f) {
+  vec2 c = (l - 0.5) / uShapeSize;
+  if (cheb(c) > 0.5) return 0.0;
+  float m = 0.5 - min(0.2, f / uShapeSize);
+  return maskK(clamp(c, -m, m) * uShapeSize + 0.5, k, rq, f);
+}
+// a forma número k da fila que anda; a fila se repete a cada 8, senão o
+// caminho não fecharia o loop
+float mzShape(float k) {
+  float k8 = mod(k, 8.0), N = float(uShapeN);
+  return uRhythm == 1 ? mod(floor(hash(vec2(3.0, 0.0)) * N) + k8, N) : floor(hash(vec2(3.0, uRhythm == 2 ? 0.0 : floor(k8 / 4.0) + 1.0)) * N);
+}
+vec3 maze(vec2 p) {
+  vec2 u = uMzBox.zw;
+  float hw = uMzW * 0.5;
+  float f = ps / min(u.x, u.y);
+  float d[8];
+  for (int i = 0; i < 8; i++) d[i] = 9.0;
+  vec2 g = p / u;
+  vec2 lc = vec2(0.0);   // posição dentro da casa, a partir do meio
+  ivec2 tx = ivec2(0);
+  int near1 = -1, near2 = -1, corner = 0;
+  float ang = 0.0;
+  uvec4 T = uvec4(0u);
+  bool out1 = false, sideFar = false;
+  vec3 farC = uMzC[0];
+  if (uMzK == 0) {
+    // fora da borda o labirinto se repete espelhado, e as portas se encontram
+    vec2 S = uMzBox.xy;
+    g = abs(mod(g + 1.5 * S, 2.0 * S) - S);
+    g = min(g, S - 1e-4);
+    vec2 id = floor(g), l = g - id;
+    tx = ivec2(id);
+    T = texelFetch(uMz, tx, 0);
+    lc = l - 0.5;
+    d[0] = l.x; d[1] = 1.0 - l.x; d[2] = l.y; d[3] = 1.0 - l.y;
+    near1 = d[0] < hw ? 0 : d[1] < hw ? 1 : -1;
+    near2 = d[2] < hw ? 2 : d[3] < hw ? 3 : -1;
+    corner = max(near1, 0) + 2 * max(near2 - 2, 0);
+  } else if (uMzK == 1) {
+    float r = length(g), K = uMzBox.x;
+    float a = atan(g.y, g.x);
+    if (a < 0.0) a += TAU;
+    if (r > K + 1.0 + hw) {
+      // fora: os anéis continuam até a borda da imagem, cada trecho na cor da
+      // parede dele, e o caminho entra e sai em linha reta
+      float m = float(texelFetch(uMz, ivec2(0, int(K)), 0).a);
+      vec3 o = uMzC[0];
+      if (uMzVN > 0.5) o = uMzV[int(mod(floor((r * 2.0 - tm * uMzVN * 0.5) * 0.5), uMzVN))];
+      float rr = abs(fract(r + 0.5) - 0.5);
+      float at = a / TAU * m, id = min(floor(at), m - 1.0);
+      uvec4 E = texelFetch(uMz, ivec2(int(id), int(K)), 0);
+      // na casa da porta, cada metade segue a parede do seu lado
+      vec3 w = uMzC[mzBit(E.g, at - id < 0.5 ? 2 : 3) ? 3 : 2];
+      if (rr < hw) o = w;
+      if (uMzL > 0.5) {
+        for (int i = 0; i < 2; i++) {
+          vec4 P = mzPoint(i == 0 ? 1 : int(uMzL) * 2 + 1);
+          vec2 v = rot(P.z) * g;
+          if (v.x < 0.0 || abs(v.y) > 0.5 - hw) continue;
+          float s = i == 0 ? K + 1.0 - v.x : uMzL + v.x - K - 1.0;
+          float cy = fract(tm / 8.0 + 0.56);
+          bool lit = i == 0 ? cy < 0.64 : cy > 0.52 && cy < 0.98;
+          o = lit ? uMzC[4] : uMzC[0];
+          if (lit && uShapes == 1) {
+            float sz = (1.0 - uMzW) * (uMzC[4] == uMzC[0] ? 0.76 : 1.0);
+            float k = floor(s - tm), x = s - tm - k - 0.5;
+            vec2 l = vec2(i == 0 ? -x : x, v.y) / sz + 0.5;
+            if (cheb(l - 0.5) <= 0.5) o = mix(o, uMzS, mzMask(l, mzShape(k), uShapeTurn == 1 ? mod(k, 4.0) : 0.0, f / sz));
+          } else if (lit && fract((s - tm) * 2.0) < 0.5) o = uMzS;
+        }
+      }
+      return mix(o, uMean, smoothstep(0.3, 0.9, f));
+    }
+    float ring = min(floor(r), K);
+    if (ring < 0.5) {
+      // o miolo: a parede em volta é das casas do primeiro anel
+      for (int i = 0; i < 8; i++) {
+        float ai = (float(i) + 0.5) * TAU / 8.0;
+        d[i] = length(g - vec2(cos(ai), sin(ai)));
+      }
+      T = texelFetch(uMz, ivec2(0, 0), 0);
+      if (1.0 - r < hw) {
+        float at = a / TAU * 8.0;
+        uvec4 N = texelFetch(uMz, ivec2(int(min(floor(at), 7.0)), 1), 0);
+        float ar = fract(at) * TAU / 8.0 * r, br = (1.0 - fract(at)) * TAU / 8.0 * r;
+        if (ar < hw || br < hw || mzBit(N.r, 0)) return uMzC[(ar < hw ? mzBit(N.g, 0) : br < hw ? mzBit(N.g, 1) : mzBit(N.r, 6)) ? 3 : 2];
+      }
+      lc = g;
+    } else {
+      float m = float(texelFetch(uMz, ivec2(0, int(ring)), 0).a);
+      float at = a / TAU * m;
+      float id = min(floor(at), m - 1.0), l = at - id;
+      float w = TAU / m;
+      tx = ivec2(int(id), int(ring));
+      T = texelFetch(uMz, tx, 0);
+      bool split = false;
+      if (ring < K) split = float(texelFetch(uMz, ivec2(0, int(ring) + 1), 0).a) > m * 1.5;
+      float o = abs(ring + 1.0 - r);
+      out1 = r > ring + 1.0;
+      d[0] = r - ring;
+      d[1] = l * w * r;
+      d[2] = (1.0 - l) * w * r;
+      if (split) {
+        d[3] = length(vec2(max(0.0, l - 0.5) * w * r, o));
+        d[4] = length(vec2(max(0.0, 0.5 - l) * w * r, o));
+      } else d[3] = o;
+      near1 = d[1] < hw ? 1 : d[2] < hw ? 2 : -1;
+      near2 = d[0] < hw ? 0 : o < hw ? (split && l > 0.5 ? 4 : 3) : -1;
+      corner = near2 == 0 ? (near1 == 2 ? 1 : 0) : (near1 == 2 ? 3 : 2);
+      if (split && near2 > 0 && near1 < 0 && abs(l - 0.5) * w * r < hw) { near1 = 1; corner = 4; }
+      lc = vec2(r - ring - 0.5, (l - 0.5) * w * r);
+      ang = a;
+    }
+  } else {
+    vec2 R = vec2(1.0, 1.7320508), H = R * 0.5;
+    vec2 a = mod(g, R) - H, b = mod(g - H, R) - H;
+    lc = dot(a, a) < dot(b, b) ? a : b;
+    // a casa do meio fica no centro da imagem
+    a = mod(g + H, R) - H; b = mod(g, R) - H;
+    lc = dot(a, a) < dot(b, b) ? a : b;
+    vec2 c = g - lc;
+    float r = floor(c.y / 0.8660254 + 0.5), q = floor(c.x - r * 0.5 + 0.5), K = uMzBox.x;
+    float hr = max(max(abs(q), abs(r)), abs(q + r));
+    bool far = hr > K + 0.5;
+    if (far) {
+      // fora: colmeias em anéis até a borda da imagem; a cor é a da parede do
+      // labirinto na mesma direção
+      float kk = (K + 1.0) / hr;
+      float q2 = q * kk, r2 = r * kk, z2 = -q2 - r2;
+      float qi = floor(q2 + 0.5), ri = floor(r2 + 0.5), zi = floor(z2 + 0.5);
+      vec3 e = abs(vec3(qi - q2, ri - r2, zi - z2));
+      if (e.x > e.y && e.x > e.z) qi = -ri - zi; else if (e.y > e.z) ri = -qi - zi;
+      sideFar = texelFetch(uMz, ivec2(int(qi + K) + 1, int(ri + K) + 1), 0).b == 1u;
+    }
+    if (hr > K + 1.5) T = uvec4(0u); else {
+    tx = ivec2(int(q + K) + 1, int(r + K) + 1);
+    T = texelFetch(uMz, tx, 0); }
+    float b1 = 9.0, b2 = 9.0;
+    ivec2 qr = ivec2(int(q), int(r));
+    for (int i = 0; i < 6; i++) {
+      float ai = float(i) * PI / 3.0;
+      if (far) {
+        ivec2 n = qr + (i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(0, 1) : i == 2 ? ivec2(-1, 1) : i == 3 ? ivec2(-1, 0) : i == 4 ? ivec2(0, -1) : ivec2(1, -1));
+        int nr = max(max(abs(n.x), abs(n.y)), abs(n.x + n.y));
+        // pra dentro do labirinto vale a parede dele; no resto, só entre anéis
+        if (nr != int(hr) && nr > int(K)) T.r |= 1u << uint(i);
+      }
+      d[i] = 0.5 - dot(lc, vec2(cos(ai), sin(ai)));
+      if (d[i] < b1) { b2 = b1; near2 = near1; b1 = d[i]; near1 = i; }
+      else if (d[i] < b2) { b2 = d[i]; near2 = i; }
+    }
+    if (b1 >= hw) near1 = -1;
+    if (b2 >= hw) near2 = -1;
+    int lo = min(near1, near2), hi = max(near1, near2);
+    corner = lo == 0 && hi == 5 ? 5 : lo;
+    out1 = far;
+    if (far) {
+      T.g = sideFar ? 63u : 0u;
+      T.a = 63u;
+      T.r = (T.r & 63u) | (sideFar ? 4032u : 0u);
+    }
+    if (far && uMzVN > 0.5) farC = uMzV[int(mod(floor((hr * 2.0 - tm * uMzVN * 0.5) * 0.5), uMzVN))];
+  }
+  vec3 c;
+  bool wall = false;
+  bool sideB = mzBit(T.g, 0);
+  if (near1 >= 0 && near2 >= 0) { wall = mzBit(T.a, corner) || uMzK != 2; sideB = mzBit(T.g, corner); }
+  else if (near1 >= 0 || near2 >= 0) {
+    int e = max(near1, near2);
+    wall = mzBit(T.r, e);
+    sideB = mzBit(T.r, e + 6);
+  }
+  if (wall) c = uMzC[sideB ? 3 : 2];
+  else if (out1 && uMzK == 2) c = farC;
+  else {
+    int din = int((T.g >> 6) & 7u), dout = int((T.g >> 9) & 7u);
+    bool path = mzBit(T.g, 12) && uMzL > 0.5;
+    // a boca de um corredor lateral: o rastro para rente à parede
+    int e = max(near1, near2);
+    if (e >= 0 && e != din && e != dout) path = false;
+    else if (path) sideB = false;
+    float a = d[din];
+    float sIn = float(T.b);
+    c = uMzC[sideB ? 1 : 0];
+    if (uMzVN > 0.5) {
+      // ondas de cor que correm da entrada pra todos os becos
+      float b = 9.0;
+      for (int i = 0; i < 6; i++) if (i != din && !mzBit(T.r, i)) b = min(b, d[i]);
+      if (uMzK == 1 && tx.y == 0) b = max(0.0, 1.0 - length(g));
+      float sv = sIn + (b > 8.0 ? min(a, 1.0) : a / max(a + b, 1e-4));
+      c = uMzV[int(mod(floor((sv - tm * uMzVN * 0.5) * 0.5), uMzVN))];
+    }
+    bool tip = mzBit(T.g, 13);
+    if (path) {
+      float b = d[dout];
+      float s = sIn + a / max(a + b, 1e-4);
+      if (out1) s = sIn < 0.5 ? 0.0 : uMzL - 0.001;
+      float cy = fract(tm / 8.0 + 0.56);
+      float go = uMzL * clamp(cy / 0.52, 0.0, 1.0), gone = uMzL * clamp((cy - 0.64) / 0.34, 0.0, 1.0);
+      if (s <= go && s >= gone && cy < 0.98) {
+        c = uMzC[4];
+        float q = s - tm;
+        if (uShapes == 1) {
+          // rastro da cor do corredor: a forma encolhe pra não grudar na parede
+          float sz = (1.0 - uMzW) * (uMzC[4] == uMzC[0] ? 0.76 : 1.0);
+          float kb = floor(q);
+          for (int i = -1; i < 2; i++) {
+            float k = kb + float(i);
+            float at = (k + 0.5 + tm) * 2.0 + 1.0; // o ponto 0 fica antes da porta
+            if (at < 0.0 || at > uMzL * 2.0 + 2.0) continue;
+            vec4 A = mzPoint(int(floor(at))), B = mzPoint(int(floor(at)) + 1);
+            vec4 P = mix(A, B, fract(at));
+            vec2 v = rot(P.z) * (g - P.xy) / sz + 0.5;
+            if (cheb(v - 0.5) > 0.5) continue;
+            c = mix(c, uMzS, mzMask(v, mzShape(k), uShapeTurn == 1 ? mod(k, 4.0) : 0.0, f / sz));
+          }
+        } else if (fract(q * 2.0) < 0.5) c = uMzS;
+      }
+    } else if (tip && uShapes == 1 && uMzVN < 0.5) {
+      // nos becos, uma forma que dá um quarto de volta de cada vez
+      float sz = (1.0 - uMzW) * 0.6;
+      float h = hash(vec2(tx) + 7.0);
+      float tt = tm * 0.5 + h * 4.0;
+      float qa = floor(tt) + smoothstep(0.7, 1.0, fract(tt));
+      vec2 v = rot(qa * PI * 0.5) * lc / sz + 0.5;
+      float m = mzMask(v, floor(fract(h * 17.0) * float(uShapeN)), 0.0, f / sz);
+      c = mix(c, uMzL < 0.5 && uMzC[4] != uMzC[0] ? uMzC[4] : uMzC[sideB ? 3 : 2], m);
+    }
+  }
+  return mix(c, uMean, smoothstep(0.3, 0.9, f));
+}
+
 vec3 shade(vec2 frag) {
   pxAt = frag;
   pxDir = vec2(1.0);
@@ -827,6 +1084,7 @@ vec3 shade(vec2 frag) {
   if (uKind == 21) return fraser(p);
   if (uKind == 22) return stairs(p);
   if (uKind == 23) return avesso(p);
+  if (uKind == 24) return maze(p);
   return swirl(p);
 }
 
@@ -904,6 +1162,7 @@ void main() {
     }
   }
   vec3 res = acc / wsum;
+  if (uPost == 0) { outColor = vec4(res, 1.0); return; }
   if (uPaintOp > 0) {
     float pm = smoothstep(0.3, 0.7, texture(uPaint, gl_FragCoord.xy / uRes).r);
     if (pm > 0.0) {
@@ -943,6 +1202,87 @@ void main() {
     else if (uTextOp == 3) res = mix(res, uInk, tk);
     else res = mix(res, palNext(palNext(res)), tk);
   }
+  outColor = vec4(res, 1.0);
+}`;
+
+// Misturar duas figuras: cada uma é desenhada sozinha numa imagem e este
+// programa, bem barato, junta as duas. Pincel, moldura e texto são os mesmos
+// do desenho normal (o trecho é copiado de lá), aplicados depois da mistura
+const between = (a, b) => FRAG.slice(FRAG.indexOf(a), FRAG.indexOf(b, FRAG.indexOf(a)));
+const MIX_FRAG = `#version 300 es
+precision highp float;
+${between('uniform vec2 uRes;', 'const float PI')}
+uniform sampler2D uA;
+uniform sampler2D uB;
+uniform sampler2D uC;
+uniform int uMixWay;     // 1 inverte, 2 metades, 3 xadrez, 4 dentro da forma, 5 no tempo
+uniform float uMixN;     // quantas faixas, casas ou formas
+uniform float uMixAng;   // ângulo do corte
+uniform float uMixK;     // qual forma
+uniform float uMixT;     // no tempo: quanto já virou (0 a 1)
+${between('// a cor da paleta (tinta', 'void main()')}
+void main() {
+  vec2 fr = gl_FragCoord.xy;
+  ivec2 at = ivec2(fr);
+  float mnR = min(uRes.x, uRes.y);
+  vec3 a = texelFetch(uA, at, 0).rgb;
+  vec3 res = a;
+  vec2 q = (fr - 0.5 * uRes) / mnR; // o lado curto vai de -0.5 a 0.5
+  if (uMixWay == 1) {
+    vec3 b = texelFetch(uB, at, 0).rgb;
+    vec3 ax = uLight - uInk;
+    float m = clamp(dot(b - uInk, ax) / max(dot(ax, ax), 1e-4), 0.0, 1.0);
+    res = mix(a, texelFetch(uC, at, 0).rgb, smoothstep(0.35, 0.65, m));
+  } else if (uMixWay == 2) {
+    // duas metades, ou várias faixas alternadas, no ângulo escolhido
+    vec2 dir = vec2(cos(uMixAng), sin(uMixAng));
+    float len = (abs(dir.x) * uRes.x + abs(dir.y) * uRes.y) / mnR;
+    float x = (dot(q, dir) / len + 0.5) * uMixN;
+    float px = uMixN / (len * mnR);
+    float e = abs(fract(x + 0.5) - 0.5);      // distância do corte mais perto
+    float odd = mod(floor(x), 2.0);
+    float side = clamp(0.5 + e / px * (odd > 0.5 ? 1.0 : -1.0), 0.0, 1.0);
+    if (x < 0.5) side = 0.0;                   // a borda da imagem não é corte
+    if (x > uMixN - 0.5) side = mod(uMixN - 1.0, 2.0);
+    res = mix(a, texelFetch(uB, at, 0).rgb, side);
+  } else if (uMixWay == 3 || uMixWay == 5) {
+    // casas inteiras: o lado comprido também fecha certo
+    vec2 n = max(vec2(1.0), floor(uRes / mnR * uMixN + 0.5));
+    vec2 g = fr / uRes * n;
+    vec2 id = floor(g);
+    if (uMixWay == 3) {
+      if (mod(id.x + id.y, 2.0) > 0.5) res = texelFetch(uB, at, 0).rgb;
+    } else if (uMixT > 0.0) {
+      // casa por casa, numa onda na diagonal
+      vec2 w = id / max(n - 1.0, 1.0);
+      float dl = (w.x + 1.0 - w.y) * 0.5;
+      float k = clamp(uMixT * 2.0 - dl, 0.0, 1.0);
+      // um losango cresce no meio da casa até cobrir ela inteira
+      vec2 l = abs(g - id - 0.5);
+      float e = 1.42 * max(n.x / uRes.x, n.y / uRes.y);
+      float m = k <= 0.0 ? 0.0 : k >= 1.0 ? 1.0 : clamp((k - l.x - l.y) / e + 0.5, 0.0, 1.0);
+      res = mix(a, texelFetch(uB, at, 0).rgb, m);
+    }
+  } else if (uMixWay == 4 && uShapeN > 0) {
+    vec2 g = q * uMixN + (mod(uMixN, 2.0) > 0.5 ? 0.5 : 0.0);
+    vec2 id = floor(g), c = g - id - 0.5;
+    float t4 = mod(id.x + id.y, 4.0);
+    if (uMixN > 1.5) {
+      if (t4 == 1.0) c = vec2(-c.y, c.x);
+      else if (t4 == 2.0) c = -c;
+      else if (t4 == 3.0) c = vec2(c.y, -c.x);
+    }
+    c = c / (uMixN > 1.5 ? 1.0 : 0.94) + 0.5;
+    float m = 0.0;
+    if (c.x > 0.0 && c.y > 0.0 && c.x < 1.0 && c.y < 1.0) {
+      vec2 cell = vec2(mod(uMixK, 4.0), floor(uMixK / 4.0));
+      m = textureLod(uAtlas, (cell + clamp(vec2(c.x, 1.0 - c.y), 0.004, 0.996)) * 0.25, 0.0).a;
+      float tpp = 128.0 * uMixN / mnR;
+      if (tpp < 1.0) m = clamp((m - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
+    }
+    res = mix(a, texelFetch(uB, at, 0).rgb, m);
+  }
+${FRAG.slice(FRAG.indexOf('  if (uPaintOp > 0) {'), FRAG.lastIndexOf('  outColor = vec4(res, 1.0);'))}
   outColor = vec4(res, 1.0);
 }`;
 
@@ -1002,6 +1342,61 @@ function diskGeometry(p, q) {
   return { c, r: Math.sqrt(c * c - 1), s: inr * (p === 3 ? 0.62 : p === 6 ? 0.92 : 1) };
 }
 
+// Labirinto: as cores saem do tema. Os dois lados do caminho em duas cores,
+// o corredor na tinta e o rastro na cor que sobra
+function mazeColors(pal, roles, o) {
+  const { ink, light } = roles;
+  const ring = [light, ...themeColors(pal).filter((c) => c.toLowerCase() !== light.toLowerCase())];
+  const k = (o.colorShift || 0) % ring.length;
+  const R = [...ring.slice(k), ...ring.slice(0, k)];
+  const waves = o.mazeFill === 'waves';
+  let cor = ink;
+  let a = R[1] || R[0];
+  let b = R[2] || a;
+  let trail = R.length > 1 ? R[0] : ink;
+  let shape = R.length > 1 ? ink : R[0];
+  if (o.colorMode === 'two') [a, b, trail, shape] = [light, light, ink, light];
+  else if (o.colorMode === 'colors' && R.length > 2) {
+    cor = R[R.length - 1];
+    if (R.length === 3) b = a;
+    shape = cor;
+  }
+  // sem o caminho à mostra, duas cores entregariam a resposta
+  if (o.mazePath === false) b = a;
+  let v = [cor];
+  if (waves) {
+    v = o.colorMode === 'two' ? [light, ink] : R.slice(1).length > 1 ? R.slice(1, 5) : [...R.slice(1), ink];
+    a = b = o.colorMode === 'two' ? midColor(pal, roles) : ink;
+    if (o.colorMode === 'two') [trail, shape] = [ink, light];
+  }
+  let c = [cor, cor, a, b];
+  if (o.invert) {
+    if (waves) c = [cor, cor, light, light];
+    else c = [a, b, cor, cor];
+    if (o.colorMode === 'two') [trail, shape] = [light, ink];
+  }
+  return { c: [...c, trail].flatMap(hexToRgb), shape: hexToRgb(shape), v: v.slice(0, 4).flatMap(hexToRgb), n: waves ? Math.min(4, v.length) : 0 };
+}
+
+// tamanho do labirinto na tela, em unidades da figura (lado curto = 2)
+export function mazeBox(m, w, aspect) {
+  if (m.shape === 'square') {
+    const [cols, rows] = m.size;
+    return [cols, rows, (2 * Math.max(1, aspect)) / (cols + w), (2 * Math.max(1, 1 / aspect)) / (rows + w)];
+  }
+  const R = m.size[0];
+  const u = m.shape === 'round' ? 0.97 / (R + 1 + w / 2) : 1.94 / (2 * R + 1 + w);
+  return [R, 0, u, u];
+}
+export const mazeWall = (mortar) => 0.15 + 0.6 * Math.max(0, Math.min(1, (mortar ?? 30) / 100));
+export const mazeSize = (density) => Math.max(4, Math.round(density * 0.5));
+
+// figuras em que mudar a ordem das cores não troca o claro pelo escuro: na
+// mistura Inverte, elas trocam a tinta pela clara
+// (nas de listra lisa, a ordem das cores; nas de casas, a forma pelo fundo)
+const SEQ_KINDS = new Set(['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'bend']);
+const FLIP_INK = new Set(['stairs', 'fraser', 'cubes', 'truchet', 'avesso', 'moire', 'maze', 'drift']);
+
 // um programa por figura: com as 23 juntas num shader só, o compilador do
 // Windows levava ~15 s pra abrir a aba (cresce muito mais rápido que o
 // código); cada figura sozinha compila em ~0,2 s, na primeira vez que abre
@@ -1015,6 +1410,19 @@ function fragFor(kind) {
   const m = block.match(new RegExp('uKind == ' + n + '\\) return ([^;]+);'));
   const call = m ? m[1] : 'swirl(p)';
   return FRAG.slice(0, i) + '  return ' + call + ';\n}' + FRAG.slice(j + DISPATCH_B.length);
+}
+
+// Misturar no tempo: segundos (no Médio) que cada figura fica
+export const TURN_SECS = 3;
+export const turnKinds = (o) => [o.kind, o.mixKind, o.mixKind3, o.mixKind4].filter((k) => KINDS.includes(k));
+// nestas, a torção no meio é forte demais pra segunda figura
+const TWISTS = new Set(['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'swirl']);
+// quanto dura o vídeo pra emendar: o Labirinto e a troca de figuras têm a
+// própria volta; as outras se fundem no fim
+export function loopSeconds(o) {
+  if (o.mixOn && o.mixWay === 'turns') return (turnKinds(o).length * TURN_SECS) / o.speed;
+  if (o.kind === 'maze' || (o.mixOn && o.mixKind === 'maze')) return MAZE_PERIOD / o.speed;
+  return 6;
 }
 
 export function createIllusionEngine(canvas) {
@@ -1040,7 +1448,7 @@ export function createIllusionEngine(canvas) {
   // navegador compila em outra linha; o status só é lido no primeiro uso)
   function startProgram(kind) {
     const fs = gl.createShader(gl.FRAGMENT_SHADER);
-    gl.shaderSource(fs, fragFor(kind));
+    gl.shaderSource(fs, kind === 'mix' ? MIX_FRAG : fragFor(kind));
     gl.compileShader(fs);
     const prog = gl.createProgram();
     gl.attachShader(prog, vert);
@@ -1069,6 +1477,11 @@ export function createIllusionEngine(canvas) {
       gl.uniform1i(loc.uAtlas, 0);
       if (loc.uPaint) gl.uniform1i(loc.uPaint, 2);
       if (loc.uText) gl.uniform1i(loc.uText, 3);
+      if (loc.uA) gl.uniform1i(loc.uA, 4);
+      if (loc.uB) gl.uniform1i(loc.uB, 5);
+      if (loc.uC) gl.uniform1i(loc.uC, 6);
+      if (loc.uMz) gl.uniform1i(loc.uMz, 7);
+      if (loc.uMzP) gl.uniform1i(loc.uMzP, 8);
     }
     if (curProg !== P.prog) {
       gl.useProgram(P.prog);
@@ -1077,7 +1490,7 @@ export function createIllusionEngine(canvas) {
     U = P.U;
     return true;
   }
-  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol', 'uCutK', 'uCutS', 'uCutInv', 'uMargin', 'uGridN'];
+  const UNIFORMS = ['uRes', 'uTime', 'uKind', 'uCenter', 'uDensity', 'uTwist', 'uWave', 'uChecker', 'uRepeat', 'uTaps', 'uSeq', 'uSeqN', 'uMean', 'uInk', 'uLight', 'uDriftBg', 'uDriftBody', 'uAtlas', 'uShapeN', 'uShapes', 'uSeed', 'uMode', 'uCols', 'uColN', 'uColOff', 'uShapeSize', 'uRhythm', 'uShapeTurn', 'uInvert', 'uInfK', 'uInfR', 'uInfTurn', 'uLook', 'uTilt', 'uDepth', 'uArms', 'uFlip', 'uMortar', 'uMid', 'uTrail', 'uDiskC', 'uDiskR', 'uDiskS', 'uHidden', 'uDiskP', 'uTrailMode', 'uSliceN', 'uSliceAmt', 'uSliceMix', 'uMis', 'uSteps', 'uStairBox', 'uZoom', 'uAvFlip', 'uAvFreq', 'uAvSplit', 'uAvFaces', 'uAvColor', 'uAvEdge', 'uPtr', 'uPaint', 'uPaintOp', 'uWarp', 'uText', 'uTextOp', 'uTextCol', 'uCutK', 'uCutS', 'uCutInv', 'uMargin', 'uGridN', 'uPost', 'uMz', 'uMzP', 'uMzK', 'uMzBox', 'uMzW', 'uMzL', 'uMzC', 'uMzS', 'uMzV', 'uMzVN', 'uA', 'uB', 'uC', 'uMixWay', 'uMixN', 'uMixAng', 'uMixK', 'uMixT'];
   try {
     useKind('spiral');
   } catch (err) {
@@ -1321,7 +1734,98 @@ export function createIllusionEngine(canvas) {
       .catch((err) => console.error('Ilusão: formas', err));
   }
 
-  let opts = { kind: 'spiral', density: 24, twist: 0, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: false, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7, zoom: 100, avFlip: 'noise', avFreq: 60, avSplit: 1, avFaces: false, avColor: 'row', avEdge: 0, paintOp: 'invert', warp: 0 };
+  // Labirinto: feito uma vez por sorteio e guardado (a mistura pode pedir dois)
+  const mazes = new Map();
+  function mazeFor(o, aspect) {
+    const from = o.mazePick ? o.mazeFrom : null;
+    const to = o.mazePick ? o.mazeTo : null;
+    const n = mazeSize(o.density);
+    const w = mazeWall(o.mortar);
+    const sq = !['round', 'hex'].includes(o.mazeShape);
+    const key = [o.mazeShape, n, sq ? aspect.toFixed(3) : 1, o.mazeSeed, from, to].join('|');
+    let m = mazes.get(key);
+    if (!m) {
+      const cfg = { shape: o.mazeShape || 'square', n, aspect: sq ? aspect : 1, seed: o.mazeSeed || 1 };
+      // os pontos escolhidos vêm em unidades da figura; aqui viram casas
+      const cell = (p) => {
+        if (!p) return null;
+        const [c, r, ux, uy] = mazeBox(mazeDims(cfg), w, cfg.aspect);
+        return sq ? [p[0] / ux + c / 2, p[1] / uy + r / 2] : [p[0] / ux, p[1] / uy];
+      };
+      m = buildMaze({ ...cfg, from: cell(from), to: cell(to) });
+      const mk = (unit, inner, w2, h2, fmt, type, data) => {
+        const tx = gl.createTexture();
+        gl.activeTexture(unit);
+        gl.bindTexture(gl.TEXTURE_2D, tx);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        gl.texImage2D(gl.TEXTURE_2D, 0, inner, w2, h2, 0, fmt, type, data);
+        return tx;
+      };
+      m.tex = mk(gl.TEXTURE7, gl.RGBA16UI, m.w, m.h, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, m.data);
+      m.ptex = mk(gl.TEXTURE8, gl.RGBA32F, m.pw, m.ph, gl.RGBA, gl.FLOAT, m.points);
+      gl.activeTexture(gl.TEXTURE0);
+      // arrastar um controle faz vários: só os últimos ficam
+      if (mazes.size > 5) {
+        const [k0, old] = mazes.entries().next().value;
+        gl.deleteTexture(old.tex);
+        gl.deleteTexture(old.ptex);
+        mazes.delete(k0);
+      }
+    } else mazes.delete(key);
+    mazes.set(key, m);
+    return m;
+  }
+  function setMaze(o, pal, roles) {
+    const aspect = o.repeat > 1 ? 1 : canvas.width / canvas.height;
+    const m = mazeFor(o, aspect);
+    const w = mazeWall(o.mortar);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, m.tex);
+    gl.activeTexture(gl.TEXTURE8);
+    gl.bindTexture(gl.TEXTURE_2D, m.ptex);
+    gl.activeTexture(gl.TEXTURE0);
+    const c = mazeColors(pal, roles, o);
+    gl.uniform1i(U.uMzK, { square: 0, round: 1, hex: 2 }[m.shape]);
+    gl.uniform4fv(U.uMzBox, mazeBox(m, w, aspect));
+    gl.uniform1f(U.uMzW, w);
+    gl.uniform1f(U.uMzL, o.mazePath === false ? 0 : m.length);
+    gl.uniform3fv(U.uMzC, c.c);
+    gl.uniform3fv(U.uMzS, c.shape);
+    gl.uniform3fv(U.uMzV, c.v);
+    gl.uniform1f(U.uMzVN, c.n);
+  }
+
+  // Misturar: cada figura vai pra uma imagem do tamanho do quadro. Só existem
+  // com a mistura ligada; ao desligar, somem
+  const passes = [null, null, null];
+  function passTarget(i) {
+    const W = canvas.width;
+    const H = canvas.height;
+    const P = (passes[i] ||= { tex: gl.createTexture(), fb: gl.createFramebuffer(), w: 0, h: 0 });
+    gl.activeTexture(gl.TEXTURE4 + i);
+    gl.bindTexture(gl.TEXTURE_2D, P.tex);
+    if (P.w !== W || P.h !== H) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      P.w = W;
+      P.h = H;
+    }
+    // desenhar numa imagem ligada pra leitura é proibido: solta antes
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, P.tex, 0);
+  }
+  function dropPasses() {
+    passes.forEach((P, i) => {
+      if (!P) return;
+      gl.deleteTexture(P.tex);
+      gl.deleteFramebuffer(P.fb);
+      passes[i] = null;
+    });
+  }
+
+  let opts = { kind: 'spiral', density: 24, twist: 0, wave: 'curve', checker: false, repeat: 1, colorMode: 'ink', speed: 1, reverse: false, motion: true, center: [0, 0], palette: null, shapesOn: true, shapes: [], seed: 1, colorShift: 0, shapeSize: 100, shapeRhythm: 'row', shapeTurn: true, invert: false, infCells: 4, infStep: 2, infTurn: 0, look: [0, 0], tilt: 40, depth: 40, lookOn: false, arms: 2, cubeFlip: 'wave', mortar: 30, trail: 0, diskQ: 5, hidden: 0, diskP: 4, trailMode: 'time', slices: 0, sliceN: 12, sliceMix: 'steps', misreg: 0, steps: 7, zoom: 100, avFlip: 'noise', avFreq: 60, avSplit: 1, avFaces: false, avColor: 'row', avEdge: 0, paintOp: 'invert', warp: 0, mixOn: false };
   let ptr = [0, 0];
   // o olhar anda suave até onde o mouse está
   let lookCur = [0, 0];
@@ -1337,9 +1841,73 @@ export function createIllusionEngine(canvas) {
   }
 
   function draw(t, taps = 2) {
+    if (!opts.palette) return;
+    if (!rec) {
+      lookCur[0] += (lookTo[0] - lookCur[0]) * 0.16;
+      lookCur[1] += (lookTo[1] - lookCur[1]) * 0.16;
+    }
+    ensureText();
+    if (!opts.mixOn) {
+      if (passes[0]) dropPasses();
+      return drawFigure(opts, t, taps);
+    }
+    drawMix(t, taps);
+  }
+  // a segunda figura: a mesma peça com outro desenho. As cores começam uma à
+  // frente, senão as duas se confundiam onde se encontram
+  const second = (o, kind) => ({ ...o, kind, density: o.mixDensity ?? 20, twist: TWISTS.has(kind) ? 0.35 : 0.5, colorShift: (o.colorShift || 0) + 1 });
+  function drawMix(t, taps) {
+    const o = opts;
+    const way = { invert: 1, halves: 2, checker: 3, shape: 4, turns: 5 }[o.mixWay] ?? 1;
+    let ok;
+    let k = 0;
+    const pass = (i, fig, extra) => {
+      passTarget(i);
+      ok = drawFigure(fig, t, taps, { pass: true, ...extra }) !== false && ok !== false;
+    };
+    if (way === 5) {
+      const list = turnKinds(o);
+      const ph = (t * o.speed * (o.reverse ? -1 : 1)) / TURN_SECS;
+      const i = Math.floor(ph);
+      const f = ph - i;
+      k = Math.max(0, (f - 0.6) / 0.4);
+      const fig = (n) => {
+        const j = ((n % list.length) + list.length) % list.length;
+        return j === 0 ? o : { ...second(o, list[j]), colorShift: (o.colorShift || 0) + j };
+      };
+      pass(0, fig(i));
+      if (k > 0) pass(1, fig(i + 1));
+    } else {
+      pass(0, o);
+      const b = second(o, o.mixKind);
+      if (way === 1) {
+        // a segunda vira só um molde: lisa e em duas cores, pra se ler
+        pass(1, { ...b, colorMode: 'two', colorShift: 0, invert: false, shapesOn: false, mazePath: false, mazeFill: 'sides' }, { mask: true });
+        const flip = o.colorMode === 'two' || FLIP_INK.has(o.kind);
+        const plain = !o.shapesOn && SEQ_KINDS.has(o.kind);
+        pass(2, flip ? o : plain ? { ...o, colorShift: (o.colorShift || 0) + 1 } : { ...o, invert: !o.invert }, { flip });
+      } else pass(1, b);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (ok === false || !useKind('mix')) return;
+    for (let i = 0; i < 3; i++)
+      if (passes[i]) {
+        gl.activeTexture(gl.TEXTURE4 + i);
+        gl.bindTexture(gl.TEXTURE_2D, passes[i].tex);
+      }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(U.uMixWay, way);
+    gl.uniform1f(U.uMixN, Math.max(way === 2 ? 2 : 1, Math.min(12, o.mixN || 2)));
+    gl.uniform1f(U.uMixAng, ((o.mixAngle || 0) * Math.PI) / 180);
+    gl.uniform1f(U.uMixK, Math.min(Math.max(1, shapeN), o.mixShape || 1) - 1);
+    gl.uniform1f(U.uMixT, k);
+    drawFigure(o, t, 1, { mix: true });
+  }
+
+  // desenha uma figura (ou, com mix, só junta as que já foram desenhadas)
+  function drawFigure(opts, t, taps, { pass = false, mask = false, flip = false, mix = false } = {}) {
     const pal = opts.palette;
-    if (!pal) return;
-    if (!useKind(opts.kind)) return;
+    if (!mix && !useKind(opts.kind)) return false;
     const sq = buildSequence(pal, opts.colorMode).slice(0, MAX_SEQ);
     const flat = new Float32Array(MAX_SEQ * 3);
     const mean = [0, 0, 0];
@@ -1349,6 +1917,15 @@ export function createIllusionEngine(canvas) {
       rgb.forEach((v, j) => (mean[j] += v / sq.length));
     });
     const roles = driftRoles(pal);
+    // máscara da mistura: só tinta e clara, sem cor no meio do caminho
+    if (mask) Object.assign(roles, { bg: roles.ink, body: roles.light });
+    const mid = mask ? roles.ink : midColor(pal, roles);
+    if (flip) {
+      Object.assign(roles, { ink: roles.light, light: roles.ink, bg: roles.body, body: roles.bg });
+      if (opts.colorMode === 'two' && sq.length === 2) flat.set([...hexToRgb(sq[1]), ...hexToRgb(sq[0])]);
+    }
+    gl.uniform1i(U.uPost, pass ? 0 : 1);
+    if (opts.kind === 'maze' && !mix) setMaze(opts, pal, roles);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     const dir = opts.reverse ? -1 : 1;
@@ -1366,7 +1943,6 @@ export function createIllusionEngine(canvas) {
     gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
     gl.uniform1i(U.uPaintOp, paintUsed ? { none: 0, swap: 1, bg: 2, invert: 3 }[opts.paintOp] ?? 0 : 0);
     gl.uniform1f(U.uWarp, (opts.warp ?? 0) / 100);
-    ensureText();
     gl.uniform1f(U.uCutK, opts.cut > 0 && shapeN > 0 ? Math.min(shapeN, opts.cut) - 1 : -1);
     gl.uniform1f(U.uCutS, (opts.cutSize ?? 90) / 100);
     gl.uniform1i(U.uCutInv, opts.cutInvert ? 1 : 0);
@@ -1409,10 +1985,6 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uInfK, Math.max(2, Math.min(10, opts.infCells || 4)));
     gl.uniform1f(U.uInfR, [1.5, 2, 3].includes(opts.infStep) ? opts.infStep : 2);
     gl.uniform1f(U.uInfTurn, ((opts.infTurn || 0) * Math.PI) / 180);
-    if (!rec) {
-      lookCur[0] += (lookTo[0] - lookCur[0]) * 0.16;
-      lookCur[1] += (lookTo[1] - lookCur[1]) * 0.16;
-    }
     gl.uniform2f(U.uLook, lookCur[0], lookCur[1]);
     const pulls = opts.kind === 'magnet';
     gl.uniform1f(U.uTilt, pulls ? 0 : Math.max(0, Math.min(1, (opts.tilt ?? 40) / 100)));
@@ -1420,7 +1992,7 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uArms, Math.max(1, Math.min(4, opts.arms || 2)));
     gl.uniform1i(U.uFlip, { still: 0, wave: 1, all: 2, checker: 3 }[opts.cubeFlip] ?? 1);
     gl.uniform1f(U.uMortar, Math.max(0, Math.min(1, (opts.mortar ?? 30) / 100)));
-    gl.uniform3fv(U.uMid, hexToRgb(midColor(pal, roles)));
+    gl.uniform3fv(U.uMid, hexToRgb(mid));
     const tmode = { time: 0, zoom: 1, turn: 2 }[opts.trailMode] ?? 0;
     // no tempo, o rastro só existe com movimento; em zoom ou girando, sempre
     gl.uniform1f(U.uTrail, opts.motion || tmode ? Math.max(0, Math.min(1, (opts.trail || 0) / 100)) : 0);
