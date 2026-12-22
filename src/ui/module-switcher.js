@@ -13,6 +13,8 @@
 import { t, onLangChange } from '../core/i18n.js';
 import { withViewTransition } from './viewTransition.js';
 import { showToast } from './toast.js';
+import { swapIn } from './motion.js';
+import { watchPanels } from './panelMotion.js';
 
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
 const RELOAD_AT_KEY = 'kata-reload-at';
@@ -39,6 +41,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   content.id = 'module-content-panel';
   content.setAttribute('aria-labelledby', 'mode-trigger');
   container.appendChild(content);
+  watchPanels(content);
 
   // ---- botão + ícones dos lados ----
   const nav = document.createElement('div');
@@ -286,7 +289,9 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   }
 
   function markActiveTab(mod) {
-    triggerLabel.textContent = resolveLabel(mod);
+    const name = resolveLabel(mod);
+    if (triggerLabel.textContent && triggerLabel.textContent !== name) swapIn(triggerLabel);
+    triggerLabel.textContent = name;
     // os ícones dos lados são sempre os OUTROS modos (o aberto está no botão)
     if (!mod.aside) {
       shown = mod;

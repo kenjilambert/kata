@@ -4,6 +4,7 @@
 import { getLang, onLangChange, t } from '../../core/i18n.js';
 import { listGallery, removeFromGallery, onGalleryChange, setPendingOpen, openTab } from '../../core/gallery.js';
 import { showToast } from '../../ui/toast.js';
+import { flipChildren, ghostOut, slidePill, swapIn } from '../../ui/motion.js';
 
 const L = {
   pt: {
@@ -81,7 +82,16 @@ export const galleryModule = {
     root.append(head, grid, note);
     container.appendChild(root);
 
+    // a miniatura continua a mesma quando a lista se refaz, senão ela pisca
+    const thumbs = new Map();
+    const filterIndex = () => [...filters.children].findIndex((b) => b.classList.contains('is-active'));
     function render() {
+      const from = filterIndex();
+      flipChildren(grid, draw, { stagger: 40 });
+      slidePill(filters.children[from], filters.children[filterIndex()]);
+    }
+
+    function draw() {
       title.textContent = tl('title');
       count.textContent = tl('count')(items.length);
       note.textContent = tl('note');
@@ -108,6 +118,8 @@ export const galleryModule = {
         }
       }
 
+      const shown = new Set(items.filter((it) => filter === 'all' || it.tab === filter).map((it) => String(it.id)));
+      for (const card of grid.children) if (card.dataset.key && !shown.has(card.dataset.key)) ghostOut(card);
       grid.innerHTML = '';
       if (!items.length) {
         grid.classList.add('is-empty');
@@ -132,16 +144,21 @@ export const galleryModule = {
         if (filter !== 'all' && it.tab !== filter) continue;
         const card = document.createElement('figure');
         card.className = 'gl-item';
+        card.dataset.key = it.id;
         card.style.setProperty('--gl-c', tabColor(it.tab));
         const open = document.createElement('button');
         open.type = 'button';
         open.className = 'gl-thumb';
         open.setAttribute('aria-label', `${tl('open')}: ${tabName(it.tab)}, ${fmt.format(it.createdAt)}`);
         if (it.thumb) {
-          const img = new Image();
-          img.alt = '';
-          img.loading = 'lazy';
-          img.src = it.thumb;
+          let img = thumbs.get(it.id);
+          if (!img) {
+            img = new Image();
+            img.alt = '';
+            img.loading = 'lazy';
+            img.src = it.thumb;
+            thumbs.set(it.id, img);
+          }
           open.appendChild(img);
         }
         open.addEventListener('click', () => {
@@ -159,16 +176,22 @@ export const galleryModule = {
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'gl-del';
-        del.textContent = tl('del');
+        const delText = document.createElement('span');
+        del.appendChild(delText);
+        const say = (k, animate = true) => {
+          delText.textContent = tl(k);
+          if (animate) swapIn(delText);
+        };
+        say('del', false);
         let sure = 0;
         del.addEventListener('click', async () => {
           // dois cliques: o primeiro só pergunta
           if (!sure) {
-            del.textContent = tl('delSure');
+            say('delSure');
             del.classList.add('is-sure');
             sure = setTimeout(() => {
               sure = 0;
-              del.textContent = tl('del');
+              say('del');
               del.classList.remove('is-sure');
             }, 3000);
             return;

@@ -73,6 +73,16 @@
      em vez de mecânicos. Usada só em transições de UI curtas — nada no
      preview/geração do padrão em si. */
   --ease-expressive: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* escala de movimento (transitions.dev), a mesma de ui/motion.js. A mola aí
+     em cima fica pra botão, chave e ícone; tudo que abre, fecha, desliza ou
+     muda de tamanho usa --ease-smooth, que chega e para. Abrir é --dur-fast,
+     fechar é --dur-quick. */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-press: 80ms;
+  --dur-quick: 150ms;
+  --dur-fast: 250ms;
+  --dur-medium: 350ms;
+  --dur-slow: 400ms;
   font-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* troca de fonte (fallback -> Space Grotesk carregada) sem re-layout —
      ajusta o tamanho do fallback pra casar a métrica, evita CLS. */
@@ -170,7 +180,7 @@
 @keyframes gi-section-enter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -367,13 +377,40 @@ body {
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
-  transform: scale(1);
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s var(--ease-expressive);
+  position: relative;
+  transition: color var(--dur-quick) ease, transform var(--dur-quick) var(--ease-smooth);
 }
 
 .lang-button.active {
-  background: var(--accent-2);
   color: var(--on-accent);
+}
+
+/* o fundo da opção marcada é uma peça só, que escorrega de uma pra outra
+   (slidePill em ui/motion.js). Mora atrás do texto de todas elas: por isso o
+   isolation na fileira e nada de transform parado nos botões. */
+.lang-switcher,
+.gi-stage-tabs,
+.segmented-row,
+.gl-filters {
+  isolation: isolate;
+}
+.lang-button.active::before,
+.gi-stage-tabs-input:checked + .gi-stage-tabs-label::before,
+.segmented-option.active::before,
+.gl-filter.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pill, var(--accent));
+  pointer-events: none;
+}
+.lang-button.active::before {
+  --pill: var(--accent-2);
+}
+.gl-filter.is-active::before {
+  --pill: var(--gl-c, var(--text));
 }
 
 #app {
@@ -402,29 +439,29 @@ body {
    de lá — não é só um cross-fade parado. Direção decidida em JS (ver
    dataset.moduleTransitionDir em module-switcher.js) porque só ali se
    sabe se a aba clicada fica à direita ou esquerda da atual. */
-@keyframes module-slide-out-left { to { transform: translateX(-32px); opacity: 0; } }
-@keyframes module-slide-in-right { from { transform: translateX(32px); opacity: 0; } }
-@keyframes module-slide-out-right { to { transform: translateX(32px); opacity: 0; } }
-@keyframes module-slide-in-left { from { transform: translateX(-32px); opacity: 0; } }
+@keyframes module-slide-out-left { to { transform: translateX(-8px); opacity: 0; filter: blur(3px); } }
+@keyframes module-slide-in-right { from { transform: translateX(8px); opacity: 0; filter: blur(3px); } }
+@keyframes module-slide-out-right { to { transform: translateX(8px); opacity: 0; filter: blur(3px); } }
+@keyframes module-slide-in-left { from { transform: translateX(-8px); opacity: 0; filter: blur(3px); } }
 
 :root[data-module-transition-dir='forward']::view-transition-old(module-content) {
-  animation: 0.22s cubic-bezier(0.22, 1, 0.36, 1) both module-slide-out-left;
+  animation: var(--dur-fast) var(--ease-smooth) both module-slide-out-left;
 }
 :root[data-module-transition-dir='forward']::view-transition-new(module-content) {
-  animation: 0.22s cubic-bezier(0.22, 1, 0.36, 1) both module-slide-in-right;
+  animation: var(--dur-fast) var(--ease-smooth) both module-slide-in-right;
 }
 :root[data-module-transition-dir='backward']::view-transition-old(module-content) {
-  animation: 0.22s cubic-bezier(0.22, 1, 0.36, 1) both module-slide-out-right;
+  animation: var(--dur-fast) var(--ease-smooth) both module-slide-out-right;
 }
 :root[data-module-transition-dir='backward']::view-transition-new(module-content) {
-  animation: 0.22s cubic-bezier(0.22, 1, 0.36, 1) both module-slide-in-left;
+  animation: var(--dur-fast) var(--ease-smooth) both module-slide-in-left;
 }
 /* o grupo em si (não old/new individualmente) controla quanto tempo a
    troca de LAYOUT (largura/altura mudando entre módulos bem diferentes)
    leva pra se acomodar — sem isso ficava mais rápido que o slide acima e
    "cortava" o efeito no meio. */
 ::view-transition-group(module-content) {
-  animation-duration: 0.22s;
+  animation-duration: var(--dur-fast);
 }
 
 /* grid-icons module */
@@ -655,17 +692,12 @@ body {
   letter-spacing: 0.03em;
   color: var(--text-muted);
   cursor: pointer;
-  transform: scale(1);
-  transition: background-color 0.25s var(--ease-expressive), color 0.2s ease,
-    transform 0.25s var(--ease-expressive);
+  position: relative;
+  transition: color var(--dur-quick) ease, transform var(--dur-quick) var(--ease-smooth);
 }
 
 .gi-stage-tabs-input:checked + .gi-stage-tabs-label {
-  background: var(--accent);
   color: var(--accent-text);
-  /* mesma "molinha" do indicador das categorias — a pílula ativa dá uma
-     leve estufada em vez de só trocar de cor. */
-  transform: scale(1.04);
 }
 
 /* só um "conteúdo" da área principal aparece por vez — Resultado (preview +
@@ -678,7 +710,7 @@ body {
 .gi-stage:has(#gi-stage-tab-variations:checked) .gi-gallery,
 .gi-stage:has(#gi-stage-tab-history:checked) .gi-gallery {
   display: flex;
-  animation: gi-section-enter 0.32s var(--ease-expressive);
+  animation: gi-section-enter var(--dur-slow) var(--ease-smooth);
 }
 
 .gi-stage:has(#gi-stage-tab-variations:checked) .gi-result-block,
@@ -950,7 +982,7 @@ body {
 .gi-gallery-chevron {
   font-size: 14px;
   color: var(--text-faint);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-smooth);
 }
 
 .gi-gallery-toggle.collapsed .gi-gallery-chevron {
@@ -1097,7 +1129,7 @@ body {
   font-size: 16px;
   line-height: 1;
   color: var(--text-faint);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-smooth);
 }
 
 .control-section.collapsed .control-section-chevron {
@@ -1136,8 +1168,8 @@ body {
   display: grid;
   grid-template-rows: 1fr;
   margin-top: 20px;
-  transition: grid-template-rows 0.35s var(--ease-expressive), margin-top 0.35s var(--ease-expressive),
-    opacity 0.25s ease, visibility 0s;
+  transition: grid-template-rows var(--dur-fast) var(--ease-smooth), margin-top var(--dur-fast) var(--ease-smooth),
+    opacity var(--dur-fast) var(--ease-smooth), visibility 0s;
 }
 
 .control-section-body-inner {
@@ -1159,8 +1191,8 @@ body {
   margin-top: 0;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows 0.35s var(--ease-expressive), margin-top 0.35s var(--ease-expressive),
-    opacity 0.25s ease, visibility 0s linear 0.35s;
+  transition: grid-template-rows var(--dur-fast) var(--ease-smooth), margin-top var(--dur-fast) var(--ease-smooth),
+    opacity var(--dur-fast) var(--ease-smooth), visibility 0s linear var(--dur-fast);
 }
 
 .control-section-title {
@@ -1578,7 +1610,8 @@ body {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-  animation: gi-section-enter 0.2s var(--ease-expressive);
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-fast) var(--ease-smooth);
 }
 
 .theme-combo-row {
@@ -1598,7 +1631,7 @@ body {
   font-family: inherit;
   cursor: pointer;
   text-align: left;
-  animation: control-select-option-in 0.15s var(--ease-expressive) both;
+  animation: control-select-option-in var(--dur-quick) var(--ease-smooth) both;
 }
 
 .theme-combo-row:last-child {
@@ -1668,7 +1701,7 @@ body {
   flex-shrink: 0;
   font-size: 11px;
   color: var(--text-muted);
-  transition: transform 0.15s var(--ease-expressive);
+  transition: transform var(--dur-fast) var(--ease-smooth);
 }
 
 .control-select.open .control-select-chevron {
@@ -1699,9 +1732,9 @@ body {
 
 .control-select.open .control-select-panel {
   display: block;
-  /* mesma entrada "sobe de leve" usada em outros painéis que abrem no
-     site (galeria, seção mobile) — nunca só aparece estático. */
-  animation: gi-section-enter 0.2s var(--ease-expressive);
+  /* cresce de leve a partir do campo; pra fechar, ghostOut em ui/motion.js */
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-fast) var(--ease-smooth);
 }
 
 /* cascata rápida ao abrir — cada opção entra um pouquinho depois da
@@ -1709,6 +1742,25 @@ body {
    select.js), começando pela primeira; "both" mantém o estado inicial
    (opacity:0) durante o delay, sem piscar tudo visível antes da vez de
    cada uma. */
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+/* cópia do menu que fechou, sumindo no lugar dele (ghostOut em ui/motion.js) */
+.motion-ghost {
+  display: block !important;
+  z-index: 100;
+  pointer-events: none;
+}
+.gl-item.motion-ghost {
+  display: flex !important;
+}
+.motion-ghost,
+.motion-ghost * {
+  animation: none !important;
+}
 @keyframes control-select-option-in {
   from {
     opacity: 0;
@@ -1732,7 +1784,7 @@ body {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  animation: control-select-option-in 0.15s var(--ease-expressive) both;
+  animation: control-select-option-in var(--dur-quick) var(--ease-smooth) both;
 }
 
 .control-select-option:last-child {
@@ -2040,7 +2092,7 @@ body {
   font-size: 14px;
   cursor: pointer;
   transform: scale(1);
-  transition: border-color 0.15s ease, transform 0.15s var(--ease-expressive);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform var(--dur-quick) var(--ease-smooth);
   /* label sempre numa span própria agora (ícone opcional antes dela, ver
      createButton em ui/controls/button.js) — flex centraliza os dois
      juntos mesmo nos botões sem ícone nenhum (a span sozinha no meio). */
@@ -2078,7 +2130,16 @@ body {
 .toggle-switch:active,
 .draw-close-btn:active,
 .preset-delete-button:active {
-  transform: scale(0.94);
+  transform: scale(0.97);
+  /* desce rápido no aperto e volta com calma */
+  transition-duration: var(--dur-press);
+}
+/* botão só de ícone é pequeno: 0.97 quase não aparece */
+.dk-icon:active,
+.kh-save:active,
+.kh-back:active,
+.kh-forward:active {
+  transform: scale(0.92);
 }
 
 .control-button-primary {
@@ -2147,7 +2208,20 @@ body {
   z-index: 1;
 }
 
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 .draw-overlay {
+  animation: overlay-in var(--dur-fast) var(--ease-smooth);
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.7);
@@ -2158,6 +2232,7 @@ body {
 }
 
 .draw-modal {
+  animation: modal-in var(--dur-fast) var(--ease-smooth);
   background: var(--panel);
   border: 2px solid var(--border);
   border-radius: var(--radius-lg);
@@ -2197,6 +2272,12 @@ body {
 }
 .kh-toggle {
   font-variant-numeric: tabular-nums;
+}
+.kh-number {
+  display: inline-block;
+}
+.gl-del > span {
+  display: inline-block;
 }
 /* barra estreita: fica só o número da versão */
 @container (max-width: 359px) {
@@ -2887,7 +2968,8 @@ body {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-  animation: gi-section-enter 0.2s var(--ease-expressive);
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-fast) var(--ease-smooth);
 }
 
 .icon-select-row {
@@ -2906,7 +2988,7 @@ body {
   font-family: inherit;
   cursor: pointer;
   text-align: left;
-  animation: control-select-option-in 0.15s var(--ease-expressive) both;
+  animation: control-select-option-in var(--dur-quick) var(--ease-smooth) both;
 }
 
 .icon-select-row:last-child {
@@ -3234,7 +3316,6 @@ body {
     text-align: center;
     color: var(--text-muted);
     cursor: pointer;
-    transform: scale(1);
     transition: color 0.2s ease, transform 0.15s var(--ease-expressive);
   }
 
@@ -3254,7 +3335,8 @@ body {
        feedback de toque do app (que usa 0.94 no :active); 0.92 ainda
        deixa o morph do indicador perceptível, sem destoar tanto. */
     transform: scale(0.92);
-    transition: background-color 0.25s var(--ease-expressive), transform 0.3s var(--ease-expressive);
+    position: relative;
+    transition: transform 0.3s var(--ease-expressive);
   }
 
   .gi-mobile-category-tabs-icon svg {
@@ -3275,9 +3357,21 @@ body {
   }
 
   .gi-mobile-category-tabs-input:checked + .gi-mobile-category-tabs-label .gi-mobile-category-tabs-icon {
-    background: var(--accent);
     color: var(--accent-text);
-    transform: scale(1);
+    transform: none;
+  }
+
+  /* a pílula escorrega de uma categoria pra outra (ver .lang-button.active) */
+  .gi-mobile-category-tabs {
+    isolation: isolate;
+  }
+  .gi-mobile-category-tabs-input:checked + .gi-mobile-category-tabs-label .gi-mobile-category-tabs-icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--accent);
   }
 
   /* cada seção só aparece quando a aba correspondente está marcada — o
@@ -3584,7 +3678,7 @@ body {
   line-height: 1.4;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  animation: toast-in 0.24s var(--ease-expressive) both;
+  animation: toast-in var(--dur-medium) var(--ease-smooth) both;
 }
 
 .toast-error {
@@ -3596,20 +3690,22 @@ body {
 }
 
 .toast-leaving {
-  animation: toast-out 0.22s ease both;
+  animation: toast-out var(--dur-fast) var(--ease-smooth) both;
 }
 
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(16px) scale(0.97);
+    filter: blur(2px);
   }
 }
 
 @keyframes toast-out {
   to {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(8px) scale(0.97);
+    filter: blur(2px);
   }
 }
 
@@ -3744,13 +3840,13 @@ body {
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  position: relative;
+  transition: color var(--dur-quick) ease;
 }
 .segmented-option:hover {
   color: var(--text);
 }
 .segmented-option.active {
-  background: var(--accent);
   color: var(--accent-text);
 }
 .segmented-option:focus-visible {
@@ -3914,7 +4010,7 @@ body {
   font-weight: 700;
   padding: 11px 8px;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--dur-quick) ease, color var(--dur-quick) ease;
 }
 .ob-switch-tab:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); border-right: none; }
 .ob-switch-tab:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
@@ -4179,9 +4275,11 @@ body {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  position: relative;
+  transition: color var(--dur-quick) ease;
 }
 .gl-filter.is-active {
-  background: var(--gl-c, var(--text));
+  background: transparent;
   border-color: var(--gl-c, var(--text));
   color: var(--bg);
 }
@@ -4405,6 +4503,7 @@ body {
 }
 
 .keys-dialog {
+  animation: modal-in var(--dur-fast) var(--ease-smooth);
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
@@ -4415,6 +4514,7 @@ body {
   color: var(--bg);
 }
 .keys-dialog::backdrop {
+  animation: overlay-in var(--dur-fast) ease;
   background: color-mix(in srgb, var(--bg) 72%, transparent);
 }
 .keys-dialog h2 {
@@ -4712,7 +4812,8 @@ body {
   opacity: 0;
   transform: translate(-50%, -8px) scale(0.97);
   transform-origin: top center;
-  transition: opacity 0.18s ease, transform 0.3s var(--ease-expressive);
+  /* fechando; a abertura, mais lenta, está em .open */
+  transition: opacity var(--dur-quick) var(--ease-smooth), transform var(--dur-quick) var(--ease-smooth);
 }
 
 .mode-panel[hidden] {
@@ -4721,6 +4822,7 @@ body {
 
 .mode-panel.open {
   opacity: 1;
+  transition-duration: var(--dur-fast);
   transform: translate(-50%, 0) scale(1);
 }
 
@@ -4853,6 +4955,12 @@ body {
    A linha é o controle: nome à esquerda, valor à direita, enche de azul até o
    valor. Duas camadas com o mesmo texto: a de cima (preto no azul) é cortada
    na largura do valor, então o texto inverte exatamente onde o azul passa. */
+/* registrada como número pra poder ser animada: é ela que faz o azul andar */
+@property --p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 .rs {
   --p: 0;
   --d: 0;
@@ -4870,6 +4978,10 @@ body {
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, --p var(--dur-fast) var(--ease-smooth);
+}
+/* na mão, o azul fica colado no ponteiro */
+.rs.dragging {
   transition: border-color 0.15s ease;
 }
 
@@ -4986,5 +5098,28 @@ body {
 @media (max-width: 768px) {
   :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section {
     overflow-x: hidden;
+  }
+}
+
+/* movimento reduzido: menus, janelas, seções e sliders trocam direto (no fim do
+   arquivo pra valer sobre as regras de cima; ui/motion.js confere sozinho) */
+@media (prefers-reduced-motion: reduce) {
+  .control-section-body,
+  .control-section.collapsed .control-section-body,
+  .rs {
+    transition: none;
+  }
+
+  .theme-combo-panel,
+  .theme-combo-row,
+  .control-select.open .control-select-panel,
+  .control-select-option,
+  .icon-select-panel,
+  .icon-select-row,
+  .draw-overlay,
+  .draw-modal,
+  .keys-dialog,
+  .keys-dialog::backdrop {
+    animation: none;
   }
 }

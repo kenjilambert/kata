@@ -6,6 +6,7 @@ import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
+import { slidePill } from './ui/motion.js';
 
 initCustomCursor();
 
@@ -220,6 +221,7 @@ keysButton.addEventListener('click', openShortcuts);
 listenHelpKey();
 
 function renderLangSwitcher() {
+  const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));
   langSwitcherEl.innerHTML = '';
   AVAILABLE_LANGS.forEach((lang) => {
     const btn = document.createElement('button');
@@ -232,6 +234,8 @@ function renderLangSwitcher() {
     btn.addEventListener('click', () => setLang(lang));
     langSwitcherEl.appendChild(btn);
   });
+  const [from, to] = [before, AVAILABLE_LANGS.indexOf(getLang())].map((i) => langSwitcherEl.children[i]);
+  slidePill(from, to);
 }
 
 renderLangSwitcher();

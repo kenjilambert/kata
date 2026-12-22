@@ -1,3 +1,5 @@
+import { ghostOut } from '../motion.js';
+
 // Select com prévia visual em cada opção do dropdown — mesmo espírito do
 // combo de temas do Azulejo (bolinhas de cor por opção), só que genérico:
 // cada option manda seu próprio `renderIcon()` (qualquer elemento DOM).
@@ -57,7 +59,9 @@ export function createIconSelect({ label, options, value, onChange }) {
     chevron.textContent = '▾';
     trigger.replaceChildren(opt.renderIcon(), triggerLabel, chevron);
     trigger.setAttribute('aria-expanded', String(isOpen));
-    combo.querySelector('.icon-select-panel')?.remove();
+    const oldPanel = combo.querySelector('.icon-select-panel');
+    if (!isOpen) ghostOut(oldPanel);
+    oldPanel?.remove();
 
     if (isOpen) {
       const panel = document.createElement('div');
@@ -69,7 +73,7 @@ export function createIconSelect({ label, options, value, onChange }) {
         row.classList.toggle('active', o.value === currentValue);
         // cascata rápida ao abrir, mesma mecânica do outro dropdown (ver
         // .control-select-option-in em style.css).
-        row.style.animationDelay = `${index * 20}ms`;
+        row.style.animationDelay = `${Math.min(index * 20, 160)}ms`;
         row.appendChild(o.renderIcon());
         const rowLabel = document.createElement('span');
         rowLabel.textContent = o.label;
