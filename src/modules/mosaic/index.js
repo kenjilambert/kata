@@ -1,5 +1,6 @@
 import { t, onLangChange } from '../../core/i18n.js';
 import { showError } from '../../ui/toast.js';
+import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -265,11 +266,7 @@ export const mosaicModule = {
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
-      // sem desconto de "bottom sheet" aqui — diferente do Espelho/Gradiente/
-      // Som, a sidebar do Mosaico (.mo-controls, sem .vt-controls) nunca vira
-      // um painel fixo por cima do stage no mobile, fica no fluxo normal
-      // embaixo do preview (ver .mo-controls no media query em style.css).
-      const h = Math.max(160, window.innerHeight - top - padBottom - 12);
+      const h = Math.max(160, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12));
       return { w: Math.round(w), h: Math.round(h) };
     }
 
@@ -614,7 +611,7 @@ export const mosaicModule = {
           }).el
         );
       }
-      sidebar.appendChild(createSection(t('mosaicGridSection'), gridElements));
+      sidebar.appendChild(createSection(t('mosaicGridSection'), gridElements, { id: 'ms-grid' }));
 
       // recriado a cada rebuild da sidebar — sempre limpa o listener do
       // combo anterior antes de montar de novo (ou de trocar pro modo
@@ -643,7 +640,7 @@ export const mosaicModule = {
           },
         }).el,
       ];
-      sidebar.appendChild(createSection(t('mosaicDensitySection'), densityElements));
+      sidebar.appendChild(createSection(t('mosaicDensitySection'), densityElements, { id: 'ms-density' }));
 
       const maskElements = [];
       maskElements.push(
@@ -842,7 +839,7 @@ export const mosaicModule = {
         );
       }
 
-      sidebar.appendChild(createSection(t('mosaicMaskSection'), maskElements));
+      sidebar.appendChild(createSection(t('mosaicMaskSection'), maskElements, { id: 'ms-mask' }));
 
       const seamlessElements = [
         createToggleSwitch({
@@ -857,7 +854,7 @@ export const mosaicModule = {
         aiHint.textContent = t('mosaicExportAiHint');
         seamlessElements.push(aiHint);
       }
-      sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements));
+      sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam' }));
 
       const themeSelect = createPatternTheme({ themes, onChange: () => (render(), buildSidebar()) });
       destroyTheme = themeSelect.destroy;

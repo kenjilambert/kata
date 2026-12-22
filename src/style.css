@@ -2138,7 +2138,6 @@ body {
    que realmente é. */
 .control-button:active,
 .gi-stage-tabs-label:active,
-.gi-mobile-category-tabs-label:active,
 .frame-picker-tile:active,
 .lang-button:active,
 .toggle-switch:active,
@@ -3054,12 +3053,6 @@ body {
    grid-icons/index.js).
    ========================================================================== */
 
-/* barra de categorias (só montada no celular): se a janela alargar depois,
-   ela não aparece como rádios soltos na sidebar do desktop. */
-.gi-mobile-category-tabs {
-  display: none;
-}
-
 @media (max-width: 768px) {
   /* header: uma linha só — botão do menu de modos de um lado, PT/EN do
      outro. A pílula centralizada do desktop não cabe ao lado do PT/EN numa
@@ -3249,280 +3242,6 @@ body {
   .theme-combo-panel,
   .icon-select-panel {
     max-height: 45vh;
-  }
-
-  /* aba de categorias da sidebar (Tema/Grade/Detalhe/Cores/...) — estilo
-     Lightroom mobile de verdade: ícone em cima, nome embaixo (não só
-     texto — bem mais fácil de reconhecer de relance rolando a barra
-     horizontal). Antes era sticky pra ficar visível dentro do painel que
-     rolava; agora .gi-controls inteiro é fixo (ver regra dela acima) e é a
-     SEÇÃO aberta que rola (ver overflow-y no .control-section[data-
-     section-id] mais abaixo) — essa barra já fica sempre visível por ser
-     o último item da coluna, sem precisar de sticky. Ver grid-icons/
-     index.js (monta o markup, ui/categoryIcons.js os ícones) e
-     ui/controls/section.js (data-section-id em cada .control-section). */
-  .gi-mobile-category-tabs {
-    /* os -16px (bottom/margin) batem com o padding de .gi-controls no
-       mobile (16px, ver regra dela acima) — sem isso alinhado, a barra
-       ficava com uma folga (ou cortava) embaixo em vez de grudar rente. */
-    margin: 12px -16px -16px;
-    display: flex;
-    flex-shrink: 0;
-    gap: 4px;
-    overflow-x: auto;
-    /* rolagem horizontal com "click" de parada em cada ícone — parece
-       nativo (roda com inércia e sempre assenta alinhada em vez de parar
-       no meio de um ícone). */
-    scroll-snap-type: x proximity;
-    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    background: var(--panel);
-    border-top: 1px solid var(--border);
-    /* sombra sutil pra cima — sinaliza que essa barra "flutua" por cima
-       do conteúdo que rola por trás dela, não é só mais uma linha na
-       lista (mesma linguagem de elevação do Material). */
-    box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35);
-    /* sem barra de rolagem visível — o esmaecido nas pontas (mask-image
-       abaixo) já avisa que tem mais ícone pra rolar, sem precisar de uma
-       barrinha cinza embaixo (que também brigava com a sombra acima). */
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 16px,
-      black calc(100% - 16px),
-      transparent
-    );
-    mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
-  }
-
-  .gi-mobile-category-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .gi-mobile-category-tabs-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  /* mesma razão do .gi-stage-tabs-input:focus-visible acima — o anel de
-     foco (teclado) precisa aparecer no rótulo visível, não no input de
-     1px escondido atrás dele. */
-  .gi-mobile-category-tabs-input:focus-visible + .gi-mobile-category-tabs-label {
-    outline: 2px solid var(--accent-2);
-    outline-offset: 2px;
-  }
-
-  .gi-mobile-category-tabs-label {
-    scroll-snap-align: center;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    /* 3px/9px ficava apertado demais pra ler de relance — 4px/10px ainda
-       cabe nos 56px de largura, mais confortável. */
-    gap: 4px;
-    width: 56px;
-    padding: 6px 4px;
-    border-radius: var(--radius-sm);
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.01em;
-    text-align: center;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: color 0.2s ease, transform 0.15s var(--ease-expressive);
-  }
-
-  .gi-mobile-category-tabs-icon {
-    /* "indicador ativo" em pílula atrás do ícone — como a barra de
-       navegação do Material 3: a categoria marcada não muda só a cor, ela
-       ganha uma pílula cheia atrás do ícone, que "estica" pra dentro com
-       uma leve mola (ver --ease-expressive) em vez de só aparecer/sumir. */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 22px;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    /* era 0.85 — o "pop" ficava exagerado/desconectado do resto do
-       feedback de toque do app (que usa 0.94 no :active); 0.92 ainda
-       deixa o morph do indicador perceptível, sem destoar tanto. */
-    transform: scale(0.92);
-    position: relative;
-    transition: transform 0.3s var(--ease-expressive);
-  }
-
-  .gi-mobile-category-tabs-icon svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .gi-mobile-category-tabs-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
-    transition: color 0.2s ease;
-  }
-
-  .gi-mobile-category-tabs-input:checked + .gi-mobile-category-tabs-label {
-    color: var(--accent);
-  }
-
-  .gi-mobile-category-tabs-input:checked + .gi-mobile-category-tabs-label .gi-mobile-category-tabs-icon {
-    color: var(--accent-text);
-    transform: none;
-  }
-
-  /* a pílula escorrega de uma categoria pra outra (ver .lang-button.active) */
-  .gi-mobile-category-tabs {
-    isolation: isolate;
-  }
-  .gi-mobile-category-tabs-input:checked + .gi-mobile-category-tabs-label .gi-mobile-category-tabs-icon::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: var(--accent);
-  }
-
-  /* cada seção só aparece quando a aba correspondente está marcada — o
-     chevron/colapso interno de cada seção continua existindo no DOM (não
-     precisou mexer nisso), só que agora quem manda na visibilidade é a
-     aba, não mais o clique no próprio cabeçalho da seção. */
-  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] {
-    display: none;
-    /* no mobile só UMA seção aparece por vez (a aba de categoria decide
-       qual) — o traço/respiro de cima (pensado pra separar seções
-       empilhadas no desktop) e o cabeçalho com nome+chevron não fazem
-       sentido aqui: não tem nada acima pra separar, e o nome já repete o
-       nome do ícone da aba logo embaixo. */
-    padding-top: 0;
-    border-top: none;
-  }
-
-  /* só o nome+chevron some (já repete o nome do ícone da aba logo
-     embaixo) — o botão de "randomizar" da seção (quando existe) continua,
-     é uma ação de verdade, não só decoração. */
-  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] .control-section-toggle {
-    display: none;
-  }
-
-  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id] .control-section-randomize {
-    margin-left: auto;
-  }
-
-  /* a seção abre pela aba e o título some, então não tem como expandir:
-     nunca fica recolhida (sem barra, como no Mosaico, recolhe normal). */
-  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section[data-section-id].collapsed .control-section-body {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    visibility: visible;
-  }
-
-  /* painéis sem a barra de categorias: o fim da lista (e a barra azul de
-     exportar do Objeto) sai de baixo da faixa do gesto de início do iPhone. */
-  :is(.gi-controls, .vt-controls):not(:has(.gi-mobile-category-tabs)) {
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* IMPORTANTE: era ".gi-mobile-category-tabs:has(...) ~ [data-section-id]"
-     (combinador de irmão geral, "~") — só funciona quando o alvo vem DEPOIS
-     do elemento de referência no DOM. A barra de categorias é inserida no
-     fim da sidebar (depois de todas as seções, ver index.js), ou seja,
-     ela SEMPRE vem depois das seções — o "~" nunca conseguia acertar
-     nenhuma delas, então nenhuma categoria jamais mostrava conteúdo
-     nenhum (com todo o resto escondido, o mobile inteiro parecia quebrado:
-     não tinha como ajustar nada). Corrigido usando :has() no ancestral
-     comum (.gi-controls) + seletor descendente — não depende de ordem. */
-  .gi-controls:has(#gi-cat-format:checked) [data-section-id='format'],
-  .gi-controls:has(#gi-cat-theme:checked) [data-section-id='theme'],
-  .gi-controls:has(#gi-cat-reference:checked) [data-section-id='reference'],
-  .gi-controls:has(#gi-cat-grid:checked) [data-section-id='grid'],
-  .gi-controls:has(#gi-cat-detail:checked) [data-section-id='detail'],
-  .gi-controls:has(#gi-cat-fill:checked) [data-section-id='fill'],
-  .gi-controls:has(#gi-cat-gradient:checked) [data-section-id='gradient'],
-  .gi-controls:has(#gi-cat-shapes:checked) [data-section-id='shapes'],
-  .gi-controls:has(#gi-cat-colors:checked) [data-section-id='colors'],
-  .gi-controls:has(#gi-cat-harmony:checked) [data-section-id='harmony'],
-  .gi-controls:has(#gi-cat-appearance:checked) [data-section-id='appearance'],
-  .gi-controls:has(#gi-cat-presets:checked) [data-section-id='presets'],
-  .gi-controls:has(#gi-cat-share:checked) [data-section-id='share'],
-  .gi-controls:has(#gi-cat-export:checked) [data-section-id='export'] {
-    display: flex;
-    /* o painel "sobe" de leve ao trocar de categoria (em vez de só
-       aparecer estático) — dá o mesmo tipo de resposta de um bottom sheet
-       abrindo, junto do scroll-pro-topo em JS (ver index.js) que já
-       garante que o painel esteja de fato visível na tela ao trocar.
-       flex:1 1 auto + min-height:0 + overflow-y:auto: .gi-controls agora é
-       um "bottom sheet" fixo com altura máxima (70vh) — é a seção aberta
-       em si que precisa rolar dentro desse teto (a barra de categorias,
-       último item da coluna, fica sempre visível embaixo dela). */
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* mesmo mecanismo acima, só que pro Espelho (.vt-controls em vez de
-     .gi-controls, ids vt-cat-* em vez de gi-cat-* — ver video-tiles/index.js). */
-  .vt-controls:has(#vt-cat-source:checked) [data-section-id='source'],
-  .vt-controls:has(#vt-cat-format:checked) [data-section-id='format'],
-  .vt-controls:has(#vt-cat-grid:checked) [data-section-id='grid'],
-  .vt-controls:has(#vt-cat-shapes:checked) [data-section-id='shapes'],
-  .vt-controls:has(#vt-cat-effects:checked) [data-section-id='effects'],
-  .vt-controls:has(#vt-cat-theme:checked) [data-section-id='theme'],
-  .vt-controls:has(#vt-cat-colors:checked) [data-section-id='colors'],
-  .vt-controls:has(#vt-cat-record:checked) [data-section-id='record'],
-  /* a aba Harmonia abria um painel vazio no celular (faltava o seletor) */
-  .vt-controls:has(#vt-cat-export:checked) [data-section-id='export'],
-  .vt-controls:has(#vt-cat-harmony:checked) [data-section-id='harmony'],
-  .vt-controls:has(#st-cat-export:checked) [data-section-id='export'],
-  .vt-controls:has(#st-cat-harmony:checked) [data-section-id='harmony'],
-  .vt-controls:has(#gt-cat-export:checked) [data-section-id='export'],
-  .vt-controls:has(#gt-cat-harmony:checked) [data-section-id='harmony'] {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* mesmo mecanismo acima, aba Gradiente (.vt-controls reaproveitada — ver
-     .mo-controls.vt-controls em gradient-tiles/index.js —, ids gt-cat-*
-     pra não colidir com as do Espelho, vt-cat-*). */
-  .vt-controls:has(#gt-cat-format:checked) [data-section-id='format'],
-  .vt-controls:has(#gt-cat-grid:checked) [data-section-id='grid'],
-  .vt-controls:has(#gt-cat-shapes:checked) [data-section-id='shapes'],
-  .vt-controls:has(#gt-cat-gradient:checked) [data-section-id='gradient'],
-  .vt-controls:has(#gt-cat-colors:checked) [data-section-id='colors'],
-  .vt-controls:has(#gt-cat-record:checked) [data-section-id='record'] {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* mesmo mecanismo acima, aba Som (.vt-controls reaproveitada — ver
-     .mo-controls.vt-controls em sound-tiles/index.js —, ids st-cat-* pra
-     não colidir com vt-cat e gt-cat dos outros dois). */
-  .vt-controls:has(#st-cat-source:checked) [data-section-id='source'],
-  .vt-controls:has(#st-cat-format:checked) [data-section-id='format'],
-  .vt-controls:has(#st-cat-grid:checked) [data-section-id='grid'],
-  .vt-controls:has(#st-cat-shapes:checked) [data-section-id='shapes'],
-  .vt-controls:has(#st-cat-audio:checked) [data-section-id='audio'],
-  .vt-controls:has(#st-cat-theme:checked) [data-section-id='theme'],
-  .vt-controls:has(#st-cat-colors:checked) [data-section-id='colors'],
-  .vt-controls:has(#st-cat-record:checked) [data-section-id='record'] {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
   }
 }
 
@@ -3985,23 +3704,6 @@ body {
   height: 20px;
 }
 
-/* Objeto no celular: sem abas de categoria — o painel rola inteiro, com os
-   blocos Objeto / Fundo / Imagem e as seções abrindo e fechando */
-@media (max-width: 768px) {
-  .vt-controls.ob-controls {
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-  }
-  .ob-controls .control-section[data-section-id] {
-    display: flex;
-    flex: 0 0 auto;
-  }
-  .ob-controls .control-section[data-section-id] .control-section-toggle {
-    display: flex;
-  }
-}
-
 /* ---- Objeto: menus Objeto | Fundo, barra fixa de presets e exportar ---- */
 .ob-controls {
   --ob-pad: 24px;
@@ -4209,10 +3911,6 @@ body {
   background-color: var(--bg);
   background-image: conic-gradient(var(--panel) 25%, transparent 0 50%, var(--panel) 0 75%, transparent 0);
   background-size: 20px 20px;
-}
-@media (max-width: 768px) {
-  /* o painel não cobre a imagem: ela fica sempre à vista em cima */
-  .ob-controls { --ob-pad: 16px; max-height: 52vh; }
 }
 
 /* Objeto: os dois botões de cima (em movimento / montado), lado a lado */
@@ -5112,14 +4810,6 @@ body {
   }
 }
 
-/* painel de categoria no celular: a folga do anel de foco (.control-section-body-inner)
-   criava uma rolagem lateral */
-@media (max-width: 768px) {
-  :is(.gi-controls, .vt-controls):has(.gi-mobile-category-tabs) .control-section {
-    overflow-x: hidden;
-  }
-}
-
 /* noite: object */
 .ob-timer {
   position: absolute;
@@ -5562,7 +5252,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 }
 /* camadas: somar, ordem e a linha onde os efeitos entram */
 .ph-stack { display: flex; flex-direction: column; gap: 18px; }
-.ph-new { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ph-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ph-new .control-button { padding-inline: 4px; white-space: nowrap; }
 .ph-fx-line {
   display: flex;
@@ -5590,4 +5280,413 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .ph-pattern-now small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 @media (min-width: 769px) and (max-width: 1180px) {
   .ph-bar { flex-wrap: wrap; justify-content: center; max-width: 230px; }
+}
+
+/* ==== Studio no celular (studio/phone.js) ====
+   imagem livre em cima, faixa de ferramentas embaixo, um ajuste por vez */
+.pp-bar { display: none; }
+:is(.studio-phone, .phone-ui) .pp-bar { display: flex; align-items: center; gap: 2px; }
+:is(.studio-phone, .phone-ui) .header-actions > :not(.pp-bar) { display: none; }
+:is(.studio-phone, .phone-ui) .mode-trigger { padding-right: 8px; gap: 6px; font-size: 13.5px; overflow: hidden; }
+:is(.studio-phone, .phone-ui) .app-header { padding: 8px 12px; min-height: 54px; }
+:is(.studio-phone, .phone-ui) .module-content { padding: 0; }
+.pp-top {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pp-top:disabled { color: var(--text-faint); opacity: 0.5; }
+.pp-top.is-on { background: var(--accent-2); color: var(--bg); }
+.pp-ico { display: grid; pointer-events: none; }
+.pp-out {
+  min-width: 74px;
+  height: 38px;
+  margin-left: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pp-out.is-busy { background: var(--text); color: var(--bg); }
+:is(.pp-top, .pp-out, .pp-chip, .pp-tab, .pp-thumb, .pp-fxbtn, .pp-theme):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+@media (max-width: 768px) {
+  .ph-layout.is-phone { overflow: hidden; }
+  .is-phone > .mo-stage {
+    height: 100%;
+    padding: 4px 12px 10px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    justify-content: flex-start;
+  }
+  .is-phone > .mo-stage > :is(.ph-toolbox, .mo-result-title) { display: none; }
+  .is-phone > .vt-controls.ob-controls {
+    --ob-pad: 0px;
+    bottom: var(--kb, 0px);
+    display: block;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border-radius: 0;
+  }
+  .pp-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 194px;
+    padding-top: 10px;
+  }
+  .is-folded .pp-panel { display: none; }
+  .is-typing .pp-tabs,
+  .is-typing .pp-strip { display: none; }
+  .is-typing .pp-panel { height: auto; min-height: 150px; padding-bottom: 10px; }
+  .pp-roll {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 14px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .pp-roll::-webkit-scrollbar { display: none; }
+  .pp-roll > * { flex: none; }
+  .pp-strip { height: 48px; }
+  .pp-chips { height: 38px; gap: 4px; }
+  .pp-chip {
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 18px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pp-chip.is-on { background: var(--text); color: var(--bg); }
+  .pp-chip.is-act { color: var(--accent-2); }
+  .pp-host { flex: 1; min-height: 0; display: grid; align-items: center; padding: 0 16px 8px; overflow: hidden auto; }
+  .pp-host > * { min-width: 0; }
+  /* o nome já está na ficha acesa */
+  .pp-host > .control:not(.control-toggle-switch) > .control-label { display: none; }
+  .pp-host > .control-toggle-switch { gap: 20px; }
+  .pp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 6px 16px 14px; overflow: hidden auto; }
+  .pp-list > * { flex: none; }
+  .pp-camlooks { flex: none; height: 92px; padding-bottom: 0; }
+  .pp-in-cam .cam-bar { flex: 1; }
+  .pp-in-cam .ph-tile { width: 66px; font-size: 11px; }
+  .pp-in-cam .ph-tile canvas { aspect-ratio: 1; }
+  .pp-host > .control-toggle-switch { justify-self: center; }
+  .pp-host :is(.pp-tiles, .ph-grid, .ph-patterns, .ph-examples, .ph-forms, .pp-options, .frame-picker-row, .ph-swatch-row) {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 10px;
+    overflow: auto hidden;
+    margin-inline: -16px;
+    padding: 4px 16px;
+    scrollbar-width: none;
+  }
+  .pp-host :is(.pp-tiles, .ph-grid, .ph-patterns, .ph-examples, .ph-forms, .pp-options, .frame-picker-row, .ph-swatch-row)::-webkit-scrollbar { display: none; }
+  .pp-host .ph-patterns .ph-grid { display: contents; }
+  .pp-host .ph-patterns > :is(.control-label, .ph-pattern-now) { display: none; }
+  .pp-host .ph-patterns > .control-hint { flex: none; max-width: 76px; margin: 0; color: var(--accent-2); font-size: 12px; font-weight: 700; }
+  .pp-host .ph-patterns > .control { flex: none; width: 150px; }
+  .pp-host .ph-tile { flex: none; width: 74px; font-size: 11px; }
+  .pp-host .ph-tile canvas { aspect-ratio: 4 / 3; }
+  .pp-host .ph-tile span { white-space: nowrap; }
+  .pp-host .ph-forms .ph-tile { width: 48px; }
+  .pp-host .ph-forms .ph-tile canvas { aspect-ratio: 1; }
+  .pp-in-presets .pp-host .ph-tile { width: 96px; font-size: 12px; }
+  .pp-in-presets .pp-host .ph-tile canvas { aspect-ratio: 1; }
+  .pp-host .ph-swatch, .pp-host .ph-any { flex: none; width: 40px; height: 40px; }
+  .pp-host .frame-picker-tile { flex: none; min-width: 62px; }
+  .pp-options .pp-chip { background: var(--border); color: var(--text); }
+  .pp-options .pp-chip.is-on { background: var(--accent); color: var(--accent-text); }
+  .pp-host textarea.ph-text { min-height: 0; height: 58px; font-size: 16px; resize: none; }
+  .pp-host input.ph-text { font-size: 16px; }
+  .pp-thumb { width: 46px; height: 46px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; overflow: hidden; cursor: pointer; }
+  .pp-thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+  .pp-thumb.is-on { border-color: var(--accent-2); }
+  .pp-thumb.is-off { opacity: 0.4; }
+  .pp-fxmark { padding: 0 6px; border-inline: 2px solid var(--accent-2); color: var(--accent-2); font-size: 11px; font-weight: 700; line-height: 34px; }
+  .pp-plus { background: var(--accent); color: var(--accent-text); }
+  .pp-plus.is-on { background: var(--border); color: var(--text); }
+  .pp-plus.is-on .pp-ico { transform: rotate(45deg); }
+  .pp-fxbtn {
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pp-fxbtn.is-on { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); }
+  .pp-fxbtn.is-off { color: var(--text-faint); text-decoration: line-through; }
+  .pp-host :is(.ph-tools, .pp-acts) { display: flex; justify-content: flex-start; gap: 4px; margin-inline: -16px; padding-inline: 12px; overflow: auto hidden; scrollbar-width: none; }
+  .pp-host .ph-icon { flex: none; width: 44px; height: 44px; color: var(--text); }
+  .pp-host .ph-icon:disabled { opacity: 0.3; }
+  .pp-host .ph-bar { position: static; transform: none !important; gap: 4px; padding: 0; border: 0; background: none; }
+  .pp-left svg { transform: rotate(-90deg); }
+  .pp-right svg { transform: rotate(90deg); }
+  .pp-theme { display: grid; justify-items: center; gap: 8px; min-width: 84px; padding: 12px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .pp-theme.is-on { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); }
+  .pp-dots { display: flex; }
+  .pp-dots i { width: 20px; height: 20px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--bg); }
+  .pp-dots i:first-child { margin-left: 0; }
+  .pp-box { display: flex; flex-direction: column; gap: 14px; align-self: start; padding-top: 4px; }
+  .pp-tools { padding-inline: 16px; }
+  .pp-tools > .control-label { display: none; }
+  .pp-in-brush > .control:not(.pp-tools) { margin-inline: 16px; }
+  .pp-foot { display: flex; gap: 8px; padding-inline: 16px; }
+  .pp-foot .control-hint { margin: 0; font-size: 13px; }
+  .pp-tabs { gap: 0; padding: 0 6px env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--border); }
+  .pp-tab {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 66px;
+    padding: 10px 4px 9px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .pp-tab.is-on { color: var(--text); }
+  .pp-tab.is-on::before { content: ''; position: absolute; top: 0; left: 18px; right: 18px; height: 3px; background: var(--accent); }
+  .is-folded .pp-tab.is-on::before { background: var(--text-faint); }
+  .pp-tab.is-add { color: var(--accent); }
+}
+
+/* folha: adicionar, salvar, mais */
+.pp-back { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; background: rgb(0 0 0 / 0.35); }
+.pp-sheet {
+  width: 100%;
+  max-height: 72dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 18px 0 0;
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  animation: pp-up 0.24s var(--ease-expressive, ease-out);
+}
+@keyframes pp-up { from { transform: translateY(40%); opacity: 0; } }
+.pp-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; font-size: 17px; }
+.pp-sheet-body { display: flex; flex-direction: column; gap: 14px; padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0px)); overflow: hidden auto; }
+.pp-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pp-duo .control-button, .pp-save .control-button { min-height: 50px; }
+.pp-save { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-save .dk-png { background: var(--text); color: var(--bg); }
+.pp-save .dk-video { background: var(--accent); color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .pp-sheet { animation: none; } }
+
+/* ==== As outras abas no celular (ui/phoneSheet.js) ====
+   a imagem livre, a faixa de seções embaixo e a folha translúcida por cima */
+.ps-bar, .ps-grab { display: none; }
+@media (max-width: 768px) {
+  :is(.studio-phone, .phone-ui) .brand { min-width: 0; flex: 1 1 auto; }
+  :is(.studio-phone, .phone-ui) .header-actions { flex: none; margin-left: 4px; }
+  :is(.studio-phone, .phone-ui) .pp-top { width: 34px; height: 44px; }
+  .pp-star { color: var(--accent-2); }
+  .phone-ui :is(.gi-layout, .mo-layout) { gap: 0; padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
+  .phone-ui :is(.gi-stage, .mo-stage) { padding: 4px 12px 10px; background: none; border: 0; border-radius: 0; overflow: visible; }
+  .phone-ui .mo-result-title { display: none; }
+  .phone-ui :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap) {
+    transform: scale(var(--ps-fit, 1));
+    transform-origin: 50% 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-ui :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap):fullscreen { transform: none; }
+
+  .ps-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 41;
+    display: flex;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel);
+  }
+  .ps-sheet {
+    position: fixed;
+    inset: auto 0 calc(60px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    max-height: min(34dvh, 280px);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  }
+  .ps-sheet.is-save { max-height: 58dvh; }
+  .ps-sheet.is-tall { max-height: 68dvh; }
+  .ps-sheet.is-shut { transform: translateY(calc(100% + 70px)); visibility: hidden; transition-delay: 0s, 0.28s; }
+  /* o blur mora no fundo: na folha ele prenderia os menus que abrem por cima */
+  .ps-sheet::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 18px 18px 0 0;
+    background: color-mix(in srgb, var(--panel) 66%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    transition: opacity 0.18s ease;
+  }
+  .ps-grab { display: grid; place-items: center; flex: none; height: 26px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+  .ps-grab::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: var(--text-muted); }
+  .ps-grab:focus-visible::before { outline: 2px solid var(--text); outline-offset: 4px; }
+
+  .ps-sheet > :is(.gi-controls, .mo-controls).ps-panel {
+    position: static;
+    display: block;
+    flex: 0 1 auto;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+    padding: 0 16px 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    scrollbar-width: none;
+  }
+  .ps-panel::-webkit-scrollbar { display: none; }
+  .ps-panel > :not(.ps-on, .ob-pane),
+  .ps-panel .ob-pane > :not(.ps-on) { display: none !important; }
+  .ps-panel .ob-pane { padding: 0; }
+  .ps-panel .control-section { padding: 0; border: 0; }
+  .ps-panel .control-section-toggle { display: none; }
+  .ps-panel .control-section:not(:has(.control-section-randomize)) > .control-section-header { display: none; }
+  .ps-panel .control-section-randomize { margin-left: auto; min-width: 44px; min-height: 36px; }
+  .ps-panel .control-section .control-section-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; margin-top: 0; }
+  .ps-panel .ob-switch { position: static; margin: 0 0 14px; background: none; }
+  .ps-panel .ob-quick { padding-bottom: 12px; border: 0; }
+  .ps-panel .ob-dock { position: static; margin: 0; border-radius: var(--radius-md); }
+  /* Salvar: primeiro os botões, depois tamanho e o resto */
+  .ps-sheet.is-save > .ps-panel.ps-panel { display: flex; flex-direction: column; gap: 16px; }
+  .is-save > .ps-panel > * { flex: none; }
+  .is-save > .ps-panel > .ob-dock { order: -1; }
+
+  .ps-sheet.is-tuning::before,
+  .ps-sheet .ps-dim { opacity: 0 !important; }
+  .ps-sheet .ps-dim { transition: opacity 0.18s ease; }
+
+  .pp-tab span { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .ps-sheet, .ps-sheet::before, .phone-ui :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap) { transition: none; }
+}
+@supports not (backdrop-filter: blur(2px)) {
+  .ps-sheet::before { background: var(--panel); }
+}
+
+/* ---- câmera do Studio (studio/camera.js) ---- */
+.cam-bar { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.vt-preview-wrap > .cam-bar {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 16px;
+  max-width: calc(100% - 16px);
+  padding: 8px 12px;
+  border-radius: 40px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  transform: translateX(-50%);
+}
+.cam-btn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; }
+.cam-btn:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.cam-btn.is-on { background: var(--accent-2); color: var(--bg); }
+.cam-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.cam-btn.cam-shot { width: 60px; height: 60px; border: 4px solid var(--bg); background: var(--text); color: var(--bg); box-shadow: 0 0 0 3px var(--text); margin-inline: 6px; transition: transform 0.12s ease; }
+.cam-btn.cam-shot:active { transform: scale(0.92); }
+.cam-shot b { font-size: 26px; }
+.cam-rec i { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); transition: border-radius 0.18s ease, transform 0.18s ease; }
+.is-rec .cam-rec { width: 60px; height: 60px; box-shadow: inset 0 0 0 3px var(--accent); }
+.is-rec .cam-rec i { border-radius: 5px; }
+.cam-time { min-width: 52px; color: var(--text); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cam-btn.cam-open { width: auto; height: 48px; padding: 0 24px; border-radius: 24px; background: var(--text); color: var(--bg); font-size: 15px; font-weight: 700; }
+.cam-bar.is-busy .cam-shot { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .cam-btn, .cam-rec i { transition: none !important; } }
+
+/* ---- espera com as formas do Kata (ui/loader.js) ---- */
+.kl { --s: 14px; display: inline-grid; gap: 2px; pointer-events: none; }
+.kl i { width: var(--s); height: var(--s); background: var(--text); animation-delay: calc(var(--i) * 0.12s); will-change: transform; }
+.kl-tiles { grid-template-columns: repeat(2, var(--s)); gap: 0; }
+.kl-tiles i { animation: kl-turn 2s cubic-bezier(0.65, 0, 0.35, 1) infinite; animation-delay: calc(var(--i) * 0.14s); }
+.kl-tiles i:nth-child(1) { background: var(--accent); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.kl-tiles i:nth-child(2) { background: var(--text); border-radius: 0 100% 0 0; }
+.kl-tiles i:nth-child(3) { background: var(--accent-2); border-radius: 100% 0 0 0; order: 1; }
+.kl-tiles i:nth-child(4) { background: var(--text); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+@keyframes kl-turn { 0%, 12% { transform: rotate(0); } 25%, 37% { transform: rotate(90deg); } 50%, 62% { transform: rotate(180deg); } 75%, 87% { transform: rotate(270deg); } 100% { transform: rotate(360deg); } }
+.kl-dots { --s: 9px; grid-template-columns: repeat(3, var(--s)); }
+.kl-dots i { animation: kl-dot 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.22s); }
+.kl-dots i:nth-child(3n + 1) { background: var(--accent); }
+.kl-dots i:nth-child(3n) { background: var(--accent-2); }
+@keyframes kl-dot { from { transform: scale(0.18); } to { transform: scale(1); } }
+.kl-bars { --s: 9px; grid-template-columns: repeat(4, var(--s)); align-items: end; }
+.kl-bars i { height: 34px; transform-origin: 50% 100%; animation: kl-bar 0.7s steps(4) infinite alternate; animation-delay: calc(var(--i) * -0.27s); }
+.kl-bars i:nth-child(odd) { background: var(--accent); }
+.kl-bars i:nth-child(4) { background: var(--accent-2); }
+@keyframes kl-bar { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+.kl-over { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.kl-over .kl { zoom: 2; padding: 9px; border-radius: 7px; background: var(--bg); }
+.module-content > .kl-over { position: fixed; }
+.control-button.is-waiting { position: relative; }
+.control-button.is-waiting > :not(.kl) { opacity: 0; }
+.control-button.is-waiting .kl { --s: 5px; position: absolute; inset: 0; place-content: center; }
+.control-button.is-waiting .kl i { background: currentColor; }
+/* sem movimento: fica o desenho parado, respirando */
+@media (prefers-reduced-motion: reduce) { .kl i { animation: kl-fade 1.4s ease-in-out infinite alternate !important; } }
+@keyframes kl-fade { from { opacity: 0.35; } to { opacity: 1; } }
+.control-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.35;
+  resize: vertical;
+}
+.control-textarea::placeholder { color: var(--text-muted); }
+@media (pointer: coarse), (max-width: 768px) { .ph-box.is-small .is-side { display: none; } }
+
+/* celular deitado: a barra azul fixa taparia todos os controles; ela rola junto */
+@media (min-width: 769px) and (max-height: 560px) {
+  .ob-dock { position: static; box-shadow: none; margin-top: 12px; }
 }

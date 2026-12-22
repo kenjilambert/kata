@@ -1,5 +1,6 @@
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
+import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createPatternColors, createPatternBackground, orderSections } from '../../ui/patternEditors.js';
@@ -10,7 +11,6 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
-import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createGradientTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
@@ -169,8 +169,6 @@ export const gradientTilesModule = {
       applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
       patternState.resolution = 3; // mesma grade com que o Azulejo abre
     }
-    const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
-    let mobileActiveCategoryId = null;
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -224,7 +222,7 @@ export const gradientTilesModule = {
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
-      const sheetH = isMobileViewport ? sidebar.getBoundingClientRect().height + 14 : 0;
+      const sheetH = sheetReserve();
       const h = Math.max(160, window.innerHeight - top - sheetH - padBottom - 12);
       return { w: Math.round(w), h: Math.round(h) };
     }
@@ -633,70 +631,12 @@ export const gradientTilesModule = {
       }
       pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       const dock = createDock({ history, lucky: luckyButton, make: [mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
-      // no computador a barra fica presa no fim do painel; no celular ela é a
-      // categoria Salvar da barra de ícones
-      if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));
-      else sidebar.appendChild(dock);
+      sidebar.appendChild(dock);
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), extra: [recordButton.el] });
       sidebar.appendChild(exportSection.el);
       history.refresh();
       orderSections(sidebar);
-
-      // aba de categorias no mobile — mesmo mecanismo do Espelho (ver
-      // comentário grandão em video-tiles/index.js / grid-icons/index.js),
-      // ids gt-cat-* pra escopar só essa aba (ver style.css).
-      if (isMobileViewport) {
-        const categorySections = Array.from(sidebar.querySelectorAll('.control-section[data-section-id]'));
-        if (categorySections.length) {
-          const categoryTabs = document.createElement('div');
-          categoryTabs.className = 'gi-mobile-category-tabs';
-          categorySections.forEach((section) => {
-            const sectionId = section.dataset.sectionId;
-            // aqui quem abre é a aba: recolhida (Exportar, Harmonia), a seção
-            // ficaria à vista mas sem aceitar toque
-            section.querySelector('.control-section-body-inner').inert = false;
-            const title = section.querySelector('.control-section-title')?.textContent ?? sectionId;
-            const inputId = `gt-cat-${sectionId}`;
-
-            const input = document.createElement('input');
-            input.type = 'radio';
-            input.name = 'gt-category-tab';
-            input.id = inputId;
-            input.className = 'gi-mobile-category-tabs-input';
-            input.checked = sectionId === mobileActiveCategoryId;
-
-            const tabLabel = document.createElement('label');
-            tabLabel.htmlFor = inputId;
-            tabLabel.className = 'gi-mobile-category-tabs-label';
-            const iconMarkup = CATEGORY_ICONS[sectionId];
-            tabLabel.innerHTML =
-              (iconMarkup ? `<span class="gi-mobile-category-tabs-icon">${iconMarkup}</span>` : '') +
-              `<span class="gi-mobile-category-tabs-text">${title}</span>`;
-
-            tabLabel.addEventListener('click', (e) => {
-              if (input.checked) {
-                e.preventDefault();
-                input.checked = false;
-                mobileActiveCategoryId = null;
-                categoryTabs.dispatchEvent(new Event('change', { bubbles: true }));
-              } else {
-                mobileActiveCategoryId = sectionId;
-              }
-            });
-
-            categoryTabs.appendChild(input);
-            categoryTabs.appendChild(tabLabel);
-          });
-          sidebar.appendChild(categoryTabs);
-
-          categoryTabs.addEventListener('change', () => {
-            const checkedInput = categoryTabs.querySelector('.gi-mobile-category-tabs-input:checked');
-            mobileActiveCategoryId = checkedInput ? checkedInput.id.replace('gt-cat-', '') : null;
-            if (!checkedInput) return;
-            sidebar.querySelector(`[data-section-id="${mobileActiveCategoryId}"]`)?.scrollTo?.({ top: 0, behavior: 'smooth' });
-          });
-        }
-      }
+      
       sidebar.scrollTop = scrollTop;
     }
 

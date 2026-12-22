@@ -15,6 +15,8 @@ import { withViewTransition } from './viewTransition.js';
 import { showToast } from './toast.js';
 import { swapIn } from './motion.js';
 import { watchPanels } from './panelMotion.js';
+import { showWhile, loaderFor } from './loader.js';
+import { createPhoneSheet } from './phoneSheet.js';
 
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
 const RELOAD_AT_KEY = 'kata-reload-at';
@@ -367,6 +369,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     return true;
   }
 
+  // no celular, o painel de cada aba vira uma folha (ver phoneSheet.js)
+  const sheet = createPhoneSheet();
   let busy = false;
   let pending = null;
   async function activate(mod) {
@@ -394,7 +398,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       // aba de antes continua inteira na tela
       let impl;
       try {
-        impl = await resolveImpl(mod);
+        impl = await showWhile(resolveImpl(mod), content, loaderFor(mod.id));
       } catch (err) {
         console.error(`Kata: falha ao carregar o módulo "${mod.id}"`, err);
         if (recoverByReload(mod)) {
@@ -408,10 +412,13 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       }
       await withViewTransition(
         async () => {
+          sheet.detach();
           if (current?.impl?.unmount) current.impl.unmount();
           content.innerHTML = '';
           current = mod;
+          sheet.prepare(mod.id);
           await impl.mount(content);
+          sheet.attach(content, mod.id);
         },
         { element: content, name: 'module-content' }
       );

@@ -504,7 +504,7 @@ export const objectModule = {
       const r = recRatio || ratio();
       const full = isFull();
       fitPreview(stage, previewWrap, r);
-      const cssW = full ? Math.min(window.innerWidth, window.innerHeight * r) : previewWrap.getBoundingClientRect().width;
+      const cssW = full ? Math.min(window.innerWidth, window.innerHeight * r) : previewWrap.offsetWidth;
       // tela cheia: a moldura vira a tela toda; a imagem fica no meio, sem esticar
       Object.assign(canvas.style, full ? { position: 'absolute', inset: '0', margin: 'auto', width: `${cssW}px`, height: `${cssW / r}px` } : { position: '', inset: '', margin: '', width: '', height: '' });
       const dpr = Math.min(2, window.devicePixelRatio || 1);

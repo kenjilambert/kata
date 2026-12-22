@@ -12,6 +12,7 @@ import { loadThemes, applyTheme as applyThemeShared, themePreviewColorsFor as th
 import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, copyPngToClipboard, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createDock } from '../../ui/dock.js';
 import { createHistoryRow, confirmIcon } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
@@ -30,7 +31,6 @@ import { createButton, setButtonLabel, flashExportSuccess } from '../../ui/contr
 import { createPressButton } from '../../ui/controls/pressButton.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { ghostOut } from '../../ui/motion.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
@@ -193,25 +193,6 @@ export const gridIconsModule = {
     // própria gerada por generateFramedIcon (ver updatePreviewFrame). É o
     // que os botões de exportar (SVG/PNG) usam de verdade.
     let currentFramedIconSvg = '';
-    // barra de categorias do mobile (Tema/Grade/Detalhe/...) — só existe
-    // depois de buildSidebar() rodar; guardada aqui pra computePreviewBoxSize
-    // medir a altura real dela (o "bottom sheet" fixo reserva só esse
-    // tanto de espaço pro preview, não o painel de ajustes inteiro).
-    let mobileCategoryTabsEl = null;
-    // qual categoria (id da seção) está aberta no "bottom sheet" mobile —
-    // null = nenhuma (painel fechado). buildSidebar() roda de novo a
-    // QUALQUER mudança de estado (mover um slider, trocar uma cor...), e
-    // sem guardar isso aqui fora, cada rebuild recriava os inputs do zero
-    // e voltava tudo pra "nenhuma marcada" (ou, antes, sempre pra
-    // "Formato", a primeira) — na prática, o painel fechava (ou pulava de
-    // volta pro Formato) sozinho no meio do uso, cada vez que você mexia
-    // em qualquer coisa.
-    let mobileActiveCategoryId = null;
-    // input (radio) escondido que controla o painel de Exportar no
-    // mobile — vive fora da barra de categorias visível (é uma AÇÃO, tem
-    // seu próprio ícone na trilha do preview, ver toggleMobileExportPanel),
-    // mas reaproveita o mesmo :has() em style.css pra aparecer/sumir.
-    let mobileExportInputEl = null;
 
     function handleDocumentClickForThemeDropdown(e) {
       if (!themeDropdownOpen) return;
@@ -613,24 +594,6 @@ export const gridIconsModule = {
       randomizeAll();
     }
 
-    // abre/fecha o painel de exportar no mobile — mesmo mecanismo de
-    // radio+:has() das outras categorias (ver buildSidebar, perto de
-    // mobileExportInputEl), só que o gatilho é o 4º ícone da trilha do
-    // preview, não um ícone na barra de categorias (exportar é uma AÇÃO,
-    // não um ajuste — não faz sentido misturado com Tema/Grade/Cores).
-    function toggleMobileExportPanel() {
-      if (!mobileExportInputEl) return;
-      const opening = !mobileExportInputEl.checked;
-      mobileExportInputEl.checked = opening;
-      mobileActiveCategoryId = opening ? 'export' : null;
-      if (opening) {
-        mobileExportInputEl
-          .closest('.gi-controls')
-          ?.querySelector('[data-section-id="export"]')
-          ?.scrollTo?.({ top: 0, behavior: 'smooth' });
-      }
-    }
-
     // guardar na galeria: o mesmo snapshot dos presets + miniatura do SVG
     // de novo na mesma peça: tira. Lembra por peça, então voltar no histórico
     // pra uma guardada acende o marcador outra vez.
@@ -670,7 +633,6 @@ export const gridIconsModule = {
       const next = historyTabInput.checked ? resultTabInput : historyTabInput;
       next.checked = true;
       next.dispatchEvent(new Event('change', { bubbles: true }));
-      if (mobileExportInputEl?.checked) toggleMobileExportPanel(); // no celular o painel cobria a lista
       paintHistoryRow();
     }
     const historyBar = createHistoryRow({
@@ -724,14 +686,6 @@ export const gridIconsModule = {
       handleShowVariations
     );
     const luckyRailButton = createToolbarRailButton(TOOLBAR_ICONS.lucky, t('luckyButton'), 'default', handleLucky);
-    // 4º ícone, só existe no mobile (ver toggleMobileExportPanel acima) —
-    // exportar. No desktop os botões de exportar continuam soltos no fim
-    // da sidebar, do jeito de sempre; aqui viram um atalho igual aos
-    // outros 3, ao lado deles, que abre o mesmo painel de exportar como
-    // um "bottom sheet" por cima do preview.
-    const exportRailButton = createToolbarRailButton(TOOLBAR_ICONS.export, t('exportSectionTitle'), 'default', () =>
-      toggleMobileExportPanel()
-    );
     toolbarRail.appendChild(regenerateRailButton);
     toolbarRail.appendChild(variationsRailButton);
     toolbarRail.appendChild(luckyRailButton);
@@ -739,7 +693,6 @@ export const gridIconsModule = {
       handleSaveToGallery()
     );
     toolbarRail.appendChild(saveRailButton);
-    toolbarRail.appendChild(exportRailButton);
 
     // aba "Resultado / Variações / Histórico" — no desktop vira uma trilha
     // vertical à direita do preview; no mobile, uma barra de pílulas em
@@ -1442,7 +1395,7 @@ export const gridIconsModule = {
       // categorias sempre visível (fechada), não o painel inteiro; isso
       // já é reservado sozinho por causa do overlay, não precisa de mais
       // altura reservada aqui.
-      const controlsMinHeight = isMobileNow() ? (mobileCategoryTabsEl?.offsetHeight ?? 90) + 12 : 0;
+      const controlsMinHeight = sheetReserve();
       const maxH = Math.max(160, window.innerHeight - top - belowReserved - controlsMinHeight);
       let w = maxW;
       let h = w / ratio;
@@ -2197,8 +2150,6 @@ export const gridIconsModule = {
       if (!themeDropdownOpen) ghostOut(sidebar.querySelector('.theme-combo-panel'));
       sidebar.innerHTML = '';
       // refeitos abaixo só se o layout atual for o mobile
-      mobileExportInputEl = null;
-      mobileCategoryTabsEl = null;
 
       // --- Tema ---
       function themePreviewColorsFor(key) {
@@ -3221,15 +3172,11 @@ export const gridIconsModule = {
       // (fora do sistema de abas), então apareciam repetidos embaixo de
       // TODA categoria aberta, não só quando fazia sentido. No desktop
       // continuam soltos no fim da sidebar, do jeito de sempre.
-      const mobile = isMobileNow();
       paintHistoryRow();
       const dock = createDock({
         history: historyWrap,
-        // no celular estes três já estão na trilha embaixo do preview
-        lucky: mobile ? null : createButton({ label: t('luckyButton'), onClick: handleLucky }),
-        make: mobile
-          ? []
-          : [
+        lucky: createButton({ label: t('luckyButton'), onClick: handleLucky }),
+        make: [
               createButton({ label: t('regenerateButton'), onClick: handleRegenerate }),
               createButton({ label: t('variationsButton'), onClick: handleShowVariations }),
             ],
@@ -3241,16 +3188,10 @@ export const gridIconsModule = {
         ratio: () => lastFramedRatio || 1,
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
-        extra: mobile ? [dock] : [],
+        extra: [],
       });
       sidebar.appendChild(exportSection.el);
-      if (mobile) {
-        // aqui quem abre a seção é o ícone da trilha e o título não aparece:
-        // recolhida, ela ficaria à vista mas sem aceitar toque (inert)
-        exportSection.el.querySelector('.control-section-body-inner').inert = false;
-      } else {
-        sidebar.appendChild(dock);
-      }
+      sidebar.appendChild(dock);
 
       // --- Formato --- sempre uma seção normal da sidebar agora (era uma
       // barra própria fora dela, só no desktop, tentando ficar alinhada
@@ -3266,108 +3207,6 @@ export const gridIconsModule = {
       formatPickerRef = formatPicker;
       const formatSection = createSection(t('formatSectionTitle'), [formatPicker.el], sectionOptions('format'));
       sidebar.insertBefore(formatSection, sidebar.firstChild);
-
-      // --- aba de categorias (só no mobile) ---
-      // no desktop cada seção continua com seu próprio chevron colapsável
-      // (inalterado). No mobile isso virava uma lista enorme de acordeões
-      // todos abertos — em vez disso, uma barra de abas (nome de cada
-      // categoria, com scroll horizontal) decide qual seção aparece por
-      // vez, do jeito Lightroom mobile resolve isso (Light/Color/Effects
-      // etc., um de cada vez). Mesmo truque de CSS :has() das outras abas
-      // do app — sem isso, .control-section[data-section-id] (setado em
-      // ui/controls/section.js) não teria como saber qual delas mostrar.
-      if (isMobileNow()) {
-        const allCategorySections = Array.from(sidebar.querySelectorAll('.control-section[data-section-id]'));
-        // "Exportar" sai da barra de categorias — vira o 4º ícone da
-        // trilha do preview (ver toolbarRail/exportRailButton), não mais
-        // misturado com Tema/Grade/Cores etc. (é uma ação, não um ajuste).
-        const exportSection = allCategorySections.find((s) => s.dataset.sectionId === 'export');
-        const categorySections = allCategorySections.filter((s) => s.dataset.sectionId !== 'export');
-        if (exportSection) {
-          const exportInput = document.createElement('input');
-          exportInput.type = 'radio';
-          exportInput.name = 'gi-category-tab';
-          exportInput.id = 'gi-cat-export';
-          exportInput.className = 'gi-mobile-category-tabs-input';
-          exportInput.checked = mobileActiveCategoryId === 'export';
-          sidebar.insertBefore(exportInput, exportSection);
-          mobileExportInputEl = exportInput;
-        }
-        if (categorySections.length) {
-          const categoryTabs = document.createElement('div');
-          categoryTabs.className = 'gi-mobile-category-tabs';
-          categorySections.forEach((section) => {
-            const sectionId = section.dataset.sectionId;
-            const title = section.querySelector('.control-section-title')?.textContent ?? sectionId;
-            const inputId = `gi-cat-${sectionId}`;
-
-            const input = document.createElement('input');
-            input.type = 'radio';
-            input.name = 'gi-category-tab';
-            input.id = inputId;
-            input.className = 'gi-mobile-category-tabs-input';
-            // reflete o que estava aberto ANTES desse rebuild (buildSidebar
-            // roda de novo a cada mudança de estado — ver comentário em
-            // mobileActiveCategoryId) — sem isso, mexer em qualquer ajuste
-            // fechava o painel (ou pulava pra "Formato") sozinho. Sem
-            // categoria nenhuma guardada (primeira montagem), começa
-            // fechado: o "bottom sheet" só aparece depois de tocar num
-            // ícone, não já ocupando a tela de cara.
-            input.checked = sectionId === mobileActiveCategoryId;
-
-            const tabLabel = document.createElement('label');
-            tabLabel.htmlFor = inputId;
-            tabLabel.className = 'gi-mobile-category-tabs-label';
-            // ícone em cima, nome embaixo — estilo Lightroom mobile (Luz/
-            // Cor/Efeitos etc.), bem mais fácil de reconhecer de relance
-            // rolando a barra horizontal do que só texto pequeno.
-            const iconMarkup = CATEGORY_ICONS[sectionId];
-            tabLabel.innerHTML =
-              (iconMarkup ? `<span class="gi-mobile-category-tabs-icon">${iconMarkup}</span>` : '') +
-              `<span class="gi-mobile-category-tabs-text">${title}</span>`;
-
-            // tocar de novo no ícone já ativo FECHA o painel (radio nativo
-            // não desmarca sozinho ao clicar de novo) — sem isso, uma vez
-            // aberta, a única forma de "ver mais preview" de novo era
-            // escolher outra categoria, nunca voltar a não ter nenhuma.
-            tabLabel.addEventListener('click', (e) => {
-              if (input.checked) {
-                e.preventDefault();
-                input.checked = false;
-                mobileActiveCategoryId = null;
-                categoryTabs.dispatchEvent(new Event('change', { bubbles: true }));
-              } else {
-                mobileActiveCategoryId = sectionId;
-              }
-            });
-
-            categoryTabs.appendChild(input);
-            categoryTabs.appendChild(tabLabel);
-          });
-          // vai pro fim da sidebar (depois de todas as categorias de
-          // ajuste — "Exportar" não é mais uma delas, ver exportSection
-          // acima) — não referencia mais a antiga div "actions" (só existe
-          // no desktop agora).
-          sidebar.appendChild(categoryTabs);
-          mobileCategoryTabsEl = categoryTabs;
-
-          // trocar de categoria com a seção anterior já rolada pra baixo
-          // (dentro de uma seção grande, tipo Cores) deixava a próxima
-          // aberta "no meio", sem mostrar o topo dela. Quem rola agora é a
-          // própria seção (ver overflow-y no .control-section[data-
-          // section-id] mobile), não mais a sidebar inteira (que virou um
-          // "bottom sheet" fixo, não rola como painel único).
-          categoryTabs.addEventListener('change', () => {
-            const checkedInput = categoryTabs.querySelector('.gi-mobile-category-tabs-input:checked');
-            // fonte da verdade final de qual categoria está aberta — cobre
-            // troca por teclado/setas entre os radios (não passa pelo
-            // clique no <label>, que já seta isso na hora, ver acima).
-            mobileActiveCategoryId = checkedInput ? checkedInput.id.replace('gi-cat-', '') : null;
-            if (!checkedInput) return;
-            sidebar.querySelector(`[data-section-id="${mobileActiveCategoryId}"]`)?.scrollTo?.({ top: 0, behavior: 'smooth' });
-          });
-        }
-      }
     }
 
     buildSidebar();

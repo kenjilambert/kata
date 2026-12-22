@@ -2,6 +2,7 @@
 // a janela quando ela muda de tamanho). Os outros formatos (4:5, 1:1...)
 // continuam como recortes fixos, mas também crescem até onde cabem.
 import { getLang } from '../core/i18n.js';
+import { sheetReserve } from './phoneSheet.js';
 
 export const FILL_VALUE = 'fill';
 
@@ -30,10 +31,10 @@ export function stageSpace(stage, previewWrap) {
   if (window.matchMedia('(max-width: 768px)').matches) {
     const vh = window.visualViewport?.height || window.innerHeight;
     const top = Math.max(0, stage.getBoundingClientRect().top + window.scrollY);
-    // os controles viram uma folha presa embaixo: a imagem vai até ela
-    const sheet = [...(stage.parentElement?.children || [])].find((el) => el !== stage && getComputedStyle(el).position === 'fixed');
-    const sheetTop = sheet ? sheet.getBoundingClientRect().top : 0;
-    room = sheetTop > top + 160 ? sheetTop - top : Math.min(vh - top, vh * 0.62);
+    // embaixo fica só a faixa de seções; a folha aberta encolhe a imagem na
+    // tela, sem mudar a peça (ver phoneSheet.js). No Studio, a conta é dele.
+    const bar = sheetReserve() || document.querySelector('.pp-tabs')?.offsetHeight || 0;
+    room = bar ? vh - bar - top : Math.min(vh - top, vh * 0.62);
   }
   const h = Math.max(160, room - padY - others - gap * n || 0);
   return { w, h };

@@ -12,10 +12,10 @@ import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
-import { loadThemes, applyTheme } from '../../core/themes.js';
+import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
-import { takePendingImage, listGallery } from '../../core/gallery.js';
+import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -39,10 +39,13 @@ import { createHandles, turn, inside, snapFrame } from './handles.js';
 import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
 import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
+import { showWhile } from '../../ui/loader.js';
+import { createCamera } from './camera.js';
+import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreScroll, createPager, createOptionStrip, createTabBar, openSheet } from '../../ui/phone.js';
 
 const L = {
   pt: {
-    rect: 'Retângulo', addText: '+ Texto', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
+    rect: 'Retângulo', addText: '+ Texto', tab_cam: 'Câmera', camOpen: 'Abrir câmera', camOpening: 'Abrindo a câmera', camAgain: 'Tirar outra', camShot: 'Tirar foto', camRec: 'Gravar vídeo', camStop: 'Parar de gravar', camWait: 'Esperar 3 segundos', camMic: 'Gravar com som', camFlip: 'Virar câmera', camClose: 'Fechar câmera', noCamera: 'Não achei nenhuma câmera neste aparelho.', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', tab_add: 'Adicionar', tab_fx: 'Efeitos', tab_light: 'Luz', tab_brush: 'Pincel', tab_motion: 'Movimento', tab_plan: 'Blueprint', b_center: 'Centro', b_push: 'Empurrar', b_paint: 'Pintar', b_erase: 'Apagar', acts: 'Ações', harmony: 'Harmonia', undo: 'Desfazer', redo: 'Refazer', before: 'Segure pra ver sem efeitos', moreMenu: 'Mais', out: 'Salvar', toGallery: 'Abrir a Galeria', fxBefore: 'Aplicar antes', fxAfter: 'Aplicar depois', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
     adjust: 'Luz e cor da camada', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Quanto detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Pontilhar, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
@@ -61,7 +64,7 @@ const L = {
     posters: 'Com letras', postersHint: 'Cada um monta fotos, textos e formas em camadas soltas. Depois de aplicar, mexa em cada uma em Camadas.', posterColors: 'Usar as cores do preset', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG leva só o que está embaixo dos efeitos. Nas camadas, desligue Por cima dos efeitos.',
   },
   en: {
-    rect: 'Rectangle', addText: '+ Text', addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
+    rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'Hold to see without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
     adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or an Azulejo shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file is not a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
@@ -235,8 +238,6 @@ function cleanLink(p, themes) {
 
 let engine = null;
 let cleanup = [];
-let camStream = null;
-let camReq = 0;
 let clipFile = null; // o vídeo enviado continua entre trocas de aba
 const blobs = new Map(); // fotos já abertas nesta visita, por número
 let swept = false;
@@ -331,6 +332,17 @@ export const studioModule = {
     const side = div('mo-controls ob-controls ph-side');
     const root = div('mo-layout ph-layout', sidebar, stage, side);
     const narrow = window.matchMedia('(max-width: 1180px)');
+    // celular: barra em cima, faixa de ferramentas embaixo, um ajuste por vez
+    const phone = window.matchMedia(PHONE);
+    const makeSelect = (o) => (phone.matches ? createOptionStrip(o) : createSelect(o));
+    let tab = 'fx'; // ferramenta aberta no celular
+    let folded_ = false; // painel recolhido
+    let typing = false; // teclado aberto
+    let fxGroup = 'kata';
+    let fillWas = 0;
+    const pick = {};
+    const topBar = div('pp-bar');
+    let closeSheet = null;
     container.appendChild(root);
 
     try {
@@ -346,7 +358,7 @@ export const studioModule = {
 
     // ---- tamanho ----
     const isFull = () => document.fullscreenElement === previewWrap;
-    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : fillRatio(stage, previewWrap)) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = fillRatio(stage, previewWrap))) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     const LIVE_PIXELS = 1.6e6;
     let shownRatio = 1;
     let relayout = false;
@@ -357,7 +369,12 @@ export const studioModule = {
       if (relayout) return;
       const r = (shownRatio = ratio());
       fitPieces(r);
-      fitPreview(stage, previewWrap, r);
+      const free = fitPreview(stage, previewWrap, r);
+      // no celular a imagem cabe inteira acima do painel aberto
+      if (phone.matches && !isFull()) {
+        const room = sidebar.getBoundingClientRect().top - previewWrap.getBoundingClientRect().top - 10;
+        previewWrap.style.maxWidth = `${Math.floor(Math.min(free, Math.max(120, room) * r))}px`;
+      }
       const rect = previewWrap.getBoundingClientRect();
       const w = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
       const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(LIVE_PIXELS / Math.max(1, (w * w) / r))));
@@ -573,7 +590,7 @@ export const studioModule = {
       els.push(
         createSegmented({ label: tl('planOf'), options: [{ value: 'photo', label: tl('planPhoto') }, { value: 'shape', label: tl('planShape') }], value: o.shape ? 'shape' : 'photo', onChange: (v) => ((o.shape = v === 'shape' ? (patternState.shapesAllowed || []).find((k) => keys.includes(k)) || keys[0] : ''), v === 'shape' && o.at === 50 && (o.at = 36), (planRead.key = ''), update(), buildSidebar()) }).el
       );
-      if (o.shape) els.push(createSelect({ label: tl('planWhich'), options: keys.map((k) => ({ value: k, label: shapeName(k) })), value: o.shape, onChange: (v) => ((o.shape = v), update()) }).el);
+      if (o.shape) els.push(makeSelect({ label: tl('planWhich'), options: keys.map((k) => ({ value: k, label: shapeName(k) })), value: o.shape, onChange: (v) => ((o.shape = v), update()) }).el);
       else els.push(slider(o, 'detail', tl('planLines'), 0, 100, 5, '%', 50));
       els.push(
         createSegmented({ label: tl('planPaper'), options: [{ value: '1', label: tl('planSheet') }, { value: '0', label: tl('planOver') }], value: o.sheet ? '1' : '0', onChange: (v) => ((o.sheet = v === '1'), update(), buildSidebar()) }).el,
@@ -652,7 +669,13 @@ export const studioModule = {
         const ok = await ensure(l.src).catch(() => false);
         if (req !== ensureReq || !here()) return;
         if (!ok) {
+          const lostNow = missing;
           missing = true;
+          if (l.src === 'camera' && lastShot && (await ensure(lastShot).catch(() => false))) {
+            l.src = lastShot;
+            missing = lostNow;
+            continue;
+          }
           l.src = 'sample:lens';
           eng.sample('lens');
         }
@@ -692,6 +715,7 @@ export const studioModule = {
       const center = place(l);
       if (l === S.layers[0]) S.center = center;
     }
+    let keepFrame = false;
     function setSource(i, src) {
       const l = S.layers[i];
       if (!l) return;
@@ -700,9 +724,14 @@ export const studioModule = {
       l.copy = false;
       // as cópias feitas por um estilo acompanham a foto de baixo
       S.layers.forEach((o) => o.copy && o.src === was && (o.src = src));
-      Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) });
       cropping = false;
-      frame(l);
+      if (keepFrame) keepFrame = false;
+      else {
+        Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) });
+        frame(l);
+        // ao vivo o assunto anda: a câmera fica no meio
+        if (src === 'camera') l.x = l.y = 0;
+      }
       const used = S.layers.map((o) => o.src);
       if (!used.includes('camera')) stopCamera();
       if (!used.includes('video')) closeClip();
@@ -713,7 +742,7 @@ export const studioModule = {
     async function usePhoto(blob, i = sel) {
       if (busyRec()) return;
       try {
-        const small = await shrinkPhoto(blob);
+        const small = await showWhile(shrinkPhoto(blob), previewWrap, 'dots');
         const { url, img } = await loadImageAsset(small);
         let id = null;
         try {
@@ -755,35 +784,79 @@ export const studioModule = {
         await usePhoto(file, i);
       }
     }
+    // ---- câmera: ao vivo numa camada, com os efeitos por cima ----
+    let camLayer = null;
+    let lastShot = ''; // voltando no histórico pra quando era ao vivo, entra a última foto
+    const camAt = () => S.layers.findIndex((l) => l.src === 'camera');
+    const cam = createCamera({
+      tl,
+      onLive(v, mirror) {
+        if (!here()) return;
+        eng.setMedia('camera', v, true);
+        let at = camAt();
+        const again = at >= 0;
+        if (!again) at = S.layers.includes(camLayer) ? S.layers.indexOf(camLayer) : slot();
+        if (at < 0) return cam.close();
+        sel = at;
+        camLayer = S.layers[at];
+        camLayer.flip = mirror;
+        setSource(at, 'camera');
+      },
+      async onShot(blob) {
+        const at = camAt();
+        if (at < 0) return;
+        keepFrame = true;
+        await usePhoto(blob, at);
+        keepFrame = false;
+        lastShot = S.layers[at]?.src || '';
+      },
+      async onClip(file) {
+        const at = camAt();
+        if (at < 0) return;
+        keepFrame = true;
+        await useVideo(file, at);
+        keepFrame = false;
+      },
+      onAgain: () => useCamera(S.layers.indexOf(camLayer)),
+      onClose() {
+        // fechou sem tirar: volta o que estava antes
+        const at = camAt();
+        if (at < 0) return;
+        if (camWas) {
+          Object.assign(S.layers[at], camWas.frame);
+          keepFrame = true;
+        }
+        setSource(at, camWas?.src || 'sample:lens');
+      },
+      onFail(err) {
+        if (!here()) return;
+        console.warn('Studio: câmera', err);
+        showToast(tl(/NotFound|Overconstrained/.test(err?.name) ? 'noCamera' : 'cameraFail'), { kind: 'error', duration: 5000 });
+      },
+      onState: () => here() && placeCam(),
+    });
+    let camWas = null; // { src, frame }: o que a câmera cobriu
     function stopCamera() {
-      camReq++;
-      camStream?.getTracks().forEach((tr) => tr.stop());
-      camStream = null;
+      cam.close();
       if (here()) eng.dropMedia('camera');
     }
-    async function useCamera(into = -1) {
+    function useCamera(into = -1) {
       if (busyRec()) return;
-      const req = ++camReq;
-      let stream = null;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
-        const v = document.createElement('video');
-        v.muted = true;
-        v.playsInline = true;
-        v.srcObject = stream;
-        await v.play();
-        if (req !== camReq || !here()) return stream.getTracks().forEach((tr) => tr.stop());
-        camStream?.getTracks().forEach((tr) => tr.stop());
-        camStream = stream;
-        eng.setMedia('camera', v, true);
-        const at = into >= 0 ? into : slot();
-        if (at >= 0) setSource((sel = at), 'camera');
-      } catch (err) {
-        stream?.getTracks().forEach((tr) => tr.stop());
-        if (req !== camReq || !here()) return;
-        console.error(err);
-        showToast(tl('cameraFail'), { kind: 'error' });
+      if (camAt() < 0) {
+        camLayer = S.layers[into] || null;
+        const own = pics();
+        const from = camLayer || (own.length === 1 && own[0].src.startsWith('sample:') ? own[0] : null);
+        const { src, zoom, rot, sx, sy, x, y, flip } = from || {};
+        camWas = src ? { src, frame: { zoom, rot, sx, sy, x, y, flip, ...Object.fromEntries(CROPS.map((k) => [k, from[k]])) } } : null;
       }
+      if (phone.matches && tab !== 'cam') goTab('cam');
+      showWhile(cam.open(), previewWrap, 'dots');
+    }
+    // no computador os botões ficam em cima da imagem; no celular, no painel
+    function placeCam() {
+      if (phone.matches) return;
+      if (cam.isOn()) previewWrap.append(cam.el);
+      else cam.el.remove();
     }
     let clip = null;
     let clipReq = 0;
@@ -806,7 +879,7 @@ export const studioModule = {
     async function useVideo(file, into = -1) {
       if (busyRec()) return;
       try {
-        if (!(await openClip(file))) return;
+        if (!(await showWhile(openClip(file), previewWrap, 'dots'))) return;
         const at = into >= 0 ? into : slot();
         if (at >= 0) setSource((sel = at), 'video');
       } catch (err) {
@@ -1198,6 +1271,7 @@ export const studioModule = {
         },
       },
       stage: () => previewWrap,
+      onPaint: (o) => paintTop(o),
       forLink,
       cleanLink: (p) => cleanLink(p, themes),
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
@@ -1219,7 +1293,8 @@ export const studioModule = {
     };
     const fingers = new Map();
     let hold = null; // onde a caixa estava quando a mão desceu
-    let gap = 0;
+    let two = null; // onde estavam os dois dedos e a caixa
+    let lastTap = 0;
     let moved = false;
     const r1 = (v) => Math.round(v * 10) / 10;
     // zoom em volta do ponto do mouse, sem limite apertado
@@ -1236,7 +1311,7 @@ export const studioModule = {
       } catch {}
       const p = pointAt(e);
       fingers.set(e.pointerId, p);
-      gap = 0;
+      two = null;
       hold = null;
       stage.classList.add('ph-live');
       if (S.drag === 'photo' && fingers.size === 1) {
@@ -1254,9 +1329,21 @@ export const studioModule = {
       fingers.set(e.pointerId, now);
       if (fingers.size === 2) {
         const [a, b] = [...fingers.values()];
-        const d = Math.hypot((a[0] - b[0]) * shownRatio, a[1] - b[1]);
-        if (gap) zoomAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d / gap);
-        gap = d;
+        const v = [(b[0] - a[0]) * shownRatio, b[1] - a[1]];
+        const at = { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.max(0.02, Math.hypot(...v)), ang: (Math.atan2(v[1], v[0]) * 180) / Math.PI };
+        if (!two) return void (two = { ...at, f: boxOf(), spin: false });
+        const { f } = two;
+        if (!f) return;
+        const k = at.d / two.d;
+        let r = ((at.ang - two.ang + 540) % 360) - 180;
+        // gira só depois de virar de verdade; perto do reto, encaixa
+        if (Math.abs(r) > 9) two.spin = true;
+        if (!two.spin) r = 0;
+        let rot = ((f.rot + r + 540) % 360) - 180;
+        if (two.spin && Math.abs(rot - Math.round(rot / 90) * 90) < 3) rot = Math.round(rot / 90) * 90;
+        r = rot - f.rot;
+        const o = turn([(f.cx - two.mid[0]) * shownRatio * k, (f.cy - two.mid[1]) * k], r);
+        setBox({ cx: at.mid[0] + o[0] / shownRatio, cy: at.mid[1] + o[1], w: f.w * k, h: f.h * k, rot: Math.round(rot * 10) / 10 }, 'scale');
         moved = true;
         return;
       }
@@ -1278,7 +1365,13 @@ export const studioModule = {
     };
     const onUp = (e) => {
       if (!fingers.delete(e.pointerId)) return;
-      gap = 0;
+      two = null;
+      // dois toques num texto: escrever (o iPhone nem sempre manda dblclick)
+      if (e.pointerType === 'touch' && !moved && !fingers.size && S.drag === 'photo') {
+        const quick = e.timeStamp - lastTap < 340;
+        lastTap = quick ? 0 : e.timeStamp;
+        if (quick && isText(S.layers[sel])) (goTab('layers'), focusText());
+      }
       hold = null;
       handles.guide();
       if (fingers.size || !(moved || painting())) return;
@@ -1349,6 +1442,7 @@ export const studioModule = {
       if (was !== sel) {
         cropping = false;
         // refazer o painel no meio do toque é caro: espera a mão soltar
+        if (isPiece(S.layers[sel]) && tab !== 'light') tab = 'layers';
         requestAnimationFrame(() => here() && buildSidebar());
       }
     }
@@ -1411,7 +1505,8 @@ export const studioModule = {
       cropping = false;
       S.drag = 'photo';
       stage.classList.add('ph-live');
-      if (sideTab !== 'layers') sideTab = 'layers';
+      sideTab = tab = 'layers';
+      folded_ = false;
       update();
       buildSidebar();
       history.record();
@@ -1425,6 +1520,7 @@ export const studioModule = {
       return list.sort((a, b) => b[0] - a[0])[0]?.[1] || 1;
     };
     function focusText() {
+      if (phone.matches && !root.querySelector('.ph-type')) ((pick.layers = tl('textBox')), buildSidebar());
       const area = root.querySelector('.ph-type');
       area?.focus({ preventScroll: false });
       area?.select();
@@ -1562,7 +1658,7 @@ export const studioModule = {
       removeLayer(sel);
     };
     document.addEventListener('keydown', onDelete);
-    stage.addEventListener('dblclick', () => S.drag === 'photo' && isText(S.layers[sel]) && (sideTab !== 'layers' && ((sideTab = 'layers'), buildSidebar()), focusText()));
+    stage.addEventListener('dblclick', () => !phone.matches && S.drag === 'photo' && isText(S.layers[sel]) && (sideTab !== 'layers' && ((sideTab = 'layers'), buildSidebar()), focusText()));
     previewWrap.style.touchAction = 'none';
     previewWrap.addEventListener('pointerdown', onDown);
     previewWrap.addEventListener('pointermove', onMove);
@@ -1622,9 +1718,12 @@ export const studioModule = {
       const on = eng.isRecording();
       recBtn.el.querySelector('.control-button-label').textContent = on && at ? tl('recAt').replace('{a}', at[0]).replace('{b}', at[1]) : tl(on ? 'recLoop' : 'record');
       recBtn.el.classList.toggle('is-busy', on);
+      const out = topBar.querySelector('.pp-out');
+      if (out) ((out.textContent = on ? (at ? `${at[0]}/${at[1]} s` : '…') : tl('out')), out.classList.toggle('is-busy', on));
     }
     function recordVideo() {
       if (eng.isRecording()) return;
+      closeSheet?.();
       const film = clip && S.layers.some((l) => l.src === 'video') ? clip : null;
       const file = ear?.clip || film;
       if (!S.motion && !file) {
@@ -1885,7 +1984,7 @@ export const studioModule = {
       const pickOne = filePick('image/*', (list) => useFiles(list.slice(0, 1), S.layers.indexOf(l)));
       const pickVid = filePick('video/*', ([f]) => useVideo(f, S.layers.indexOf(l)));
       const els = [
-        div('ph-new', createButton({ label: tl('addPhoto'), onClick: () => pickImg.click() }).el, createButton({ label: tl('addText'), onClick: addText }).el, createButton({ label: tl('addForm'), onClick: addForm }).el),
+        div('ph-new', createButton({ label: tl('addPhoto'), onClick: () => pickImg.click() }).el, createButton({ label: tl('addText'), onClick: addText }).el, createButton({ label: tl('addForm'), onClick: addForm }).el, createButton({ label: '+ ' + tl('camera'), onClick: () => useCamera() }).el),
         pickImg, pickOne, pickVid,
         rows,
         labelOf(nameOf(l)),
@@ -1894,7 +1993,7 @@ export const studioModule = {
       if (isText(l)) els.push(...textControls(l));
       else if (isPiece(l)) els.push(...formControls(l));
       const base = S.layers.find((o) => o.on && !o.top) === l;
-      if (!base) els.push(createSelect({ label: tl('blend'), options: BLEND_ORDER.map((i) => ({ value: String(i), label: nm(BLENDS[i]) })), value: String(l.blend), onChange: (v) => ((l.blend = +v), touched()) }).el);
+      if (!base) els.push(makeSelect({ label: tl('blend'), options: BLEND_ORDER.map((i) => ({ value: String(i), label: nm(BLENDS[i]) })), value: String(l.blend), onChange: (v) => ((l.blend = +v), touched()) }).el);
       els.push(
         slider(l, 'op', tl('op'), 0, 100, 1, '%', 100),
         createToggleSwitch({
@@ -2022,7 +2121,7 @@ export const studioModule = {
       if (p.t === 't') return createToggleSwitch({ label, value: fx.v[i] === 1, onChange: (v) => set(+v) }).el;
       if (p.t === 'd') return createButton({ label, onClick: () => set(1 + Math.floor(Math.random() * 98)) }).el;
       const options = p.opts.map((o, k) => ({ value: String(k), label: nm(o) }));
-      return (options.length <= 5 ? createSegmented : createSelect)({ label, options, value: String(fx.v[i]), onChange: (v) => set(+v) }).el;
+      return (options.length <= 5 ? createSegmented : makeSelect)({ label, options, value: String(fx.v[i]), onChange: (v) => set(+v) }).el;
     }
     function patternPicker(fx, i) {
       const cur = fx.v[i];
@@ -2037,7 +2136,7 @@ export const studioModule = {
       pickOne.append(now, div('', nm(PATTERNS[cur].slice(1, 3)), word));
       pickOne.addEventListener('click', () => ((morePats = !morePats), buildSidebar()));
       wrap.appendChild(pickOne);
-      for (const [g, ...name] of morePats ? PATTERN_GROUPS : []) {
+      for (const [g, ...name] of morePats || phone.matches ? PATTERN_GROUPS : []) {
         wrap.appendChild(hint(nm(name)));
         const grid = div('ph-grid ph-grid-s');
         PATTERNS.forEach(([id, pt, en, group], k) => {
@@ -2155,8 +2254,8 @@ export const studioModule = {
             'ph-card-body',
             ...def.p.flatMap((p, k) => (p.k === 'mod' && fx.v[k] === 5 ? [param(fx, k), textInput(tl('hidden'), S.hidden, 24, 0, (v) => ((S.hidden = v), touched()))] : [param(fx, k)])),
             slider(fx, 'm', tl('fxMix'), 0, 100, 1, '%', 100, touched),
-            createSelect({ label: tl('blend'), options: [0, 1, 2, 3, 4, 5, 6].map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched()) }).el,
-            createSelect({ label: tl('where'), options: WHERE.map((w, k) => ({ value: String(k), label: nm(w) })), value: String(fx.w), onChange: (v) => ((fx.w = +v), touched()) }).el,
+            makeSelect({ label: tl('blend'), options: [0, 1, 2, 3, 4, 5, 6].map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched()) }).el,
+            makeSelect({ label: tl('where'), options: WHERE.map((w, k) => ({ value: String(k), label: nm(w) })), value: String(fx.w), onChange: (v) => ((fx.w = +v), touched()) }).el,
             tools
           )
         );
@@ -2220,7 +2319,7 @@ export const studioModule = {
       const own = new Set(ownFonts().map((n) => 'own:' + n));
       if (OWN_FONT.test(o[key])) own.add(o[key]);
       const els = [
-        createSelect({ label, options: [...Object.keys(set), ...own].map((k) => ({ value: k, label: fontName(k) })), value: o[key], onChange: (v) => done(() => (o[key] = v)) }).el,
+        makeSelect({ label, options: [...Object.keys(set), ...own].map((k) => ({ value: k, label: fontName(k) })), value: o[key], onChange: (v) => done(() => (o[key] = v)) }).el,
       ];
       const pick = filePick('.ttf,.otf,.woff,.woff2', ([f]) => useFont(f, o, key));
       const row = div('ob-dock-row', createButton({ label: tl('sendFont'), onClick: () => pick.click() }).el);
@@ -2240,7 +2339,7 @@ export const studioModule = {
       els.push(pick, row);
       if (pcFonts)
         els.push(
-          createSelect({ label: `${label}: ${tl('pcFonts').toLowerCase()}`, options: [{ value: '', label: tl('pcPick') }, ...[...pcFonts.keys()].map((n) => ({ value: n, label: n }))], value: '', onChange: async (n) => n && useFont(await pcFonts.get(n).blob(), o, key, n) }).el
+          makeSelect({ label: `${label}: ${tl('pcFonts').toLowerCase()}`, options: [{ value: '', label: tl('pcPick') }, ...[...pcFonts.keys()].map((n) => ({ value: n, label: n }))], value: '', onChange: async (n) => n && useFont(await pcFonts.get(n).blob(), o, key, n) }).el
         );
       return els;
     }
@@ -2297,8 +2396,285 @@ export const studioModule = {
       ];
     }
 
+    // ---- celular ----
+    function goTab(id) {
+      if (tab === id && !folded_) return;
+      const was = tab;
+      tab = id;
+      folded_ = false;
+      picking = false;
+      cropping = false;
+      if (id === 'cam' && camAt() < 0 && !cam.isOn()) requestAnimationFrame(() => tab === 'cam' && useCamera());
+      // o pincel só vale dentro da ferramenta dele
+      if (id === 'brush') return useTool('push');
+      if (was === 'brush') S.drag = 'photo';
+      if (id === 'layers' || id === 'light') stage.classList.add('ph-live');
+      buildSidebar();
+    }
+    function foldPanel(v) {
+      folded_ = v;
+      root.classList.toggle('is-folded', v);
+      const b = sidebar.querySelector('.pp-tab.is-on');
+      b?.setAttribute('aria-expanded', String(!v));
+      layout();
+    }
+    function paintTop({ back, forward }) {
+      const [a, b] = topBar.querySelectorAll('.pp-step');
+      if (a) ((a.disabled = !back), (b.disabled = !forward));
+    }
+    // segurar mostra a peça sem os efeitos
+    function compareBtn() {
+      const b = iconOnly(PHONE_ICON.before, tl('before'));
+      const off = () => b.classList.contains('is-on') && (b.classList.remove('is-on'), update());
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('is-on');
+        eng.setOptions({ stack: [], plan: null });
+      });
+      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      b.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat && (e.preventDefault(), b.classList.add('is-on'), eng.setOptions({ stack: [], plan: null })));
+      b.addEventListener('keyup', off);
+      return b;
+    }
+    const show = (title, kids) => {
+      closeSheet?.();
+      const shut = openSheet(title, kids, tl('close'));
+      closeSheet = () => ((closeSheet = null), shut());
+    };
+    // um botão da folha: fecha e faz (nessa ordem, pra o seletor de arquivo abrir)
+    const sheetBtn = (label, fn, variant) => createButton({ label, variant, onClick: () => (closeSheet?.(), fn()) }).el;
+    function addSheet() {
+      const img = filePick('image/*', (list) => here() && useFiles(list), true);
+      const vid = filePick('video/*', ([f]) => here() && useVideo(f));
+      show(tl('tab_add'), [
+        img, vid,
+        div('pp-duo', sheetBtn(tl('addPhoto').replace('+ ', ''), () => img.click(), 'primary'), sheetBtn(tl('addText').replace('+ ', ''), addText), sheetBtn(tl('addForm').replace('+ ', ''), addForm), sheetBtn(tl('video'), () => vid.click()), sheetBtn(tl('camera'), () => goTab('cam'))),
+      ]);
+    }
+    function outSheet() {
+      if (busyRec()) return;
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
+      const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSvg(svgBtn) });
+      pngBtn = createButton({ label: tl('png'), onClick: savePng });
+      recBtn = createButton({ label: tl('record'), onClick: recordVideo });
+      pngBtn.el.classList.add('dk-png');
+      recBtn.el.classList.add('dk-video');
+      show(tl('out'), [div('ob-dock-row pp-save', pngBtn.el, recBtn.el, svgBtn.el), ...loose(exportSec.el)]);
+    }
+    function moreSheet() {
+      const lang = getLang() === 'en' ? 'pt' : 'en';
+      show(tl('moreMenu'), [
+        history.el,
+        div('pp-duo',
+          sheetBtn(tl('variations'), openVariations),
+          sheetBtn(tl('lucky'), lucky),
+          sheetBtn(tl('toGallery'), () => openTab('gallery')),
+          sheetBtn(lang === 'en' ? 'English' : 'Português', () => document.querySelector(`.lang-button[lang^="${lang}"]`)?.click())
+        ),
+      ]);
+      history.refresh();
+    }
+    // as camadas como miniaturas: a da frente primeiro, com a linha dos efeitos
+    function layerStrip() {
+      const strip = roll('layers', 'pp-strip');
+      for (const o of ordered()) {
+        if (o === 'fx') {
+          strip.append(div('pp-fxmark', tl('effects')));
+          continue;
+        }
+        const i = S.layers.indexOf(o);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pp-thumb' + (i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off');
+        b.setAttribute('aria-label', nameOf(o));
+        b.setAttribute('aria-pressed', String(i === sel));
+        b.append(layerThumb(o));
+        b.addEventListener('click', () => ((sel = i), (cropping = false), stage.classList.add('ph-live'), buildSidebar()));
+        strip.append(b);
+      }
+      return strip;
+    }
+    const named = (name, el) => ((el.dataset.name = name), el);
+    function fxPanel() {
+      const strip = roll('fx', 'pp-strip');
+      const add = iconOnly(PHONE_ICON.add, tl('addFx').replace('+ ', ''), () => ((picking = !picking), buildSidebar()), 'pp-plus' + (picking ? ' is-on' : ''));
+      add.setAttribute('aria-expanded', String(picking));
+      strip.append(add);
+      if (!S.stack.includes(openFx)) openFx = S.stack.at(-1) || null;
+      S.stack.forEach((fx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pp-fxbtn' + (!picking && fx === openFx ? ' is-on' : '') + (fx.on ? '' : ' is-off');
+        b.textContent = nm(FX[fx.id].n);
+        b.setAttribute('aria-pressed', String(!picking && fx === openFx));
+        b.addEventListener('click', () => ((openFx = fx), (picking = false), buildSidebar()));
+        strip.append(b);
+      });
+      if (picking || !openFx) {
+        const chips = roll('groups', 'pp-chips');
+        for (const [g, ...name] of GROUPS) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'pp-chip' + (g === fxGroup ? ' is-on' : '');
+          b.textContent = nm(name);
+          b.setAttribute('aria-pressed', String(g === fxGroup));
+          b.addEventListener('click', () => ((fxGroup = g), buildSidebar()));
+          chips.append(b);
+        }
+        const tiles = roll('pick-' + fxGroup, 'pp-tiles');
+        EFFECTS.filter((e) => e.g === fxGroup).forEach((e) => {
+          const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
+          tiles.append(tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => addFx(e.id) }));
+        });
+        return [strip, chips, div('pp-host', tiles)];
+      }
+      const fx = openFx;
+      const i = S.stack.indexOf(fx);
+      const card = fxCard(fx, i);
+      const body = card.querySelector('.ph-card-body');
+      const tools = body.querySelector('.ph-tools');
+      const step = (d) => (moveFx(i, i + d), buildSidebar());
+      const power = iconBtn(fx.on ? 'eye' : 'hide', tl('on'), () => ((fx.on = !fx.on), touched(), buildSidebar(), history.record()));
+      const left = iconBtn('up', tl('fxBefore'), () => step(-1), 'pp-left');
+      const right = iconBtn('up', tl('fxAfter'), () => step(1), 'pp-right');
+      left.disabled = i === 0;
+      right.disabled = i === S.stack.length - 1;
+      tools.prepend(power, left, right);
+      named(tl('acts'), tools);
+      const rest = [...body.children].filter((e) => e !== tools);
+      return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest]), pick, 1)];
+    }
+    function phonePanel() {
+      const l = S.layers[sel];
+      if (tab === 'fx') return fxPanel();
+      if (tab === 'layers' || tab === 'light') {
+        const [stack, spot, adjust] = photoSection();
+        if (tab === 'light') return [layerStrip(), ...createPager('light', toItems(loose(adjust)), pick, 1)];
+        const see = iconBtn(l.on ? 'eye' : 'hide', tl(l.on ? 'hideL' : 'showL'), () => ((l.on = !l.on), update(), buildSidebar(), history.record()));
+        const lock = iconBtn(l.lock ? 'lock' : 'open', tl(l.lock ? 'unlock' : 'lockL'), () => ((l.lock = !l.lock), update(), buildSidebar()), l.lock ? 'is-on' : '');
+        const acts = named(tl('acts'), div('pp-acts', see, l.lock ? null : lock, bar));
+        return [layerStrip(), ...createPager('layers', toItems([acts, ...stack.children, ...loose(spot)]), pick)];
+      }
+      if (tab === 'cam') {
+        const [grid] = loose(styleSection());
+        return [div('pp-host pp-camlooks', grid), cam.el];
+      }
+      if (tab === 'presets') {
+        const [grid] = loose(styleSection());
+        const [posters, colors] = loose(posterSection());
+        return createPager('presets', toItems([named(tl('styles'), grid), named(tl('posters'), posters), colors]), pick);
+      }
+      if (tab === 'brush') {
+        const tools = createSegmented({ label: tl('drag'), options: DRAGS.slice(1).map((v) => ({ value: v, label: tl('b_' + v) })), value: S.drag, onChange: useTool }).el;
+        tools.classList.add('pp-tools');
+        const tool = loose(photoSection()[3]);
+        const items = toItems(tool);
+        const word = tool.find((e) => e.matches('.control-hint'));
+        return [tools, ...items.filter((x) => x.el).map((x) => x.el), div('pp-foot', ...(items.some((x) => x.act) ? items.filter((x) => x.act).map((x) => x.act) : [word]))];
+      }
+      if (tab === 'colors') {
+        const strip = roll('themes', 'pp-tiles pp-themes');
+        for (const k of Object.keys(themes)) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'pp-theme' + (patternState.themeKey === k ? ' is-on' : '');
+          b.setAttribute('aria-pressed', String(patternState.themeKey === k));
+          const dots = div('pp-dots');
+          for (const c of themePreviewColorsFor(k, themes).slice(0, 4)) {
+            const d = document.createElement('i');
+            d.style.background = c;
+            dots.append(d);
+          }
+          b.append(dots, document.createTextNode(t('theme_' + k)));
+          b.addEventListener('click', () => (applyTheme(k, themes), update(), buildSidebar()));
+          strip.append(b);
+        }
+        const box = (name, ...els) => named(name, div('pp-box', ...els));
+        return createPager('colors', toItems([
+          named(t('themeSectionTitle'), strip),
+          box(tl('colors'), ...createPatternColors({ onChange: update, onRebuild: buildSidebar })),
+          box(tl('harmony'), ...loose(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }))),
+          box(tl('shapes'), createPatternShapes({ onChange: update })),
+        ]), pick);
+      }
+      // poucos ajustes e quase todos de ligar: em lista, com o nome do lado
+      const list = (id, els) => {
+        const box = div('pp-list', ...els);
+        box.dataset.roll = 'list-' + id;
+        return [box];
+      };
+      if (tab === 'motion') return list('motion', motionEls());
+      if (tab === 'plan') return list('plan', loose(planSection()));
+      return [div('pp-host', named('', formatPick()))];
+    }
+    function buildPhone() {
+      root.classList.toggle('is-folded', folded_);
+      if (!topBar.firstChild || topBar.lang !== getLang()) {
+        topBar.lang = getLang();
+        const out = document.createElement('button');
+        out.type = 'button';
+        out.className = 'pp-out';
+        out.textContent = tl('out');
+        out.addEventListener('click', outSheet);
+        topBar.replaceChildren(
+          iconOnly(PHONE_ICON.undo, tl('undo'), () => history.back(), 'pp-step'),
+          iconOnly(PHONE_ICON.redo, tl('redo'), () => history.forward(), 'pp-step'),
+          compareBtn(),
+          iconOnly(PHONE_ICON.more, tl('moreMenu'), moreSheet),
+          out
+        );
+      }
+      const panel = div('pp-panel pp-in-' + tab, ...phonePanel());
+      const names = ['add', 'cam', 'fx', 'layers', 'light', 'presets', 'brush', 'colors', 'format', 'motion', 'plan'];
+      const tabs = createTabBar(names.map((id) => ({ id, name: tl('tab_' + id) })), tab, (id) => (id === 'add' ? addSheet() : id === tab ? foldPanel(!folded_) : goTab(id)));
+      sidebar.append(panel, tabs);
+      restoreScroll(sidebar);
+      history.refresh();
+      pumpThumbs();
+    }
+    // o teclado sobe por cima da página: o painel sobe junto
+    const onKeyboard = () => {
+      const v = window.visualViewport;
+      if (!v || !phone.matches || !here()) return;
+      const kb = Math.max(0, window.innerHeight - v.height - v.offsetTop);
+      const was = typing;
+      typing = kb > 120;
+      root.style.setProperty('--kb', (typing ? kb : 0) + 'px');
+      root.classList.toggle('is-typing', typing);
+      if (was !== typing) layout();
+    };
+    window.visualViewport?.addEventListener('resize', onKeyboard);
+    window.visualViewport?.addEventListener('scroll', onKeyboard);
+
+    const formatPick = () =>
+      createFrameTilePicker({
+        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        value: S.format,
+        onChange: (v) => {
+          S.format = v;
+          layout();
+          update();
+          buildSidebar();
+        },
+      }).el;
+    function motionEls() {
+      const els = [toggle(S, 'motion', tl('move_'), true)];
+      if (S.motion)
+        els.push(
+          createSegmented({ label: tl('speed'), options: Object.keys(SPEEDS).map((v) => ({ value: v, label: tl(v) })), value: S.speed, onChange: (v) => ((S.speed = v), update()) }).el,
+          slider(S, 'amount', tl('amount'), 0, 100, 5, '%', 60),
+          slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
+        );
+      return [...els, ...soundControls()];
+    }
+
     function buildSidebar() {
       if (!here()) return;
+      root.classList.toggle('is-phone', phone.matches);
+      document.body.classList.toggle('studio-phone', phone.matches);
+      keepScroll(sidebar);
       const scrollTop = sidebar.scrollTop;
       const sideTop = side.querySelector('.ph-pane:not([hidden])')?.scrollTop || 0;
       destroyers.forEach((d) => d());
@@ -2311,17 +2687,10 @@ export const studioModule = {
       side.hidden = single;
       paintTools();
       paintBox();
+      if (phone.matches) return buildPhone();
+      handles.keepBar();
+      placeCam();
 
-      const formatPicker = createFrameTilePicker({
-        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
-        value: S.format,
-        onChange: (v) => {
-          S.format = v;
-          layout();
-          update();
-          buildSidebar();
-        },
-      });
       // tema trocado à mão: as barras seguem as cores dele
       const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
@@ -2333,22 +2702,14 @@ export const studioModule = {
         createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
         sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'),
       ];
-      const motEls = [toggle(S, 'motion', tl('move_'), true)];
-      if (S.motion)
-        motEls.push(
-          createSegmented({ label: tl('speed'), options: Object.keys(SPEEDS).map((v) => ({ value: v, label: tl(v) })), value: S.speed, onChange: (v) => ((S.speed = v), update()) }).el,
-          slider(S, 'amount', tl('amount'), 0, 100, 5, '%', 60),
-          slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
-        );
-      motEls.push(...soundControls());
-      left.push(sec(tl('motion'), motEls, 'ph-motion'));
+      left.push(sec(tl('motion'), motionEls(), 'ph-motion'));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
       const panes = {
         ...(single ? { edit: left } : {}),
         layers: [photos],
         presets: [styleSection(), posterSection()],
         colors,
-        format: [sec(t('formatSectionTitle'), [formatPicker.el], 'format'), exportSec.el],
+        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), exportSec.el],
       };
       const host = single ? sidebar : side;
       if (!panes[sideTab]) sideTab = 'layers';
@@ -2421,13 +2782,16 @@ export const studioModule = {
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:lens'));
     update();
     buildSidebar();
+    if (phone.matches) layout();
     if (S.layers.some((l) => !isPiece(l) && !eng.hasMedia(l.src))) ensureAll();
     // a letra do Kata pode chegar depois do primeiro quadro
     document.fonts?.load('700 40px "Space Grotesk"').then(() => here() && (fontsNew(), update()), () => {});
     const firstRaf = requestAnimationFrame(layout);
 
-    const onNarrow = () => here() && (layout(), buildSidebar());
+    const onNarrow = () => here() && (closeSheet?.(), (S.drag = 'photo'), buildSidebar(), layout());
     narrow.addEventListener('change', onNarrow);
+    phone.addEventListener('change', onNarrow);
+    document.querySelector('.header-actions')?.prepend(topBar);
     let resizeRaf = 0;
     const onResize = () => {
       cancelAnimationFrame(resizeRaf);
@@ -2448,6 +2812,10 @@ export const studioModule = {
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
       () => narrow.removeEventListener('change', onNarrow),
+      () => phone.removeEventListener('change', onNarrow),
+      () => window.visualViewport?.removeEventListener('resize', onKeyboard),
+      () => window.visualViewport?.removeEventListener('scroll', onKeyboard),
+      () => (closeSheet?.(), topBar.remove(), document.body.classList.remove('studio-phone')),
       () => document.removeEventListener('fullscreenchange', onResize),
       offStage,
       offLang,

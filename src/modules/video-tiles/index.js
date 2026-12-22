@@ -2,6 +2,7 @@ import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { createSlider } from '../../ui/controls/slider.js';
+import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
@@ -18,7 +19,6 @@ import { hexToHsl, hslToHex } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
-import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { createVideoTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
@@ -175,15 +175,6 @@ export const videoTilesModule = {
       applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
       patternState.resolution = 3; // mesma grade com que o Azulejo abre
     }
-    // aba de categorias (ícone em cima, nome embaixo) só no mobile — mesmo
-    // mecanismo do Azulejo (ver .vt-controls/.gi-mobile-category-tabs no
-    // style.css), calculado 1x no mount (não muda se girar a tela depois,
-    // mesma decisão já tomada no Azulejo).
-    const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
-    // qual categoria está aberta AGORA no mobile — precisa sobreviver a um
-    // buildSidebar() (rebuild completo a cada ajuste), senão mexer em
-    // qualquer coisa fechava o painel sozinho.
-    let mobileActiveCategoryId = null;
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -240,11 +231,7 @@ export const videoTilesModule = {
       if (document.fullscreenElement === previewWrap) return { w: window.innerWidth, h: window.innerHeight };
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
-      // só a parte fixa do bottom sheet (barra de ícones + padding 16+16 +
-      // borda): a altura do painel aberto variava e espremia a grade numa
-      // faixa deitada; o painel aberto passa por cima do preview.
-      const tabsH = isMobileViewport ? sidebar.querySelector('.gi-mobile-category-tabs')?.getBoundingClientRect().height ?? 0 : 0;
-      const sheetH = isMobileViewport ? tabsH + 33 + 14 : 0;
+      const sheetH = sheetReserve();
       const h = Math.max(160, window.innerHeight - top - sheetH - padBottom - 12);
       return { w: Math.round(w), h: Math.round(h) };
     }
@@ -882,76 +869,12 @@ export const videoTilesModule = {
         video: recordButton,
         studio: { still: exportBlob, canvas: () => canvas },
       });
-      // no computador a barra fica presa no fim do painel; no celular ela é a
-      // categoria Salvar da barra de ícones
-      if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));
-      else sidebar.appendChild(dock);
+      sidebar.appendChild(dock);
       history.refresh();
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob });
       sidebar.appendChild(exportSection.el);
       orderSections(sidebar);
-
-      // --- aba de categorias (só no mobile) --- mesmo mecanismo de
-      // :has() + radio escondido do Azulejo (ver comentário grandão em
-      // grid-icons/index.js) — ícone por seção (ui/categoryIcons.js),
-      // reaproveitando as MESMAS classes CSS (.gi-mobile-category-tabs*),
-      // só que a visibilidade é controlada por .vt-controls (não
-      // .gi-controls), escopado só pro Espelho.
-      if (isMobileViewport) {
-        const categorySections = Array.from(sidebar.querySelectorAll('.control-section[data-section-id]'));
-        if (categorySections.length) {
-          const categoryTabs = document.createElement('div');
-          categoryTabs.className = 'gi-mobile-category-tabs';
-          categorySections.forEach((section) => {
-            const sectionId = section.dataset.sectionId;
-            // aqui quem abre é a aba: recolhida (Exportar, Harmonia), a seção
-            // ficaria à vista mas sem aceitar toque
-            section.querySelector('.control-section-body-inner').inert = false;
-            const title = section.querySelector('.control-section-title')?.textContent ?? sectionId;
-            const inputId = `vt-cat-${sectionId}`;
-
-            const input = document.createElement('input');
-            input.type = 'radio';
-            input.name = 'vt-category-tab';
-            input.id = inputId;
-            input.className = 'gi-mobile-category-tabs-input';
-            input.checked = sectionId === mobileActiveCategoryId;
-
-            const tabLabel = document.createElement('label');
-            tabLabel.htmlFor = inputId;
-            tabLabel.className = 'gi-mobile-category-tabs-label';
-            const iconMarkup = CATEGORY_ICONS[sectionId];
-            tabLabel.innerHTML =
-              (iconMarkup ? `<span class="gi-mobile-category-tabs-icon">${iconMarkup}</span>` : '') +
-              `<span class="gi-mobile-category-tabs-text">${title}</span>`;
-
-            // tocar de novo no ícone já ativo FECHA o painel (mesmo truque
-            // do Azulejo — radio nativo não desmarca sozinho ao clicar de
-            // novo nele).
-            tabLabel.addEventListener('click', (e) => {
-              if (input.checked) {
-                e.preventDefault();
-                input.checked = false;
-                mobileActiveCategoryId = null;
-                categoryTabs.dispatchEvent(new Event('change', { bubbles: true }));
-              } else {
-                mobileActiveCategoryId = sectionId;
-              }
-            });
-
-            categoryTabs.appendChild(input);
-            categoryTabs.appendChild(tabLabel);
-          });
-          sidebar.appendChild(categoryTabs);
-
-          categoryTabs.addEventListener('change', () => {
-            const checkedInput = categoryTabs.querySelector('.gi-mobile-category-tabs-input:checked');
-            mobileActiveCategoryId = checkedInput ? checkedInput.id.replace('vt-cat-', '') : null;
-            if (!checkedInput) return;
-            sidebar.querySelector(`[data-section-id="${mobileActiveCategoryId}"]`)?.scrollTo?.({ top: 0, behavior: 'smooth' });
-          });
-        }
-      }
+      
     }
 
     buildSidebar();

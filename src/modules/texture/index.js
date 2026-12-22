@@ -325,7 +325,7 @@ export const textureModule = {
       if (relayout) return;
       const r = (shownRatio = ratio());
       fitPreview(stage, previewWrap, r);
-      const rect = previewWrap.getBoundingClientRect();
+      const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       const cssW = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
       const k = liveScale(cssW, cssW / r);
       engine.setSize(cssW * k, (cssW * k) / r);

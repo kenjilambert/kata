@@ -535,7 +535,7 @@ export const illusionModule = {
     function layout() {
       const r = ratio();
       fitPreview(stage, previewWrap, r);
-      const rect = previewWrap.getBoundingClientRect();
+      const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       let w = rect.width;
       canvas.style.cssText = '';
       if (isFull()) {

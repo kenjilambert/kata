@@ -9,7 +9,7 @@
 import { canMove, slidePill, foldIn, foldOut, DUR, EASE } from './motion.js';
 
 const PANEL = '.gi-controls, .mo-controls';
-const TABS_INPUT = '.gi-stage-tabs-input, .gi-mobile-category-tabs-input';
+const TABS_INPUT = '.gi-stage-tabs-input';
 // mais que isso de uma vez não é um controle que apareceu, é outro painel (troca
 // de idioma, de forma, de modo): aí só troca, sem cem coisas se mexendo
 const MAX_FOLDS = 6;
@@ -134,10 +134,9 @@ export function watchPanels(root) {
     const before = root.querySelector(`#${last.get(now.name)}`);
     last.set(now.name, now.id);
     if (!before || before === now) return;
-    // no celular quem tem o fundo é o ícone, não o rótulo inteiro
     const pill = (input) => {
       const label = input.nextElementSibling;
-      return label?.querySelector('.gi-mobile-category-tabs-icon') ?? (label?.matches('.gi-stage-tabs-label') ? label : null);
+      return label?.matches('.gi-stage-tabs-label') ? label : null;
     };
     slidePill(pill(before), pill(now));
   });

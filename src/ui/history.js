@@ -138,7 +138,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
  * @param {(snap: any) => any} [o.linkShape]  completa o estado de agora com o que um link pode trazer a mais
  * @param {boolean} [o.readLink]  false quando a própria aba lê o #<aba>= (padrão: sim)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, share = true, forLink, cleanLink, linkShape, readLink = true }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, onPaint, share = true, forLink, cleanLink, linkShape, readLink = true }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
@@ -331,6 +331,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   function render() {
     const n = st.list.length;
     bar.paint(st.index, n, st.open);
+    onPaint?.({ back: st.index > 0, forward: st.index < n - 1 });
     paintSaved();
     strip.hidden = !st.open;
     if (!st.open) return;

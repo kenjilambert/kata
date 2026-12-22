@@ -1,4 +1,5 @@
 import { swapIn } from '../motion.js';
+import { waitInButton } from '../loader.js';
 
 export function createButton({ label, variant = 'default', icon, onClick }) {
   const btn = document.createElement('button');
@@ -17,7 +18,11 @@ export function createButton({ label, variant = 'default', icon, onClick }) {
   labelSpan.className = 'control-button-label';
   labelSpan.textContent = label;
   btn.appendChild(labelSpan);
-  btn.addEventListener('click', onClick);
+  btn.addEventListener('click', (e) => {
+    const job = onClick?.(e);
+    // o PNG grande demora: o botão mostra que está trabalhando
+    if (job?.then && btn.classList.contains('dk-png')) waitInButton(btn, job);
+  });
   return { el: btn };
 }
 

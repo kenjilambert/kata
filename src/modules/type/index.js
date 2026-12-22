@@ -367,7 +367,7 @@ export const typeModule = {
     function layout() {
       const r = ratio();
       fitPreview(stage, previewWrap, r);
-      let width = previewWrap.getBoundingClientRect().width;
+      let width = previewWrap.offsetWidth;
       // tela cheia: a moldura vira a tela toda e a imagem cabe inteira no meio
       const full = isFull();
       if (full) width = Math.min(window.innerWidth, window.innerHeight * r);

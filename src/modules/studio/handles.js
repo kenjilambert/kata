@@ -131,6 +131,7 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
   }
   body.addEventListener('keydown', (e) => keys(e));
 
+  const keepBar = () => bar.parentElement !== root && root.append(bar);
   let guides = [null, null];
   function paint() {
     const o = wrap.isConnected ? get() : null;
@@ -176,9 +177,12 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
     bar.style.transform = `translate(${mid - bw / 2}px, ${top}px)`;
     body.setAttribute('aria-label', o.name);
     root.classList.toggle('is-crop', !!o.crop);
+    // caixa baixa ou estreita no dedo: as alças do meio cobririam a peça toda
+    root.classList.toggle('is-small', Math.min(f.w, f.h) * r.height < 96);
   }
   return {
     paint,
+    keepBar,
     focus: () => body.focus({ preventScroll: true }),
     guide(x = null, y = null) {
       guides = [x, y];
