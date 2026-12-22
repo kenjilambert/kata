@@ -169,7 +169,38 @@ void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uCut,vUv,0.).a; vec4 o=textur
   outC=vec4(c*(1.-o.a)+o.rgb,1.); }`;
 
 // ---- fotos de exemplo: desenhadas na hora, sem arquivo e sem foto de ninguém ----
+// uma bola de vidro preto: brilho duro, reflexo de janela e a luz que vaza na borda
+const BALL = `vec3 ball(vec2 q,vec3 rimA,vec3 rimB){ float r=length(q); vec3 N=vec3(q,sqrt(max(0.,1.-r*r))); vec3 c=vec3(.012,.012,.02);
+    float f=pow(1.-N.z,2.6); c+=f*mix(rimA,rimB,smoothstep(-.5,.6,N.y*.8-N.x*.6))*1.15;
+    c+=vec3(.07,.05,.1)*smoothstep(.05,0.,abs(r-.56))*smoothstep(.2,-.9,N.y-N.x*.4)*.9; c+=vec3(.02,.045,.075)*smoothstep(.34,.3,r);
+    vec2 h=mat2(.8,.6,-.6,.8)*(q-vec2(-.27,.3)); c=mix(c,vec3(1.,.98,.9),smoothstep(1.06,.94,length(h/vec2(.105,.19))));
+    vec2 g=mat2(.8,.6,-.6,.8)*(q-vec2(.34,-.42)); c+=vec3(.5,.55,.6)*smoothstep(1.2,.5,length(g/vec2(.05,.1)))*.8;
+    float w=length(q-vec2(-.1,.12)); c+=vec3(.7,.75,.8)*.5*smoothstep(.86,.8,length(q))*smoothstep(.70,.76,length(q))*smoothstep(.55,.95,dot(normalize(q),vec2(-.75,.66))); return c; }`;
 const SCENE = {
+  lens: `${BALL}
+  vec3 scene(vec2 p){
+    p=mat2(.955,-.296,.296,.955)*p*1.34; vec2 q=p-vec2(-.02,-.06);
+    vec3 body=mix(vec3(.1,.42,.66),vec3(.36,.76,.96),smoothstep(-1.1,1.1,p.y*.7-p.x*.5));
+    float e=length(q/vec2(.84,.66)); float side=dot(normalize(q+1e-4),vec2(.62,-.78));
+    vec3 c=body; c*=1.-.5*exp(-max(0.,e-1.)*7.)*smoothstep(-.5,.9,side); c+=.22*exp(-max(0.,e-1.)*16.)*smoothstep(.1,1.,-side);
+    // a cava em volta da lente: vermelha, acesa do lado que pega luz
+    if(e<1.){ float d=smoothstep(.45,1.,e); vec3 red=mix(vec3(.2,.02,.03),vec3(.95,.24,.15),smoothstep(-.7,.8,side)*.75+.3*d); c=red*(.28+.85*d); c=mix(c,vec3(1.,.93,.78),smoothstep(.9,1.,e)*smoothstep(.35,.95,side)); c*=1.-.75*smoothstep(1.,.86,e)*smoothstep(.93,1.,e)*smoothstep(.2,-.6,side); }
+    vec2 b=(q-vec2(.03,.02))/.47; float r=length(b); c*=1.-.85*exp(-max(0.,r-1.)*6.)*smoothstep(-.9,.7,dot(normalize(b+1e-4),vec2(.5,-.86))+.4);
+    if(r<1.) c=ball(b,vec3(.95,.28,.16),vec3(.2,.55,.8));
+    // a janelinha do flash
+    vec2 k=mat2(.9,.43,-.43,.9)*(p-vec2(.44,.93)); float m=length(k/vec2(.42,.17)); vec3 fl=mix(vec3(.75,.12,.09),vec3(1.,.4,.24),smoothstep(-.3,.3,k.x+k.y)); fl=mix(fl,vec3(1.,.95,.8),smoothstep(.62,.55,length((k-vec2(.24,0.))/vec2(.17,.14)))); c*=1.-.4*exp(-max(0.,m-1.)*5.)*smoothstep(.2,-.3,k.y); c=mix(c,fl,smoothstep(1.02,.98,m));
+    // a quina da caixa
+    float l=p.y+1.06+.12*p.x; c=mix(c,vec3(.93,.25,.16)*(.55+.5*smoothstep(-.4,0.,l)),smoothstep(.008,-.008,l)); c*=1.-.6*exp(-abs(l)*40.);
+    return clamp(c,0.,1.); }`,
+  wheel: `${BALL}
+  vec3 scene(vec2 p){
+    p-=vec2(.02,.03); float r=length(p),a=atan(p.y,p.x); vec3 K=vec3(.035),R=vec3(.93,.26,.17),B=vec3(.2,.62,.88),W=vec3(.96,.94,.78);
+    if(r<.40) return ball(p/.40,vec3(.93,.3,.2),vec3(.25,.6,.85));
+    // roda de peças do Azulejo: a casa cresce junto com o raio e continua quadrada
+    float n=20.; float u=log(r/.40)*n/6.2831853; float ring=floor(u); float v=(a+ring*.157)*n/6.2831853; vec2 f=vec2(fract(u),fract(v)); float id=floor(v); float o=mod(id,2.);
+    float k=mod(ring,4.); float s; vec3 A,C;
+    if(k<1.){ s=step(f.y,f.x); A=W; C=K; } else if(k<2.){ s=step(length(f-vec2(0.,o)),1.); A=R; C=K; } else if(k<3.){ s=step(abs(f.x-.5)+abs(f.y-.5),.5); A=B; C=K; } else { s=step(f.x,o>.5?f.y:1.-f.y); A=R; C=B; }
+    vec3 c=mix(C,A,s); float g=.62+.5*smoothstep(-1.,1.,dot(p/max(r,.01),vec2(-.6,.8))*.7+.2*r); c*=g; c*=1.-.8*exp(-(r-.40)*9.); return clamp(c,0.,1.); }`,
   eye: `vec3 scene(vec2 p){
     p.x*=.92; p.y+=.02; float x=p.x; float top=.44*pow(max(0.,1.-pow(abs(x+.06)/.98,2.2)),.8), bot=-.33*pow(max(0.,1.-pow(abs(x-.05)/.98,2.)),.9);
     float n=fb(p*9.), n2=fb(p*30.); vec3 skin=mix(vec3(.45,.24,.17),vec3(.93,.68,.53),smoothstep(-1.,.9,p.y*.5+p.x*.45+n*.5)); skin*=.86+.2*n2;
@@ -207,7 +238,8 @@ const SCENE = {
     #define H(q) fold(q)
     float h=H(p),hx=H(p+e.xy)-h,hy=H(p+e.yx)-h; vec3 N=normalize(vec3(-hx,-hy,e.x*1.5)); vec3 L=normalize(vec3(-.5,.75,.55)); float d=max(0.,dot(N,L)); float s=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),26.); vec3 c=mix(vec3(.05,.07,.24),vec3(.2,.5,.95),d); c=mix(c,vec3(.95,.3,.25),smoothstep(.35,.75,fb(p*1.1+7.))*.85*(.35+d)); return clamp(c*(.35+.9*d)+s*vec3(.95,.9,.8)*.85,0.,1.); }`,
 };
-export const SAMPLES = Object.keys(SCENE);
+// o olho fica por último: é a mais antiga, e links guardados ainda usam
+export const SAMPLES = ['lens', 'wheel', 'marbles', 'flower', 'cloth', 'dunes', 'eye'];
 export const sampleFrag = (id) => `#version 300 es
 precision highp float; in vec2 vUv; out vec4 outC;
 float hs(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }

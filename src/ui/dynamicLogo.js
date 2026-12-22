@@ -166,27 +166,21 @@ export function renderTextureLogo() {
   return wrapSvg(dots);
 }
 
-// Studio: duas peças uma por cima da outra, e onde elas se cruzam nasce uma
-// terceira cor (a dupla exposição da aba). O disco passeia por cima do quadrado.
+// Studio: a lente que abre a aba, encaixada numa peça do Azulejo (dois arcos).
+// Ela olha em volta devagar.
 let studioLogoStep = 0;
 export function renderStudioLogo() {
   studioLogoStep += 1;
   const u = LOGO_ICON_SIZE / 24;
   const t = studioLogoStep * 0.12;
-  const cx = ((15 + 1.6 * Math.sin(t)) * u).toFixed(2);
-  const cy = ((15 - 1.6 * Math.sin(t)) * u).toFixed(2);
-  const r = 8 * u;
-  // o pedaço do disco que cai dentro do quadrado: pontos grandes de creme
-  const n = 5;
-  const c = (16 * u) / n;
-  let lens = '';
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const px = u + x * c;
-      const py = u + y * c;
-      if (Math.hypot(px + c / 2 - cx, py + c / 2 - cy) < r) lens += `<rect x="${px.toFixed(2)}" y="${py.toFixed(2)}" width="${(c + 0.1).toFixed(2)}" height="${(c + 0.1).toFixed(2)}" fill="${(x + y) % 2 ? '#0a0a0a' : CREAM}"/>`;
-    }
-  return wrapSvg(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${BLUE}"/><rect x="${u}" y="${u}" width="${16 * u}" height="${16 * u}" fill="${RED}"/>${lens}`);
+  const n = (v) => (v * u).toFixed(2);
+  const [x, y] = [12 + 1.5 * Math.sin(t), 12 + 1.1 * Math.sin(t * 0.7)];
+  return wrapSvg(
+    `<rect width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}" fill="${RED}"/>` +
+      `<path d="M${n(2)} ${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(2)}H${n(22)}V${n(12)}A${n(10)} ${n(10)} 0 0 1 ${n(12)} ${n(22)}Z" fill="${BLUE}"/>` +
+      `<circle cx="${n(x)}" cy="${n(y)}" r="${n(6.2)}" fill="#0a0a0a"/>` +
+      `<ellipse cx="${n(x - 2)}" cy="${n(y - 2.4)}" rx="${n(1.5)}" ry="${n(2.2)}" transform="rotate(35 ${n(x - 2)} ${n(y - 2.4)})" fill="#f1eec0"/>`
+  );
 }
 
 // Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade

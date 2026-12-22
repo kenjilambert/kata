@@ -8,6 +8,7 @@ const at = (fx, w) => ({ ...fx, w });
 
 // over: o que muda na foto de cima (a segunda, ou uma cópia da primeira)
 export const STYLES = [
+  { id: 'grain', n: ['Grão fino', 'Fine grain'], stack: () => [makeFx('tune', { con: 20, sat: 30 }), dither({ pat: P.sand, dot: 1, color: 2, flat: 0 })] },
   { id: 'kata', n: ['Ícones', 'Icons'], stack: () => [dither({ pat: P.icons, dot: 3, size: 14, color: 1, order: 1, flat: 45 })] },
   { id: 'tiles', n: ['Azulejo', 'Tiles'], stack: () => [makeFx('tiles', { count: 8, depth: 4, detail: 85 })] },
   { id: 'swap', n: ['Peças trocadas', 'Swapped tiles'], over: { blend: 10, zoom: 190, neg: true, tint: 1 }, stack: () => [dither({ pat: P.sand, dot: 2, color: 1, order: 5, flat: 50 })] },
