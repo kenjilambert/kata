@@ -1,4 +1,5 @@
 import { t } from '../core/i18n.js';
+import { leave } from './motion.js';
 
 const CANVAS_SIZE = 480;
 const DEFAULT_BRUSH = 14;
@@ -146,7 +147,7 @@ export function openDrawCanvas({ onConfirm, initialImageEl }) {
 
   function close() {
     document.removeEventListener('keydown', handleKeydown);
-    overlay.remove();
+    leave(overlay, modal, () => overlay.remove());
   }
 
   overlay.addEventListener('click', (e) => {

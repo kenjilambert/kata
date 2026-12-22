@@ -1,3 +1,5 @@
+import { swapIn } from '../motion.js';
+
 // Número inteiro exato numa faixa pequena (quantos cubinhos, quantos giros,
 // semente): − valor +. Slider é pra valor contínuo, onde o número exato não
 // importa; aqui importa. Segurar o botão repete; seta pra cima/baixo também.
@@ -53,8 +55,10 @@ export function createStepper({ label, min, max, step = 1, value, formatValue = 
   function set(v) {
     const next = clamp(v);
     if (next === current) return;
+    const up = next > current;
     current = next;
     paint();
+    swapIn(out, up ? 1 : -1); // sobe pra mais, desce pra menos
     onChange(current);
   }
 

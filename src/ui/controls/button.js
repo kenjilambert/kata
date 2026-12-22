@@ -1,3 +1,5 @@
+import { swapIn } from '../motion.js';
+
 export function createButton({ label, variant = 'default', icon, onClick }) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -24,8 +26,13 @@ export function createButton({ label, variant = 'default', icon, onClick }) {
 // junto, já que os dois moram dentro do mesmo elemento.
 export function setButtonLabel(el, text) {
   const labelSpan = el.querySelector('.control-button-label');
-  if (labelSpan) labelSpan.textContent = text;
-  else el.textContent = text;
+  if (labelSpan) {
+    // o tempo de gravação muda todo segundo: só anima quando a frase é outra
+    const words = (s) => s.replace(/[\d\s:.,%/]/g, '');
+    const changed = words(labelSpan.textContent) !== words(text);
+    labelSpan.textContent = text;
+    if (changed) swapIn(labelSpan);
+  } else el.textContent = text;
 }
 
 // "preenche" o botão de branco da esquerda pra direita e desaparece — só

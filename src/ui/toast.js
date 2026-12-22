@@ -1,4 +1,5 @@
 import { t } from '../core/i18n.js';
+import { flipChildren } from './motion.js';
 
 // Aviso curto no canto da tela ("toast") — pra falhas que antes só
 // apareciam no console (imagem que não carregou, PNG que não gerou, aba
@@ -10,6 +11,7 @@ import { t } from '../core/i18n.js';
 // kind: 'error' (vermelho da marca) | 'success' (azul) | 'info' (neutro).
 // Some sozinho depois de `duration` ms; passar o mouse em cima segura.
 let region = null;
+let seq = 0;
 
 function ensureRegion() {
   if (region) return region;
@@ -25,22 +27,32 @@ export function showToast(message, { kind = 'info', duration = 4200 } = {}) {
   if (!message) return;
   const host = ensureRegion();
   const el = document.createElement('div');
+  el.dataset.key = ++seq;
   el.className = `toast toast-${kind}`;
   el.textContent = message;
 
   // no máximo 3 na tela — o mais velho sai pra entrar o novo (uma rajada
   // de erros iguais não empilha uma coluna inteira).
-  while (host.children.length >= 3) host.firstChild.remove();
-  host.appendChild(el);
+  // Os que ficam deslizam pro lugar novo em vez de pular; a entrada do novo é
+  // a animação de CSS (.toast).
+  flipChildren(
+    host,
+    () => {
+      while (host.children.length >= 3) host.firstChild.remove();
+      host.appendChild(el);
+    },
+    { enter: false }
+  );
 
   let timer = null;
   const dismiss = () => {
-    if (!el.isConnected) return;
+    if (!el.isConnected || el.classList.contains('toast-leaving')) return;
     el.classList.add('toast-leaving');
     // .toast-leaving anima a saída (ver style.css); remove depois da
     // animação, ou na hora se prefers-reduced-motion cortar a animação.
-    el.addEventListener('animationend', () => el.remove(), { once: true });
-    setTimeout(() => el.remove(), 400);
+    const gone = () => el.isConnected && flipChildren(host, () => el.remove(), { enter: false });
+    el.addEventListener('animationend', gone, { once: true });
+    setTimeout(gone, 400);
   };
   const arm = () => {
     clearTimeout(timer);
