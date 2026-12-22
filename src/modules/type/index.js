@@ -21,7 +21,8 @@ import { downloadBlob } from '../../core/export.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
-import { createTypeEngine } from './engine.js';
+import { createTypeEngine, parseWords, MAX_WORDS } from './engine.js';
+import { WORD_WAYS } from './moves.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
@@ -65,6 +66,10 @@ const L = {
     letters: 'Letra a letra', editLetters: 'Editar letras', h_edit: 'Clique numa letra na imagem pra mudar só ela.', h_pick: 'Clique numa letra na imagem.',
     letterSel: 'Letra', lcolor: 'Cor', lauto: 'Auto', lsize: 'Tamanho', lshape: 'Forma', lturn: 'Girar', clearOne: 'Limpar esta', clearAll: 'Limpar todas',
     curveMove: 'Mexer a curva', marquee: 'Fileiras andando', clickWave: 'Clique na imagem solta uma onda.',
+    words: 'Trocar de palavra', wordList: 'Palavras', h_words: 'Uma por linha, de 2 a 6. Frase longa quebra sozinha.', h_wordsOne: 'Escreva mais uma palavra na linha de baixo pra troca começar.', h_wordsMax: 'Só as 6 primeiras entram.',
+    defaultWords: 'KATA\nFORMA\nRITMO', wordHold: 'Tempo parado', wordWay: 'Jeito da viagem', ww_hop: 'Salto', ww_swirl: 'Giro', ww_burst: 'Explode', ww_rain: 'Cascata', c_word: 'Palavra', moveSpeed: 'Velocidade da viagem',
+    h_tiles: 'Com as formas viajando, a borda da letra é feita de casas.',
+    mo_fall: 'Cair', fitWidth: 'Encher a largura', h_fit: 'Cada linha cresce até a largura do quadro. Palavra curta fica gigante.', fitSize: 'Tamanho do bloco', fitGap: 'Vão entre linhas',
     shapeAuto: 'Auto', noBg: 'Sem fundo', h_noBg: 'PNG, SVG e imagem copiada saem transparentes. O vídeo sai com a cor do fundo.', saveFail: 'Não deu pra salvar. Tente um tamanho menor.',
   },
   en: {
@@ -103,6 +108,10 @@ const L = {
     letters: 'Letter by letter', editLetters: 'Edit letters', h_edit: 'Click a letter on the image to change only it.', h_pick: 'Click a letter on the image.',
     letterSel: 'Letter', lcolor: 'Color', lauto: 'Auto', lsize: 'Size', lshape: 'Shape', lturn: 'Turn', clearOne: 'Clear this one', clearAll: 'Clear all',
     curveMove: 'Move the curve', marquee: 'Moving rows', clickWave: 'Clicking the image sends out a wave.',
+    words: 'Change words', wordList: 'Words', h_words: 'One per line, 2 to 6. Long phrases wrap on their own.', h_wordsOne: 'Write one more word on the next line to start the change.', h_wordsMax: 'Only the first 6 are used.',
+    defaultWords: 'KATA\nSHAPE\nBEAT', wordHold: 'Time on hold', wordWay: 'How they travel', ww_hop: 'Hop', ww_swirl: 'Swirl', ww_burst: 'Burst', ww_rain: 'Cascade', c_word: 'Word', moveSpeed: 'Travel speed',
+    h_tiles: 'With the shapes traveling, the edge of the letter is made of tiles.',
+    mo_fall: 'Fall', fitWidth: 'Fill the width', h_fit: 'Each line grows to the width of the frame. Short words get huge.', fitSize: 'Block size', fitGap: 'Gap between lines',
     shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
 };
@@ -172,6 +181,13 @@ export const typeState = {
   curveMove: false,
   marquee: false,
   hover: 'off',
+  // trocar de palavra: uma por linha (null = as do idioma)
+  words: false,
+  wordList: null,
+  wordHold: 10, // décimos de segundo
+  wordWay: 'hop',
+  // cada linha na largura do quadro
+  fitWidth: false,
   seed: 1,
 };
 const DEFAULT_STATE = structuredClone(typeState);
@@ -197,13 +213,16 @@ const PRESETS = [
   { id: 'ticker', name: { pt: 'Letreiro', en: 'Ticker' }, state: { mode: 'icons', repeat: true, rows: 7, offset: 0, rowAlt: 'colors', marquee: true, colorBy: 'letter', speed: 'slow' } },
   { id: 'swarm', name: { pt: 'Enxame', en: 'Swarm' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'rhythm', motion: 'assemble', amount: 50, hover: 'explode' } },
   { id: 'typed', name: { pt: 'Máquina de escrever', en: 'Typewriter' }, state: { mode: 'pixel', cell: 11, corners: true, motion: 'type', colorBy: 'line' } },
+  { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, text: { pt: 'OI\nMUNDO\nCOLORIDO', en: 'HI\nWORLD\nOF COLOR' }, state: { mode: 'pixel', cell: 12, mix: true, corners: true, fitWidth: true, colorBy: 'line' } },
+  { id: 'swap', name: { pt: 'Troca-troca', en: 'Word swap' }, state: { mode: 'pixel', cell: 14, mix: true, corners: true, words: true, wordWay: 'swirl', wordHold: 9, fitWidth: true, colorBy: 'cell' } },
+  { id: 'tumble', name: { pt: 'Desmorona', en: 'Tumble' }, state: { mode: 'pixel', cell: 20, mix: true, corners: false, motion: 'fall', amount: 60, colorBy: 'letter' } },
 ];
 
 // ---------- link ----------
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
-  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], seed: [1, 996],
+  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], wordHold: [2, 40], seed: [1, 996],
 };
 const ENUMS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
@@ -217,7 +236,8 @@ const ENUMS = {
   rowAlt: ['none', 'mirror', 'colors'],
   extDir: ['ul', 'ur', 'dl', 'dr'],
   bgPat: ['none', 'dots', 'full'],
-  motion: ['none', 'wave', 'spin', 'assemble', 'type', 'breathe'],
+  motion: ['none', 'wave', 'spin', 'assemble', 'type', 'breathe', 'fall'],
+  wordWay: WORD_WAYS,
   speed: Object.keys(SPEEDS),
   hover: ['off', 'push', 'grow', 'spin', 'explode'],
 };
@@ -230,11 +250,12 @@ const unpackText = (s) => s.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCha
 
 function forLink(p) {
   const s = p.state;
-  if (s.text != null) {
-    // o filtro aceita até 400 letras; texto maior vai cortado
-    s.text = s.text.slice(0, 400);
-    while (packText(s.text).length > 400) s.text = s.text.slice(0, -1);
-    s.text = packText(s.text);
+  // o filtro aceita até 400 letras; texto maior vai cortado
+  for (const k of ['text', 'wordList']) {
+    if (s[k] == null) continue;
+    s[k] = s[k].slice(0, 400);
+    while (packText(s[k]).length > 400) s[k] = s[k].slice(0, -1);
+    s[k] = packText(s[k]);
   }
   // fonte enviada não viaja: quem abre vê a do Kata
   s.font = packText(userFonts.some((f) => f.value === s.font) ? DEFAULT_STATE.font : s.font);
@@ -255,6 +276,7 @@ function cleanLink(p, themes) {
     } else if (typeof DEFAULT_STATE[k] === 'boolean') s[k] = !!v;
   }
   if (typeof p.state.text === 'string') s.text = unpackText(p.state.text);
+  if (typeof p.state.wordList === 'string') s.wordList = unpackText(p.state.wordList);
   if (typeof p.state.font === 'string') {
     const f = unpackText(p.state.font);
     if (BASE_FONTS.some((b) => b.value === f) || (/^[\p{L}\p{N} ._&+()-]{1,80}$/u.test(f) && !f.startsWith('kata-up-'))) s.font = f;
@@ -313,6 +335,7 @@ export const typeModule = {
     const S = typeState;
     let destroyers = [];
     let presetSel = 'default';
+    let sampleText = null; // texto de exemplo que um preset pôs
     let fontRev = 0;
     let sel = -1; // a letra escolhida pra editar
     let exportSec = null;
@@ -358,6 +381,16 @@ export const typeModule = {
       return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
     }
     const text = () => (S.text == null ? tl('defaultText') : S.text);
+    const wordText = () => (S.wordList == null ? tl('defaultWords') : S.wordList);
+    // o que aparece (a fonte carrega com estas letras)
+    const shown = () => (S.words ? wordText() : text());
+    // funções que não combinam: a mais nova vence (o painel só mostra as que valem)
+    const fallOk = () => !S.words && !(S.bgPat === 'full' && S.knock);
+    const motions = () => ['none', 'wave', 'spin', ...(S.words ? [] : ['assemble', 'type']), 'breathe', ...(fallOk() ? ['fall'] : [])];
+    const settle = () => {
+      if (!motions().includes(S.motion)) S.motion = 'none';
+    };
+    const canFit = () => !S.repeat && S.curve !== 'arc' && S.curve !== 'circle';
     function fontLabel(v) {
       const b = BASE_FONTS.find((f) => f.value === v);
       if (b) return tl(b.key);
@@ -367,6 +400,7 @@ export const typeModule = {
       engine.setOptions({
         ...S,
         text: text(),
+        wordList: wordText(),
         cell: S.cell * dpr(),
         speed: SPEEDS[S.speed] ?? 1,
         fontRev,
@@ -392,6 +426,7 @@ export const typeModule = {
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return;
       Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+      settle();
       if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
       if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
         patternState.themeKey = p.theme || 'custom';
@@ -458,7 +493,7 @@ export const typeModule = {
       if (S.mode === 'icons') return;
       const fam = /[,"]/.test(S.font) ? S.font : `"${S.font}"`;
       document.fonts
-        .load(`${S.weight} 100px ${fam}`, text() || 'A')
+        .load(`${S.weight} 100px ${fam}`, shown() || 'A')
         .then(() => {
           fontRev++;
           update();
@@ -512,7 +547,7 @@ export const typeModule = {
     // clique: escolhe a letra (editando) ou solta uma onda (mouse Explode)
     const onDown = (e) => {
       const [x, y] = toCanvas(e);
-      if (S.editLetters) {
+      if (S.editLetters && !S.words) {
         sel = engine.letterAt(x, y);
         update();
         buildSidebar();
@@ -586,7 +621,11 @@ export const typeModule = {
       S.rows = pick([3, 4, 5, 6]);
       S.colorBy = pick(['cell', 'cell', 'letter', 'line', 'tone']);
       // quase sempre parado: letra é coisa de pôster
-      S.motion = Math.random() < 0.2 ? pick(['wave', 'spin', 'assemble', 'type', 'breathe']) : 'none';
+      S.motion = Math.random() < 0.2 ? pick(motions().slice(1)) : 'none';
+      S.curveMove = S.marquee = false;
+      S.fitWidth = canFit() && Math.random() < 0.25;
+      // trocar de palavra é escolha da pessoa: a Sorte só muda o jeito da viagem
+      if (S.words) S.wordWay = pick(WORD_WAYS);
       S.amount = pick([20, 40, 60]);
       S.weight = pick([400, 500, 700, 700]);
       S.tracking = pick([0, 0, 40, 100]);
@@ -603,7 +642,7 @@ export const typeModule = {
 
     async function saveSVG(btn) {
       let fontData = userFonts.find((f) => f.value === S.font)?.data || null;
-      if (!fontData && S.font === 'Space Grotesk' && S.mode === 'fill' && S.crisp) {
+      if (!fontData && S.font === 'Space Grotesk' && S.mode === 'fill' && S.crisp && !S.words && S.motion !== 'fall') {
         try {
           kataFontData ||= await toDataUrl(await (await fetch(new URL('../../../fonts/space-grotesk-latin.woff2', import.meta.url))).blob());
           fontData = kataFontData;
@@ -619,7 +658,8 @@ export const typeModule = {
     // ---------- letra a letra ----------
     // as letras na mesma ordem do motor (repetindo, no arco ou na roda, as linhas viram uma, com espaço)
     const glyphList = () => {
-      const ls = text().normalize('NFC').replace(/\r/g, '').split('\n');
+      let ls = text().normalize('NFC').replace(/\r/g, '').split('\n');
+      if (S.fitWidth && canFit()) ls = ls.filter((l) => l.trim());
       return S.repeat || S.curve === 'circle' || S.curve === 'arc' ? [...ls.map((l) => l.trim()).filter(Boolean).join(' ')] : [...ls.join('')];
     };
     function setLetter(patch) {
@@ -727,24 +767,64 @@ export const typeModule = {
       // texto e fonte
       const area = document.createElement('textarea');
       area.className = 'preset-name-input';
-      area.rows = 3;
+      area.rows = S.words ? 4 : 3;
       area.spellcheck = false;
-      area.value = text();
-      area.setAttribute('aria-label', tl('write'));
+      area.value = shown();
+      area.setAttribute('aria-label', tl(S.words ? 'wordList' : 'write'));
       Object.assign(area.style, { width: '100%', resize: 'vertical', minHeight: '64px', lineHeight: '1.35', fontSize: '15px', boxSizing: 'border-box' });
       let typing = 0;
       area.addEventListener('input', () => {
-        S.text = area.value;
+        if (S.words) S.wordList = area.value;
+        else S.text = area.value;
         clearTimeout(typing);
-        typing = setTimeout(() => engine && (update(), loadFont()), 120);
+        typing = setTimeout(() => {
+          if (!engine) return;
+          update();
+          loadFont();
+          if (!S.words) return;
+          wordHint();
+          // mostra a palavra em que a pessoa está escrevendo
+          engine.showWord(parseWords(area.value.slice(0, area.selectionStart)).length - 1);
+        }, 120);
       });
       const areaWrap = document.createElement('label');
       areaWrap.className = 'control';
       const areaLabel = document.createElement('span');
       areaLabel.className = 'control-label';
-      areaLabel.textContent = tl('write');
+      areaLabel.textContent = tl(S.words ? 'wordList' : 'write');
       areaWrap.append(areaLabel, area);
       const textEls = [areaWrap];
+      // trocar de palavra: o mesmo campo vira a lista (uma por linha)
+      const wordsHint = hint('');
+      const wordHint = () => {
+        const n = area.value.split('\n').filter((w) => w.trim()).length;
+        wordsHint.textContent = tl(n < 2 ? 'h_wordsOne' : n > MAX_WORDS ? 'h_wordsMax' : 'h_words');
+      };
+      if (S.words) {
+        wordHint();
+        textEls.push(wordsHint);
+      }
+      textEls.push(
+        createToggleSwitch({
+          label: tl('words'),
+          value: S.words,
+          onChange: (v) => {
+            S.words = v;
+            // o que já estava escrito vira a primeira palavra da lista
+            if (v && S.wordList == null && S.text?.trim()) S.wordList = [S.text.trim().replace(/\s+/g, ' '), ...tl('defaultWords').split('\n').slice(1)].join('\n');
+            settle();
+            update();
+            loadFont();
+            if (v) engine.showWord(0);
+            buildSidebar();
+          },
+        }).el
+      );
+      if (S.words) {
+        // letra vazada: quem troca é o fundo, não tem viagem pra escolher
+        if (!(S.bgPat === 'full' && S.knock)) textEls.push(seg('wordWay', WORD_WAYS, { prefix: 'ww_' }));
+        textEls.push(createSlider({ label: tl('wordHold'), min: 2, max: 40, step: 1, value: S.wordHold, def: DEFAULT_STATE.wordHold, formatValue: (v) => `${(v / 10).toLocaleString(getLang(), { minimumFractionDigits: 1 })} s`, onChange: (v) => ((S.wordHold = v), update()) }).el);
+      }
       if (S.mode === 'icons') textEls.push(hint(tl('iconsNoFont')));
       else {
         const fontOpts = [...BASE_FONTS.map((f) => ({ value: f.value, label: tl(f.key) })), ...userFonts];
@@ -787,17 +867,20 @@ export const typeModule = {
       sidebar.appendChild(createSection(tl('text'), textEls, { id: 'source' }));
 
       // composição
+      const fit = S.fitWidth && canFit();
       sidebar.appendChild(
         createSection(
           tl('layout'),
           [
-            slider('size', 20, 100, 5),
+            ...(canFit() ? [toggle('fitWidth', true), ...(fit ? [hint(tl('h_fit'))] : [])] : []),
+            createSlider({ label: tl(fit ? 'fitSize' : 'size'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el,
             createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
-            slider('leading', 70, 200, 5),
-            seg('align', ['left', 'center', 'right']),
-            seg('curve', ['none', 'arc', 'circle', 'wave', 'bulge', 'skew'], { rebuild: true, prefix: 'cv_' }),
+            createSlider({ label: tl(fit ? 'fitGap' : 'leading'), min: 70, max: 200, step: 5, value: S.leading, def: DEFAULT_STATE.leading, formatValue: (v) => `${v}%`, onChange: (v) => ((S.leading = v), update()) }).el,
+            // enchendo a largura toda linha já encosta nos dois lados
+            ...(fit ? [] : [seg('align', ['left', 'center', 'right'])]),
+            seg('curve', ['none', ...(fit ? [] : ['arc', 'circle']), 'wave', 'bulge', 'skew'], { rebuild: true, prefix: 'cv_' }),
             ...(S.curve !== 'none' ? [slider('bend', 0, 100, 5)] : []),
-            toggle('repeat', true),
+            ...(fit ? [] : [toggle('repeat', true)]),
             ...(S.repeat
               ? [
                   createStepper({ label: tl('rows'), min: 2, max: 12, step: 1, value: S.rows, onChange: (v) => ((S.rows = v), update()) }).el,
@@ -826,9 +909,11 @@ export const typeModule = {
           toggle('follow', true)
         );
       if (m === 'tone') drawEls.push(slider('glow', 0, 100, 5));
-      if (m === 'fill') drawEls.push(toggle('crisp', true), toggle('solid'));
+      // com as formas viajando (trocar de palavra, cair) não tem borda exata
+      const loose = S.words || S.motion === 'fall';
+      if (m === 'fill') drawEls.push(...(loose ? [hint(tl('h_tiles'))] : [toggle('crisp', true), toggle('solid')]));
       // blocos 3D (na Preenchida com borda exata a letra é plana: não entra)
-      const flatFill = m === 'fill' && S.crisp && !S.repeat && S.curve === 'none';
+      const flatFill = m === 'fill' && S.crisp && !loose && !S.repeat && S.curve === 'none';
       if (!flatFill) {
         drawEls.push(toggle('depth3d', true));
         if (S.depth3d) drawEls.push(hint(tl('h_depth3d')), slider('depth', 20, 200, 10), seg('extDir', ['ul', 'ur', 'dl', 'dr'], { prefix: 'e_' }));
@@ -836,13 +921,13 @@ export const typeModule = {
       sidebar.appendChild(createSection(tl('draw'), drawEls, { id: 'tp-draw' }));
 
       // fundo
-      const bgEls = [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_' })];
-      if (S.bgPat === 'full') bgEls.push(toggle('knock', true), ...(S.knock ? [hint(tl('h_knock'))] : []));
+      const bgEls = [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_', after: settle })];
+      if (S.bgPat === 'full') bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
       bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
 
       // letra a letra
-      sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));
+      if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));
 
       // formas e cores: os blocos de todas as abas
       sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
@@ -850,7 +935,7 @@ export const typeModule = {
       if (!byOpts.includes(S.colorBy)) S.colorBy = 'cell';
       const byEl = createSegmented({
         label: tl('colorBy'),
-        options: byOpts.map((v) => ({ value: v, label: tl(v === 'tone' && m === 'outline' ? 'c_ring' : 'c_' + v) })),
+        options: byOpts.map((v) => ({ value: v, label: tl(v === 'tone' && m === 'outline' ? 'c_ring' : v === 'line' && S.words ? 'c_word' : 'c_' + v) })),
         value: S.colorBy,
         onChange: (v) => ((S.colorBy = v), update()),
       }).el;
@@ -858,15 +943,17 @@ export const typeModule = {
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
 
       // movimento
-      const motEls = [seg('motion', ['none', 'wave', 'spin', 'assemble', 'type', 'breathe'], { rebuild: true, prefix: 'mo_', label: 'anim' })];
+      const motEls = [seg('motion', motions(), { rebuild: true, prefix: 'mo_', label: 'anim' })];
       if (S.motion !== 'none' && S.motion !== 'type') motEls.push(slider('amount', 0, 100, 5));
       // a velocidade vale também pro letreiro e pra curva andando (mesma regra do motor)
-      if (S.motion !== 'none' || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '' }));
-      if (S.curve !== 'none') motEls.push(toggle('curveMove', true));
-      if (S.repeat) motEls.push(toggle('marquee', true));
+      const falling = S.motion === 'fall'; // a pilha é fixa: curva e fileiras ficam paradas
+      const travels = S.words && parseWords(wordText()).length > 1;
+      if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed' }));
+      if (S.curve !== 'none' && !falling) motEls.push(toggle('curveMove', true));
+      if (S.repeat && !falling) motEls.push(toggle('marquee', true));
       motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
       if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
-      const moving = S.motion !== 'none' || S.curveMove || S.marquee || S.hover !== 'off';
+      const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
       exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }) });
       sidebar.appendChild(exportSec.el);
@@ -883,10 +970,15 @@ export const typeModule = {
           history.record();
           presetSel = v;
           // o texto, a fonte e o "Sem fundo" são da pessoa: o preset não mexe
-          const keep = { format: S.format, text: S.text, font: S.font, noBg: S.noBg };
+          const keep = { format: S.format, text: S.text, font: S.font, noBg: S.noBg, wordList: S.wordList };
+          if (sampleText && S.text === sampleText) keep.text = null; // o exemplo do preset anterior sai com ele
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
           if (p) Object.assign(S, structuredClone(p.state));
+          // texto de exemplo só entra se a pessoa ainda não escreveu nada
+          sampleText = p?.text && S.text == null ? p.text[getLang()] || p.text.pt : null;
+          if (sampleText) S.text = sampleText;
+          if (S.words) engine.showWord(0);
           sel = -1;
           loadFont();
           update();

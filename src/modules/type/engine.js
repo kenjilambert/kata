@@ -9,12 +9,19 @@
 //   letra a letra — cor, tamanho, forma e giro de uma letra só
 //   fundo       — formas pequenas ou um padrão cheio; vazado, a letra é o buraco
 //   explodir    — o mouse espalha as formas; o clique solta uma onda
+//   encher      — cada linha cresce até a largura do quadro (pôster de letra)
+//   trocar      — as formas de uma palavra viajam e montam a próxima (moves.js)
+//   cair        — as formas caem, empilham no chão e voltam (moves.js)
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
 import { relativeLuminance } from '../../core/color.js';
+import { WAY_SEC, pairUp, wordDelay, localProgress, travel, dropPlan, fallLoop, bestWrap, rnd } from './moves.js';
 
 const TAU = Math.PI * 2;
 const LOOP_SEC = 6;
+export const MAX_WORDS = 6;
+// uma palavra (ou frase) por linha
+export const parseWords = (s) => String(s || '').normalize('NFC').split('\n').map((w) => w.trim()).filter(Boolean).slice(0, MAX_WORDS);
 const KEY_TO_QUARTERS = { tl: 0, tr: 1, br: 2, bl: 3 };
 const EXT_DIRS = { ur: [1, -1], ul: [-1, -1], dr: [1, 1], dl: [-1, 1] };
 
@@ -48,6 +55,7 @@ export function createTypeEngine(canvas) {
   let disposed = false;
   let layerCv = null; // camada do recorte exato, reaproveitada entre quadros
   let atlasJob = null; // atlas em construção (não começa outro igual)
+  let lineSet = null; // as linhas da palavra que está sendo montada (trocar de palavra)
   let lastItems = []; // o que foi desenhado na tela (pra achar a letra clicada)
   const bursts = []; // ondas soltas pelo clique
   const mouse = { x: -1e4, y: -1e4, tx: -1e4, ty: -1e4, on: false, amt: 0 };
@@ -112,12 +120,65 @@ export function createTypeEngine(canvas) {
   const bgPattern = () => opts.bgPat || (opts.backdrop ? 'dots' : 'none');
 
   // ---------- texto → casas ----------
+  // repetindo (ou no arco e na roda), a palavra vira uma linha só
+  const oneLine = () => opts.repeat || opts.curve === 'circle' || opts.curve === 'arc';
   function lines() {
     // NFC: acento colado vindo de PDF/Mac (A + ~) vira uma letra só (Ã)
-    const ls = String(opts.text || '').normalize('NFC').replace(/\r/g, '').split('\n');
-    // repetindo (ou no arco e na roda), a palavra vira uma linha só
-    if (opts.repeat || opts.curve === 'circle' || opts.curve === 'arc') return [ls.map((l) => l.trim()).filter(Boolean).join(' ') + (opts.curve === 'circle' && !opts.repeat ? ' ' : '')];
+    const ls = lineSet || String(opts.text || '').normalize('NFC').replace(/\r/g, '').split('\n');
+    if (oneLine()) return [ls.map((l) => l.trim()).filter(Boolean).join(' ') + (opts.curve === 'circle' && !opts.repeat ? ' ' : '')];
+    // enchendo a largura, linha vazia não ocupa lugar
+    if (opts.fit) {
+      const f = ls.filter((l) => l.trim());
+      return f.length ? f : [''];
+    }
     return ls.length ? ls : [''];
+  }
+
+  // encher a largura: a margem do bloco e o vão entre as linhas
+  function fitBox(W, H, n) {
+    const z = opts.size / 100;
+    const gap = n > 1 ? H * 0.035 * z * ((opts.leading - 70) / 30) : 0;
+    // com curva, sobra o espaço que ela vai ocupar
+    const wave = opts.curve === 'wave' ? H * 0.2 * (opts.fitBend / 100) : 0;
+    const lean = opts.curve === 'skew' ? H * 0.65 * (opts.fitBend / 100) : 0;
+    return { w: Math.max(W * 0.3, W * 0.93 - lean) * z, h: (H * 0.93 - wave) * z, gap: Math.min(gap, (H * 0.4 * z) / Math.max(1, n - 1)) };
+  }
+  const FIT_MAX = 3.4; // o quanto a letra pode esticar pra cima
+  const FIT_MIN = 0.45; // e achatar
+  // alturas naturais das linhas (já na largura toda) → quanto esticar, e o teto
+  // de altura das que não cabem nem achatadas (uma letra fina sozinha)
+  function fitStretch(hs, room) {
+    const sum = hs.reduce((a, b) => a + b, 0) || 1;
+    const k = room / sum;
+    if (k >= FIT_MIN) return { k: Math.min(FIT_MAX, k), cap: Infinity };
+    let lo = 0;
+    let hi = Math.max(...hs);
+    for (let i = 0; i < 30; i++) {
+      const m = (lo + hi) / 2;
+      if (hs.reduce((a, b) => a + Math.min(b, m), 0) * FIT_MIN > room) hi = m;
+      else lo = m;
+    }
+    return { k: FIT_MIN, cap: lo };
+  }
+  // frase da troca de palavra: quebra onde ela fica maior no quadro
+  function wrapWord(word, W, H) {
+    if (oneLine()) return [word];
+    const icons = opts.mode === 'icons';
+    const gapX = Math.max(0, Math.round(1 + opts.tracking / 100));
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = fontString(opts.weight, 100, opts.font);
+    const wide = (l) => {
+      const n = [...l].length;
+      return icons ? n * (GLYPH_W + gapX) - gapX : m.measureText(l).width + (n - 1) * opts.tracking * 0.1;
+    };
+    const tall = icons ? GLYPH_H : 72;
+    return bestWrap(word, (ls) => {
+      const ws = ls.map((l) => Math.max(1, wide(l)));
+      if (!opts.fit) return Math.min(W / Math.max(...ws), H / (ls.length * tall * 1.35));
+      const b = fitBox(W, H, ls.length);
+      const k = (b.h - b.gap * (ls.length - 1)) / ws.reduce((a, w) => a + (b.w / w) * tall, 0);
+      return -Math.abs(Math.log(k / 1.15));
+    });
   }
 
   // escreve o texto numa máscara; devolve alfa + onde cada letra caiu
@@ -153,6 +214,7 @@ export function createTypeEngine(canvas) {
     m.height = H;
     const x = m.getContext('2d', { willReadFrequently: true });
     const ls = lines();
+    if (opts.fit) return fitMask(m, x, ls, W, H, blurPx, grow);
     const lead = opts.leading / 100;
     const trackK = opts.tracking / 1000;
     const padX = force ? force.padX : W * 0.06;
@@ -181,26 +243,85 @@ export function createTypeEngine(canvas) {
       const w = x.measureText(line).width + Math.max(0, glyphs.length - 1) * track;
       let sx = force ? padX : opts.align === 'left' ? padX : opts.align === 'right' ? W - padX - w : (W - w) / 2;
       const row = [];
-      let pre = '';
-      glyphs.forEach((ch, ci) => {
-        // com o kern do par anterior (o <text> do SVG kerna igual)
-        const cw = x.measureText(ch).width;
-        const cx = sx + x.measureText(pre + ch).width - cw + ci * track;
-        x.fillText(ch, cx, y0 + li * lineH);
-        if (grow > 0) {
-          x.lineWidth = grow;
-          x.lineJoin = 'round';
-          x.strokeStyle = '#fff';
-          x.strokeText(ch, cx, y0 + li * lineH);
-        }
-        row.push({ x0: cx, x1: cx + cw, idx: gi++ });
-        pre += ch;
-      });
+      // na troca com fileiras, a palavra curta se repete dentro do ladrilho
+      const copies = force?.copies || 1;
+      for (let cp = 0; cp < copies; cp++) {
+        const at = sx + (cp * W) / copies;
+        let pre = '';
+        glyphs.forEach((ch, ci) => {
+          // com o kern do par anterior (o <text> do SVG kerna igual)
+          const cw = x.measureText(ch).width;
+          const cx = at + x.measureText(pre + ch).width - cw + ci * track;
+          x.fillText(ch, cx, y0 + li * lineH);
+          if (grow > 0) {
+            x.lineWidth = grow;
+            x.lineJoin = 'round';
+            x.strokeStyle = '#fff';
+            x.strokeText(ch, cx, y0 + li * lineH);
+          }
+          row.push({ x0: cx, x1: cx + cw, idx: gi + ci });
+          pre += ch;
+        });
+      }
+      gi += glyphs.length;
       chars.push({ y0: y0 + li * lineH - asc, y1: y0 + li * lineH + desc, row, line: li });
       placed.push({ text: line, x: sx, y: y0 + li * lineH });
     });
     const a = x.getImageData(0, 0, W, H).data;
     return { a, chars, total: gi, canvas: m, px, track, placed };
+  }
+  // Encher a largura: cada linha no tamanho em que a tinta dela ocupa a largura
+  // toda, e o bloco esticado (ou achatado) pra ocupar a altura
+  function fitMask(m, x, ls, W, H, blurPx, grow) {
+    const trackK = opts.tracking / 1000;
+    x.font = fontString(opts.weight, 100, opts.font);
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = x.strokeStyle = '#fff';
+    x.lineJoin = 'round';
+    const box = fitBox(W, H, ls.length);
+    const ink = ls.map((line) => {
+      const l = line.trimEnd();
+      const f = x.measureText(l || ' ');
+      const left = -(f.actualBoundingBoxLeft || 0);
+      const right = (f.actualBoundingBoxRight || 1) + Math.max(0, [...l].length - 1) * trackK * 100;
+      const asc = f.actualBoundingBoxAscent || 1;
+      return { left, w: Math.max(1, right - left), asc, h: Math.max(1, asc + (f.actualBoundingBoxDescent || 0)) };
+    });
+    const nat = ink.map((q) => (box.w / q.w) * q.h);
+    const { k, cap } = fitStretch(nat, box.h - box.gap * (ls.length - 1));
+    const hs = nat.map((h) => Math.min(h, cap) * k);
+    let y = (H - hs.reduce((a, b) => a + b, 0) - box.gap * (ls.length - 1)) / 2;
+    const chars = [];
+    const placed = [];
+    let gi = 0;
+    if (blurPx > 0) x.filter = `blur(${blurPx}px)`;
+    ls.forEach((line, li) => {
+      const q = ink[li];
+      const px = (Math.min(nat[li], cap) / q.h) * 100;
+      const track = trackK * px;
+      const sx = (W - (q.w * px) / 100) / 2 - (q.left * px) / 100;
+      const base = y + (q.asc * px * k) / 100;
+      x.font = fontString(opts.weight, px, opts.font);
+      x.setTransform(1, 0, 0, k, 0, base);
+      const row = [];
+      let pre = '';
+      [...line].forEach((ch, ci) => {
+        const cw = x.measureText(ch).width;
+        const cx = sx + x.measureText(pre + ch).width - cw + ci * track;
+        x.fillText(ch, cx, 0);
+        if (grow > 0) {
+          x.lineWidth = grow;
+          x.strokeText(ch, cx, 0);
+        }
+        row.push({ x0: cx, x1: cx + cw, idx: gi++ });
+        pre += ch;
+      });
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      chars.push({ y0: y, y1: y + hs[li], row, line: li });
+      placed.push({ text: line, x: sx, y: base, px, track, k });
+      y += hs[li] + box.gap;
+    });
+    return { a: x.getImageData(0, 0, W, H).data, chars, total: gi, canvas: m, px: placed[0].px, track: placed[0].track, placed };
   }
   function charAt(chars, px, py) {
     let best = chars[0];
@@ -236,17 +357,18 @@ export function createTypeEngine(canvas) {
   }
 
   // monta a lista de casas pro tamanho W×H (k = escala, pra exportar grande)
-  function build(W, H, k = 1) {
+  // share: o que as palavras da troca dividem (casa, ladrilho), ver buildWords
+  function build(W, H, k = 1, share = null) {
     const mode = opts.mode;
     const bgOn = bgPattern() !== 'none';
     const out = { W, H, k, cells: [], mask: null, c: 0, totalChars: 1, lines: 1 };
-    if (mode === 'icons') return buildIcons(out, bgOn);
-    const c = Math.max(3, opts.cell * k);
+    if (mode === 'icons') return opts.fit ? buildIconsFit(out, bgOn) : buildIcons(out, bgOn, share);
+    const c = Math.max(3, Math.min(opts.cell * k, share?.cell || Infinity));
     out.c = c;
     const blur = mode === 'tone' ? (opts.glow / 100) * c * 1.3 : 0;
     let force = null;
     if (opts.repeat) {
-      force = tileFit(H);
+      force = share?.px ? share : tileFit(H);
       W = out.W = force.W;
     }
     let M = textMask(Math.round(W), Math.round(H), blur, 0, force);
@@ -412,9 +534,8 @@ export function createTypeEngine(canvas) {
 
   // Só ícones: cada letra é uma grade 5×7 da tabela, sem fonte nenhuma. Linha
   // com acento ganha fileiras em cima (e embaixo, se tiver cedilha)
-  function buildIcons(out, bgOn) {
-    let { W } = out;
-    const { H } = out;
+  // a grade da palavra em casas: colunas e fileiras de cada linha
+  function iconGrid() {
     const ls = lines().map((l) => [...l]);
     const gs = ls.map((l) => l.map((ch) => glyphFor(ch)));
     const gapX = Math.max(0, Math.round(1 + opts.tracking / 100));
@@ -428,44 +549,59 @@ export function createTypeEngine(canvas) {
       lineY.push(yy + tops[li]);
       yy += tops[li] + GLYPH_H + bots[li] + gapY;
     });
-    const cols = Math.max(...lineCols);
-    const rows = yy - gapY;
+    return { ls, gs, gapX, lineCols, lineY, cols: Math.max(...lineCols), rows: yy - gapY };
+  }
+  function buildIcons(out, bgOn, share) {
+    let { W } = out;
+    const { H } = out;
+    const grd = iconGrid();
+    const { ls, gs, gapX, lineCols, lineY, rows } = grd;
+    const word = grd.cols; // colunas da palavra (na troca, o ladrilho é maior)
+    const cols = share?.tile ? share.tile - 2 : word;
+    const copies = share?.tile ? Math.max(1, Math.floor(share.tile / (word + 2))) : 1;
     let c;
     if (opts.repeat) {
       // fileira: a letra pela altura, e o ladrilho = a palavra + 2 casas de respiro
-      c = Math.max(2, ((H * 0.9) / rows) * (opts.size / 100));
+      c = share?.c || Math.max(2, ((H * 0.9) / rows) * (opts.size / 100));
       W = out.W = Math.ceil((cols + 2) * c);
-    } else c = Math.max(2, Math.min((W * 0.88) / cols, (H * 0.88) / rows) * (opts.size / 100));
+    } else if (share?.c) c = share.c;
+    else c = Math.max(2, Math.min((W * 0.88) / cols, (H * 0.88) / rows) * (opts.size / 100));
     out.c = c;
     out.lines = ls.length;
     const grid = new Uint8Array(cols * rows);
     const meta = [];
-    let gi = 0;
+    let first = 0; // índice da primeira letra da linha
     const put = (gx, gy, ch, li) => {
       if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return;
       grid[gy * cols + gx] = 1;
       meta[gy * cols + gx] = { ch, line: li };
     };
     gs.forEach((line, li) => {
-      const off = opts.align === 'left' ? 0 : opts.align === 'right' ? cols - lineCols[li] : Math.floor((cols - lineCols[li]) / 2);
-      line.forEach((g, ci) => {
-        const x0 = off + ci * (GLYPH_W + gapX);
+      const off = opts.align === 'left' ? 0 : opts.align === 'right' ? word - lineCols[li] : Math.floor((word - lineCols[li]) / 2);
+      for (let cp = 0; cp < copies; cp++) line.forEach((g, ci) => {
+        const gi = first + ci;
+        const x0 = off + Math.floor((cp * (cols + 2)) / copies) + ci * (GLYPH_W + gapX);
         const y0 = lineY[li];
         for (let y = 0; y < GLYPH_H; y++) for (let x = 0; x < GLYPH_W; x++) if (g.rows[y][x] === '#') put(x0 + x, y0 + y, gi, li);
         if (g.top) for (let y = 0; y < 2; y++) for (let x = 0; x < GLYPH_W; x++) if (g.top[y][x] === '#') put(x0 + x, y0 - MARK_TOP + y, gi, li);
         if (g.bottom) for (let y = 0; y < 2; y++) for (let x = 0; x < GLYPH_W; x++) if (g.bottom[y][x] === '#') put(x0 + x, y0 + GLYPH_H + y, gi, li);
-        gi++;
       });
+      first += line.length;
     });
-    out.totalChars = Math.max(1, gi);
-    const ox = (W - cols * c) / 2;
-    const oy = (H - rows * c) / 2;
+    out.totalChars = Math.max(1, first);
+    let ox = (W - cols * c) / 2;
+    let oy = (H - rows * c) / 2;
+    // trocando de palavra com fundo, todas caem na mesma grade
+    if (share?.snap) {
+      ox = W / 2 - Math.round((W / 2 - ox) / c) * c;
+      oy = H / 2 - Math.round((H / 2 - oy) / c) * c;
+    }
     const on = (i, j) => i >= 0 && j >= 0 && i < cols && j < rows && grid[j * cols + i] === 1;
     // o fundo também em casas do mesmo tamanho, pra cobrir a tela toda
     const bi0 = -Math.ceil(ox / c);
     const bj0 = -Math.ceil(oy / c);
-    const bi1 = cols + Math.ceil(ox / c);
-    const bj1 = rows + Math.ceil(oy / c);
+    const bi1 = Math.ceil((W - ox) / c);
+    const bj1 = Math.ceil((H - oy) / c);
     for (let j = bgOn ? bj0 : 0; j < (bgOn ? bj1 : rows); j++)
       for (let i = bgOn ? bi0 : 0; i < (bgOn ? bi1 : cols); i++) {
         const inside = on(i, j);
@@ -479,9 +615,246 @@ export function createTypeEngine(canvas) {
     return out;
   }
 
+  // Só ícones enchendo a largura: cada linha com a casa do tamanho que faz ela
+  // ocupar o quadro, e a letra ganha fileiras (ou colunas) pra encher a altura.
+  // As casas continuam quadradas e o traço continua com uma casa.
+  function buildIconsFit(out, bgOn) {
+    const { W, H } = out;
+    const { ls, gs, gapX } = iconGrid();
+    const box = fitBox(W, H, gs.length);
+    const marks = gs.map((l) => [l.some((g) => g.top) ? MARK_TOP : 0, l.some((g) => g.bottom) ? MARK_BOTTOM : 0]);
+    const natCols = gs.map((l) => Math.max(1, l.length * (GLYPH_W + gapX) - gapX));
+    const nat = gs.map((_, li) => (box.w / natCols[li]) * (GLYPH_H + marks[li][0] + marks[li][1]));
+    const { k, cap } = fitStretch(nat, box.h - box.gap * (gs.length - 1));
+    // quais fileiras (ou colunas) repetir: as que não são barra da letra
+    const longRun = (cells) => cells.join('').split('.').some((r) => r.length >= 3);
+    const spread = (n, want, isBar) => {
+      const all = Array.from({ length: n }, (_, i) => i);
+      const free = all.filter((i) => !isBar(i));
+      // do meio pra fora: a sobra não entorta a letra
+      const pool = (free.length ? free : all).sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2));
+      const times = all.map(() => 1);
+      for (let e = 0; e < want - n; e++) times[pool[e % pool.length]]++;
+      return all.flatMap((i) => Array(times[i]).fill(i));
+    };
+    const rowsOf = gs.map((l, li) => {
+      const natH = Math.min(nat[li], cap) * k;
+      const mk = marks[li][0] + marks[li][1];
+      let c = (box.w / natCols[li]) * Math.min(1, k);
+      if (Math.min(nat[li], cap) < nat[li]) c = natH / (GLYPH_H + mk);
+      const rows = Math.max(GLYPH_H, Math.round(natH / c) - mk);
+      const cols = Math.max(natCols[li], Math.min(l.length * 15 + (l.length - 1) * gapX, Math.floor(box.w / c + 0.01)));
+      return { c, rows, cols, mk, h: (rows + mk) * c };
+    });
+    let y = (H - rowsOf.reduce((a, r) => a + r.h, 0) - box.gap * (gs.length - 1)) / 2;
+    const keys = new Set();
+    let first = 0;
+    gs.forEach((l, li) => {
+      const { c, rows, cols, h } = rowsOf[li];
+      const x0 = (W - cols * c) / 2;
+      const room = cols - gapX * Math.max(0, l.length - 1);
+      const J = li * 1024;
+      const put = (gx, gy, ch) => {
+        const key = (J + gy) * 4096 + gx;
+        if (keys.has(key)) return;
+        keys.add(key);
+        out.cells.push({ i: gx, j: J + gy, x: x0 + (gx + 0.5) * c, y: y + (gy + 0.5) * c, s: c, rot: 0, shape: 0, tone: 1, ring: 0, ch, line: li, bg: false });
+      };
+      let gx = 0;
+      l.forEach((g, ci) => {
+        const w = Math.max(GLYPH_W, Math.floor(((ci + 1) * room) / l.length) - Math.floor((ci * room) / l.length));
+        const rm = spread(GLYPH_H, rows, (r) => longRun([...g.rows[r]]));
+        const cm = spread(GLYPH_W, w, (q) => longRun(g.rows.map((r) => r[q])));
+        rm.forEach((r, yy) => cm.forEach((q, xx) => g.rows[r][q] === '#' && put(gx + xx, marks[li][0] + yy, first + ci)));
+        const off = Math.floor((w - GLYPH_W) / 2);
+        for (let r = 0; r < 2; r++)
+          for (let q = 0; q < GLYPH_W; q++) {
+            if (g.top?.[r][q] === '#') put(gx + off + q, r, first + ci);
+            if (g.bottom?.[r][q] === '#') put(gx + off + q, marks[li][0] + rows + r, first + ci);
+          }
+        gx += w + gapX;
+      });
+      first += ls[li].length;
+      y += h + box.gap;
+    });
+    out.totalChars = Math.max(1, first);
+    out.lines = gs.length;
+    out.c = Math.min(...rowsOf.map((r) => r.c));
+    out.on = (i, j) => i >= 0 && keys.has(j * 4096 + i);
+    if (bgOn) {
+      // o fundo numa grade só dele, sempre a mesma: falta onde tem letra
+      const c = Math.max(W, H) / 30;
+      const n = Math.ceil(W / 2 / c);
+      const m = Math.ceil(H / 2 / c);
+      const hit = new Set();
+      for (const q of out.cells) {
+        const a = (v) => Math.ceil(v / c - 0.5);
+        for (let j = a(q.y - q.s / 2 - H / 2); (j + 0.5) * c <= q.y + q.s / 2 - H / 2; j++) for (let i = a(q.x - q.s / 2 - W / 2); (i + 0.5) * c <= q.x + q.s / 2 - W / 2; i++) hit.add(j * 4096 + i);
+      }
+      for (let j = -m; j < m; j++)
+        for (let i = -n; i < n; i++) {
+          if (hit.has(j * 4096 + i)) continue;
+          out.cells.push({ i, j, x: W / 2 + (i + 0.5) * c, y: H / 2 + (j + 0.5) * c, s: c, rot: 0, shape: 0, tone: 0, ring: 0, ch: 0, line: 0, bg: true });
+        }
+    }
+    return out;
+  }
+
+  // ---------- trocar de palavra ----------
+  // a maior casa em que a palavra ainda se lê (9 casas de altura por letra):
+  // na mesma lista tem palavra curta e comprida, e a comprida virava borrão
+  function wordCell(W, H, fit) {
+    const N = 9;
+    if (fit) return (fit.px * 0.7) / N;
+    const x = document.createElement('canvas').getContext('2d');
+    x.font = fontString(opts.weight, 100, opts.font);
+    const ls = lines();
+    const wide = ls.map((l) => Math.max(1, x.measureText(l).width + Math.max(0, [...l].length - 1) * opts.tracking * 0.1));
+    if (opts.fit) {
+      const box = fitBox(W, H, ls.length);
+      const nat = wide.map((w) => (box.w / w) * 72);
+      const { k, cap } = fitStretch(nat, box.h - box.gap * (ls.length - 1));
+      const perLetter = Math.min(...ls.map((l, i) => (Math.min(1, cap / nat[i]) * box.w) / Math.max(1, [...l].length)));
+      return Math.min((Math.min(...nat, cap) * k) / N, perLetter / 6);
+    }
+    const lead = opts.leading / 100;
+    const px = Math.min((W * 88) / Math.max(...wide), (H * 0.88) / (ls.length * lead - (lead - 1))) * (opts.size / 100);
+    return (px * 0.7) / N;
+  }
+  // Uma casa por palavra da lista. only: quais montar (exportando grande, só as
+  // duas que aparecem). Repetindo, todas usam o mesmo ladrilho, com a palavra
+  // curta repetida dentro, pra fileira de uma virar a da outra.
+  function buildWords(W, H, k, only) {
+    const list = parseWords(opts.wordList);
+    const icons = opts.mode === 'icons';
+    const bgOn = bgPattern() !== 'none';
+    const shares = list.map(() => null);
+    const each = (fn) =>
+      list.map((w, i) => {
+        lineSet = wrapWord(w, W, H);
+        try {
+          return fn(i);
+        } finally {
+          lineSet = null;
+        }
+      });
+    if (opts.repeat) {
+      const fits = each(() => (icons ? iconGrid() : tileFit(H)));
+      const wide = fits.map((f) => (icons ? f.cols + 2 : f.W));
+      const big = Math.max(...wide);
+      // ladrilho em que sobra menos vazio (1 a 3 vezes a palavra mais larga)
+      let tile = big;
+      let waste = Infinity;
+      for (let q = 1; q <= 3; q++) {
+        const P = big * q;
+        if (!icons && P > 30000) break;
+        const v = wide.reduce((a, w) => a + 1 - (Math.floor(P / w + 1e-6) * w) / P, 0) + q * 0.05;
+        if (v < waste) ((waste = v), (tile = P));
+      }
+      const c = icons ? Math.max(2, ((H * 0.9) / Math.max(...fits.map((f) => f.rows))) * (opts.size / 100)) : 0;
+      fits.forEach((f, i) => (shares[i] = icons ? { tile, c } : { px: f.px, padX: f.padX, W: tile, copies: Math.max(1, Math.floor(tile / f.W + 1e-6)) }));
+    } else if (icons && bgOn && !opts.fit) {
+      const gr = each(() => iconGrid());
+      const c = Math.max(2, Math.min(...gr.map((g) => Math.min((W * 0.88) / g.cols, (H * 0.88) / g.rows))) * (opts.size / 100));
+      shares.fill({ c, snap: true });
+    }
+    if (opts.mode === 'pixel' || opts.mode === 'fill') {
+      const cs = each((i) => wordCell(W, H, shares[i]));
+      // com fundo, a grade é uma só pra todas
+      const low = Math.min(...cs);
+      cs.forEach((c, i) => (shares[i] = { ...shares[i], cell: bgOn ? low : c }));
+    }
+    return each((i) => {
+      if (only && !only.includes(i)) return null;
+      const L = build(W, H, k, shares[i]);
+      if (L.mask) L.mask = null; // só a borda exata usa: aqui é só peso
+      L.word = i;
+      return L;
+    });
+  }
+  // a palavra de cada vez: fica parada, viaja, fica parada...
+  function wordTiming() {
+    const n = opts.wordsOn ? parseWords(opts.wordList).length : 0;
+    if (n < 2) return null;
+    const hold = opts.wordHold;
+    const move = (WAY_SEC[opts.wordWay] || 1.6) / opts.speed;
+    return { n, hold, move, one: hold + move, all: n * (hold + move) };
+  }
+  function wordAt(t) {
+    const T = wordTiming();
+    if (!T) return { w: 0, next: 0, p: 0 };
+    // o zero da volta é no meio da 1ª parada: o vídeo começa e termina com a
+    // palavra quieta, e a emenda não aparece
+    const s = (((t + T.hold / 2) % T.all) + T.all) % T.all;
+    const w = Math.min(T.n - 1, Math.floor(s / T.one));
+    const q = s - w * T.one;
+    return { w, next: (w + 1) % T.n, p: q <= T.hold ? 0 : Math.min(1, (q - T.hold) / T.move) };
+  }
+  // quem vira quem, da palavra w pra seguinte (só depende das casas)
+  function wordTrans(L, w, next) {
+    const F = L.flow;
+    if (F.trans[w]) return F.trans[w];
+    const side = (Lw) => {
+      const cells = Lw.cells.filter((c) => !c.bg);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const c of cells) {
+        x0 = Math.min(x0, c.x);
+        x1 = Math.max(x1, c.x);
+        y0 = Math.min(y0, c.y);
+        y1 = Math.max(y1, c.y);
+      }
+      if (opts.repeat) ((x0 = 0), (x1 = Lw.W));
+      const r = (v, a, b) => Math.round(((v - a) / Math.max(1e-6, b - a)) * 2000) / 2000;
+      return { cells, w: x1 - x0, h: y1 - y0, pts: cells.map((c) => ({ x: b1(r(c.x, x0, x1)), y: b1(r(c.y, y0, y1)) })) };
+    };
+    const b1 = (v) => (Number.isFinite(v) ? v : 0.5);
+    const A = side(F.Ls[w]);
+    const B = side(F.Ls[next]);
+    const pairs = pairUp(A.pts, B.pts, (A.w + B.w) / Math.max(1e-6, A.h + B.h));
+    for (const q of pairs) {
+      q.ia = q.a;
+      q.ib = q.b;
+      q.a = A.cells[q.ia];
+      q.b = B.cells[q.ib];
+      // sorteio pelo número da casa (não da ordem): a tela e o PNG saem iguais
+      const own = q.kind === 'in' ? q.b : q.a;
+      q.h = rnd((own.i + 512) * 8192 + own.j, 5);
+      q.h2 = rnd((own.i + 512) * 8192 + own.j, 6);
+    }
+    // desenha na ordem da palavra velha e, da metade em diante, na da nova:
+    // forma por cima de forma não troca de lugar quando para
+    const order = (k) => [...pairs].sort((p, q) => p[k] - q[k]);
+    return (F.trans[w] = { a: order('ia'), b: order('ib') });
+  }
+  // o fundo de todas as palavras junto: cada casa sabe em quais ela aparece
+  function wordBackdrop(L) {
+    const F = L.flow;
+    if (F.bg) return F.bg;
+    const merge = opts.repeat || ['none', 'wave'].includes(opts.curve || 'none');
+    const map = new Map();
+    let ref = null;
+    F.Ls.forEach((Lw, w) => {
+      if (!Lw) return;
+      for (const cell of Lw.cells) {
+        if (!cell.bg) continue;
+        ref ||= cell;
+        const key = `${Math.round((cell.x - ref.x) / cell.s)},${Math.round((cell.y - ref.y) / cell.s)}${merge ? '' : ',' + w}`;
+        let e = map.get(key);
+        if (!e) map.set(key, (e = { cell, L: Lw, on: [], d: 0.8 * (cell.x / Lw.W) + 0.2 * rnd(map.size, 8) }));
+        e.on[w] = 1;
+      }
+    });
+    return (F.bg = [...map.values()]);
+  }
+
   // escolhe forma, giro, cor e tamanho de cada casa (sem tempo)
   function decorate(L) {
+    if (!L.flow) return decorateOne(L);
+    for (const Lw of L.flow.Ls) if (Lw) decorateOne(Lw);
+  }
+  function decorateOne(L) {
     if (!atlas || !opts) return;
+    L.fall = null; // a pilha depende do tamanho de cada forma
     const n = atlas.keys.length;
     const pal = opts.palette;
     const colors = pal.colors.length ? pal.colors : [pal.ink || '#f2efe6'];
@@ -568,7 +941,7 @@ export function createTypeEngine(canvas) {
       let ci;
       if (cell.bg) ci = fullBg && knock ? pickBg(hash(i, j, seed + 11) * 0.999) : -1;
       else if (opts.colorBy === 'letter') ci = cell.ch % colors.length;
-      else if (opts.colorBy === 'line') ci = cell.line % colors.length;
+      else if (opts.colorBy === 'line') ci = (opts.wordsOn ? L.word || 0 : cell.line) % colors.length; // trocando: uma cor por palavra
       else if (opts.colorBy === 'tone') {
         const v = opts.mode === 'outline' ? cell.ring / Math.max(1, opts.rings - 1) : 1 - cell.tone;
         ci = Math.min(colors.length - 1, Math.floor(Math.max(0, v) * colors.length));
@@ -688,6 +1061,11 @@ export function createTypeEngine(canvas) {
 
   // ---------- movimento ----------
   function frame(cell, L, inst, ph, pm, live) {
+    const f = place(cell, L, inst, ph, pm);
+    return f && live ? withMouse(f, cell, L) : f;
+  }
+  // onde a casa está, sem o mouse
+  function place(cell, L, inst, ph, pm) {
     const th = ph * TAU;
     let x = cell.x;
     let y = cell.y;
@@ -743,8 +1121,12 @@ export function createTypeEngine(canvas) {
     y = cv.y;
     rot += cv.rot;
     sc *= cv.sc;
-    if (live) {
-      // mouse
+    return { x, y, rot, sc, fx: inst.flip ? -1 : 1 };
+  }
+  function withMouse(f, cell, L) {
+    let { x, y, rot, sc } = f;
+    const c = cell.s;
+    {
       if (mouse.amt > 0.001 && opts.hover && opts.hover !== 'off') {
         const R = Math.min(L.CW, L.CH) * (opts.hover === 'explode' ? 0.28 : 0.2);
         const dx = x - mouse.x;
@@ -784,12 +1166,18 @@ export function createTypeEngine(canvas) {
         }
       }
     }
-    return { x, y, rot, sc, fx: inst.flip ? -1 : 1 };
+    return { x, y, rot, sc, fx: f.fx };
   }
 
   // ---------- desenho ----------
+  // quanto dura a volta inteira, em segundos
+  const period = () => wordTiming()?.all || LOOP_SEC / opts.speed;
+  // trocando de palavra, o resto do movimento dá voltas inteiras dentro da
+  // volta das palavras: tudo emenda junto
   function phaseAt(t) {
-    return ((((t * opts.speed) / LOOP_SEC) % 1) + 1) % 1;
+    const P = period();
+    const laps = Math.max(1, Math.round((P * opts.speed) / LOOP_SEC));
+    return ((((t / P) * laps) % 1) + 1) % 1;
   }
   const simpleLayout = () => !opts.repeat && (opts.curve || 'none') === 'none';
   const is3D = () => !!opts.depth3d && !(opts.mode === 'fill' && opts.crisp && simpleLayout());
@@ -803,20 +1191,25 @@ export function createTypeEngine(canvas) {
   }
 
   // quadrado de lado s, girado, em volta de (x, y) (sentido horário na tela)
-  function square(x, y, s, rot) {
+  // fx: largura (o bloco virando de lado, na troca de palavra)
+  function square(x, y, s, rot, fx = 1) {
     const h = s / 2;
+    const w = h * Math.min(1, Math.abs(fx));
     const cr = Math.cos(rot);
     const sr = Math.sin(rot);
     return [
-      [-h, -h],
-      [h, -h],
-      [h, h],
-      [-h, h],
+      [-w, -h],
+      [w, -h],
+      [w, h],
+      [-w, h],
     ].map(([a, b]) => [x + a * cr - b * sr, y + a * sr + b * cr]);
   }
 
   // tudo o que vai ser desenhado, na ordem: fundo, depois letras
-  function collect(L, ph, pm, live) {
+  function collect(L, t, live) {
+    const pm = phaseAt(t);
+    const ph = opts.motion === 'none' ? 0 : pm;
+    const root = L;
     const simple = simpleLayout();
     const crisp = opts.mode === 'fill' && opts.crisp && !!L.mask && simple;
     const bgPat = bgPattern();
@@ -825,19 +1218,111 @@ export function createTypeEngine(canvas) {
     const colors = opts.palette.colors.length ? opts.palette.colors : [opts.palette.ink];
     const bg = [];
     const txt = [];
-    for (const inst of instances(L, pm))
+    const add = (cell, inst, f, s) => {
+      if (s < 0.3) return;
+      const m = s * (cube ? 1.8 + (opts.depth ?? 100) / 100 : 1) + 2;
+      if (f.x < -m || f.y < -m || f.x > L.CW + m || f.y > L.CH + m) return;
+      const color = !cell.bg && inst.shift && cell.ci >= 0 ? colors[(cell.ci + inst.shift) % colors.length] : cell.color;
+      (cell.bg ? bg : txt).push({ cell, inst, x: f.x, y: f.y, rot: f.rot, s, fx: f.fx, shape: cell.shape, color });
+    };
+    const now = L.flow ? wordAt(t) : null;
+    if (now) L = L.flow.Ls[now.w];
+    if (now) collectWords(now, add);
+    else if (opts.motion === 'fall') collectFall(add);
+    else for (const inst of instances(L, pm))
       for (const cell of L.cells) {
         if (cell.edge && !crisp) continue;
         if (!cell.bg && knock && !crisp) continue;
         const f = frame(cell, L, inst, ph, pm, live);
         if (!f) continue;
-        const s = cell.size * f.sc;
-        if (s < 0.3) continue;
-        const m = s * (cube ? 1.8 + (opts.depth ?? 100) / 100 : 1) + 2;
-        if (f.x < -m || f.y < -m || f.x > L.CW + m || f.y > L.CH + m) continue;
-        const color = !cell.bg && inst.shift && cell.ci >= 0 ? colors[(cell.ci + inst.shift) % colors.length] : cell.color;
-        (cell.bg ? bg : txt).push({ cell, inst, x: f.x, y: f.y, rot: f.rot, s, fx: f.fx, shape: cell.shape, color });
+        add(cell, inst, f, cell.size * f.sc);
       }
+
+    // cair: a trajetória de cada forma já está calculada (dropPlan)
+    function collectFall(add) {
+      const insts = instances(L, 0);
+      const still = (cell, inst) => place(cell, L, inst, 0, 0);
+      for (const inst of insts) for (const cell of L.cells) {
+        if (!cell.bg) continue;
+        const f = still(cell, inst);
+        if (f) add(cell, inst, live ? withMouse(f, cell, L) : f, cell.size * f.sc);
+      }
+      const key = [L.CW, opts.amount, opts.curve, opts.bend, opts.offset, opts.rowAlt].join('|');
+      if (L.fall?.key !== key) {
+        const items = [];
+        for (const inst of insts) for (const cell of L.cells) {
+          if (cell.bg || cell.edge) continue;
+          const f = still(cell, inst);
+          const s = f ? cell.size * f.sc : 0;
+          if (s < 0.3 || f.x < -s / 2 || f.x > L.CW + s / 2 || f.y < -s / 2 || f.y > L.CH + s / 2) continue;
+          items.push({ x: f.x, y: f.y, rot: f.rot, s, fx: f.fx, cell, inst, id: (cell.i + 512) * 8192 + cell.j + inst.row * 131 + Math.round(inst.dx / L.W) * 17 });
+        }
+        L.fall = { key, plan: dropPlan(items, { W: L.CW, H: L.CH, amount: opts.amount / 100 }) };
+      }
+      const { plan } = L.fall;
+      for (const o of plan.items) {
+        const f = { ...fallLoop(o, plan, ph, L.CH), sc: 1, fx: o.fx };
+        const g = live ? withMouse(f, o.cell, L) : f;
+        add(o.cell, o.inst, g, o.s * g.sc);
+      }
+    }
+
+    // trocar de palavra: parada, é a palavra como sempre; viajando, cada par
+    // sai da casa velha e chega na nova (as duas com curva e movimento)
+    function collectWords({ w, next, p }, add) {
+      const F = root.flow;
+      const way = opts.wordWay;
+      const insts = instances(L, pm);
+      const e = (d) => {
+        const k = Math.min(1, Math.max(0, (p - d * 0.5) / 0.5));
+        return k * k * (3 - 2 * k);
+      };
+      if (bgPat !== 'none')
+        for (const inst of insts)
+          for (const o of wordBackdrop(root)) {
+            const a = o.on[w] || 0;
+            const b = o.on[next] || 0;
+            const k = p && a !== b ? a + (b - a) * e(o.d) : a;
+            if (k <= 0.001) continue;
+            const f = frame(o.cell, o.L, inst, ph, pm, live);
+            if (f) add(o.cell, inst, f, o.cell.size * f.sc * k);
+          }
+      if (knock) return; // a letra é o buraco: quem troca é o fundo
+      if (!p) {
+        for (const inst of insts)
+          for (const cell of L.cells) {
+            if (cell.bg) continue;
+            const f = frame(cell, L, inst, ph, pm, live);
+            if (f) add(cell, inst, f, cell.size * f.sc);
+          }
+        return;
+      }
+      const Lb = F.Ls[next];
+      const T = wordTrans(root, w, next);
+      const W = L.CW;
+      const H = L.CH;
+      const pad = Math.max(L.c, Lb.c) * (cube ? 1.8 + (opts.depth ?? 100) / 100 : 1.2) * (opts.curve === 'bulge' ? 2 : 1) + 4;
+      const end = (f, cell) => ({ x: f.x, y: f.y, rot: f.rot, s: cell.size * f.sc });
+      const both = [];
+      for (const inst of insts)
+        for (const q of p < 0.5 ? T.a : T.b) {
+          const fa = place(q.a, L, inst, ph, pm);
+          const fb = place(q.b, Lb, inst, ph, pm);
+          if (!fa || !fb) continue;
+          // fileira repetida: quem está fora do quadro nas duas pontas não viaja
+          if (Math.max(fa.x, fb.x) < -pad || Math.min(fa.x, fb.x) > W + pad) continue;
+          const a = end(fa, q.a);
+          const b = end(fb, q.b);
+          const lp = localProgress(way, p, wordDelay(way, { ua: a.x / W, va: a.y / H, ub: b.x / W, h: q.h }));
+          const same = q.a.shape === q.b.shape && q.a.color === q.b.color;
+          const v = travel(way, a, b, lp, { W, H, h: q.h, h2: q.h2, kind: q.kind, same, pad });
+          const cell = v.side ? q.b : q.a;
+          let f = { x: v.x, y: v.y, rot: v.rot, sc: 1, fx: v.fx * (inst.flip ? -1 : 1) };
+          if (live) f = withMouse(f, cell, L);
+          both.push([cell, inst, f, v.s * f.sc]);
+        }
+      for (const o of both) add(...o);
+    }
     const img = (it) => ({ k: 'img', x: it.x, y: it.y, rot: it.rot, s: it.s, fx: it.fx, shape: it.shape, color: it.color });
     const bgOps = [];
     for (const it of bg) {
@@ -856,7 +1341,7 @@ export function createTypeEngine(canvas) {
       const fronts = [];
       const sorted = [...txt].sort((a, b) => -(a.x * sx + a.y * sy) + (b.x * sx + b.y * sy));
       for (const it of sorted) {
-        const P = square(it.x, it.y, it.s, it.rot);
+        const P = square(it.x, it.y, it.s, it.rot, it.fx);
         const ex = it.s * dk * sx;
         const ey = it.s * dk * sy;
         const fc = faceColors(it.color);
@@ -895,7 +1380,7 @@ export function createTypeEngine(canvas) {
       }
       g.setTransform(1, 0, 0, 1, o.x, o.y);
       if (o.rot) g.rotate(o.rot);
-      if (o.fx < 0) g.scale(-1, 1);
+      if (o.fx !== 1) g.scale(o.fx, 1);
       g.drawImage(sprite(o.shape, o.color), -o.s / 2, -o.s / 2, o.s, o.s);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -904,8 +1389,6 @@ export function createTypeEngine(canvas) {
   // opaque: pinta o fundo mesmo com "Sem fundo" ligado (vídeo e Textura)
   function paint(c2, L, t, live, opaque = false) {
     const pal = opts.palette;
-    const ph = opts.motion === 'none' ? 0 : phaseAt(t);
-    const pm = phaseAt(t);
     c2.setTransform(1, 0, 0, 1, 0, 0);
     c2.globalCompositeOperation = 'source-over';
     const clear = !!opts.noBg && !opaque;
@@ -915,7 +1398,7 @@ export function createTypeEngine(canvas) {
       c2.fillRect(0, 0, L.CW, L.CH);
     }
     if (!atlas) return;
-    const C = collect(L, ph, pm, live);
+    const C = collect(L, t, live);
     if (live) lastItems = C.txt;
     if (C.crisp && C.knock) {
       // vazado na Preenchida: o padrão em tudo, a letra exata é o buraco
@@ -1021,20 +1504,20 @@ export function createTypeEngine(canvas) {
     L.cells.push(...extra);
   }
 
-  function getLayout(W, H, k = 1) {
+  function getLayout(W, H, k = 1, only = null) {
     const rows = opts.repeat ? Math.max(1, opts.rows | 0) : 1;
     const sig = `${W}x${H}x${k}x${rows}`;
     if (layoutCache && layoutCache.sig === sig) return layoutCache;
     if (recLayout && recLayout.sig === sig) return recLayout;
-    const L = build(W, H / rows, k);
-    L.CW = W;
-    L.CH = H;
-    L.rowsN = rows;
+    const Ls = opts.wordsOn ? buildWords(W, H / rows, k, only) : [build(W, H / rows, k)];
+    for (const Lw of Ls) if (Lw) ((Lw.CW = W), (Lw.CH = H), (Lw.rowsN = rows));
+    const L = Ls.find(Boolean);
+    if (Ls.length > 1) L.flow = { Ls, trans: [], bg: null };
     fillCellsForCrisp(L);
     decorate(L);
     L.sig = sig;
     if (rec && W === rec.canvas.width && H === rec.canvas.height) recLayout = L;
-    else if (k === 1) layoutCache = L;
+    else if (k === 1 && !only) layoutCache = L;
     return L;
   }
 
@@ -1043,7 +1526,7 @@ export function createTypeEngine(canvas) {
   }
   function animating() {
     if (!opts) return false;
-    return opts.motion !== 'none' || (opts.repeat && opts.marquee) || (opts.curveMove && (opts.curve || 'none') !== 'none');
+    return opts.motion !== 'none' || !!wordTiming() || (opts.repeat && opts.marquee) || (opts.curveMove && (opts.curve || 'none') !== 'none');
   }
   function draw(t = time()) {
     if (!opts) return;
@@ -1073,10 +1556,37 @@ export function createTypeEngine(canvas) {
   }
 
   // ---------- API ----------
+  // o que não combina sai aqui, num lugar só (o painel esconde os mesmos)
+  function normal(o) {
+    const n = { ...o };
+    const list = n.words ? parseWords(n.wordList) : [];
+    n.wordsOn = list.length > 1;
+    n.wordHold = Math.max(0.1, (n.wordHold ?? 10) / 10);
+    if (n.words && !n.wordsOn) n.text = list[0] || '';
+    n.fit = !!n.fitWidth && !n.repeat && n.curve !== 'arc' && n.curve !== 'circle';
+    n.fitBend = n.fit && (n.curve === 'wave' || n.curve === 'skew') ? n.bend : 0;
+    if (n.words) {
+      n.letters = {};
+      n.editLetters = false;
+      if (['assemble', 'type', 'fall'].includes(n.motion)) n.motion = 'none';
+    }
+    if (n.motion === 'fall') n.marquee = n.curveMove = false;
+    // as formas saem do lugar: a borda exata cortaria todas no caminho
+    if (n.words || n.motion === 'fall') n.crisp = n.solid = false;
+    return n;
+  }
+  // volta pro começo de uma palavra (a que está sendo digitada)
+  function showWord(i) {
+    const T = opts && wordTiming();
+    const at = T ? Math.min(T.n - 1, Math.max(0, i)) * T.one - T.hold / 2 : 0;
+    pausedAt = at;
+    t0 = performance.now() - at * 1000;
+    kick();
+  }
   function setOptions(o) {
     const prev = opts;
-    opts = { ...o };
-    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock'];
+    opts = normal(o);
+    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
     if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = recLayout = null;
     else if (decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) {
@@ -1146,10 +1656,12 @@ export function createTypeEngine(canvas) {
     const c = document.createElement('canvas');
     [c.width, c.height] = size;
     const k = Math.max(...size) / Math.max(canvas.width, canvas.height);
-    const L = getLayout(c.width, c.height, k);
+    const t = time();
+    const now = wordAt(t);
+    const L = getLayout(c.width, c.height, k, opts.wordsOn ? [now.w, now.next] : null);
     const g = c.getContext('2d');
     if (!g) throw new Error('Canvas grande demais para gerar PNG');
-    paint(g, L, time(), false, opaque);
+    paint(g, L, t, false, opaque);
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
@@ -1161,7 +1673,7 @@ export function createTypeEngine(canvas) {
     const H = canvas.height;
     const L = getLayout(W, H);
     const t = time();
-    const C = collect(L, opts.motion === 'none' ? 0 : phaseAt(t), phaseAt(t), false);
+    const C = collect(L, t, false);
     const defs = opts.shapeDefs;
     const keys = atlas.keys;
     const masks = new Set();
@@ -1175,7 +1687,7 @@ export function createTypeEngine(canvas) {
           if (!def) return '';
           if (def.maskId) masks.add(key);
           const deg = r((o.rot * 180) / Math.PI);
-          return `<g transform="translate(${r(o.x)} ${r(o.y)})${deg ? ` rotate(${deg})` : ''}${o.fx < 0 ? ' scale(-1 1)' : ''} translate(${r(-o.s / 2)} ${r(-o.s / 2)})">${def.draw(r(o.s), o.color, 'tl')}</g>`;
+          return `<g transform="translate(${r(o.x)} ${r(o.y)})${deg ? ` rotate(${deg})` : ''}${o.fx !== 1 ? ` scale(${r(o.fx)} 1)` : ''} translate(${r(-o.s / 2)} ${r(-o.s / 2)})">${def.draw(r(o.s), o.color, 'tl')}</g>`;
         })
         .join('');
     let extraDefs = '';
@@ -1185,14 +1697,19 @@ export function createTypeEngine(canvas) {
       const M = L.mask;
       const fam = fontData ? 'KataSvgFont' : opts.font;
       if (fontData) extraDefs += `<style>@font-face{font-family:"KataSvgFont";src:url(${fontData});font-weight:100 900;}</style>`;
+      const attrs = `font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" xml:space="preserve"`;
+      // enchendo a largura cada linha tem tamanho e esticada próprios: um
+      // <text> por linha. O clipPath só aceita texto direto (ou um <use>)
+      const each = (extra) => M.placed.map((p) => `<text ${attrs} ${extra} font-size="${r(p.px)}" letter-spacing="${r(p.track)}" transform="translate(${r(p.x)} ${r(p.y)}) scale(1 ${Math.round(p.k * 1e4) / 1e4})">${esc(p.text)}</text>`).join('');
+      const letter = (extra = '') => (opts.fit ? each(extra) : `<use href="#kt-text" ${extra}/>`);
       const tspans = M.placed.map((p) => `<tspan x="${r(p.x)}" y="${r(p.y)}">${esc(p.text)}</tspan>`).join('');
-      extraDefs += `<text id="kt-text" font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" font-size="${r(M.px)}" letter-spacing="${r(M.track)}" xml:space="preserve">${tspans}</text>`;
+      if (!opts.fit) extraDefs += `<text id="kt-text" font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" font-size="${r(M.px)}" letter-spacing="${r(M.track)}" xml:space="preserve">${tspans}</text>`;
       if (C.knock) {
-        extraDefs += `<mask id="kt-knock"><rect width="${W}" height="${H}" fill="#fff"/><use href="#kt-text" fill="#000"/></mask>`;
+        extraDefs += `<mask id="kt-knock"><rect width="${W}" height="${H}" fill="#fff"/>${letter('fill="#000"')}</mask>`;
         body = `<g mask="url(#kt-knock)">${bgSvg}</g>`;
       } else {
-        extraDefs += `<clipPath id="kt-clip"><use href="#kt-text"/></clipPath>`;
-        const solid = opts.solid ? `<use href="#kt-text" fill="${solidColor()}"/>` : '';
+        extraDefs += `<clipPath id="kt-clip">${letter()}</clipPath>`;
+        const solid = opts.solid ? letter(`fill="${solidColor()}"`) : '';
         body = `${solid}${bgSvg}<g clip-path="url(#kt-clip)">${svgOps(C.txtOps)}</g>`;
       }
     } else body = bgSvg + svgOps(C.txtOps);
@@ -1251,14 +1768,15 @@ export function createTypeEngine(canvas) {
       onDone?.(cancelled ? null : { blob: new Blob(chunks, { type }), mimeType: type });
     };
     // começa no zero do loop, pra o vídeo fechar certinho
-    const per = LOOP_SEC / opts.speed;
+    const per = period();
     const now = time();
     // as casas crescem junto com o vídeo, pra ele sair igual à prévia
     const k = size ? Math.max(...size) / Math.max(canvas.width, canvas.height) : 1;
     rec = { recorder, canvas: recCanvas, ctx: recCtx, k, track: stream.getVideoTracks()[0], start: 0, dur: per, from: Math.ceil(now / per) * per };
     try {
       // monta as casas antes de contar o tempo: em 1080p isso demora um pouco
-      getLayout(recCanvas.width, recCanvas.height, k);
+      const L = getLayout(recCanvas.width, recCanvas.height, k);
+      L.flow?.Ls.forEach((_, w) => wordTrans(L, w, (w + 1) % L.flow.Ls.length));
       recorder.start();
     } catch (err) {
       console.error(err);
@@ -1294,6 +1812,8 @@ export function createTypeEngine(canvas) {
     setOptions,
     setSize,
     setPointer,
+    showWord,
+    period,
     burst,
     letterAt,
     invalidate,
