@@ -467,6 +467,22 @@ Os cinco jeitos já funcionam na branch `textura-dithers`, em `src/modules/textu
 - Ler sem trocar de branch: `git show origin/textura-dithers:src/modules/texture/grain.js`
 - Ver tudo que a branch mudou: `git diff origin/main...origin/textura-dithers -- src/modules tests`
 
+**Do estudo pro código.** O que cada jeito pegou da pesquisa e o que dá pra reaproveitar sozinho, mesmo se a aba já tiver algo parecido:
+
+| No código | Veio de | O que mudei | Reaproveitar em |
+|---|---|---|---|
+| `dust()` poeira | ruído azul + densidade desigual | o bloco se parte onde o tom muda | mosaico, ícones, qualquer grade |
+| `hair()` pelo | LIC | anda pelo contorno e puxa a imagem junto | traço, hachura, texto |
+| `slice()` fatia | corte recursivo + slit-scan | cada corte com zoom, ponto e instante próprios | layout, vídeo, transição |
+| `pull()` arrasto | pixel stretch | a leitura quase para, em vez de borrar | texto, câmera |
+| `pore()` poro | dither preso na superfície | usa o relevo do tom no lugar do 3D | objeto 3D, com a versão original |
+| `ink()` | rampa por tom + respiro | área chapada perto da cor pura | todo dither da aba |
+| `slope()` | imagem borrada por mipmap | contorno sem tremer | tudo que segue a forma |
+| `blueNoise()` | void-and-cluster | matriz pronta em 4 KB | trocar por Bayer em qualquer lugar |
+| `ensurePre2` em `engine.js` | slit-scan | a mesma imagem meia volta depois | efeitos com dois instantes |
+
+Se a aba e este código fizerem a mesma coisa, comparar os dois na tela com a mesma imagem e ficar com o melhor, ou juntar as partes boas. As ideias novas são a lista logo acima, de 1 a 15.
+
 Já conferido lá: loop fechando, PNG grande e as três entradas (ruído, preset, foto). Falta: gravar vídeo, câmera ao vivo e velocidade em celular.
 
 ---
