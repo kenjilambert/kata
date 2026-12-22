@@ -3,15 +3,31 @@
 // (a aba decide o que é isso em capture/restore). O histórico fica na memória
 // por aba: trocar de aba e voltar não perde nada; recarregar a página perde.
 import { getLang } from '../core/i18n.js';
-import { createButton, flashExportSuccess } from './controls/button.js';
-import { addToGallery, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
+import { createButton } from './controls/button.js';
+import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
 import { bindShortcuts } from './shortcuts.js';
 import { copyPngToClipboard } from '../core/export.js';
 import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
 
 // marcador: guardar na galeria
-const SAVE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
+// marcador: só contorno; cheio e vermelho quando a versão da tela está guardada
+const SAVE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.5 4h11v15.5L12 15l-5.5 4.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ARROW = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// link ou imagem copiados: o próprio ícone vira um ✓ azul por um instante
+export function confirmIcon(btn) {
+  if (!btn) return;
+  const icon = btn.dataset.icon || (btn.dataset.icon = btn.innerHTML);
+  clearTimeout(Number(btn.dataset.t));
+  btn.innerHTML = CHECK_ICON;
+  btn.classList.add('is-done');
+  btn.dataset.t = setTimeout(() => {
+    btn.innerHTML = icon;
+    btn.classList.remove('is-done');
+  }, 1400);
+}
 
 const LINK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.4 6M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.2-1.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 8h12v12H8z" fill="currentColor"/><path d="M16 5H5v11" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
@@ -19,8 +35,8 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const COPY_SIZE = 2000;
 
 const L = {
-  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto do link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from the link', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto do link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from the link', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -34,8 +50,10 @@ const stores = new Map();
 export function createHistoryRow({ back, forward, list, save, link, copy }) {
   const row = document.createElement('div');
   row.className = 'ob-dock-row kh-row';
-  const backBtn = createButton({ label: '‹', onClick: back }).el;
-  const fwdBtn = createButton({ label: '›', onClick: forward }).el;
+  const backBtn = createButton({ label: '', onClick: back }).el;
+  const fwdBtn = createButton({ label: '', onClick: forward }).el;
+  backBtn.innerHTML = ARROW('M15 5l-7 7 7 7');
+  fwdBtn.innerHTML = ARROW('M9 5l7 7-7 7');
   const listBtn = createButton({ label: '', onClick: list }).el;
   backBtn.classList.add('kh-back');
   fwdBtn.classList.add('kh-forward');
@@ -56,13 +74,27 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   const icons = [saveBtn, linkBtn, copyBtn].filter(Boolean);
   row.style.setProperty('--kh-icons', icons.length);
   row.append(backBtn, fwdBtn, listBtn, ...icons);
+  // recolocado na página, o botão repetiria o pulinho
+  saveBtn.addEventListener('animationend', () => saveBtn.classList.remove('just-saved'));
+  let saved = false;
+  function setSaved(v) {
+    if (v && !saved) saveBtn.classList.add('just-saved');
+    if (!v) saveBtn.classList.remove('just-saved');
+    saved = !!v;
+    saveBtn.classList.toggle('is-saved', saved);
+    saveBtn.setAttribute('aria-pressed', String(saved));
+    const name = tl(saved ? 'unsave' : 'save');
+    saveBtn.title = name + ' (S)';
+    saveBtn.setAttribute('aria-label', name);
+  }
   // nomes no idioma atual: roda de novo quando a língua muda
   function paint(index, count, open) {
-    for (const [b, k, key] of [[backBtn, 'back', ' (Ctrl+Z)'], [fwdBtn, 'forward', ' (Ctrl+Shift+Z)'], [saveBtn, 'save', ' (S)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
+    for (const [b, k, key] of [[backBtn, 'back', ' (Ctrl+Z)'], [fwdBtn, 'forward', ' (Ctrl+Shift+Z)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
       if (!b) continue;
       b.title = tl(k) + key;
       b.setAttribute('aria-label', tl(k));
     }
+    setSaved(saved);
     const at = count ? index + 1 : 0;
     backBtn.disabled = index <= 0;
     fwdBtn.disabled = index >= count - 1;
@@ -76,7 +108,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     listBtn.setAttribute('aria-expanded', String(!!open));
     listBtn.classList.toggle('is-active', !!open);
   }
-  return { el: row, saveBtn, linkBtn, copyBtn, paint };
+  return { el: row, saveBtn, linkBtn, copyBtn, paint, setSaved };
 }
 
 /**
@@ -127,7 +159,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     } catch {
       return;
     }
-    if (st.list[st.index]?.snap === snap) return;
+    if (st.list[st.index]?.snap === snap) return paintSaved();
     st.list = st.list.slice(0, st.index + 1);
     st.list.push({ snap, thumb: thumb() });
     if (st.list.length > limit) st.list.shift();
@@ -138,6 +170,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   function recordSoon(ms = 700) {
     if (restoring || paused) return;
     clearTimeout(timer);
+    bar.setSaved(false); // já não é mais a versão guardada
     timer = setTimeout(record, ms);
   }
   // um ajuste ainda esperando a mão parar entra na lista antes de voltar,
@@ -176,7 +209,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       const url = buildLink(id, forLink ? forLink(raw) : raw);
       if (url.length > MAX_LINK_CODE) return showToast(tl('linkBig'), { kind: 'info' });
       await navigator.clipboard.writeText(url);
-      flashExportSuccess(linkBtn);
+      confirmIcon(linkBtn);
       showToast(tl('linkOk'), { kind: 'success', duration: 1800 });
     } catch (err) {
       console.error(err);
@@ -194,7 +227,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
         throw err;
       });
       await copyPngToClipboard(png);
-      flashExportSuccess(copyBtn);
+      confirmIcon(copyBtn);
       showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
     } catch (err) {
       if (quiet) return;
@@ -204,9 +237,43 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       copying = false;
     }
   }
-  // guardar na galeria: o estado inteiro (igual ao do histórico) + miniatura
+  function paintSaved() {
+    bar.setSaved(st.list[st.index]?.saved != null);
+  }
+  // apagou lá na Galeria: a versão volta a ficar sem marca
+  async function checkSaved() {
+    if (!st.list.some((e) => e.saved != null)) return;
+    try {
+      const ids = await galleryIds();
+      st.list.forEach((e) => {
+        if (e.saved != null && !ids.has(e.saved)) e.saved = null;
+      });
+      paintSaved();
+    } catch {}
+  }
+  let saving = false;
+  // guardar na galeria (de novo na mesma versão: tira): o estado inteiro (igual ao do histórico) + miniatura
   async function saveToGallery() {
-    flush();
+    if (saving) return;
+    record(); // a versão da tela entra na lista, e é ela que fica marcada
+    const entry = st.list[st.index];
+    saving = true;
+    try {
+      if (entry?.saved != null) {
+        const id = entry.saved;
+        await removeFromGallery(id);
+        entry.saved = null;
+        paintSaved();
+        showToast(tl('removed'), { duration: 1800 });
+      } else await addCurrent(entry);
+    } catch (err) {
+      console.error(err);
+      showToast(tl('saveFail'), { kind: 'error' });
+    } finally {
+      saving = false;
+    }
+  }
+  async function addCurrent(entry) {
     let snap;
     try {
       snap = JSON.parse(JSON.stringify(capture()));
@@ -215,8 +282,9 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     }
     const src = canvas?.();
     try {
-      await addToGallery({ tab: id, snap, thumb: thumbFromCanvas(src), ratio: src?.width && src?.height ? src.width / src.height : 1 });
-      flashExportSuccess(saveBtn);
+      const saved = await addToGallery({ tab: id, snap, thumb: thumbFromCanvas(src), ratio: src?.width && src?.height ? src.width / src.height : 1 });
+      if (entry) entry.saved = saved;
+      paintSaved();
       showToast(tl('saved'), { kind: 'success', duration: 1800 });
     } catch (err) {
       console.error(err);
@@ -234,7 +302,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     link: share ? copyLink : null,
     copy: exportBlob ? copyImage : null,
   });
-  const { saveBtn, linkBtn, copyBtn } = bar;
+  const { linkBtn, copyBtn } = bar;
   const strip = document.createElement('div');
   strip.className = 'kh-strip';
   strip.setAttribute('role', 'list');
@@ -243,6 +311,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   function render() {
     const n = st.list.length;
     bar.paint(st.index, n, st.open);
+    paintSaved();
     strip.hidden = !st.open;
     if (!st.open) return;
     strip.innerHTML = '';
@@ -276,9 +345,12 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
 
 
   render();
+  checkSaved();
+  const offGallery = onGalleryChange(checkSaved);
 
   // veio da Galeria ou de um link: aplica assim que a aba terminar de montar
   let incoming = takePendingOpen(id);
+  const incomingId = incoming ? takeOpenedId() : null;
   let openedMsg = 'opened';
   const fromLink = !incoming && readLink ? takeLinkState(id) : undefined;
   if (fromLink !== undefined) {
@@ -308,6 +380,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       setTimeout(() => {
         restoring = false;
         record();
+        if (incomingId != null && st.list[st.index]) st.list[st.index].saved = incomingId;
+        paintSaved();
         showToast(tl(openedMsg), { kind: 'success', duration: 1800 });
       }, 120);
     }, 150);
@@ -338,6 +412,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     // depois de reconstruir o painel, devolve o mesmo elemento atualizado
     refresh: render,
     destroy() {
+      offGallery();
       flush();
       paused = 0;
     },

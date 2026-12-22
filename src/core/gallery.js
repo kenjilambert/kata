@@ -68,6 +68,11 @@ export async function listGallery() {
   return (items || []).sort((a, b) => b.createdAt - a.createdAt);
 }
 
+// só os números dos itens (leve: não carrega as miniaturas)
+export async function galleryIds() {
+  return new Set((await run('readonly', (s) => s.getAllKeys())) || []);
+}
+
 export async function removeFromGallery(id) {
   await run('readwrite', (s) => s.delete(id));
   changed();
@@ -126,14 +131,22 @@ export function thumbFromSvg(svgString, size = 360) {
 // ---- abrir um item na aba dele ----
 // a Galeria deixa o item aqui e troca de aba; a aba, ao montar, pega e aplica
 let pending = null;
-export function setPendingOpen(tab, snap) {
-  pending = { tab, snap };
+let openedId = null;
+export function setPendingOpen(tab, snap, id = null) {
+  pending = { tab, snap, id };
 }
 export function takePendingOpen(tab) {
   if (!pending || pending.tab !== tab) return null;
   const p = pending;
   pending = null;
+  openedId = p.id;
   return p.snap;
+}
+// o número do item que acabou de ser aberto: ele já nasce "guardado"
+export function takeOpenedId() {
+  const id = openedId;
+  openedId = null;
+  return id;
 }
 
 // ---- levar uma imagem pra Textura ----

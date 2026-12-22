@@ -921,7 +921,7 @@ export const typeModule = {
       const dock = createDock({
         history,
         preset: presetSelect,
-        make: [createButton({ label: tl('lucky'), onClick: lucky })],
+        lucky: createButton({ label: tl('lucky'), onClick: lucky }),
         other: [svgBtn],
         png: pngBtn,
         video: recBtn,

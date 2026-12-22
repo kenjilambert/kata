@@ -1308,7 +1308,7 @@ export const illusionModule = {
         });
       }
       const varBtn = createButton({ label: tl('variations'), onClick: openVariations });
-      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, make: [luckyBtn, varBtn], png: pngBtn, video: recBtn });
+      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], png: pngBtn, video: recBtn });
       history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;

@@ -328,6 +328,7 @@ export const gradientTilesModule = {
       const next = !eng.isPaused();
       eng.setPaused(next);
       freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
+      freezeButton.el.classList.toggle('is-on', next);
     }
 
     // mesma receita, outro desenho
@@ -607,6 +608,7 @@ export const gradientTilesModule = {
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
         onClick: togglePause,
       });
+      freezeButton.el.classList.toggle('is-on', !!engine.isPaused());
       luckyButton = createButton({ label: tl('lucky'), onClick: lucky });
       const mixButton = createButton({ label: tl('mix'), onClick: remix });
       // um loop que emenda (o fim funde com o começo) e baixa sozinho
@@ -630,7 +632,7 @@ export const gradientTilesModule = {
         gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
       }
       pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      const dock = createDock({ history, make: [luckyButton, mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton });
+      const dock = createDock({ history, lucky: luckyButton, make: [mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton });
       // no computador a barra fica presa no fim do painel; no celular ela é a
       // categoria Salvar da barra de ícones
       if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));

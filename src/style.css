@@ -340,23 +340,6 @@ body {
   width: 28px;
 }
 
-/* logo da aba Gradiente: em vez de sortear uma composição nova (o que o
-   Espelho já faz, ver setInterval em main.js), aqui o desenho fica FIXO e só
-   a COR gira continuamente — filter:hue-rotate em loop puro CSS (sem custo
-   de JS nenhum, sem recalcular SVG a cada quadro) já entrega exatamente
-   "logo mudando de cor" sem competir por CPU com o campo de ruído da aba
-   (ver comentário RENDER_MIN_DT em gradient-tiles/engine.js). Ligada/
-   desligada via classe (ver updateLogoAndFavicon em main.js) — as outras
-   abas continuam exatamente como estavam. */
-.app-logo.logo-hue-cycle svg {
-  animation: logo-hue-cycle 6s linear infinite;
-}
-
-@keyframes logo-hue-cycle {
-  from { filter: hue-rotate(0deg); }
-  to { filter: hue-rotate(360deg); }
-}
-
 .lang-switcher {
   /* fica de fora da pílula centralizada, sempre no canto — .brand não
      ocupa mais espaço no fluxo normal do header (position:absolute), esse
@@ -2221,11 +2204,6 @@ body {
     display: none;
   }
 }
-.kh-back .control-button-label,
-.kh-forward .control-button-label {
-  font-size: 22px;
-  line-height: 1;
-}
 .kh-row .control-button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -4016,9 +3994,9 @@ body {
 /* o nome "Preset" já está no próprio menu */
 .ob-dock .control-select > .control-label { display: none; }
 .ob-dock .control-select { gap: 0; }
-/* cor com função: vermelho guarda na galeria e grava vídeo, creme salva o
-   preset e baixa o PNG, preto é todo o resto */
-.ob-dock .kh-gallery,
+/* cor com função: cheio só no que se baixa (PNG creme, Vídeo vermelho). Nos
+   outros a cor é do ícone, e muda quando o botão está valendo: marcador
+   vermelho = guardado, ✓ azul = copiado, azul = ligado */
 .ob-dock .dk-video,
 .ob-dock .control-button.vt-recording {
   background: var(--accent);
@@ -4026,12 +4004,61 @@ body {
   color: var(--bg);
   font-weight: 700;
 }
-.ob-dock .dk-keep,
 .ob-dock .dk-png {
   background: var(--text);
   border-color: var(--text);
   color: var(--bg);
   font-weight: 700;
+}
+.ob-dock .control-button svg {
+  pointer-events: none;
+}
+.ob-dock .dk-star,
+.ob-dock .dk-keep .control-button-icon,
+.ob-dock .is-done,
+.ob-dock .control-button.is-on,
+.ob-dock .kh-toggle.is-active {
+  color: var(--accent-2);
+}
+.ob-dock .dk-icon {
+  width: 40px;
+  padding: 0;
+}
+.dk-star svg {
+  transition: transform 0.5s var(--ease-expressive);
+}
+.dk-star:hover svg {
+  transform: rotate(72deg) scale(1.12);
+}
+/* a estrelinha não estica: o espaço fica pros botões com nome */
+.ob-dock-row:has(> .dk-star:first-child) {
+  grid-template-columns: 40px;
+}
+.ob-dock-tail > .ob-dock-row:has(> .dk-star:only-child) {
+  flex: 0 0 auto;
+}
+.ob-dock .kh-gallery.is-saved,
+.gi-toolbar-rail-button.is-saved {
+  color: var(--accent);
+}
+.kh-gallery.is-saved path,
+.gi-toolbar-rail-button.is-saved path {
+  fill: currentColor;
+}
+.kh-gallery.just-saved svg {
+  animation: kh-saved 0.4s var(--ease-expressive);
+}
+@keyframes kh-saved {
+  from {
+    transform: scale(0.5);
+  }
+}
+/* nada pra voltar ou avançar: só o contorno, sem o bloco preto apagado */
+.ob-dock .kh-row .control-button:disabled {
+  opacity: 1;
+  background: transparent;
+  border-color: rgba(10, 10, 10, 0.35);
+  color: rgba(10, 10, 10, 0.5);
 }
 /* no celular, dentro de uma categoria: a barra é o conteúdo, não fica presa */
 .control-section .ob-dock {
@@ -4535,13 +4562,9 @@ body {
   height: 24px;
 }
 
-.mode-ico.logo-hue-cycle svg {
-  animation: logo-hue-cycle 6s linear infinite;
-}
-
-/* ícones dos lados: sempre à vista (mostram que existem outros modos).
-   Mouse em cima: cresce e mostra o nome numa legendinha embaixo. Na
-   abertura da página eles saem de trás do botão, um de cada vez. */
+/* ícones dos lados: sempre à vista (mostram que existem outros modos). A área
+   de clique não muda de tamanho; quem cresce é o desenho. A entrada, saindo de
+   trás do botão, roda uma vez só, ao abrir o site (.intro). */
 .mode-icon {
   position: relative;
   display: grid;
@@ -4551,11 +4574,26 @@ body {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--panel);
+  background: none;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
+}
+.mode-icon:hover,
+.mode-icon:focus-visible {
+  z-index: 2;
+}
+.mode-icon .mode-ico {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  background: var(--panel);
+  transition: transform 0.35s var(--ease-expressive), background-color 0.2s ease;
+}
+.mode-nav.intro .mode-icon {
   animation: mode-icon-in 0.5s var(--ease-expressive) both;
   animation-delay: calc(var(--d, 1) * 45ms + 150ms);
-  transition: transform 0.3s var(--ease-expressive), box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 @keyframes mode-icon-in {
@@ -4565,36 +4603,68 @@ body {
   }
 }
 
-.mode-icon:hover,
-.mode-icon:focus-visible,
-.mode-icon.is-linked {
-  transform: scale(1.18);
+.mode-icon:not(.is-quiet):is(:hover, :focus-visible, .is-linked) .mode-ico {
+  transform: scale(1.14);
   background: var(--bg);
-  box-shadow: 0 0 0 2px var(--accent-2);
 }
 
+/* legenda em gota: um círculo azul atrás do ícone e uma pílula que nasce de
+   dentro dele e escorre pra baixo. O filtro funde os dois num corpo só. */
+.mode-goo-defs {
+  position: absolute;
+}
+.mode-goo {
+  position: absolute;
+  inset: 0;
+  filter: url(#mode-goo);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease 0.12s;
+}
+.mode-goo i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent-2);
+  transform: scale(0.8);
+  transition: transform 0.35s var(--ease-expressive);
+}
 .mode-icon-tip {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 5px);
   left: 50%;
-  z-index: 61;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: var(--radius-pill);
-  background: var(--accent-2);
-  color: var(--bg);
   font-size: 12px;
+  line-height: 16px;
   font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
-  opacity: 0;
-  transform: translate(-50%, -4px) scale(0.85);
-  transition: opacity 0.15s ease, transform 0.25s var(--ease-expressive);
+  transform: translate(-50%, -32px) scale(0.3);
+  transition: transform 0.28s ease-in, opacity 0.1s ease;
 }
-
-.mode-icon:hover .mode-icon-tip,
-.mode-icon:focus-visible .mode-icon-tip {
+.mode-tip-shape {
+  background: var(--accent-2);
+  color: transparent;
+}
+.mode-tip-text {
+  z-index: 2;
+  color: var(--bg);
+  opacity: 0;
+}
+.mode-icon:not(.is-quiet):is(:hover, :focus-visible, .is-linked) .mode-goo {
   opacity: 1;
-  transform: translate(-50%, 0) scale(calc(1 / 1.18));
+  transition-delay: 0s;
+}
+.mode-icon:not(.is-quiet):is(:hover, :focus-visible, .is-linked) .mode-goo i {
+  transform: scale(1.24);
+}
+.mode-icon:not(.is-quiet):is(:hover, :focus-visible) .mode-icon-tip {
+  transform: translate(-50%, 0) scale(1);
+  transition: transform 0.45s cubic-bezier(0.3, 1.45, 0.5, 1), opacity 0.15s ease 0.12s;
+}
+.mode-icon:not(.is-quiet):is(:hover, :focus-visible) .mode-tip-text {
+  opacity: 1;
 }
 
 /* com a grade aberta, os nomes já estão nela: sem legendinha */
@@ -4686,6 +4756,16 @@ body {
   }
 }
 
+/* largura fixa: um nome mais curto ou mais comprido não empurra os ícones */
+@media (min-width: 1140px) {
+  .mode-trigger {
+    width: 172px;
+  }
+  .mode-trigger .mode-chevron {
+    margin-left: auto;
+  }
+}
+
 /* sem largura pros ícones do lado: fica só o botão e a grade */
 @media (max-width: 1139px) {
   .mode-side {
@@ -4733,6 +4813,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .mode-icon,
+  .mode-icon .mode-ico,
+  .mode-goo,
+  .mode-goo i,
   .mode-icon-tip,
   .mode-tile,
   .mode-panel,

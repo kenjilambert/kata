@@ -113,64 +113,69 @@ export function renderSoundLogo() {
   });
 }
 
-// ---- logos das abas Ilusão, Textura e Fontes ---------------------------
+// ---- logos das abas Ilusão, Textura, Gradiente e Fontes ---------------------------
 // Mesma regra do resto: formas do Kata, só creme/azul/vermelho, fundo
 // transparente, 40px. Cada um lembra a proposta da aba.
 const CREAM = '#f1eec0';
 const BLUE = '#3aa1d8';
 const RED = '#ea4530';
-const ORIENTS = ['tl', 'tr', 'br', 'bl'];
+const wrapSvg = (inner) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_ICON_SIZE} ${LOGO_ICON_SIZE}" width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}">${inner}</svg>`;
 
-// Ilusão: o cubo do Avesso. O mesmo hexágono, com as três faces (creme,
-// vermelho, azul), vira de dentro pra fora: ora visto de cima, ora de baixo.
-// A silhueta não muda; só a leitura do olho, que é a ilusão da aba.
+// Ilusão: a espiral hipnótica (a figura que abre a aba), girando devagar.
+// Dois braços, vermelho e azul, num disco creme.
 let illusionLogoStep = 0;
 export function renderIllusionLogo() {
   illusionLogoStep += 1;
-  const up = Math.floor(illusionLogoStep / 9) % 2 === 0;
-  const S = LOGO_ICON_SIZE;
-  const cx = S / 2;
-  const r = S * 0.46;
-  // vértices do hexágono (ponta pra cima) e o centro
-  const P = [0, 1, 2, 3, 4, 5].map((i) => {
-    const a = -Math.PI / 2 + (i * Math.PI) / 3;
-    return [cx + r * Math.cos(a), cx + r * Math.sin(a)];
-  });
-  const C = [cx, cx];
-  const pt = (p) => p.map((v) => v.toFixed(2)).join(',');
-  const poly = (pts, fill) => `<polygon points="${pts.map(pt).join(' ')}" fill="${fill}"/>`;
-  // visto de cima: topo creme (0,1,C,5), lados vermelho/azul embaixo
-  // visto de baixo: base creme (3,4,C,2), lados em cima
-  const faces = up
-    ? [poly([P[0], P[1], C, P[5]], CREAM), poly([P[5], C, P[3], P[4]], RED), poly([C, P[1], P[2], P[3]], BLUE)]
-    : [poly([P[3], P[4], C, P[2]], CREAM), poly([P[4], P[5], P[0], C], BLUE), poly([C, P[0], P[1], P[2]], RED)];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${faces.join('')}</svg>`;
+  const c = LOGO_ICON_SIZE / 2;
+  const spin = illusionLogoStep * 0.14;
+  const steps = 36;
+  const twist = 6.6;
+  const at = (r, a) => `${(c + r * Math.cos(a)).toFixed(1)},${(c + r * Math.sin(a)).toFixed(1)}`;
+  const arm = (offset, fill) => {
+    const edge = (extra) =>
+      Array.from({ length: steps + 1 }, (_, i) => at((c * i) / steps, spin + offset + extra + Math.pow(i / steps, 0.75) * twist));
+    // a ponta do braço acompanha a borda redonda do disco
+    const rim = Array.from({ length: 7 }, (_, i) => at(c, spin + offset + twist + ((i + 1) / 8) * (Math.PI / 2)));
+    return `<polygon points="${[...edge(0), ...rim, ...edge(Math.PI / 2).reverse()].join(' ')}" fill="${fill}"/>`;
+  };
+  return wrapSvg(`<circle cx="${c}" cy="${c}" r="${c}" fill="${CREAM}"/>${arm(0, RED)}${arm(Math.PI, BLUE)}`);
 }
 
-// Textura: dither ordenado (Bayer 4×4) de pontinhos, com o degradê andando
-// devagar — cheio de um lado, rarefeito do outro, como o dither da aba.
-const BAYER4 = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5],
-];
+// Textura: retícula de pontos, de cheia (vermelho) a rarefeita (azul), como
+// a imagem impressa que a aba faz. Uma onda leve passa pelos tamanhos.
 let textureLogoStep = 0;
-const TEXTURE_LEVELS = [1, 0.7, 0.45, 0.2];
-const TEXTURE_COLS = [RED, BLUE, BLUE, CREAM];
 export function renderTextureLogo() {
-  const size = 4;
   textureLogoStep += 1;
-  const shift = Math.floor(textureLogoStep / 8) % size;
-  const grid = Array.from({ length: size }, (_, r) =>
-    Array.from({ length: size }, (_, c) => {
-      const k = (c + shift) % size;
-      const on = (BAYER4[r][c] + 0.5) / 16 < TEXTURE_LEVELS[k];
-      if (!on) return { shape: 'blank' };
-      return { shape: k === 0 ? 'square' : 'disc', color: TEXTURE_COLS[k] };
-    })
+  const n = 5;
+  const cell = LOGO_ICON_SIZE / n;
+  let dots = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const k = (x + (n - 1 - y)) / (2 * (n - 1)); // 0 no canto cheio, 1 no vazio
+      const size = Math.min(1, Math.max(0.08, 1 - k + 0.13 * Math.sin(textureLogoStep * 0.25 - k * 6)));
+      const r = cell * (0.12 + 0.42 * size);
+      const fill = k < 0.34 ? RED : k < 0.67 ? CREAM : BLUE;
+      dots += `<circle cx="${(x + 0.5) * cell}" cy="${(y + 0.5) * cell}" r="${r.toFixed(2)}" fill="${fill}"/>`;
+    }
+  }
+  return wrapSvg(dots);
+}
+
+// Gradiente: formas do Kata com um degradê só passando por todas, do vermelho
+// ao creme ao azul. Antes o logo girava por todas as cores do arco-íris e
+// destoava dos outros.
+let gradientLogoStep = 0;
+export function renderGradientLogo() {
+  gradientLogoStep += 1;
+  const S = LOGO_ICON_SIZE;
+  const at = ((gradientLogoStep * 0.6) % (S * 4)).toFixed(1);
+  const id = `lg${gradientLogoStep}`; // único: há várias cópias na página
+  return wrapSvg(
+    `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${S}" y2="${S}" spreadMethod="reflect" gradientTransform="translate(${at} ${at})">` +
+      `<stop offset="0" stop-color="${RED}"/><stop offset=".5" stop-color="${CREAM}"/><stop offset="1" stop-color="${BLUE}"/></linearGradient></defs>` +
+      `<path d="M0 0h20v20a20 20 0 0 1-20 20zM40 0v20H20A20 20 0 0 1 40 0zM30 20a10 10 0 1 1 0 20a10 10 0 0 1 0-20z" fill="url(#${id})"/>`
   );
-  return renderGridToSvg({ grid, size, iconSize: LOGO_ICON_SIZE, fillEnabled: true, strokeEnabled: false, appearance: { transparentBackground: true } });
 }
 
 // Fontes: a letra K montada com formas do Kata (haste, braços, encontro).

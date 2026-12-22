@@ -13,7 +13,7 @@ import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, copyPngToCl
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
-import { createHistoryRow } from '../../ui/history.js';
+import { createHistoryRow, confirmIcon } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
@@ -47,7 +47,7 @@ import {
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot } from './snapshot.js';
-import { addToGallery, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
+import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
   pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem' },
@@ -631,17 +631,38 @@ export const gridIconsModule = {
     }
 
     // guardar na galeria: o mesmo snapshot dos presets + miniatura do SVG
-    async function handleSaveToGallery(btnEl) {
+    // de novo na mesma peça: tira. Lembra por peça, então voltar no histórico
+    // pra uma guardada acende o marcador outra vez.
+    const savedPieces = new Map(); // estado -> número na galeria
+    const pieceKey = () => JSON.stringify(buildBaseSnapshot());
+    let savingPiece = false;
+    async function handleSaveToGallery() {
+      if (savingPiece) return;
+      savingPiece = true;
       try {
-        const snap = JSON.parse(JSON.stringify(buildBaseSnapshot()));
-        const thumb = await thumbFromSvg(currentFramedIconSvg);
-        await addToGallery({ tab: 'grid-icons', snap, thumb, ratio: EXPORT_FRAME_RATIOS[exportFrame] || 1 });
-        if (btnEl) flashExportSuccess(btnEl);
-        showToast(t('gallerySavedToast'), { kind: 'success', duration: 1800 });
+        const key = pieceKey();
+        if (savedPieces.has(key)) {
+          await removeFromGallery(savedPieces.get(key));
+          savedPieces.delete(key);
+          showToast(t('galleryRemovedToast'), { duration: 1800 });
+        } else {
+          const thumb = await thumbFromSvg(currentFramedIconSvg);
+          savedPieces.set(key, await addToGallery({ tab: 'grid-icons', snap: JSON.parse(key), thumb, ratio: EXPORT_FRAME_RATIOS[exportFrame] || 1 }));
+          showToast(t('gallerySavedToast'), { kind: 'success', duration: 1800 });
+        }
+        paintSaved();
       } catch (err) {
         console.error(err);
         showToast(t('gallerySaveFailToast'), { kind: 'error' });
+      } finally {
+        savingPiece = false;
       }
+    }
+    function paintSaved() {
+      const on = savedPieces.size > 0 && savedPieces.has(pieceKey());
+      historyBar.setSaved(on);
+      saveRailButton.classList.toggle('is-saved', on);
+      saveRailButton.setAttribute('aria-pressed', String(on));
     }
     // aberto/fechado pelo número da barra (3/5): a aba Histórico do palco
     function toggleHistoryTab() {
@@ -655,7 +676,7 @@ export const gridIconsModule = {
       back: () => undo(),
       forward: () => redo(),
       list: toggleHistoryTab,
-      save: () => handleSaveToGallery(historyBar.saveBtn),
+      save: () => handleSaveToGallery(),
       link: () => copyLink(),
       copy: () => copyImage(),
     });
@@ -714,7 +735,7 @@ export const gridIconsModule = {
     toolbarRail.appendChild(variationsRailButton);
     toolbarRail.appendChild(luckyRailButton);
     const saveRailButton = createToolbarRailButton(TOOLBAR_ICONS.save, t('gallerySaveButton'), 'default', () =>
-      handleSaveToGallery(null)
+      handleSaveToGallery()
     );
     toolbarRail.appendChild(saveRailButton);
     toolbarRail.appendChild(exportRailButton);
@@ -899,7 +920,7 @@ export const gridIconsModule = {
       if (!code) return;
       try {
         await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`);
-        flashExportSuccess(historyBar.linkBtn);
+        confirmIcon(historyBar.linkBtn);
         showToast(t('copyLinkButtonCopied'), { kind: 'success', duration: 1800 });
       } catch (err) {
         console.error(err);
@@ -912,7 +933,7 @@ export const gridIconsModule = {
       copyingImage = true;
       try {
         await copyPngToClipboard(pngBlob(COPY_SIZE));
-        flashExportSuccess(historyBar.copyBtn);
+        confirmIcon(historyBar.copyBtn);
         showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
       } catch (err) {
         console.error(err);
@@ -1343,6 +1364,7 @@ export const gridIconsModule = {
     }
 
     function render() {
+      if (savedPieces.size) queueMicrotask(paintSaved);
       // qualquer ajuste (resolução, densidade, formas, cores...) feito depois
       // de congelar a grade invalida a edição manual — sem isso os sliders
       // pareciam "parar de funcionar" porque o render ignorava tudo e sempre
@@ -3198,12 +3220,12 @@ export const gridIconsModule = {
       const dock = createDock({
         history: historyWrap,
         // no celular estes três já estão na trilha embaixo do preview
+        lucky: mobile ? null : createButton({ label: t('luckyButton'), onClick: handleLucky }),
         make: mobile
           ? []
           : [
               createButton({ label: t('regenerateButton'), onClick: handleRegenerate }),
               createButton({ label: t('variationsButton'), onClick: handleShowVariations }),
-              createButton({ label: t('luckyButton'), onClick: handleLucky }),
             ],
         other: [exportSvgButton],
         png: exportPngButton,
@@ -3358,7 +3380,10 @@ export const gridIconsModule = {
     applySnapshotFromLocationHash();
     // veio da Galeria: abre o item guardado
     const fromGallery = takePendingOpen('grid-icons');
+    const openedId = takeOpenedId();
     if (fromGallery && applySnapshot(fromGallery)) {
+      if (openedId != null) savedPieces.set(pieceKey(), openedId);
+      paintSaved();
       showToast(t('galleryOpenedToast'), { kind: 'success', duration: 1800 });
     }
 
@@ -3370,7 +3395,7 @@ export const gridIconsModule = {
     cleanupKeyboardShortcuts = bindShortcuts(
       {
         lucky: handleRegenerate,
-        save: () => handleSaveToGallery(historyBar.saveBtn),
+        save: () => handleSaveToGallery(),
         png: downloadPng,
         copy: copyImage,
         undo,

@@ -1,6 +1,6 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -113,12 +113,13 @@ let currentModuleId = null;
 // o logo de cada aba (o do topo e os do menu de modos usam o mesmo)
 function logoSvgFor(id) {
   // Som: 3 barrinhas de espectrômetro; Objeto: cubo mágico 2×2 girando as
-  // camadas; Ilusão, Textura, Fontes e Galeria têm desenho próprio; as outras
+  // camadas; Ilusão, Textura, Gradiente, Fontes e Galeria têm desenho próprio; as outras
   // sorteiam uma grade de formas (3×3 no Mosaico, 2×2 nas demais)
   if (id === 'sound') return renderSoundLogo();
   if (id === 'object') return renderObjectLogo();
   if (id === 'illusion') return renderIllusionLogo();
   if (id === 'texture') return renderTextureLogo();
+  if (id === 'gradient') return renderGradientLogo();
   if (id === 'type') return renderTypeLogo();
   if (id === 'gallery') return renderGalleryLogo();
   return renderDynamicLogo(id === 'mosaic' ? 3 : 2);
@@ -130,13 +131,9 @@ function updateLogoAndFavicon(moduleId) {
   const logoSvg = logoSvgFor(currentModuleId);
   // os intervalos chamam isto várias vezes por segundo; só mexe no DOM
   // (logo e favicon) quando o desenho mudou de verdade
-  logoEl.classList.toggle('logo-hue-cycle', currentModuleId === 'gradient');
   if (logoSvg === lastLogoSvg) return;
   lastLogoSvg = logoSvg;
   logoEl.innerHTML = logoSvg;
-  // aba Gradiente: logo fica girando de cor sozinho (ver @keyframes
-  // logo-hue-cycle em style.css) — as outras abas não ganham essa classe,
-  // continuam do jeito de sempre.
 
   // troca o <link> inteiro (tira o antigo, bota um novo) em vez de só
   // mudar o href do que já existe — alguns navegadores (esp. Chrome) não
@@ -176,7 +173,8 @@ setInterval(() => {
   updateLogoAndFavicon();
 }, 198);
 
-// Ilusão: os quartos de círculo giram em onda; Textura: o dither anda devagar
+// Ilusão: a espiral gira; Textura: a retícula respira; Gradiente: o degradê
+// desliza pelas formas
 setInterval(() => {
   if (currentModuleId !== 'illusion' || !pageVisible()) return;
   updateLogoAndFavicon();
@@ -185,6 +183,11 @@ setInterval(() => {
   if (currentModuleId !== 'texture' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 140);
+
+setInterval(() => {
+  if (currentModuleId !== 'gradient' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 120);
 
 // Objeto: o cubinho do logo gira uma camada por vez (6 quadros por giro)
 setInterval(() => {

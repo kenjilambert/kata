@@ -145,7 +145,7 @@ export const galleryModule = {
           open.appendChild(img);
         }
         open.addEventListener('click', () => {
-          setPendingOpen(it.tab, it.snap);
+          setPendingOpen(it.tab, it.snap, it.id);
           openTab(it.tab);
         });
         const cap = document.createElement('figcaption');

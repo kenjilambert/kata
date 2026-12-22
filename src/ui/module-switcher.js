@@ -19,7 +19,7 @@ const RELOAD_AT_KEY = 'kata-reload-at';
 
 // de quanto em quanto tempo cada logo muda com o menu aberto (ms) — os
 // mesmos ritmos do logo do topo (ver os setInterval em main.js)
-const ICON_TICK = { sound: 198, illusion: 120, texture: 140, object: 110 };
+const ICON_TICK = { sound: 198, illusion: 120, texture: 140, gradient: 120, object: 110 };
 const ICON_TICK_DEFAULT = 1000;
 
 const CHEVRON = '<svg class="mode-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -60,6 +60,11 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   trigger.insertAdjacentHTML('beforeend', CHEVRON);
   nav.append(sideL, trigger, sideR);
   (tabsContainer ?? container).appendChild(nav);
+  // o filtro que funde círculo e legenda numa gota só (borra e corta no meio)
+  nav.insertAdjacentHTML(
+    'beforeend',
+    '<svg class="mode-goo-defs" width="0" height="0" aria-hidden="true"><filter id="mode-goo" x="-60%" y="-30%" width="220%" height="190%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -10"/></filter></svg>'
+  );
 
   // ---- grade ----
   const panel = document.createElement('div');
@@ -80,7 +85,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     const s = document.createElement('span');
     s.className = 'mode-ico';
     s.setAttribute('aria-hidden', 'true');
-    if (mod.id === 'gradient') s.classList.add('logo-hue-cycle');
     if (!icoEls.has(mod.id)) icoEls.set(mod.id, []);
     icoEls.get(mod.id).push(s);
     return s;
@@ -112,14 +116,20 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     b.dataset.id = mod.id;
     b.setAttribute('aria-label', resolveLabel(mod));
     // legendinha embaixo do ícone (mouse em cima / foco), sem abrir a grade
+    // forma azul (círculo + pílula, fundidos pelo filtro) e o texto por cima
+    const goo = document.createElement('span');
+    goo.className = 'mode-goo';
+    const pill = document.createElement('span');
+    pill.className = 'mode-icon-tip mode-tip-shape';
+    goo.append(document.createElement('i'), pill);
     const tip = document.createElement('span');
-    tip.className = 'mode-icon-tip';
-    tip.setAttribute('aria-hidden', 'true');
-    tip.textContent = resolveLabel(mod);
-    b.append(iconSpan(mod), tip);
+    tip.className = 'mode-icon-tip mode-tip-text';
+    for (const el of [goo, tip]) el.setAttribute('aria-hidden', 'true');
+    pill.textContent = tip.textContent = resolveLabel(mod);
+    b.append(goo, iconSpan(mod), tip);
     b.addEventListener('click', () => choose(mod));
     b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
-    b.addEventListener('pointerleave', () => link(mod.id, false));
+    b.addEventListener('pointerleave', () => (b.classList.remove('is-quiet'), link(mod.id, false)));
     sideIcons.set(mod.id, b);
   });
 
@@ -128,25 +138,34 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     tiles.find((x) => x.mod.id === id)?.b.classList.toggle('is-linked', on);
   }
 
-  // os outros modos (sem o aberto), metade de cada lado do botão; a
-  // distância até o botão vira o atraso da animação de saída
+  // Os outros modos, metade de cada lado do botão. Depois de montados, ninguém
+  // mais se mexe: o modo escolhido vai pro botão e o que estava no botão entra
+  // no lugar dele. (Refazer a fileira a cada troca embaralhava os oito ícones
+  // e repetia a animação de entrada.)
+  let hub = null; // o modo que está no botão
   function layoutSides() {
-    const others = modes.filter((m) => m !== shown);
-    const half = Math.ceil(others.length / 2);
-    const left = others.slice(0, half);
-    const right = others.slice(half);
-    sideL.replaceChildren(...left.map((m) => sideIcons.get(m.id)));
-    sideR.replaceChildren(...right.map((m) => sideIcons.get(m.id)));
-    left.forEach((m, i) => {
-      const el = sideIcons.get(m.id);
-      el.style.setProperty('--d', String(left.length - i));
-      el.style.setProperty('--dir', '1');
-    });
-    right.forEach((m, i) => {
-      const el = sideIcons.get(m.id);
-      el.style.setProperty('--d', String(i + 1));
-      el.style.setProperty('--dir', '-1');
-    });
+    if (!shown || shown === hub) return;
+    if (!hub) {
+      const others = modes.filter((m) => m !== shown);
+      const half = Math.ceil(others.length / 2);
+      others.forEach((m, i) => {
+        const el = sideIcons.get(m.id);
+        // distância até o botão = atraso da entrada, que só roda ao abrir o site
+        el.style.setProperty('--d', String(i < half ? half - i : i - half + 1));
+        el.style.setProperty('--dir', i < half ? '1' : '-1');
+        (i < half ? sideL : sideR).appendChild(el);
+      });
+      nav.classList.add('intro');
+      setTimeout(() => nav.classList.remove('intro'), 1000);
+    } else {
+      const el = sideIcons.get(hub.id);
+      sideIcons.get(shown.id).replaceWith(el);
+      // o mouse ainda está ali: o ícone que entrou só responde quando ele sair
+      el.classList.add('is-quiet');
+      const quiet = () => el.matches(':hover') || el.classList.remove('is-quiet');
+      setTimeout(quiet, 60);
+    }
+    hub = shown;
   }
 
   // ---- logos animados enquanto aberto ou com o mouse em cima do menu ----
@@ -183,7 +202,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     clearTimeout(settleT);
     tiles.forEach(({ mod }) => link(mod.id, false));
     if (v) {
-      layoutSides();
       paintIcons(true);
       panel.hidden = false;
       // um quadro antes de ligar a classe, pra animação de entrada rodar
@@ -420,7 +438,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     sideIcons.forEach((b, id) => {
       const name = resolveLabel(modes.find((m) => m.id === id));
       b.setAttribute('aria-label', name);
-      b.querySelector('.mode-icon-tip').textContent = name;
+      b.querySelectorAll('.mode-icon-tip').forEach((el) => (el.textContent = name));
     });
     panel.setAttribute('aria-label', t('modesMenu'));
     if (current) triggerLabel.textContent = resolveLabel(current);

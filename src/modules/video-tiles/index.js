@@ -429,6 +429,7 @@ export const videoTilesModule = {
       const next = !engine.isPaused();
       engine.setPaused(next);
       freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
+      freezeButton.el.classList.toggle('is-on', next);
     }
 
     function remix() {
@@ -854,6 +855,7 @@ export const videoTilesModule = {
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
         onClick: toggleFreeze,
       });
+      freezeButton.el.classList.toggle('is-on', !!engine.isPaused());
       // rótulo e pulso a partir do estado real: buildSidebar roda no meio
       // de uma gravação (troca de formato, cor, idioma...)
       recordButton = createButton({
@@ -873,7 +875,8 @@ export const videoTilesModule = {
       });
       const dock = createDock({
         history,
-        make: [createButton({ label: tl('lucky'), onClick: lucky }), createButton({ label: tl('remix'), onClick: remix }), freezeButton],
+        lucky: createButton({ label: tl('lucky'), onClick: lucky }),
+        make: [createButton({ label: tl('remix'), onClick: remix }), freezeButton],
         other: [gifButton],
         png: frameButton,
         video: recordButton,

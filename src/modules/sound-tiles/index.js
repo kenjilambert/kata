@@ -325,6 +325,7 @@ export const soundTilesModule = {
       const next = !engine.isPaused();
       engine.setPaused(next);
       freezeButton.el.querySelector('.control-button-label').textContent = next ? t('videoUnfreezeButton') : t('videoFreezeButton');
+      freezeButton.el.classList.toggle('is-on', next);
     }
 
     function remix() {
@@ -1133,6 +1134,7 @@ export const soundTilesModule = {
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),
         onClick: toggleFreeze,
       });
+      freezeButton.el.classList.toggle('is-on', !!engine.isPaused());
       recordButton = createButton({
         label: recordLabel(),
         variant: 'primary',
@@ -1154,7 +1156,8 @@ export const soundTilesModule = {
       });
       const dock = createDock({
         history,
-        make: [createButton({ label: tl('lucky'), onClick: lucky }), createButton({ label: tl('remix'), onClick: remix }), freezeButton],
+        lucky: createButton({ label: tl('lucky'), onClick: lucky }),
+        make: [createButton({ label: tl('remix'), onClick: remix }), freezeButton],
         other: [gifButton],
         png: frameButton,
         video: recordButton,
