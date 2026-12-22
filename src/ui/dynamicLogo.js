@@ -122,24 +122,27 @@ const RED = '#ea4530';
 const wrapSvg = (inner) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_ICON_SIZE} ${LOGO_ICON_SIZE}" width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}">${inner}</svg>`;
 
-// Ilusão: a espiral hipnótica (a figura que abre a aba), girando devagar.
-// Dois braços, vermelho e azul, num disco creme.
+// Ilusão: a figura "Quadrados" da aba. Cada quadrado encosta no de fora e gira
+// um tanto; as sobras viram triângulos e o olho lê um túnel. O giro vai e volta.
 let illusionLogoStep = 0;
+const ILLUSION_COLS = [CREAM, '#0a0a0a', RED, '#0a0a0a', BLUE];
 export function renderIllusionLogo() {
   illusionLogoStep += 1;
   const c = LOGO_ICON_SIZE / 2;
-  const spin = illusionLogoStep * 0.14;
-  const steps = 36;
-  const twist = 6.6;
-  const at = (r, a) => `${(c + r * Math.cos(a)).toFixed(1)},${(c + r * Math.sin(a)).toFixed(1)}`;
-  const arm = (offset, fill) => {
-    const edge = (extra) =>
-      Array.from({ length: steps + 1 }, (_, i) => at((c * i) / steps, spin + offset + extra + Math.pow(i / steps, 0.75) * twist));
-    // a ponta do braço acompanha a borda redonda do disco
-    const rim = Array.from({ length: 7 }, (_, i) => at(c, spin + offset + twist + ((i + 1) / 8) * (Math.PI / 2)));
-    return `<polygon points="${[...edge(0), ...rim, ...edge(Math.PI / 2).reverse()].join(' ')}" fill="${fill}"/>`;
-  };
-  return wrapSvg(`<circle cx="${c}" cy="${c}" r="${c}" fill="${CREAM}"/>${arm(0, RED)}${arm(Math.PI, BLUE)}`);
+  const twist = 0.32 + 0.12 * Math.sin(illusionLogoStep * 0.09);
+  let r = c * Math.SQRT2; // do centro até a ponta
+  let turn = Math.PI / 4;
+  let out = '';
+  for (const fill of ILLUSION_COLS) {
+    const pts = [0, 1, 2, 3].map((i) => {
+      const a = turn + (i * Math.PI) / 2;
+      return `${(c + r * Math.cos(a)).toFixed(2)},${(c + r * Math.sin(a)).toFixed(2)}`;
+    });
+    out += `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
+    r /= Math.cos(twist) + Math.sin(twist);
+    turn += twist;
+  }
+  return wrapSvg(out);
 }
 
 // Textura: retícula de pontos, de cheia (vermelho) a rarefeita (azul), como
@@ -162,20 +165,35 @@ export function renderTextureLogo() {
   return wrapSvg(dots);
 }
 
-// Gradiente: formas do Kata com um degradê só passando por todas, do vermelho
-// ao creme ao azul. Antes o logo girava por todas as cores do arco-íris e
-// destoava dos outros.
+// Gradiente: um pedaço do campo que a aba gera. Uma mancha passeia pela grade
+// e as formas crescem e mudam por onde ela passa: ponto, disco, losango e,
+// no miolo, quadrado.
 let gradientLogoStep = 0;
 export function renderGradientLogo() {
   gradientLogoStep += 1;
-  const S = LOGO_ICON_SIZE;
-  const at = ((gradientLogoStep * 0.6) % (S * 4)).toFixed(1);
-  const id = `lg${gradientLogoStep}`; // único: há várias cópias na página
-  return wrapSvg(
-    `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${S}" y2="${S}" spreadMethod="reflect" gradientTransform="translate(${at} ${at})">` +
-      `<stop offset="0" stop-color="${RED}"/><stop offset=".5" stop-color="${CREAM}"/><stop offset="1" stop-color="${BLUE}"/></linearGradient></defs>` +
-      `<path d="M0 0h20v20a20 20 0 0 1-20 20zM40 0v20H20A20 20 0 0 1 40 0zM30 20a10 10 0 1 1 0 20a10 10 0 0 1 0-20z" fill="url(#${id})"/>`
-  );
+  const n = 4;
+  const cell = LOGO_ICON_SIZE / n;
+  const t = 0.4 + gradientLogoStep * 0.05;
+  const hx = 0.5 + 0.28 * Math.cos(t);
+  const hy = 0.5 + 0.28 * Math.sin(t);
+  let out = '';
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const heat = 1 - Math.hypot((col + 0.5) / n - hx, (row + 0.5) / n - hy) / 0.72;
+      const x = (col + 0.5) * cell;
+      const y = (row + 0.5) * cell;
+      const h = cell / 2;
+      if (heat > 0.68) {
+        // um fio a mais, pra não abrir fresta entre quadrados vizinhos
+        out += `<rect x="${x - h}" y="${y - h}" width="${cell + 0.2}" height="${cell + 0.2}" fill="${RED}"/>`;
+      } else if (heat > 0.45) {
+        out += `<path d="M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}z" fill="${CREAM}"/>`;
+      } else {
+        out += `<circle cx="${x}" cy="${y}" r="${(h * (heat > 0.2 ? 0.62 : 0.34)).toFixed(2)}" fill="${BLUE}"/>`;
+      }
+    }
+  }
+  return wrapSvg(out);
 }
 
 // Fontes: a letra K montada com formas do Kata (haste, braços, encontro).

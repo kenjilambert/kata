@@ -15,8 +15,8 @@ export const TOOLBAR_ICONS = {
   ),
   // quadrados sobrepostos — várias cópias/opções (as variações).
   variations: icon('<rect x="7" y="7" width="12" height="12" rx="1.5"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/>'),
-  // estrela de 5 pontas — "sorte".
-  lucky: icon('<path d="M12 3l2.2 5.6 6 .5-4.5 4 1.3 5.9L12 15.9 6.9 19l1.3-5.9-4.5-4 6-.5z"/>'),
+  // brilhos de 4 pontas — "sorte" (os mesmos da barra azul).
+  lucky: icon('<g fill="currentColor" stroke="none"><path d="M9.8 4.6Q11.56 11.64 18.6 13.4Q11.56 15.16 9.8 22.2Q8.04 15.16 1 13.4Q8.04 11.64 9.8 4.6z"/><path d="M18.6 1Q19.48 4.52 23 5.4Q19.48 6.28 18.6 9.8Q17.72 6.28 14.2 5.4Q17.72 4.52 18.6 1z"/><path d="M19.3 15.6Q19.94 18.16 22.5 18.8Q19.94 19.44 19.3 22Q18.66 19.44 16.1 18.8Q18.66 18.16 19.3 15.6z"/></g>'),
   // marcador — guardar na galeria (o mesmo desenho do botão das outras abas)
   save: icon('<path d="M6 3h12v18l-6-5-6 5z"/>'),
   // seta pra cima saindo de uma bandeja — "exportar" (ícone clássico de

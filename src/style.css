@@ -3617,8 +3617,10 @@ body {
   .toast-region {
     left: 16px;
     right: 16px;
-    /* acima da barra de categorias do bottom sheet (ver .gi-mobile-category-tabs) */
-    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    /* em cima, logo abaixo do header: embaixo ele cobria a barra azul e engolia
+       o toque nos botões */
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    bottom: auto;
     max-width: none;
   }
 }
@@ -4028,9 +4030,30 @@ body {
   transition: transform 0.5s var(--ease-expressive);
 }
 .dk-star:hover svg {
-  transform: rotate(72deg) scale(1.12);
+  transform: scale(1.12);
 }
-/* a estrelinha não estica: o espaço fica pros botões com nome */
+/* os brilhos pequenos piscam uma vez, um depois do outro */
+.dk-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dk-star:hover .dk-glint {
+  animation: dk-glint 0.45s var(--ease-expressive) backwards;
+}
+.dk-star:hover .dk-glint + .dk-glint {
+  animation-delay: 0.12s;
+}
+@keyframes dk-glint {
+  from {
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk-star:hover .dk-glint {
+    animation: none;
+  }
+}
+/* o botão Sorte não estica: o espaço fica pros botões com nome */
 .ob-dock-row:has(> .dk-star:first-child) {
   grid-template-columns: 40px;
 }

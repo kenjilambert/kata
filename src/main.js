@@ -173,8 +173,8 @@ setInterval(() => {
   updateLogoAndFavicon();
 }, 198);
 
-// Ilusão: a espiral gira; Textura: a retícula respira; Gradiente: o degradê
-// desliza pelas formas
+// Ilusão: os quadrados giram; Textura: a retícula respira; Gradiente: a
+// mancha passeia pela grade
 setInterval(() => {
   if (currentModuleId !== 'illusion' || !pageVisible()) return;
   updateLogoAndFavicon();
