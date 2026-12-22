@@ -861,7 +861,7 @@ export const typeModule = {
         const row = document.createElement('div');
         row.className = 'ob-dock-row';
         row.append(createButton({ label: tl('upload'), onClick: () => file.click() }).el);
-        if ('queryLocalFonts' in window) row.append(createButton({ label: tl('local'), onClick: askLocalFonts }).el);
+        if ('queryLocalFonts' in window) row.append(createButton({ label: tl('localPick'), onClick: askLocalFonts }).el);
         textEls.push(file, row, hint(tl('uploadHint')));
       }
       sidebar.appendChild(createSection(tl('text'), textEls, { id: 'source' }));
