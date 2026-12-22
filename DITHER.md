@@ -5,6 +5,18 @@ Tudo que saiu da pesquisa de 22/12/2026 e do protótipo da Suki: o que já virou
 - Código: `src/modules/texture/grain.js` (os cinco jeitos) e a ligação em `engine.js` / `index.js` da Textura.
 - Protótipo de onde saiu: `explorations/suki-dither-engine.html`. Abre sozinho no navegador e tem uma câmera 3D em shader. As ideias abaixo apontam pra ele quando o trecho já existe lá.
 
+## Comece por aqui
+
+Situação em 22/12/2026: os cinco jeitos estão na branch `textura-dithers`, fora da `main` e fora do site. Testes, volta do movimento e PNG conferidos.
+
+Falta conferir antes de publicar:
+
+1. Gravar um vídeo com cada jeito e abrir o arquivo.
+2. Câmera ao vivo.
+3. Velocidade num celular de verdade, com o Pelo primeiro, que é o mais pesado.
+
+Depois disso, seguir as ideias pendentes na ordem em que estão. As três primeiras a fazer: 1 (Poro no Objeto), 2 (Arrasto que segue o movimento) e 4 (jeitos no pincel). Uma por vez, com print pro Kenji entre elas.
+
 ## A direção
 
 O efeito constrói a forma. Textura colada por cima da imagem não entra.
