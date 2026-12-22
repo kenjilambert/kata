@@ -4,9 +4,7 @@
 // As abas refazem o painel inteiro a cada escolha: aqui nada sai do lugar, só
 // se marca o que está à mostra, e um observador remarca depois de cada volta.
 import { getLang, onLangChange } from '../core/i18n.js';
-import { PHONE, PHONE_ICON, iconOnly, openSheet } from './phone.js';
-import { createButton } from './controls/button.js';
-import { openTab } from '../core/gallery.js';
+import { PHONE, PHONE_ICON, iconOnly } from './phone.js';
 
 const mq = window.matchMedia(PHONE);
 const BAR = 60; // a faixa de baixo, sem a área do gesto do iPhone (ver .ps-bar)
@@ -14,13 +12,11 @@ const OWN = ['studio', 'gallery'];
 
 const L = {
   pt: {
-    undo: 'Voltar', redo: 'Avançar', lucky: 'Sorte', more: 'Mais', save: 'Salvar', saveTab: 'Salvar e exportar', close: 'Fechar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
-    gallery: 'Galeria', studio: 'Studio',
+    undo: 'Voltar', redo: 'Avançar', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
     reference: 'Imagem', harmony: 'Harmonia', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grade', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher',
   },
   en: {
-    undo: 'Back', redo: 'Forward', lucky: 'Lucky', more: 'More', save: 'Save', saveTab: 'Save and export', close: 'Close', tools: 'Adjustments', grab: 'Expand or fold the panel',
-    gallery: 'Gallery', studio: 'Studio',
+    undo: 'Back', redo: 'Forward', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
     reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill',
   },
 };
@@ -116,7 +112,6 @@ function mountSheet(panel, id) {
   let last = null;
   let sig = '';
   const tops = new Map(); // rolagem de cada seção
-  let closeMore = null;
 
   const grab = make('button', 'ps-grab');
   const sheet = make('div', 'ps-sheet is-shut');
@@ -128,7 +123,7 @@ function mountSheet(panel, id) {
   sheet.inert = true;
   document.body.append(bar);
 
-  // ---- o topo: voltar, avançar, sorte, mais, salvar ----
+  // ---- o topo: voltar, avançar, sorte, salvar ----
   const top = make('div', 'pp-bar');
   const press = (sel) => panel.querySelector('.ob-dock ' + sel)?.click();
   let undo, redo, saveBtn;
@@ -138,14 +133,7 @@ function mountSheet(panel, id) {
     saveBtn = make('button', 'pp-out', tl('save'));
     saveBtn.addEventListener('click', () => show(open === 'save' ? null : 'save'));
     const star = panel.querySelector('.ob-dock .dk-star svg')?.outerHTML;
-    top.replaceChildren(...[undo, redo, star && iconOnly(star, tl('lucky'), () => press('.dk-star'), 'pp-star'), iconOnly(PHONE_ICON.more, tl('more'), more), saveBtn].filter(Boolean));
-  }
-  function more() {
-    const go = (label, fn) => createButton({ label, onClick: () => (closeMore?.(), fn()) }).el;
-    const lang = getLang() === 'en' ? 'pt' : 'en';
-    closeMore = openSheet(tl('more'), [
-      make('div', 'pp-duo', go(tl('studio'), () => openTab('studio')), go(tl('gallery'), () => openTab('gallery')), go(lang === 'en' ? 'English' : 'Português', () => document.querySelector(`.lang-button[lang^="${lang}"]`)?.click())),
-    ], tl('close'));
+    top.replaceChildren(...[undo, redo, star && iconOnly(star, tl('lucky'), () => press('.dk-star'), 'pp-star'), saveBtn].filter(Boolean));
   }
 
   // ---- as seções ----
@@ -301,7 +289,7 @@ function mountSheet(panel, id) {
   const ro = new ResizeObserver(fit);
   ro.observe(sheet);
   if (image) ro.observe(image);
-  const offLang = onLangChange(() => (closeMore?.(), buildTop(), (sig = ''), apply()));
+  const offLang = onLangChange(() => (buildTop(), (sig = ''), apply()));
 
   if (START[id]) show(START[id]);
 
@@ -309,7 +297,6 @@ function mountSheet(panel, id) {
     mo.disconnect();
     ro.disconnect();
     offLang();
-    closeMore?.();
     window.removeEventListener('pointermove', onMove, true);
     window.removeEventListener('pointerup', endTune, true);
     window.removeEventListener('pointercancel', endTune, true);

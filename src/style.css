@@ -5690,3 +5690,102 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 @media (min-width: 769px) and (max-height: 560px) {
   .ob-dock { position: static; box-shadow: none; margin-top: 12px; }
 }
+
+/* ==== Studio e Câmera em destaque no celular (ui/phonePins.js) ==== */
+.phone-pins, .mode-head, .mode-foot { display: none; }
+@media (max-width: 768px) {
+  .phone-pins {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    z-index: 42;
+    display: flex;
+    gap: 6px;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) 8px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  /* as ferramentas somem aos poucos por baixo, não cortadas no meio da letra */
+  .phone-pins::before {
+    content: '';
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 22px;
+    background: linear-gradient(to left, var(--panel), transparent);
+    pointer-events: none;
+  }
+  .pin {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    width: 58px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    color: var(--bg);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.16s var(--ease-smooth);
+  }
+  .pin:active, .mode-big:active { transform: scale(0.95); }
+  .pin.is-studio, .mode-big.is-studio { background: var(--accent-2); }
+  .pin.is-cam, .mode-big.is-cam { background: var(--accent); }
+  .pin:focus-visible, .mode-big:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+  .pin[aria-pressed='true'] { background: var(--text); }
+  .pin-ico { display: grid; place-items: center; }
+  .pin-ico svg { display: block; width: 22px; height: 22px; }
+  /* no Studio só falta a câmera: o nome dele já está no topo */
+  .studio-phone .pin.is-studio { display: none; }
+  .studio-phone:has(.is-typing) .phone-pins { display: none; }
+  .ps-bar { padding-right: 136px; }
+  .studio-phone .pp-tabs { padding-right: 72px; }
+  /* na Galeria não há ferramentas: os dois ocupam a faixa toda */
+  body:not(.studio-phone, .phone-ui) .phone-pins { left: 0; }
+  body:not(.studio-phone, .phone-ui) .pin { flex: 1; grid-auto-flow: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+  body:not(.studio-phone, .phone-ui) :is(.lang-switcher, #module-tab-studio) { display: none; }
+  .gl-page { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+  /* menu de modos: os dois grandes em cima, Galeria e idioma no pé */
+  .mode-head, .mode-foot { display: flex; grid-column: 1 / -1; gap: 6px; }
+  .mode-big {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 60px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 16px;
+    color: var(--bg);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.16s var(--ease-smooth);
+  }
+  .mode-big .pin-ico svg { width: 30px; height: 30px; }
+  .mode-foot { justify-content: space-between; padding-top: 2px; }
+  .mode-small, .mode-langs button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mode-small .pin-ico { color: var(--accent); }
+  .mode-langs { display: flex; }
+  .mode-langs button[aria-pressed='true'] { color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+}

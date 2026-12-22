@@ -472,5 +472,6 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       const mod = modules.find((m) => m.id === id);
       if (mod) activate(mod);
     },
+    closeMenu: () => setOpen(false),
   };
 }
