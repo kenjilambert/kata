@@ -1,11 +1,12 @@
-// Motor da aba Foto. Ordem de cada quadro:
-//   fotos (até 4, uma por cima da outra) → efeitos, na ordem da lista → texto.
+// Motor do Studio. Ordem de cada quadro:
+//   fotos (até 4) → efeitos, na ordem da lista → xerox → letra e barras.
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
-import { VERT, HEAD, TAIL, REDUCE, COPY, DITHER, LAYER, TEXT, SAMPLES, sampleFrag } from './shaders.js';
+import { VERT, HEAD, TAIL, REDUCE, COPY, DITHER, LAYER, TEXT, POSTER, SAMPLES, sampleFrag } from './shaders.js';
 import { FX, isSpread, PATTERNS, P as PAT, paramIndex } from './effects.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground } from './dither.js';
+import { drawPoster } from './poster.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
 
@@ -15,6 +16,7 @@ export { SAMPLES };
 const REF = 900;
 const ICON = 256;
 const MAX_TEX = 2400; // lado maior de uma foto na placa
+export const XEROX = 11; // misturas daqui pra cima entram depois dos efeitos
 export const LOOP = 6; // segundos de uma volta, na velocidade normal
 const SORT_SIDE = 560;
 const D = Object.fromEntries(FX.dither.p.map((p, i) => [p.k, i]));
@@ -71,6 +73,7 @@ export function createPhotoEngine(canvas) {
   }
   const fxProg = (id) => program(id, () => HEAD + (id === 'dither' ? DITHER : FX[id].glsl) + TAIL);
   const layerProg = () => program('#layer', () => HEAD + LAYER);
+  const posterProg = () => program('#poster', () => HEAD + POSTER);
   const textProg = () => program('#text', () => HEAD + TEXT);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const copyProg = () => program('#copy', () => HEAD + COPY);
@@ -418,8 +421,31 @@ export function createPhotoEngine(canvas) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   }
 
+  // ---- cartaz: barras e letra em cor chapada ----
+  const posterTex = {}; // um par por destino (peça, miniaturas)
+  function ensurePoster(name, T, w, h, palette) {
+    let R = posterTex[name];
+    gl.activeTexture(gl.TEXTURE7);
+    if (!R) R = posterTex[name] = { over: mkTex(), neg: mkTex(), key: '' };
+    const pal = { dark: palette.ramp[0], light: palette.ramp.at(-1) };
+    const key = JSON.stringify([w, h, T, pal, fontTick]);
+    if (key === R.key) return R;
+    R.key = key;
+    const made = drawPoster(w, h, T, pal);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    for (const k of ['over', 'neg']) {
+      gl.bindTexture(gl.TEXTURE_2D, R[k]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, made[k]);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    return R;
+  }
+  let fontTick = 0;
+
   // ---- estado ----
-  let opts = { layers: [], stack: [], palette: null, shapes: null, shapeDefs: null, motion: false, speed: 1, amount: 60, drift: 0, center: [0, 0], text: null, letters: 'KATA' };
+  let opts = { layers: [], stack: [], palette: null, shapes: null, shapeDefs: null, motion: false, speed: 1, amount: 60, drift: 0, center: [0, 0], text: null, poster: null, letters: 'KATA' };
   let playing = false;
   let raf = 0;
   let t0 = performance.now();
@@ -512,7 +538,10 @@ export function createPhotoEngine(canvas) {
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
     const lp = shown.length ? layerProg() : null;
-    shown.forEach((l, i) => {
+    // o xerox entra por cima de tudo, sem pontilhar
+    const isXerox = (l) => l !== shown[0] && l.blend >= XEROX;
+    const drawLayer = (l) => {
+      const i = shown.indexOf(l);
       if (!lp) return;
       const m = media.get(l.src);
       if (m.live && m.el.readyState >= 2 && !o.still) upload(m, m.el);
@@ -538,8 +567,11 @@ export function createPhotoEngine(canvas) {
       gl.uniform3fv(u.uInk, ink);
       gl.uniform1i(u.uBlend, i === 0 ? 0 : l.blend);
       gl.uniform1i(u.uShape, l.shape > 0 && icons.n ? (l.shape - 1) % icons.n : -1);
+      gl.uniform3fv(u.uDark, hexToRgb(palette.ramp[0]));
+      gl.uniform3fv(u.uLight, hexToRgb(palette.ramp.at(-1)));
       pass(false);
-    });
+    };
+    shown.filter((l) => !isXerox(l)).forEach(drawLayer);
 
     const T = o.text;
     const drawText = () => {
@@ -587,6 +619,16 @@ export function createPhotoEngine(canvas) {
       gl.uniform1i(u.uW, f.w || 0);
       gl.viewport(0, 0, w, h);
       pass(def.mip);
+    }
+    shown.filter(isXerox).forEach(drawLayer);
+    const pp = o.poster?.layout ? posterProg() : null;
+    if (pp) {
+      const R = ensurePoster(name, o.poster, w, h, palette);
+      common(pp);
+      useRamp(pp.u, palette.ramp);
+      bind(4, R.over);
+      bind(5, R.neg);
+      pass(true);
     }
     if (hasText && !T.under) drawText();
     return P;
@@ -768,6 +810,47 @@ export function createPhotoEngine(canvas) {
   }
 
   /**
+   * O PNG por cor. 'clear' tira a cor do fundo; 'inks' devolve um PNG preto
+   * por cor, pra serigrafia ou riso. Cada ponto vai pra cor mais próxima.
+   */
+  function exportParts(W, H, kind, extra = []) {
+    if (rec) return Promise.resolve(null);
+    const list = [...new Set([pal.bgHex, ...pal.hex, ...extra].map((c) => c.toLowerCase()))];
+    const rgb = list.map((c) => hexToRgb(c).map((v) => v * 255));
+    const [w, h, px] = atSize(W, H, () => {
+      const P = compose('main', canvas.width, canvas.height, opts, phaseAt(time()));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
+      return [canvas.width, canvas.height, readBack(canvas.width, canvas.height)];
+    });
+    const img = flip(px, w, h);
+    const src = new Uint32Array(img.data.buffer);
+    const memo = new Map();
+    const idx = new Uint8Array(w * h);
+    for (let i = 0; i < idx.length; i++) {
+      let k = memo.get(src[i]);
+      if (k === undefined) {
+        const o = i * 4;
+        let bd = Infinity;
+        rgb.forEach((c, j) => {
+          const d = (c[0] - img.data[o]) ** 2 + (c[1] - img.data[o + 1]) ** 2 + (c[2] - img.data[o + 2]) ** 2;
+          if (d < bd) ((bd = d), (k = j));
+        });
+        memo.set(src[i], k);
+      }
+      idx[i] = k;
+    }
+    const png = (at) => {
+      const out = new ImageData(w, h);
+      const o = new Uint32Array(out.data.buffer);
+      for (let i = 0; i < o.length; i++) o[i] = at(i);
+      return new Promise((r) => toCanvas(out).toBlob(r, 'image/png'));
+    };
+    if (kind === 'clear') return png((i) => (idx[i] ? src[i] : 0));
+    const used = list.map((c, j) => [c, j]).filter(([, j]) => idx.includes(j));
+    return Promise.all(used.map(async ([color, j]) => ({ color, blob: await png((i) => (idx[i] === j ? 0xff000000 : 0)) })));
+  }
+
+  /**
    * SVG: só quando o último efeito é um Pontilhar de ponto igual. Cada cor vira
    * um caminho; pontos vizinhos da mesma cor viram um retângulo só.
    */
@@ -895,12 +978,12 @@ export function createPhotoEngine(canvas) {
     hasMedia: (key) => media.has(key),
     renderNow: () => draw(time()),
     pushAt, getPush, setPush, hasPush: () => pushed,
-    exportPNG, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportParts, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),
     // a fonte terminou de carregar: redesenha letras e texto
-    fontsChanged: () => ((letters.key = ''), (textKey = '')),
+    fontsChanged: () => ((letters.key = ''), (textKey = ''), fontTick++),
     dispose,
   };
 }

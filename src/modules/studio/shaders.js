@@ -1,4 +1,4 @@
-// Pedaços de shader da aba Foto que não são efeito da lista: a base comum, a
+// Pedaços de shader do Studio que não são efeito da lista: a base comum, a
 // composição das fotos, o Pontilhar, o texto e as fotos de exemplo.
 
 export const VERT = `#version 300 es
@@ -100,14 +100,22 @@ vec4 fx(vec2 uv){
 
 // ---- uma foto por cima do que já tem ----
 export const LAYER = `
-uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uFlip,uNeg; uniform vec2 uPos; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst;
+uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uFlip,uNeg; uniform vec2 uPos; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst; uniform vec3 uDark,uLight;
+vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z)); return uNeg>.5?1.-c:c; }
 void main(){
   vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+(textureLod(uPush,vUv,0.).rg*255.-128.)/127.*.35;
   float h=max(asp/uLA,1.)*uZoom; vec2 p=(u-.5-uPos)*vec2(asp,1.); p=rot(-uRot)*p; vec2 q=p/(h*vec2(uLA,1.)); if(uFlip>.5) q.x=-q.x; q+=.5;
   float px=float(textureSize(uL,0).y)/(uRes.y*h); vec4 t=textureLod(uL,q,max(0.,log2(max(px,1e-3)))); vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
-  c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z)); if(uNeg>.5) c=1.-c;
+  c=lev(c);
   if(uShape>=0){ vec2 g=(vUv-.5-uPos)*vec2(asp,1.)/(min(asp,1.)*min(1.,uZoom)*.94); float v=icon(g+.5,uShape); a*=smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,v); if(any(greaterThan(abs(g),vec2(.5)))) a=0.; }
+  // xerox: só o traço da foto (o que é mais escuro que a volta), com a sujeira da máquina
+  if(uBlend>=11){
+    vec2 g=vUv*uRes/uU; float m=lum(lev(textureLod(uL,q,max(0.,log2(float(textureSize(uL,0).y)/28.))).rgb)), l=lum(c)+(noise(g*.7)-.5)*.13;
+    float ink=smoothstep(.0,.05,m*.9-l-.02)*a; ink*=1.-smoothstep(.70,.78,noise(g*.035+3.))*step(.35,noise(g*.55)); ink=max(ink,step(.9985,hash(floor(g/1.4)))*a);
+    if(uBlend==13){ vec2 w=abs(vUv-vec2(.5,.53))-vec2(.37,.235); base=max(w.x,w.y)<0.?base:mix(uLight,mix(uLight,uDark,.16),step(.86,noise(g*.8))*.6); if(max(w.x,w.y)<0.) ink=0.; }
+    outC=vec4(mix(base,uBlend==12?uLight:uDark,ink*uOp),1.); return;
+  }
   bool dark=uBlend==1||uBlend==4; if(uTint==1){ float l=lum(c); c=dark?mix(uInk,vec3(1.),l):uBlend==0?mix(uInk*.08,uInk,l):uInk*l; }
   vec3 o=c; if(uBlend==1) o=base*c; else if(uBlend==2) o=1.-(1.-base)*(1.-c); else if(uBlend==3) o=max(base,c); else if(uBlend==4) o=min(base,c); else if(uBlend==5) o=abs(base-c); else if(uBlend==6) o=mix(2.*base*c,1.-2.*(1.-base)*(1.-c),step(.5,base));
   float k=uOp;
@@ -125,6 +133,14 @@ void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uL,vUv,0.).a; vec3 o;
   if(uBandOn==1&&vUv.y>uSpan.x&&vUv.y<uSpan.y) c=uMode==0?c:uBand;
   if(uMode==0) o=mix(uInk,c,a); else if(uMode==1) o=mix(c,uInk,a); else o=mix(c,1.-c,a);
   outC=vec4(o,1.); }`;
+
+// ---- letra e barras do cartaz: cor chapada, e a letra que fica escura ou clara
+// conforme a região embaixo dela ----
+export const POSTER = `
+uniform sampler2D uL,uCut;
+void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uCut,vUv,0.).a; vec4 o=textureLod(uL,vUv,0.);
+  if(a>0.){ float l=lum(SL(vUv,log2(max(uRes.x,uRes.y)/9.)).rgb); c=mix(c,uRamp[l>.5?0:max(0,uRn-1)],a); }
+  outC=vec4(c*(1.-o.a)+o.rgb,1.); }`;
 
 // ---- fotos de exemplo: desenhadas na hora, sem arquivo e sem foto de ninguém ----
 const SCENE = {

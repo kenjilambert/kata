@@ -1000,6 +1000,16 @@ export const textureModule = {
         other: [svgBtn],
         png: pngBtn,
         video: recBtn,
+        studio: {
+          still: makePng,
+          canvas: () => canvas,
+          play: () => {
+            if (S.motion || S.source === 'video') return;
+            S.motion = true;
+            update();
+            buildSidebar();
+          },
+        },
       });
       history.refresh();
       sidebar.appendChild(dock);

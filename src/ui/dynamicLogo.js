@@ -166,19 +166,27 @@ export function renderTextureLogo() {
   return wrapSvg(dots);
 }
 
-// Foto: um olho em pontos quadrados grandes, como a aba redesenha uma foto. A
-// íris olha de um lado pro outro.
-let photoLogoStep = 0;
-const PHOTO_EYE = ['..rrrr..', '.rccccr.', 'rccccccr', 'rccccccr', '.rccccr.', '..rrrr..'];
-export function renderPhotoLogo() {
-  photoLogoStep += 1;
-  const c = LOGO_ICON_SIZE / 8;
-  const look = Math.round(1.4 * Math.sin(photoLogoStep * 0.12));
-  let out = '';
-  const dot = (x, y, fill) => (out += `<rect x="${x * c}" y="${(y + 1) * c}" width="${c + 0.15}" height="${c + 0.15}" fill="${fill}"/>`);
-  PHOTO_EYE.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && dot(x, y, ch === 'r' ? RED : CREAM)));
-  for (let y = 1; y < 5; y++) for (let x = 2; x < 6; x++) dot(x + look, y, (x === 3 || x === 4) && (y === 2 || y === 3) ? '#0a0a0a' : BLUE);
-  return wrapSvg(out);
+// Studio: duas peças uma por cima da outra, e onde elas se cruzam nasce uma
+// terceira cor (a dupla exposição da aba). O disco passeia por cima do quadrado.
+let studioLogoStep = 0;
+export function renderStudioLogo() {
+  studioLogoStep += 1;
+  const u = LOGO_ICON_SIZE / 24;
+  const t = studioLogoStep * 0.12;
+  const cx = ((15 + 1.6 * Math.sin(t)) * u).toFixed(2);
+  const cy = ((15 - 1.6 * Math.sin(t)) * u).toFixed(2);
+  const r = 8 * u;
+  // o pedaço do disco que cai dentro do quadrado: pontos grandes de creme
+  const n = 5;
+  const c = (16 * u) / n;
+  let lens = '';
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const px = u + x * c;
+      const py = u + y * c;
+      if (Math.hypot(px + c / 2 - cx, py + c / 2 - cy) < r) lens += `<rect x="${px.toFixed(2)}" y="${py.toFixed(2)}" width="${(c + 0.1).toFixed(2)}" height="${(c + 0.1).toFixed(2)}" fill="${(x + y) % 2 ? '#0a0a0a' : CREAM}"/>`;
+    }
+  return wrapSvg(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${BLUE}"/><rect x="${u}" y="${u}" width="${16 * u}" height="${16 * u}" fill="${RED}"/>${lens}`);
 }
 
 // Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade

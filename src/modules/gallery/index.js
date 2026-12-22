@@ -59,7 +59,7 @@ const TABS = [
   ['gradient', 'tabGradient'],
   ['illusion', 'tabIllusion'],
   ['texture', 'tabTexture'],
-  ['photo', 'tabPhoto'],
+  ['studio', 'tabStudio'],
   ['type', 'tabType'],
   ['sound', 'tabSound'],
   ['video', 'tabVideo'],

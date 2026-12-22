@@ -2109,7 +2109,7 @@ export const objectModule = {
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);
       const [savePreset, deletePreset] = presetActions.children;
-      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, png: pngBtn, video: recBtn });
+      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
       sidebar.appendChild(dock);
       history.refresh();
 

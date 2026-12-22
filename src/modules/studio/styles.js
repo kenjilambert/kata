@@ -1,4 +1,4 @@
-// Estilos prontos da aba Foto e a receita da Sorte. Um estilo é uma pilha de
+// Estilos prontos do Studio e a receita da Sorte. Um estilo é uma pilha de
 // efeitos e, quando pede, uma segunda foto por cima. As cores são sempre as do
 // tema aberto.
 import { makeFx, randomValues, valuesOf, paramIndex, P, FX, MAX_STACK, isSpread } from './effects.js';

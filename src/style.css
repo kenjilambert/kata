@@ -5347,3 +5347,46 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 }
 .gl-foot .gl-note { margin: 0; max-width: 60ch; }
 .gl-copy { display: flex; gap: 8px; }
+
+/* ---------- Studio (ui/sendToStudio.js e o botão do topo) ---------- */
+.studio-button {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+}
+.studio-button:hover { border-color: var(--accent-2); }
+.studio-button.active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: var(--bg);
+}
+.studio-ico {
+  display: block;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+.studio-ico svg { display: block; width: 100%; height: 100%; }
+/* a peça chegou */
+.studio-button.is-landing { animation: studio-landing 0.45s var(--ease-expressive); }
+@keyframes studio-landing {
+  35% { transform: scale(1.18, 0.86); }
+  65% { transform: scale(0.95, 1.08); }
+}
+.studio-fly {
+  position: fixed;
+  z-index: 1000;
+  object-fit: contain;
+  pointer-events: none;
+  will-change: transform;
+}
+.dk-studio-row { grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; }
+.ob-dock .dk-studio,
+.ob-dock .dk-studio-moving { border-color: var(--text); font-weight: 700; }
+.ob-dock .dk-studio-moving { padding: 0 12px; }
+/* gravando a volta: enche da esquerda pra direita */
+.ob-dock .dk-studio-moving.is-busy {
+  background: linear-gradient(to right, var(--accent) calc(var(--at, 0) * 100%), var(--bg) 0);
+}
+.ph-posters .ph-tile canvas { aspect-ratio: 2 / 3; }

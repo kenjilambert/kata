@@ -9,8 +9,8 @@ import { PNG_SIZES, getPngSize, setPngSize, getVideoMode, setVideoMode, sizeFor,
 import { setPendingImage, openTab } from '../core/gallery.js';
 
 const L = {
-  pt: { title: 'Exportar', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', photo: 'Levar pra Foto', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
-  en: { title: 'Export', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', photo: 'Send to Photo', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
+  pt: { title: 'Exportar', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
+  en: { title: 'Export', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 let collapsed = true;
@@ -20,7 +20,7 @@ let collapsed = true;
  * @param {() => number} o.ratio    proporção atual (largura/altura)
  * @param {boolean} [o.png]         mostra o tamanho da imagem (padrão: sim)
  * @param {boolean} [o.video]       mostra o tamanho do vídeo
- * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura e pra Foto
+ * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura
  * @param {string} [o.from]         a própria aba (não leva pra ela mesma)
  * @param {HTMLElement[]} [o.extra] controles só da aba, no fim
  */
@@ -60,7 +60,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     els.push(seg.el, h);
   }
   let busy = false;
-  for (const target of toTexture ? ['texture', 'photo'].filter((x) => x !== from) : []) {
+  for (const target of toTexture && from !== 'texture' ? ['texture'] : []) {
     const b = createButton({
       label: tl(target),
       onClick: async () => {

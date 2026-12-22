@@ -1,4 +1,4 @@
-// Aba Foto: fotos por baixo, efeitos em sequência por cima, nas cores e nas
+// Studio: fotos por baixo, efeitos em sequência por cima, nas cores e nas
 // formas do Kata. Mesmo painel das outras abas, com a lista de efeitos no meio.
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
@@ -27,10 +27,14 @@ import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
-import { createPhotoEngine, SAMPLES } from './engine.js';
+import { createPhotoEngine, SAMPLES, XEROX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult } from './dither.js';
+import { LAYOUTS, factsOf } from './poster.js';
+import { POSTERS, LIME, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
+import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
+import { zipFiles } from '../../core/zip.js';
 
 const L = {
   pt: {
@@ -50,6 +54,7 @@ const L = {
     svgLast: 'O SVG precisa do Pontilhar como último efeito da lista.', svgWhere: 'Pro SVG, deixe o Pontilhar valendo na imagem toda.', svgPoint: 'Pro SVG, desligue "Ponto vira ícone".', svgText: 'Pro SVG, ligue "Efeitos passam no texto".', svgMany: 'São pontos demais pra um SVG. Aumente o tamanho do ponto.',
     badPhoto: 'Não deu pra abrir essa imagem.', badVideo: 'Não deu pra abrir esse vídeo.', cameraFail: 'Não deu pra abrir a câmera. Libere o acesso no navegador.', lost: 'A foto dessa peça não está mais neste navegador. Pus um exemplo no lugar.', noSave: 'A foto abriu, mas não coube no navegador: ela some quando você fechar.', none: 'Não',
     custom: 'Sua mistura',
+    posters: 'Cartazes', postersHint: 'Cada um traz enquadramento, pontilhado, cores e barras. A Sorte sorteia entre eles enquanto um cartaz estiver em uso.', posterColors: 'Usar as cores do cartaz', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG não leva letra de cartaz nem xerox. Use o PNG.',
   },
   en: {
     photos: 'Photos', addPhoto: 'Put another photo on top', upload: 'Upload photo', video: 'Video', camera: 'Camera',
@@ -68,6 +73,7 @@ const L = {
     svgLast: 'SVG needs Dither as the last effect in the list.', svgWhere: 'For SVG, set Dither to the whole image.', svgPoint: 'For SVG, turn off "Dots become icons".', svgText: 'For SVG, turn on "Effects run over the text".', svgMany: 'Too many dots for an SVG. Make the dots bigger.',
     badPhoto: "Couldn't open that image.", badVideo: "Couldn't open that video.", cameraFail: "Couldn't open the camera. Allow access in the browser.", lost: "This piece's photo is no longer in this browser. An example took its place.", noSave: "The photo opened but didn't fit in the browser: it goes away when you close.", none: 'No',
     custom: 'Your mix',
+    posters: 'Posters', postersHint: 'Each one brings framing, dither, colors and bars. Lucky picks among them while a poster is in use.', posterColors: 'Use the poster colors', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'SVG leaves out poster type and xerox. Use the PNG.',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -76,29 +82,40 @@ const nm = (pair) => pair[getLang() === 'en' ? 1 : 0];
 export const BLENDS = [
   ['Só cobre', 'Just covers'], ['Escurece', 'Darkens'], ['Clareia', 'Lightens'], ['Mais claro vence', 'Lighter wins'], ['Mais escuro vence', 'Darker wins'],
   ['Diferença', 'Difference'], ['Contraste', 'Contrast'], ['Distorce a de baixo', 'Distorts the one below'], ['Só nos escuros', 'Only in darks'], ['Só nos claros', 'Only in lights'], ['Em peças do Kata', 'In Kata tiles'],
+  ['Xerox escuro', 'Dark xerox'], ['Xerox claro', 'Light xerox'], ['Folha com janela', 'Paper with a window'],
 ];
-const BLEND_ORDER = [10, 8, 9, 7, 2, 1, 3, 4, 5, 6, 0];
+const BLEND_ORDER = [10, 8, 9, 7, 11, 12, 13, 2, 1, 3, 4, 5, 6, 0];
 const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
+  { value: 'photo', ratio: 3 / 2, caption: '3:2' },
+  { value: 'a3', ratio: 297 / 420, caption: 'A3' },
+  { value: 'banner', ratio: 3, caption: '3:1' },
+  { value: 'strip', ratio: 1 / 4, caption: '1:4' },
 ];
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
 const FONTS = { kata: 'Space Grotesk', sans: 'system-ui, sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, Consolas, monospace' };
+const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif', mincho: '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif' };
+const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
+const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
 const DRAGS = ['photo', 'center', 'push'];
 const MAX_LAYERS = 4;
 const REC_MAX = 60;
 
 export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, ...over });
 const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
+// bars vazio = as cores do tema, na ordem
+const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true });
 export const defaultState = () => ({
   format: FILL_VALUE,
   layers: [newLayer('sample:eye')],
   stack: STYLES[0].stack(),
   style: 'kata',
   text: newText(),
+  poster: newPoster(),
   letters: 'KATA',
   drag: 'photo',
   brush: 22,
@@ -136,13 +153,27 @@ export function cleanState(s) {
   out.style = STYLES.some((x) => x.id === s?.style) ? s.style : '';
   out.text = take(d.text, s?.text, TEXT_RANGES);
   out.text.text = String(s?.text?.text ?? d.text.text).slice(0, 200);
-  out.text.font = Object.hasOwn(FONTS, s?.text?.font) ? s.text.font : 'kata';
+  const fontOk = (f, set, def) => (typeof f === 'string' && (Object.hasOwn(set, f) || OWN_FONT.test(f)) ? f : def);
+  out.text.font = fontOk(s?.text?.font, FONTS, 'kata');
+  const pp = s?.poster || {};
+  out.poster = {
+    ...newPoster(),
+    id: POSTERS.some((x) => x.id === pp.id) ? pp.id : '',
+    layout: Number.isInteger(pp.layout) && LAYOUTS[pp.layout] ? pp.layout : 0,
+    ...Object.fromEntries(Object.entries(POSTER_TEXT).map(([k, max]) => [k, String(pp[k] ?? '').slice(0, max)])),
+    font: fontOk(pp.font, FONTS, 'kata'),
+    jpFont: fontOk(pp.jpFont, JP_FONTS, 'gothic'),
+    bars: (Array.isArray(pp.bars) ? pp.bars : []).filter(isHex).slice(0, 12),
+    stamp: isHex(pp.stamp) ? pp.stamp : '',
+    colors: pp.colors !== false,
+  };
   out.letters = String(s?.letters ?? d.letters).slice(0, 16);
   out.drag = DRAGS.includes(s?.drag) ? s.drag : 'photo';
   out.speed = Object.hasOwn(SPEEDS, s?.speed) ? s.speed : 'medium';
   out.center = [0, 1].map((i) => clampTo([-100, 100, 0.1], s?.center?.[i], 0));
   return out;
 }
+const POSTER_TEXT = { name: 60, jp: 24, num: 8, facts: 300 };
 const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
 const plain = (s) => s.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>]/g, '');
 function forLink(p) {
@@ -150,6 +181,7 @@ function forLink(p) {
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && (l.src = 'sample:eye'));
   p.state.text.text = plain(p.state.text.text);
   p.state.letters = plain(p.state.letters);
+  for (const k of Object.keys(POSTER_TEXT)) p.state.poster[k] = plain(p.state.poster[k]);
   return p;
 }
 function cleanLink(p, themes) {
@@ -217,9 +249,9 @@ const labelOf = (text) => {
   return el;
 };
 
-export const photoModule = {
-  id: 'photo',
-  label: () => t('tabPhoto'),
+export const studioModule = {
+  id: 'studio',
+  label: () => t('tabStudio'),
 
   async mount(container) {
     const themes = await loadThemes();
@@ -286,8 +318,14 @@ export const photoModule = {
       return !k ? 'Kata' : k === 'custom' ? t('customThemeLabel') : t(`theme_${k}`);
     };
     const palette = () => paletteFromPattern(patternState, themeName());
-    const textFor = (T) => ({ ...T, font: FONTS[T.font] });
-    const styleName = () => (S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
+    const textFor = (T) => ({ ...T, font: latinCss(T.font) });
+    const themeHex = () => [...palette().colors].slice(0, 8);
+    const posterFor = (T = S.poster) => ({
+      layout: T.layout, name: T.name, jp: T.jp, num: T.num, facts: T.facts,
+      fontCss: [700, latinCss(T.font)], jpCss: [T.jpFont === 'mincho' ? 600 : 800, japanCss(T.jpFont)],
+      bars: T.bars.length ? T.bars : [palette().bg, ...themeHex()], stamp: T.stamp || themeHex()[0] || '#ea4530',
+    });
+    const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
     function update() {
       if (!here()) return;
       eng.setOptions({
@@ -296,6 +334,7 @@ export const photoModule = {
         center: S.center,
         letters: S.letters,
         text: textFor(S.text),
+        poster: posterFor(),
         motion: S.motion,
         speed: SPEEDS[S.speed],
         amount: S.amount,
@@ -304,14 +343,15 @@ export const photoModule = {
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
-      resultTitle.textContent = `${t('tabPhoto')} · ${styleName()} · ${themeName()}`;
+      resultTitle.textContent = [t('tabStudio'), styleName(), themeName()].join(' · ');
       history?.recordSoon();
       freshThumbs();
     }
     // mexeu num efeito à mão: deixa de ser o estilo pronto
     function touched() {
-      if (S.style) {
+      if (S.style || S.poster.id) {
         S.style = '';
+        S.poster.id = '';
         markStyle();
       }
       update();
@@ -354,19 +394,34 @@ export const photoModule = {
       buildSidebar();
     }
     // põe o assunto da foto no centro do quadro, sem deixar borda vazia
-    function frame(l) {
+    // at: onde o assunto cai no quadro. cover: aumenta o zoom até a foto girada
+    // cobrir tudo. Devolve o centro dos efeitos (o assunto).
+    function place(l, { at = [0.5, 0.5], cover = false, asp = shownRatio || 1 } = {}) {
       const m = eng.media(l.src);
-      if (!m?.info) return;
-      const asp = shownRatio || 1;
-      const h = Math.max(asp / m.aspect, 1) * (l.zoom / 100);
-      const wide = (h * m.aspect) / asp;
-      const spareX = Math.max(0, (wide - 1) / 2);
-      const spareY = Math.max(0, (h - 1) / 2);
+      if (!m?.info) return [0, 0];
+      const a = (l.rot * Math.PI) / 180;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const need = [asp * Math.abs(c) + Math.abs(s), asp * Math.abs(s) + Math.abs(c)];
+      const unit = Math.max(asp / m.aspect, 1);
+      if (cover) l.zoom = Math.round(Math.max(l.zoom, 101 * Math.max(need[0] / (unit * m.aspect), need[1] / unit)));
+      const h = unit * (l.zoom / 100);
+      const spare = [(h * m.aspect - need[0]) / 2, (h - need[1]) / 2].map((v) => Math.max(0, v));
+      // contas com y pra cima, na medida em que a altura do quadro é 1
       const [fx, fy] = m.info.focus;
-      const lim = (v, a) => Math.min(a, Math.max(-a, v));
-      l.x = Math.round(lim(-(fx - 0.5) * wide, spareX) * 1000) / 10;
-      l.y = Math.round(lim(-(fy - 0.5) * h, spareY) * 1000) / 10;
-      if (l === S.layers[0]) S.center = [(fx - 0.5) * wide * 200 + l.x * 2, (fy - 0.5) * h * 200 + l.y * 2].map((v) => Math.round(Math.min(90, Math.max(-90, v)) * 10) / 10);
+      const F = [(fx - 0.5) * h * m.aspect * (l.flip ? -1 : 1), (0.5 - fy) * h];
+      const A = [(at[0] - 0.5) * asp, 0.5 - at[1]];
+      const back = ([x, y]) => [c * x + s * y, -s * x + c * y];
+      const want = back(F).map((v, i) => A[i] - v);
+      const D = [c * want[0] - s * want[1], s * want[0] + c * want[1]].map((v, i) => Math.min(spare[i], Math.max(-spare[i], v)));
+      const pos = back(D);
+      l.x = Math.round((pos[0] / asp) * 1000) / 10;
+      l.y = Math.round(-pos[1] * 1000) / 10;
+      const seenAt = back(F).map((v, i) => v + pos[i]);
+      return [(seenAt[0] / asp) * 200, -seenAt[1] * 200].map((v) => Math.round(Math.min(90, Math.max(-90, v)) * 10) / 10);
+    }
+    function frame(l) {
+      const center = place(l);
+      if (l === S.layers[0]) S.center = center;
     }
     function setSource(i, src) {
       const l = S.layers[i];
@@ -491,7 +546,7 @@ export const photoModule = {
     let thumbRaf = 0;
     let thumbTimer = 0;
     let look = ''; // muda quando a foto, as cores ou as formas mudam
-    const lookKey = () => JSON.stringify([S.layers[0], S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, eng.iconCount()]);
+    const lookKey = () => JSON.stringify([S.layers[0], S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, S.poster.name, S.poster.jp, S.poster.num, S.poster.facts, S.poster.font, S.poster.jpFont, S.poster.colors, eng.iconCount()]);
     function freshThumbs() {
       clearTimeout(thumbTimer);
       thumbTimer = setTimeout(() => {
@@ -563,7 +618,11 @@ export const photoModule = {
 
     // ---- estilos, sorte e variações ----
     let styleTiles = [];
-    const markStyle = () => styleTiles.forEach(({ id, el }) => (el.classList.toggle('is-on', id === S.style), el.setAttribute('aria-pressed', String(id === S.style))));
+    let posterTiles = [];
+    const markStyle = () => {
+      for (const [list, on] of [[styleTiles, S.style], [posterTiles, S.poster.id]])
+        list.forEach(({ id, el }) => (el.classList.toggle('is-on', id === on), el.setAttribute('aria-pressed', String(id === on))));
+    };
     // duas fotos da pessoa já lá: o estilo só muda como a de cima se mistura
     function overLayers(over) {
       const own = S.layers.filter((l) => !l.copy);
@@ -574,6 +633,7 @@ export const photoModule = {
     function useStyle(st) {
       history.record();
       S.style = st.id;
+      S.poster.id = '';
       S.stack = mixLocked(S.stack, st.stack());
       S.layers = overLayers(st.over);
       sel = Math.min(sel, S.layers.length - 1);
@@ -582,9 +642,76 @@ export const photoModule = {
       buildSidebar();
       history.record();
     }
+    // ---- cartazes ----
+    // a peça inteira de um cartaz, sem aplicar: serve pra miniatura e pra Sorte
+    function makePoster(p, { rnd = null, asp = shownRatio } = {}) {
+      const { stack, bars } = rnd ? shufflePoster(p, rnd) : { stack: p.stack(), bars: [...p.bars] };
+      const f = posterFrame(p, rnd);
+      const own = S.layers.filter((l) => !l.copy);
+      const first = { ...own[0], zoom: f.zoom, rot: f.rot, flip: false };
+      const center = place(first, { at: f.at, cover: true, asp });
+      const layers = [first];
+      if (own[1]) layers.push(...own.slice(1).map((l, i) => (i || !p.over ? l : { ...l, blend: p.over.blend })));
+      else if (p.over) layers.push(newLayer(first.src, { ...p.over, copy: true }));
+      // com as cores do tema, as barras também saem dele
+      const own2 = S.poster.colors;
+      const pattern = own2 ? posterPattern(p) : null;
+      const poster = { ...S.poster, id: p.id, layout: p.layout, bars: own2 ? bars : [], stamp: own2 ? p.pal[1] : '' };
+      return { p, stack, layers, center, pattern, poster };
+    }
+    function usePoster(made) {
+      history.record();
+      if (S.format === FILL_VALUE) {
+        S.format = 'poster';
+        layout();
+        made = makePoster(made.p);
+      }
+      applyPoster(made);
+    }
+    function applyPoster({ p, stack, layers, center, pattern, poster }) {
+      S.stack = mixLocked(S.stack, stack);
+      S.layers = layers;
+      S.center = center;
+      S.poster = poster;
+      S.style = '';
+      S.text.on = false;
+      if (pattern) {
+        patternState.background = pattern.background;
+        patternState.colors = pattern.colors;
+        patternState.themeKey = 'custom';
+      }
+      sel = Math.min(sel, S.layers.length - 1);
+      openFx = S.stack.at(-1);
+      update();
+      buildSidebar();
+      history.record();
+    }
+    const miniOf = (made, w, h, unit) =>
+      eng.mini(w, h, {
+        stack: made.stack, layers: made.layers, center: made.center, text: null, poster: posterFor(made.poster), unit,
+        ...(made.pattern ? { palette: { bg: made.pattern.background, colors: made.pattern.colors.map((c) => c.color) } } : {}),
+      });
+    // quatro candidatos, fica o que melhor mostra a foto e usa mais cores
+    function luckyPoster() {
+      history.record();
+      const long = 150;
+      const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
+      const h = Math.round(shownRatio >= 1 ? long / shownRatio : long);
+      const src = eng.mini(w, h, { stack: [], text: null, poster: null });
+      let best = null;
+      for (let i = 0; i < 4; i++) {
+        const made = makePoster(pickPoster(S.poster.id), { rnd: Math.random });
+        const out = miniOf({ ...made, poster: { ...made.poster, layout: 0 } }, w, h);
+        if (!out || !src) break;
+        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.12;
+        if (!best || score > best.score) best = { score, made };
+      }
+      if (best) applyPoster(best.made);
+    }
     // sorteia várias receitas, mede cada uma numa miniatura e fica com a melhor
     function lucky() {
       if (busyRec()) return;
+      if (S.poster.layout && S.poster.id) return luckyPoster();
       history.record();
       const long = 150;
       const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
@@ -605,6 +732,7 @@ export const photoModule = {
       S.stack = best.stack;
       S.layers = best.layers;
       S.style = '';
+      S.poster.id = '';
       if (Math.random() < 0.35) applyTheme(themeKeys.filter((x) => x !== 'blank')[Math.floor(Math.random() * (themeKeys.length - 1))], themes);
       sel = Math.min(sel, S.layers.length - 1);
       openFx = S.stack.at(-1);
@@ -644,6 +772,7 @@ export const photoModule = {
         history.record();
         S.stack = chosen;
         S.style = '';
+        S.poster.id = '';
         openFx = S.stack.at(-1);
         update();
         buildSidebar();
@@ -700,7 +829,7 @@ export const photoModule = {
     });
     let history = null;
     history = createHistory({
-      id: 'photo',
+      id: 'studio',
       capture: snap,
       restore: (p) => {
         if (!p || typeof p.state !== 'object') return;
@@ -722,6 +851,7 @@ export const photoModule = {
           update();
           buildSidebar();
         } else ensureAll();
+        checkFonts();
       },
       canvas: () => canvas,
       exportBlob: async (long) => {
@@ -845,7 +975,7 @@ export const photoModule = {
       if (busyRec()) return null;
       return eng.exportPNG(...sizeFor(shownRatio, long));
     }
-    const fileName = () => `kata-foto-${S.style || 'mistura'}-${patternState.themeKey || 'kata'}`;
+    const fileName = () => `kata-studio-${S.poster.id || S.style || 'mistura'}-${patternState.themeKey || 'kata'}`;
     let savingPng = false;
     async function savePng() {
       if (savingPng || busyRec()) return;
@@ -865,6 +995,7 @@ export const photoModule = {
     function saveSvg(btn) {
       if (busyRec()) return;
       if (S.text.on && !S.text.under) return showToast(tl('svgText'));
+      if (S.poster.layout || S.layers.some((l, i) => i && l.on !== false && l.blend >= XEROX)) return showToast(tl('svgPoster'), { duration: 5000 });
       const res = eng.exportSVG();
       if (res.why) return showToast(tl({ last: 'svgLast', where: 'svgWhere', point: 'svgPoint', many: 'svgMany' }[res.why]), { duration: 5000 });
       downloadBlob(res.blob, fileName() + '.svg');
@@ -1050,6 +1181,20 @@ export const photoModule = {
       if (eng.hasPush()) els.push(createButton({ label: tl('clearPush'), onClick: () => (eng.setPush(''), buildSidebar(), history.record()) }).el);
       els.push(hint(tl('photoHint')));
       return [sec(tl('photos'), els, 'source'), sec(tl('adjust'), more, 'ph-adjust', true)];
+    }
+
+    function posterSection() {
+      const grid = div('ph-grid ph-posters');
+      POSTERS.forEach((p) => {
+        const cv = thumbCanvas(`poster:${p.id}:${S.poster.colors}`, 160, 240, () => {
+          const m = makePoster(p, { asp: 2 / 3 });
+          return { stack: m.stack, layers: m.layers, center: m.center, text: null, poster: posterFor(m.poster), unit: 0.4, ...(m.pattern ? { palette: { bg: m.pattern.background, colors: m.pattern.colors.map((c) => c.color) } } : {}) };
+        });
+        const el = tileButton({ label: nm(p.n), canvas: cv, on: S.poster.id === p.id, onClick: () => usePoster(makePoster(p)) });
+        posterTiles.push({ id: p.id, el });
+        grid.appendChild(el);
+      });
+      return sec(tl('posters'), [grid, toggle(S.poster, 'colors', tl('posterColors'), true), hint(tl('postersHint'))], 'ph-posters');
     }
 
     function styleSection() {
@@ -1247,9 +1392,173 @@ export const photoModule = {
       return sec(tl('effects'), els, 'ph-effects');
     }
 
+    // ---- fontes: as do Kata, as enviadas e as do computador ----
+    const fontName = (v) => (OWN_FONT.test(v) ? v.slice(4) : tl('f_' + v));
+    let pcFonts = null; // lista do computador, depois de a pessoa liberar
+    async function useFont(file, o, key, name) {
+      try {
+        o[key] = await addFont(file, name);
+        if (!here()) return;
+        eng.fontsChanged();
+        update();
+        buildSidebar();
+        history.record();
+      } catch (err) {
+        console.warn('Studio: fonte', err);
+        if (here()) showToast(tl('fontFail'), { kind: 'error' });
+      }
+    }
+    function fontPicker(o, key, label, set) {
+      const own = new Set(ownFonts().map((n) => 'own:' + n));
+      if (OWN_FONT.test(o[key])) own.add(o[key]);
+      const els = [
+        createSelect({ label, options: [...Object.keys(set), ...own].map((k) => ({ value: k, label: fontName(k) })), value: o[key], onChange: (v) => ((o[key] = v), eng.fontsChanged(), update()) }).el,
+      ];
+      const pick = filePick('.ttf,.otf,.woff,.woff2', ([f]) => useFont(f, o, key));
+      const row = div('ob-dock-row', createButton({ label: tl('sendFont'), onClick: () => pick.click() }).el);
+      if ('queryLocalFonts' in window && !pcFonts)
+        row.append(
+          createButton({
+            label: tl('pcFonts'),
+            onClick: async () => {
+              const list = await window.queryLocalFonts().catch(() => []);
+              if (!here()) return;
+              if (!list.length) return showToast(tl('fontDenied'), { kind: 'error' });
+              pcFonts = new Map(list.map((f) => [f.fullName, f]).sort((a, b) => a[0].localeCompare(b[0])));
+              buildSidebar();
+            },
+          }).el
+        );
+      els.push(pick, row);
+      if (pcFonts)
+        els.push(
+          createSelect({ label: `${label}: ${tl('pcFonts').toLowerCase()}`, options: [{ value: '', label: tl('pcPick') }, ...[...pcFonts.keys()].map((n) => ({ value: n, label: n }))], value: '', onChange: async (n) => n && useFont(await pcFonts.get(n).blob(), o, key, n) }).el
+        );
+      return els;
+    }
+    // a peça veio com uma fonte que não está aqui: avisa qual
+    let warned = '';
+    function checkFonts() {
+      loadFonts().then(() => {
+        const used = S.poster.layout ? [S.poster.font, ...(S.poster.jp ? [S.poster.jpFont] : [])] : S.text.on ? [S.text.font] : [];
+        const miss = used.find((f) => !hasFont(f));
+        if (!miss || miss === warned || !here()) return;
+        warned = miss;
+        showToast(tl('noFont').replace('{n}', miss.slice(4)), { duration: 6000 });
+      });
+    }
+
+    // ---- letra do cartaz ----
+    function posterText() {
+      const T = S.poster;
+      const id = LAYOUTS[T.layout][0];
+      const text = (k, rows = 0) => textInput(tl(k), T[k], POSTER_TEXT[k], rows, (v) => ((T[k] = v), update()));
+      const els = [];
+      if (id === 'number') els.push(text('num'));
+      els.push(text('name'), text('jp'), text('facts', 3), hint(tl('factsHint')));
+      els.push(
+        createButton({
+          label: tl('fillFacts'),
+          onClick: () => {
+            const [w, h] = sizeFor(shownRatio, getPngSize());
+            const f = FORMATS.find((x) => x.value === S.format);
+            T.facts = [f && `${styleName()} | ${f.caption}`, `${w} × ${h} px | PNG`, [palette().bg, ...themeHex()].slice(0, 5).join(' ')].filter(Boolean).join('\n');
+            update();
+            buildSidebar();
+            history.record();
+          },
+        }).el
+      );
+      els.push(...fontPicker(T, 'font', tl('font'), FONTS));
+      if (T.jp) els.push(...fontPicker(T, 'jpFont', tl('jpFont'), JP_FONTS));
+      els.push(hint(tl('fontsHint')));
+      const colors = [...new Set([palette().bg, ...themeHex(), LIME])];
+      if (id !== 'frame') {
+        const n = { number: 1, band: 1, stamp: 0, foot: factsOf(T.facts).length || 2, tall: Math.min(3, factsOf(T.facts).length), bars: 6 }[id];
+        const row = div('ph-swatch-row');
+        const now = posterFor().bars;
+        for (let i = 0; i < n; i++) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ph-swatch';
+          const paint = () => {
+            const c = now[i % now.length];
+            b.style.background = c;
+            b.title = c;
+            b.setAttribute('aria-label', `${tl('bars')} ${i + 1}: ${c}`);
+          };
+          paint();
+          // cada clique passa pra próxima cor
+          b.addEventListener('click', () => {
+            const all = Array.from({ length: n }, (_, k) => now[k % now.length]);
+            all[i] = colors[(colors.indexOf(all[i]) + 1) % colors.length];
+            now.splice(0, now.length, ...all);
+            T.bars = [...now];
+            paint();
+            update();
+          });
+          row.appendChild(b);
+        }
+        if (n) els.push(div('control ph-swatches', labelOf(tl('bars')), row));
+        if (n > 1)
+          els.push(
+            createButton({
+              label: tl('barsMix'),
+              onClick: () => {
+                const all = Array.from({ length: n }, (_, k) => now[k % now.length]);
+                all.unshift(all.pop());
+                T.bars = all;
+                update();
+                buildSidebar();
+              },
+            }).el
+          );
+        if ((id === 'stamp' || id === 'tall') && T.jp) els.push(swatches(tl('stamp'), colors.map((c) => ({ value: c, color: c, name: c })), posterFor().stamp, (v) => ((T.stamp = v), update())));
+      }
+      return els;
+    }
+
+    // ---- saídas a mais, na seção Exportar ----
+    function exportExtras() {
+      let busy = false;
+      const job = (label, fn) => {
+        const b = createButton({
+          label,
+          onClick: async () => {
+            if (busy || busyRec()) return;
+            busy = true;
+            const lab = b.el.querySelector('.control-button-label');
+            lab.textContent = tl('inksBusy');
+            await new Promise((r) => setTimeout(r, 30));
+            try {
+              await fn();
+              flashExportSuccess(b.el);
+            } catch (err) {
+              console.error(err);
+              showToast(tl('pngFail'), { kind: 'error' });
+            } finally {
+              busy = false;
+              lab.textContent = label;
+            }
+          },
+        });
+        return b.el;
+      };
+      const parts = (kind) => eng.exportParts(...sizeFor(shownRatio, getPngSize()), kind, posterFor().bars);
+      return [
+        job(tl('clear'), async () => downloadBlob(await parts('clear'), fileName() + '-sem-fundo.png')),
+        job(tl('inks'), async () => {
+          const list = await parts('inks');
+          downloadBlob(await zipFiles(list.map(({ color, blob }, i) => ({ name: `${i + 1}-${color.slice(1)}.png`, blob }))), fileName() + '-cores.zip');
+        }),
+      ];
+    }
+
     function textSection() {
       const T = S.text;
-      const els = [toggle(T, 'on', tl('textOn'), true)];
+      const where = createSelect({ label: tl('layout'), options: LAYOUTS.map(([, ...n], i) => ({ value: String(i), label: nm(n) })), value: String(S.poster.layout), onChange: (v) => ((S.poster.layout = +v), update(), buildSidebar(), history.record()) }).el;
+      if (S.poster.layout) return sec(tl('text'), [where, ...posterText()], 'ph-text');
+      const els = [where, toggle(T, 'on', tl('textOn'), true)];
       if (T.on) {
         const later = () => update();
         els.push(
@@ -1258,7 +1567,7 @@ export const photoModule = {
         );
         if (T.mode < 2) els.push(swatches(tl(T.mode ? 'ink' : 'inkOut'), themeSwatches(0, true), T.ink, (v) => ((T.ink = v), update())));
         els.push(
-          createSelect({ label: tl('font'), options: Object.keys(FONTS).map((k) => ({ value: k, label: tl('f_' + k) })), value: T.font, onChange: (v) => ((T.font = v), update()) }).el,
+          ...fontPicker(T, 'font', tl('font'), FONTS),
           toggle(T, 'fit', tl('fit')),
           slider(T, 'size', tl('size'), 10, 300, 1, '%', 100),
           slider(T, 'x', tl('x'), -100, 100, 1, '%', 0),
@@ -1278,6 +1587,7 @@ export const photoModule = {
       destroyers.forEach((d) => d());
       destroyers = [];
       clearThumbs();
+      posterTiles = [];
       sidebar.innerHTML = '';
 
       const formatPicker = createFrameTilePicker({
@@ -1290,10 +1600,11 @@ export const photoModule = {
         },
       });
       sidebar.appendChild(sec(t('formatSectionTitle'), [formatPicker.el], 'format'));
-      const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
+      // tema trocado à mão: as barras seguem as cores dele
+      const themeSelect = createPatternTheme({ themes, onChange: () => ((S.poster.bars = []), (S.poster.stamp = ''), update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
       const [photos, adjust] = photoSection();
-      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, styleSection(), fxSection(), adjust, textSection());
+      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, posterSection(), styleSection(), fxSection(), adjust, textSection());
       sidebar.appendChild(sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'));
       sidebar.appendChild(sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'));
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
@@ -1305,7 +1616,7 @@ export const photoModule = {
           slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
         );
       sidebar.appendChild(sec(tl('motion'), motEls, 'ph-motion'));
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'photo' });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
       sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['ph-motion'] });
 
@@ -1371,10 +1682,15 @@ export const photoModule = {
       () => window.removeEventListener('pointercancel', onUp),
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
     ];
-    window.__kataPhoto = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, clip: () => clip };
-    // veio de "Levar pra Foto" em outra aba: vira a primeira foto
-    const sent = takePendingImage('photo');
-    if (sent) usePhoto(sent, 0);
+    window.__kataStudio = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, clip: () => clip };
+    loadFonts().then(() => here() && (eng.fontsChanged(), update(), buildSidebar(), checkFonts()));
+    // veio de outra aba, parado ou animado: vira a primeira foto
+    const sent = takePendingImage('studio');
+    if (sent) {
+      sel = 0;
+      if (isVideoFile(sent)) useVideo(sent);
+      else usePhoto(sent, 0);
+    }
     // uma vez por visita: solta fotos que nenhuma peça guardada usa mais
     if (!swept) {
       swept = true;

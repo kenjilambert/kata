@@ -3235,6 +3235,7 @@ export const gridIconsModule = {
             ],
         other: [exportSvgButton],
         png: exportPngButton,
+        studio: { still: (long) => pngBlob(long, backdropColor() || CREAM), from: () => previewWrap },
       });
       exportSection = createExportSection({
         ratio: () => lastFramedRatio || 1,

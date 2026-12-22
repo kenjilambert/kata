@@ -1,6 +1,6 @@
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderPhotoLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -61,11 +61,6 @@ const MODULES = [
     load: () => import('./modules/texture/index.js').then((m) => m.textureModule),
   },
   {
-    id: 'photo',
-    label: () => t('tabPhoto'),
-    load: () => import('./modules/photo/index.js').then((m) => m.photoModule),
-  },
-  {
     id: 'object',
     label: () => t('tabObject'),
     load: () => import('./modules/object-3d/index.js').then((m) => m.objectModule),
@@ -94,6 +89,13 @@ const MODULES = [
     id: 'video',
     label: () => t('tabVideo'),
     load: () => import('./modules/video-tiles/index.js').then((m) => m.videoTilesModule),
+  },
+  {
+    id: 'studio',
+    aside: true,
+    asideButton: document.getElementById('module-tab-studio'),
+    label: () => t('tabStudio'),
+    load: () => import('./modules/studio/index.js').then((m) => m.studioModule),
   },
   {
     id: 'gallery',
@@ -125,7 +127,7 @@ function logoSvgFor(id) {
   if (id === 'object') return renderObjectLogo();
   if (id === 'illusion') return renderIllusionLogo();
   if (id === 'texture') return renderTextureLogo();
-  if (id === 'photo') return renderPhotoLogo();
+  if (id === 'studio') return renderStudioLogo();
   if (id === 'gradient') return renderGradientLogo();
   if (id === 'type') return renderTypeLogo();
   if (id === 'gallery') return renderGalleryLogo();
@@ -192,7 +194,7 @@ setInterval(() => {
 }, 140);
 
 setInterval(() => {
-  if (currentModuleId !== 'photo' || !pageVisible()) return;
+  if (currentModuleId !== 'studio' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 140);
 
@@ -208,6 +210,22 @@ setInterval(() => {
 }, 110);
 
 document.title = 'Kata';
+
+// botão do Studio: junta o que as outras abas fazem, então fica fora da grade
+const studioButton = document.getElementById('module-tab-studio');
+studioButton.innerHTML = '<span class="studio-ico" aria-hidden="true"></span><span class="gallery-button-label"></span>';
+const paintStudioIcon = () => (studioButton.firstElementChild.innerHTML = renderStudioLogo());
+function labelStudioButton() {
+  studioButton.lastElementChild.textContent = t('tabStudio');
+  studioButton.setAttribute('aria-label', t('tabStudio'));
+}
+paintStudioIcon();
+labelStudioButton();
+onLangChange(labelStudioButton);
+// anima com o mouse em cima; parado, fica quieto
+let studioTick = 0;
+studioButton.addEventListener('pointerenter', () => (clearInterval(studioTick), (studioTick = setInterval(paintStudioIcon, 90))));
+studioButton.addEventListener('pointerleave', () => clearInterval(studioTick));
 
 // botão da Galeria (fora da fileira de modos, ao lado do PT/EN)
 const GALLERY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';

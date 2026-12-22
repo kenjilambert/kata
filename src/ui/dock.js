@@ -1,11 +1,14 @@
 // A barra azul do fim do painel, igual em toda aba: a mesma ordem, as mesmas
 // cores, e só os botões que a aba precisa.
+//   0. levar pro Studio, parado ou animado (toda aba, menos o próprio Studio)
 //   1. histórico: voltar, avançar, versões, guardar, link, copiar
 //   2. preset (só onde existe)
 //   3. criar: Sorte (os brilhos), Variações, Pausar...
 //   4. baixar: SVG ou GIF, PNG e Vídeo
 // Cor com função: só o que se baixa mais (PNG e Vídeo) tem o botão cheio. Nos
 // outros a cor fica no ícone: azul cria, vermelho = guardado ou gravando.
+import { createStudioRow } from './sendToStudio.js';
+
 // brilhos de 4 pontas (a estrela de 5 pontas parecia "favorito")
 const STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.8 4.6Q11.56 11.64 18.6 13.4Q11.56 15.16 9.8 22.2Q8.04 15.16 1 13.4Q8.04 11.64 9.8 4.6z" fill="currentColor"/><path class="dk-glint" d="M18.6 1Q19.48 4.52 23 5.4Q19.48 6.28 18.6 9.8Q17.72 6.28 14.2 5.4Q17.72 4.52 18.6 1z" fill="currentColor"/><path class="dk-glint" d="M19.3 15.6Q19.94 18.16 22.5 18.8Q19.94 19.44 19.3 22Q18.66 19.44 16.1 18.8Q18.66 18.16 19.3 15.6z" fill="currentColor"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
@@ -45,8 +48,9 @@ function rowOf(items, className = '') {
  * @param {any[]} [o.other]       outros formatos (SVG, GIF, Illustrator)
  * @param {any} [o.png]
  * @param {any} [o.video]
+ * @param {object} [o.studio]     o que mandar pro Studio (ver createStudioRow)
  */
-export function createDock({ history, preset, savePreset, deletePreset, lucky, make = [], other = [], png, video }) {
+export function createDock({ history, preset, savePreset, deletePreset, lucky, make = [], other = [], png, video, studio }) {
   const keep = elOf(savePreset);
   if (keep) {
     keep.classList.add('dk-keep');
@@ -62,6 +66,7 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
   el.className = 'ob-dock';
   el.append(
     ...[
+      studio && createStudioRow(studio),
       elOf(history),
       rowOf([preset, keep, iconOnly(deletePreset, TRASH, 'dk-trash')], 'ob-dock-presets'),
       tail,

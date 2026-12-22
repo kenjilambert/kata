@@ -904,6 +904,7 @@ export const mosaicModule = {
           make: [createButton({ label: t('mosaicShuffleButton'), onClick: shuffle })],
           other: [exportAiButton, exportSvgButton],
           png: exportPngButton,
+          studio: { still: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null), from: () => stage },
         })
       );
       history.refresh();

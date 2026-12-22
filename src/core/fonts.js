@@ -1,0 +1,54 @@
+// Fontes que a pessoa trouxe, guardadas neste navegador. O arquivo nunca sai
+// daqui: a peça e o link levam só o nome ("own:Nome da fonte").
+const DB = 'kata-fonts';
+const STORE = 'fonts';
+const loaded = new Set();
+let opening = null;
+let first = null;
+
+const open = () =>
+  (opening ||= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'name' });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => ((opening = null), reject(req.error));
+  }));
+const run = async (mode, fn) => {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    const req = fn(tx.objectStore(STORE));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+};
+
+export const OWN_FONT = /^own:[\p{L}\p{N} ._+&()-]{1,60}$/u;
+const cleanName = (s) => s.replace(/\.(ttf|otf|ttc|woff2?)$/i, '').replace(/[^\p{L}\p{N} ._+&()-]/gu, ' ').trim().slice(0, 60) || 'Fonte';
+const cssName = (name) => `kata-own ${name}`;
+
+async function register(name, buf) {
+  if (loaded.has(name)) return;
+  // todos os pesos no mesmo arquivo: o navegador não engorda a letra sozinho
+  const face = new FontFace(cssName(name), buf, { weight: '1 1000' });
+  await face.load();
+  document.fonts.add(face);
+  loaded.add(name);
+}
+/** Põe um arquivo de fonte pra uso e devolve o valor dele ("own:Nome"). */
+export async function addFont(file, given) {
+  const name = cleanName(given || file.name);
+  const buf = await file.arrayBuffer();
+  await register(name, buf);
+  await run('readwrite', (s) => s.put({ name, buf })).catch((err) => console.warn('Fonte: sem guardar', err));
+  return 'own:' + name;
+}
+/** Abre as guardadas de outras visitas (uma vez só). */
+export const loadFonts = () =>
+  (first ||= run('readonly', (s) => s.getAll())
+    .then((list) => Promise.all(list.map((f) => register(f.name, f.buf).catch(() => {}))))
+    .catch(() => {}));
+export const ownFonts = () => [...loaded].sort((a, b) => a.localeCompare(b));
+export const hasFont = (value) => !OWN_FONT.test(value) || loaded.has(value.slice(4));
+/** "own:Nome" → família pro CSS, com reserva se a fonte não estiver aqui. */
+export const fontCss = (value, fallback) => `"${cssName(value.slice(4))}", ${fallback}`;

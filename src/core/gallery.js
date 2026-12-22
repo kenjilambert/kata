@@ -151,7 +151,7 @@ export function takeOpenedId() {
   return id;
 }
 
-// ---- levar uma imagem pra Textura ou pra Foto ----
+// ---- levar uma imagem pra Textura ou pro Studio ----
 let pendingImage = null;
 export function setPendingImage(blob, tab = 'texture') {
   pendingImage = { blob, tab };

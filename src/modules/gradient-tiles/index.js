@@ -632,7 +632,7 @@ export const gradientTilesModule = {
         gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
       }
       pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      const dock = createDock({ history, lucky: luckyButton, make: [mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton });
+      const dock = createDock({ history, lucky: luckyButton, make: [mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
       // no computador a barra fica presa no fim do painel; no celular ela é a
       // categoria Salvar da barra de ícones
       if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));

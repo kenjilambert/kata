@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EFFECTS, PATTERNS, FX, P, makeFx, cleanStack, randomValues, visible, isSpread, MAX_STACK, GROUPS } from '../src/modules/photo/effects.js';
-import { STYLES, recipe, mixLocked, mutate } from '../src/modules/photo/styles.js';
-import { spreadError, sortOffsets, analyze, cutBackground, rankShape, toneRamp, swapRamp, scoreResult, hexToRgb } from '../src/modules/photo/dither.js';
+import { EFFECTS, PATTERNS, FX, P, makeFx, cleanStack, randomValues, visible, isSpread, MAX_STACK, GROUPS } from '../src/modules/studio/effects.js';
+import { STYLES, recipe, mixLocked, mutate } from '../src/modules/studio/styles.js';
+import { spreadError, sortOffsets, analyze, cutBackground, rankShape, toneRamp, swapRamp, scoreResult, hexToRgb } from '../src/modules/studio/dither.js';
 import { readBackup } from '../src/core/galleryBackup.js';
 import { photoIdsIn } from '../src/core/photos.js';
 
 const inside = (f) => FX[f.id].p.every((p, i) => Number.isFinite(f.v[i]) && f.v[i] >= p.min && f.v[i] <= p.max);
 
-test('Foto: catálogo sem nome repetido e até 14 controles', () => {
+test('Studio: catálogo sem nome repetido e até 14 controles', () => {
   for (const i of [0, 1]) assert.equal(new Set(EFFECTS.map((e) => e.n[i])).size, EFFECTS.length);
   assert.equal(new Set(EFFECTS.map((e) => e.id)).size, EFFECTS.length);
   for (const e of EFFECTS) {
@@ -20,13 +20,13 @@ test('Foto: catálogo sem nome repetido e até 14 controles', () => {
     makeFx(e.id).v.forEach((_, i) => visible(makeFx(e.id), e.p[i]));
   }
 });
-test('Foto: estilos usam só controles que existem', () => {
+test('Studio: estilos usam só controles que existem', () => {
   for (const st of STYLES) for (const f of st.stack()) assert.ok(inside(f), st.id);
   const src = STYLES.map((s) => s.stack.toString()).join('\n');
   for (const [, id, body] of src.matchAll(/makeFx\('(\w+)', \{([^}]*)\}/g)) for (const [, k] of body.matchAll(/(\w+):/g)) assert.ok(FX[id].p.some((p) => p.k === k), `${id}.${k}`);
   for (const [, body] of src.matchAll(/dither\(\{([^}]*)\}/g)) for (const [, k] of body.matchAll(/(\w+):/g)) assert.ok(FX.dither.p.some((p) => p.k === k), `dither.${k}`);
 });
-test('Foto: sorteio, variação e trava ficam nos limites', () => {
+test('Studio: sorteio, variação e trava ficam nos limites', () => {
   for (let i = 0; i < 300; i++) {
     const r = recipe();
     assert.ok(r.length && r.every(inside));
@@ -37,13 +37,13 @@ test('Foto: sorteio, variação e trava ficam nos limites', () => {
   assert.ok(mixLocked([locked, makeFx('dither')], recipe()).includes(locked));
   assert.equal(mutate([locked])[0], locked);
 });
-test('Foto: pilha de fora é conferida', () => {
+test('Studio: pilha de fora é conferida', () => {
   assert.deepEqual(cleanStack('x'), []);
   const c = cleanStack([{ id: 'dither', v: [999, 'a', -5] }, { id: 'constructor' }, { id: '__proto__' }, null, ...Array(20).fill({ id: 'wave' })]);
   assert.equal(c.length, MAX_STACK);
   assert.ok(c.every(inside));
 });
-test('Foto: padrões que se espalham só usam as cores dadas', () => {
+test('Studio: padrões que se espalham só usam as cores dadas', () => {
   const w = 40, h = 30, px = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) px.set([(i % w) * 6, 90, 200 - (i % w) * 3, 255], i * 4);
   const ramp = ['#0a0a0a', '#ea4530', '#f1eec0'].map(hexToRgb);
@@ -55,7 +55,7 @@ test('Foto: padrões que se espalham só usam as cores dadas', () => {
   });
   assert.ok(P.floyd > P.hatch);
 });
-test('Foto: contas da imagem', () => {
+test('Studio: contas da imagem', () => {
   const w = 48, h = 48, px = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set(Math.hypot(x - 34, y - 14) < 7 ? [220, 40, 30, 255] : [235, 235, 235, 255], (y * w + x) * 4);
   const a = analyze(px, w, h);

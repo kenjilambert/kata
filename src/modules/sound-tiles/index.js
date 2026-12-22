@@ -1161,6 +1161,7 @@ export const soundTilesModule = {
         other: [gifButton],
         png: frameButton,
         video: recordButton,
+        studio: { still: exportBlob, canvas: () => canvas },
       });
       // no computador a barra fica presa no fim do painel; no celular ela é a
       // categoria Salvar da barra de ícones

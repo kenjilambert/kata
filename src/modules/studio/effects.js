@@ -1,4 +1,4 @@
-// Catálogo de efeitos da aba Foto. Cada efeito é um pedacinho de shader com
+// Catálogo de efeitos do Studio. Cada efeito é um pedacinho de shader com
 // `vec4 fx(vec2 uv)` e a lista dos seus controles. A pilha guarda só números
 // ({ id, on, w, v: [...] }), então cabe no histórico, na Galeria e no link.
 //
@@ -305,10 +305,11 @@ export const EFFECTS = [
   },
   {
     id: 'slices', g: 'break', n: ['Fatiar', 'Slices'],
-    p: [n('n', 'Fatias', 'Slices', 2, 40, 1, 7, 4, 16), r('amt', 'Desencontro', 'Offset', 0, 100, 1, 45, '%', 20, 90), r('zoom', 'Zoom diferente', 'Different zoom', 0, 100, 5, 0, '%', 0, 100), s('dir', 'Corte', 'Cut', [['Deitado', 'Horizontal'], ['Em pé', 'Vertical']], 0), b('even', 'Fatias iguais', 'Even slices', 1), d()],
+    p: [n('n', 'Fatias', 'Slices', 2, 40, 1, 7, 4, 16), r('amt', 'Desencontro', 'Offset', 0, 100, 1, 45, '%', 20, 90), r('zoom', 'Zoom diferente', 'Different zoom', 0, 100, 5, 0, '%', 0, 100), s('dir', 'Corte', 'Cut', [['Deitado', 'Horizontal'], ['Em pé', 'Vertical']], 0), b('even', 'Fatias iguais', 'Even slices', 1), d(), r('chance', 'Quantas saem do lugar', 'How many move', 5, 100, 5, 100, '%', 45, 100)],
     glsl: `vec4 fx(vec2 uv){ bool v=uP[3]>.5; float a=v?uv.x:uv.y; float k=uP[0]; float id=floor(a*k); if(uP[4]<.5) id=floor(a*k+noise(vec2(a*k*.9,uP[5]*3.7))*2.4);
       float h=hash(vec2(id,uP[5]*1.37))*2.-1., z=1.-hash(vec2(id*2.3,uP[5]))*uP[2]*.0075; float o=h*uP[1]*.006*(1.+uMv*(.8*sin(uPh+id*1.9)));
-      vec2 p=uv; p=uC+(p-uC)*z; if(v) p.y+=o; else p.x+=o; return SL(p,0.); }`,
+      if(hash(vec2(id*1.7+3.,uP[5]*2.9))>uP[6]*.01){ o=0.; z=1.; }
+      vec2 p=uC+(uv-uC)*z; if(v) p.y+=o; else p.x+=o; return SL(fract(p),0.); }`,
   },
   {
     id: 'shuffle', g: 'break', n: ['Blocos trocados', 'Swapped blocks'],

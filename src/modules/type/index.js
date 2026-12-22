@@ -1017,6 +1017,16 @@ export const typeModule = {
         other: [svgBtn],
         png: pngBtn,
         video: recBtn,
+        studio: {
+          still: (long) => pngBlob(long, { opaque: true }),
+          canvas: () => canvas,
+          play: () => {
+            if (engine.isAnimating()) return;
+            S.motion = 'wave';
+            update();
+            buildSidebar();
+          },
+        },
       });
       history.refresh();
       sidebar.appendChild(dock);
