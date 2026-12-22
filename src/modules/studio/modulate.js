@@ -1,0 +1,85 @@
+// Modular: um controle de efeito que se mexe sozinho ou muda pela imagem.
+// Guardado em fx.q = { [chave do controle]: [jeito, quanto, ritmo] }.
+// O jeito dá um número de 0 a 1; ele soma "quanto" à faixa do controle.
+
+export const MOD_WAYS = [
+  // no tempo (fecham a volta)
+  { id: 'wave', n: ['Vai e volta', 'Back and forth'], g: 'time' },
+  { id: 'climb', n: ['Sobe e recomeça', 'Climbs and restarts'], g: 'time' },
+  { id: 'jump', n: ['Pula sorteado', 'Random jumps'], g: 'time' },
+  { id: 'drift', n: ['Flutua', 'Drifts'], g: 'time' },
+  // de fora
+  { id: 'low', n: ['Grave do som', 'Sound: bass'], g: 'sound' },
+  { id: 'high', n: ['Agudo do som', 'Sound: treble'], g: 'sound' },
+  { id: 'mx', n: ['Mouse, de lado', 'Mouse, sideways'], g: 'mouse' },
+  { id: 'my', n: ['Mouse, de pé', 'Mouse, up and down'], g: 'mouse' },
+  // pela imagem: cada ponto com o seu valor
+  { id: 'light', n: ['Mais nos claros', 'More in lights'], g: 'image' },
+  { id: 'dark', n: ['Mais nos escuros', 'More in darks'], g: 'image' },
+  { id: 'right', n: ['Mais à direita', 'More to the right'], g: 'image' },
+  { id: 'down', n: ['Mais embaixo', 'More at the bottom'], g: 'image' },
+  { id: 'middle', n: ['Mais no centro', 'More in the center'], g: 'image' },
+  { id: 'cloud', n: ['Em manchas', 'In patches'], g: 'image' },
+  { id: 'area', n: ['Na área marcada', 'In the marked area'], g: 'image' },
+];
+const FIELD = MOD_WAYS.findIndex((w) => w.g === 'image');
+export const wayOf = (q) => MOD_WAYS[q?.[0]];
+export const canMod = (p) => p.t === 'r' || p.t === 'n';
+export const isTimed = (f) => f.on && Object.values(f.q || {}).some((q) => wayOf(q)?.g === 'time');
+const roll = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+/** De 0 a 1, o quanto o jeito empurra agora. ph: fase da volta (0 a 2π). */
+export function pushNow([way, , speed = 1], ph, beat, mouse) {
+  const s = Math.max(1, Math.round(speed));
+  const id = MOD_WAYS[way]?.id;
+  if (id === 'wave') return 0.5 - 0.5 * Math.cos(ph * s);
+  if (id === 'climb') return ((ph / (Math.PI * 2)) * s) % 1;
+  if (id === 'jump') return roll(Math.floor((ph / (Math.PI * 2)) * s * 4) % (s * 4));
+  if (id === 'drift') return 0.5 + 0.28 * Math.sin(ph * s + 1.3) + 0.22 * Math.sin(ph * s * 2 + 4.1);
+  if (id === 'low') return beat?.low || 0;
+  if (id === 'high') return beat?.high || 0;
+  if (id === 'mx') return mouse?.[0] ?? 0.5;
+  if (id === 'my') return mouse?.[1] ?? 0.5;
+  return 0;
+}
+const spanOf = (p) => (Number.isFinite(p.hi) && p.hi > p.lo ? p.hi - p.lo : p.max - p.min);
+/** Os valores de agora, e o que ainda falta fazer ponto a ponto (field). */
+export function modulated(fx, params, ph, beat, mouse) {
+  const v = [...fx.v];
+  let field = null;
+  params.forEach((p, i) => {
+    const q = fx.q?.[p.k];
+    if (!q || !canMod(p)) return;
+    const add = (q[1] / 100) * spanOf(p);
+    if (q[0] >= FIELD) {
+      field ||= { amt: new Float32Array(16), way: new Int32Array(16), lo: new Float32Array(16).fill(-1e6), hi: new Float32Array(16).fill(1e6) };
+      field.amt[i] = add;
+      field.way[i] = q[0] - FIELD;
+      field.lo[i] = p.min;
+      field.hi[i] = p.max;
+    } else {
+      const x = Math.min(p.max, Math.max(p.min, v[i] + add * pushNow(q, ph, beat, mouse)));
+      v[i] = p.t === 'n' ? Math.round(x) : x;
+    }
+  });
+  return { v, field };
+}
+export function cleanMods(q, params) {
+  const out = {};
+  for (const p of params) {
+    const m = q && typeof q === 'object' && Object.hasOwn(q, p.k) ? q[p.k] : null;
+    if (!Array.isArray(m) || !canMod(p) || !MOD_WAYS[m[0]]) continue;
+    const n = (x, a, b, d) => (Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x))) : d);
+    out[p.k] = [m[0], n(m[1], -200, 200, 60), n(m[2], 1, 12, 1)];
+  }
+  return out;
+}
+
+export const FIELD_HEAD = `
+float gP[16]; uniform float uMd[16],uMlo[16],uMhi[16]; uniform int uMt[16];`;
+export const FIELD_MAIN = `
+  { float l=lum(SL(vUv,2.).rgb); float F[7]; F[0]=l; F[1]=1.-l; F[2]=vUv.x; F[3]=1.-vUv.y; F[4]=clamp(1.-length((vUv-uC)*uRes)/(.55*max(uRes.x,uRes.y)),0.,1.);
+    F[5]=smoothstep(.25,.75,noise(vUv*uRes/(uU*140.)+vec2(cos(uPh),sin(uPh))*.6*step(1e-4,uMv))); F[6]=textureLod(uPaint,vUv,0.).r;
+    for(int i=0;i<16;i++) gP[i]=clamp(uP[i]+uMd[i]*F[uMt[i]],uMlo[i],uMhi[i]); }`;

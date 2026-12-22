@@ -11,7 +11,7 @@ import { MOD_GLSL } from './grain.js';
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 vUv; out vec4 outC;
-uniform sampler2D uT,uIcons,uAux,uNoise;
+uniform sampler2D uT,uIcons,uAux,uNoise,uPaint;
 uniform vec2 uRes,uC; uniform float uP[16]; uniform float uPh,uMv,uU,uDot; uniform float uCov[16];
 uniform vec3 uPal[8],uRamp[8],uBg; uniform int uPn,uRn,uIn,uW;
 #define SL(u,l) textureLod(uT,u,l)
@@ -26,29 +26,55 @@ float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix
 float icon(vec2 p,int L){ p=clamp(p,.003,.997); return textureLod(uIcons,(vec2(float(L%4),float(L/4))+vec2(p.x,1.-p.y))/4.,0.).r; }
 ` + MOD_GLSL;
 
+// misturas de camada, as de um editor de foto. 7 a 13 são só das camadas
+const BLEND = `
+vec3 fitC(vec3 c){ float l=lum(c),n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); if(n<0.) c=l+(c-l)*l/max(1e-4,l-n); if(x>1.) c=l+(c-l)*(1.-l)/max(1e-4,x-l); return c; }
+vec3 putL(vec3 c,float l){ return fitC(c+(l-lum(c))); }
+float satC(vec3 c){ return max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)); }
+vec3 putS(vec3 c,float s){ float n=min(c.r,min(c.g,c.b)); return (c-n)/max(1e-4,satC(c))*s; }
+vec3 blendBy(vec3 g,vec3 c,int b){
+  if(b==1) return g*c; if(b==2) return 1.-(1.-g)*(1.-c); if(b==3) return max(g,c); if(b==4) return min(g,c); if(b==5) return abs(g-c);
+  if(b==6) return mix(2.*g*c,1.-2.*(1.-g)*(1.-c),step(.5,g)); if(b==14) return mix(2.*g*c+g*g*(1.-2.*c),sqrt(max(g,0.))*(2.*c-1.)+2.*g*(1.-c),step(.5,c));
+  if(b==15) return mix(2.*g*c,1.-2.*(1.-g)*(1.-c),step(.5,c)); if(b==16) return min(vec3(1.),g/max(vec3(.004),1.-c)); if(b==17) return 1.-min(vec3(1.),(1.-g)/max(vec3(.004),c));
+  if(b==18) return g+c-2.*g*c; if(b==19) return max(vec3(0.),g-c); if(b==20) return putL(putS(c,satC(g)),lum(g)); if(b==21) return putL(putS(g,satC(c)),lum(g));
+  if(b==22) return putL(c,lum(g)); if(b==23) return putL(g,lum(c)); return c;
+}`;
+
 // onde o efeito vale, e a saída
-export const TAIL = `
-uniform sampler2D uUnder,uPaint,uSubj; uniform float uFm; uniform int uFb;
-void main(){
+export const TAIL = BLEND + `
+uniform sampler2D uUnder,uSubj; uniform float uFm; uniform int uFb; uniform vec4 uWk; uniform vec3 uWc;
+// a área marcada, com a beirada macia que a pessoa pedir
+float marked(){ if(uWk.x<=0.) return step(.5,textureLod(uPaint,vUv,0.).r); float s=0.; vec2 e=uWk.x*.16*max(uRes.x,uRes.y)/uRes; for(int i=0;i<20;i++){ float f=float(i)+.5,a=f*2.39996; s+=textureLod(uPaint,clamp(vUv+vec2(cos(a),sin(a))*sqrt(f/20.)*e,0.,1.),0.).r; } return smoothstep(.02,.98,s/20.); }
+void main(){/*FIELD*/
   vec4 a=uW>=9?textureLod(uUnder,vUv,0.):S(vUv); vec4 b=fx(vUv);
   // cada efeito com a própria opacidade e mistura, como uma camada
-  if(uFb>0||uFm<1.){ vec3 g=S(vUv).rgb,c=clamp(b.rgb,0.,1.),o=c; if(uFb==1) o=g*c; else if(uFb==2) o=1.-(1.-g)*(1.-c); else if(uFb==3) o=max(g,c); else if(uFb==4) o=min(g,c); else if(uFb==5) o=abs(g-c); else if(uFb==6) o=mix(2.*g*c,1.-2.*(1.-g)*(1.-c),step(.5,g)); b.rgb=mix(g,o,uFm); }
+  if(uFb>0||uFm<1.){ vec3 g=S(vUv).rgb; b.rgb=mix(g,blendBy(g,clamp(b.rgb,0.,1.),uFb),uFm); }
   if(uW>=9){
     float m;
-    if(uW<11){ m=step(.5,textureLod(uPaint,vUv,0.).r); if(uW==10) m=1.-m; }
+    if(uW<11){ m=marked(); if(uW==10) m=1.-m; }
     else if(uW<13){ m=step(.5,textureLod(uSubj,vUv,0.).r); if(uW==12) m=1.-m; }
-    else {
+    else if(uW>15){
+      float so=max(.002,uWk.x*.5),d; vec2 p=(vUv-.5)*vec2(1.,-1.);
+      if(uW==16){ float an=uWk.z; vec2 r=vec2(cos(an),sin(an)); d=.5+dot(p,r)/(abs(r.x)+abs(r.y))+uWk.y; }
+      else if(uW==17) d=.5+uWk.y*.9-length((vUv-uC)*uRes)/min(uRes.x,uRes.y);
+      else if(uW==18) d=.5+uWk.y*.7-distance(S(vUv).rgb,uWc)*.75;
+      else d=lum(S(vUv).rgb)+uWk.y;
+      m=smoothstep(.5-so,.5+so,d);
+    } else {
       // chega e vai embora numa volta; parado fica na metade, um jeito virando outro
       float o=uW==13?1.-vUv.y:uW==14?length((vUv-uC)*uRes)/(.62*max(uRes.x,uRes.y)):1.-lum(SL(vUv,log2(max(1.,uU*24.))).rgb);
       o=mix(o,hash(floor(vUv*uRes/(uU*12.))),.24); m=step(o,(uMv>0.?.5-.5*cos(uPh):.5)*1.1-.05);
     }
+    if(uWk.w>.5) m=1.-m;
+    // pontilhado com beirada macia: a passagem também é de pontos
+    if(uDot>0.) m=step(texelFetch(uNoise,ivec2(mod(floor(gl_FragCoord.xy/uDot),64.)),0).r*.98+.01,m);
     b=mix(a,b,m);
   } else if(uW>0){
     float l=lum(SL(vUv,0.).rgb),m=1.; vec2 p=(vUv-uC)*uRes/min(uRes.x,uRes.y);
     if(uW==1) m=smoothstep(.45,.58,l); else if(uW==2) m=smoothstep(.55,.42,l);
     else if(uW==3) m=smoothstep(.36,.34,length(p)); else if(uW==4) m=smoothstep(.34,.36,length(p));
     else if(uW==5) m=step(.5,vUv.y); else if(uW==6) m=step(vUv.y,.5); else if(uW==7) m=step(vUv.x,.5); else m=step(.5,vUv.x);
-    if(uDot>0.) m=step(.5,m);
+    if(uDot>0.) m=step(.5,m); if(uWk.w>.5) m=1.-m;
     b=mix(a,b,m);
   }
   outC=vec4(b.rgb,1.);
@@ -116,33 +142,63 @@ vec4 fx(vec2 uv){
   return vec4(o,1.);
 }`;
 
+// curva de luz: 5 pontos pra tudo e 3 por cor (0 a 1)
+export const CURVE = `
+float cur5(float x,float a,float b,float c,float d,float e){ x=clamp(x,0.,1.)*4.; float y[7]; y[0]=2.*a-b; y[1]=a; y[2]=b; y[3]=c; y[4]=d; y[5]=e; y[6]=2.*e-d; int i=int(min(x,3.)); float f=x-float(i); float p=y[i],q=y[i+1],r=y[i+2],s=y[i+3]; return clamp(.5*(2.*q+(r-p)*f+(2.*p-5.*q+4.*r-s)*f*f+(3.*q-p-3.*r+s)*f*f*f),0.,1.); }
+float cur3(float x,float a,float b,float c){ x=clamp(x,0.,1.); return clamp(a*(1.-x)*(1.-2.*x)+b*4.*x*(1.-x)+c*x*(2.*x-1.),0.,1.); }
+#define CURVES(c,v,k) vec3(cur3(cur5(c.r,v[0]*k,v[1]*k,v[2]*k,v[3]*k,v[4]*k),v[5]*k,v[6]*k,v[7]*k),cur3(cur5(c.g,v[0]*k,v[1]*k,v[2]*k,v[3]*k,v[4]*k),v[8]*k,v[9]*k,v[10]*k),cur3(cur5(c.b,v[0]*k,v[1]*k,v[2]*k,v[3]*k,v[4]*k),v[11]*k,v[12]*k,v[13]*k))`;
+
 // ---- uma foto por cima do que já tem ----
-export const LAYER = `
-uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uAdj[8]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut; uniform vec3 uDark,uLight,uHoleC; uniform int uHole;
-vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z));
-  c=(c-.5)*(uAdj[1]>0.?1.+uAdj[1]*1.6:1.+uAdj[1]*.85)+.5+uAdj[0]*.45; c*=vec3(1.+uAdj[5]*.28,1.+uAdj[5]*.02,1.-uAdj[5]*.28);
+export const LAYER = CURVE + BLEND + `
+uniform sampler2D uL,uCut,uPush,uMsk,uClipT; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uBend,uAdj[16],uCv[14]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop,uWarp,uSh; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut,uCvOn,uMk,uClip; uniform vec3 uDark,uLight,uHoleC,uShC,uSkC; uniform int uHole; uniform float uSk;
+// ajustes: 0 luz, 1 contraste, 2 sombras, 3 claros, 4 saturação, 5 calor, 6 nitidez, 7 desfoque,
+// 8 exposição, 9 verde-magenta, 10 vibração, 11 desbotar, 12 textura, 13 grão, 14 vinheta, 15 girar cores
+vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z)); c*=exp2(uAdj[8]*3.);
+  c=(c-.5)*(uAdj[1]>0.?1.+uAdj[1]*1.6:1.+uAdj[1]*.85)+.5+uAdj[0]*.45; c*=vec3(1.+uAdj[5]*.28+uAdj[9]*.12,1.+uAdj[5]*.02-uAdj[9]*.24,1.-uAdj[5]*.28+uAdj[9]*.12);
   float l=clamp(lum(c),0.,1.); c+=uAdj[2]*.55*l*(1.-l)*(1.-smoothstep(.1,.7,l))*3.+uAdj[2]*.12*(1.-smoothstep(0.,.4,l)); c+=uAdj[3]*.55*l*(1.-l)*smoothstep(.3,.9,l)*3.+uAdj[3]*.12*smoothstep(.6,1.,l);
-  c=clamp(mix(vec3(lum(c)),c,1.+uAdj[4]),0.,1.); return uNeg>.5?1.-c:c; }
+  c=clamp(mix(vec3(lum(c)),c,1.+uAdj[4]),0.,1.);
+  if(uAdj[10]!=0.) c=clamp(mix(vec3(lum(c)),c,1.+uAdj[10]*1.6*(1.-satC(c))),0.,1.);
+  if(uAdj[15]!=0.){ float a=uAdj[15]*3.14159265; vec3 k=vec3(.57735); c=clamp(c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a)),0.,1.); }
+  if(uCvOn==1) c=CURVES(c,uCv,1.); if(uAdj[11]>0.) c=mix(c,vec3(.22)+c*.62,uAdj[11]);
+  return uNeg>.5?1.-c:c; }
+float hgt(){ return max(uRes.x/uRes.y/uLA,1.)*uZoom; }
+// do quadro pra dentro da camada (a mesma conta de place.js), ainda sem espelhar
+vec2 inL(vec2 u){ vec2 p=rot(-uRot)*((u-.5-uPos)*vec2(uRes.x/uRes.y,1.)); vec2 q=p/(hgt()*vec2(uLA,1.)*uStr); q.x-=uWarp.x*q.y*uStr.y/(uLA*uStr.x); q.y-=uWarp.y*q.x; q/=max(.05,1.+dot(uWarp.zw,q)); q.y-=uBend*(1.-4.*q.x*q.x); return q; }
+// o quanto a camada cobre o ponto u
+float cover(vec2 u,float lod){ vec2 q=inL(u); vec2 k=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); q=q*uFlip+.5; vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=textureLod(uL,q,lod).a*e.x*e.y*k.x*k.y;
+  if(uKey>0.) a*=textureLod(uCut,q,0.).r; if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
+  if(uShape>=0){ vec2 g=(u-.5-uPos)*vec2(uRes.x/uRes.y,1.)/(min(uRes.x/uRes.y,1.)*min(1.,uZoom)*.94); a*=any(greaterThan(abs(g),vec2(.5)))?0.:smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,icon(g+.5,uShape)); } return a; }
 void main(){
   vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+(textureLod(uPush,vUv,0.).rg*255.-128.)/127.*.35;
-  float h=max(asp/uLA,1.)*uZoom; vec2 p=(u-.5-uPos)*vec2(asp,1.); p=rot(-uRot)*p; vec2 q=p/(h*vec2(uLA,1.)*uStr); vec2 cq=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); q=q*uFlip+.5;
-  float px=float(textureSize(uL,0).y)/(uRes.y*h*min(uStr.x,uStr.y)); float lo=max(0.,log2(max(px,1e-3))); vec4 t=textureLod(uL,q,lo);
+  float h=hgt(); vec2 q=inL(u); vec2 cq=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); vec2 mid=q; q=q*uFlip+.5;
+  float th=float(textureSize(uL,0).y), px=th/(uRes.y*h*min(uStr.x,uStr.y)); float lo=max(0.,log2(max(px,1e-3))); vec4 t=textureLod(uL,q,lo);
   // desfoque e nitidez: a média em volta, em medida da foto
-  if(uAdj[6]!=0.||uAdj[7]>0.){ float R=uAdj[7]>0.?uAdj[7]*uAdj[7]*.07+.001:.004; vec2 rr=vec2(R/uLA,R); float bl=max(lo,log2(max(1.,R*float(textureSize(uL,0).y)*.45))); vec4 m=vec4(0.); for(int i=0;i<16;i++){ float f=float(i)+.5, r=sqrt(f/16.), an=f*2.39996; m+=textureLod(uL,q+vec2(cos(an),sin(an))*r*rr,bl); } m/=16.; if(uAdj[7]>0.) t=m; if(uAdj[6]>0.) t.rgb=clamp(t.rgb+(t.rgb-(uAdj[7]>0.?textureLod(uL,q,bl+2.):m).rgb)*uAdj[6]*2.2,0.,1.); } vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
+  if(uAdj[6]!=0.||uAdj[7]>0.){ float R=uAdj[7]>0.?uAdj[7]*uAdj[7]*.07+.001:.004; vec2 rr=vec2(R/uLA,R); float bl=max(lo,log2(max(1.,R*th*.45))); vec4 m=vec4(0.); for(int i=0;i<16;i++){ float f=float(i)+.5, r=sqrt(f/16.), an=f*2.39996; m+=textureLod(uL,q+vec2(cos(an),sin(an))*r*rr,bl); } m/=16.; if(uAdj[7]>0.) t=m; if(uAdj[6]>0.) t.rgb=clamp(t.rgb+(t.rgb-(uAdj[7]>0.?textureLod(uL,q,bl+2.):m).rgb)*uAdj[6]*2.2,0.,1.); }
+  // textura: o contraste entre o ponto e a região em volta
+  if(uAdj[12]!=0.){ float bl=max(lo,log2(max(1.,th*.03))); vec2 e2=vec2(.022/uLA,.022); vec3 m=(textureLod(uL,q+e2,bl).rgb+textureLod(uL,q-e2,bl).rgb+textureLod(uL,q+vec2(e2.x,-e2.y),bl).rgb+textureLod(uL,q+vec2(-e2.x,e2.y),bl).rgb)*.25; float g=lum(t.rgb); t.rgb=clamp(t.rgb+(g-lum(m))*uAdj[12]*1.5*(1.-abs(2.*g-1.)*.6),0.,1.); }
+  vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
+  if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
   if(uHole==1){ a=1.-a; c=uHoleC; }
-  if(uMaskOut==1){ outC=vec4(vec3(a),1.); return; }
-  c=lev(c);
+  if(uMaskOut==1&&uShape<0){ outC=vec4(vec3(a),1.); return; }
+  c=lev(c); if(uAdj[14]!=0.){ float v=smoothstep(.25,.78,length(mid)); c=uAdj[14]>0.?c*(1.-v*uAdj[14]):mix(c,vec3(1.),-v*uAdj[14]); }
+  if(uAdj[13]>0.){ vec2 g=floor(vUv*uRes/max(1.,uU*1.3)); float n=hash(g)+hash(g+71.)-1.; float l=lum(c); c=clamp(c+n*uAdj[13]*.42*(.35+2.6*l*(1.-l)),0.,1.); }
   if(uShape>=0){ vec2 g=(vUv-.5-uPos)*vec2(asp,1.)/(min(asp,1.)*min(1.,uZoom)*.94); float v=icon(g+.5,uShape); a*=smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,v); if(any(greaterThan(abs(g),vec2(.5)))) a=0.; }
+  if(uMaskOut==1){ outC=vec4(vec3(a),1.); return; }
+  float inside=uClip==1?textureLod(uClipT,vUv,0.).r:1.;
+  // sombra ou brilho por baixo, e contorno em volta do que a camada mostra
+  if(uSh.w>0.){ float s=0.; vec2 rr=vec2(uSh.z/asp,uSh.z); float bl=max(lo,log2(max(1.,uSh.z/h*th*.35))); for(int i=0;i<24;i++){ float f=float(i)+.5,an=f*2.39996; s+=cover(vUv-uSh.xy+vec2(cos(an),sin(an))*sqrt(f/24.)*rr,bl); } s=min(1.,s/24.)*uSh.w; base=mix(base,uShC,s*uOp*inside*(1.-a*step(.999,uOp))); }
+  if(uSk>0.){ float s=0.; for(int i=0;i<32;i++){ float an=float(i)*.19635, r=(i&1)==0?1.:.55; s=max(s,cover(vUv+vec2(cos(an)/asp,sin(an))*uSk*r,lo)); } c=mix(uSkC,c,a); a=max(a,s); }
+  a*=inside;
   // xerox: só o traço da foto (o que é mais escuro que a volta), com a sujeira da máquina
-  if(uBlend>=11){
+  if(uBlend>=11&&uBlend<=13){
     vec2 g=vUv*uRes/uU; float m=lum(lev(textureLod(uL,q,max(0.,log2(float(textureSize(uL,0).y)/28.))).rgb)), l=lum(c)+(noise(g*.7)-.5)*.13;
     float ink=smoothstep(.0,.05,m*.9-l-.02)*a; ink*=1.-smoothstep(.70,.78,noise(g*.035+3.))*step(.35,noise(g*.55)); ink=max(ink,step(.9985,hash(floor(g/1.4)))*a);
     if(uBlend==13){ vec2 w=abs(vUv-vec2(.5,.53))-vec2(.37,.235); base=max(w.x,w.y)<0.?base:mix(uLight,mix(uLight,uDark,.16),step(.86,noise(g*.8))*.6); if(max(w.x,w.y)<0.) ink=0.; }
     outC=vec4(mix(base,uBlend==12?uLight:uDark,ink*uOp),1.); return;
   }
   bool dark=uBlend==1||uBlend==4; if(uTint==1){ float l=lum(c); c=dark?mix(uInk,vec3(1.),l):uBlend==0?mix(uInk*.08,uInk,l):uInk*l; }
-  vec3 o=c; if(uBlend==1) o=base*c; else if(uBlend==2) o=1.-(1.-base)*(1.-c); else if(uBlend==3) o=max(base,c); else if(uBlend==4) o=min(base,c); else if(uBlend==5) o=abs(base-c); else if(uBlend==6) o=mix(2.*base*c,1.-2.*(1.-base)*(1.-c),step(.5,base));
+  vec3 o=uBlend<7||uBlend>13?blendBy(base,c,uBlend):c;
   float k=uOp;
   // cruzar com a de baixo em vez de só cobrir
   if(uBlend==7){ float e=1./60., lv=log2(float(textureSize(uL,0).y)/60.); vec2 g=vec2(lum(textureLod(uL,q+vec2(e,0.),lv).rgb)-lum(textureLod(uL,q-vec2(e,0.),lv).rgb),lum(textureLod(uL,q+vec2(0.,e),lv).rgb)-lum(textureLod(uL,q-vec2(0.,e),lv).rgb)); o=S(vUv-(g*.55+(lum(textureLod(uL,q,lv).rgb)-.5)*.16)*uOp).rgb; k=1.; }

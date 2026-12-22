@@ -15,6 +15,8 @@
 // o quanto mexe (0 parado). Tudo que usa uPh fecha o loop.
 
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
+import { MORE } from './effects-more.js';
+import { cleanMods } from './modulate.js';
 
 const r = (k, pt, en, min, max, step, def, unit = '%', lo = min, hi = max) => ({ k, n: [pt, en], t: 'r', min, max, step, def, unit, lo, hi });
 const n = (k, pt, en, min, max, step, def, lo = min, hi = max) => ({ k, n: [pt, en], t: 'n', min, max, step, def, lo, hi });
@@ -22,16 +24,19 @@ const s = (k, pt, en, opts, def = 0, pick) => ({ k, n: [pt, en], t: 's', opts, d
 const b = (k, pt, en, def = 0) => ({ k, n: [pt, en], t: 't', def, min: 0, max: 1, step: 1 });
 const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', def: 1, min: 1, max: 99, step: 1 });
 
+// na ordem de quem edita: acerta a luz, a cor e o foco, depois deforma, quebra
+// e repete, e por fim escolhe o acabamento
 export const GROUPS = [
-  ['dither', 'Pontilhar', 'Dither'],
-  ['grain', 'Pontos que seguem a foto', 'Dots that follow the photo'],
-  ['kata', 'Do Kata', 'From Kata'],
-  ['repeat', 'Repetir', 'Repeat'],
+  ['image', 'Luz e cor', 'Light and color'],
+  ['focus', 'Foco e traço', 'Focus and line'],
   ['bend', 'Distorcer', 'Distort'],
   ['break', 'Quebrar', 'Break'],
+  ['repeat', 'Repetir', 'Repeat'],
   ['time', 'Tempo', 'Time'],
-  ['light', 'Luz e papel', 'Light and paper'],
-  ['image', 'Imagem', 'Image'],
+  ['kata', 'Do Kata', 'From Kata'],
+  ['dither', 'Pontilhar', 'Dither'],
+  ['grain', 'Pontos que seguem a foto', 'Dots that follow the photo'],
+  ['light', 'Brilho e papel', 'Glow and paper'],
 ];
 
 // onde o efeito vale
@@ -52,7 +57,13 @@ export const WHERE = [
   ['Chega de cima', 'Arrives from the top'],
   ['Chega do centro', 'Arrives from the center'],
   ['Chega pelo tom', 'Arrives by tone'],
+  ['Em degradê', 'As a gradient'],
+  ['Num círculo', 'In a circle'],
+  ['Só numa cor', 'One color only'],
+  ['A partir de um tom', 'From a tone up'],
 ];
+// a máscara escolhida: maciez, tamanho ou posição, ângulo, ao contrário, cor
+export const newMask = (w = 0) => [w > 15 ? 40 : 0, 50, 90, 0, '#ea4530'];
 
 // daqui pra cima a máscara é nova: um pontilhado lê a foto de antes dos outros
 // pontilhados, então dois jeitos convivem na mesma peça
@@ -422,24 +433,24 @@ export const EFFECTS = [
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; c=pow(max(c,0.),vec3(exp2(-uP[2]*.014))); float k=uP[0]*.01; c=(c-.5)*(k>0.?1.+k*2.:1.+k)+.5+uP[1]*.005; float l=lum(c); c=mix(vec3(l),c,1.+uP[3]*.01); float a=radians(uP[4])+uMv*uPh; if(a!=0.){ vec3 kk=vec3(.57735); c=c*cos(a)+cross(kk,c)*sin(a)+kk*dot(kk,c)*(1.-cos(a)); } return vec4(clamp(c,0.,1.),1.); }`,
   },
   {
-    id: 'detail', g: 'image', n: ['Realçar', 'Enhance'], mip: true,
+    id: 'detail', g: 'focus', n: ['Realçar', 'Enhance'], mip: true,
     p: [r('amt', 'Detalhe', 'Detail', 0, 200, 5, 90, '%', 50, 160), r('size', 'Alcance', 'Reach', 1, 7, 1, 4, '', 3, 6)],
     glsl: `vec4 fx(vec2 uv){ float l=uP[1]+log2(max(1.,uU)); vec2 e=exp2(l)*.4/uRes; vec3 c=SL(uv,0.).rgb; vec3 m=(SL(uv+e,l).rgb+SL(uv-e,l).rgb+SL(uv+vec2(e.x,-e.y),l).rgb+SL(uv+vec2(-e.x,e.y),l).rgb)*.25; return vec4(clamp(c+(lum(c)-lum(m))*uP[0]*.014,0.,1.),1.); }`,
   },
   {
-    id: 'blur', g: 'image', n: ['Desfocar', 'Blur'],
+    id: 'blur', g: 'focus', n: ['Desfocar', 'Blur'],
     p: [s('kind', 'Jeito', 'Style', [['Suave', 'Soft'], ['Movimento', 'Motion'], ['Zoom', 'Zoom'], ['Giro', 'Spin']], 0), r('amt', 'Força', 'Strength', 0, 100, 1, 30, '%', 10, 70), r('angle', 'Ângulo', 'Angle', 0, 180, 5, 0, '°')],
     show: { angle: (v) => v.kind === 1 },
     glsl: `vec4 fx(vec2 uv){ int m=int(uP[0]); float A=uP[1]*.001*(1.+.6*uMv*sin(uPh)); vec2 p=Q(uv); vec3 o=vec3(0.); float j=hash(gl_FragCoord.xy); for(int i=0;i<32;i++){ float f=(float(i)+j)/32.; vec2 q; if(m==0){ float a=float(i)*2.39996+j; q=p+vec2(cos(a),sin(a))*sqrt(f)*A*.6; } else if(m==1){ float a=radians(uP[2]); q=p+vec2(cos(a),sin(a))*(f-.5)*A*3.; } else if(m==2) q=p*(1.+(f-.5)*A*6.); else q=rot((f-.5)*A*8.)*p; o+=SL(iQ(q),0.).rgb; } return vec4(o/32.,1.); }`,
   },
   {
-    id: 'brush', g: 'image', n: ['Pincelada', 'Brush strokes'],
+    id: 'brush', g: 'focus', n: ['Pincelada', 'Brush strokes'],
     p: [r('size', 'Tamanho', 'Size', 2, 24, 1, 8, 'px', 5, 16)],
     // média do canto mais calmo em volta de cada ponto (filtro de Kuwahara)
     glsl: `vec4 fx(vec2 uv){ float s=uP[0]*uU/3.; vec3 best=vec3(0.); float bv=1e9; for(int k=0;k<4;k++){ vec2 d=vec2((k&1)==0?-1.:1.,k<2?-1.:1.); vec3 m=vec3(0.), q=vec3(0.); for(int i=0;i<9;i++){ vec3 c=SL(uv+d*vec2(float(i%3),float(i/3))*s*1.5/uRes,0.).rgb; m+=c; q+=c*c; } m/=9.; q=abs(q/9.-m*m); float v=q.r+q.g+q.b; if(v<bv){ bv=v; best=m; } } return vec4(best,1.); }`,
   },
   {
-    id: 'edges', g: 'image', n: ['Contornos', 'Outlines'],
+    id: 'edges', g: 'focus', n: ['Contornos', 'Outlines'],
     p: [r('amt', 'Força', 'Strength', 0, 100, 1, 60, '%', 40, 90), r('size', 'Grossura', 'Thickness', 1, 10, 1, 2, 'px', 1, 5), s('kind', 'Jeito', 'Style', [['Escuro na foto', 'Dark on photo'], ['Claro na foto', 'Light on photo'], ['Só a linha', 'Line only'], ['Linha no preto', 'Line on black']], 0)],
     glsl: `float g(vec2 u,vec2 e){return lum(SL(u+e,0.).rgb);} vec4 fx(vec2 uv){ vec2 e=uP[1]*uU*.7/uRes; float a=g(uv,vec2(-e.x,-e.y)),b=g(uv,vec2(0.,-e.y)),c=g(uv,vec2(e.x,-e.y)),d=g(uv,vec2(-e.x,0.)),f=g(uv,vec2(e.x,0.)),h=g(uv,vec2(-e.x,e.y)),i=g(uv,vec2(0.,e.y)),j=g(uv,vec2(e.x,e.y));
       float k=length(vec2(c+2.*f+j-a-2.*d-h,h+2.*i+j-a-2.*b-c)); k=smoothstep(.75,.95,1.-exp(-k*uP[0]*.06)); vec3 o=SL(uv,0.).rgb; int m=int(uP[2]); return vec4(m==0?o*(1.-k):m==1?mix(o,vec3(1.),k):m==2?vec3(1.-k):vec3(k),1.); }`,
@@ -460,6 +471,8 @@ export const EFFECTS = [
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; float x=clamp(lum(c)+uMv*.15*sin(uPh),0.,1.)*float(max(1,uRn-1)); int i=min(int(x),max(0,uRn-2)); return vec4(mix(c,mix(uRamp[i],uRamp[min(i+1,uRn-1)],smoothstep(0.,1.,x-float(i))),uP[0]*.01),1.); }`, ramp: 'order',
   },
 ];
+
+EFFECTS.push(...MORE({ r, n, s, b, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
@@ -509,13 +522,19 @@ for (const e of EFFECTS) for (const [k, [min, max]] of Object.entries(REACH[e.id
 
 export const FX = Object.fromEntries(EFFECTS.map((e) => [e.id, e]));
 export const defaults = (id) => FX[id].p.map((p) => p.def);
-export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, m: 100, b: 0, lock: false, v: FX[id].p.map((p) => over[p.k] ?? p.def) });
+export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, m: 100, b: 0, lock: false, k: newMask(), q: {}, v: FX[id].p.map((p) => over[p.k] ?? p.def) });
 export const valuesOf = (fx) => Object.fromEntries(FX[fx.id].p.map((p, i) => [p.k, fx.v[i]]));
 export const paramIndex = (id, k) => FX[id].p.findIndex((p) => p.k === k);
 export const visible = (fx, p) => !FX[fx.id].show?.[p.k] || FX[fx.id].show[p.k](valuesOf(fx));
 
 // o que veio de fora (link, arquivo): só efeito que existe, com valor no limite
-export const MAX_STACK = 12;
+export const MAX_STACK = 24;
+const pct = (x, max, def) => (Number.isFinite(x) ? Math.min(max, Math.max(0, Math.round(x))) : def);
+function cleanMask(k, w) {
+  const d = newMask(w);
+  if (!Array.isArray(k)) return newMask();
+  return [pct(k[0], 100, d[0]), pct(k[1], 100, d[1]), pct(k[2], 360, d[2]), k[3] ? 1 : 0, /^#[0-9a-f]{6}$/i.test(k[4]) ? k[4] : d[4]];
+}
 export function cleanStack(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -526,7 +545,9 @@ export function cleanStack(list) {
       on: f.on !== false,
       lock: f.lock === true,
       m: Number.isFinite(f.m) ? Math.min(100, Math.max(0, Math.round(f.m))) : 100,
-      b: Number.isInteger(f.b) && f.b >= 0 && f.b <= 6 ? f.b : 0,
+      b: Number.isInteger(f.b) && f.b >= 0 && (f.b <= 6 || (f.b > 13 && f.b < 24)) ? f.b : 0,
+      k: cleanMask(f.k, f.w),
+      q: cleanMods(f.q, FX[f.id].p),
       w: Number.isInteger(f.w) && f.w >= 0 && f.w < WHERE.length ? f.w : 0,
       // controle que não existia quando a peça foi guardada: o valor que não muda nada
       v: FX[f.id].p.map((p, i) => {

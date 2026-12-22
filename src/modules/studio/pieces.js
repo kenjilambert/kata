@@ -3,15 +3,19 @@
 import { SHAPES } from '../grid-icons/shapes.js';
 import { loadSvg, maskCell } from '../illusion/atlas.js';
 
-export const PIECE = /^(text|form):[\w-]{1,32}$/;
+export const PIECE = /^(text|form|draw):[\w-]{1,32}$/;
 export const isPiece = (l) => PIECE.test(l?.src || '');
 export const isText = (l) => isPiece(l) && l.src.startsWith('text:');
+export const isDraw = (l) => isPiece(l) && l.src.startsWith('draw:');
 let count = 0;
 export const pieceId = (kind) => `${kind}:${Date.now().toString(36)}${(count++).toString(36)}`;
 
 // ink e plate: número = cor do tema (0 é o fundo), #rrggbb = cor fixa, '' = sem
 export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, ...over });
-export const newForm = (over = {}) => ({ form: 'rect', ink: 1, ...over });
+export const newForm = (over = {}) => ({ form: 'rect', ink: 1, ink2: '', fade: false, ang: 90, round: false, ...over });
+// desenho à mão: traços em milésimos da camada. r: a proporção do quadro em que nasceu
+export const newDraw = (r = 1) => ({ r, st: [] });
+const MAX_POINTS = 24000;
 const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
 const inkOk = (c, def) => (Number.isInteger(c) && c >= 0 && c <= 8 ? c : isHex(c) || (c === '' && def === '') ? c : def);
 const num = (v, a, b, def) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : def);
@@ -19,7 +23,16 @@ export const MAX_TEXT = 300;
 
 /** O conteúdo de uma camada que veio de fora, nos limites. */
 export function cleanPiece(src, t, fontOk) {
-  if (src.startsWith('form:')) return { form: typeof t?.form === 'string' ? t.form.slice(0, 60) : 'rect', ink: inkOk(t?.ink, 1) };
+  if (src.startsWith('form:')) return { form: typeof t?.form === 'string' ? t.form.slice(0, 60) : 'rect', ink: inkOk(t?.ink, 1), ink2: inkOk(t?.ink2, ''), fade: t?.fade === true, ang: num(t?.ang, 0, 360, 90), round: t?.round === true };
+  if (src.startsWith('draw:')) {
+    let left = MAX_POINTS;
+    const st = (Array.isArray(t?.st) ? t.st : []).slice(0, 2000).map((o) => {
+      const p = (Array.isArray(o?.p) ? o.p : []).slice(0, Math.max(0, left)).map((v) => Math.round(num(v, -4000, 4000, 0)));
+      left -= p.length;
+      return { c: inkOk(o?.c, 1), w: num(o?.w, 0.1, 100, 4), o: num(o?.o, 1, 100, 100), s: num(o?.s, 0, 100, 0), e: o?.e === true, p: p.slice(0, p.length & ~1) };
+    });
+    return { r: num(t?.r, 0.05, 20, 1), st: st.filter((o) => o.p.length) };
+  }
   const d = newText();
   return {
     s: String(t?.s ?? d.s).slice(0, MAX_TEXT),
@@ -116,22 +129,77 @@ export function drawText(T, css, max = 2400) {
   return { canvas: c, em: B * k };
 }
 
+/** O desenho à mão. c de cada traço já em cor. */
+export function drawStrokes(T, max = 1800) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(T.r >= 1 ? max : max * T.r));
+  c.height = Math.max(2, Math.round(T.r >= 1 ? max / T.r : max));
+  const x = c.getContext('2d');
+  const [kx, ky] = [c.width / 1000, c.height / 1000];
+  // cada traço numa folha à parte: com transparência, ele não escurece onde cruza
+  const sheet = document.createElement('canvas');
+  const y = sheet.getContext('2d');
+  for (const o of T.st) {
+    const flat = o.o >= 100 && !o.s;
+    const g = flat ? x : y;
+    if (!flat) ((sheet.width = c.width), (sheet.height = c.height));
+    g.save();
+    g.lineCap = g.lineJoin = 'round';
+    g.lineWidth = Math.max(1, (o.w / 100) * c.height * (1 - o.s / 220));
+    g.strokeStyle = o.c;
+    if (flat && o.e) g.globalCompositeOperation = 'destination-out';
+    if (o.s) g.filter = `blur(${(o.s / 100) * (o.w / 100) * c.height * 0.4}px)`;
+    g.beginPath();
+    const P = (i) => [o.p[i] * kx, o.p[i + 1] * ky];
+    g.moveTo(...P(0));
+    if (o.p.length < 4) g.lineTo(o.p[0] * kx + 0.01, o.p[1] * ky);
+    for (let i = 2; i < o.p.length; i += 2) {
+      const a = P(i);
+      const b = i + 2 < o.p.length ? P(i + 2) : a;
+      g.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+    g.stroke();
+    g.restore();
+    if (flat) continue;
+    x.save();
+    x.globalAlpha = o.o / 100;
+    if (o.e) x.globalCompositeOperation = 'destination-out';
+    x.drawImage(sheet, 0, 0);
+    x.restore();
+  }
+  return { canvas: c, em: c.height };
+}
+
 /** A forma numa tela quadrada. Retângulo sai na hora; as do Azulejo, numa promessa. */
 export function drawForm(T, defs, side = 1200) {
   const c = document.createElement('canvas');
   const def = T.form === 'rect' ? null : defs[T.form] || SHAPES[T.form];
-  c.width = c.height = def ? side : 16;
+  const two = T.ink2 !== '' && T.ink2 != null;
+  const ramp = two || T.fade;
+  c.width = c.height = def ? side : ramp ? 512 : 16;
   const x = c.getContext('2d');
+  // uma cor só, duas em degradê, ou a cor sumindo
+  const paint = () => {
+    if (!ramp) return T.ink;
+    const w = c.width;
+    const a = ((T.ang ?? 90) * Math.PI) / 180;
+    const [dx, dy] = [Math.cos(a), Math.sin(a)];
+    const k = (w / 2) * (Math.abs(dx) + Math.abs(dy));
+    const g = T.round ? x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2) : x.createLinearGradient(w / 2 - dx * k, w / 2 - dy * k, w / 2 + dx * k, w / 2 + dy * k);
+    g.addColorStop(0, T.ink);
+    g.addColorStop(1, (two ? T.ink2 : T.ink) + (T.fade ? '00' : ''));
+    return g;
+  };
   const tint = () => {
     x.globalCompositeOperation = 'source-in';
-    x.fillStyle = T.ink;
+    x.fillStyle = paint();
     x.fillRect(0, 0, c.width, c.height);
     return { canvas: c, em: c.height };
   };
   if (!def) {
-    x.fillStyle = T.ink;
-    x.fillRect(0, 0, 16, 16);
-    return { canvas: c, em: 16 };
+    x.fillStyle = paint();
+    x.fillRect(0, 0, c.width, c.height);
+    return { canvas: c, em: c.height };
   }
   const img = def.maskDataUrl
     ? maskCell(def.maskDataUrl, side)

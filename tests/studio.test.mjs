@@ -39,7 +39,7 @@ test('Studio: sorteio, variação e trava ficam nos limites', () => {
 });
 test('Studio: pilha de fora é conferida', () => {
   assert.deepEqual(cleanStack('x'), []);
-  const c = cleanStack([{ id: 'dither', v: [999, 'a', -5] }, { id: 'constructor' }, { id: '__proto__' }, null, ...Array(20).fill({ id: 'wave' })]);
+  const c = cleanStack([{ id: 'dither', v: [999, 'a', -5] }, { id: 'constructor' }, { id: '__proto__' }, null, ...Array(30).fill({ id: 'wave' })]);
   assert.equal(c.length, MAX_STACK);
   assert.ok(c.every(inside));
 });
@@ -155,4 +155,61 @@ test('Studio: presets com letra viram camadas dentro do quadro', async () => {
         assert.ok(o.box[0] >= -0.01 && o.box[0] + o.box[2] <= 1.01 && o.box[1] >= -0.01 && o.box[1] + o.box[3] <= 1.01, `${LAYOUTS[i]} ${asp}`);
       }
     }
+});
+
+test('Studio: o lugar dentro da camada vai e volta, mesmo deformada', async () => {
+  const { toLayer, toFrame } = await import('../src/modules/studio/place.js');
+  const l = { x: 7, y: -12, zoom: 80, rot: 33, sx: 120, sy: 70, flip: true, flipV: false, kx: 40, ky: -20, px: 30, py: -25, bd: 45 };
+  for (const p of [[0.5, 0.5], [0.42, 0.6], [0.61, 0.38]]) {
+    const back = toFrame(l, toLayer(l, p, 1.4, 1.2), 1.4, 1.2);
+    back.forEach((v, i) => assert.ok(Math.abs(v - p[i]) < 1e-6, `${back} e ${p}`));
+  }
+});
+
+test('Studio: máscaras guardam 256 pontos de lado e abrem as antigas de 128', async () => {
+  const { MASK, packMask, openMask, wand, maskEdges, maskForLayer } = await import('../src/modules/studio/place.js');
+  const map = new Uint8Array(MASK * MASK);
+  for (let j = 40; j < 90; j++) map.fill(255, j * MASK + 20, j * MASK + 60);
+  assert.deepEqual(openMask(packMask(map)), map);
+  const old = btoa(String.fromCharCode(...new Array(128 * 16).fill(255)));
+  assert.ok(openMask(old).every((v) => v === 255));
+  assert.ok(openMask('lixo!').every((v) => v === 0));
+  assert.ok(openMask('').every((v) => v === 0));
+  assert.ok(maskEdges(map).startsWith('M'));
+  const px = new Uint8ClampedArray(MASK * MASK * 4);
+  for (let i = 0; i < MASK * 100; i++) px[i * 4] = 255;
+  assert.equal(wand(px, 0.5, 0.1, 10).filter(Boolean).length, MASK * 100);
+  const l = { mk: '', x: 0, y: 0, zoom: 100, rot: 0, sx: 100, sy: 100 };
+  assert.deepEqual(openMask(maskForLayer(map, l, 1, 1)), map);
+});
+
+test('Studio: modular fica dentro do limite, fecha a volta e aceita só o que existe', async () => {
+  const { MOD_WAYS, modulated, pushNow, cleanMods, isTimed } = await import('../src/modules/studio/modulate.js');
+  const { FX, makeFx, cleanStack, WHERE } = await import('../src/modules/studio/effects.js');
+  const ids = MOD_WAYS.map((w) => w.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ['wave', 'climb', 'jump', 'drift']) {
+    const q = [ids.indexOf(id), 100, 3];
+    assert.ok(Math.abs(pushNow(q, 0) - pushNow(q, Math.PI * 2)) < 1e-6, id);
+  }
+  const fx = makeFx('wave');
+  const p = FX.wave.p.find((x) => x.t === 'r');
+  fx.q = { [p.k]: [0, 200, 1] };
+  assert.ok(isTimed({ ...fx, on: true }));
+  const v = modulated(fx, FX.wave.p, Math.PI).v[FX.wave.p.indexOf(p)];
+  assert.ok(v <= p.max && v > fx.v[FX.wave.p.indexOf(p)]);
+  assert.ok(modulated({ ...fx, q: { [p.k]: [ids.indexOf('light'), 50, 1] } }, FX.wave.p, 0).field);
+  assert.deepEqual(cleanMods({ [p.k]: [99, 1, 1], nada: [0, 1, 1] }, FX.wave.p), {});
+  assert.deepEqual(cleanMods({ [p.k]: [0, 9999, 99] }, FX.wave.p), { [p.k]: [0, 200, 12] });
+  const [f] = cleanStack([{ ...fx, w: WHERE.length - 1, b: 9, k: [900, -4, 'x', 1, 'javascript'] }]);
+  assert.equal(f.b, 0);
+  assert.deepEqual(f.k.slice(0, 2), [100, 0]);
+  assert.match(f.k[4], /^#[0-9a-f]{6}$/);
+});
+
+test('Studio: desenho de fora é conferido', async () => {
+  const { cleanPiece } = await import('../src/modules/studio/pieces.js');
+  const t = cleanPiece('draw:a', { r: 1.5, st: [{ c: 'red', w: 900, o: 50, s: 0, e: 'sim', p: [1, 2, 3] }, { p: [] }, null] }, () => true);
+  assert.equal(t.st.length, 1);
+  assert.deepEqual(t.st[0], { c: 1, w: 100, o: 50, s: 0, e: false, p: [1, 2] });
 });

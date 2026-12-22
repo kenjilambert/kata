@@ -5785,3 +5785,117 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .mode-langs { display: flex; }
   .mode-langs button[aria-pressed='true'] { color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 }
+
+/* ---- Studio como editor: camadas à direita, efeitos à esquerda ---- */
+@media (min-width: 769px) and (max-width: 1320px) {
+  .ph-layout { gap: 10px; --ob-pad: 16px; }
+  .ph-layout > .mo-controls { width: 272px; }
+  .ph-layout > .mo-controls:not(.ph-side) { padding: 16px; }
+  .ph-layout .ph-side .ph-pane { padding: 16px; }
+  .ph-layout .ph-top { padding: 12px; }
+}
+@media (min-width: 769px) and (max-width: 900px) {
+  .ph-layout > .mo-controls { width: 300px; }
+}
+@media (min-width: 769px) {
+  .ph-layout .mo-stage { overflow: hidden; padding-bottom: 60px; }
+}
+.ph-top { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; padding: 16px; border-bottom: 1px solid var(--border); }
+.ph-pane > .ph-top { padding: 0 0 16px; }
+.ph-top-head { display: flex; flex-direction: column; gap: 6px; }
+.ph-top-head > .control-label { font-size: 16px; font-weight: 700; color: var(--text); }
+.ph-adds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ph-adds .ph-icon { width: 100%; border: 1px solid var(--border); color: var(--accent-2); }
+.ph-adds .ph-icon:hover { background: var(--accent-2); color: var(--bg); }
+.ph-top .ph-layers { max-height: 27vh; min-height: 54px; overflow: hidden auto; position: relative; gap: 4px; }
+.ph-top .ph-layer { flex: none; padding: 2px; }
+.ph-top .ph-layer .ph-icon { width: 30px; }
+.ph-top .ph-layer-name canvas { width: 34px; height: 34px; }
+.ph-layer.is-clip { margin-left: 18px; border-left: 3px solid var(--accent); }
+.ph-acts { display: flex; justify-content: space-between; }
+.ph-top .ph-acts .ph-icon { height: 34px; }
+.ph-icon:disabled { opacity: 0.3; pointer-events: none; }
+.ph-align { display: flex; flex-direction: column; gap: 4px; }
+.ph-toolbox { gap: 0; max-height: calc(100% - 12px); overflow: hidden auto; scrollbar-width: none; }
+.ph-tools-g { display: flex; flex-direction: inherit; gap: 2px; }
+.ph-tools-g + .ph-tools-g { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
+@media (max-height: 760px) and (min-width: 769px) {
+  .ph-toolbox .ph-icon { height: 31px; }
+}
+.ph-view { position: absolute; z-index: 4; left: 50%; bottom: 8px; display: flex; align-items: center; gap: 2px; padding: 3px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.ph-view .ph-icon, .ph-view .pp-top { width: 36px; height: 36px; color: var(--text-muted); }
+.ph-view .pp-top { display: grid; place-items: center; border: 0; background: none; cursor: pointer; }
+.ph-view .pp-top svg { width: 18px; height: 18px; }
+.ph-view :is(.pp-top, .ph-icon):hover, .ph-view .pp-top.is-on { color: var(--text); }
+.ph-view .ph-icon.is-on { color: var(--accent); }
+.ph-view-z { min-width: 54px; height: 36px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.studio-phone .ph-view { display: none; }
+.ph-preview { position: relative; }
+.ph-over, .ph-inkcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ph-inkcv[hidden] { display: none; }
+.ph-preview:fullscreen :is(.ph-over, .ph-inkcv) { display: none; }
+.ph-ants, .ph-thirds { fill: none; vector-effect: non-scaling-stroke; }
+.ph-ants { stroke: #f1eec0; stroke-width: 1.5; stroke-dasharray: 6 6; animation: ph-ants 0.7s linear infinite; }
+.ph-ants.is-under { stroke: #0a0a0a; stroke-width: 2.5; stroke-dasharray: none; animation: none; }
+.ph-thirds { stroke: #f1eec0; stroke-width: 1; opacity: 0.6; }
+@keyframes ph-ants { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .ph-ants { animation: none; } }
+.ph-preview:is([data-tool='rect'], [data-tool='oval'], [data-tool='lasso'], [data-tool='wand'], [data-tool='pick']) { cursor: crosshair; }
+.ph-preview[data-tool='draw'] { cursor: none; }
+.ph-preview[data-tool='photo'] { cursor: default; }
+/* cartão de efeito */
+.ph-layout .ph-card-head { grid-template-columns: 34px minmax(0, 1fr) 34px 34px; padding-right: 4px; }
+.ph-layout .ph-card-head .ph-icon { width: 34px; }
+.ph-param { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; align-items: center; }
+.ph-mod { width: 30px; height: 30px; color: var(--text-faint); }
+.ph-mod.is-on { color: var(--bg); background: var(--accent-2); }
+.ph-param-box, .ph-mod-body, .ph-fold-body { display: flex; flex-direction: column; gap: 12px; }
+.ph-mod-body { padding: 10px; border-left: 3px solid var(--accent-2); background: var(--panel); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.ph-fold-box { border-top: 1px solid var(--border); }
+.ph-fold { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 42px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.ph-fold small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.ph-fold:hover small { color: var(--text); }
+.ph-fold:focus-visible, .ph-chip:focus-visible, .ph-view-z:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.ph-fold-body { padding: 4px 0 12px; }
+.ph-picker, .ph-pick-g { display: flex; flex-direction: column; gap: 10px; }
+.ph-picker { gap: 16px; }
+.ph-pick-g[hidden], .ph-picker .ph-tile[hidden], .ph-picker .control-hint[hidden] { display: none; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-chip { min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: none; color: var(--text-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.ph-chip:hover { color: var(--text); }
+.ph-chip.is-on { background: var(--accent-2); border-color: var(--accent-2); color: var(--bg); }
+.ph-picker .ph-fx canvas { aspect-ratio: 4 / 3; }
+/* curva */
+.ph-curve { display: flex; flex-direction: column; gap: 10px; }
+.ph-curve-area { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1; margin-inline: auto; touch-action: none; }
+.ph-curve-area svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ph-curve-area path { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ph-curve-area .ph-curve-grid { stroke: var(--border); stroke-width: 1; }
+.ph-curve-dots { position: absolute; inset: 0; }
+.ph-curve-dot { position: absolute; width: 32px; height: 32px; margin: -16px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none; }
+.ph-curve-dot::after { content: ''; position: absolute; inset: 10px; background: var(--ink); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--ink); }
+.ph-curve-dot:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -5px; }
+.ph-link { align-self: flex-start; padding: 6px 0; border: 0; background: none; color: var(--accent-2); font: inherit; font-size: 13px; cursor: pointer; }
+.ph-link:hover { color: var(--text); }
+@media (min-width: 769px) {
+  .ph-layout .control-section-body-inner { gap: 14px; }
+  .ph-layout .mo-controls:not(.ph-side), .ph-pane { gap: 20px; }
+}
+/* sliders seguidos: respiro igual em todo lugar do editor */
+@media (min-width: 769px) {
+  .ph-layout .control-section-body-inner > .rs + .rs { margin-top: -6px; }
+}
+/* barra bem estreita: o número da versão ainda cabe */
+@container (max-width: 250px) {
+  .kh-row { gap: 4px; grid-template-columns: 34px 34px minmax(0, 1fr) repeat(var(--kh-icons, 1), 34px); }
+}
+@media (max-width: 768px) {
+  /* ferramentas numa linha só, que rola pro lado */
+  .pp-tools .pp-options { display: flex; flex-flow: row nowrap; gap: 6px; margin-inline: -16px; padding-inline: 16px; overflow: auto hidden; scrollbar-width: none; }
+  .pp-tools .pp-options::-webkit-scrollbar { display: none; }
+  .pp-tools .pp-chip { flex: none; }
+  /* a curva precisa de altura pra ser puxada com o dedo */
+  .pp-panel:has(.ph-curve) { height: 330px; }
+  .pp-host .ph-curve > .control > .control-label { display: none; }
+  .pp-host .ph-curve-area { max-width: 156px; margin-block: 8px 12px; }
+}

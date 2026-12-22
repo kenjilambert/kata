@@ -6,6 +6,8 @@
 import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, SHEET, SAMPLES, sampleFrag } from './shaders.js';
 import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED } from './effects.js';
 import { FLOW } from './grain.js';
+import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
+import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
@@ -16,13 +18,15 @@ export { SAMPLES };
 const REF = 900;
 const ICON = 256;
 export const MAX_TEX = 2400; // lado maior de uma foto na placa
-export const XEROX = 11; // misturas daqui pra cima entram depois dos efeitos
+// estas três misturas entram depois dos efeitos
+export const isXerox = (b) => b >= 11 && b <= 13;
 export const LOOP = 6; // segundos de uma volta, na velocidade normal
 const SORT_SIDE = 560;
 const PAST = 12; // quadros guardados pros efeitos de tempo
 const PAST_SIDE = 480;
-const PAINT = 128;
 const D = Object.fromEntries(FX.dither.p.map((p, i) => [p.k, i]));
+
+const ADJ = ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu', 'ex', 'gm', 'vi', 'fd', 'cla', 'gra', 'vig', 'hue'];
 
 export function createPhotoEngine(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -45,7 +49,7 @@ export function createPhotoEngine(canvas) {
 
   // ---- programas: cada um só é compilado quando aparece ----
   const progs = new Map();
-  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12 };
+  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uClipT: 14 };
   function program(name, frag) {
     if (progs.has(name)) return progs.get(name);
     let out = null;
@@ -75,6 +79,8 @@ export function createPhotoEngine(canvas) {
     return out;
   }
   const fxProg = (id) => program(id, () => HEAD + (id === 'dither' ? DITHER : FX[id].glsl) + TAIL);
+  // com um controle que muda pela imagem, o efeito lê os valores ponto a ponto
+  const fieldProg = (id) => program(id + '~', () => HEAD + FIELD_HEAD + (id === 'dither' ? DITHER : FX[id].glsl).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
   const layerProg = () => program('#layer', () => HEAD + LAYER);
   const sheetProg = () => program('#sheet', () => HEAD + SHEET);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
@@ -154,8 +160,13 @@ export function createPhotoEngine(canvas) {
     const dx = (x1 - x0) * asp;
     const dy = y1 - y0;
     const L = dx * dx + dy * dy || 1;
-    for (let j = 0; j < PAINT; j++)
-      for (let i = 0; i < PAINT; i++) {
+    // só a caixa em volta do traço
+    const lim = (v) => Math.min(PAINT - 1, Math.max(0, Math.floor(v * PAINT)));
+    const pad = r + 2 / PAINT;
+    const [i0, i1] = [lim(Math.min(x0, x1) - pad / asp - 0.01), lim(Math.max(x0, x1) + pad / asp + 0.01)];
+    const [j0, j1] = [lim(Math.min(y0, y1) - pad), lim(Math.max(y0, y1) + pad)];
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
         const u = ((i + 0.5) / PAINT - x0) * asp;
         const v = (j + 0.5) / PAINT - y0;
         const k = Math.min(1, Math.max(0, (u * dx + v * dy) / L));
@@ -168,26 +179,63 @@ export function createPhotoEngine(canvas) {
     uploadPaint();
     invalidate();
   }
-  // guardada como liga/desliga: 2 KB por peça
-  function getPaint() {
-    if (!painted) return '';
-    let s = '';
-    for (let i = 0; i < paintMap.length; i += 8) {
-      let b = 0;
-      for (let k = 0; k < 8; k++) if (paintMap[i + k] > 127) b |= 1 << k;
-      s += String.fromCharCode(b);
-    }
-    return btoa(s);
-  }
-  function setPaint(text) {
-    paintMap.fill(0);
-    try {
-      const s = text ? atob(text) : '';
-      if (s.length === paintMap.length / 8) for (let i = 0; i < paintMap.length; i++) paintMap[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1 ? 255 : 0;
-    } catch {}
-    painted = paintMap.some((v) => v > 0);
+  // guardada como liga/desliga: 8 KB por peça
+  const getPaint = () => (painted ? packMask(paintMap) : '');
+  function setMap(map) {
+    if (map !== paintMap) paintMap.set(map);
+    painted = paintMap.some((v) => v > 127);
     uploadPaint();
     invalidate();
+  }
+  const setPaint = (text) => setMap(openMask(text, paintMap));
+  // junta uma área nova: 'new' troca, 'add' soma, 'sub' tira
+  function markArea(map, how = 'new') {
+    setMap(paintMap.map((v, i) => (how === 'add' ? Math.max(v, map[i]) : how === 'sub' ? Math.min(v, 255 - map[i]) : map[i])));
+  }
+  // pontos em fração do quadro, y pra baixo
+  function markShape(kind, pts, how) {
+    const c = document.createElement('canvas');
+    c.width = c.height = PAINT;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.scale(PAINT, PAINT);
+    x.beginPath();
+    const [a, b] = [pts[0], pts.at(-1)];
+    if (kind === 'rect') x.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    else if (kind === 'oval') x.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, 7);
+    else pts.forEach(([u, v], i) => (i ? x.lineTo(u, v) : x.moveTo(u, v)));
+    x.fill();
+    const d = x.getImageData(0, 0, PAINT, PAINT).data;
+    const map = new Uint8Array(PAINT * PAINT);
+    for (let j = 0; j < PAINT; j++) for (let i = 0; i < PAINT; i++) map[(PAINT - 1 - j) * PAINT + i] = d[(j * PAINT + i) * 4 + 3];
+    markArea(map, how);
+  }
+  // a varinha olha as camadas antes dos efeitos: pontilhado não atrapalha
+  function markLike([x, y], tol, near, how) {
+    const img = mini(PAINT, PAINT, { stack: [] });
+    if (img) markArea(wand(img.data, x, y, tol, near), how);
+  }
+  const markFlip = () => setMap(paintMap.map((v) => 255 - v));
+  // a cor da peça num ponto (y pra baixo)
+  function colorAt([x, y]) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const P = compose('main', w, h, opts, phaseAt(time()));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
+    const px = new Uint8Array(4);
+    gl.readPixels(Math.min(w - 1, Math.max(0, Math.floor(x * w))), Math.min(h - 1, Math.max(0, Math.floor((1 - y) * h))), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    invalidate();
+    return '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  // máscara de cada camada: vira textura quando aparece
+  const masks = new Map();
+  function maskTex(text) {
+    if (masks.has(text)) return masks.get(text);
+    if (masks.size > 40) masks.forEach((t, k) => (gl.deleteTexture(t), masks.delete(k)));
+    gl.activeTexture(gl.TEXTURE7);
+    const tex = mkTex();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, PAINT, PAINT, 0, gl.RED, gl.UNSIGNED_BYTE, softMask(openMask(text)));
+    masks.set(text, tex);
+    return tex;
   }
 
   // ---- os últimos quadros, pequenos, pros efeitos de tempo ----
@@ -641,14 +689,24 @@ export function createPhotoEngine(canvas) {
     const lp = shown.length ? layerProg() : null;
     // o xerox entra por cima de tudo, sem pontilhar
     // e o que a pessoa pôs por cima dos efeitos também
-    const late = (l) => l.top || (l !== shown[0] && l.blend >= XEROX);
+    const late = (l) => l.top || (l !== shown[0] && isXerox(l.blend));
     const base = shown.find((l) => !late(l));
     if (shown.length && !base) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[0].fb);
       gl.clearColor(...palette.bg, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    const drawLayer = (l, mask) => {
+    const drawLayer = (l, mask, subject) => {
+      // presa na de baixo: só aparece onde a de baixo aparece
+      let clipT = null;
+      if (l.clip && !mask) {
+        const under = shown.slice(0, shown.indexOf(l)).findLast((o) => !o.clip);
+        if (under) {
+          const M = pool(name + ':clip', w, h);
+          drawLayer(under, M.t[0]);
+          clipT = M.t[0].tex;
+        }
+      }
       const i = shown.indexOf(l);
       if (!lp) return;
       const m = media.get(l.src);
@@ -657,7 +715,7 @@ export function createPhotoEngine(canvas) {
       const { u } = lp;
       useIcons(u, icons);
       bind(4, m.tex);
-      bind(5, l.cut > 0 || mask ? cutOf(m, l.cut || 35) : white);
+      bind(5, l.cut > 0 || subject ? cutOf(m, l.cut || 35) : white);
       gl.uniform1i(u.uMaskOut, mask ? 1 : 0);
       gl.uniform1i(u.uFirst, l === base && !mask ? 1 : 0);
       gl.uniform1i(u.uHole, l.hole ? 1 : 0);
@@ -666,11 +724,26 @@ export function createPhotoEngine(canvas) {
       gl.uniform1f(u.uZoom, l.zoom / 100);
       gl.uniform1f(u.uRot, (-l.rot * Math.PI) / 180);
       gl.uniform1f(u.uOp, l.op / 100);
-      gl.uniform1f(u.uKey, mask ? 35 : l.cut);
+      gl.uniform1f(u.uKey, subject ? 35 : l.cut);
       gl.uniform2f(u.uFlip, l.flip ? -1 : 1, l.flipV ? -1 : 1);
       gl.uniform2f(u.uStr, (l.sx ?? 100) / 100, (l.sy ?? 100) / 100);
       gl.uniform4f(u.uCrop, (l.cl || 0) / 100, (l.cb || 0) / 100, (l.cr || 0) / 100, (l.ct || 0) / 100);
-      gl.uniform1fv(u['uAdj[0]'] ?? u.uAdj, ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu'].map((k) => (l[k] || 0) / 100));
+      gl.uniform1fv(u['uAdj[0]'] ?? u.uAdj, ADJ.map((k) => (l[k] || 0) / 100));
+      const warp = warpOf(l);
+      gl.uniform4f(u.uWarp, ...warp.slice(0, 4));
+      gl.uniform1f(u.uBend, warp[4]);
+      gl.uniform1i(u.uCvOn, l.cv ? 1 : 0);
+      if (l.cv) gl.uniform1fv(u['uCv[0]'] ?? u.uCv, l.cv.map((v) => v / 100));
+      gl.uniform1i(u.uMk, l.mk ? 1 : 0);
+      if (l.mk) bind(13, maskTex(l.mk));
+      gl.uniform1i(u.uClip, clipT && !mask ? 1 : 0);
+      if (clipT && !mask) bind(14, clipT);
+      gl.uniform1f(u.uSk, mask ? 0 : (l.sk || 0) / 1000);
+      const sa = ((l.sang ?? 45) * Math.PI) / 180;
+      const sd = (l.sdist || 0) / 400;
+      gl.uniform4f(u.uSh, (Math.cos(sa) * sd * h) / w, -Math.sin(sa) * sd, 0.002 + (l.sblu || 0) / 500, mask ? 0 : (l.sop || 0) / 100);
+      gl.uniform3fv(u.uSkC, hexToRgb(l.skh || '#f1eec0'));
+      gl.uniform3fv(u.uShC, hexToRgb(l.sch || '#0a0a0a'));
       gl.uniform1f(u.uNeg, l.neg ? 1 : 0);
       const dr = (mv > 0 && !l.top ? o.drift / 100 : 0) * 0.09;
       const a = phase + i * 2.2;
@@ -692,7 +765,7 @@ export function createPhotoEngine(canvas) {
     // assunto: a foto de baixo sem o fundo
     if (on.some((f) => f.w === 11 || f.w === 12)) {
       const M = pool(name + ':subj', w, h);
-      if (base) drawLayer(base, M.t[0]);
+      if (base) drawLayer(base, M.t[0], true);
       bind(11, M.t[0].tex);
     }
     const wantPast = on.some((f) => FX[f.id].hist);
@@ -710,7 +783,14 @@ export function createPhotoEngine(canvas) {
     let clean = null; // a foto de antes do primeiro pontilhado
     for (let f of on) {
       const def = FX[f.id];
-      const pr = fxProg(f.id);
+      // os controles que se mexem ou mudam pela imagem
+      let field = null;
+      if (f.q && Object.keys(f.q).length) {
+        const r = modulated(f, def.p, phase, beat, o.mouse);
+        field = r.field;
+        f = { ...f, v: r.v };
+      }
+      const pr = field ? fieldProg(f.id) : fxProg(f.id);
       if (!pr) continue;
       const { u } = pr;
       // o grave engorda o ponto, o agudo alisa
@@ -751,6 +831,15 @@ export function createPhotoEngine(canvas) {
         if (def.cpu === 'sort') bind(2, sortTex);
       }
       gl.uniform1fv(u.uP, Float32Array.from({ length: 16 }, (_, i) => f.v[i] ?? 0));
+      if (field) {
+        gl.uniform1fv(u['uMd[0]'], field.amt);
+        gl.uniform1iv(u['uMt[0]'], field.way);
+        gl.uniform1fv(u['uMlo[0]'], field.lo);
+        gl.uniform1fv(u['uMhi[0]'], field.hi);
+      }
+      const K = f.k || [0, 50, 90, 0, '#ea4530'];
+      gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
+      gl.uniform3fv(u.uWc, hexToRgb(K[4]));
       gl.uniform1i(u.uW, f.w || 0);
       gl.uniform1f(u.uFm, (f.m ?? 100) / 100);
       gl.uniform1i(u.uFb, f.b || 0);
@@ -765,7 +854,7 @@ export function createPhotoEngine(canvas) {
       }
       bind(12, P.t[P.i].tex);
       gl.viewport(0, 0, w, h);
-      pass(def.mip || f.w === 15, from);
+      pass(def.mip || field || f.w === 15, from);
     }
     shown.filter(late).forEach((l) => drawLayer(l));
     const sp = name === 'main' && o.plan ? sheetProg() : null;
@@ -870,10 +959,11 @@ export function createPhotoEngine(canvas) {
     if (next.palette) pal = readPalette(next.palette);
     if ('shapes' in next) ensureIcons(opts.shapes, opts.shapeDefs);
     if (opts.stack.some((f) => f.on && f.id === 'dither' && f.v[D.pat] === PAT.letters)) ensureLetters(opts.letters);
-    if (opts.motion && !playing) {
+    const run = !opts.held && (opts.motion || opts.stack.some(isTimed));
+    if (run && !playing) {
       t0 = performance.now() - tPaused * 1000;
       playing = true;
-    } else if (!opts.motion && playing) {
+    } else if (!run && playing) {
       tPaused = time();
       playing = false;
     }
@@ -1105,7 +1195,7 @@ export function createPhotoEngine(canvas) {
       };
       const turn = loopSec();
       const dur = file ? file.dur : turn;
-      rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur, from: time(), file, span: opts.motion ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
+      rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
       if (file) recorder.onstart = () => file.el.play().catch(() => {});
       recorder.start();
       kick();
@@ -1127,7 +1217,8 @@ export function createPhotoEngine(canvas) {
     hasMedia: (key) => media.has(key),
     renderNow: () => draw(time()),
     pushAt, getPush, setPush, hasPush: () => pushed,
-    paintAt, getPaint, setPaint, hasPaint: () => painted,
+    paintAt, getPaint, setPaint, hasPaint: () => painted, markShape, markLike, markFlip, colorAt,
+    paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
     exportPNG, exportParts, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
