@@ -158,6 +158,10 @@ void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uL,vUv,0.).a; vec3 o;
 
 // ---- letra e barras do cartaz: cor chapada, e a letra que fica escura ou clara
 // conforme a região embaixo dela ----
+// a prancha do blueprint: uma imagem pronta por cima de tudo
+export const SHEET = `
+uniform sampler2D uL;
+void main(){ vec4 o=textureLod(uL,vUv,0.); outC=vec4(S(vUv).rgb*(1.-o.a)+o.rgb,1.); }`;
 export const POSTER = `
 uniform sampler2D uL,uCut;
 void main(){ vec3 c=S(vUv).rgb; float a=textureLod(uCut,vUv,0.).a; vec4 o=textureLod(uL,vUv,0.);

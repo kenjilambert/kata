@@ -96,3 +96,41 @@ test('Galeria: cópia de segurança recusa o que não é dela', () => {
   assert.equal(r.photos.length, 1);
   assert.deepEqual([...photoIdsIn(r.items)], [id]);
 });
+
+const { strokeText, simplify, insideLoops, drawPlan, planSvg } = await import('../src/modules/studio/blueprint.js');
+const { turn, toLocal, inside: hits, pullFrame, spinFrame } = await import('../src/modules/studio/handles.js');
+
+test('Blueprint: letra de um traço cobre o que as pranchas escrevem', () => {
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-–/%×°Øáéíóúãõçâêô') {
+    const r = strokeText(c, 10);
+    const lines = r.lines || r.strokes || r.paths || r;
+    assert.ok(JSON.stringify(lines).match(/\d/), `sem desenho: ${c}`);
+    assert.ok(!JSON.stringify(r).includes('null'), `número inválido: ${c}`);
+  }
+});
+test('Blueprint: contorno simplifica e acha o que está dentro', () => {
+  const line = Array.from({ length: 50 }, (_, i) => [i, 0]);
+  assert.equal(simplify(line, 0.5).length, 2);
+  const sq = [{ pts: [[0, 0], [10, 0], [10, 10], [0, 10]] }];
+  assert.ok(insideLoops(sq, 5, 5));
+  assert.ok(!insideLoops(sq, 15, 5));
+});
+test('Blueprint: SVG sai sem número quebrado e com texto escapado', () => {
+  const photo = { lines: [{ pts: [[0.1, 0.1], [0.9, 0.8]], bold: true }], circles: [{ x: 0.5, y: 0.5, r: 0.2 }], dark: () => 0.2, deep: [0.4, 0.2] };
+  for (const [w, h] of [[2000, 1500], [1000, 3000], [3000, 1000]])
+    for (const sheet of [true, false]) {
+      const prims = drawPlan(w, h, { photo, sheet, hatch: true, dims: true, cut: 50, px: [w, h], title: '<a&b> シ', rows: [['Origem', 'x']], words: { cut: 'Corte', center: 'Centro', detail: 'Detalhe' } });
+      const svg = planSvg(prims, '#ffffff', sheet ? '#123456' : null, w, h, '#123456');
+      assert.ok(!/NaN|Infinity|undefined|<a&b>/.test(svg), `${w}x${h} ${sheet}`);
+    }
+});
+test('Studio: caixa com alças faz a conta certa', () => {
+  const back = turn(turn([3, 4], 30), -30);
+  assert.ok(Math.hypot(back[0] - 3, back[1] - 4) < 1e-9);
+  const f = { cx: 0.5, cy: 0.5, w: 0.4, h: 0.4, rot: 0 };
+  assert.ok(Math.hypot(...toLocal(f, [0.5, 0.5], 1.5)) < 1e-9);
+  assert.ok(hits(f, [0.5, 0.5], 1.5));
+  assert.ok(!hits(f, [0.99, 0.99], 1.5));
+  assert.ok(pullFrame(f, 1, 1, [0.7, 0.7], [0.8, 0.8], 1).w > f.w);
+  assert.ok(Number.isFinite(spinFrame(f, [0.5, 0.2], [0.8, 0.5], 1).rot));
+});

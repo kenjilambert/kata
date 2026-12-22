@@ -3,7 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
-import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, TEXT, POSTER, SAMPLES, sampleFrag } from './shaders.js';
+import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, TEXT, SHEET, POSTER, SAMPLES, sampleFrag } from './shaders.js';
 import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED } from './effects.js';
 import { FLOW } from './grain.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
@@ -77,6 +77,7 @@ export function createPhotoEngine(canvas) {
   }
   const fxProg = (id) => program(id, () => HEAD + (id === 'dither' ? DITHER : FX[id].glsl) + TAIL);
   const layerProg = () => program('#layer', () => HEAD + LAYER);
+  const sheetProg = () => program('#sheet', () => HEAD + SHEET);
   const posterProg = () => program('#poster', () => HEAD + POSTER);
   const textProg = () => program('#text', () => HEAD + TEXT);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
@@ -611,6 +612,9 @@ export function createPhotoEngine(canvas) {
       const x1 = Math.min(gw, Math.ceil((x + a) * gw));
       const y0 = Math.max(0, Math.floor((1 - y - b) * gh));
       const y1 = Math.min(gh, Math.ceil((1 - y) * gh));
+      // a letra comprida some num pedaço só: conta também o pior quarto
+      const part = [0, 0, 0, 0];
+      const long = x1 - x0 > y1 - y0;
       let bad = 0;
       let sum = 0;
       let n = 0;
@@ -620,13 +624,36 @@ export function createPhotoEngine(canvas) {
           let c = 0;
           for (let q = Math.max(0, j - 6); q <= Math.min(gh - 1, j + 6); q += 2) for (let p = Math.max(0, i - 6); p <= Math.min(gw - 1, i + 6); p += 2) ((m += L[q * gw + p]), c++);
           const ink = m / c > 0.5 ? 0 : 0.92;
-          if (Math.abs(L[j * gw + i] - ink) < 0.34) bad++;
+          if (Math.abs(L[j * gw + i] - ink) < 0.34) {
+            bad++;
+            part[Math.min(3, Math.floor(long ? ((i - x0) * 4) / (x1 - x0) : ((j - y0) * 4) / (y1 - y0)))]++;
+          }
           sum += L[j * gw + i];
           n++;
         }
-      return { busy: n > 0 && bad / n > 0.15, light: sum / Math.max(1, n) > 0.5 };
+      return { busy: n > 0 && (bad / n > 0.075 || Math.max(...part) / (n / 4) > 0.3), light: sum / Math.max(1, n) > 0.5 };
     };
     R.key = '';
+  }
+  // a prancha é desenhada em 2D no tamanho certo e guardada até mudar
+  let planTex = null;
+  let planKey = '';
+  function ensurePlan(plan, w, h) {
+    const key = [plan.key, w, h].join('|');
+    if (key === planKey) return;
+    planKey = key;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    plan.draw(c.getContext('2d'), w, h);
+    gl.activeTexture(gl.TEXTURE4);
+    planTex ||= mkTex();
+    gl.bindTexture(gl.TEXTURE_2D, planTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
   function ensurePoster(name, T, w, h, palette, from, common) {
     let R = posterTex[name];
@@ -882,6 +909,13 @@ export function createPhotoEngine(canvas) {
       pass(def.mip || f.w === 15, from);
     }
     shown.filter(isXerox).forEach((l) => drawLayer(l));
+    const sp = name === 'main' && o.plan ? sheetProg() : null;
+    if (sp) {
+      ensurePlan(o.plan, w, h);
+      common(sp);
+      bind(4, planTex);
+      pass(false);
+    }
     const pp = o.poster?.layout ? posterProg() : null;
     if (pp) {
       const R = ensurePoster(name, o.poster, w, h, palette, P.t[P.i], common);

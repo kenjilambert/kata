@@ -53,7 +53,7 @@ export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
 // acabamentos de adesivo (o índice vai pro shader)
 const BG_PHASE = 4;
 
-export const FINISHES = ['solid', 'dots', 'stripes', 'checker'];
+export const FINISHES = ['solid', 'dots', 'stripes', 'checker', 'pore'];
 
 export const ICON_SHAPES = VIDEO_SHAPES;
 export const ORIENTS = ['tl', 'tr', 'br', 'bl'];
@@ -244,9 +244,24 @@ float lineMask(vec2 f, float w) {
 
 const FINISH_GLSL = /* glsl */ `
 // 1 = cor do adesivo, 0 = tinta. 1 pontilhado (o dither do Gradiente),
-// 2 listras na diagonal, 3 xadrez.
+// 2 listras na diagonal, 3 xadrez, 4 poro: pontos presos na peça que nascem e
+// somem com a distância, então têm sempre o mesmo tamanho na tela.
 float finishMask(float f, vec2 uv) {
   if (f < 0.5) return 1.0;
+  if (f > 3.5) {
+    float s = max(length(vec2(length(dFdx(uv)), length(dFdy(uv)))) * 0.7071, 1e-5);
+    float T = 52.0 / uFinishCells;
+    float lvl = clamp(-log2(s * T), 0.0, 9.0);
+    float t = fract(lvl);
+    float k = exp2(floor(lvl) + 1.0);
+    vec2 p = uv * k;
+    vec2 i = floor(p + 0.5);
+    vec2 odd = mod(i, 2.0);
+    float born = max(odd.x, odd.y) > 0.5 ? sqrt(t) : 1.0;
+    float d = length(p - i) / (k * s);
+    float r = T * 0.36 * born;
+    return 1.0 - smoothstep(r - 0.6, r + 0.6, d) * 1.0;
+  }
   vec2 g = uv * uFinishCells;
   if (f < 1.5) {
     float d = length(fract(g) - 0.5);

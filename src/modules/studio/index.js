@@ -30,7 +30,9 @@ import { openVideo, isVideoFile } from '../texture/video.js';
 import { createPhotoEngine, SAMPLES, XEROX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PAINTED, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
-import { scoreResult } from './dither.js';
+import { scoreResult, hexToRgb } from './dither.js';
+import { openSound } from './sound.js';
+import { readPhoto, readShape, drawPlan, paintPlan, planSvg } from './blueprint.js';
 import { LAYOUTS, factsOf } from './poster.js';
 import { createHandles, turn, inside, snapFrame } from './handles.js';
 import { POSTERS, LIME, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
@@ -42,7 +44,7 @@ const L = {
     photos: 'Camadas', addPhoto: '+ Foto por cima', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
-    adjust: 'Luz e cor da foto', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', fitIn: 'Caber inteira', bottom: 'Embaixo de tudo', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
+    adjust: 'Luz e cor da foto', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Quanto detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Pontilhar, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
     frame: 'Enquadrar', del: 'Tirar foto', up: 'Trazer pra cima', play: 'Tocar', pause: 'Pausar',
     drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto ou letra da imagem pra mover, escalar e girar. A roda do mouse dá zoom.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
     brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
@@ -61,7 +63,7 @@ const L = {
     photos: 'Layers', addPhoto: '+ Photo on top', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
-    adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', fitIn: 'Fit whole', bottom: 'Under everything', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
+    adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or an Azulejo shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file is not a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
     frame: 'Reframe', del: 'Remove photo', up: 'Bring forward', play: 'Play', pause: 'Pause',
     drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo or letters on the image to move, scale and turn. The mouse wheel zooms.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
     brush: 'Brush size', clearPush: 'Undo pushes',
@@ -114,6 +116,8 @@ export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 
 const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, rot: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
 // bars vazio = as cores do tema, na ordem
 const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true, base: true, move: {} });
+// paper e ink vazios = o azul mais escuro do tema e a cor que lê melhor nele
+const newPlan = () => ({ on: false, shape: '', sheet: true, paper: '', ink: '', detail: 50, hatch: true, dims: true, cut: true, at: 50 });
 export const defaultState = () => ({
   format: FILL_VALUE,
   layers: [newLayer('sample:eye')],
@@ -121,7 +125,9 @@ export const defaultState = () => ({
   style: 'kata',
   text: newText(),
   poster: newPoster(),
+  plan: newPlan(),
   letters: 'KATA',
+  hidden: 'KATA',
   drag: 'photo',
   brush: 22,
   center: [0, 0],
@@ -177,7 +183,11 @@ export function cleanState(s) {
     base: pp.base !== false,
     move: Object.fromEntries(BLOCKS.filter((k) => pp.move?.[k]).map((k) => [k, take({ x: 0, y: 0, s: 100, r: 0 }, pp.move[k], MOVE_RANGES)])),
   };
+  out.plan = take(newPlan(), s?.plan, { detail: [0, 100, 5], at: [2, 98, 1] });
+  out.plan.shape = typeof s?.plan?.shape === 'string' && allShapeDefs()[s.plan.shape] ? s.plan.shape : '';
+  for (const k of ['paper', 'ink']) out.plan[k] = isHex(s?.plan?.[k]) ? s.plan[k] : '';
   out.letters = String(s?.letters ?? d.letters).slice(0, 16);
+  out.hidden = String(s?.hidden ?? d.hidden).slice(0, 24);
   out.drag = DRAGS.includes(s?.drag) ? s.drag : 'photo';
   out.speed = Object.hasOwn(SPEEDS, s?.speed) ? s.speed : 'medium';
   out.center = [0, 1].map((i) => clampTo([-100, 100, 0.1], s?.center?.[i], 0));
@@ -192,6 +202,7 @@ function forLink(p) {
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && (l.src = 'sample:eye'));
   p.state.text.text = plain(p.state.text.text);
   p.state.letters = plain(p.state.letters);
+  p.state.hidden = plain(p.state.hidden);
   for (const k of Object.keys(POSTER_TEXT)) p.state.poster[k] = plain(p.state.poster[k]);
   return p;
 }
@@ -293,6 +304,7 @@ export const studioModule = {
     let sel = 0; // foto escolhida
     let pick = 'photo'; // o que está escolhido: a foto, o texto ou uma letra do cartaz
     let cropping = false;
+    let ear = null; // o som que mexe nos pontos (microfone ou música)
     let openFx = S.stack.at(-1) || null; // efeito aberto na lista
     let picking = false; // lista de efeitos pra somar
     let morePats = false;
@@ -353,6 +365,93 @@ export const studioModule = {
       fontCss: [700, latinCss(T.font)], jpCss: [T.jpFont === 'mincho' ? 600 : 800, japanCss(T.jpFont)],
       bars: T.bars.length ? T.bars : [palette().bg, ...themeHex()], stamp: T.stamp || themeHex()[0] || '#ea4530',
     });
+    // ---- blueprint ----
+    const lumHex = (c) => { const [r, g, b] = hexToRgb(c); return 0.299 * r + 0.587 * g + 0.114 * b; };
+    // a cor mais azul do tema, escurecida com o fundo dele: papel de blueprint
+    function planPaper() {
+      const p = palette();
+      const blue = (c) => { const [r, g, b] = hexToRgb(c); return b - Math.max(r, g * 0.7); };
+      const top = [...themeHex()].sort((a, b) => blue(b) - blue(a))[0] || p.bg;
+      const darkest = [p.bg, ...themeHex()].sort((a, b) => lumHex(a) - lumHex(b))[0];
+      const [a, b] = [hexToRgb(top), hexToRgb(darkest)];
+      return '#' + a.map((v, i) => Math.round((v * 0.6 + b[i] * 0.4) * 255).toString(16).padStart(2, '0')).join('');
+    }
+    const planInk = (paper) => [palette().bg, ...themeHex()].sort((a, b) => Math.abs(lumHex(b) - lumHex(paper)) - Math.abs(lumHex(a) - lumHex(paper)))[0];
+    let planRead = { key: '', data: null };
+    let planTimer = 0;
+    function readPlan(key) {
+      const o = S.plan;
+      let data = null;
+      if (o.shape) {
+        const def = allShapeDefs()[o.shape];
+        data = def && !def.maskDataUrl ? { shape: readShape(def.draw(1000, '#ffffff', 'tl', {})) } : null;
+      } else {
+        const k = 360 / Math.max(shownRatio, 1);
+        const img = eng.mini(Math.round(k * shownRatio), Math.round(k), { stack: [], text: null, poster: null });
+        data = img && { photo: readPhoto(img.data, img.width, img.height, { detail: o.detail }) };
+      }
+      planRead = { key, data };
+    }
+    function planPrims(w, h) {
+      const o = S.plan;
+      const [W, H] = sizeFor(shownRatio, getPngSize());
+      const l = S.layers[0];
+      const what = o.shape ? shapeName(o.shape) : srcName(l.src);
+      return drawPlan(w, h, {
+        ...planRead.data, sheet: o.sheet, hatch: o.hatch, dims: o.dims, cut: o.cut ? o.at : -1, px: [W, H],
+        title: S.poster.name.trim() || what,
+        rows: [[tl('pSource'), what], [tl('pSize'), `${thin(W)} × ${thin(H)} px`], [tl('pRatio'), ratioName()], [tl('pDate'), new Date().toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR')]],
+        words: { cut: tl('pCut'), center: tl('pCenter'), detail: tl('pDetail') },
+      });
+    }
+    const thin = (v) => String(v).replace(/\B(?=(\d{3})+$)/g, ' ');
+    const ratioName = () => FORMATS.find((f) => f.value === S.format)?.caption || `${shownRatio.toFixed(2)}:1`;
+    const shapeName = (k) => { const v = t('shape_' + k); return v && v !== 'shape_' + k ? v : allShapeDefs()[k]?.label || tl('own'); };
+    function planFor() {
+      const o = S.plan;
+      if (!o.on || !shownRatio) return null;
+      const key = o.shape ? 's' + o.shape : JSON.stringify([S.layers, o.detail, Math.round(shownRatio * 100), S.layers.map((l) => !!eng.media(l.src))]);
+      if (key !== planRead.key) {
+        clearTimeout(planTimer);
+        // ler a foto custa uns 200 ms: durante o arrasto fica o desenho de antes
+        if (!planRead.data || o.shape) readPlan(key);
+        else planTimer = setTimeout(() => here() && (readPlan(key), update()), 260);
+      }
+      if (!planRead.data) return null;
+      const paper = o.paper || planPaper();
+      const ink = o.ink || planInk(o.sheet ? paper : palette().bg);
+      return {
+        key: JSON.stringify([planRead.key, o, paper, ink, S.poster.name, getLang(), getPngSize()]),
+        draw: (x, w, h) => paintPlan(x, planPrims(w, h), ink, o.sheet ? paper : null, w, h, o.sheet ? paper : palette().bg),
+        svg: () => {
+          const [w, h] = sizeFor(shownRatio, 2000);
+          return planSvg(planPrims(w, h), ink, o.sheet ? paper : null, w, h, o.sheet ? paper : palette().bg);
+        },
+      };
+    }
+    function planSection() {
+      const o = S.plan;
+      const els = [createToggleSwitch({ label: tl('planOn'), value: o.on, onChange: (v) => ((o.on = v), update(), buildSidebar(), history.record()) }).el];
+      if (!o.on) return sec('Blueprint', [...els, hint(tl('planHint'))], 'ph-plan', true);
+      const defs = allShapeDefs();
+      const keys = Object.keys(defs).filter((k) => !defs[k].maskDataUrl);
+      els.push(
+        createSegmented({ label: tl('planOf'), options: [{ value: 'photo', label: tl('planPhoto') }, { value: 'shape', label: tl('planShape') }], value: o.shape ? 'shape' : 'photo', onChange: (v) => ((o.shape = v === 'shape' ? (patternState.shapesAllowed || []).find((k) => keys.includes(k)) || keys[0] : ''), v === 'shape' && o.at === 50 && (o.at = 36), (planRead.key = ''), update(), buildSidebar()) }).el
+      );
+      if (o.shape) els.push(createSelect({ label: tl('planWhich'), options: keys.map((k) => ({ value: k, label: shapeName(k) })), value: o.shape, onChange: (v) => ((o.shape = v), update()) }).el);
+      else els.push(slider(o, 'detail', tl('planLines'), 0, 100, 5, '%', 50));
+      els.push(
+        createSegmented({ label: tl('planPaper'), options: [{ value: '1', label: tl('planSheet') }, { value: '0', label: tl('planOver') }], value: o.sheet ? '1' : '0', onChange: (v) => ((o.sheet = v === '1'), update(), buildSidebar()) }).el,
+        toggle(o, 'hatch', tl('planHatch')),
+        toggle(o, 'dims', tl('planDims')),
+        toggle(o, 'cut', tl('planCut'), true)
+      );
+      if (o.cut) els.push(slider(o, 'at', tl('planAt'), 2, 98, 1, '%', 50));
+      const theme = [palette().bg, ...themeHex()].map((c) => ({ value: c, color: c, name: c }));
+      if (o.sheet) els.push(swatches(tl('planPaperC'), [{ value: '', color: planPaper(), name: tl('planBlue') }, ...theme], o.paper, (v) => ((o.paper = v), update())));
+      els.push(swatches(tl('planInk'), [{ value: '', name: tl('planAuto') }, ...theme], o.ink, (v) => ((o.ink = v), update())), hint(tl('planSvg')));
+      return sec('Blueprint', els, 'ph-plan', true);
+    }
     const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
     function update() {
       if (!here()) return;
@@ -361,8 +460,11 @@ export const studioModule = {
         stack: S.stack,
         center: S.center,
         letters: S.letters,
+        hidden: S.hidden,
+        sound: ear ? ear.levels : null,
         text: textFor(S.text),
         poster: posterFor(),
+        plan: planFor(),
         motion: S.motion,
         speed: SPEEDS[S.speed],
         amount: S.amount,
@@ -721,6 +823,41 @@ export const studioModule = {
         stack: made.stack, layers: made.layers, center: made.center, text: null, poster: posterFor(made.poster), unit,
         ...(made.pattern ? { palette: { bg: made.pattern.background, colors: made.pattern.colors.map((c) => c.color) } } : {}),
       });
+    // cortes diferentes da mesma foto, medidos na miniatura com os efeitos de
+    // agora: fica o que tem mais contraste e usa mais cores
+    function cropTry(layers, stack, n) {
+      const long = 130;
+      const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
+      const h = Math.round(shownRatio >= 1 ? long / shownRatio : long);
+      const thirds = [1 / 3, 1 / 2, 2 / 3];
+      let best = null;
+      for (let i = 0; i < n; i++) {
+        const list = structuredClone(layers);
+        list[0].zoom = 130 + Math.round(Math.random() * 230);
+        const center = place(list[0], { at: [thirds[(i + Math.floor(Math.random() * 3)) % 3], thirds[Math.floor(i / 3) % 3]], cover: true });
+        const o = { layers: list, center, text: null, poster: null };
+        const src = eng.mini(w, h, { ...o, stack: [] });
+        const out = eng.mini(w, h, { ...o, stack });
+        if (!src || !out) break;
+        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.06;
+        if (!best || score > best.score) best = { score, layers: list, center };
+      }
+      return best;
+    }
+    function strongCrop() {
+      if (busyRec()) return;
+      if (S.layers[0].lock) return showToast(tl('isLocked'));
+      history.record();
+      const best = cropTry(S.layers, S.stack, 12);
+      if (!best) return;
+      S.layers = best.layers;
+      S.center = best.center;
+      sel = 0;
+      pick = 'photo';
+      update();
+      buildSidebar();
+      history.record();
+    }
     // quatro candidatos, fica o que melhor mostra a foto e usa mais cores
     function luckyPoster() {
       history.record();
@@ -761,6 +898,12 @@ export const studioModule = {
       if (!best) return;
       S.stack = best.stack;
       S.layers = best.layers;
+      // foto ainda inteira: às vezes o corte também entra no sorteio
+      const l0 = S.layers[0];
+      if (!l0.lock && l0.zoom === 100 && !l0.rot && !l0.x && !l0.y && Math.random() < 0.4) {
+        const crop = cropTry(S.layers, S.stack, 5);
+        if (crop) [S.layers, S.center] = [crop.layers, crop.center];
+      }
       S.style = '';
       S.poster.id = '';
       if (Math.random() < 0.35) applyTheme(themeKeys.filter((x) => x !== 'blank')[Math.floor(Math.random() * (themeKeys.length - 1))], themes);
@@ -859,11 +1002,7 @@ export const studioModule = {
       paint: here() ? eng.getPaint() : painted,
     });
     let history = null;
-    history = createHistory({
-      id: 'studio',
-      limit: 80,
-      capture: snap,
-      restore: (p) => {
+    function restoreSnap(p) {
         if (!p || typeof p.state !== 'object') return;
         const openAt = S.stack.indexOf(openFx);
         const { format } = S;
@@ -885,7 +1024,12 @@ export const studioModule = {
           buildSidebar();
         } else ensureAll();
         checkFonts();
-      },
+    }
+    history = createHistory({
+      id: 'studio',
+      limit: 80,
+      capture: snap,
+      restore: restoreSnap,
       canvas: () => canvas,
       exportBlob: async (long) => {
         const b = await makePng(long);
@@ -1282,6 +1426,11 @@ export const studioModule = {
       if (busyRec()) return;
       if (S.text.on && !S.text.under) return showToast(tl('svgText'));
       if (S.poster.layout || S.layers.some((l, i) => i && l.on !== false && l.blend >= XEROX)) return showToast(tl('svgPoster'), { duration: 5000 });
+      const plan = planFor();
+      if (plan) {
+        downloadBlob(new Blob([plan.svg()], { type: 'image/svg+xml' }), fileName() + '-blueprint.svg');
+        return flashExportSuccess(btn.el);
+      }
       const res = eng.exportSVG();
       if (res.why) return showToast(tl({ last: 'svgLast', where: 'svgWhere', point: 'svgPoint', many: 'svgMany' }[res.why]), { duration: 5000 });
       downloadBlob(res.blob, fileName() + '.svg');
@@ -1294,7 +1443,8 @@ export const studioModule = {
     }
     function recordVideo() {
       if (eng.isRecording()) return;
-      const file = clip && S.layers.some((l) => l.src === 'video') ? clip : null;
+      const film = clip && S.layers.some((l) => l.src === 'video') ? clip : null;
+      const file = ear?.clip || film;
       if (!S.motion && !file) {
         S.motion = true;
         update();
@@ -1348,6 +1498,59 @@ export const studioModule = {
       const p = palette();
       return [...(bg ? [{ value: from, color: p.bg, name: t('backgroundColorLabel') }] : []), ...p.colors.slice(0, 8).map((c, i) => ({ value: i + from + (bg ? 1 : 0), color: c, name: c }))];
     };
+    // ---- som ----
+    let earReq = 0;
+    function stopSound() {
+      earReq++;
+      ear?.close();
+      ear = null;
+    }
+    async function listen(source) {
+      stopSound();
+      const req = earReq;
+      try {
+        const made = await openSound(source);
+        if (req !== earReq || !here()) return made.close();
+        ear = made;
+      } catch (err) {
+        console.warn('Studio: som', err);
+        if (here()) showToast(tl(source === 'mic' ? 'micFail' : 'musicFail'), { kind: 'error', duration: 5000 });
+      }
+      if (!here()) return;
+      update();
+      buildSidebar();
+    }
+    function soundControls() {
+      const pickSong = filePick('audio/*', ([f]) => listen(f));
+      const stop = createButton({ label: tl('soundOff'), onClick: () => (stopSound(), update(), buildSidebar()) }).el;
+      if (ear) return [hint(tl(ear.kind === 'mic' ? 'micOn' : 'musicOn').replace('{n}', ear.name)), stop, hint(tl(S.stack.some((f) => f.on && FX[f.id].points) ? 'soundHint' : 'soundNeeds'))];
+      return [
+        labelOf(tl('sound')),
+        pickSong,
+        div('ob-dock-row', createButton({ label: tl('mic'), onClick: () => listen('mic') }).el, createButton({ label: tl('music'), onClick: () => pickSong.click() }).el),
+      ];
+    }
+    // ---- receita: tudo menos as fotos, num arquivo ----
+    function saveRecipe() {
+      const p = forLink(structuredClone(snap()));
+      downloadBlob(new Blob([JSON.stringify({ kata: 'studio', version: 1, ...p }, null, 1)], { type: 'application/json' }), fileName() + '-receita.json');
+    }
+    async function openRecipe(file) {
+      if (busyRec()) return;
+      let p = null;
+      try {
+        const raw = file.size < 2e6 ? JSON.parse(await file.text()) : null;
+        if (raw?.kata === 'studio') p = cleanLink(raw, themes);
+      } catch {}
+      if (!here()) return;
+      if (!p) return showToast(tl('recipeFail'), { kind: 'error', duration: 4500 });
+      history.record();
+      // a receita muda a peça, não a foto: fica a que está na tela
+      p.state.layers.forEach((l, i) => (l.src = S.layers[l.copy ? 0 : i]?.src || S.layers[0].src));
+      restoreSnap(p);
+      history.record();
+      showToast(tl('recipeOk'), { kind: 'success' });
+    }
     function filePick(accept, onFiles, multiple = false) {
       const file = document.createElement('input');
       file.type = 'file';
@@ -1480,6 +1683,7 @@ export const studioModule = {
           }).el
         )
       );
+      if (sel === 0) els.push(createButton({ label: tl('strong'), onClick: strongCrop }).el);
       const more = [
         toggle(l, 'auto', tl('auto')),
         ...LIGHT.map(([k, name]) => slider(l, k, tl(name), k === 'shp' || k === 'blu' ? 0 : -100, 100, 1, '', 0)),
@@ -1668,7 +1872,7 @@ export const studioModule = {
         card.appendChild(
           div(
             'ph-card-body',
-            ...def.p.map((_, k) => param(fx, k)),
+            ...def.p.flatMap((p, k) => (p.k === 'mod' && fx.v[k] === 5 ? [param(fx, k), textInput(tl('hidden'), S.hidden, 24, 0, (v) => ((S.hidden = v), touched()))] : [param(fx, k)])),
             createSelect({ label: tl('where'), options: WHERE.map((w, k) => ({ value: String(k), label: nm(w) })), value: String(fx.w), onChange: (v) => ((fx.w = +v), touched()) }).el,
             tools
           )
@@ -1869,6 +2073,7 @@ export const studioModule = {
         });
         return b.el;
       };
+      const pickRecipe = filePick('.json,application/json', ([f]) => openRecipe(f));
       const parts = (kind) => eng.exportParts(...sizeFor(shownRatio, getPngSize()), kind, posterFor().bars);
       return [
         job(tl('clear'), async () => downloadBlob(await parts('clear'), fileName() + '-sem-fundo.png')),
@@ -1876,6 +2081,10 @@ export const studioModule = {
           const list = await parts('inks');
           downloadBlob(await zipFiles(list.map(({ color, blob }, i) => ({ name: `${i + 1}-${color.slice(1)}.png`, blob }))), fileName() + '-cores.zip');
         }),
+        labelOf(tl('recipe')),
+        pickRecipe,
+        div('ob-dock-row', createButton({ label: tl('recipeSave'), onClick: saveRecipe }).el, createButton({ label: tl('recipeOpen'), onClick: () => pickRecipe.click() }).el),
+        hint(tl('recipeHint')),
       ];
     }
 
@@ -1933,7 +2142,7 @@ export const studioModule = {
       const themeSelect = createPatternTheme({ themes, onChange: () => ((S.poster.bars = []), (S.poster.stamp = ''), update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
       const [photos, spot, adjust] = photoSection();
-      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, spot, adjust, posterSection(), styleSection(), fxSection(), textSection());
+      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, spot, adjust, posterSection(), styleSection(), fxSection(), planSection(), textSection());
       sidebar.appendChild(sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'));
       sidebar.appendChild(sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'));
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
@@ -1944,6 +2153,7 @@ export const studioModule = {
           slider(S, 'amount', tl('amount'), 0, 100, 5, '%', 60),
           slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
         );
+      motEls.push(...soundControls());
       sidebar.appendChild(sec(tl('motion'), motEls, 'ph-motion'));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
       sidebar.appendChild(exportSec.el);
@@ -2006,13 +2216,14 @@ export const studioModule = {
       offPaste,
       () => window.removeEventListener('paste', onPasteVideo),
       stopCamera,
+      stopSound,
       closeClip,
       clearThumbs,
       () => destroyers.forEach((d) => d()),
       () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),
-      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
+      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(planTimer), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
     ];
     window.__kataStudio = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, clip: () => clip };
     loadFonts().then(() => here() && (eng.fontsChanged(), update(), buildSidebar(), checkFonts()));

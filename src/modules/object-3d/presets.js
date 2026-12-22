@@ -437,7 +437,7 @@ const ENUMS = {
   format: ['fill', 'square', 'portrait', 'poster', 'story', 'landscape'],
 };
 const FACE_ENUMS = {
-  finish: ['auto', 'solid', 'dots', 'stripes', 'checker'],
+  finish: ['auto', 'solid', 'dots', 'stripes', 'checker', 'pore'],
   iconOrient: ['tl', 'tr', 'br', 'bl', 'random'],
 };
 const FACE_RANGES = { div: [1, 40], iconScale: [0.2, 1.2], iconDensity: [0, 1] };

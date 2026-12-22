@@ -66,7 +66,7 @@ const L = {
     byFace: 'Uma cor por lado', byRamp: 'Gradiente do tema', bg: 'Fundo', bgMode: 'Fundo', solid: 'Liso',
     field: 'Campo do Gradiente', bgTurb: 'Turbulência', bgFull: 'Formas coladas', bgColors: 'Cores do fundo', bgMono: 'Preto e branco', bgTheme: 'Cores do tema',
     bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
-    finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez',
+    finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontilhado', fStripes: 'Listras', fChecker: 'Xadrez', fPore: 'Poro',
     finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
@@ -100,7 +100,7 @@ const L = {
     byFace: 'One color per side', byRamp: 'Theme gradient', bg: 'Background', bgMode: 'Background', solid: 'Solid',
     field: 'Gradient field', bgTurb: 'Turbulence', bgFull: 'Shapes touching', bgColors: 'Background colors', bgMono: 'Black and white', bgTheme: 'Theme colors',
     bgFade: 'Fade background', bgMove: 'Moving background',
-    finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker',
+    finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker', fPore: 'Pores',
     finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: 'Icons (up to 6, one per side)', netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
 };

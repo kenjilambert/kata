@@ -165,6 +165,7 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
     const near = hold(foot);
     // sem espaço pra fora: a alça de girar vem pra dentro
     if (Math.hypot(sp[0] - near[0], sp[1] - near[1]) < 24) sp = hold([near[0] - out[0], near[1] - out[1]]);
+
     spin.style.transform = `translate(${sp[0]}px, ${sp[1]}px)`;
     const xs = corner.map((p) => p[0]);
     const ys = corner.map((p) => p[1]);

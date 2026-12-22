@@ -5511,3 +5511,12 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 @media (prefers-reduced-motion: reduce) {
   .ph-box { transition: none; }
 }
+/* as ferramentas têm lugar próprio: não cobrem a peça */
+.mo-stage:has(> .ph-toolbox) { padding-left: 64px; }
+@media (max-width: 768px) {
+  .mo-stage:has(> .ph-toolbox) { padding-left: 16px; padding-bottom: 60px; }
+  .ph-toolbox { left: 50%; top: auto; bottom: 6px; flex-direction: row; transform: translateX(-50%); }
+}
+@media (max-width: 480px) {
+  .ph-bar .ph-icon { width: 36px; }
+}
