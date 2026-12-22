@@ -28,6 +28,58 @@ const tl = (k) => (L[getLang()] || L.pt)[k];
 const stores = new Map();
 
 /**
+ * A linha ‹ › 3/5 guardar link copiar. Quem usa manda o que cada botão faz.
+ * @param {object} o  { back, forward, list, save, link?, copy? }
+ */
+export function createHistoryRow({ back, forward, list, save, link, copy }) {
+  const row = document.createElement('div');
+  row.className = 'ob-dock-row kh-row';
+  const backBtn = createButton({ label: '‹', onClick: back }).el;
+  const fwdBtn = createButton({ label: '›', onClick: forward }).el;
+  const listBtn = createButton({ label: '', onClick: list }).el;
+  backBtn.classList.add('kh-back');
+  fwdBtn.classList.add('kh-forward');
+  listBtn.classList.add('kh-toggle');
+  const iconButton = (icon, onClick) => {
+    if (!onClick) return null;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'control-button control-button-default kh-save';
+    b.innerHTML = icon;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const saveBtn = iconButton(SAVE_ICON, save);
+  saveBtn.classList.add('kh-gallery');
+  const linkBtn = iconButton(LINK_ICON, link);
+  const copyBtn = iconButton(COPY_ICON, copy);
+  const icons = [saveBtn, linkBtn, copyBtn].filter(Boolean);
+  row.style.setProperty('--kh-icons', icons.length);
+  row.append(backBtn, fwdBtn, listBtn, ...icons);
+  // nomes no idioma atual: roda de novo quando a língua muda
+  function paint(index, count, open) {
+    for (const [b, k, key] of [[backBtn, 'back', ' (Ctrl+Z)'], [fwdBtn, 'forward', ' (Ctrl+Shift+Z)'], [saveBtn, 'save', ' (S)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
+      if (!b) continue;
+      b.title = tl(k) + key;
+      b.setAttribute('aria-label', tl(k));
+    }
+    const at = count ? index + 1 : 0;
+    backBtn.disabled = index <= 0;
+    fwdBtn.disabled = index >= count - 1;
+    // a palavra some quando a barra é estreita (ver .kh-word); o número fica
+    const word = document.createElement('span');
+    word.className = 'kh-word';
+    word.textContent = tl('history') + ' ';
+    listBtn.querySelector('.control-button-label').replaceChildren(word, `${at}/${count}`);
+    listBtn.title = tl('history');
+    listBtn.setAttribute('aria-label', `${tl('history')} ${at}/${count}`);
+    listBtn.setAttribute('aria-expanded', String(!!open));
+    listBtn.classList.toggle('is-active', !!open);
+  }
+  return { el: row, saveBtn, linkBtn, copyBtn, paint };
+}
+
+/**
  * @param {object} o
  * @param {string} o.id          chave da aba (uma memória por aba)
  * @param {() => any} o.capture  o estado inteiro, serializável
@@ -116,45 +168,6 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   // ---- interface: Voltar / Avançar / Histórico, e a faixa de miniaturas ----
   const el = document.createElement('div');
   el.className = 'kh-history';
-  const row = document.createElement('div');
-  row.className = 'ob-dock-row kh-row';
-  const backBtn = createButton({ label: tl('back'), onClick: () => step(-1) });
-  const fwdBtn = createButton({ label: tl('forward'), onClick: () => step(1) });
-  const listBtn = createButton({
-    label: tl('history'),
-    onClick: () => {
-      st.open = !st.open;
-      render();
-    },
-  });
-  backBtn.el.classList.add('kh-back');
-  fwdBtn.el.classList.add('kh-forward');
-  // setas curtas no botão; o nome completo vai no title e no leitor de tela
-  for (const [b, g] of [[backBtn, '‹'], [fwdBtn, '›']]) {
-    const lab = b.el.querySelector('.control-button-label');
-    if (lab) lab.textContent = g;
-  }
-  // nomes no idioma atual: render() roda de novo quando a língua muda
-  function paintNames() {
-    for (const [b, k] of [[backBtn, 'back'], [fwdBtn, 'forward']]) {
-      b.el.title = tl(k) + (k === 'back' ? ' (Ctrl+Z)' : ' (Ctrl+Shift+Z)');
-      b.el.setAttribute('aria-label', tl(k));
-    }
-    for (const [b, k, key] of [[saveBtn, 'save', ' (S)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
-      if (!b) continue;
-      b.title = tl(k) + key;
-      b.setAttribute('aria-label', tl(k));
-    }
-  }
-  listBtn.el.classList.add('kh-toggle');
-  const iconButton = (icon, onClick) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'control-button control-button-default kh-save';
-    b.innerHTML = icon;
-    b.addEventListener('click', onClick);
-    return b;
-  };
   // link: a peça inteira no endereço, editável por quem abrir
   async function copyLink() {
     flush();
@@ -191,8 +204,6 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       copying = false;
     }
   }
-  const linkBtn = share ? iconButton(LINK_ICON, copyLink) : null;
-  const copyBtn = exportBlob ? iconButton(COPY_ICON, copyImage) : null;
   // guardar na galeria: o estado inteiro (igual ao do histórico) + miniatura
   async function saveToGallery() {
     flush();
@@ -212,32 +223,26 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       showToast(tl('saveFail'), { kind: 'error' });
     }
   }
-  const saveBtn = iconButton(SAVE_ICON, saveToGallery);
-  const icons = [saveBtn, linkBtn, copyBtn].filter(Boolean);
-  row.style.setProperty('--kh-icons', icons.length);
-  row.append(backBtn.el, fwdBtn.el, listBtn.el, ...icons);
+  const bar = createHistoryRow({
+    back: () => step(-1),
+    forward: () => step(1),
+    list: () => {
+      st.open = !st.open;
+      render();
+    },
+    save: saveToGallery,
+    link: share ? copyLink : null,
+    copy: exportBlob ? copyImage : null,
+  });
+  const { saveBtn, linkBtn, copyBtn } = bar;
   const strip = document.createElement('div');
   strip.className = 'kh-strip';
   strip.setAttribute('role', 'list');
-  el.append(strip, row);
+  el.append(strip, bar.el);
 
   function render() {
-    paintNames();
     const n = st.list.length;
-    backBtn.el.disabled = st.index <= 0;
-    fwdBtn.el.disabled = st.index >= n - 1;
-    const lab = listBtn.el.querySelector('.control-button-label');
-    // a palavra some quando a barra é estreita (ver .kh-word); o número fica
-    if (lab) {
-      const word = document.createElement('span');
-      word.className = 'kh-word';
-      word.textContent = tl('history') + ' ';
-      lab.replaceChildren(word, `${n ? st.index + 1 : 0}/${n}`);
-    }
-    listBtn.el.title = tl('history');
-    listBtn.el.setAttribute('aria-label', `${tl('history')} ${n ? st.index + 1 : 0}/${n}`);
-    listBtn.el.setAttribute('aria-expanded', String(st.open));
-    listBtn.el.classList.toggle('is-active', st.open);
+    bar.paint(st.index, n, st.open);
     strip.hidden = !st.open;
     if (!st.open) return;
     strip.innerHTML = '';

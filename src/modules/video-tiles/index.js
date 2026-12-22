@@ -23,6 +23,7 @@ import { withViewTransition } from '../../ui/viewTransition.js';
 import { createVideoTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { showToast } from '../../ui/toast.js';
 import { videoExt } from './recorder.js';
 import { between, cleanPattern, cleanSettings, linkPattern, luckyTheme, pick, themeGradient } from './recipe.js';
@@ -707,7 +708,6 @@ export const videoTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
-        createButton({ label: tl('remix'), onClick: remix }).el,
       ];
       sidebar.appendChild(createSection(t('videoGridSection'), gridElements, { id: 'grid' }));
 
@@ -864,7 +864,6 @@ export const videoTilesModule = {
       if (engine.isRecording()) recordButton.el.classList.add('vt-recording');
       gifButton = createButton({
         label: gifLabel(),
-        variant: 'primary',
         onClick: handleGifClick,
       });
       if (engine.isGifRecording() || gifTimerId) gifButton.el.classList.add('vt-recording');
@@ -872,14 +871,17 @@ export const videoTilesModule = {
         label: t('videoDownloadFrameButton'),
         onClick: downloadPng,
       });
-      const actions = document.createElement('div');
-      actions.className = 'mo-actions';
-      actions.appendChild(createButton({ label: tl('lucky'), onClick: lucky }).el);
-      actions.appendChild(freezeButton.el);
-      actions.appendChild(recordButton.el);
-      actions.appendChild(gifButton.el);
-      actions.appendChild(frameButton.el);
-      sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
+      const dock = createDock({
+        history,
+        make: [createButton({ label: tl('lucky'), onClick: lucky }), createButton({ label: tl('remix'), onClick: remix }), freezeButton],
+        other: [gifButton],
+        png: frameButton,
+        video: recordButton,
+      });
+      // no computador a barra fica presa no fim do painel; no celular ela é a
+      // categoria Salvar da barra de ícones
+      if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));
+      else sidebar.appendChild(dock);
       history.refresh();
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob });
       sidebar.appendChild(exportSection.el);

@@ -5,11 +5,12 @@ import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createButton, setButtonLabel, flashExportSuccess } from '../../ui/controls/button.js';
+import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { sanitizeSnapshot, clampNumber } from '../grid-icons/snapshot.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { exportSeamlessPatternAsAi } from '../../core/aiPatternExport.js';
@@ -268,23 +269,10 @@ export const mosaicModule = {
       // Som, a sidebar do Mosaico (.mo-controls, sem .vt-controls) nunca vira
       // um painel fixo por cima do stage no mobile, fica no fluxo normal
       // embaixo do preview (ver .mo-controls no media query em style.css).
-      // o botão Embaralhar fica embaixo do preview: reserva a altura dele
-      const gap = parseFloat(cs.rowGap || cs.gap) || 0;
-      const below = stageToolbar.offsetHeight ? stageToolbar.offsetHeight + gap : 0;
-      const h = Math.max(160, window.innerHeight - top - padBottom - 12 - below);
+      const h = Math.max(160, window.innerHeight - top - padBottom - 12);
       return { w: Math.round(w), h: Math.round(h) };
     }
 
-    // igual ao Azulejo: o botão de regenerar fica no stage, logo abaixo do
-    // resultado, não na sidebar — construído uma vez em mount() (não a cada
-    // buildSidebar) e só o texto é atualizado na troca de idioma.
-    const stageToolbar = document.createElement('div');
-    stageToolbar.className = 'mo-stage-toolbar';
-    const shuffleButton = createButton({
-      label: t('mosaicShuffleButton'),
-      variant: 'primary',
-      onClick: shuffle,
-    });
     function shuffle() {
       // cada sorteio é uma versão própria no histórico
       history.record();
@@ -292,7 +280,6 @@ export const mosaicModule = {
       render();
       rasterThumb().then(() => history.record());
     }
-    stageToolbar.appendChild(shuffleButton.el);
 
     // o preview é SVG (não canvas): a miniatura do histórico sai de um
     // canvas pequeno redesenhado a partir do SVG logo depois de cada render
@@ -388,8 +375,6 @@ export const mosaicModule = {
       forLink: mosaicForLink,
       cleanLink: (snap) => cleanMosaicLink(snap, Object.keys(themes)),
     });
-    history.el.style.flexBasis = '100%';
-    stageToolbar.appendChild(history.el);
     const offHistoryKeys = history.listenKeys();
     cleanupHistory = () => {
       clearTimeout(thumbTimer);
@@ -890,7 +875,6 @@ export const mosaicModule = {
 
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
-        variant: 'primary',
         onClick: () => {
           flushRender();
           exportSvgString(preview.innerHTML, 'mosaico.svg');
@@ -903,29 +887,31 @@ export const mosaicModule = {
         onClick: downloadPng,
       });
       pngButtonEl = exportPngButton.el;
-      const actions = document.createElement('div');
-      actions.className = 'mo-actions';
+      let exportAiButton = null;
       if (state.seamless) {
-        const exportAiButton = createButton({
+        exportAiButton = createButton({
           label: t('mosaicExportAiButton'),
-          variant: 'primary',
           onClick: () => {
             flushRender();
             exportSeamlessPatternAsAi(preview.innerHTML, 'padrao.ai');
             flashExportSuccess(exportAiButton.el);
           },
         });
-        actions.appendChild(exportAiButton.el);
       }
-      actions.appendChild(exportSvgButton.el);
-      actions.appendChild(exportPngButton.el);
-      sidebar.appendChild(actions);
+      sidebar.appendChild(
+        createDock({
+          history,
+          make: [createButton({ label: t('mosaicShuffleButton'), onClick: shuffle })],
+          other: [exportAiButton, exportSvgButton],
+          png: exportPngButton,
+        })
+      );
+      history.refresh();
     }
 
     buildSidebar();
     stage.appendChild(resultTitle);
     stage.appendChild(previewWrap);
-    stage.appendChild(stageToolbar);
     stage.appendChild(repeatPreviewWrap);
     root.appendChild(sidebar);
     root.appendChild(stage);
@@ -1000,10 +986,6 @@ export const mosaicModule = {
     cleanupLang = onLangChange(() => {
       resultTitle.textContent = t('mosaicResultTitle');
       repeatPreviewTitle.textContent = t('mosaicRepeatPreviewTitle');
-      // setButtonLabel, não .textContent direto no botão: ele tem uma <span>
-      // de label por dentro (e às vezes um ícone), e .textContent apagava as
-      // duas — sobrava texto solto, sem o estilo que o CSS dá pra span.
-      setButtonLabel(shuffleButton.el, t('mosaicShuffleButton'));
       buildSidebar();
     });
   },

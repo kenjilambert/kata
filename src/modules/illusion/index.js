@@ -22,6 +22,7 @@ import { buildSequence, themeColors } from './sequence.js';
 import { decodeState } from '../../core/share.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
@@ -123,7 +124,7 @@ const L = {
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Girar as formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Casas', infCells: 'Casas por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     close: 'Fechar',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando o loop…',
+    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
   en: {
     themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Figure', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
@@ -186,7 +187,7 @@ const L = {
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Turn the shapes', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Tiles', infCells: 'Tiles per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     close: 'Close',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording the loop…',
+    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -1274,16 +1275,11 @@ export const illusionModule = {
           paintRec();
         },
       });
-      recBtn.el.classList.add('ob-video');
       recEl = recBtn.el;
       paintRec();
       const pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       pngEl = pngBtn.el;
       const luckyBtn = createButton({ label: tl('lucky'), onClick: lucky });
-      const dock = document.createElement('div');
-      dock.className = 'ob-dock';
-      const r1 = document.createElement('div');
-      r1.className = 'ob-dock-row ob-dock-presets';
       const saveBtn = createButton({
         label: tl('savePreset'),
         onClick: () => {
@@ -1299,9 +1295,9 @@ export const illusionModule = {
           showToast(tl('presetSaved'), { kind: 'success' });
         },
       });
-      r1.append(presetSelect.el, saveBtn.el);
+      let delBtn = null;
       if (presetSel.startsWith('s:')) {
-        const delBtn = createButton({
+        delBtn = createButton({
           label: tl('deletePreset'),
           onClick: () => {
             mine = mine.filter((_, i) => 's:' + i !== presetSel);
@@ -1310,13 +1306,9 @@ export const illusionModule = {
             buildSidebar();
           },
         });
-        r1.append(delBtn.el);
       }
-      const r2 = document.createElement('div');
-      r2.className = 'ob-dock-row';
       const varBtn = createButton({ label: tl('variations'), onClick: openVariations });
-      r2.append(luckyBtn.el, varBtn.el, pngBtn.el, recBtn.el);
-      dock.append(history.el, r1, r2);
+      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, make: [luckyBtn, varBtn], png: pngBtn, video: recBtn });
       history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;

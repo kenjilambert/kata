@@ -25,6 +25,7 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { createTextureEngine } from './engine.js';
 
 const L = {
@@ -58,7 +59,7 @@ const L = {
     shapes: 'Formas', shapesHint: 'As mesmas formas do Azulejo. Na Forma por tom, cada forma ligada vira um tom.',
     colors: 'Cores', color: 'Cores', c_palette: 'Tema', c_two: 'Duas', c_image: 'Da imagem',
     motion: 'Em movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando o loop…',
+    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando…',
     waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
   en: {
@@ -91,7 +92,7 @@ const L = {
     shapes: 'Shapes', shapesHint: 'The same shapes as Azulejo. In Shape by tone, each shape you turn on becomes a tone.',
     colors: 'Colors', color: 'Colors', c_palette: 'Theme', c_two: 'Two', c_image: 'From the image',
     motion: 'In motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording the loop…',
+    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording…',
     waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", pngFail: "Couldn't make the PNG: try a smaller size",
   },
 };
@@ -811,16 +812,8 @@ export const textureModule = {
         },
       });
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
-      recBtn.el.classList.add('ob-video');
       paintRec();
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      const dock = document.createElement('div');
-      dock.className = 'ob-dock';
-      const r1 = document.createElement('div');
-      r1.className = 'ob-dock-row ob-dock-presets';
-      r1.append(presetSelect.el);
-      const r2 = document.createElement('div');
-      r2.className = 'ob-dock-row';
       const svgBtn = createButton({
         label: tl('svg'),
         onClick: () => {
@@ -836,8 +829,14 @@ export const textureModule = {
           flashExportSuccess(svgBtn.el);
         },
       });
-      r2.append(createButton({ label: tl('lucky'), onClick: lucky }).el, svgBtn.el, pngBtn.el, recBtn.el);
-      dock.append(history.el, r1, r2);
+      const dock = createDock({
+        history,
+        preset: presetSelect,
+        make: [createButton({ label: tl('lucky'), onClick: lucky })],
+        other: [svgBtn],
+        png: pngBtn,
+        video: recBtn,
+      });
       history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;

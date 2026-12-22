@@ -24,6 +24,7 @@ import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTh
 import { createTypeEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 
@@ -54,7 +55,7 @@ const L = {
     motion: 'Movimento', anim: 'Animação', mo_none: 'Parado', mo_wave: 'Onda', mo_spin: 'Girar', mo_assemble: 'Montar', mo_type: 'Escrever', mo_breathe: 'Respirar',
     amount: 'Força', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     hover: 'Mouse', h_off: 'Nada', h_push: 'Empurra', h_grow: 'Cresce', h_spin: 'Gira', h_explode: 'Explode',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando o loop…',
+    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando…',
     defaultText: 'KA\nTA',
     curve: 'Curva', cv_none: 'Reta', cv_arc: 'Arco', cv_circle: 'Roda', cv_wave: 'Onda', cv_bulge: 'Inchar', cv_skew: 'Inclinar', bend: 'Quanto',
     repeat: 'Repetir em fileiras', rows: 'Fileiras', offset: 'Deslocar', rowAlt: 'Alternar', ra_none: 'Nada', ra_mirror: 'Espelho', ra_colors: 'Cores',
@@ -92,7 +93,7 @@ const L = {
     motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Breathe',
     amount: 'Strength', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     hover: 'Mouse', h_off: 'Nothing', h_push: 'Push', h_grow: 'Grow', h_spin: 'Spin', h_explode: 'Explode',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording the loop…',
+    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording…',
     defaultText: 'KA\nTA',
     curve: 'Curve', cv_none: 'Straight', cv_arc: 'Arc', cv_circle: 'Wheel', cv_wave: 'Wave', cv_bulge: 'Bulge', cv_skew: 'Slant', bend: 'How much',
     repeat: 'Repeat in rows', rows: 'Rows', offset: 'Shift', rowAlt: 'Alternate', ra_none: 'None', ra_mirror: 'Mirror', ra_colors: 'Colors',
@@ -914,19 +915,17 @@ export const typeModule = {
           buildSidebar();
         },
       });
-      recBtn.el.classList.add('ob-video');
       if (engine.isRecording()) recBtn.el.classList.add('is-busy');
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePNG });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSVG(svgBtn) });
-      const dock = document.createElement('div');
-      dock.className = 'ob-dock';
-      const r1 = document.createElement('div');
-      r1.className = 'ob-dock-row ob-dock-presets';
-      r1.append(presetSelect.el);
-      const r2 = document.createElement('div');
-      r2.className = 'ob-dock-row';
-      r2.append(createButton({ label: tl('lucky'), onClick: lucky }).el, svgBtn.el, pngBtn.el, recBtn.el);
-      dock.append(history.el, r1, r2);
+      const dock = createDock({
+        history,
+        preset: presetSelect,
+        make: [createButton({ label: tl('lucky'), onClick: lucky })],
+        other: [svgBtn],
+        png: pngBtn,
+        video: recBtn,
+      });
       history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;

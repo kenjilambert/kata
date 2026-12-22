@@ -27,6 +27,7 @@ import { createPatternColors, createPatternHarmonySection, createPatternTheme } 
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, presetFromHash, HASH_KEY } from './presets.js';
 
@@ -50,7 +51,7 @@ const L = {
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', framing: 'Enquadramento', az: 'Câmera em volta', el: 'Câmera de cima',
     fov: 'Lente', zoom: 'Zoom', roll: 'Inclinar', offX: 'Mover pro lado', offY: 'Mover pra cima', yaw: 'Virar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
-    png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: deixe só a câmera andando, ou só o giro sozinho (30°/s ou mais), com o resto parado. Ele grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Semente',
+    png: 'PNG', record: 'Vídeo', stop: 'Parar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: deixe só a câmera andando, ou só o giro sozinho (30°/s ou mais), com o resto parado. Ele grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Semente',
     newSeed: 'Outra mistura', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', explode: 'Afastar cubinhos', bodyGap: 'Vão entre cubinhos',
     moves: 'Movimentos', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
@@ -81,7 +82,7 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
-    png: 'PNG', record: 'Video', stop: 'Stop and download', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: leave only the moving camera on, or only auto spin (30°/s or more), with everything else still. It records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
+    png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: leave only the moving camera on, or only auto spin (30°/s or more), with everything else still. It records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
     newSeed: 'Another mix', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread cubies', bodyGap: 'Gap between cubies',
     moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
@@ -1786,17 +1787,8 @@ export const objectModule = {
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);
-      const dock = document.createElement('div');
-      dock.className = 'ob-dock';
-      const dockPresets = document.createElement('div');
-      dockPresets.className = 'ob-dock-row ob-dock-presets';
-      dockPresets.append(presetEls[0], ...presetActions.children);
-      const dockExport = document.createElement('div');
-      dockExport.className = 'ob-dock-row';
-      dockExport.append(luckyBtn.el, pngBtn.el, recBtn.el);
-      // vídeo no azul do Kata: não se confunde com o PNG do lado
-      recBtn.el.classList.add('ob-video');
-      dock.append(history.el, dockPresets, dockExport);
+      const [savePreset, deletePreset] = presetActions.children;
+      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, make: [luckyBtn], png: pngBtn, video: recBtn });
       sidebar.appendChild(dock);
       history.refresh();
 

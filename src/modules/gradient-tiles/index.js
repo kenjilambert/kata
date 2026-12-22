@@ -16,14 +16,15 @@ import { createGradientTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
 import { showToast } from '../../ui/toast.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
 
 const L = {
-  pt: { lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando o loop…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
-  en: { lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording the loop…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
+  pt: { lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
+  en: { lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -629,17 +630,12 @@ export const gradientTilesModule = {
         gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
       }
       pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      const row = (...buttons) => {
-        const el = document.createElement('div');
-        el.className = 'ob-dock-row';
-        el.append(...buttons.map((b) => b.el));
-        return el;
-      };
-      const actions = document.createElement('div');
-      actions.className = 'mo-actions';
-      actions.append(row(luckyButton, mixButton), freezeButton.el, row(pngButton, loopButton), recordButton.el, gifButton.el);
-      sidebar.appendChild(createSection(t('videoRecordSection'), [history.el, actions], { id: 'record' }));
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long) });
+      const dock = createDock({ history, make: [luckyButton, mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton });
+      // no computador a barra fica presa no fim do painel; no celular ela é a
+      // categoria Salvar da barra de ícones
+      if (isMobileViewport) sidebar.appendChild(createSection(t('videoRecordSection'), [dock], { id: 'record' }));
+      else sidebar.appendChild(dock);
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), extra: [recordButton.el] });
       sidebar.appendChild(exportSection.el);
       history.refresh();
       orderSections(sidebar);

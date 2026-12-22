@@ -12,6 +12,8 @@ import { loadThemes, applyTheme as applyThemeShared, themePreviewColorsFor as th
 import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, copyPngToClipboard, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { createDock } from '../../ui/dock.js';
+import { createHistoryRow } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
@@ -167,7 +169,6 @@ export const gridIconsModule = {
     // que os atalhos E e Ctrl+C também acionam; refeitos a cada buildSidebar
     let exportSection = null;
     let pngButtonEl = null;
-    let copyButtonEl = null;
     let exportingPng = false;
     let copyingImage = false;
     // pilha de "refazer" do Ctrl+Z: a galeria de Histórico já é a pilha de
@@ -592,13 +593,8 @@ export const gridIconsModule = {
     gallery.appendChild(variationsBlock);
     gallery.appendChild(historyBlock);
 
-    const stageToolbar = document.createElement('div');
-    stageToolbar.className = 'gi-stage-toolbar';
-
-    // nomeadas (em vez de inline) pra poder reaproveitar a MESMA ação nos
-    // dois formatos de botão: a pílula com texto (.gi-stage-toolbar, ainda
-    // como está no desktop) e a trilha de ícones (.gi-stage-toolbar-rail,
-    // só no mobile — ver mais abaixo).
+    // as mesmas ações na barra do fim do painel (computador, ver createDock)
+    // e na trilha de ícones embaixo do preview (celular).
     function handleRegenerate() {
       pushToHistory();
       state.seed = randomSeed();
@@ -634,27 +630,6 @@ export const gridIconsModule = {
       }
     }
 
-    const regenerateButton = createButton({
-      label: t('regenerateButton'),
-      variant: 'primary',
-      // mesmos ícones do trio de ícones do mobile (seta circular/quadrados
-      // sobrepostos/estrela) — não o coração/quadrados empilhados que
-      // usei antes; o pedido era pra igualar no sentido contrário (o
-      // desktop seguir o que o mobile já usava, não o oposto).
-      icon: TOOLBAR_ICONS.regenerate,
-      onClick: handleRegenerate,
-    });
-    const variationsButton = createButton({
-      label: t('variationsButton'),
-      icon: TOOLBAR_ICONS.variations,
-      onClick: handleShowVariations,
-    });
-    const luckyButton = createButton({ label: t('luckyButton'), icon: TOOLBAR_ICONS.lucky, onClick: handleLucky });
-
-    stageToolbar.appendChild(regenerateButton.el);
-    stageToolbar.appendChild(variationsButton.el);
-    stageToolbar.appendChild(luckyButton.el);
-
     // guardar na galeria: o mesmo snapshot dos presets + miniatura do SVG
     async function handleSaveToGallery(btnEl) {
       try {
@@ -668,14 +643,29 @@ export const gridIconsModule = {
         showToast(t('gallerySaveFailToast'), { kind: 'error' });
       }
     }
-    const saveGalleryButton = document.createElement('button');
-    saveGalleryButton.type = 'button';
-    saveGalleryButton.className = 'control-button control-button-default gi-save-button';
-    saveGalleryButton.innerHTML = TOOLBAR_ICONS.save;
-    saveGalleryButton.title = t('gallerySaveButton');
-    saveGalleryButton.setAttribute('aria-label', t('gallerySaveButton'));
-    saveGalleryButton.addEventListener('click', () => handleSaveToGallery(saveGalleryButton));
-    stageToolbar.appendChild(saveGalleryButton);
+    // aberto/fechado pelo número da barra (3/5): a aba Histórico do palco
+    function toggleHistoryTab() {
+      const next = historyTabInput.checked ? resultTabInput : historyTabInput;
+      next.checked = true;
+      next.dispatchEvent(new Event('change', { bubbles: true }));
+      if (mobileExportInputEl?.checked) toggleMobileExportPanel(); // no celular o painel cobria a lista
+      paintHistoryRow();
+    }
+    const historyBar = createHistoryRow({
+      back: () => undo(),
+      forward: () => redo(),
+      list: toggleHistoryTab,
+      save: () => handleSaveToGallery(historyBar.saveBtn),
+      link: () => copyLink(),
+      copy: () => copyImage(),
+    });
+    const historyWrap = document.createElement('div');
+    historyWrap.className = 'kh-history'; // mede a largura: a palavra some na barra estreita
+    historyWrap.appendChild(historyBar.el);
+    // history guarda os estados ANTES de cada mudança; redoStack, os desfeitos
+    function paintHistoryRow() {
+      historyBar.paint(history.length, history.length + 1 + redoStack.length, historyTabInput.checked);
+    }
 
     // no mobile, os mesmos 3 botões viram ícones numa trilha vertical à
     // ESQUERDA do preview (em vez de pílulas com texto embaixo dele) — dá
@@ -759,6 +749,8 @@ export const gridIconsModule = {
     const resultTabInput = createStageTabInput('gi-stage-tab-result', true);
     const variationsTabInput = createStageTabInput('gi-stage-tab-variations', false);
     const historyTabInput = createStageTabInput('gi-stage-tab-history', false);
+    // o número da barra acende enquanto o Histórico está aberto
+    for (const input of [resultTabInput, variationsTabInput, historyTabInput]) input.addEventListener('change', () => paintHistoryRow());
     // abrir a aba Variações direto (sem o botão) também mostra algo
     variationsTabInput.addEventListener('change', () => {
       if (variationsTabInput.checked && !variationsRow.childElementCount) renderVariations();
@@ -794,16 +786,8 @@ export const gridIconsModule = {
     const resultBlock = document.createElement('div');
     resultBlock.className = 'gi-result-block';
     resultBlock.appendChild(resultTitle);
-    // pílula "Novo azulejo/Criar variações/Estou com sorte" ABAIXO do
-    // preview (Editar/Resultado/Variações/Histórico ficam ACIMA, ver
-    // stageTabsRow — faz mais sentido a navegação entre resultado/
-    // variações/histórico vir primeiro, as ações de gerar vêm depois,
-    // junto do que elas afetam). No mobile a pílula vira a trilha de
-    // ícones (toolbarRail), também embaixo do preview (não mais ao lado,
-    // tomando espaço horizontal da própria arte) — por isso appendada
-    // logo depois de stageToolbar, os dois nunca aparecem juntos.
+    // no celular, a trilha de ícones (toolbarRail) fica embaixo do preview
     resultBlock.appendChild(previewRow);
-    resultBlock.appendChild(stageToolbar);
     resultBlock.appendChild(toolbarRail);
 
     const stageContent = document.createElement('div');
@@ -908,12 +892,27 @@ export const gridIconsModule = {
       }
     }
 
+    // o mesmo código de "Copiar código", já dentro de um link: quem abrir vê
+    // exatamente este azulejo (ver applySnapshotFromLocationHash, na montagem)
+    async function copyLink() {
+      const code = encodeShareCode(buildBaseSnapshot());
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`);
+        flashExportSuccess(historyBar.linkBtn);
+        showToast(t('copyLinkButtonCopied'), { kind: 'success', duration: 1800 });
+      } catch (err) {
+        console.error(err);
+        showToast(t('copyCodeButtonError'), { kind: 'error' });
+      }
+    }
+
     async function copyImage() {
       if (copyingImage) return;
       copyingImage = true;
       try {
         await copyPngToClipboard(pngBlob(COPY_SIZE));
-        if (copyButtonEl) flashExportSuccess(copyButtonEl);
+        flashExportSuccess(historyBar.copyBtn);
         showToast(tl('copyOk'), { kind: 'success', duration: 1800 });
       } catch (err) {
         console.error(err);
@@ -1403,7 +1402,7 @@ export const gridIconsModule = {
       // suficiente pro tamanho de ANTES, cortando o que vem embaixo do
       // preview quando aquilo cresce.
       const belowReserved =
-        (isMobileNow() ? toolbarRail.offsetHeight + 20 : stageToolbar.offsetHeight + 80) + stagePadBottom;
+        (isMobileNow() ? toolbarRail.offsetHeight + 20 : 24) + stagePadBottom;
       // no mobile (.gi-layout em coluna) o preview e a sidebar de ajustes
       // disputam a MESMA altura de tela — sem reservar um mínimo pra
       // sidebar aqui, um preview quadrado grande podia tomar quase a tela
@@ -1722,6 +1721,7 @@ export const gridIconsModule = {
       // só a miniatura nova entra (redesenhar as 24 a cada mudança pesava)
       historyRow.prepend(createHistoryThumb(history[0]));
       while (historyRow.childElementCount > history.length) historyRow.lastElementChild.remove();
+      paintHistoryRow();
     }
 
     // Ctrl+Z — volta pro estado mais recente da galeria de Histórico e
@@ -1735,6 +1735,7 @@ export const gridIconsModule = {
       redoStack.push(buildHistoryEntry());
       restoreHistoryEntry(entry);
       renderHistory();
+      paintHistoryRow();
       showToast(t('undoToast'), { duration: 1200 });
     }
 
@@ -1747,6 +1748,7 @@ export const gridIconsModule = {
       releaseUnreferencedUrls(trimHistory(), entry);
       restoreHistoryEntry(entry);
       renderHistory();
+      paintHistoryRow();
       showToast(t('redoToast'), { duration: 1200 });
     }
 
@@ -3132,22 +3134,6 @@ export const gridIconsModule = {
         },
       });
 
-      // mesmo código, só que já dentro de um link: quem abrir vê exatamente
-      // este azulejo (ver applySnapshotFromLocationHash, na montagem).
-      const copyLinkButton = createButton({
-        label: t('copyLinkButton'),
-        onClick: async () => {
-          const code = encodeShareCode(buildBaseSnapshot());
-          if (!code) return;
-          const url = `${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`;
-          try {
-            await navigator.clipboard.writeText(url);
-            flashButtonText(copyLinkButton, t('copyLinkButtonCopied'), t('copyLinkButton'));
-          } catch (err) {
-            flashButtonText(copyLinkButton, t('copyCodeButtonError'), t('copyLinkButton'));
-          }
-        },
-      });
 
       const pasteCodeInput = document.createElement('input');
       pasteCodeInput.type = 'text';
@@ -3175,7 +3161,7 @@ export const gridIconsModule = {
       sidebar.appendChild(
         createSection(
           t('shareCodeSectionTitle'),
-          [copyCodeButton.el, copyLinkButton.el, pasteCodeRow],
+          [copyCodeButton.el, pasteCodeRow],
           sectionOptions('share')
         )
       );
@@ -3184,7 +3170,6 @@ export const gridIconsModule = {
       // sempre. ---
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
-        variant: 'primary',
         onClick: () => {
           // currentFramedIconSvg já é a composição final (quadrada OU a
           // gerada pro formato escolhido, ver updatePreviewFrame) — não
@@ -3202,9 +3187,6 @@ export const gridIconsModule = {
         onClick: downloadPng,
       });
       pngButtonEl = exportPngButton.el;
-      const copyImageButton = createButton({ label: tl('copy'), onClick: copyImage });
-      copyButtonEl = copyImageButton.el;
-      const exportButtons = [exportSvgButton.el, exportPngButton.el, copyImageButton.el];
 
       // no mobile os botões de exportar viram só mais uma categoria de
       // ajuste (igual "Formato") — antes ficavam soltos direto na sidebar
@@ -3212,11 +3194,25 @@ export const gridIconsModule = {
       // TODA categoria aberta, não só quando fazia sentido. No desktop
       // continuam soltos no fim da sidebar, do jeito de sempre.
       const mobile = isMobileNow();
+      paintHistoryRow();
+      const dock = createDock({
+        history: historyWrap,
+        // no celular estes três já estão na trilha embaixo do preview
+        make: mobile
+          ? []
+          : [
+              createButton({ label: t('regenerateButton'), onClick: handleRegenerate }),
+              createButton({ label: t('variationsButton'), onClick: handleShowVariations }),
+              createButton({ label: t('luckyButton'), onClick: handleLucky }),
+            ],
+        other: [exportSvgButton],
+        png: exportPngButton,
+      });
       exportSection = createExportSection({
         ratio: () => lastFramedRatio || 1,
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
-        extra: mobile ? exportButtons : [],
+        extra: mobile ? [dock] : [],
       });
       sidebar.appendChild(exportSection.el);
       if (mobile) {
@@ -3224,10 +3220,7 @@ export const gridIconsModule = {
         // recolhida, ela ficaria à vista mas sem aceitar toque (inert)
         exportSection.el.querySelector('.control-section-body-inner').inert = false;
       } else {
-        const actions = document.createElement('div');
-        actions.className = 'gi-actions';
-        actions.append(...exportButtons);
-        sidebar.appendChild(actions);
+        sidebar.appendChild(dock);
       }
 
       // --- Formato --- sempre uma seção normal da sidebar agora (era uma
@@ -3377,7 +3370,7 @@ export const gridIconsModule = {
     cleanupKeyboardShortcuts = bindShortcuts(
       {
         lucky: handleRegenerate,
-        save: () => handleSaveToGallery(saveGalleryButton),
+        save: () => handleSaveToGallery(historyBar.saveBtn),
         png: downloadPng,
         copy: copyImage,
         undo,
@@ -3402,7 +3395,7 @@ export const gridIconsModule = {
     // jeito, sobrando pouco (ou espaço demais) embaixo e cortando os
     // botões ou a trilha de abas.
     const frameSizeObserver = new ResizeObserver(() => updatePreviewFrame());
-    frameSizeObserver.observe(stageToolbar);
+    frameSizeObserver.observe(toolbarRail);
     frameSizeObserver.observe(stageTabsRow);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => updatePreviewFrame());
@@ -3436,9 +3429,6 @@ export const gridIconsModule = {
       variationsTabLabel.textContent = t('variationsLabel');
       historyLabel.textContent = t('historyLabel');
       historyTabLabel.textContent = t('historyLabel');
-      setButtonLabel(regenerateButton.el, t('regenerateButton'));
-      setButtonLabel(variationsButton.el, t('variationsButton'));
-      setButtonLabel(luckyButton.el, t('luckyButton'));
       gridEditToggleRow.el.textContent = t('fineControlLabelShort');
       gridEditToggleRow.el.setAttribute('aria-label', t('fineControlLabel'));
       gridEditToggleRow.el.title = t('fineControlLabel');
