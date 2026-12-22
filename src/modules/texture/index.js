@@ -27,10 +27,12 @@ import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { createTextureEngine } from './engine.js';
+import { inkCount } from './ink.js';
+import { openVideo, isVideoFile } from './video.js';
 
 const L = {
   pt: {
-    source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_reaction: 'Reação',
+    source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
     reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Caminhos', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
     sub: 'Casas que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Onde dividir',
@@ -38,8 +40,13 @@ const L = {
     layer: 'Camada por cima', l_none: 'Nada', l_fill: 'Cheia', l_outline: 'Contorno', l2Mult: 'Tamanho da camada',
     noise: 'Ruído', n_cloud: 'Nuvem', n_cells: 'Células', n_veins: 'Veios', n_grain: 'Grão', scale: 'Tamanho do ruído',
     upload: 'Enviar imagem', draw: 'Desenhar', pasteHint: 'Ou cole uma imagem (Ctrl+V).', noImage: 'Envie, cole ou desenhe uma imagem.',
+    upVideo: 'Enviar vídeo', swapVideo: 'Trocar o vídeo', play: 'Tocar', pause: 'Pausar', noVideo: 'Envie, solte ou cole um arquivo de vídeo.', opening: 'Abrindo o vídeo…',
+    videoHint: 'O botão Vídeo grava do começo ao fim ({n} s), com o som se ele tiver.', videoLong: 'O botão Vídeo grava os primeiros {n} s, com o som se ele tiver.',
+    videoFail: 'Este navegador não abre esse vídeo. Tente um MP4 comum (H.264) ou WebM.', recAt: 'Gravando {a}/{b} s',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
-    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe',
+    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe', m_ink: 'Camadas de tinta',
+    h_ink: 'A imagem vira tintas do tema, uma impressa por cima da outra, cada uma com a sua forma e o seu ângulo.',
+    inks: 'Quantas tintas', inkSlip: 'Desalinhar', inkAngle: 'Ângulo das tintas', inkBy: 'Separar as tintas', by_palette: 'Pelo tom', by_image: 'Pela cor',
     h_fit: 'Cada casa escolhe a forma e o giro que mais parecem com aquele pedaço da imagem. As bordas viram desenho, como letras numa arte feita de texto.',
     adjust: 'Ajustes', posterize: 'Poucos tons', levels: 'Quantos tons', edges: 'Só as bordas', edgeAmt: 'Força da borda',
     edgesHint: 'As formas aparecem só onde a imagem muda: o contorno das coisas.',
@@ -58,12 +65,15 @@ const L = {
     lens: 'Lente no mouse', lensHint: 'Passe o mouse na imagem: as formas embaixo dele crescem.',
     shapes: 'Formas', shapesHint: 'As mesmas formas do Azulejo. Na Forma por tom, cada forma ligada vira um tom.',
     colors: 'Cores', color: 'Cores', c_palette: 'Tema', c_two: 'Duas', c_image: 'Da imagem',
+    reveal: 'Revelar', v_none: 'Nada', v_center: 'Do centro', v_sweep: 'Em faixas', v_tone: 'Pelo tom', v_split: 'Dividindo',
+    revealHint: 'A imagem nasce, fica um tempo inteira e se desfaz, sem parar. O PNG guarda o momento da tela.',
+    svgMix: 'O SVG não junta Camadas de tinta com outro jeito pintado: use o PNG.',
     motion: 'Em movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando…',
     waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
   en: {
-    source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
+    source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_video: 'Video', s_reaction: 'Reaction',
     reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Paths', r_coral: 'Coral', r_split: 'Split',
     reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
     sub: 'Tiles that split', s0: 'Even', s1: 'One level', s2: 'Two levels', detail: 'Where to split',
@@ -71,8 +81,13 @@ const L = {
     layer: 'Layer on top', l_none: 'None', l_fill: 'Filled', l_outline: 'Outline', l2Mult: 'Layer size',
     noise: 'Noise', n_cloud: 'Cloud', n_cells: 'Cells', n_veins: 'Veins', n_grain: 'Grain', scale: 'Noise size',
     upload: 'Upload image', draw: 'Draw', pasteHint: 'Or paste an image (Ctrl+V).', noImage: 'Upload, paste or draw an image.',
+    upVideo: 'Upload video', swapVideo: 'Change the video', play: 'Play', pause: 'Pause', noVideo: 'Upload, drop or paste a video file.', opening: 'Opening the video…',
+    videoHint: 'The Video button records from start to end ({n} s), with sound if it has any.', videoLong: 'The Video button records the first {n} s, with sound if it has any.',
+    videoFail: "This browser can't open that video. Try a regular MP4 (H.264) or WebM.", recAt: 'Recording {a}/{b} s',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
-    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit',
+    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_ink: 'Ink layers',
+    h_ink: 'The picture becomes theme inks printed one over the other, each with its own shape and angle.',
+    inks: 'How many inks', inkSlip: 'Misprint', inkAngle: 'Ink angle', inkBy: 'Split the inks', by_palette: 'By tone', by_image: 'By color',
     h_fit: 'Each tile picks the shape and turn that look most like that piece of the picture. Edges become drawing, like letters in text art.',
     adjust: 'Adjust', posterize: 'Few tones', levels: 'How many tones', edges: 'Edges only', edgeAmt: 'Edge strength',
     edgesHint: 'Shapes only show where the picture changes: the outline of things.',
@@ -91,6 +106,9 @@ const L = {
     lens: 'Lens on the mouse', lensHint: 'Move the mouse over the picture: the shapes under it grow.',
     shapes: 'Shapes', shapesHint: 'The same shapes as Azulejo. In Shape by tone, each shape you turn on becomes a tone.',
     colors: 'Colors', color: 'Colors', c_palette: 'Theme', c_two: 'Two', c_image: 'From the image',
+    reveal: 'Reveal', v_none: 'None', v_center: 'From center', v_sweep: 'In bands', v_tone: 'By tone', v_split: 'Splitting',
+    revealHint: 'The picture is born, stays whole for a while and falls apart, on repeat. The PNG keeps what is on screen.',
+    svgMix: "SVG can't mix Ink layers with another painted style: use PNG.",
     motion: 'In motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording…',
     waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", pngFail: "Couldn't make the PNG: try a smaller size",
@@ -146,6 +164,11 @@ export const textureState = {
   maskOn: false,
   maskText: 'KATA',
   maskSide: 'in',
+  // camadas de tinta
+  inks: 3,
+  inkSlip: 20,
+  inkAngle: 30,
+  reveal: 'none',
 };
 const DEFAULT_STATE = structuredClone(textureState);
 // os presets foram feitos em cima do padrão antigo (em movimento, Forma por
@@ -154,6 +177,10 @@ const PRESET_BASE = { scale: 3, mode: 'tone', cell: 14, contrast: 130, bright: 0
 
 // cada preset mostra um jeito diferente
 const PRESETS = [
+  { id: 'riso', name: { pt: 'Risografia', en: 'Risograph' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 14, contrast: 150, inks: 3, inkSlip: 20, inkAngle: 30, dist: 'flow', amount: 50 } },
+  { id: 'misprint', name: { pt: 'Fora de registro', en: 'Off register' }, theme: 'nordico', state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 18, contrast: 170, bright: -12, inks: 3, inkSlip: 85, inkAngle: 45, dist: 'swirl', amount: 60 } },
+  { id: 'birth', name: { pt: 'Nasce do centro', en: 'Born from center' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'ink', cell: 12, contrast: 150, inks: 3, inkSlip: 0, inkAngle: 30, dist: 'none', reveal: 'center' } },
+  { id: 'divide', name: { pt: 'Partindo', en: 'Breaking apart' }, state: { source: 'noise', noise: 'cloud', scale: 2.5, mode: 'tone', cell: 9, contrast: 150, dist: 'none', reveal: 'split' } },
   { id: 'cloud', name: { pt: 'Nuvem de formas', en: 'Shape cloud' }, state: { source: 'noise', noise: 'cloud', mode: 'tone', cell: 12, dist: 'flow', amount: 35 } },
   { id: 'stone', name: { pt: 'Pedra', en: 'Stone' }, state: { source: 'noise', noise: 'cells', scale: 4, mode: 'tone', cell: 10, dist: 'none', contrast: 150 } },
   { id: 'marble', name: { pt: 'Mármore', en: 'Marble' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'dither', cell: 8, dist: 'flow', amount: 60 } },
@@ -177,17 +204,18 @@ const PRESETS = [
 
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
-  scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1],
+  scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
   detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
-// imagem e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
+// imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
 const LINK_OPTIONS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
   source: ['noise', 'gradient', 'reaction'],
   noise: ['cloud', 'cells', 'veins', 'grain'],
   reaction: ['spots', 'maze', 'coral', 'split'],
-  mode: ['tone', 'halftone', 'dither', 'fit', 'lines'],
-  mode2: ['tone', 'halftone', 'dither', 'fit'],
+  mode: ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'],
+  mode2: ['tone', 'halftone', 'dither', 'fit', 'ink'],
+  reveal: ['none', 'center', 'sweep', 'tone', 'split'],
   dist: ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'],
   color: ['palette', 'two'],
   speed: Object.keys(SPEEDS),
@@ -228,6 +256,8 @@ let camStream = null;
 let camReq = 0; // cada pedido de câmera ganha um número; parar a câmera invalida o pendente
 let srcImage = null; // imagem enviada (fica entre trocas de aba)
 let srcUrl = null; // blob: da imagem enviada, solto quando ela é trocada
+let srcVideo = null; // arquivo de vídeo enviado: só a ficha dele; aberto apenas enquanto é a fonte
+const REC_MAX = 30; // segundos de vídeo enviado numa gravação
 
 export const textureModule = {
   id: 'texture',
@@ -341,7 +371,7 @@ export const textureModule = {
         const cam = S.source === 'camera';
         Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
         if (S.source === 'camera' && !cam) S.source = 'noise';
-        if (S.source === 'image' && !srcImage) S.source = 'noise';
+        if ((S.source === 'image' && !srcImage) || (S.source === 'video' && !srcVideo)) S.source = 'noise';
         if (S.source === 'reaction' && !engine.canReact()) S.source = 'noise';
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
@@ -358,7 +388,7 @@ export const textureModule = {
         update();
         buildSidebar();
       },
-      canvas: () => canvas,
+      canvas: () => engine?.stillCanvas() || canvas,
       exportBlob: async (long) => {
         const b = await makePng(long);
         if (!b) throw Object.assign(new Error('Textura: sem imagem'), { quiet: engine.isRecording() });
@@ -368,6 +398,7 @@ export const textureModule = {
         lucky: () => lucky(),
         png: () => savePng(),
         pause: () => {
+          if (S.source === 'video' && clip) return toggleClip();
           S.motion = !S.motion;
           update();
           buildSidebar();
@@ -406,6 +437,7 @@ export const textureModule = {
         v.srcObject = stream;
         await v.play();
         if (stale()) return stream.getTracks().forEach((tr) => tr.stop());
+        closeClip();
         // troca a câmera antiga sem invalidar este pedido
         camStream?.getTracks().forEach((tr) => tr.stop());
         camStream = stream;
@@ -422,7 +454,51 @@ export const textureModule = {
         buildSidebar();
       }
     }
+    // vídeo enviado: aberto só enquanto é a fonte
+    let clip = null;
+    let clipReq = 0;
+    function closeClip() {
+      clipReq++;
+      clip?.close();
+      clip = null;
+    }
+    // o vídeo está sendo gravado: trocar a fonte agora cortaria a gravação
+    function clipBusy() {
+      const busy = S.source === 'video' && engine.isRecording();
+      if (busy) showToast(tl('waitRec'));
+      return busy;
+    }
+    async function useVideo(file) {
+      if (clipBusy()) return;
+      const eng = engine;
+      const req = ++clipReq;
+      try {
+        const next = await openVideo(file);
+        if (req !== clipReq || engine !== eng) return next.close();
+        closeClip();
+        stopCamera();
+        clip = next;
+        srcVideo = file;
+        S.source = 'video';
+        engine.setSource(clip.el);
+        update();
+        buildSidebar();
+      } catch (err) {
+        if (req !== clipReq || engine !== eng) return;
+        console.warn('Textura: vídeo', err);
+        showToast(tl('videoFail'), { kind: 'error', duration: 5000 });
+        if (srcVideo === file) srcVideo = null;
+        buildSidebar();
+      }
+    }
+    function toggleClip() {
+      if (!clip || clipBusy()) return;
+      clip.setPlaying(!clip.isPlaying());
+      engine.kick();
+      buildSidebar();
+    }
     async function useImage(blob) {
+      if (clipBusy()) return;
       const eng = engine;
       try {
         const { url, img } = await loadImageAsset(blob);
@@ -433,6 +509,7 @@ export const textureModule = {
         srcUrl = url;
         srcImage = img;
         stopCamera();
+        closeClip();
         S.source = 'image';
         engine.setSource(img);
         update();
@@ -443,10 +520,32 @@ export const textureModule = {
     }
     function syncSource() {
       if (S.source !== 'camera') stopCamera();
+      if (S.source !== 'video') closeClip();
       if (S.source === 'image' && srcImage) engine.setSource(srcImage);
-      else if (S.source !== 'camera') engine.setSource(null);
+      else if (S.source === 'video' && clip) engine.setSource(clip.el);
+      else if (S.source === 'video' && srcVideo) {
+        engine.setSource(null);
+        useVideo(srcVideo);
+      } else if (S.source !== 'camera') engine.setSource(null);
     }
     const offPaste = listenForPaste(window, { onImage: useImage });
+    // vídeo copiado no computador e colado aqui, e arquivo solto na imagem
+    const onPasteVideo = (e) => {
+      const f = [...(e.clipboardData?.files || [])].find(isVideoFile);
+      if (f) useVideo(f);
+    };
+    window.addEventListener('paste', onPasteVideo);
+    const onDragOver = (e) => e.preventDefault();
+    const onDrop = (e) => {
+      e.preventDefault();
+      const files = [...(e.dataTransfer?.files || [])];
+      const v = files.find(isVideoFile);
+      const i = files.find((f) => f.type.startsWith('image/'));
+      if (v) useVideo(v);
+      else if (i) useImage(i);
+    };
+    stage.addEventListener('dragover', onDragOver);
+    stage.addEventListener('drop', onDrop);
 
     // lente: o mouse por cima da imagem
     let painting = false;
@@ -522,13 +621,20 @@ export const textureModule = {
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
+    // fonte que é da pessoa: Sorte e preset não trocam
+    const own = () => S.source === 'image' || S.source === 'video' || S.source === 'camera';
     function lucky() {
       history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
-      if (S.source !== 'image' && S.source !== 'camera') S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
+      if (!own()) S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
-      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit']);
+      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'ink', 'ink']);
+      S.inks = pick([2, 3, 3, 4]);
+      S.inkSlip = pick([0, 15, 30, 60]);
+      S.inkAngle = pick([0, 15, 30, 45]);
+      // só com o movimento ligado ele aparece
+      S.reveal = S.motion && Math.random() < 0.2 ? pick(['center', 'sweep', 'tone', 'split']) : 'none';
       S.posterize = Math.random() < 0.25;
       S.levels = pick([2, 3, 4]);
       S.edges = Math.random() < 0.15;
@@ -545,7 +651,8 @@ export const textureModule = {
       S.mix = Math.random() < 0.4;
       S.turn = Math.random() < 0.4;
       S.invert = Math.random() < 0.2;
-      S.color = pick(['palette', 'palette', 'two']);
+      S.color = S.mode === 'ink' ? S.color : pick(['palette', 'palette', 'two']);
+      if (S.mode === 'ink') S.cell = pick([7, 9, 12, 16, 20]);
       S.seed = 1 + Math.floor(Math.random() * 996);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
@@ -582,14 +689,16 @@ export const textureModule = {
       }
     }
     // o painel pode ser refeito durante a gravação: pinta sempre o botão atual
-    function paintRec() {
+    function paintRec(at) {
       const on = !!engine?.isRecording();
-      recBtn.el.querySelector('.control-button-label').textContent = tl(on ? 'recLoop' : 'record');
+      recBtn.el.querySelector('.control-button-label').textContent = on && at ? tl('recAt').replace('{a}', at[0]).replace('{b}', at[1]) : tl(on ? 'recLoop' : 'record');
       recBtn.el.classList.toggle('is-busy', on);
     }
+    const clipDur = () => Math.min(REC_MAX, clip?.duration() || REC_MAX);
     function recordVideo() {
       if (engine.isRecording()) return;
-      if (!S.motion) {
+      const file = S.source === 'video' && clip;
+      if (!S.motion && !file) {
         S.motion = true;
         update();
       }
@@ -599,11 +708,18 @@ export const textureModule = {
         if (relayout) layout();
         if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
         downloadBlob(res.blob, `${name}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-      });
+      }, file ? { cue: file.cue, release: file.release, dur: clipDur(), onTime: (a, b) => paintRec([Math.floor(a), Math.round(b)]) } : null);
       paintRec();
     }
 
+    // mudou a paleta: o limite de tintas pode mudar junto
+    let inksShown = 0;
+    function recolor() {
+      update();
+      if (inkCount(paletteFromPattern(patternState)) !== inksShown) buildSidebar();
+    }
     function buildSidebar() {
+      inksShown = inkCount(paletteFromPattern(patternState));
       const scrollTop = sidebar.scrollTop;
       destroyers.forEach((d) => d());
       destroyers = [];
@@ -627,9 +743,10 @@ export const textureModule = {
       const srcEls = [
         createSegmented({
           label: tl('source'),
-          options: ['noise', 'gradient', ...(engine.canReact() ? ['reaction'] : []), 'image', 'camera'].map((v) => ({ value: v, label: tl('s_' + v) })),
+          options: ['noise', 'gradient', ...(engine.canReact() ? ['reaction'] : []), 'image', 'video', 'camera'].map((v) => ({ value: v, label: tl('s_' + v) })),
           value: S.source,
           onChange: (v) => {
+            if (clipBusy()) return buildSidebar();
             if (v === 'camera') return startCamera();
             stopCamera();
             S.source = v;
@@ -658,6 +775,23 @@ export const textureModule = {
         );
         srcEls.push(file, row, hint(srcImage ? tl('pasteHint') : tl('noImage') + ' ' + tl('pasteHint')));
       }
+      if (S.source === 'video') {
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'video/*';
+        file.hidden = true;
+        file.className = 'tx-video-file';
+        file.addEventListener('change', () => file.files[0] && useVideo(file.files[0]));
+        const send = createButton({ label: tl(clip ? 'swapVideo' : 'upVideo'), onClick: () => !clipBusy() && file.click() }).el;
+        if (!clip) srcEls.push(file, send, hint(tl(srcVideo ? 'opening' : 'noVideo')));
+        else {
+          const row = document.createElement('div');
+          row.className = 'ob-dock-row';
+          row.append(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: toggleClip }).el, send);
+          const long = clip.duration() > REC_MAX;
+          srcEls.push(file, row, hint(tl(long ? 'videoLong' : 'videoHint').replace('{n}', Math.max(1, Math.round(clipDur())))));
+        }
+      }
       if (S.source === 'reaction')
         srcEls.push(
           seg('reaction', ['spots', 'maze', 'coral', 'split'], { label: 'reaction' }),
@@ -670,14 +804,31 @@ export const textureModule = {
 
       // textura
       const modeEls = [
-        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'lines'], { rebuild: true }),
+        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
         createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
       ];
+      const inky = S.mode === 'ink';
+      if (inky) {
+        const max = inkCount(paletteFromPattern(patternState));
+        if (max > 1) modeEls.push(createStepper({ label: tl('inks'), min: 2, max, step: 1, value: Math.min(S.inks, max), onChange: (v) => ((S.inks = v), update()) }).el);
+        modeEls.push(slider('inkSlip', 0, 100, 5), slider('inkAngle', 0, 45, 1, (v) => `${v}°`));
+        // foto e vídeo podem separar pela cor de verdade, não só pelo claro e escuro
+        if (own())
+          modeEls.push(
+            createSegmented({
+              label: tl('inkBy'),
+              options: ['palette', 'image'].map((v) => ({ value: v, label: tl('by_' + v) })),
+              value: S.color === 'image' ? 'image' : 'palette',
+              onChange: (v) => ((S.color = v), update()),
+            }).el
+          );
+      }
       // no encaixe a forma e o giro já vêm da imagem
-      if (S.mode === 'halftone' || S.mode === 'dither') modeEls.push(toggle('mix'));
-      if (S.mode !== 'lines' && S.mode !== 'fit') modeEls.push(toggle('turn'), toggle('flowAlign'));
-      if (S.mode !== 'lines') {
+      if (S.mode === 'halftone' || S.mode === 'dither' || inky) modeEls.push(toggle('mix'));
+      if (S.mode !== 'lines' && S.mode !== 'fit') modeEls.push(toggle('turn'));
+      if (S.mode !== 'lines' && S.mode !== 'fit' && !inky) modeEls.push(toggle('flowAlign'));
+      if (S.mode !== 'lines' && !inky) {
         modeEls.push(
           createSegmented({
             label: tl('sub'),
@@ -688,7 +839,7 @@ export const textureModule = {
         );
         if (S.sub > 0) modeEls.push(slider('detail', 0, 100, 5), hint(tl('subHint')));
       }
-      modeEls.push(
+      if (!inky) modeEls.push(
         createSegmented({
           label: tl('layer'),
           options: ['none', 'fill', 'outline'].map((v) => ({ value: v, label: tl('l_' + v) })),
@@ -696,7 +847,7 @@ export const textureModule = {
           onChange: (v) => ((S.layer2 = v), update(), buildSidebar()),
         }).el
       );
-      if (S.layer2 !== 'none')
+      if (S.layer2 !== 'none' && !inky)
         modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
       sidebar.appendChild(createSection(tl('texture'), modeEls, { id: 'tx-texture' }));
 
@@ -708,8 +859,8 @@ export const textureModule = {
         toggle('posterize', true),
       ];
       if (S.posterize) adjEls.push(createStepper({ label: tl('levels'), min: 2, max: 6, step: 1, value: S.levels, onChange: (v) => ((S.levels = v), update()) }).el);
-      adjEls.push(toggle('edges', true));
-      if (S.edges) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
+      if (!inky) adjEls.push(toggle('edges', true));
+      if (S.edges && !inky) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
       sidebar.appendChild(createSection(tl('adjust'), adjEls, { id: 'tx-adjust' }));
 
       // distorção
@@ -727,7 +878,7 @@ export const textureModule = {
         paintEls.push(
           createSegmented({
             label: tl('mode2'),
-            options: ['tone', 'halftone', 'dither', 'fit'].map((v) => ({ value: v, label: tl('m_' + v) })),
+            options: ['tone', 'halftone', 'dither', 'fit', ...(inky ? [] : ['ink'])].map((v) => ({ value: v, label: tl('m_' + v) })),
             value: S.mode2,
             onChange: (v) => ((S.mode2 = v), update()),
           }).el
@@ -766,16 +917,27 @@ export const textureModule = {
       // formas e cores: os blocos de todas as abas
       if (S.mode !== 'lines')
         sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
-      const colorModes = ['palette', 'two', ...(S.source === 'image' || S.source === 'camera' ? ['image'] : [])];
+      const colorModes = ['palette', 'two', ...(own() ? ['image'] : [])];
       if (!colorModes.includes(S.color)) S.color = 'palette';
       sidebar.appendChild(
-        createSection(tl('colors'), [seg('color', colorModes), ...createPatternColors({ onChange: update, onRebuild: buildSidebar })], { id: 'colors' })
+        createSection(tl('colors'), [...(inky ? [] : [seg('color', colorModes)]), ...createPatternColors({ onChange: inky ? recolor : update, onRebuild: buildSidebar })], { id: 'colors' })
       );
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
 
       // movimento
       const motEls = [toggle('motion', true)];
-      if (S.motion) motEls.push(seg('speed', ['slow', 'medium', 'fast'].map((v) => v), { label: 'speed' }));
+      if (S.motion) {
+        motEls.push(
+          seg('speed', ['slow', 'medium', 'fast'].map((v) => v), { label: 'speed' }),
+          createSegmented({
+            label: tl('reveal'),
+            options: ['none', 'center', 'sweep', 'tone', 'split'].map((v) => ({ value: v, label: tl('v_' + v) })),
+            value: S.reveal,
+            onChange: (v) => ((S.reveal = v), update(), v !== 'none' && engine.rewind(), buildSidebar()),
+          }).el
+        );
+        if (S.reveal !== 'none') motEls.push(hint(tl('revealHint')));
+      }
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true });
       sidebar.appendChild(exportSec.el);
@@ -797,7 +959,7 @@ export const textureModule = {
           if (p) {
             const { source, ...rest } = p.state;
             Object.assign(S, PRESET_BASE, structuredClone(rest));
-            if (keep.source !== 'image' && keep.source !== 'camera' && source) S.source = source;
+            if (!own() && source) S.source = source;
             if (S.source === 'reaction' && !engine.canReact()) {
               S.source = 'noise';
               showToast(tl('noFloat'));
@@ -807,6 +969,7 @@ export const textureModule = {
           syncSource();
           engine.setMaskText(S.maskText);
           update();
+          if (S.reveal !== 'none') engine.rewind();
           buildSidebar();
           history.record();
         },
@@ -821,7 +984,8 @@ export const textureModule = {
           if (S.mode === 'lines') return showToast(tl('svgLines'));
           // o SVG sai só da grade simples: casas que dividem e a camada de
           // cima ficariam de fora, então avisa em vez de sair diferente
-          if (S.sub > 0 || (S.layer2 && S.layer2 !== 'none')) return showToast(tl('svgSub'));
+          if (S.mode !== 'ink' && (S.sub > 0 || (S.layer2 && S.layer2 !== 'none'))) return showToast(tl('svgSub'));
+          if (engine.hasPaint() && S.paintOp === 'mode' && (S.mode === 'ink' || S.mode2 === 'ink')) return showToast(tl('svgMix'));
           const res = engine.exportSVG();
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
@@ -871,7 +1035,9 @@ export const textureModule = {
       offStage,
       offLang,
       offPaste,
+      () => window.removeEventListener('paste', onPasteVideo),
       stopCamera,
+      closeClip,
       () => destroyers.forEach((d) => d()),
       () => previewWrap.removeEventListener('pointermove', onMove),
       () => previewWrap.removeEventListener('pointerleave', onLeave),
@@ -880,7 +1046,7 @@ export const textureModule = {
       () => window.removeEventListener('pointercancel', onUp),
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
     ];
-    window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage };
+    window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage, useVideo, clip: () => clip };
     // veio de "Levar pra Textura" em outra aba: vira a fonte
     const sent = takePendingImage();
     if (sent) useImage(sent);
