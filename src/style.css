@@ -5390,3 +5390,124 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   background: linear-gradient(to right, var(--accent) calc(var(--at, 0) * 100%), var(--bg) 0);
 }
 .ph-posters .ph-tile canvas { aspect-ratio: 2 / 3; }
+
+/* ---- Studio: caixa com alças, ferramentas e camadas ---- */
+.mo-stage:has(> .ph-box) { position: relative; }
+.ph-box,
+.ph-box-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ph-box {
+  z-index: 3;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+/* longe do mouse sobra só a peça */
+.mo-stage:hover > .ph-box,
+.mo-stage.ph-live > .ph-box,
+.ph-box:focus-within,
+.ph-box.is-busy { opacity: 1; }
+.ph-box-line polygon { fill: none; stroke: var(--accent-2); stroke-width: 1.5; }
+.ph-box-line .is-under { stroke: var(--bg); stroke-width: 3.5; }
+.ph-box.is-crop .ph-box-line polygon:not(.is-under) { stroke: var(--accent); }
+.ph-guide { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.ph-box-body { position: absolute; width: 1px; height: 1px; outline: none; }
+.ph-box:has(.ph-box-body:focus-visible) .ph-box-line polygon:not(.is-under) { stroke-width: 3; }
+.ph-dot {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  touch-action: none;
+}
+.mo-stage:hover > .ph-box .ph-dot,
+.mo-stage.ph-live > .ph-box .ph-dot,
+.ph-box.is-busy .ph-dot { pointer-events: auto; }
+.ph-dot::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  background: var(--text);
+  border: 2px solid var(--accent-2);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.ph-dot.is-side::after { inset: 9px; }
+.ph-dot.is-spin { cursor: grab; }
+.ph-dot.is-spin::after { border-radius: 50%; background: var(--accent-2); border-color: var(--text); }
+.ph-box.is-crop .ph-dot::after { border-color: var(--accent); }
+.ph-dot[hidden] { display: none; }
+.ph-bar,
+.ph-toolbox {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.ph-bar { position: absolute; top: 0; left: 0; width: max-content; pointer-events: auto; }
+.ph-box.is-busy .ph-bar { opacity: 0; }
+.mo-stage:not(:hover, .ph-live) > .ph-box:not(:focus-within) .ph-bar { pointer-events: none; }
+.ph-toolbox { position: absolute; z-index: 4; left: 8px; top: 50%; flex-direction: column; transform: translateY(-50%); }
+.ph-toolbox .ph-icon { width: 36px; height: 36px; }
+.ph-toolbox .ph-icon.is-on { background: var(--accent-2); color: var(--bg); }
+.ph-ring {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  border: 1.5px solid var(--text);
+  outline: 1.5px solid var(--bg);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ph-preview[data-tool='center'] { cursor: crosshair; }
+.ph-preview:is([data-tool='push'], [data-tool='paint'], [data-tool='erase']) { cursor: none; }
+.ph-layer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+}
+.ph-layer.is-on { border-color: var(--accent-2); }
+.ph-layer.is-moving { position: relative; z-index: 2; border-color: var(--accent); }
+.ph-layer.is-off .ph-layer-name { opacity: 0.45; }
+.ph-layer-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.ph-layer-name > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-layer-name small { display: block; font-size: 11px; color: var(--text-dim, var(--text-faint)); overflow: hidden; text-overflow: ellipsis; }
+.ph-layer-name canvas,
+.ph-letter { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
+.ph-letter { display: grid; place-items: center; background: var(--border); font-weight: 700; font-size: 20px; }
+.ph-layer-name:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 768px) {
+  .ph-toolbox { left: 4px; }
+  .ph-dot { top: -18px; left: -18px; width: 36px; height: 36px; }
+  .ph-dot::after { inset: 11px; }
+  .ph-dot.is-side::after { inset: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-box { transition: none; }
+}

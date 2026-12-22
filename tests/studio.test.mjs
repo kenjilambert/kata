@@ -8,11 +8,11 @@ import { photoIdsIn } from '../src/core/photos.js';
 
 const inside = (f) => FX[f.id].p.every((p, i) => Number.isFinite(f.v[i]) && f.v[i] >= p.min && f.v[i] <= p.max);
 
-test('Studio: catálogo sem nome repetido e até 14 controles', () => {
+test('Studio: catálogo sem nome repetido e até 16 controles', () => {
   for (const i of [0, 1]) assert.equal(new Set(EFFECTS.map((e) => e.n[i])).size, EFFECTS.length);
   assert.equal(new Set(EFFECTS.map((e) => e.id)).size, EFFECTS.length);
   for (const e of EFFECTS) {
-    assert.ok(e.p.length <= 14, e.id);
+    assert.ok(e.p.length <= 16, e.id);
     assert.ok(GROUPS.some(([g]) => g === e.g), e.id);
     assert.equal(new Set(e.p.map((p) => p.k)).size, e.p.length, e.id);
     for (const k of Object.keys(e.show || {})) assert.ok(e.p.some((p) => p.k === k), `${e.id}.${k}`);

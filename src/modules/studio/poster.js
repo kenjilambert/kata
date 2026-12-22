@@ -68,16 +68,52 @@ export function drawPoster(w, h, T, pal) {
     const k = Math.min(maxW / iw, maxH / ih);
     return { k, w: iw * k, h: ih * k, l: m.actualBoundingBoxLeft * k, up: m.actualBoundingBoxAscent * k };
   }
+  // cada letra é um bloco: T.move[qual] = { x, y, s, r } (% da peça, %, graus).
+  // boxes devolve onde cada um ficou, pra caixa com alças
+  const boxes = [];
+  const which = (text) => (text === name ? 'name' : text === jp ? 'jp' : text === num ? 'num' : 'facts');
+  function block(key, x, y, a, b, on, color, paint) {
+    const m = T.move?.[key] || {};
+    const s = (m.s || 100) / 100;
+    const cx = x + a / 2 + ((m.x || 0) / 100) * w;
+    const cy = y + b / 2 + ((m.y || 0) / 100) * h;
+    let plate = null;
+    if (on === neg) [on, color, plate] = onPhoto(cx - (a * s) / 2, cy - (b * s) / 2, a * s, b * s);
+    on.save();
+    on.translate(cx, cy);
+    on.rotate(((m.r || 0) * Math.PI) / 180);
+    on.scale(s, s);
+    on.translate(-a / 2, -b / 2);
+    if (plate) {
+      const pad = Math.max(M * 0.28, Math.min(a, b) * 0.16);
+      on.fillStyle = plate;
+      on.fillRect(-pad, -pad, a + pad * 2, b + pad * 2);
+    }
+    if (color) on.fillStyle = color;
+    paint(on);
+    on.restore();
+    if (a > 1 && b > 1) boxes.push({ key, cx: cx / w, cy: cy / h, w: (a * s) / h, h: (b * s) / h, rot: m.r || 0 });
+  }
+  // letra solta em cima da foto: se nem trocando de cor ela lê, ganha uma
+  // base chapada. Devolve onde desenhar e com que cor.
+  function onPhoto(x, y, a, b) {
+    const look = T.base && T.look ? T.look(x / w, y / h, a / w, b / h) : null;
+    if (!look?.busy) return [neg, '#fff', null];
+    const plate = look.light ? light : dark;
+    return [over, readable(plate, dark, light), plate];
+  }
   // a: canto da TINTA; ax/ay 0 = esquerda/cima, 1 = direita/baixo
   function put(x, text, font, px, py, maxW, maxH, color, ax = 0, ay = 0) {
     if (!text || maxW <= 0 || maxH <= 0) return { w: 0, h: 0 };
     const f = fit(x, text, font, maxW, maxH);
-    x.save();
-    x.translate(px - f.w * ax + f.l, py - f.h * ay + f.up);
-    x.scale(f.k, f.k);
-    if (color) x.fillStyle = color;
-    x.fillText(text, 0, 0);
-    x.restore();
+    block(which(text), px - f.w * ax, py - f.h * ay, f.w, f.h, x, color, (c) => {
+      c.font = `${font[0]} 200px ${font[1]}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.translate(f.l, f.up);
+      c.scale(f.k, f.k);
+      c.fillText(text, 0, 0);
+    });
     return f;
   }
   // japonês de cima pra baixo; devolve o corpo usado
@@ -85,14 +121,13 @@ export function drawPoster(w, h, T, pal) {
     const list = [...text.replace(/\s+/g, '')];
     if (!list.length) return 0;
     const s = Math.min(size, maxH / list.length);
-    x.save();
+    block('jp', right - s, top, s, s * list.length, x, color, (x) => {
     x.font = `${font[0]} ${s * 0.96}px ${font[1]}`;
     x.textAlign = 'center';
     x.textBaseline = 'middle';
-    if (color) x.fillStyle = color;
     list.forEach((ch, i) => {
       x.save();
-      x.translate(right - s / 2, top + s * (i + 0.5));
+      x.translate(s / 2, s * (i + 0.5));
       if (TURNED.test(ch)) {
         x.rotate(Math.PI / 2);
         if (ch === 'ー') x.scale(1, -1);
@@ -100,7 +135,7 @@ export function drawPoster(w, h, T, pal) {
       x.fillText(ch, 0, 0);
       x.restore();
     });
-    x.restore();
+    });
     return s;
   }
   // linha de dado: latim em mono à esquerda, japonês à direita, em cor chapada
@@ -213,31 +248,38 @@ export function drawPoster(w, h, T, pal) {
       }
       put(neg, name, latin, M, M, w - M * 2 - (jp ? s * 1.6 : 0), 330 * u, null);
       const row = 108 * u;
-      facts.forEach((l, i) => {
-        const y = h - M - row * (facts.length - i);
-        const [a, b] = factParts(l);
-        neg.font = `500 ${56 * u}px ${MONO}`;
-        neg.textBaseline = 'middle';
-        neg.textAlign = 'left';
-        neg.fillText(a, M, y + row / 2, w * 0.4);
-        neg.textAlign = 'right';
-        neg.font = `${japan[0]} ${56 * u}px ${japan[1]}`;
-        neg.fillText(b, w * 0.66, y + row / 2, w * 0.2);
-        neg.fillRect(M, y, w * 0.66 - M, Math.max(1, 4 * u));
-      });
+      if (facts.length)
+        block('facts', M, h - M - row * facts.length, w * 0.66 - M, row * facts.length, neg, null, (x) => {
+          const ink = x.fillStyle;
+          facts.forEach((l, i) => {
+            const [a, b] = factParts(l);
+            x.fillStyle = ink;
+            x.font = `500 ${56 * u}px ${MONO}`;
+            x.textBaseline = 'middle';
+            x.textAlign = 'left';
+            x.fillText(a, 0, row * (i + 0.5), w * 0.4);
+            x.textAlign = 'right';
+            x.font = `${japan[0]} ${56 * u}px ${japan[1]}`;
+            x.fillText(b, w * 0.66 - M, row * (i + 0.5), w * 0.2);
+            x.fillRect(0, row * i, w * 0.66 - M, Math.max(1, 4 * u));
+          });
+        });
       break;
     }
     case 'tall': {
       // o nome gigante, de cima pra baixo, no lado direito
       if (name) {
         const f = fit(neg, name, latin, h * 0.62, w * 0.3);
-        neg.save();
-        neg.translate(w - M, M);
-        neg.rotate(Math.PI / 2);
-        neg.translate(f.l, f.up);
-        neg.scale(f.k, f.k);
-        neg.fillText(name, 0, 0);
-        neg.restore();
+        block('name', w - M - f.h, M, f.h, f.w, neg, null, (x) => {
+        x.font = `${latin[0]} 200px ${latin[1]}`;
+        x.textAlign = 'left';
+        x.textBaseline = 'alphabetic';
+        x.translate(f.h, 0);
+        x.rotate(Math.PI / 2);
+        x.translate(f.l, f.up);
+        x.scale(f.k, f.k);
+        x.fillText(name, 0, 0);
+        });
       }
       if (jp) {
         const bw = 560 * u;
@@ -257,5 +299,5 @@ export function drawPoster(w, h, T, pal) {
     }
     default:
   }
-  return { over: over.canvas, neg: neg.canvas };
+  return { over: over.canvas, neg: neg.canvas, boxes };
 }

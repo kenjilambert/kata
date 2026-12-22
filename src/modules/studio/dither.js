@@ -75,13 +75,14 @@ export const SPREAD = {
  * @param {object} o        { kernel, ramp: [[r,g,b]] 0..1, mode, flat, hard }
  *   mode 0/1/3 = pelo tom na rampa; 2 = cor mais próxima; 4 = níveis por canal
  */
-export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard = 1 }) {
+export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard = 1, shift = null }) {
   const K = SPREAD[kernel] || SPREAD.floyd;
   const out = new Uint8Array(w * h * 4);
   const n = ramp.length;
   const byTone = mode !== 2 && mode !== 4;
   const C = byTone ? 1 : 3;
   const buf = new Float32Array(w * h * C);
+  const labs = mode === 2 ? ramp.map((c) => oklab(...c)) : null;
   for (let i = 0; i < w * h; i++) {
     const r = px[i * 4] / 255;
     const g = px[i * 4 + 1] / 255;
@@ -96,38 +97,42 @@ export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard =
       buf[i * 3 + 2] = b;
     }
   }
-  // de cima pra baixo na tela, indo e voltando: não deixa rastro pra um lado
-  for (let row = 0; row < h; row++) {
-    const y = h - 1 - row;
-    const dir = row & 1 ? -1 : 1;
-    for (let c = 0; c < w; c++) {
-      const x = dir > 0 ? c : w - 1 - c;
-      const i = y * w + x;
-      const err = [0, 0, 0];
+  const err = [0, 0, 0];
+  if (shift) for (let i = 0; i < w * h; i++) for (let k = 0; k < C; k++) buf[i * C + k] += shift[i] * (C === 1 ? 0.4 : 0.2);
+  // escolhe a cor do ponto i e deixa em err o que faltou
+  const pick = (i) => {
       let col;
+      const mv = shift ? shift[i] * 0.5 : 0; // a modulação empurra a escolha, não o erro
       if (byTone) {
         const v = buf[i];
-        const q = Math.min(n - 1, Math.max(0, Math.round(v)));
+        const q = Math.min(n - 1, Math.max(0, Math.round(v + mv)));
         err[0] = v - q;
         col = ramp[q];
       } else if (mode === 4) {
-        col = [0, 1, 2].map((k) => Math.min(1, Math.max(0, Math.round(buf[i * 3 + k] * 2) / 2)));
+        col = [0, 1, 2].map((k) => Math.min(1, Math.max(0, Math.round((buf[i * 3 + k] + mv * 0.5) * 2) / 2)));
         for (let k = 0; k < 3; k++) err[k] = buf[i * 3 + k] - col[k];
       } else {
         let bd = Infinity;
-        for (const p of ramp) {
-          const dr = buf[i * 3] - p[0];
-          const dg = buf[i * 3 + 1] - p[1];
-          const db = buf[i * 3 + 2] - p[2];
-          const dd = 0.6 * dr * dr + dg * dg + 0.5 * db * db;
-          if (dd < bd) ((bd = dd), (col = p));
-        }
+        const me = oklab(buf[i * 3] + mv * 0.5, buf[i * 3 + 1] + mv * 0.5, buf[i * 3 + 2] + mv * 0.5);
+        labs.forEach((p, k) => {
+          const dd = (me[0] - p[0]) ** 2 + 1.6 * ((me[1] - p[1]) ** 2 + (me[2] - p[2]) ** 2);
+          if (dd < bd) ((bd = dd), (col = ramp[k]));
+        });
         for (let k = 0; k < 3; k++) err[k] = Math.max(-1, Math.min(1, buf[i * 3 + k] - col[k]));
       }
       out[i * 4] = Math.round(col[0] * 255);
       out[i * 4 + 1] = Math.round(col[1] * 255);
       out[i * 4 + 2] = Math.round(col[2] * 255);
       out[i * 4 + 3] = 255;
+  };
+  if (kernel === 'curl') return (curl(w, h, buf, C, err, pick, hard), out);
+  // de cima pra baixo na tela, indo e voltando: não deixa rastro pra um lado
+  for (let row = 0; row < h; row++) {
+    const y = h - 1 - row;
+    const dir = row & 1 ? -1 : 1;
+    for (let c = 0; c < w; c++) {
+      const x = dir > 0 ? c : w - 1 - c;
+      pick(y * w + x);
       for (const [dx, dy, wt] of K) {
         const xx = x + dx * dir;
         const yy = y - dy;
@@ -136,6 +141,84 @@ export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard =
       }
     }
   }
+  return out;
+}
+
+/** Cor em OKLab: distância entre números parece distância pro olho. */
+export function oklab(r, g, b) {
+  const l = (v) => (v <= 0.04045 ? Math.max(0, v) / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [R, G, B] = [l(r), l(g), l(b)];
+  const a = Math.cbrt(0.4122215 * R + 0.5363325 * G + 0.051446 * B);
+  const m = Math.cbrt(0.2119035 * R + 0.6806995 * G + 0.107397 * B);
+  const s = Math.cbrt(0.0883025 * R + 0.2817188 * G + 0.6299787 * B);
+  return [0.2104543 * a + 0.7936178 * m - 0.004072 * s, 1.9779985 * a - 2.4285922 * m + 0.4505937 * s, 0.025904 * a + 0.7827718 * m - 0.8086758 * s];
+}
+
+// Novelo: anda por uma curva que nunca se cruza (Hilbert) e leva o erro dos
+// últimos pontos junto (Riemersma). O desenho não tem direção.
+function curl(w, h, buf, C, err, pick, hard) {
+  const N = 16;
+  const W = Array.from({ length: N }, (_, i) => 16 ** (-i / (N - 1)));
+  const past = new Float32Array(N * 3);
+  const add = [0, 0, 0];
+  let head = 0;
+  let side = 1;
+  while (side < Math.max(w, h)) side *= 2;
+  for (let d = 0; d < side * side; d++) {
+    let x = 0;
+    let y = 0;
+    let t = d;
+    for (let s = 1; s < side; s *= 2) {
+      const rx = 1 & (t >> 1);
+      const ry = 1 & (t ^ rx);
+      if (!ry) {
+        if (rx) ((x = s - 1 - x), (y = s - 1 - y));
+        [x, y] = [y, x];
+      }
+      x += s * rx;
+      y += s * ry;
+      t >>= 2;
+    }
+    if (x >= w || y >= h) continue;
+    const i = y * w + x;
+    for (let k = 0; k < C; k++) {
+      let e = 0;
+      for (let j = 0; j < N; j++) e += past[((head - 1 - j + N * 2) % N) * 3 + k] * W[j];
+      buf[i * C + k] += add[k] = e * hard;
+    }
+    pick(i);
+    // guarda só o erro deste ponto, sem o que veio dos outros: senão a conta cresce sem fim
+    for (let k = 0; k < C; k++) past[head * 3 + k] = err[k] - add[k];
+    head = (head + 1) % N;
+  }
+}
+
+/**
+ * A mesma conta de modAt (grain.js), um valor por ponto, pros padrões que se
+ * espalham. px: RGBA da imagem pequena, primeira linha embaixo.
+ */
+export function modField(px, w, h, { kind, amt, size, phase = 0, center = [0.5, 0.5], hide = null }) {
+  if (!kind || !amt) return null;
+  const out = new Float32Array(w * h);
+  const T = Math.PI * 2;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const px_ = (x + 0.5) / size;
+      const py = (h - y - 0.5) / size;
+      let m;
+      if (kind === 1) m = Math.sin(py * T + 1.6 * Math.sin(px_ * 2.1) + phase);
+      else if (kind === 2) {
+        const f = (px_ + py) * Math.SQRT1_2 + phase / T;
+        m = Math.abs((f - Math.floor(f)) * 2 - 1) * 2 - 1;
+      } else if (kind === 3) {
+        const a = (x + 0.5 - center[0] * w) / size;
+        const b = (y + 0.5 - center[1] * h) / size;
+        m = Math.sin(Math.hypot(a, b) * T - Math.atan2(b, a) * 3 - phase);
+      } else if (kind === 4) m = Math.sin(((0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255) * size * 0.9 + phase);
+      else m = hide ? hide(x / w, y / h) * 2 - 1 : 0;
+      out[i] = m * amt;
+    }
   return out;
 }
 

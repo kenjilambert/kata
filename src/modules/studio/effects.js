@@ -14,6 +14,8 @@
 // centro dos efeitos (o assunto da foto); uPh é a fase da volta (0 a 2π) e uMv
 // o quanto mexe (0 parado). Tudo que usa uPh fecha o loop.
 
+import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
+
 const r = (k, pt, en, min, max, step, def, unit = '%', lo = min, hi = max) => ({ k, n: [pt, en], t: 'r', min, max, step, def, unit, lo, hi });
 const n = (k, pt, en, min, max, step, def, lo = min, hi = max) => ({ k, n: [pt, en], t: 'n', min, max, step, def, lo, hi });
 const s = (k, pt, en, opts, def = 0, pick) => ({ k, n: [pt, en], t: 's', opts, def, min: 0, max: opts.length - 1, step: 1, pick });
@@ -22,10 +24,12 @@ const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', d
 
 export const GROUPS = [
   ['dither', 'Pontilhar', 'Dither'],
+  ['grain', 'Pontos que seguem a foto', 'Dots that follow the photo'],
   ['kata', 'Do Kata', 'From Kata'],
   ['repeat', 'Repetir', 'Repeat'],
   ['bend', 'Distorcer', 'Distort'],
   ['break', 'Quebrar', 'Break'],
+  ['time', 'Tempo', 'Time'],
   ['light', 'Luz e papel', 'Light and paper'],
   ['image', 'Imagem', 'Image'],
 ];
@@ -41,7 +45,19 @@ export const WHERE = [
   ['Metade de baixo', 'Bottom half'],
   ['Metade esquerda', 'Left half'],
   ['Metade direita', 'Right half'],
+  ['Onde eu pintar', 'Where I paint'],
+  ['Fora da pintura', 'Outside the paint'],
+  ['Só no assunto', 'Subject only'],
+  ['Só no fundo', 'Background only'],
+  ['Chega de cima', 'Arrives from the top'],
+  ['Chega do centro', 'Arrives from the center'],
+  ['Chega pelo tom', 'Arrives by tone'],
 ];
+
+// daqui pra cima a máscara é nova: um pontilhado lê a foto de antes dos outros
+// pontilhados, então dois jeitos convivem na mesma peça
+export const MIXED = 9;
+export const PAINTED = 9;
 
 // ---- padrões do Pontilhar ----
 export const PATTERNS = [
@@ -67,6 +83,7 @@ export const PATTERNS = [
   ['burkes', 'Burkes', 'Burkes', 'spread'],
   ['sierra', 'Sierra', 'Sierra', 'spread'],
   ['threads', 'Fios', 'Threads', 'spread'],
+  ['curl', 'Novelo', 'Yarn', 'spread'],
 ];
 export const PATTERN_GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
@@ -89,9 +106,18 @@ export const COLOR_MODES = [
   ['Da foto', 'From photo'],
 ];
 
+// somar um desenho à conta do pontilhado (ver MOD_GLSL)
+export const MODS = [['Nada', 'Nothing'], ['Onda', 'Wave'], ['Linhas', 'Lines'], ['Vórtice', 'Vortex'], ['Contorno', 'Outline'], ['Texto escondido', 'Hidden text']];
+const modParams = () => [s('mod', 'Modular com', 'Modulate with', MODS, 0, [0, 0, 0, 0, 1, 2, 3, 4]), r('modAmt', 'Quanto modula', 'Modulation', 0, 100, 5, 60, '%', 30, 90), r('modSize', 'Tamanho da modulação', 'Modulation size', 4, 200, 2, 40, 'px', 16, 110)];
+const modShow = { modAmt: (v) => v.mod > 0, modSize: (v) => v.mod > 0 && v.mod < 5 };
+// o que é comum aos cinco jeitos; a ordem é a que o shader lê
+const grain = (force, dot, amt = 50) => [r('dot', 'Tamanho do ponto', 'Dot size', 1, 16, 1, dot, 'px', 2, 4), r('force', ...force, 0, 100, 5, amt, '%', 30, 90), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), r('flat', 'Áreas lisas', 'Flat areas', 0, 95, 5, 15, '%', 0, 45), ...modParams(), d()];
+const seen = { g: 'grain', mip: true, ramp: 'order', points: true, show: modShow };
+const body = (id, h = '') => h + GRAIN_GLSL + GRAIN_FX[id];
+
 export const EFFECTS = [
   {
-    id: 'dither', g: 'dither', n: ['Pontilhar', 'Dither'], mip: true, icons: true,
+    id: 'dither', g: 'dither', n: ['Pontilhar', 'Dither'], mip: true, icons: true, points: true,
     p: [
       s('pat', 'Padrão', 'Pattern', PATTERNS.map(([, pt, en]) => [pt, en]), 0),
       r('dot', 'Tamanho do ponto', 'Dot size', 1, 24, 1, 3, 'px', 2, 6),
@@ -105,16 +131,30 @@ export const EFFECTS = [
       b('turn', 'Girar formas', 'Turn shapes', 0),
       s('grow', 'Ponto cresce', 'Dot grows', [['Não', 'No'], ['Pro lado', 'Sideways'], ['Pra baixo', 'Down'], ['Do centro', 'From center'], ['No claro', 'In lights']], 0, [0, 0, 0, 1, 2, 3, 4]),
       b('point', 'Ponto vira ícone', 'Dots become icons', 0),
+      ...modParams(),
     ],
     show: {
+      ...modShow,
       size: (v) => hasSize(v.pat), order: (v) => v.color === 1 || v.color === 3, flat: (v) => v.color < 2, angle: (v) => hasAngle(v.pat),
       pick: (v) => v.pat === P.icons, turn: (v) => isTile(v.pat), grow: (v) => !isSpread(v.pat), point: (v) => !isTile(v.pat) && v.dot >= 4,
     },
   },
 
+  // ---- pontos que seguem a foto ----
+  { ...seen, id: 'dust', n: ['Poeira', 'Dust'], p: grain(['Quanto detalhe', 'How much detail'], 2, 75), glsl: body('dust') },
+  { ...seen, id: 'hair', n: ['Pelo', 'Hair'], p: grain(['Comprimento do fio', 'Strand length'], 2, 60), glsl: body('hair') },
+  { ...seen, id: 'cuts', n: ['Recortes', 'Cuts'], hist: true, p: [...grain(['Quantos cortes', 'How many cuts'], 2, 70), r('old', 'Outros instantes', 'Other moments', 0, 100, 5, 40, '%', 0, 80)], glsl: body('cuts', HIST_GLSL) },
+  { ...seen, id: 'pull', n: ['Arrasto', 'Pull'], p: [...grain(['Quanto puxa', 'How far it pulls'], 2, 80), s('dir', 'Pra onde', 'Direction', [['Pros lados', 'Sideways'], ['Em pé', 'Up and down']], 0)], glsl: body('pull') },
+  { ...seen, id: 'pore', n: ['Poro', 'Pore'], icons: true, p: [...grain(['Relevo', 'Relief'], 3, 60), b('point', 'Ponto vira ícone', 'Dots become icons', 0)], glsl: body('pore') },
+
+  // ---- tempo: o que passou antes na câmera, no vídeo ou no movimento ----
+  { id: 'slit', g: 'time', n: ['Um instante por linha', 'One moment per line'], mip: true, hist: true, p: [s('kind', 'Jeito', 'Style', [['Linhas', 'Lines'], ['Colunas', 'Columns'], ['Anéis', 'Rings'], ['Pelo tom', 'By tone']], 0), r('amt', 'Quanto volta', 'How far back', 0, 100, 5, 100, '%', 50, 100), n('step', 'Degraus', 'Steps', 0, 23, 1, 0, 0, 20)], glsl: HIST_GLSL + GRAIN_FX.slit },
+  { id: 'ghosts', g: 'time', n: ['Vários momentos', 'Many moments'], mip: true, hist: true, p: [n('n', 'Quantos', 'How many', 1, 11, 1, 4, 2, 7), r('fade', 'Some aos poucos', 'Fades out', 0, 100, 5, 30, '%', 0, 80), s('keep', 'Fica o que é', 'Keeps what is', [['Diferente', 'Different'], ['Mais claro', 'Lighter'], ['Mais escuro', 'Darker']], 0)], glsl: HIST_GLSL + GRAIN_FX.ghosts },
+  { id: 'smear', g: 'time', n: ['Quem se mexe borra', 'What moves smears'], mip: true, hist: true, flow: true, p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 40, 100), s('kind', 'Jeito', 'Style', [['Borra', 'Smears'], ['Repete', 'Repeats']], 0)], glsl: HIST_GLSL + GRAIN_FX.smear },
+
   // ---- do Kata: a foto cruzada com o que as outras abas fazem ----
   {
-    id: 'tiles', g: 'kata', n: ['Azulejo da foto', 'Photo tiles'], mip: true, icons: true, ramp: 'order',
+    id: 'tiles', g: 'kata', n: ['Azulejo da foto', 'Photo tiles'], points: true, mip: true, icons: true, ramp: 'order',
     p: [n('count', 'Peças na largura', 'Tiles across', 1, 24, 1, 5, 3, 10), n('depth', 'Divisões', 'Splits', 0, 4, 1, 3, 1, 4), r('detail', 'Divide no detalhe', 'Split on detail', 0, 100, 5, 70, '%', 40, 85), s('fill', 'Dentro da peça', 'Inside the tile', [['Cores do tema', 'Theme colors'], ['Foto e cor', 'Photo and color'], ['Foto e zoom', 'Photo and zoom']], 0), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), b('turn', 'Girar formas', 'Turn shapes', 1), d()],
     show: { order: (v) => v.fill < 2 },
     glsl: `vec4 fx(vec2 uv){
@@ -152,7 +192,7 @@ export const EFFECTS = [
       return vec4(o,1.); }`,
   },
   {
-    id: 'inks', g: 'kata', n: ['Tintas do tema', 'Theme inks'], mip: true, icons: true, ramp: 'order',
+    id: 'inks', g: 'kata', points: true, n: ['Tintas do tema', 'Theme inks'], mip: true, icons: true, ramp: 'order',
     p: [r('size', 'Tamanho', 'Size', 3, 60, 1, 12, 'px', 7, 26), r('slip', 'Fora do registro', 'Misprint', 0, 100, 1, 25, '%', 5, 70), r('angle', 'Ângulo', 'Angle', 0, 90, 1, 15, '°'), r('amt', 'Tinta', 'Ink', 40, 200, 5, 115, '%', 90, 150), b('round', 'Pontos redondos', 'Round dots', 0), n('order', 'Troca de papel', 'Paper swap', 1, 24, 1, 1)],
     glsl: `vec4 fx(vec2 uv){ int R=max(2,uRn); vec3 pap=uRamp[R-1], o=pap; vec2 P=uv*uRes; float s=max(2.,uP[0]*uU);
       for(int i=0;i<7;i++){ if(i>=R-1) break; vec3 ink=uRamp[i]; float fi=float(i); float an=radians(uP[2]+fi*29.); vec2 off=vec2(cos(fi*2.4+.6+uMv*uPh),sin(fi*2.4+.6+uMv*uPh))*uP[1]*.0002*max(uRes.x,uRes.y)*(.4+fi*.5);

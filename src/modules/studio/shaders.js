@@ -6,11 +6,13 @@ in vec2 aPos; out vec2 vUv; void main(){ vUv=aPos*.5+.5; gl_Position=vec4(aPos,0
 
 // uv conta de baixo pra cima. Nada lê imagem com derivada dentro de laço
 // (textureLod sempre): o compilador do Direct3D recusa.
+import { MOD_GLSL } from './grain.js';
+
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 vUv; out vec4 outC;
 uniform sampler2D uT,uIcons,uAux,uNoise;
-uniform vec2 uRes,uC; uniform float uP[14]; uniform float uPh,uMv,uU,uDot; uniform float uCov[16];
+uniform vec2 uRes,uC; uniform float uP[16]; uniform float uPh,uMv,uU,uDot; uniform float uCov[16];
 uniform vec3 uPal[8],uRamp[8],uBg; uniform int uPn,uRn,uIn,uW;
 #define SL(u,l) textureLod(uT,u,l)
 #define S(u) textureLod(uT,u,0.)
@@ -22,13 +24,24 @@ float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y); }
 // em que tom o ponto p da forma L acende (0 = primeiro)
 float icon(vec2 p,int L){ p=clamp(p,.003,.997); return textureLod(uIcons,(vec2(float(L%4),float(L/4))+vec2(p.x,1.-p.y))/4.,0.).r; }
-`;
+` + MOD_GLSL;
 
 // onde o efeito vale, e a saída
 export const TAIL = `
+uniform sampler2D uUnder,uPaint,uSubj;
 void main(){
-  vec4 a=S(vUv); vec4 b=fx(vUv);
-  if(uW>0){
+  vec4 a=uW>=9?textureLod(uUnder,vUv,0.):S(vUv); vec4 b=fx(vUv);
+  if(uW>=9){
+    float m;
+    if(uW<11){ m=step(.5,textureLod(uPaint,vUv,0.).r); if(uW==10) m=1.-m; }
+    else if(uW<13){ m=step(.5,textureLod(uSubj,vUv,0.).r); if(uW==12) m=1.-m; }
+    else {
+      // chega e vai embora numa volta; parado fica na metade, um jeito virando outro
+      float o=uW==13?1.-vUv.y:uW==14?length((vUv-uC)*uRes)/(.62*max(uRes.x,uRes.y)):1.-lum(SL(vUv,log2(max(1.,uU*24.))).rgb);
+      o=mix(o,hash(floor(vUv*uRes/(uU*12.))),.24); m=step(o,(uMv>0.?.5-.5*cos(uPh):.5)*1.1-.05);
+    }
+    b=mix(a,b,m);
+  } else if(uW>0){
     float l=lum(SL(vUv,0.).rgb),m=1.; vec2 p=(vUv-uC)*uRes/min(uRes.x,uRes.y);
     if(uW==1) m=smoothstep(.45,.58,l); else if(uW==2) m=smoothstep(.55,.42,l);
     else if(uW==3) m=smoothstep(.36,.34,length(p)); else if(uW==4) m=smoothstep(.34,.36,length(p));
@@ -43,12 +56,15 @@ void main(){
 export const REDUCE = `
 void main(){ vec2 n=ceil(uRes/uDot); vec2 g=floor(gl_FragCoord.xy); vec2 q=vec2(g.x,n.y-1.-g.y); vec2 c=(q+.5)*uDot; outC=vec4(SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,uDot))).rgb,1.); }`;
 
+export const DOWN = `void main(){ outC=vec4(SL(vUv,uDot).rgb,1.); }`;
 export const COPY = `void main(){ outC=vec4(S(vUv).rgb,1.); }`;
 
 // ordem dos controles em effects.js: pat, dot, size, color, order, flat, hard,
 // angle, pick, turn, grow, point
 export const DITHER = `
 float tri(float x){return abs(fract(x)*2.-1.);}
+// espaço em que distância entre números parece distância pro olho
+vec3 lab(vec3 s){ vec3 c=mix(s/12.92,pow((s+.055)/1.055,vec3(2.4)),step(.04045,s)); vec3 m=pow(max(vec3(0.),vec3(dot(c,vec3(.4122215,.5363325,.0514460)),dot(c,vec3(.2119035,.6806995,.1073970)),dot(c,vec3(.0883025,.2817188,.6299787)))),vec3(1./3.)); return vec3(dot(m,vec3(.2104543,.7936178,-.0040720)),dot(m,vec3(1.9779985,-2.4285922,.4505937)),dot(m,vec3(.0259040,.7827718,-.8086758))); }
 float bayer(vec2 p,int n){ float r=0.,k=1.; for(int i=0;i<n;i++){ vec2 b=mod(floor(p/exp2(float(n-1-i))),2.); r+=k*(b.x==b.y?b.x*1.:2.+b.y)*1.; k*=4.; } return (r+.5)/k; }
 float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
   int P=int(uP[0]); float ph=uMv*uPh/6.2831853; float a=radians(uP[7]);
@@ -75,21 +91,21 @@ float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
 vec4 fx(vec2 uv){
   vec2 P=vec2(uv.x,1.-uv.y)*uRes; vec2 C=vec2(uC.x,1.-uC.y)*uRes; float D=uDot; int gr=int(uP[10]); int pat=int(uP[0]);
   if(gr>0&&pat<15){ float M=gr<3?16.:8.; vec2 b=(floor(P/(D*M))+.5)*D*M; float k=gr==1?b.x/uRes.x:gr==2?b.y/uRes.y:gr==3?length(b-C)/(.6*max(uRes.x,uRes.y)):lum(SL(vec2(b.x,uRes.y-b.y)/uRes,log2(D*M)).rgb); D*=exp2(floor(clamp(k,0.,.999)*(log2(M)+1.))); }
-  vec2 q=floor(P/D), c=(q+.5)*D; vec3 col=SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,D))).rgb;
+  vec2 q=floor(P/D), c=(q+.5)*D; float M_=modAt(vec2(c.x,uRes.y-c.y))*uMa; vec2 qm=(pat>1&&pat<7)||pat==13||pat==14?q+vec2(0.,M_*max(2.,uP[2])*1.1)*rot(radians(uP[7])):q; vec3 col=SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,D))).rgb; float mt=qm==q?M_*.55:0.; if(uP[3]==2.||uP[3]==4.) col+=mt*.45;
   int cm=int(uP[3]); vec3 o=col, under=uBg; int ix=0; int n=max(1,uRn);
   if(pat>=15){
     ivec2 sz=textureSize(uAux,0); o=texelFetch(uAux,ivec2(int(q.x),sz.y-1-int(q.y)),0).rgb;
     float bd=9.; for(int i=0;i<8;i++){ if(i>=n) break; float d=distance(o,uRamp[i]); if(d<bd){bd=d;ix=i;} }
   } else {
-    float T=clamp(thresh(q,max(2.,uP[2]),C/D,lum(col),c),.002,.998); T=mix(.5,T,uP[6]*.01);
+    float T=clamp(thresh(qm,max(2.,uP[2]),C/D,lum(col),c),.002,.998); T=mix(.5,T,uP[6]*.01);
     if(cm==4){ vec3 x=col*2.; vec3 i=floor(x); o=(i+step(vec3(T),x-i))*.5; ix=int(dot(o,vec3(2.))); }
     else if(cm==2){
       // o par de cores do tema que melhor imita a cor da foto
-      vec3 A=uRamp[0],B=uRamp[0]; float bf=0.,bd=9.; int ia=0,ib=0;
-      for(int i=0;i<8;i++){ if(i>=n) break; for(int j=0;j<8;j++){ if(j>=n) break; if(j<=i) continue; vec3 d=uRamp[j]-uRamp[i]; float f=clamp(dot(col-uRamp[i],d)/max(1e-4,dot(d,d)),0.,1.); vec3 e=col-uRamp[i]-d*f; float w=dot(e*e,vec3(.6,1.,.5))+dot(d,d)*.03*f*(1.-f)*4.; if(w<bd){bd=w;bf=f;A=uRamp[i];B=uRamp[j];ia=i;ib=j;} } }
+      vec3 A=uRamp[0],B=uRamp[0]; float bf=0.,bd=9.; int ia=0,ib=0; vec3 K[8]; for(int i=0;i<8;i++) K[i]=lab(uRamp[i]); vec3 lc=lab(col);
+      for(int i=0;i<8;i++){ if(i>=n) break; for(int j=0;j<8;j++){ if(j>=n) break; if(j<=i) continue; vec3 d=K[j]-K[i]; float f=clamp(dot(lc-K[i],d)/max(1e-4,dot(d,d)),0.,1.); vec3 e=lc-K[i]-d*f; float w=dot(e*e,vec3(1.,1.6,1.6))+dot(d,d)*.03*f*(1.-f)*4.; if(w<bd){bd=w;bf=f;A=uRamp[i];B=uRamp[j];ia=i;ib=j;} } }
       bool up=bf>T; o=up?B:A; ix=up?ib:ia;
     } else {
-      float x=clamp(lum(col),0.,1.)*float(n-1); int k=min(int(x),max(0,n-2)); float f=clamp((x-float(k)-.5)/max(.02,1.-uP[5]*.01)+.5,0.,1.);
+      float x=clamp(clamp(lum(col),0.,1.)*float(n-1)+mt,0.,float(n-1)); int k=min(int(x),max(0,n-2)); float f=clamp((x-float(k)-.5)/max(.02,1.-uP[5]*.01)+.5,0.,1.);
       ix=min(n-1,f>T?k+1:k); o=uRamp[ix];
     }
   }
@@ -100,13 +116,19 @@ vec4 fx(vec2 uv){
 
 // ---- uma foto por cima do que já tem ----
 export const LAYER = `
-uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uFlip,uNeg; uniform vec2 uPos; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst; uniform vec3 uDark,uLight;
-vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z)); return uNeg>.5?1.-c:c; }
+uniform sampler2D uL,uCut,uPush; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uAdj[8]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut; uniform vec3 uDark,uLight;
+vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z));
+  c=(c-.5)*(uAdj[1]>0.?1.+uAdj[1]*1.6:1.+uAdj[1]*.85)+.5+uAdj[0]*.45; c*=vec3(1.+uAdj[5]*.28,1.+uAdj[5]*.02,1.-uAdj[5]*.28);
+  float l=clamp(lum(c),0.,1.); c+=uAdj[2]*.55*l*(1.-l)*(1.-smoothstep(.1,.7,l))*3.+uAdj[2]*.12*(1.-smoothstep(0.,.4,l)); c+=uAdj[3]*.55*l*(1.-l)*smoothstep(.3,.9,l)*3.+uAdj[3]*.12*smoothstep(.6,1.,l);
+  c=clamp(mix(vec3(lum(c)),c,1.+uAdj[4]),0.,1.); return uNeg>.5?1.-c:c; }
 void main(){
   vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+(textureLod(uPush,vUv,0.).rg*255.-128.)/127.*.35;
-  float h=max(asp/uLA,1.)*uZoom; vec2 p=(u-.5-uPos)*vec2(asp,1.); p=rot(-uRot)*p; vec2 q=p/(h*vec2(uLA,1.)); if(uFlip>.5) q.x=-q.x; q+=.5;
-  float px=float(textureSize(uL,0).y)/(uRes.y*h); vec4 t=textureLod(uL,q,max(0.,log2(max(px,1e-3)))); vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
+  float h=max(asp/uLA,1.)*uZoom; vec2 p=(u-.5-uPos)*vec2(asp,1.); p=rot(-uRot)*p; vec2 q=p/(h*vec2(uLA,1.)*uStr); vec2 cq=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); q=q*uFlip+.5;
+  float px=float(textureSize(uL,0).y)/(uRes.y*h*min(uStr.x,uStr.y)); float lo=max(0.,log2(max(px,1e-3))); vec4 t=textureLod(uL,q,lo);
+  // desfoque e nitidez: a média em volta, em medida da foto
+  if(uAdj[6]!=0.||uAdj[7]>0.){ float R=uAdj[7]>0.?uAdj[7]*uAdj[7]*.07+.001:.004; vec2 rr=vec2(R/uLA,R); float bl=max(lo,log2(max(1.,R*float(textureSize(uL,0).y)*.45))); vec4 m=vec4(0.); for(int i=0;i<16;i++){ float f=float(i)+.5, r=sqrt(f/16.), an=f*2.39996; m+=textureLod(uL,q+vec2(cos(an),sin(an))*r*rr,bl); } m/=16.; if(uAdj[7]>0.) t=m; if(uAdj[6]>0.) t.rgb=clamp(t.rgb+(t.rgb-(uAdj[7]>0.?textureLod(uL,q,bl+2.):m).rgb)*uAdj[6]*2.2,0.,1.); } vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
+  if(uMaskOut==1){ outC=vec4(vec3(a),1.); return; }
   c=lev(c);
   if(uShape>=0){ vec2 g=(vUv-.5-uPos)*vec2(asp,1.)/(min(asp,1.)*min(1.,uZoom)*.94); float v=icon(g+.5,uShape); a*=smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,v); if(any(greaterThan(abs(g),vec2(.5)))) a=0.; }
   // xerox: só o traço da foto (o que é mais escuro que a volta), com a sujeira da máquina

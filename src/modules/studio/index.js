@@ -28,23 +28,24 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
 import { createPhotoEngine, SAMPLES, XEROX } from './engine.js';
-import { EFFECTS, FX, GROUPS, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, PAINTED, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult } from './dither.js';
 import { LAYOUTS, factsOf } from './poster.js';
+import { createHandles, turn, inside, snapFrame } from './handles.js';
 import { POSTERS, LIME, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
 import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
 
 const L = {
   pt: {
-    photos: 'Fotos', addPhoto: 'Pôr outra foto por cima', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
+    photos: 'Camadas', addPhoto: '+ Foto por cima', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
-    adjust: 'Ajustes da foto', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
+    adjust: 'Luz e cor da foto', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', fitIn: 'Caber inteira', bottom: 'Embaixo de tudo', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
     frame: 'Enquadrar', del: 'Tirar foto', up: 'Trazer pra cima', play: 'Tocar', pause: 'Pausar',
-    drag: 'Arrastar na imagem', d_photo: 'Move a foto', d_center: 'Move o centro', d_push: 'Empurra', dragHint: 'A roda do mouse dá zoom na foto.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
-    brush: 'Tamanho do dedo', clearPush: 'Desfazer empurrões',
+    drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto ou letra da imagem pra mover, escalar e girar. A roda do mouse dá zoom.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
+    brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
     styles: 'Estilos', effects: 'Efeitos', addFx: '+ Efeito', closeFx: 'Fechar lista', where: 'Onde', on: 'Ligar ou desligar', lock: 'Travar: a Sorte não mexe', shuffle: 'Sortear este efeito', remove: 'Tirar efeito', move: 'Mudar a ordem (arraste, ou setas do teclado)', dup: 'Repetir efeito',
     fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 12 efeitos, o limite.', pattern: 'Padrão', more: 'Mais padrões', less: 'Menos padrões', letters: 'Letras do padrão',
     text: 'Texto', textOn: 'Texto na imagem', textBox: 'O que escrever', tMode: 'Letra', t_0: 'Foto dentro', t_1: 'Cor', t_2: 'Negativo', ink: 'Cor da letra', inkOut: 'Cor de fora', font: 'Fonte', f_kata: 'Kata (Space Grotesk)', f_sans: 'Do sistema', f_serif: 'Serifada', f_mono: 'Mono', size: 'Tamanho', x: 'Pro lado', y: 'Pra baixo', lead: 'Espaço entre linhas', fit: 'Cada linha enche a largura', turn: 'Texto em pé', band: 'Faixa atrás', under: 'Efeitos passam no texto',
@@ -54,16 +55,16 @@ const L = {
     svgLast: 'O SVG precisa do Pontilhar como último efeito da lista.', svgWhere: 'Pro SVG, deixe o Pontilhar valendo na imagem toda.', svgPoint: 'Pro SVG, desligue "Ponto vira ícone".', svgText: 'Pro SVG, ligue "Efeitos passam no texto".', svgMany: 'São pontos demais pra um SVG. Aumente o tamanho do ponto.',
     badPhoto: 'Não deu pra abrir essa imagem.', badVideo: 'Não deu pra abrir esse vídeo.', cameraFail: 'Não deu pra abrir a câmera. Libere o acesso no navegador.', lost: 'A foto dessa peça não está mais neste navegador. Pus um exemplo no lugar.', noSave: 'A foto abriu, mas não coube no navegador: ela some quando você fechar.', none: 'Não',
     custom: 'Sua mistura',
-    posters: 'Cartazes', postersHint: 'Cada um traz enquadramento, pontilhado, cores e barras. A Sorte sorteia entre eles enquanto um cartaz estiver em uso.', posterColors: 'Usar as cores do cartaz', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG não leva letra de cartaz nem xerox. Use o PNG.',
+    posters: 'Cartazes', postersHint: 'Cada um traz enquadramento, pontilhado, cores e barras. A Sorte sorteia entre eles enquanto um cartaz estiver em uso.', posterColors: 'Usar as cores do cartaz', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG não leva letra de cartaz nem xerox. Use o PNG.',
   },
   en: {
-    photos: 'Photos', addPhoto: 'Put another photo on top', upload: 'Upload photo', video: 'Video', camera: 'Camera',
+    photos: 'Layers', addPhoto: '+ Photo on top', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
-    adjust: 'Photo settings', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
+    adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', fitIn: 'Fit whole', bottom: 'Under everything', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
     frame: 'Reframe', del: 'Remove photo', up: 'Bring forward', play: 'Play', pause: 'Pause',
-    drag: 'Dragging on the image', d_photo: 'Moves photo', d_center: 'Moves center', d_push: 'Pushes', dragHint: 'The mouse wheel zooms the photo.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
-    brush: 'Finger size', clearPush: 'Undo pushes',
+    drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo or letters on the image to move, scale and turn. The mouse wheel zooms.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
+    brush: 'Brush size', clearPush: 'Undo pushes',
     styles: 'Styles', effects: 'Effects', addFx: '+ Effect', closeFx: 'Close list', where: 'Where', on: 'Turn on or off', lock: 'Lock: Lucky leaves it alone', shuffle: 'Shuffle this effect', remove: 'Remove effect', move: 'Change order (drag, or arrow keys)', dup: 'Repeat effect',
     fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That is 12 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
     text: 'Text', textOn: 'Text on the image', textBox: 'What to write', tMode: 'Letter', t_0: 'Photo inside', t_1: 'Color', t_2: 'Negative', ink: 'Letter color', inkOut: 'Outside color', font: 'Font', f_kata: 'Kata (Space Grotesk)', f_sans: 'System', f_serif: 'Serif', f_mono: 'Mono', size: 'Size', x: 'Sideways', y: 'Down', lead: 'Line spacing', fit: 'Each line fills the width', turn: 'Vertical text', band: 'Band behind', under: 'Effects run over the text',
@@ -73,7 +74,7 @@ const L = {
     svgLast: 'SVG needs Dither as the last effect in the list.', svgWhere: 'For SVG, set Dither to the whole image.', svgPoint: 'For SVG, turn off "Dots become icons".', svgText: 'For SVG, turn on "Effects run over the text".', svgMany: 'Too many dots for an SVG. Make the dots bigger.',
     badPhoto: "Couldn't open that image.", badVideo: "Couldn't open that video.", cameraFail: "Couldn't open the camera. Allow access in the browser.", lost: "This piece's photo is no longer in this browser. An example took its place.", noSave: "The photo opened but didn't fit in the browser: it goes away when you close.", none: 'No',
     custom: 'Your mix',
-    posters: 'Posters', postersHint: 'Each one brings framing, dither, colors and bars. Lucky picks among them while a poster is in use.', posterColors: 'Use the poster colors', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'SVG leaves out poster type and xerox. Use the PNG.',
+    posters: 'Posters', postersHint: 'Each one brings framing, dither, colors and bars. Lucky picks among them while a poster is in use.', posterColors: 'Use the poster colors', base: 'Plate behind letters when the photo gets in the way', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'SVG leaves out poster type and xerox. Use the PNG.',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
@@ -101,14 +102,18 @@ const FONTS = { kata: 'Space Grotesk', sans: 'system-ui, sans-serif', serif: 'Ge
 const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif', mincho: '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif' };
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
-const DRAGS = ['photo', 'center', 'push'];
-const MAX_LAYERS = 4;
+const DRAGS = ['photo', 'center', 'push', 'paint', 'erase'];
+const MAX_LAYERS = 6;
+// ajustes de cada foto: 0 = como veio
+const LIGHT = [['br', 'light'], ['co', 'contrast'], ['sh', 'shadows'], ['hi', 'highlights'], ['sa', 'sat'], ['te', 'temp'], ['shp', 'sharp'], ['blu', 'blurry']];
+const CROPS = ['cl', 'cr', 'ct', 'cb'];
+const zeros = (list) => Object.fromEntries(list.map((k) => [k, 0]));
 const REC_MAX = 60;
 
-export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, ...over });
-const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
+export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...over });
+const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, rot: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
 // bars vazio = as cores do tema, na ordem
-const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true });
+const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true, base: true, move: {} });
 export const defaultState = () => ({
   format: FILL_VALUE,
   layers: [newLayer('sample:eye')],
@@ -127,10 +132,13 @@ export const defaultState = () => ({
 });
 const photoState = defaultState();
 let push = '';
+let painted = '';
 
 // ---- o que veio de um link ----
-const LAYER_RANGES = { x: [-200, 200, 0.1], y: [-200, 200, 0.1], zoom: [10, 2000, 1], rot: [-180, 180, 1], op: [0, 100, 5], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1] };
-const TEXT_RANGES = { mode: [0, 2, 1], ink: [0, 8, 1], size: [10, 300, 1], x: [-100, 100, 1], y: [-100, 100, 1], lead: [-50, 200, 5], turn: [0, 1, 1], band: [0, 9, 1] };
+const LAYER_RANGES = { x: [-200, 200, 0.1], y: [-200, 200, 0.1], zoom: [10, 2000, 1], rot: [-180, 180, 1], op: [0, 100, 5], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [5, 1000, 0.1], sy: [5, 1000, 0.1], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.1]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [k === 'shp' || k === 'blu' ? 0 : -100, 100, 1]])) };
+const MOVE_RANGES = { x: [-150, 150, 0.1], y: [-150, 150, 0.1], s: [10, 800, 0.1], r: [-180, 180, 1] };
+const BLOCKS = ['name', 'jp', 'num', 'facts'];
+const TEXT_RANGES = { mode: [0, 2, 1], ink: [0, 8, 1], size: [5, 400, 0.1], x: [-200, 200, 0.1], y: [-200, 200, 0.1], rot: [-180, 180, 1], lead: [-50, 200, 5], turn: [0, 1, 1], band: [0, 9, 1] };
 const RANGES = { brush: [5, 60, 1], amount: [0, 100, 5], drift: [0, 100, 5] };
 const clampTo = ([min, max, step], v, def) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round((Math.round(v / step) * step) * 1000) / 1000)) : def);
 function take(base, from, ranges) {
@@ -166,6 +174,8 @@ export function cleanState(s) {
     bars: (Array.isArray(pp.bars) ? pp.bars : []).filter(isHex).slice(0, 12),
     stamp: isHex(pp.stamp) ? pp.stamp : '',
     colors: pp.colors !== false,
+    base: pp.base !== false,
+    move: Object.fromEntries(BLOCKS.filter((k) => pp.move?.[k]).map((k) => [k, take({ x: 0, y: 0, s: 100, r: 0 }, pp.move[k], MOVE_RANGES)])),
   };
   out.letters = String(s?.letters ?? d.letters).slice(0, 16);
   out.drag = DRAGS.includes(s?.drag) ? s.drag : 'photo';
@@ -178,6 +188,7 @@ const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
 const plain = (s) => s.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>]/g, '');
 function forLink(p) {
   p.push = '';
+  p.paint = '';
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && (l.src = 'sample:eye'));
   p.state.text.text = plain(p.state.text.text);
   p.state.letters = plain(p.state.letters);
@@ -218,6 +229,20 @@ const ICON = {
   lock: svg('<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
   open: svg('<path d="M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.6-1.6"/>'),
   copy: svg('<path d="M8 8h12v12H8zM4 16V4h12"/>'),
+  up: svg('<path d="M12 20V5M5 12l7-7 7 7"/>'),
+  down: svg('<path d="M12 4v15M5 12l7 7 7-7"/>'),
+  eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><path d="M12 10.2v3.6"/>'),
+  hide: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM4 20L20 4"/>'),
+  flipH: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 4v16H2z" fill="currentColor"/><path d="M14 4v16h7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  flipV: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 10h16V2z" fill="currentColor"/><path d="M4 14h16v7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  turn: svg('<path d="M19 5v5h-5M18.5 10a7.5 7.5 0 1 0 1 4"/>'),
+  frame: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+  crop: svg('<path d="M7 2v15h15M2 7h15v15"/>'),
+  t_photo: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 2.5l14.5 9-6.4 1.6L9.6 19z" fill="currentColor"/></svg>`,
+  t_center: svg('<path d="M12 2v6M12 16v6M2 12h6M16 12h6M12 11.9v.2"/>', 20),
+  t_push: svg('<path d="M3 8c5 0 5 8 10 8h7M16 12l4 4-4 4"/>', 20),
+  t_paint: svg('<path d="M20 3L10 13M9 14c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/>', 20),
+  t_erase: svg('<path d="M8 19L3.500 14.500 14 4l6 6-9 9zM8 19h12M9 9l6 6"/>', 20),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>'),
 };
 function iconBtn(icon, label, onClick, cls = '') {
@@ -266,6 +291,8 @@ export const studioModule = {
     let recBtn = null;
     let pngBtn = null;
     let sel = 0; // foto escolhida
+    let pick = 'photo'; // o que está escolhido: a foto, o texto ou uma letra do cartaz
+    let cropping = false;
     let openFx = S.stack.at(-1) || null; // efeito aberto na lista
     let picking = false; // lista de efeitos pra somar
     let morePats = false;
@@ -310,6 +337,7 @@ export const studioModule = {
       const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(LIVE_PIXELS / Math.max(1, (w * w) / r))));
       eng.setSize(w * k, (w * k) / r);
       exportSec?.refresh();
+      paintBox();
     }
 
     // ---- estado → motor ----
@@ -321,7 +349,7 @@ export const studioModule = {
     const textFor = (T) => ({ ...T, font: latinCss(T.font) });
     const themeHex = () => [...palette().colors].slice(0, 8);
     const posterFor = (T = S.poster) => ({
-      layout: T.layout, name: T.name, jp: T.jp, num: T.num, facts: T.facts,
+      layout: T.layout, name: T.name, jp: T.jp, num: T.num, facts: T.facts, base: T.base, move: T.move,
       fontCss: [700, latinCss(T.font)], jpCss: [T.jpFont === 'mincho' ? 600 : 800, japanCss(T.jpFont)],
       bars: T.bars.length ? T.bars : [palette().bg, ...themeHex()], stamp: T.stamp || themeHex()[0] || '#ea4530',
     });
@@ -346,6 +374,7 @@ export const studioModule = {
       resultTitle.textContent = [t('tabStudio'), styleName(), themeName()].join(' · ');
       history?.recordSoon();
       freshThumbs();
+      paintBox();
     }
     // mexeu num efeito à mão: deixa de ser o estilo pronto
     function touched() {
@@ -403,12 +432,13 @@ export const studioModule = {
       const [c, s] = [Math.cos(a), Math.sin(a)];
       const need = [asp * Math.abs(c) + Math.abs(s), asp * Math.abs(s) + Math.abs(c)];
       const unit = Math.max(asp / m.aspect, 1);
-      if (cover) l.zoom = Math.round(Math.max(l.zoom, 101 * Math.max(need[0] / (unit * m.aspect), need[1] / unit)));
+      const [kx, ky] = [(l.sx ?? 100) / 100, (l.sy ?? 100) / 100];
+      if (cover) l.zoom = Math.round(Math.max(l.zoom, 101 * Math.max(need[0] / (unit * m.aspect * kx), need[1] / (unit * ky))));
       const h = unit * (l.zoom / 100);
-      const spare = [(h * m.aspect - need[0]) / 2, (h - need[1]) / 2].map((v) => Math.max(0, v));
+      const spare = [(h * m.aspect * kx - need[0]) / 2, (h * ky - need[1]) / 2].map((v) => Math.max(0, v));
       // contas com y pra cima, na medida em que a altura do quadro é 1
       const [fx, fy] = m.info.focus;
-      const F = [(fx - 0.5) * h * m.aspect * (l.flip ? -1 : 1), (0.5 - fy) * h];
+      const F = [(fx - 0.5) * h * m.aspect * kx * (l.flip ? -1 : 1), (0.5 - fy) * h * ky * (l.flipV ? -1 : 1)];
       const A = [(at[0] - 0.5) * asp, 0.5 - at[1]];
       const back = ([x, y]) => [c * x + s * y, -s * x + c * y];
       const want = back(F).map((v, i) => A[i] - v);
@@ -431,8 +461,8 @@ export const studioModule = {
       l.copy = false;
       // as cópias feitas por um estilo acompanham a foto de baixo
       S.layers.forEach((o) => o.copy && o.src === was && (o.src = src));
-      l.zoom = 100;
-      l.rot = 0;
+      Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) });
+      cropping = false;
       frame(l);
       const used = S.layers.map((o) => o.src);
       if (!used.includes('camera')) stopCamera();
@@ -656,7 +686,7 @@ export const studioModule = {
       // com as cores do tema, as barras também saem dele
       const own2 = S.poster.colors;
       const pattern = own2 ? posterPattern(p) : null;
-      const poster = { ...S.poster, id: p.id, layout: p.layout, bars: own2 ? bars : [], stamp: own2 ? p.pal[1] : '' };
+      const poster = { ...S.poster, move: {}, id: p.id, layout: p.layout, bars: own2 ? bars : [], stamp: own2 ? p.pal[1] : '' };
       return { p, stack, layers, center, pattern, poster };
     }
     function usePoster(made) {
@@ -826,10 +856,12 @@ export const studioModule = {
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
       push: here() ? eng.getPush() : push,
+      paint: here() ? eng.getPaint() : painted,
     });
     let history = null;
     history = createHistory({
       id: 'studio',
+      limit: 80,
       capture: snap,
       restore: (p) => {
         if (!p || typeof p.state !== 'object') return;
@@ -844,6 +876,7 @@ export const studioModule = {
           if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
         }
         eng.setPush(typeof p.push === 'string' ? p.push : '');
+        eng.setPaint(typeof p.paint === 'string' ? p.paint : '');
         sel = Math.min(sel, S.layers.length - 1);
         openFx = S.stack[openAt] || S.stack.at(-1) || null;
         if (format !== S.format) layout();
@@ -883,21 +916,15 @@ export const studioModule = {
       return [(e.clientX - r.left - (r.width - w) / 2) / w, (e.clientY - r.top - (r.height - h) / 2) / h];
     };
     const fingers = new Map();
+    let hold = null; // onde a caixa estava quando a mão desceu
     let gap = 0;
     let moved = false;
     const r1 = (v) => Math.round(v * 10) / 10;
     // zoom em volta do ponto do mouse, sem limite apertado
     function zoomAt([x, y], k) {
-      const l = S.layers[sel];
-      const next = Math.min(2000, Math.max(10, l.zoom * k));
-      const f = next / l.zoom;
-      const px = (x - 0.5) * 100;
-      const py = (y - 0.5) * 100;
-      l.x = r1(Math.min(200, Math.max(-200, px - (px - l.x) * f)));
-      l.y = r1(Math.min(200, Math.max(-200, py - (py - l.y) * f)));
-      l.zoom = Math.round(next * 10) / 10;
-      paintZoom();
-      update();
+      const f = boxOf();
+      if (!f) return;
+      setBox({ ...f, w: f.w * k, h: f.h * k, cx: x - (x - f.cx) * k, cy: y - (y - f.cy) * k }, 'scale');
     }
     const onDown = (e) => {
       if (e.button > 0) return;
@@ -905,8 +932,17 @@ export const studioModule = {
       try {
         previewWrap.setPointerCapture(e.pointerId);
       } catch {}
-      fingers.set(e.pointerId, pointAt(e));
+      const p = pointAt(e);
+      fingers.set(e.pointerId, p);
       gap = 0;
+      hold = null;
+      stage.classList.add('ph-live');
+      if (S.drag === 'photo' && fingers.size === 1) {
+        pickAt(p);
+        hold = boxOf() && { p, f: boxOf() };
+        handles.focus();
+      }
+      if (painting() && fingers.size === 1) paintTo(p, p);
       if (S.drag === 'center' && fingers.size === 1) onMove(e);
     };
     const onMove = (e) => {
@@ -927,21 +963,27 @@ export const studioModule = {
       if (S.drag === 'center') S.center = [r1(Math.min(100, Math.max(-100, (now[0] - 0.5) * 200))), r1(Math.min(100, Math.max(-100, (now[1] - 0.5) * 200)))];
       else if (S.drag === 'push') {
         if (dx || dy) eng.pushAt(now[0], 1 - now[1], dx, -dy, S.brush / 100);
-      } else {
-        const l = S.layers[sel];
-        l.x = r1(Math.min(200, Math.max(-200, l.x + dx * 100)));
-        l.y = r1(Math.min(200, Math.max(-200, l.y + dy * 100)));
+      } else if (painting()) paintTo(was, now);
+      else if (hold) {
+        if (!moved && Math.hypot((now[0] - hold.p[0]) * shownRatio, now[1] - hold.p[1]) < 0.006) return;
+        const f = { ...hold.f, cx: hold.f.cx + now[0] - hold.p[0], cy: hold.f.cy + now[1] - hold.p[1] };
+        const s = e.altKey ? { frame: f, gx: null, gy: null } : snapFrame(f, shownRatio);
+        setBox(s.frame, 'move');
+        handles.guide(s.gx, s.gy);
       }
       moved = true;
-      if (S.drag !== 'push') update();
+      if (S.drag === 'center') update();
     };
     const onUp = (e) => {
       if (!fingers.delete(e.pointerId)) return;
       gap = 0;
-      if (fingers.size || !moved) return;
+      hold = null;
+      handles.guide();
+      if (fingers.size || !(moved || painting())) return;
       moved = false;
       history.record();
-      if (S.drag === 'push') buildSidebar();
+      // as opções de limpar aparecem depois do primeiro traço
+      if (S.drag === 'push' || painting()) buildSidebar();
     };
     let wheelTimer = 0;
     const onWheel = (e) => {
@@ -950,6 +992,250 @@ export const studioModule = {
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => here() && history.record(), 350);
     };
+    // ---- o que está escolhido, e a caixa com alças em volta ----
+    // pick: 'photo' (S.layers[sel]), 'text' ou uma letra do cartaz
+    const layerBox = (l) => {
+      const m = eng.media(l.src);
+      if (!m) return null;
+      const unit = Math.max(shownRatio / m.aspect, 1) * (l.zoom / 100);
+      const W = (unit * m.aspect * l.sx) / 100;
+      const H = (unit * l.sy) / 100;
+      // o corte pode tirar mais de um lado: o meio da caixa sai do meio da foto
+      const o = turn([((l.cl - l.cr) / 200) * W, ((l.ct - l.cb) / 200) * H], l.rot);
+      return { W, H, frame: { cx: 0.5 + l.x / 100 + o[0] / shownRatio, cy: 0.5 + l.y / 100 + o[1], w: W * (1 - (l.cl + l.cr) / 100), h: H * (1 - (l.ct + l.cb) / 100), rot: l.rot } };
+    };
+    function boxOf(what = pick) {
+      if (what === 'photo') return S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null;
+      if (what === 'text') return S.poster.layout ? null : eng.textBox();
+      return eng.posterBoxes().find((b) => b.key === what) || null;
+    }
+    const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
+    function setBox(f, how) {
+      if (pick === 'text') {
+        const T = S.text;
+        const was = eng.textBox();
+        if (how === 'scale' && was) T.size = lim((T.size * f.w) / was.w, 5, 400);
+        T.x = lim((f.cx - 0.5) * 200, -200, 200);
+        T.y = lim((f.cy - 0.5) * 200, -200, 200);
+        T.rot = f.rot;
+      } else if (pick !== 'photo') {
+        const was = boxOf();
+        if (!was) return;
+        const m = (S.poster.move[pick] ||= { x: 0, y: 0, s: 100, r: 0 });
+        if (how === 'scale') m.s = lim((m.s * f.w) / was.w, 10, 800);
+        m.x = lim(m.x + (f.cx - was.cx) * 100, -150, 150);
+        m.y = lim(m.y + (f.cy - was.cy) * 100, -150, 150);
+        m.r = f.rot;
+      } else {
+        const l = S.layers[sel];
+        if (l.lock) return;
+        const now = layerBox(l);
+        if (!now) return;
+        if (how === 'crop') {
+          // a foto fica parada: só as beiradas andam
+          const c = turn([(f.cx - 0.5 - l.x / 100) * shownRatio, f.cy - 0.5 - l.y / 100], -l.rot);
+          l.cl = lim(((c[0] - f.w / 2) / now.W + 0.5) * 100, 0, 90);
+          l.cr = lim((0.5 - (c[0] + f.w / 2) / now.W) * 100, 0, 90 - l.cl);
+          l.ct = lim(((c[1] - f.h / 2) / now.H + 0.5) * 100, 0, 90);
+          l.cb = lim((0.5 - (c[1] + f.h / 2) / now.H) * 100, 0, 90 - l.ct);
+        } else {
+          if (how === 'scale') l.zoom = lim((l.zoom * f.w) / now.frame.w, 10, 2000);
+          if (how === 'side') {
+            l.sx = lim((l.sx * f.w) / now.frame.w, 5, 1000);
+            l.sy = lim((l.sy * f.h) / now.frame.h, 5, 1000);
+          }
+          l.rot = f.rot;
+          const next = layerBox(l);
+          const o = turn([((l.cl - l.cr) / 200) * next.W, ((l.ct - l.cb) / 200) * next.H], l.rot);
+          l.x = lim((f.cx - 0.5 - o[0] / shownRatio) * 100, -200, 200);
+          l.y = lim((f.cy - 0.5 - o[1]) * 100, -200, 200);
+        }
+      }
+      paintZoom();
+      update();
+    }
+    // clicou: letra primeiro (é pequena), depois a foto já escolhida, depois a de cima
+    function pickAt(p) {
+      const was = `${pick}|${sel}`;
+      const letter = eng.posterBoxes().filter((b) => inside(b, p, shownRatio)).at(-1)?.key;
+      const text = boxOf('text');
+      if (letter) pick = letter;
+      else if (text && inside(text, p, shownRatio)) pick = 'text';
+      else {
+        const hit = (l) => l?.on && !l.lock && layerBox(l) && inside(layerBox(l).frame, p, shownRatio);
+        pick = 'photo';
+        if (!hit(S.layers[sel])) {
+          const i = S.layers.findLastIndex(hit);
+          if (i >= 0) sel = i;
+        }
+      }
+      if (was !== `${pick}|${sel}`) {
+        cropping = false;
+        // refazer o painel no meio do toque é caro: espera a mão soltar
+        requestAnimationFrame(() => here() && buildSidebar());
+      }
+    }
+    const painting = () => S.drag === 'paint' || S.drag === 'erase';
+    const paintTo = (a, b) => eng.paintAt(a[0], 1 - a[1], b[0], 1 - b[1], S.brush / 200, S.drag === 'paint');
+    const pickName = () => (pick === 'photo' ? srcName(S.layers[sel].src) : tl(pick === 'facts' ? 'factsShort' : pick));
+    function flipLayer(l, key, a, b) {
+      l[key] = !l[key];
+      [l[a], l[b]] = [l[b], l[a]];
+      // girada, a foto espelha no sentido da tela e não no dela
+      update();
+      buildSidebar();
+      history.record();
+    }
+    function removeLayer(i) {
+      if (S.layers.length < 2) return;
+      S.layers.splice(i, 1);
+      sel = Math.max(0, Math.min(S.layers.length - 1, sel >= i ? sel - 1 : sel));
+      const used = S.layers.map((o) => o.src);
+      if (!used.includes('camera')) stopCamera();
+      if (!used.includes('video')) closeClip();
+      S.style = '';
+      update();
+      buildSidebar();
+      history.record();
+    }
+    function doubleLayer(i) {
+      if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
+      const l = structuredClone(S.layers[i]);
+      S.layers.splice(i + 1, 0, { ...l, copy: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
+      sel = i + 1;
+      pick = 'photo';
+      update();
+      buildSidebar();
+      history.record();
+    }
+    function moveLayer(from, to) {
+      if (to < 0 || to >= S.layers.length || from === to) return;
+      const chosen = S.layers[sel];
+      const [l] = S.layers.splice(from, 1);
+      S.layers.splice(to, 0, l);
+      sel = S.layers.indexOf(chosen);
+      S.style = '';
+      update();
+      buildSidebar();
+      history.record();
+    }
+    // os botões que andam com a caixa
+    const bar = div('ph-bar');
+    let barFor = '';
+    function paintBar() {
+      const isPhoto = pick === 'photo';
+      const key = [pick, sel, S.layers.length, cropping, getLang(), S.layers[sel].lock].join('|');
+      if (key === barFor) return;
+      barFor = key;
+      const l = S.layers[sel];
+      const quarter = iconBtn('turn', tl('quarter'), () => {
+        const f = boxOf();
+        if (f) (setBox({ ...f, rot: ((f.rot + 270) % 360) - 180 }, 'spin'), buildSidebar(), history.record());
+      });
+      const reset = iconBtn('frame', tl(isPhoto ? 'frame' : 'backHome'), () => {
+        if (isPhoto) (Object.assign(l, { zoom: 100, rot: 0, sx: 100, sy: 100, ...zeros(CROPS) }), frame(l));
+        else if (pick === 'text') Object.assign(S.text, { x: 0, y: 0, rot: 0, size: 100 });
+        else delete S.poster.move[pick];
+        update();
+        buildSidebar();
+        history.record();
+      });
+      const crop = iconBtn('crop', tl('crop'), () => ((cropping = !cropping), (barFor = ''), paintBox()), cropping ? 'is-on' : '');
+      crop.setAttribute('aria-pressed', String(cropping));
+      bar.replaceChildren(
+        ...(isPhoto && l.lock
+          ? [iconBtn('lock', tl('unlock'), () => ((l.lock = false), update(), buildSidebar()), 'is-on')]
+          : isPhoto
+            ? [
+                iconBtn('flipH', tl('flip'), () => flipLayer(l, 'flip', 'cl', 'cr')),
+                iconBtn('flipV', tl('flipV'), () => flipLayer(l, 'flipV', 'ct', 'cb')),
+                quarter, crop, reset,
+                iconBtn('copy', tl('double'), () => doubleLayer(sel)),
+                ...(S.layers.length > 1 ? [iconBtn('up', tl('up'), () => moveLayer(sel, sel + 1)), iconBtn('down', tl('downL'), () => moveLayer(sel, sel - 1)), iconBtn('trash', tl('del'), () => removeLayer(sel))] : []),
+              ]
+            : [quarter, reset])
+      );
+    }
+    const handles = createHandles({
+      stage,
+      wrap: previewWrap,
+      ratio: () => shownRatio,
+      bar,
+      get: () => {
+        if (S.drag !== 'photo' || isFull() || eng.isRecording()) return null;
+        const frame = boxOf();
+        const locked = pick === 'photo' && S.layers[sel].lock;
+        return frame && { frame, name: pickName(), sides: pick === 'photo' && !locked, crop: cropping && pick === 'photo' };
+      },
+      set: setBox,
+      commit: () => (buildSidebar(), history.record()),
+      // setas movem um tanto fixo; com Shift, dez vezes mais
+      keys: (e) => {
+        const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        const f = boxOf();
+        if (by && f) {
+          const k = e.shiftKey ? 0.05 : 0.005;
+          setBox({ ...f, cx: f.cx + by[0] * k, cy: f.cy + by[1] * k }, 'move');
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && pick === 'photo' && S.layers.length > 1) removeLayer(sel);
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+    });
+    function paintBox() {
+      if (!here()) return;
+      paintBar();
+      handles.paint();
+    }
+    // as ferramentas ficam na borda da área da imagem
+    const toolbox = div('ph-toolbox');
+    toolbox.setAttribute('role', 'radiogroup');
+    function paintTools() {
+      toolbox.setAttribute('aria-label', tl('drag'));
+      toolbox.replaceChildren(
+        ...DRAGS.map((v) => {
+          const b = iconBtn('t_' + v, tl('d_' + v), () => useTool(v), S.drag === v ? 'is-on' : '');
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(S.drag === v));
+          return b;
+        })
+      );
+      previewWrap.dataset.tool = S.drag;
+    }
+    function useTool(v) {
+      S.drag = v;
+      cropping = false;
+      // pintar só faz sentido com um efeito que olhe pra pintura
+      if (painting() && !S.stack.some((f) => f.on && (f.w === PAINTED || f.w === PAINTED + 1))) {
+        const fx = S.stack.includes(openFx) ? openFx : S.stack.at(-1);
+        if (fx) {
+          fx.w = PAINTED;
+          S.style = '';
+          showToast(tl('nowPaints').replace('{n}', nm(FX[fx.id].n)), { duration: 4500 });
+        }
+      }
+      update();
+      buildSidebar();
+    }
+    stage.append(toolbox);
+    // o tamanho do pincel segue o mouse
+    const ring = div('ph-ring');
+    stage.append(ring);
+    const onHover = (e) => {
+      const on = (painting() || S.drag === 'push') && e.pointerType !== 'touch';
+      ring.hidden = !on;
+      if (!on) return;
+      const s = stage.getBoundingClientRect();
+      const d = (previewWrap.getBoundingClientRect().height * S.brush) / 100;
+      ring.style.width = ring.style.height = d + 'px';
+      ring.style.transform = `translate(${e.clientX - s.left - stage.clientLeft - d / 2}px, ${e.clientY - s.top - stage.clientTop - d / 2}px)`;
+    };
+    previewWrap.addEventListener('pointermove', onHover);
+    previewWrap.addEventListener('pointerleave', () => (ring.hidden = true));
+    ring.hidden = true;
+    // tocou fora da área da imagem: a caixa some e sobra só a peça
+    const onAway = (e) => !stage.contains(e.target) && stage.classList.remove('ph-live');
+    document.addEventListener('pointerdown', onAway);
     previewWrap.style.touchAction = 'none';
     previewWrap.addEventListener('pointerdown', onDown);
     previewWrap.addEventListener('pointermove', onMove);
@@ -1093,33 +1379,53 @@ export const studioModule = {
     let paintZoom = () => {};
     function photoSection() {
       const l = S.layers[sel];
-      const strip = div('ph-photos');
-      S.layers.forEach((o, i) => {
-        const cv = eng.mediaThumb(o.src, 112) || document.createElement('canvas');
-        const b = tileButton({ label: srcName(o.src), canvas: cv, on: i === sel, onClick: () => ((sel = i), buildSidebar()) });
-        cv.classList.add('is-ready');
-        strip.appendChild(b);
+      const list = div('ph-list ph-layers');
+      const T = S.poster.layout ? eng.posterBoxes()[0]?.key : S.text.on ? 'text' : '';
+      if (T) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-layer-name';
+        b.append(Object.assign(document.createElement('span'), { className: 'ph-letter', textContent: 'A' }), Object.assign(document.createElement('span'), { textContent: tl('text') }));
+        b.addEventListener('click', () => ((pick = T), (S.drag = 'photo'), stage.classList.add('ph-live'), buildSidebar()));
+        const row = div('ph-layer' + (pick !== 'photo' ? ' is-on' : ''), b);
+        list.append(row);
+      }
+      // a de cima da pilha aparece em cima
+      const rows = div('ph-list');
+      [...S.layers.entries()].reverse().forEach(([i, o]) => {
+        const cv = eng.mediaThumb(o.src, 88) || document.createElement('canvas');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-layer-name';
+        const small = document.createElement('small');
+        small.textContent = i ? nm(BLENDS[o.blend]) : tl('bottom');
+        b.append(cv, div('', srcName(o.src), small));
+        b.setAttribute('aria-pressed', String(pick === 'photo' && i === sel));
+        b.addEventListener('click', () => ((sel = i), (pick = 'photo'), (S.drag = 'photo'), (cropping = false), stage.classList.add('ph-live'), buildSidebar()));
+        const row = div('ph-layer' + (pick === 'photo' && i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off'));
+        const grip = iconBtn('grip', `${srcName(o.src)}: ${tl('move')}`, () => {}, 'ph-grip');
+        sortable(grip, row, (at) => moveLayer(i, S.layers.length - 1 - at), (d) => moveLayer(i, i - d));
+        const see = iconBtn(o.on ? 'eye' : 'hide', tl(o.on ? 'hideL' : 'showL'), () => ((o.on = !o.on), update(), buildSidebar(), history.record()));
+        const lock = iconBtn(o.lock ? 'lock' : 'open', tl(o.lock ? 'unlock' : 'lockL'), () => ((o.lock = !o.lock), update(), buildSidebar()), o.lock ? 'is-on' : '');
+        row.append(grip, b, see, lock);
+        rows.append(row);
       });
-      if (S.layers.length < MAX_LAYERS) {
-        const add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'ph-tile ph-add';
-        add.title = tl('addPhoto');
-        add.setAttribute('aria-label', tl('addPhoto'));
-        add.innerHTML = svg('<path d="M12 5v14M5 12h14"/>', 26);
-        add.addEventListener('click', () => {
+      list.append(rows);
+      const add = createButton({
+        label: tl('addPhoto'),
+        onClick: () => {
           const used = S.layers.map((o) => o.src);
           const id = SAMPLES.find((x) => !used.includes('sample:' + x)) || 'flower';
           eng.sample(id);
           S.layers.push(newLayer('sample:' + id, { blend: BLEND_ORDER[(S.layers.length - 1) % 3] }));
           sel = S.layers.length - 1;
+          pick = 'photo';
           S.style = '';
           update();
           buildSidebar();
           history.record();
-        });
-        strip.appendChild(add);
-      }
+        },
+      }).el;
       const pickImg = filePick('image/*', useFiles, true);
       const pickVid = filePick('video/*', ([f]) => useVideo(f));
       const send = createButton({ label: tl('upload'), variant: 'primary', onClick: () => pickImg.click() }).el;
@@ -1131,7 +1437,7 @@ export const studioModule = {
         cv.classList.add('is-ready');
         ex.appendChild(tileButton({ label: tl('s_' + id), canvas: cv, on: l.src === 'sample:' + id, cls: 'ph-mini', onClick: () => setSource(sel, 'sample:' + id) }));
       });
-      const els = [strip, pickImg, pickVid, send, row, div('control', labelOf(tl('examples')), ex)];
+      const els = [list, S.layers.length < MAX_LAYERS && add, pickImg, pickVid, send, row, div('control', labelOf(tl('examples')), ex)].filter(Boolean);
       if (l.src === 'video' && clip)
         els.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
       if (sel > 0) {
@@ -1144,43 +1450,54 @@ export const studioModule = {
       paintZoom = () => {
         z.value = Math.min(600, Math.round(l.zoom));
       };
-      const more = [];
       els.push(z.el);
-      more.push(
+      const num = (key, label, min, max, unit = '%', def = 0, o = l) => slider(o, key, label, min, max, 0.1, unit, def);
+      const spot = [
+        num('x', tl('x'), -100, 100),
+        num('y', tl('y'), -100, 100),
         slider(l, 'rot', tl('rot'), -180, 180, 1, '°', 0),
-        swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())),
-        toggle(l, 'auto', tl('auto')),
-        toggle(l, 'neg', tl('neg')),
+        num('sx', tl('wide'), 10, 300, '%', 100),
+        num('sy', tl('tall'), 10, 300, '%', 100),
         toggle(l, 'flip', tl('flip')),
-        createToggleSwitch({ label: tl('cut'), value: l.cut > 0, onChange: (v) => ((l.cut = v ? 35 : 0), update(), buildSidebar()) }).el
-      );
-      if (l.cut > 0) more.push(slider(l, 'cut', tl('cutTol'), 5, 100, 5, '%', 35));
-      more.push(createToggleSwitch({ label: tl('shape'), value: l.shape > 0, onChange: (v) => ((l.shape = v ? 1 : 0), update(), buildSidebar()) }).el);
-      if (l.shape > 0) more.push(createStepper({ label: tl('shapeN'), min: 1, max: Math.max(1, eng.iconCount()), step: 1, value: Math.min(l.shape, Math.max(1, eng.iconCount())), onChange: (v) => ((l.shape = v), update()) }).el);
-      const acts = div('ob-dock-row', createButton({ label: tl('frame'), onClick: () => (frame(l), update(), history.record()) }).el);
-      if (sel > 0)
-        acts.append(
+        toggle(l, 'flipV', tl('flipV')),
+        createToggleSwitch({ label: tl('crop'), value: cropping || CROPS.some((k) => l[k] > 0), onChange: (v) => ((cropping = v), v || Object.assign(l, zeros(CROPS)), v && stage.classList.add('ph-live'), update(), buildSidebar()) }).el,
+      ];
+      if (cropping || CROPS.some((k) => l[k] > 0)) spot.push(...CROPS.map((k) => num(k, tl(k), 0, 90)));
+      els.push(
+        div(
+          'ob-dock-row',
+          createButton({ label: tl('frame'), onClick: () => (frame(l), update(), buildSidebar(), history.record()) }).el,
           createButton({
-            label: tl('del'),
+            label: tl('fitIn'),
             onClick: () => {
-              S.layers.splice(sel, 1);
-              sel = Math.max(0, sel - 1);
-              const used = S.layers.map((o) => o.src);
-              if (!used.includes('camera')) stopCamera();
-              if (!used.includes('video')) closeClip();
+              const m = eng.media(l.src);
+              if (!m) return;
+              Object.assign(l, { x: 0, y: 0, rot: 0, sx: 100, sy: 100, zoom: lim((100 * Math.min(1, shownRatio / m.aspect)) / Math.max(shownRatio / m.aspect, 1), 10, 2000) });
               update();
               buildSidebar();
               history.record();
             },
           }).el
-        );
-      els.push(acts);
-      els.push(createSegmented({ label: tl('drag'), options: DRAGS.map((v) => ({ value: v, label: tl('d_' + v) })), value: S.drag, onChange: (v) => ((S.drag = v), buildSidebar()) }).el);
-      if (S.drag === 'push') els.push(slider(S, 'brush', tl('brush'), 5, 60, 1, '%', 22, () => {}));
-      els.push(hint(tl({ photo: 'dragHint', center: 'centerHint', push: 'pushHint' }[S.drag])));
+        )
+      );
+      const more = [
+        toggle(l, 'auto', tl('auto')),
+        ...LIGHT.map(([k, name]) => slider(l, k, tl(name), k === 'shp' || k === 'blu' ? 0 : -100, 100, 1, '', 0)),
+        swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())),
+        toggle(l, 'neg', tl('neg')),
+        createToggleSwitch({ label: tl('cut'), value: l.cut > 0, onChange: (v) => ((l.cut = v ? 35 : 0), update(), buildSidebar()) }).el,
+      ];
+      if (l.cut > 0) more.push(slider(l, 'cut', tl('cutTol'), 5, 100, 5, '%', 35));
+      more.push(createToggleSwitch({ label: tl('shape'), value: l.shape > 0, onChange: (v) => ((l.shape = v ? 1 : 0), update(), buildSidebar()) }).el);
+      if (l.shape > 0) more.push(createStepper({ label: tl('shapeN'), min: 1, max: Math.max(1, eng.iconCount()), step: 1, value: Math.min(l.shape, Math.max(1, eng.iconCount())), onChange: (v) => ((l.shape = v), update()) }).el);
+      more.push(createButton({ label: tl('resetLight'), onClick: () => (Object.assign(l, zeros(LIGHT.map(([k]) => k)), { tint: 0, neg: false }), update(), buildSidebar(), history.record()) }).el);
+      // a ferramenta da mão: o tamanho e como desfazer
+      if (S.drag === 'push' || painting()) els.push(slider(S, 'brush', tl('brush'), 5, 60, 1, '%', 22, () => {}));
+      els.push(hint(tl({ photo: 'dragHint', center: 'centerHint', push: 'pushHint', paint: 'paintHint', erase: 'paintHint' }[S.drag])));
       if (eng.hasPush()) els.push(createButton({ label: tl('clearPush'), onClick: () => (eng.setPush(''), buildSidebar(), history.record()) }).el);
+      if (eng.hasPaint()) els.push(createButton({ label: tl('clearPaint'), onClick: () => (eng.setPaint(''), buildSidebar(), history.record()) }).el);
       els.push(hint(tl('photoHint')));
-      return [sec(tl('photos'), els, 'source'), sec(tl('adjust'), more, 'ph-adjust', true)];
+      return [sec(tl('photos'), els, 'source'), sec(tl('spot'), spot, 'ph-spot', true), sec(tl('adjust'), more, 'ph-adjust', true)];
     }
 
     function posterSection() {
@@ -1260,26 +1577,20 @@ export const studioModule = {
       touched();
       history.record();
     }
-    function fxCard(fx, i) {
-      const def = FX[fx.id];
-      const open = fx === openFx;
-      const card = div('ph-card' + (open ? ' is-open' : '') + (fx.on ? '' : ' is-off'));
-      const grip = iconBtn('grip', `${nm(def.n)}: ${tl('move')}`, () => {}, 'ph-grip');
+    // arrastar pela alça, ou setas do teclado; drop(lugar novo), step(-1 ou 1)
+    function sortable(grip, card, drop, step) {
       grip.addEventListener('keydown', (e) => {
         const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
         if (!d) return;
         e.preventDefault();
         e.stopPropagation();
-        const to = i + d;
-        if (to < 0 || to >= S.stack.length) return;
-        moveFx(i, to);
-        buildSidebar();
-        sidebar.querySelectorAll('.ph-grip')[to]?.focus();
+        step(d);
       });
       grip.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
         e.preventDefault();
         const list = card.parentElement;
+        const was = [...list.children].indexOf(card);
         grip.setPointerCapture(e.pointerId);
         card.classList.add('is-moving');
         const go = (ev) => {
@@ -1295,14 +1606,24 @@ export const studioModule = {
           grip.removeEventListener('lostpointercapture', end);
           card.classList.remove('is-moving');
           const to = [...list.children].indexOf(card);
-          if (to !== i && to >= 0) {
-            moveFx(i, to);
-            buildSidebar();
-          }
+          if (to !== was && to >= 0) drop(to);
         };
         grip.addEventListener('pointermove', go);
         // soltar o dedo sempre solta a captura
         grip.addEventListener('lostpointercapture', end);
+      });
+    }
+    function fxCard(fx, i) {
+      const def = FX[fx.id];
+      const open = fx === openFx;
+      const card = div('ph-card' + (open ? ' is-open' : '') + (fx.on ? '' : ' is-off'));
+      const grip = iconBtn('grip', `${nm(def.n)}: ${tl('move')}`, () => {}, 'ph-grip');
+      sortable(grip, card, (to) => moveFx(i, to) || buildSidebar(), (d) => {
+        const to = i + d;
+        if (to < 0 || to >= S.stack.length) return;
+        moveFx(i, to);
+        buildSidebar();
+        sidebar.querySelectorAll('.ph-fxs .ph-grip')[to]?.focus();
       });
       const name = document.createElement('button');
       name.type = 'button';
@@ -1371,7 +1692,7 @@ export const studioModule = {
       sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: 'nearest' });
     }
     function fxSection() {
-      const list = div('ph-list', ...S.stack.map(fxCard));
+      const list = div('ph-list ph-fxs', ...S.stack.map(fxCard));
       const els = [];
       if (S.stack.length) els.push(list);
       else els.push(hint(tl('fxNone')));
@@ -1454,6 +1775,10 @@ export const studioModule = {
       const id = LAYOUTS[T.layout][0];
       const text = (k, rows = 0) => textInput(tl(k), T[k], POSTER_TEXT[k], rows, (v) => ((T[k] = v), update()));
       const els = [];
+      if (pick !== 'photo' && pick !== 'text') {
+        const m = (T.move[pick] ||= { x: 0, y: 0, s: 100, r: 0 });
+        els.push(hint(`${tl('chosen')}: ${pickName()}`), slider(m, 'x', tl('x'), -100, 100, 0.1, '%', 0), slider(m, 'y', tl('y'), -100, 100, 0.1, '%', 0), slider(m, 's', tl('size'), 10, 400, 0.1, '%', 100), slider(m, 'r', tl('rot'), -180, 180, 1, '°', 0));
+      }
       if (id === 'number') els.push(text('num'));
       els.push(text('name'), text('jp'), text('facts', 3), hint(tl('factsHint')));
       els.push(
@@ -1471,7 +1796,7 @@ export const studioModule = {
       );
       els.push(...fontPicker(T, 'font', tl('font'), FONTS));
       if (T.jp) els.push(...fontPicker(T, 'jpFont', tl('jpFont'), JP_FONTS));
-      els.push(hint(tl('fontsHint')));
+      els.push(hint(tl('fontsHint')), toggle(T, 'base', tl('base')));
       const colors = [...new Set([palette().bg, ...themeHex(), LIME])];
       if (id !== 'frame') {
         const n = { number: 1, band: 1, stamp: 0, foot: factsOf(T.facts).length || 2, tall: Math.min(3, factsOf(T.facts).length), bars: 6 }[id];
@@ -1570,8 +1895,9 @@ export const studioModule = {
           ...fontPicker(T, 'font', tl('font'), FONTS),
           toggle(T, 'fit', tl('fit')),
           slider(T, 'size', tl('size'), 10, 300, 1, '%', 100),
-          slider(T, 'x', tl('x'), -100, 100, 1, '%', 0),
-          slider(T, 'y', tl('y'), -100, 100, 1, '%', 0),
+          slider(T, 'x', tl('x'), -100, 100, 0.1, '%', 0),
+          slider(T, 'y', tl('y'), -100, 100, 0.1, '%', 0),
+          slider(T, 'rot', tl('rot'), -180, 180, 1, '°', 0),
           slider(T, 'lead', tl('lead'), -50, 200, 5, '%', 40),
           toggle(T, 'turn', tl('turn'))
         );
@@ -1589,6 +1915,9 @@ export const studioModule = {
       clearThumbs();
       posterTiles = [];
       sidebar.innerHTML = '';
+      if (pick !== 'photo' && !boxOf()) pick = 'photo';
+      paintTools();
+      paintBox();
 
       const formatPicker = createFrameTilePicker({
         options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
@@ -1603,8 +1932,8 @@ export const studioModule = {
       // tema trocado à mão: as barras seguem as cores dele
       const themeSelect = createPatternTheme({ themes, onChange: () => ((S.poster.bars = []), (S.poster.stamp = ''), update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
-      const [photos, adjust] = photoSection();
-      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, posterSection(), styleSection(), fxSection(), adjust, textSection());
+      const [photos, spot, adjust] = photoSection();
+      sidebar.append(sec(t('themeSectionTitle'), [themeSelect.el], 'theme'), photos, spot, adjust, posterSection(), styleSection(), fxSection(), textSection());
       sidebar.appendChild(sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'));
       sidebar.appendChild(sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'));
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
@@ -1641,6 +1970,7 @@ export const studioModule = {
 
     eng.onReady(() => freshThumbs());
     if (push) eng.setPush(push);
+    if (painted) eng.setPaint(painted);
     layout();
     S.layers.forEach((l) => l.src.startsWith('sample:') && eng.sample(l.src.slice(7)));
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:eye'));
@@ -1664,7 +1994,8 @@ export const studioModule = {
       update();
     });
     cleanup = [
-      () => (push = eng.getPush()),
+      () => ((push = eng.getPush()), (painted = eng.getPaint())),
+      () => handles.destroy(),
       () => closeVariations?.(true),
       offKeys,
       () => history.destroy(),
@@ -1678,6 +2009,7 @@ export const studioModule = {
       closeClip,
       clearThumbs,
       () => destroyers.forEach((d) => d()),
+      () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
