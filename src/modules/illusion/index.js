@@ -26,6 +26,7 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
+import { leave } from '../../ui/motion.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 
@@ -713,7 +714,8 @@ export const illusionModule = {
         done = true;
         closeVariations = null;
         document.removeEventListener('keydown', onKey, true);
-        overlay.remove();
+        if (quiet) overlay.remove();
+        else leave(overlay, modal, () => overlay.remove());
         if (!engine || quiet) return history.resume();
         Object.assign(S, chosen || keep);
         S.motion = wasMotion;

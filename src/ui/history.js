@@ -6,6 +6,7 @@ import { getLang } from '../core/i18n.js';
 import { createButton } from './controls/button.js';
 import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
+import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
 import { bindShortcuts } from './shortcuts.js';
 import { copyPngToClipboard } from '../core/export.js';
 import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
@@ -22,9 +23,11 @@ export function confirmIcon(btn) {
   const icon = btn.dataset.icon || (btn.dataset.icon = btn.innerHTML);
   clearTimeout(Number(btn.dataset.t));
   btn.innerHTML = CHECK_ICON;
+  iconIn(btn.firstElementChild);
   btn.classList.add('is-done');
   btn.dataset.t = setTimeout(() => {
     btn.innerHTML = icon;
+    iconIn(btn.firstElementChild);
     btn.classList.remove('is-done');
   }, 1400);
 }
@@ -76,6 +79,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   row.append(backBtn, fwdBtn, listBtn, ...icons);
   // recolocado na página, o botão repetiria o pulinho
   saveBtn.addEventListener('animationend', () => saveBtn.classList.remove('just-saved'));
+  let shownAt = 0;
   let saved = false;
   function setSaved(v) {
     if (v && !saved) saveBtn.classList.add('just-saved');
@@ -102,8 +106,13 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     const word = document.createElement('span');
     word.className = 'kh-word';
     word.textContent = tl('history') + ' ';
-    listBtn.querySelector('.control-button-label').replaceChildren(word, `${at}/${count}`);
+    const number = document.createElement('span');
+    number.className = 'kh-number';
+    number.textContent = `${at}/${count}`;
+    listBtn.querySelector('.control-button-label').replaceChildren(word, number);
     listBtn.classList.toggle('is-long', count > 9);
+    if (shownAt && at !== shownAt) swapIn(number, at > shownAt ? 1 : -1);
+    shownAt = at;
     listBtn.title = tl('history');
     listBtn.setAttribute('aria-label', `${tl('history')} ${at}/${count}`);
     listBtn.setAttribute('aria-expanded', String(!!open));
@@ -297,7 +306,16 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     forward: () => step(1),
     list: () => {
       st.open = !st.open;
-      render();
+      if (st.open) {
+        render();
+        foldIn(strip);
+      } else {
+        bar.paint(st.index, st.list.length, false);
+        foldOut(strip, () => {
+          strip.getAnimations().forEach((a) => a.cancel());
+          render();
+        });
+      }
     },
     save: saveToGallery,
     link: share ? copyLink : null,

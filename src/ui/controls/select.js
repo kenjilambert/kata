@@ -1,3 +1,5 @@
+import { ghostOut } from '../motion.js';
+
 // dropdown customizado (era um <select> nativo) — o popup de opções de um
 // select nativo é desenhado pelo sistema operacional, então não dava pra
 // estilizar (cantos arredondados que "abrem" pro painel, item selecionado
@@ -85,9 +87,9 @@ export function createSelect({ label, options, value, onChange }) {
       row.setAttribute('aria-selected', String(isActive));
       row.textContent = opt.label;
       // cascata rápida começando do primeiro item (ver @keyframes control-
-      // select-option-in) — rápido o bastante pra não enrolar mesmo com
-      // uma lista grande (25ms * índice, sem acumular além disso).
-      row.style.animationDelay = `${index * 25}ms`;
+      // select-option-in), com teto: numa lista grande o último item não
+      // pode chegar meio segundo depois.
+      row.style.animationDelay = `${Math.min(index * 20, 160)}ms`;
       row.addEventListener('click', () => {
         currentValue = opt.value;
         updateTriggerLabel();
@@ -106,6 +108,7 @@ export function createSelect({ label, options, value, onChange }) {
     isOpen = false;
     // foco numa opção que vai sumir: devolve pro gatilho
     if (panel.contains(document.activeElement)) trigger.focus();
+    ghostOut(panel);
     wrap.classList.remove('open');
     trigger.setAttribute('aria-expanded', 'false');
     if (outsideClickHandler) {

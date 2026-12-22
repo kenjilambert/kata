@@ -32,6 +32,7 @@ import { createSection } from '../../ui/controls/section.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { CATEGORY_ICONS } from '../../ui/categoryIcons.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
+import { ghostOut } from '../../ui/motion.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
 import { scoreComposition } from '../../core/composition.js';
@@ -2168,6 +2169,10 @@ export const gridIconsModule = {
 
       sidebar.scrollTop = prevScroll.sidebar;
       if (scrollColumn) scrollColumn.scrollTop = prevScroll.column;
+      // o Formato entra em cima do Tema no fim do rebuild (e a rolagem acabou de
+      // voltar): o menu medido lá dentro ficava em cima do próprio botão
+      const themePanel = sidebar.querySelector('.theme-combo-panel');
+      if (themePanel) themePanel.style.top = `${sidebar.querySelector('.theme-combo-trigger').getBoundingClientRect().bottom + 4}px`;
       sectionScroll.forEach((top, id) => {
         const el = sidebar.querySelector(`[data-section-id="${id}"]`);
         if (el) el.scrollTop = top;
@@ -2189,6 +2194,7 @@ export const gridIconsModule = {
     }
 
     function buildSidebarInner() {
+      if (!themeDropdownOpen) ghostOut(sidebar.querySelector('.theme-combo-panel'));
       sidebar.innerHTML = '';
       // refeitos abaixo só se o layout atual for o mobile
       mobileExportInputEl = null;
@@ -2277,7 +2283,7 @@ export const gridIconsModule = {
           // option-in em style.css) — tema tem muito mais opções, por
           // isso o passo é menor (12ms) pra não demorar segundos até a
           // última aparecer.
-          row.style.animationDelay = `${index * 12}ms`;
+          row.style.animationDelay = `${Math.min(index * 12, 160)}ms`;
           row.appendChild(buildPreviewDots(themePreviewColorsFor(opt.value)));
           const rowLabel = document.createElement('span');
           rowLabel.textContent = themeDisplayLabel(opt.value);

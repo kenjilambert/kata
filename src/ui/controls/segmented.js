@@ -1,3 +1,5 @@
+import { slidePill } from '../motion.js';
+
 // Escolha única entre poucas opções (2 a 5), todas à vista: um clique troca,
 // sem abrir menu. Pra mais opções que isso, ou nomes longos, use createSelect.
 // Teclado: é um radiogroup (setas trocam a opção, como o padrão da WAI-ARIA).
@@ -55,8 +57,10 @@ export function createSegmented({ label, options, value, onChange, tiles = false
   }
   function select(v, fire) {
     if (v === current) return;
+    const from = buttons[options.findIndex((o) => o.value === current)];
     current = v;
     paint();
+    slidePill(from, buttons[options.findIndex((o) => o.value === current)]);
     if (fire) onChange(v);
   }
   paint();

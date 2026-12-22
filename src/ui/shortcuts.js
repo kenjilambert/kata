@@ -1,6 +1,7 @@
 // Atalhos de teclado iguais em toda aba, e a janelinha que lista todos.
 // Cada aba diz o que sabe fazer; tecla sem ação não faz nada nem aparece na lista.
 import { getLang } from '../core/i18n.js';
+import { leave } from './motion.js';
 
 const L = {
   pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço' },
@@ -93,10 +94,15 @@ export function openShortcuts() {
   close.type = 'button';
   close.className = 'control-button control-button-primary';
   close.textContent = tl('close');
-  close.addEventListener('click', () => d.close());
+  const shut = () => !d.inert && leave(d, d, () => d.close());
+  close.addEventListener('click', shut);
   d.append(h, dl, close);
   // clique fora fecha
-  d.addEventListener('click', (e) => e.target === d && d.close());
+  d.addEventListener('click', (e) => e.target === d && shut());
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault(); // Esc: some do mesmo jeito que no botão
+    shut();
+  });
   d.addEventListener('close', () => d.remove());
   document.body.appendChild(d);
   d.showModal();
