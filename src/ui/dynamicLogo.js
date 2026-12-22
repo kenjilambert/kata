@@ -125,7 +125,8 @@ const wrapSvg = (inner) =>
 // Ilusão: a figura "Quadrados" da aba. Cada quadrado encosta no de fora e gira
 // um tanto; as sobras viram triângulos e o olho lê um túnel. O giro vai e volta.
 let illusionLogoStep = 0;
-const ILLUSION_COLS = [CREAM, '#0a0a0a', RED, '#0a0a0a', BLUE];
+// vermelho por fora: creme na borda parecia fundo de PNG mal recortado
+const ILLUSION_COLS = [RED, '#0a0a0a', CREAM, '#0a0a0a', BLUE];
 export function renderIllusionLogo() {
   illusionLogoStep += 1;
   const c = LOGO_ICON_SIZE / 2;
