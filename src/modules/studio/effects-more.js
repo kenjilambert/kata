@@ -14,6 +14,18 @@ export const MORE = ({ r, n, s, b, d }) => {
   const tone = (k, a, e) => [r(k + 'h', `${a}: cor`, `${e}: hue`, 0, 360, 1, k === 'a' ? 210 : k === 'm' ? 0 : 40, '°'), r(k + 's', `${a}: quanto`, `${e}: amount`, 0, 100, 1, k === 'm' ? 0 : 35, '%', 0, 60)];
   return [
     {
+      id: 'cells', g: 'kata', n: ['Módulos da grade', 'Grid modules'], icons: true, ramp: 'order',
+      p: [s('fill', 'Dentro do módulo', 'Inside the module', [['Misturado', 'Mixed'], ['Formas', 'Shapes'], ['Pedaços da foto', 'Photo pieces'], ['Cores', 'Colors']], 0), r('amt', 'Quantos módulos', 'How many modules', 0, 100, 1, 45, '%', 20, 75), r('zoom', 'Zoom do pedaço', 'Piece zoom', 20, 800, 1, 160, '%', 80, 320), r('size', 'Tamanho da forma', 'Shape size', 10, 200, 1, 100, '%', 70, 100), r('un', 'Módulos desiguais', 'Uneven modules', 0, 100, 1, 0, '%', 0, 80), b('out', 'Fundo entre os módulos', 'Background between modules'), b('turn', 'Girar formas', 'Turn shapes', 1), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d()],
+      show: { zoom: (v) => v.fill === 0 || v.fill === 2, size: (v) => v.fill < 2, turn: (v) => v.fill < 2, order: (v) => v.fill !== 2 },
+      glsl: `vec4 fx(vec2 uv){ vec4 c=cellAt(uv,uP[8],uP[4]*.01); if(c.x<0.) return vec4(uP[5]>.5?uBg:S(uv).rgb,1.);
+        float t=uMv>0.?mod(floor(uPh/6.2831853*4.+hash(c.xy+9.)),4.):0.; vec2 id=c.xy+vec2(uP[8]*1.7,t*7.3); if(hash(id)*100.>=uP[1]) return vec4(S(uv).rgb,1.);
+        int w=int(uP[0]); if(w==0) w=1+int(hash(id+5.)*2.999); vec2 z=cellSize();
+        if(w==2){ vec2 o=floor(vec2(hash(id+11.),hash(id+17.))*uGr.xy); vec2 p=(uGr.z+o*(z+uGr.w)+z*.5+(c.zw-.5)*z*100./uP[2])/vec2(uRes.x/uRes.y,1.); return vec4(S(vec2(p.x,1.-p.y)).rgb,1.); }
+        int n=max(1,uRn), a=int(hash(id+23.)*float(n)), e=int(mod(float(a)+1.+floor(hash(id+29.)*float(max(1,n-1))),float(n))); if(w==3) return vec4(uRamp[a],1.);
+        int L=int(hash(id+31.)*float(max(1,uIn))); vec2 g=(c.zw-.5)*z/min(z.x,z.y)*100./uP[3]; g.y=-g.y; if(uP[6]>.5) g=rot(floor(hash(id+37.)*4.)*1.5707963)*g;
+        float m=any(greaterThan(abs(g),vec2(.5)))?0.:smoothstep(uCov[L]+.004,uCov[L]-.004,icon(g+.5,L)); return vec4(mix(uRamp[a],uRamp[e],m),1.); }`,
+    },
+    {
       id: 'curve', g: 'image', n: ['Curvas', 'Curves'], ui: 'curve',
       p: [
         pt('p0', 'Preto', 'Black', 0), pt('p1', 'Sombras', 'Shadows', 20), pt('p2', 'Meio', 'Middle', 50), pt('p3', 'Claros', 'Highlights', 81), pt('p4', 'Branco', 'White', 100),

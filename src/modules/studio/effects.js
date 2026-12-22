@@ -61,9 +61,13 @@ export const WHERE = [
   ['Num círculo', 'In a circle'],
   ['Só numa cor', 'One color only'],
   ['A partir de um tom', 'From a tone up'],
+  ['Em módulos sorteados', 'In random modules'],
+  ['Módulo sim, módulo não', 'Every other module'],
 ];
+export const CELLS = 20; // daqui pra cima, os módulos da grade
 // a máscara escolhida: maciez, tamanho ou posição, ângulo, ao contrário, cor
-export const newMask = (w = 0) => [w > 15 ? 40 : 0, 50, 90, 0, '#ea4530'];
+// nos módulos: começo da fatia, tamanho da fatia e o número do sorteio
+export const newMask = (w = 0) => [w > 15 && w < CELLS ? 40 : 0, 50, 90, 0, '#ea4530'];
 
 // daqui pra cima a máscara é nova: um pontilhado lê a foto de antes dos outros
 // pontilhados, então dois jeitos convivem na mesma peça

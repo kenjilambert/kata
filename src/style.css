@@ -5834,13 +5834,17 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .ph-over, .ph-inkcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ph-inkcv[hidden] { display: none; }
 .ph-preview:fullscreen :is(.ph-over, .ph-inkcv) { display: none; }
-.ph-ants, .ph-thirds { fill: none; vector-effect: non-scaling-stroke; }
+.ph-ants, .ph-thirds, .ph-cells { fill: none; vector-effect: non-scaling-stroke; }
 .ph-ants { stroke: #f1eec0; stroke-width: 1.5; stroke-dasharray: 6 6; animation: ph-ants 0.7s linear infinite; }
 .ph-ants.is-under { stroke: #0a0a0a; stroke-width: 2.5; stroke-dasharray: none; animation: none; }
+.ph-cells { stroke: #f1eec0; stroke-width: 1; opacity: 0.75; }
+.ph-cells.is-under { stroke: #0a0a0a; stroke-width: 3; opacity: 0.45; }
+.is-phone .ph-lays .ph-tile canvas { object-fit: contain; background: var(--bg); }
+.ph-cellacts { display: flex; flex-direction: column; gap: 8px; }
 .ph-thirds { stroke: #f1eec0; stroke-width: 1; opacity: 0.6; }
 @keyframes ph-ants { to { stroke-dashoffset: -12; } }
 @media (prefers-reduced-motion: reduce) { .ph-ants { animation: none; } }
-.ph-preview:is([data-tool='rect'], [data-tool='oval'], [data-tool='lasso'], [data-tool='wand'], [data-tool='pick']) { cursor: crosshair; }
+.ph-preview:is([data-tool='cell'], [data-tool='rect'], [data-tool='oval'], [data-tool='lasso'], [data-tool='wand'], [data-tool='pick']) { cursor: crosshair; }
 .ph-preview[data-tool='draw'] { cursor: none; }
 .ph-preview[data-tool='photo'] { cursor: default; }
 /* cartão de efeito */

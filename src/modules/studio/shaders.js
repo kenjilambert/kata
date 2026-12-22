@@ -7,6 +7,7 @@ in vec2 aPos; out vec2 vUv; void main(){ vUv=aPos*.5+.5; gl_Position=vec4(aPos,0
 // uv conta de baixo pra cima. Nada lê imagem com derivada dentro de laço
 // (textureLod sempre): o compilador do Direct3D recusa.
 import { MOD_GLSL } from './grain.js';
+import { CELL_GLSL } from './grid.js';
 
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -24,7 +25,7 @@ float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y); }
 // em que tom o ponto p da forma L acende (0 = primeiro)
 float icon(vec2 p,int L){ p=clamp(p,.003,.997); return textureLod(uIcons,(vec2(float(L%4),float(L/4))+vec2(p.x,1.-p.y))/4.,0.).r; }
-` + MOD_GLSL;
+` + MOD_GLSL + CELL_GLSL;
 
 // misturas de camada, as de um editor de foto. 7 a 13 são só das camadas
 const BLEND = `
@@ -53,6 +54,11 @@ void main(){/*FIELD*/
     float m;
     if(uW<11){ m=marked(); if(uW==10) m=1.-m; }
     else if(uW<13){ m=step(.5,textureLod(uSubj,vUv,0.).r); if(uW==12) m=1.-m; }
+    else if(uW>19){
+      // nos módulos da grade: uma fatia sorteada, ou um sim e um não
+      vec4 c=cellAt(vUv,0.,0.); float t=uMv>0.?mod(floor(uPh/6.2831853*4.+hash(c.xy+9.)),4.):0., h=uW==20?hash(c.xy+vec2(uWk.z*57.3,t*7.3)):mod(c.x+c.y+t,2.)*.98;
+      m=c.x<0.?0.:uW==20?step(uWk.x,h)*(1.-step(uWk.x+uWk.y,h)):step(.5,h);
+    }
     else if(uW>15){
       float so=max(.002,uWk.x*.5),d; vec2 p=(vUv-.5)*vec2(1.,-1.);
       if(uW==16){ float an=uWk.z; vec2 r=vec2(cos(an),sin(an)); d=.5+dot(p,r)/(abs(r.x)+abs(r.y))+uWk.y; }

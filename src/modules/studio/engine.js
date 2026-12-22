@@ -4,10 +4,11 @@
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
 import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, SHEET, SAMPLES, sampleFrag } from './shaders.js';
-import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED } from './effects.js';
+import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
+import { gridOf, newGrid } from './grid.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
@@ -642,6 +643,7 @@ export function createPhotoEngine(canvas) {
     const mv = o.motion ? o.amount / 100 : 0;
     const C = [0.5 + o.center[0] / 200, 0.5 - o.center[1] / 200];
     const palette = o.pal || pal;
+    const G = gridOf(o.grid || newGrid(), w / h);
     gl.viewport(0, 0, w, h);
     const common = (pr, dot = 0) => {
       const { u } = pr;
@@ -655,6 +657,7 @@ export function createPhotoEngine(canvas) {
       gl.uniform3fv(u.uBg, palette.bg);
       gl.uniform3fv(u.uPal, flat3(palette.colors));
       gl.uniform1i(u.uPn, palette.colors.length);
+      gl.uniform4f(u.uGr, G.cols, G.rows, G.M, G.G);
     };
     const useRamp = (u, list) => {
       gl.uniform3fv(u.uRamp, flat3(list.map(hexToRgb)));
@@ -838,7 +841,7 @@ export function createPhotoEngine(canvas) {
         gl.uniform1fv(u['uMhi[0]'], field.hi);
       }
       const K = f.k || [0, 50, 90, 0, '#ea4530'];
-      gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
+      gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 || f.w >= CELLS ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
       gl.uniform3fv(u.uWc, hexToRgb(K[4]));
       gl.uniform1i(u.uW, f.w || 0);
       gl.uniform1f(u.uFm, (f.m ?? 100) / 100);

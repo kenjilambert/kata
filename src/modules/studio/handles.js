@@ -5,6 +5,8 @@
 // Um quadro (frame) = { cx, cy, w, h, rot }: o centro em fração da peça, a
 // largura e a altura em alturas da peça, o giro em graus (relógio).
 
+import { snapPull } from './grid.js';
+
 const rad = (d) => (d * Math.PI) / 180;
 /** Gira [x, y] no sentido do relógio, com y pra baixo. */
 export const turn = ([x, y], deg) => {
@@ -20,19 +22,21 @@ export const inside = (f, p, asp) => {
 };
 
 /** Encaixa o centro e as bordas no meio e nas bordas da peça. */
-export function snapFrame(f, asp, near = 0.012) {
+export function snapFrame(f, asp, near = 0.012, lines = null) {
   const square = Math.abs(f.rot % 90) < 0.01;
   const side = Math.abs(f.rot % 180) > 45;
   const hw = (side ? f.h : f.w) / 2 / asp;
   const hh = (side ? f.w : f.h) / 2;
-  const go = (c, half, lim) => {
+  const go = (c, half, lim, more) => {
     const tries = [[0.5 - c, 0.5]];
     if (square) for (const e of [0, 1]) tries.push([e - (c - half), e], [e - (c + half), e]);
+    // na grade: o começo da caixa no começo de um módulo, o fim no fim
+    if (square && more) for (const [k, s] of [[0, -1], [1, 1]]) for (const e of more[k]) tries.push([e - (c + s * half), e]);
     const best = tries.reduce((a, b) => (Math.abs(b[0]) < Math.abs(a[0]) ? b : a));
     return Math.abs(best[0]) < lim ? best : [0, null];
   };
-  const [dx, gx] = go(f.cx, hw, near / asp);
-  const [dy, gy] = go(f.cy, hh, near);
+  const [dx, gx] = go(f.cx, hw, near / asp, lines?.x);
+  const [dy, gy] = go(f.cy, hh, near, lines?.y);
   return { frame: { ...f, cx: f.cx + dx, cy: f.cy + dy }, gx, gy };
 }
 
@@ -79,7 +83,7 @@ const CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
  * stage: onde a caixa mora; wrap: a peça. get() → { frame, name, sides, crop } ou null.
  * set(frame, how, start): how = 'scale' | 'side' | 'crop' | 'spin' | 'move'.
  */
-export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar }) {
+export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar, grid }) {
   const root = document.createElement('div');
   root.className = 'ph-box';
   root.hidden = true;
@@ -96,7 +100,10 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
     b.className = 'ph-dot' + (hx && hy ? '' : ' is-side');
     b.addEventListener('pointerdown', (e) => grab(e, b, (f, p, q, ev) => {
       const crop = get()?.crop;
-      set(pullFrame(f, hx, hy, p, q, ratio(), { keep: !crop && !ev.shiftKey && !!(hx && hy), mid: ev.altKey }), crop ? 'crop' : hx && hy && !ev.shiftKey ? 'scale' : 'side');
+      const how = { keep: !crop && !ev.shiftKey && !!(hx && hy), mid: ev.altKey };
+      const s = snapPull(pullFrame(f, hx, hy, p, q, ratio(), how), hx, hy, grid?.(), how);
+      guides = [s.gx, s.gy];
+      set(s.frame, crop ? 'crop' : hx && hy && !ev.shiftKey ? 'scale' : 'side');
     }));
     return b;
   });
@@ -124,6 +131,7 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar 
       el.removeEventListener('pointermove', move);
       el.removeEventListener('lostpointercapture', end);
       root.classList.remove('is-busy');
+      guides = [null, null];
       commit();
     };
     el.addEventListener('pointermove', move);

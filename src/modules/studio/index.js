@@ -28,7 +28,7 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
-import { EFFECTS, FX, GROUPS, PAINTED, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, PAINTED, CELLS, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
@@ -41,6 +41,8 @@ import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
 import { MASK, WARPS, toLayer, maskForLayer } from './place.js';
 import { createHandles, turn, inside, snapFrame } from './handles.js';
+import { newGrid, GRID_RANGES, gridOf, gridLines, gridPath } from './grid.js';
+import { LAYS, LAY, arrange, keepPlace } from './layouts.js';
 import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
 import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
@@ -119,7 +121,7 @@ const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto 
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
 // grupos da barra: mover, marcar, desenhar, deformar
-const TOOLS = [['photo', 'hand'], ['rect', 'oval', 'lasso', 'wand', 'paint', 'erase'], ['draw', 'pick'], ['push', 'center']];
+const TOOLS = [['photo', 'hand'], ['cell', 'rect', 'oval', 'lasso', 'wand', 'paint', 'erase'], ['draw', 'pick'], ['push', 'center']];
 const DRAGS = TOOLS.flat();
 const AREA = TOOLS[1];
 const MAX_LAYERS = 24;
@@ -156,6 +158,7 @@ export const defaultState = () => ({
   tol: 18,
   near: true,
   center: [0, 0],
+  grid: newGrid(),
   motion: false,
   speed: 'medium',
   amount: 60,
@@ -169,7 +172,7 @@ let push = '';
 let painted = '';
 
 // ---- o que veio de um link ----
-const LAYER_RANGES = { x: [-200, 200, 0.01], y: [-200, 200, 0.01], zoom: [0.5, 4000, 0.01], rot: [-180, 180, 0.1], op: [0, 100, 1], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [0.2, 4000, 0.01], sy: [0.2, 4000, 0.01], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.1]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [FROM_ZERO.includes(k) ? 0 : -100, 100, 1]])), ...Object.fromEntries(WARPS.map((k) => [k, [-100, 100, 1]])), sk: [0, 100, 1], sop: [0, 100, 1], sdist: [0, 100, 1], sang: [0, 360, 1], sblu: [0, 100, 1] };
+const LAYER_RANGES = { x: [-200, 200, 0.01], y: [-200, 200, 0.01], zoom: [0.5, 4000, 0.01], rot: [-180, 180, 0.1], op: [0, 100, 1], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [0.2, 4000, 0.01], sy: [0.2, 4000, 0.01], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.01]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [FROM_ZERO.includes(k) ? 0 : -100, 100, 1]])), ...Object.fromEntries(WARPS.map((k) => [k, [-100, 100, 1]])), sk: [0, 100, 1], sop: [0, 100, 1], sdist: [0, 100, 1], sang: [0, 360, 1], sblu: [0, 100, 1] };
 const inkOk = (v, def) => ((Number.isInteger(v) && v >= 0 && v <= 8) || isHex(v) ? v : def);
 // curva, máscara, nome e cores de uma camada
 const extras = (l) => ({
@@ -206,6 +209,7 @@ export function cleanState(s) {
   out.layers = byLevel(out.layers);
   if (!out.layers.length) out.layers = d.layers;
   out.stack = Array.isArray(s?.stack) ? cleanStack(s.stack) : d.stack;
+  out.grid = { ...take(newGrid(), s?.grid, GRID_RANGES), lay: Object.hasOwn(LAY, s?.grid?.lay) ? s.grid.lay : '', asp: Number.isFinite(s?.grid?.asp) ? s.grid.asp : 0, sig: Number.isFinite(s?.grid?.sig) ? s.grid.sig : 0 };
   out.style = STYLES.some((x) => x.id === s?.style) ? s.style : '';
   out.text = take(d.text, s?.text, TEXT_RANGES);
   out.text.text = String(s?.text?.text ?? d.text.text).slice(0, 200);
@@ -322,6 +326,8 @@ const ICON = {
   cam: svg('<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.800"/>', 20),
   minus: svg('<path d="M5 12h14"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  grid: svg('<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'),
+  t_cell: svg('<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h7v7h-7z" fill="currentColor"/>', 20),
   thirds: svg('<path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/>'),
   al0: svg('<path d="M4 3v18M8 7h12v4H8zM8 14h7v4H8z"/>'),
   al1: svg('<path d="M12 3v3M12 11v3M12 18v3M5 6.500h14v4H5zM8 14h8v4H8z"/>'),
@@ -473,7 +479,7 @@ export const studioModule = {
         if (!isPiece(l)) continue;
         l.hole = isText(l) && l.t.hole ? hexOf(l.t.ink) : '';
         const T = isDraw(l) ? { ...l.t, st: l.t.st.map((o) => ({ ...o, c: hexOf(o.c) })) } : { ...l.t, ink: hexOf(l.t.ink), ink2: hexOf(l.t.ink2 ?? '') };
-        if (isText(l)) Object.assign(T, { plate: hexOf(T.plate), lineInk: hexOf(T.lineInk) });
+        if (isText(l)) Object.assign(T, { plate: hexOf(T.plate), lineInk: hexOf(T.lineInk), inks: T.alt === 2 ? themeHex() : null });
         const key = JSON.stringify([T, isText(l) ? fontTick : 0]);
         const old = drawn.get(l.src);
         if (old?.key === key) continue;
@@ -508,6 +514,7 @@ export const studioModule = {
     function editText(l, change, grow = false) {
       const was = layerBox(l);
       const body = bodyOf(l);
+      const kept = laid();
       change();
       syncPieces([l]);
       if (body) setBody(l, body);
@@ -517,6 +524,7 @@ export const studioModule = {
         l.x = lim(l.x + (d[0] / shownRatio) * 100, -200, 200);
         l.y = lim(l.y + d[1] * 100, -200, 200);
       }
+      if (kept) S.grid.sig = laySig();
       update();
       refreshRow(l);
     }
@@ -525,6 +533,11 @@ export const studioModule = {
       const was = pieceRatio;
       pieceRatio = r;
       if (!was || was === r) return;
+      if (laid()) return void relay(r);
+      const user = reflow;
+      reflow = false;
+      // de onde cada camada estava, antes de mudar
+      const before = user && !S.grid.lay ? new Map(S.layers.map((l) => [l, l.lock ? null : bounds(l, was)])) : null;
       for (const l of S.layers) {
         const d = drawn.get(l.src);
         if (!d?.canvas) continue;
@@ -533,6 +546,170 @@ export const studioModule = {
         if (l.t.form === 'rect') Object.assign(l, { sx: (l.sx * k * r) / was, sy: l.sy * k });
         else l.zoom *= k;
       }
+      if (before) for (const [l, b] of before) if (b) settle(l, b, was, r);
+    }
+    let reflow = false; // a pessoa trocou o formato agora
+    // a camada volta pra mesma distância da beirada, e encolhe se não couber
+    function settle(l, b, was, r) {
+      // a que cobria a folha continua cobrindo sozinha
+      if (b.l < 0.012 && b.t < 0.012 && b.r > was - 0.012 && b.b > 0.988) return;
+      const a = eng.media(l.src).aspect;
+      if (!isPiece(l)) l.zoom *= unitOf(was, a) / unitOf(r, a);
+      const to = keepPlace(b, was, r);
+      if (l.t?.form !== 'rect') l.zoom *= to.s;
+      const n = bounds(l, r);
+      l.x = lim(l.x + (to.x - (n.l + n.r) / 2 / r) * 100, -200, 200);
+      l.y = lim(l.y + (to.y - (n.t + n.b) / 2) * 100, -200, 200);
+      l.zoom = lim(l.zoom, 0.5, 4000);
+    }
+    // ---- grade e layouts ----
+    const theGrid = (r = shownRatio) => gridOf(S.grid, r || 1);
+    function bounds(l, asp) {
+      const f = layerBox(l, asp)?.frame;
+      if (!f) return null;
+      const a = (f.rot * Math.PI) / 180;
+      const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
+      const [w, h] = [(f.w * c + f.h * s) / 2, (f.w * s + f.h * c) / 2];
+      return { l: f.cx * asp - w, r: f.cx * asp + w, t: f.cy - h, b: f.cy + h };
+    }
+    // onde tudo está agora, num número: mexeu à mão, o layout deixa de mandar
+    function laySig() {
+      const s = JSON.stringify(S.layers.map((l) => [l.x, l.y, l.zoom, l.rot, l.sx, l.sy, l.cl, l.cr, l.ct, l.cb]));
+      let h = 7;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+      return h;
+    }
+    const laid = () => !!S.grid.lay && S.grid.sig === laySig();
+    const lookOf = {
+      aspect: (l) => eng.media(l.src)?.aspect || 0,
+      body: (l) => bodyOf(l),
+      em: (l) => (drawn.get(l.src)?.canvas ? drawn.get(l.src).em / drawn.get(l.src).canvas.height : 1),
+      focus: (l) => eng.media(l.src)?.info?.focus || [0.5, 0.5],
+    };
+    const layOut = (layers, id, flip, r = shownRatio) => arrange(layers, id, theGrid(r), lookOf, flip).forEach(([l, o]) => Object.assign(l, o));
+    function useLay(id, flip = S.grid.flip, r = shownRatio) {
+      layOut(S.layers, id, flip, r);
+      Object.assign(S.grid, { lay: id, flip, asp: r, sig: laySig() });
+    }
+    const allReady = () => S.layers.every((l) => eng.media(l.src));
+    // folha nova ou grade nova: as peças voltam pro lugar delas no layout
+    function relay(r = shownRatio) {
+      if (!laid() || !allReady()) return;
+      pieceRatio = r;
+      useLay(S.grid.lay, S.grid.flip, r);
+    }
+    function pickLay(id, flip) {
+      cropping = false;
+      useLay(id, flip);
+      update();
+      markLay();
+      paintZoom();
+      history.record();
+    }
+    let layTiles = [];
+    function markLay() {
+      const on = laid() ? S.grid.lay : '';
+      layTiles.forEach(({ id, el }) => (el.classList.toggle('is-on', id === on), el.setAttribute('aria-pressed', String(id === on))));
+    }
+    // dá pra ler? a diferença de luz entre a letra e o que está atrás dela
+    function clarity(layers) {
+      const words = layers.filter((l) => l.on && isText(l) && eng.media(l.src));
+      if (!words.length) return 1;
+      const h = Math.round(96 / Math.max(1, shownRatio));
+      const w = Math.max(8, Math.round(h * shownRatio));
+      const img = eng.mini(w, h, { layers: layers.filter((l) => !words.includes(l)) });
+      if (!img) return 1;
+      let worst = 1;
+      for (const l of words) {
+        const b = bounds(l, shownRatio);
+        const ink = lumHex(hexOf(l.t.ink));
+        let bad = 0;
+        let n = 0;
+        for (let y = Math.max(0, Math.floor(b.t * h)); y < Math.min(h, b.b * h); y++)
+          for (let x = Math.max(0, Math.floor((b.l / shownRatio) * w)); x < Math.min(w, (b.r / shownRatio) * w); x++) {
+            const k = (y * w + x) * 4;
+            n++;
+            bad += Math.abs((0.299 * img.data[k] + 0.587 * img.data[k + 1] + 0.114 * img.data[k + 2]) / 255 - ink) < 0.3;
+          }
+        if (n && l.t.plate === '') worst = Math.min(worst, 1 - bad / n);
+      }
+      return worst;
+    }
+    function shuffleLay() {
+      if (eng.isRecording() || !shownRatio) return;
+      const all = LAYS.flatMap((l) => [[l.id, false], [l.id, true]]).filter(([id]) => id !== S.grid.lay).sort(() => Math.random() - 0.5);
+      let best = null;
+      for (const [id, flip] of all.slice(0, 7)) {
+        const list = S.layers.map((l) => ({ ...l }));
+        layOut(list, id, flip);
+        const score = clarity(list);
+        if (!best || score > best.score) best = { id, flip, score };
+        if (score > 0.9) break;
+      }
+      pickLay(best.id, best.flip);
+      const sw = root.querySelector('.ph-layflip input, .ph-layflip [role=switch]');
+      if (sw) buildSidebar();
+    }
+    // cada efeito ligado fica com uma parte dos módulos, sem se repetir
+    function shareCells() {
+      const list = S.stack.filter((f) => f.on);
+      if (!list.length) return showToast(tl('needFx'));
+      const seed = Math.floor(Math.random() * 360);
+      const n = Math.max(2, list.length);
+      list.forEach((f, i) => {
+        const from = Math.round((100 * i) / n);
+        f.w = CELLS;
+        f.k = [from, Math.round((100 * (i + 1)) / n) - from, seed, 0, '#ea4530'];
+      });
+      touched();
+      buildSidebar();
+      history.record();
+    }
+    function gridEls() {
+      const G = S.grid;
+      // no celular cada botão é uma ficha
+      const group = (...b) => (phone.matches ? b : [div('ph-cellacts', ...b)]);
+      const done = () => (relay(), update(), paintArea());
+      const step = (k, label) => createStepper({ label, min: 1, max: 24, step: 1, value: G[k], onChange: (v) => ((G[k] = v), done()) }).el;
+      return [
+        createToggleSwitch({ label: tl('gridOn'), value: G.on, onChange: (v) => ((G.on = v), update(), paintArea(), paintViewBar(), history.record()) }).el,
+        createToggleSwitch({ label: tl('gridSquare'), value: G.square, onChange: (v) => {
+          // desligar parte da grade que já está na tela
+          if (!v) { const g = theGrid(); Object.assign(G, { cols: Math.min(24, g.cols), rows: Math.min(24, g.rows) }); }
+          else G.cols = shownRatio >= 1 ? G.rows : G.cols;
+          G.square = v;
+          done();
+          buildSidebar();
+          history.record();
+        } }).el,
+        ...(G.square ? [step('cols', tl('gridShort'))] : [step('cols', tl('gridCols')), step('rows', tl('gridRows'))]),
+        slider(G, 'm', tl('gridM'), 0, 30, 0.5, '%', 5, done),
+        slider(G, 'g', tl('gridG'), 0, 12, 0.5, '%', 2, done),
+        ...group(
+          createButton({ label: tl('gridFill'), onClick: () => addFx('cells') }).el,
+          createButton({ label: tl('gridShare'), onClick: shareCells }).el,
+          createButton({ label: tl('gridMark'), onClick: () => (phone.matches && (tab = 'brush'), useTool('cell')) }).el
+        ),
+      ];
+    }
+    function laySection() {
+      const grid = div('ph-grid ph-posters ph-lays');
+      const asp = Math.max(0.5, Math.min(2, shownRatio));
+      grid.style.setProperty('--tile', String(asp));
+      const own = (id) => JSON.stringify([S.layers.map((l) => [l.src, l.on, l.lock, l.t, l.blend, l.op, l.tint, l.cut, l.shape, l.top]), { ...S.grid, lay: 0, sig: 0, asp: 0 }, shownRatio.toFixed(3), id, fontTick]);
+      layTiles = LAYS.map((y) => {
+        const cv = thumbCanvas(() => own(y.id), 160, Math.round(160 / asp), () => {
+          const list = S.layers.map((l) => ({ ...l }));
+          layOut(list, y.id, S.grid.flip);
+          return { layers: list, stack: [] };
+        });
+        const el = tileButton({ label: nm(y.n), canvas: cv, on: laid() && S.grid.lay === y.id, onClick: () => pickLay(y.id, S.grid.flip) });
+        grid.appendChild(el);
+        return { id: y.id, el };
+      });
+      const flip = createToggleSwitch({ label: tl('layFlip'), value: S.grid.flip, onChange: (v) => ((S.grid.flip = v), laid() ? pickLay(S.grid.lay, v) : update()) }).el;
+      flip.classList.add('ph-layflip');
+      return sec(tl('lays'), [createButton({ label: tl('layShuffle'), variant: 'primary', onClick: shuffleLay }).el, grid, flip, hint(tl(phone.matches ? 'layHintP' : 'layHint'))], 'ph-laysec');
     }
     const measure = (o) => {
       const { canvas: c } = drawText({ ...o, ink: '#ffffff', plate: '', lineInk: '' }, cssOf(o.font), 400);
@@ -683,10 +860,12 @@ export const studioModule = {
       if (S.text.on || S.poster.layout) modernize();
       syncPieces(S.layers);
       dropPieces();
+      if (S.grid.lay && shownRatio && Math.abs(S.grid.asp - shownRatio) > 1e-6 && !eng.isRecording()) relay();
       eng.setOptions({
         layers: S.layers,
         stack: S.stack,
         center: S.center,
+        grid: S.grid,
         letters: S.letters,
         hidden: S.hidden,
         sound: ear ? ear.levels : null,
@@ -985,6 +1164,8 @@ export const studioModule = {
           cache.clear();
           thumbs.forEach((x) => (x.done = false));
         }
+        // miniatura do que é da pessoa: refaz só quando isso muda
+        for (const x of thumbs) if (x.live && x.done && x.live() !== x.key) x.done = false;
         pumpThumbs();
       }, 220);
     }
@@ -1002,6 +1183,7 @@ export const studioModule = {
           if (x.done || !x.see || !x.cv.isConnected) continue;
           if (performance.now() > until) return pumpThumbs();
           x.done = true;
+          if (x.live) (cache.delete(x.key), (x.key = x.live()));
           let img = cache.get(x.key);
           if (!img) {
             img = eng.mini(x.cv.width, x.cv.height, x.make());
@@ -1017,7 +1199,8 @@ export const studioModule = {
       const cv = document.createElement('canvas');
       cv.width = w;
       cv.height = h;
-      const x = { cv, key: `${key}|${w}x${h}`, make, done: false, see: false };
+      const live = typeof key === 'function' ? () => `${key()}|${w}x${h}` : null;
+      const x = { cv, key: live ? '' : `${key}|${w}x${h}`, live, make, done: false, see: false };
       thumbs.add(x);
       seen.observe(cv);
       return cv;
@@ -1338,6 +1521,7 @@ export const studioModule = {
       },
       actions: {
         lucky: () => lucky(),
+        shuffle: () => shuffleLay(),
         png: () => savePng(),
         pause: () => {
           if (eng.moves()) held = true;
@@ -1409,6 +1593,7 @@ export const studioModule = {
       if (fingers.size === 1) {
         const how = e.shiftKey ? 'add' : e.altKey ? 'sub' : S.how;
         if (['rect', 'oval', 'lasso'].includes(S.drag)) trail = { how, pts: [p] };
+        if (S.drag === 'cell') ((trail = { how, a: p, pts: cellPts(p, p) }), paintArea());
         if (S.drag === 'wand') (eng.markLike(p, S.tol, S.near, how), (moved = true));
         if (S.drag === 'draw') startStroke(p);
         if (S.drag === 'pick') pickColor(p);
@@ -1456,13 +1641,14 @@ export const studioModule = {
         paintInk();
       } else if (trail) {
         if (S.drag === 'lasso') trail.pts.push(now);
+        else if (S.drag === 'cell') trail.pts = cellPts(trail.a, now);
         else trail.pts[1] = e.ctrlKey ? squareOff(trail.pts[0], now) : now;
         paintArea();
       }
       else if (hold) {
         if (!moved && Math.hypot((now[0] - hold.p[0]) * shownRatio, now[1] - hold.p[1]) < 0.006) return;
         const f = { ...hold.f, cx: hold.f.cx + now[0] - hold.p[0], cy: hold.f.cy + now[1] - hold.p[1] };
-        const s = e.altKey ? { frame: f, gx: null, gy: null } : snapFrame(f, shownRatio);
+        const s = e.altKey ? { frame: f, gx: null, gy: null } : snapFrame(f, shownRatio, undefined, S.grid.on ? gridLines(theGrid()) : null);
         setBox(s.frame, 'move');
         handles.guide(s.gx, s.gy);
       }
@@ -1483,7 +1669,7 @@ export const studioModule = {
         const t = trail;
         trail = null;
         if (t.stroke) endStroke(t);
-        else if (t.pts.length > 1) eng.markShape(S.drag, t.pts, t.how);
+        else if (t.pts.length > 1) eng.markShape(S.drag === 'cell' ? 'rect' : S.drag, t.pts, t.how);
         else if (t.how === 'new') eng.setPaint('');
         moved = true;
         paintInk();
@@ -1509,6 +1695,12 @@ export const studioModule = {
     // ---- a tela: zoom e lugar, sem mexer na peça ----
     const view = { z: 1, x: 0, y: 0 };
     let thirds = false;
+    // de um módulo até o outro, em fração da folha
+    const cellPts = (a, b) => {
+      const g = theGrid();
+      const c = g.span(...g.at(a), ...g.at(b));
+      return [[c.l / g.asp, c.t], [c.r / g.asp, c.b]];
+    };
     const zoomWord = document.createElement('button');
     function paintView() {
       if (view.z <= 1.001 && view.z >= 0.999 && Math.hypot(view.x, view.y) < 1) Object.assign(view, { z: 1, x: 0, y: 0 });
@@ -1536,7 +1728,9 @@ export const studioModule = {
       zoomWord.onclick = () => (Object.assign(view, { z: 1, x: 0, y: 0 }), paintView());
       const grid = iconBtn('thirds', tl('vGrid'), () => ((thirds = !thirds), paintArea(), paintViewBar()), thirds ? 'is-on' : '');
       grid.setAttribute('aria-pressed', String(thirds));
-      viewBar.replaceChildren(iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), grid, compareBtn(tl('vBefore')));
+      const cells = iconBtn('grid', tl('vCells'), () => ((S.grid.on = !S.grid.on), update(), buildSidebar(), history.record()), S.grid.on ? 'is-on' : '');
+      cells.setAttribute('aria-pressed', String(S.grid.on));
+      viewBar.replaceChildren(iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')));
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
     }
     // ---- por cima da imagem: a área marcada, o traço e as linhas ----
@@ -1556,7 +1750,7 @@ export const studioModule = {
       let d = AREA.includes(S.drag) && eng.hasPaint() ? eng.paintEdges() : '';
       if (trail && !trail.stroke && trail.pts.length > 1) {
         const [a, b] = [trail.pts[0], trail.pts.at(-1)];
-        if (S.drag === 'rect') d += `M${M(a[0])} ${M(a[1])}H${M(b[0])}V${M(b[1])}H${M(a[0])}Z`;
+        if (S.drag === 'rect' || S.drag === 'cell') d += `M${M(a[0])} ${M(a[1])}H${M(b[0])}V${M(b[1])}H${M(a[0])}Z`;
         else if (S.drag === 'oval') {
           const [rx, ry] = [Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2];
           const [x, y] = [Math.min(a[0], b[0]), (a[1] + b[1]) / 2];
@@ -1564,7 +1758,7 @@ export const studioModule = {
         } else d += 'M' + trail.pts.map((p) => `${M(p[0])} ${M(p[1])}`).join('L');
       }
       const t = MASK / 3;
-      over.innerHTML = (thirds ? `<path class="ph-thirds" d="M${t} 0V${MASK}M${t * 2} 0V${MASK}M0 ${t}H${MASK}M0 ${t * 2}H${MASK}"/>` : '') + (d ? `<path class="ph-ants is-under" d="${d}"/><path class="ph-ants" d="${d}"/>` : '');
+      over.innerHTML = (shownRatio && (S.grid.on || S.drag === 'cell') ? `<path class="ph-cells is-under" d="${gridPath(theGrid(), MASK)}"/><path class="ph-cells" d="${gridPath(theGrid(), MASK)}"/>` : '') + (thirds ? `<path class="ph-thirds" d="M${t} 0V${MASK}M${t * 2} 0V${MASK}M0 ${t}H${MASK}M0 ${t * 2}H${MASK}"/>` : '') + (d ? `<path class="ph-ants is-under" d="${d}"/><path class="ph-ants" d="${d}"/>` : '');
     }
     // ---- desenhar ----
     const inFrame = (l, p) => {
@@ -1657,15 +1851,15 @@ export const studioModule = {
       history.record();
     }
     // ---- o que está escolhido, e a caixa com alças em volta ----
-    const layerBox = (l) => {
+    const layerBox = (l, asp = shownRatio) => {
       const m = eng.media(l.src);
       if (!m) return null;
-      const unit = Math.max(shownRatio / m.aspect, 1) * (l.zoom / 100);
+      const unit = Math.max(asp / m.aspect, 1) * (l.zoom / 100);
       const W = (unit * m.aspect * l.sx) / 100;
       const H = (unit * l.sy) / 100;
       // o corte pode tirar mais de um lado: o meio da caixa sai do meio da foto
       const o = turn([((l.cl - l.cr) / 200) * W, ((l.ct - l.cb) / 200) * H], l.rot);
-      return { W, H, frame: { cx: 0.5 + l.x / 100 + o[0] / shownRatio, cy: 0.5 + l.y / 100 + o[1], w: W * (1 - (l.cl + l.cr) / 100), h: H * (1 - (l.ct + l.cb) / 100), rot: l.rot } };
+      return { W, H, frame: { cx: 0.5 + l.x / 100 + o[0] / asp, cy: 0.5 + l.y / 100 + o[1], w: W * (1 - (l.cl + l.cr) / 100), h: H * (1 - (l.ct + l.cb) / 100), rot: l.rot } };
     };
     const boxOf = () => (S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null);
     const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
@@ -1848,6 +2042,7 @@ export const studioModule = {
       stage,
       wrap: previewWrap,
       ratio: () => shownRatio,
+      grid: () => (S.grid.on ? gridLines(theGrid()) : null),
       bar,
       get: () => {
         if (S.drag !== 'photo' || isFull() || eng.isRecording()) return null;
@@ -1929,7 +2124,7 @@ export const studioModule = {
     };
     document.addEventListener('keydown', onDelete);
     // uma letra por ferramenta, e Ctrl+D duplica
-    const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', u: 'push', c: 'center', i: 'pick' };
+    const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', g: 'cell', u: 'push', c: 'center', i: 'pick' };
     const onTool = (e) => {
       if (e.defaultPrevented || e.altKey || phone.matches || e.repeat || e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open], .mode-panel:not([hidden])')) return;
       const k = e.key.toLowerCase();
@@ -2183,6 +2378,9 @@ export const studioModule = {
       const set = (key, grow) => (v) => editText(l, () => (T[key] = v), grow);
       const box = textInput(tl('textBox'), T.s, MAX_TEXT, 2, set('s', true));
       box.querySelector('.ph-text').classList.add('ph-type');
+      // as opções das cópias só aparecem com mais de uma
+      const many = T.rep * T.repX > 1;
+      const again = () => many !== T.rep * T.repX > 1 && buildSidebar();
       const range = (key, label, min, max, step, unit, def, grow = false) => createSlider({ label, min, max, step, value: T[key], def, formatValue: (v) => `${v}${unit}`, onChange: set(key, grow) }).el;
       const flag = (key, label, grow = true) => createToggleSwitch({ label, value: T[key], onChange: (v) => (set(key, grow)(v), buildSidebar()) }).el;
       const body = createSlider({ label: tl('body'), min: 1, max: 200, step: 0.5, value: Math.round(bodyOf(l) * 2) / 2, formatValue: (v) => `${v}%`, onChange: (v) => (setBody(l, v), update()) });
@@ -2196,6 +2394,14 @@ export const studioModule = {
         T.col ? null : createSegmented({ label: tl('align'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('al_' + v) })), value: String(T.align), onChange: (v) => set('align')(+v) }).el,
         range('track', tl('track'), -20, 200, 1, '%', 0),
         range('lead', tl('lead'), -60, 300, 1, '%', 0),
+        createStepper({ label: tl('rep'), min: 1, max: 30, step: 1, value: T.rep, onChange: (v) => (set('rep', true)(v), again()) }).el,
+        createStepper({ label: tl('repX'), min: 1, max: 20, step: 1, value: T.repX, onChange: (v) => (set('repX', true)(v), again()) }).el,
+        ...(T.rep * T.repX > 1
+          ? [
+              range('rg', tl('repGap'), -60, 300, 1, '%', 0, true),
+              createSegmented({ label: tl('repAlt'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('alt_' + v) })), value: String(T.alt), onChange: (v) => set('alt')(+v) }).el,
+            ]
+          : []),
         T.col ? null : flag('fit', tl('fit')),
         flag('col', tl('col')),
         range('line', tl('outline'), 0, 40, 0.5, '%', 0),
@@ -2690,7 +2896,7 @@ export const studioModule = {
           options: WHERE.map((w, i) => ({ value: String(i), label: nm(w) })),
           value: String(fx.w),
           onChange: (v) => {
-            if (+v > 15 !== fx.w > 15) fx.k = newMask(+v);
+            if ([15, CELLS - 1].some((n) => +v > n !== fx.w > n)) fx.k = newMask(+v);
             fx.w = +v;
             touched();
             buildSidebar();
@@ -2709,9 +2915,11 @@ export const studioModule = {
         c.addEventListener('input', () => ((k[4] = c.value), touched()));
         els.push(div('control ph-swatches', labelOf(tl('mColor')), div('ph-swatch-row', c)));
       }
-      if (fx.w > 15) els.push(bar(1, tl(fx.w === 17 ? 'mSize' : fx.w === 18 ? 'mRange' : 'mPos')));
+      if (fx.w === CELLS) els.push(bar(1, tl('cellPart')), bar(0, tl('cellFrom'), 99), bar(2, tl('cellSeed'), 360, ''));
+      if (fx.w >= CELLS) els.push(createButton({ label: tl('gridShare'), onClick: shareCells }).el);
+      if (fx.w > 15 && fx.w < CELLS) els.push(bar(1, tl(fx.w === 17 ? 'mSize' : fx.w === 18 ? 'mRange' : 'mPos')));
       if (fx.w === 16) els.push(bar(2, tl('mAng'), 360, '°'));
-      if (fx.w > 15 || fx.w === PAINTED || fx.w === PAINTED + 1) els.push(bar(0, tl('mSoft')));
+      if ((fx.w > 15 && fx.w < CELLS) || fx.w === PAINTED || fx.w === PAINTED + 1) els.push(bar(0, tl('mSoft')));
       els.push(createToggleSwitch({ label: tl('mFlip'), value: !!k[3], onChange: (v) => ((k[3] = +v), touched()) }).el);
       return els;
     }
@@ -3136,7 +3344,8 @@ export const studioModule = {
       if (tab === 'presets') {
         const [grid] = loose(styleSection());
         const [posters, colors] = loose(posterSection());
-        return createPager('presets', toItems([named(tl('styles'), grid), named(tl('posters'), posters), colors]), pick);
+        const [shuf, lays, flip] = loose(laySection());
+        return createPager('presets', toItems([named(tl('styles'), grid), named(tl('lays'), lays), shuf, flip, named(tl('posters'), posters), colors]), pick);
       }
       if (tab === 'brush') {
         const tools = makeSelect({ label: tl('drag'), options: ['draw', ...AREA, 'pick', 'push', 'center'].map((v) => ({ value: v, label: tl('b_' + v) })), value: S.drag, onChange: useTool }).el;
@@ -3176,7 +3385,7 @@ export const studioModule = {
       };
       if (tab === 'motion') return list('motion', motionEls());
       if (tab === 'plan') return list('plan', loose(planSection()));
-      return [div('pp-host', named('', formatPick()))];
+      return createPager('format', toItems([named(t('formatSectionTitle'), formatPick()), ...gridEls()]), pick);
     }
     function buildPhone() {
       root.classList.toggle('is-folded', folded_);
@@ -3232,7 +3441,9 @@ export const studioModule = {
         value: S.format,
         onChange: (v) => {
           S.format = v;
+          reflow = true;
           layout();
+          reflow = false;
           update();
           buildSidebar();
         },
@@ -3261,6 +3472,7 @@ export const studioModule = {
       destroyers = [];
       clearThumbs();
       posterTiles = [];
+      layTiles = [];
       sidebar.innerHTML = '';
       side.innerHTML = '';
       const single = narrow.matches;
@@ -3290,9 +3502,9 @@ export const studioModule = {
       const panes = {
         ...(single ? { edit: left } : {}),
         layer: single ? [list, ...layerPanes()] : layerPanes(),
-        presets: [styleSection(), posterSection()],
+        presets: [laySection(), styleSection(), posterSection()],
         colors,
-        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), exportSec.el],
+        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), sec(tl('gridT'), gridEls(), 'ph-gridsec'), exportSec.el],
       };
       const host = single ? sidebar : side;
       if (!panes[sideTab]) sideTab = 'layer';
@@ -3423,7 +3635,7 @@ export const studioModule = {
       () => window.removeEventListener('pointercancel', onUp),
       () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(planTimer), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
     ];
-    window.__kataStudio = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, clip: () => clip };
+    window.__kataStudio = { state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip };
     loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');

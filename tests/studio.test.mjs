@@ -213,3 +213,55 @@ test('Studio: desenho de fora é conferido', async () => {
   assert.equal(t.st.length, 1);
   assert.deepEqual(t.st[0], { c: 1, w: 100, o: 50, s: 0, e: false, p: [1, 2] });
 });
+
+const { gridOf, gridLines, newGrid, snapPull } = await import('../src/modules/studio/grid.js');
+const { LAYS, arrange, keepPlace } = await import('../src/modules/studio/layouts.js');
+const { snapFrame } = await import('../src/modules/studio/handles.js');
+test('Studio: a grade cabe na folha, e quadrada fica quadrada', () => {
+  for (const asp of [0.4, 0.5625, 0.75, 1, 1.5, 2.6])
+    for (const o of [{}, { cols: 1 }, { cols: 24, g: 12 }, { m: 30, g: 12 }, { square: false, cols: 3, rows: 11 }]) {
+      const g = gridOf({ ...newGrid(), ...o }, asp);
+      const last = g.span(g.cols - 1, g.rows - 1);
+      assert.ok(g.cw > 0 && g.ch > 0);
+      assert.ok(Math.abs(last.r - (asp - g.M)) < 1e-9 && Math.abs(last.b - (1 - g.M)) < 1e-9);
+      assert.deepEqual(g.at([0, 0]), [0, 0]);
+      assert.deepEqual(g.at([1, 1]), [g.cols - 1, g.rows - 1]);
+    }
+  const g = gridOf(newGrid(), 0.75);
+  assert.ok(Math.abs(g.cw / g.ch - 1) < 0.12);
+});
+test('Studio: a caixa encaixa no começo e no fim dos módulos', () => {
+  const g = gridOf(newGrid(), 0.75);
+  const c = g.span(1, 2, 3, 4);
+  const f = { cx: (c.l + c.r) / 2 / 0.75 + 0.006, cy: (c.t + c.b) / 2 - 0.005, w: c.r - c.l, h: c.b - c.t, rot: 0 };
+  const s = snapFrame(f, 0.75, undefined, gridLines(g));
+  assert.ok(Math.abs(s.frame.cx * 0.75 - (c.l + c.r) / 2) < 1e-6 && Math.abs(s.frame.cy - (c.t + c.b) / 2) < 1e-6);
+  const p = snapPull({ ...f, cx: (c.l + c.r) / 2 / 0.75, cy: (c.t + c.b) / 2, w: f.w }, 1, 0, gridLines(g), {});
+  assert.ok(Math.abs(p.frame.w - f.w) < 1e-6);
+});
+test('Studio: em todo layout, foto e texto ficam dentro da folha', () => {
+  const mk = (src, over) => ({ src, on: true, x: 0, y: 0, zoom: 100, rot: 0, sx: 100, sy: 100, op: 100, blend: 0, cl: 0, cr: 0, ct: 0, cb: 0, ...over });
+  const asps = { 'sample:a': 1.5, 'sample:b': 0.7, 'text:a': 4, 'text:b': 9, 'text:c': 2 };
+  const look = { aspect: (l) => asps[l.src], body: (l) => (l.src === 'text:a' ? 20 : 3), em: () => 0.8, focus: () => [0.3, 0.6] };
+  const text = { rep: 1, repX: 1 };
+  for (const asp of [0.5625, 0.75, 1, 1.78]) for (const { id } of LAYS) for (const flip of [false, true]) {
+    const list = [mk('sample:a'), mk('sample:b'), mk('text:a', { t: text }), mk('text:b', { t: text }), mk('text:c', { t: text })];
+    const out = arrange(list, id, gridOf(newGrid(), asp), look, flip);
+    assert.equal(out.length, 5, id);
+    for (const [l, o] of out) {
+      const a = asps[l.src];
+      const H = (Math.max(asp / a, 1) * o.zoom) / 100;
+      let [w, h] = [H * a * (1 - (o.cl + o.cr) / 100), H * (1 - (o.ct + o.cb) / 100)];
+      const [cx, cy] = [(0.5 + o.x / 100) * asp + ((o.cl - o.cr) / 200) * H * a, 0.5 + o.y / 100 + ((o.ct - o.cb) / 200) * H];
+      if (o.rot) [w, h] = [h, w];
+      const e = 0.02;
+      assert.ok(cx - w / 2 > -e && cx + w / 2 < asp + e && cy - h / 2 > -e && cy + h / 2 < 1 + e, `${id} ${asp} ${flip} ${l.src}`);
+    }
+  }
+});
+test('Studio: formato novo guarda a distância da beirada', () => {
+  const b = { l: 0.05, r: 0.35, t: 0.85, b: 0.95 };
+  const n = keepPlace(b, 0.75, 1);
+  assert.ok(n.x < 0.35 && n.y > 0.8 && n.s === 1);
+  assert.ok(Math.abs(keepPlace({ l: 0.2, r: 0.55, t: 0.4, b: 0.6 }, 0.75, 1.5).x - 0.5) < 1e-9);
+});

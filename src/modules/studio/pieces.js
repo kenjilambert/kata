@@ -11,7 +11,7 @@ let count = 0;
 export const pieceId = (kind) => `${kind}:${Date.now().toString(36)}${(count++).toString(36)}`;
 
 // ink e plate: número = cor do tema (0 é o fundo), #rrggbb = cor fixa, '' = sem
-export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, ...over });
+export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, rep: 1, repX: 1, rg: 0, alt: 0, ...over });
 export const newForm = (over = {}) => ({ form: 'rect', ink: 1, ink2: '', fade: false, ang: 90, round: false, ...over });
 // desenho à mão: traços em milésimos da camada. r: a proporção do quadro em que nasceu
 export const newDraw = (r = 1) => ({ r, st: [] });
@@ -20,6 +20,7 @@ const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
 const inkOk = (c, def) => (Number.isInteger(c) && c >= 0 && c <= 8 ? c : isHex(c) || (c === '' && def === '') ? c : def);
 const num = (v, a, b, def) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : def);
 export const MAX_TEXT = 300;
+const MAX_CELLS = 3000; // letras em pé ou linhas desenhadas numa camada só
 
 /** O conteúdo de uma camada que veio de fora, nos limites. */
 export function cleanPiece(src, t, fontOk) {
@@ -40,6 +41,7 @@ export function cleanPiece(src, t, fontOk) {
     w: num(t?.w, 300, 900, 700), align: Math.round(num(t?.align, 0, 2, 0)), track: num(t?.track, -20, 200, 0), lead: num(t?.lead, -60, 300, 0),
     fit: t?.fit === true, col: t?.col === true, ink: inkOk(t?.ink, 1), plate: inkOk(t?.plate, ''), pad: num(t?.pad, 0, 200, 20),
     line: num(t?.line, 0, 40, 0), lineInk: inkOk(t?.lineInk, 0), hole: t?.hole === true,
+    rep: Math.round(num(t?.rep, 1, 30, 1)), repX: Math.round(num(t?.repX, 1, 20, 1)), rg: num(t?.rg, -60, 300, 0), alt: Math.round(num(t?.alt, 0, 2, 0)),
   };
 }
 
@@ -70,12 +72,14 @@ export function drawText(T, css, max = 2400) {
   const cells = []; // { s, x, y, k, turned }
   let W = 1;
   let H = 1;
+  let next = 0; // de uma cópia até a de baixo
   if (T.col) {
     const step = B * (1 + T.track / 100);
     const colW = B * (1.05 + T.lead / 100);
     const cols = lines.map((l) => [...l.replace(/\s+/g, '')]);
     W = B + colW * (cols.length - 1);
     H = Math.max(1, ...cols.map((l) => B + step * (l.length - 1)));
+    next = H + B * 0.15;
     cols.forEach((l, i) => l.forEach((s, j) => cells.push({ s, x: W - B / 2 - colW * i, y: B / 2 + step * j, mid: true, turned: TURNED.test(s), small: SMALL.test(s) })));
   } else {
     const boxes = lines.map((s) => {
@@ -90,12 +94,26 @@ export function drawText(T, css, max = 2400) {
       // primeira linha: pela tinta; as outras: altura de maiúscula e o espaço pedido
       y += i === 0 ? b.up * k : (T.fit ? b.up * k : cap) + (cap * (0.35 + T.lead / 100)) * (T.fit ? Math.min(k, 1.5) : 1);
       cells.push({ s: b.s, x: b.l * k + (T.fit ? 0 : ((W - b.w) * T.align) / 2), y, k });
+      if (i === boxes.length - 1) next = y + cap * (0.35 + T.lead / 100) + (T.fit ? b.dn * k : 0);
       if (i === boxes.length - 1 || T.fit) y += b.dn * k;
     });
     H = Math.max(1, y);
   }
+  // o mesmo texto de novo, pra baixo e pro lado
+  const over = Math.max(1, cells.length);
+  const nx = Math.min(T.repX || 1, Math.floor(MAX_CELLS / over) || 1);
+  const ny = Math.min(T.rep || 1, Math.floor(MAX_CELLS / over / nx) || 1);
+  if (nx * ny > 1) {
+    const add = ((T.rg || 0) / 100) * B;
+    const [sx, sy] = [Math.max(B * 0.2, W + B * 0.3 + add), Math.max(B * 0.2, next + add)];
+    const one = cells.splice(0);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) for (const o of one) cells.push({ ...o, x: o.x + sx * i, y: o.y + sy * j, i: i + j });
+    W += sx * (nx - 1);
+    H += sy * (ny - 1);
+  }
+  const thin = T.alt === 1 && nx * ny > 1; // uma cheia, uma só no contorno
   const edge = (T.line / 100) * B;
-  const pad = edge / 2 + (T.plate ? (T.pad / 100) * B : 0);
+  const pad = Math.max(edge, thin ? B * 0.022 : 0) / 2 + (T.plate ? (T.pad / 100) * B : 0);
   const k = Math.min(3, max / Math.max(W + pad * 2, H + pad * 2));
   c.width = Math.max(1, Math.ceil((W + pad * 2) * k));
   c.height = Math.max(1, Math.ceil((H + pad * 2) * k));
@@ -119,11 +137,14 @@ export function drawText(T, css, max = 2400) {
         if (o.s === 'ー') x.scale(1, -1);
       } else if (o.small) x.translate(B * 0.1, -B * 0.1);
     } else x.scale(o.k, o.k);
-    if (edge) {
-      x.lineWidth = edge;
+    if (T.alt === 2 && T.inks?.length) x.fillStyle = T.inks[(o.i || 0) % T.inks.length];
+    const hollow = thin && o.i % 2 === 1;
+    if (edge || hollow) {
+      x.lineWidth = Math.max(edge, hollow ? B * 0.022 : 0) / (o.k || 1);
+      if (hollow) x.strokeStyle = edge ? T.lineInk || T.ink : T.ink;
       x.strokeText(o.s, 0, 0);
     }
-    x.fillText(o.s, 0, 0);
+    if (!hollow) x.fillText(o.s, 0, 0);
     x.restore();
   }
   return { canvas: c, em: B * k };

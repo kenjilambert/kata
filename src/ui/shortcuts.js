@@ -4,8 +4,8 @@ import { getLang } from '../core/i18n.js';
 import { leave } from './motion.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Back', redo: 'Forward', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', space: 'Space' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Back', redo: 'Forward', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', space: 'Space' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 export const shortcutsLabel = () => tl('open');
@@ -39,7 +39,8 @@ export function bindShortcuts(actions, skip) {
       // com texto selecionado, Ctrl+C copia o texto
       else if (k === 'c' && !e.shiftKey && !e.repeat && !String(getSelection() || '')) run = actions.copy;
     } else if (e.repeat) return;
-    else if (k === ' ') run = e.target?.closest?.(ACTIVE) ? null : actions.lucky;
+    else if (k === ' ') run = e.target?.closest?.(ACTIVE) ? null : actions.shuffle || actions.lucky;
+    else if (k === 'r') run = actions.shuffle && actions.lucky; // a barra de espaço é do layout
     else if (k === 's') run = actions.save;
     else if (k === 'e') run = actions.png;
     else if (k === 'p') run = actions.pause;
@@ -62,7 +63,8 @@ export function openShortcuts() {
   document.querySelector('dialog.keys-dialog')?.close();
   const a = active || {};
   const rows = [
-    [a.lucky, [tl('space')], 'lucky'],
+    [a.shuffle, [tl('space')], 'shuffle'],
+    [a.lucky, [a.shuffle ? 'R' : tl('space')], 'lucky'],
     [a.save, ['S'], 'save'],
     [a.png, ['E'], 'png'],
     [a.copy, ['Ctrl', 'C'], 'copy'],
