@@ -103,6 +103,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     word.className = 'kh-word';
     word.textContent = tl('history') + ' ';
     listBtn.querySelector('.control-button-label').replaceChildren(word, `${at}/${count}`);
+    listBtn.classList.toggle('is-long', count > 9);
     listBtn.title = tl('history');
     listBtn.setAttribute('aria-label', `${tl('history')} ${at}/${count}`);
     listBtn.setAttribute('aria-expanded', String(!!open));

@@ -1697,6 +1697,17 @@ body {
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
+/* aberto pra cima: o arredondado troca de lado */
+.control-select.open.opens-up .control-select-trigger {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.control-select.opens-up .control-select-panel {
+  border: 1px solid var(--accent-2);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.5);
+}
+
 .control-select.open .control-select-panel {
   display: block;
   /* mesma entrada "sobe de leve" usada em outros painéis que abrem no
@@ -2197,6 +2208,11 @@ body {
 }
 .kh-toggle {
   font-variant-numeric: tabular-nums;
+}
+/* de 10/10 pra cima o número não cabia no botão */
+.ob-dock .kh-toggle.is-long {
+  font-size: 12px;
+  letter-spacing: -0.03em;
 }
 /* barra estreita: fica só o número da versão */
 @container (max-width: 359px) {

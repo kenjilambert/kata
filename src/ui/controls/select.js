@@ -51,7 +51,15 @@ export function createSelect({ label, options, value, onChange }) {
   function positionPanel() {
     const rect = trigger.getBoundingClientRect();
     panel.style.position = 'fixed';
-    panel.style.top = `${rect.bottom}px`;
+    // abre pra cima quando embaixo não cabe (a barra azul fica no pé da
+    // tela) e usa no máximo o espaço que existe
+    const below = window.innerHeight - rect.bottom - 8;
+    const above = rect.top - 8;
+    const up = below < Math.min(280, panel.scrollHeight) && above > below;
+    wrap.classList.toggle('opens-up', up);
+    panel.style.maxHeight = `${Math.max(80, Math.min(up ? 420 : 280, up ? above : below))}px`;
+    panel.style.top = up ? 'auto' : `${rect.bottom}px`;
+    panel.style.bottom = up ? `${window.innerHeight - rect.top}px` : 'auto';
     panel.style.left = `${rect.left}px`;
     panel.style.right = 'auto';
     panel.style.width = `${rect.width}px`;
