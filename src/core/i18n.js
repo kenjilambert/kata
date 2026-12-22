@@ -310,7 +310,7 @@ const STRINGS = {
     soundRepeatButton: 'Repetir',
 
     tabGradient: 'Gradiente',
-    tabIllusion: 'Ilusão',
+    tabIllusion: 'Labirinto',
     tabTexture: 'Textura',
     tabType: 'Fontes',
     gradientFrameFull: 'Tela cheia (ocupa o espaço todo)',
@@ -620,7 +620,7 @@ const STRINGS = {
     soundRepeatButton: 'Repeat',
 
     tabGradient: 'Gradient',
-    tabIllusion: 'Illusion',
+    tabIllusion: 'Maze',
     tabTexture: 'Texture',
     tabType: 'Type',
     gradientFrameFull: 'Full screen (fills all the space)',

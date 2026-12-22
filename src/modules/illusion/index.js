@@ -166,7 +166,7 @@ const L = {
     margin: 'Margin', grid: 'Grid', gridNone: 'None', frameHint: 'The cutout uses the shapes turned on in Shapes, in their order.',
     textSec: 'Text', textInput: 'What to write', textPh: 'A title for the poster', textOp: 'The text', to_over: 'On top', to_inside: 'Figure inside', to_cut: 'Cut out', to_invert: 'Inverts',
     textColor: 'Text color', textSize: 'Size', textPos: 'Where', tp_top: 'Top', tp_middle: 'Middle', tp_bottom: 'Bottom', textAlign: 'Align', ta_left: 'Left', ta_center: 'Center', ta_right: 'Right',
-    textHint: 'Figure inside: the illusion only shows inside the letters. Cut out: the letters punch through the figure.',
+    textHint: 'Figure inside: the figure only shows inside the letters. Cut out: the letters punch through the figure.',
     h_magnet: 'The grid is pulled toward the mouse and twists around it. Without the mouse, the magnet wanders on its own.',
     h_fraser: 'There are only circles, one inside the other. The twisted cord and the checkered back make it look like a spiral.',
     h_stairs: 'Steps around a courtyard that climb forever: the lit tiles go around climbing and never reach the top.',
@@ -533,7 +533,7 @@ export const illusionModule = {
     async function savePng() {
       if (pngBusy) return;
       pngBusy = true;
-      const name = `kata-ilusao-${S.kind}-${patternState.themeKey || 'kata'}.png`;
+      const name = `kata-maze-${S.kind}-${patternState.themeKey || 'kata'}.png`;
       try {
         downloadBlob(await exportBlob(getPngSize()), name);
         flashExportSuccess(pngEl);
@@ -1268,7 +1268,7 @@ export const illusionModule = {
             (res) => {
               paintRec();
               if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
-              downloadBlob(res.blob, `kata-ilusao-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+              downloadBlob(res.blob, `kata-maze-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
             },
             videoSize(ratio())
           );

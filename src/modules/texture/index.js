@@ -31,7 +31,7 @@ import { createTextureEngine } from './engine.js';
 const L = {
   pt: {
     source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_reaction: 'Reação',
-    reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Labirinto', r_coral: 'Coral', r_split: 'Divide',
+    reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Caminhos', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
     sub: 'Casas que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Onde dividir',
     subHint: 'Casas grandes onde a imagem é lisa, pequenas onde tem detalhe.', flowAlign: 'Formas seguem a imagem',
@@ -64,7 +64,7 @@ const L = {
   },
   en: {
     source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_reaction: 'Reaction',
-    reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Maze', r_coral: 'Coral', r_split: 'Split',
+    reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Paths', r_coral: 'Coral', r_split: 'Split',
     reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
     sub: 'Tiles that split', s0: 'Even', s1: 'One level', s2: 'Two levels', detail: 'Where to split',
     subHint: 'Big tiles where the picture is smooth, small where there is detail.', flowAlign: 'Shapes follow the picture',
@@ -163,7 +163,7 @@ const PRESETS = [
   { id: 'scan', name: { pt: 'Varredura', en: 'Scanlines' }, theme: 'vintage', state: { source: 'noise', noise: 'cloud', scale: 2.5, mode: 'lines', cell: 5, contrast: 160, bright: 0, invert: false, mix: false, turn: false, dist: 'glitch', amount: 80, lens: true, color: 'two', motion: true, speed: 'medium', seed: 258, flowAlign: true, layer2: 'none' } },
   { id: 'glitch', name: { pt: 'Falha', en: 'Glitch' }, state: { source: 'noise', noise: 'veins', mode: 'dither', cell: 8, dist: 'glitch', amount: 70, mix: true } },
   { id: 'mirror', name: { pt: 'Caleidoscópio', en: 'Kaleidoscope' }, state: { source: 'noise', noise: 'cells', scale: 3, mode: 'halftone', cell: 12, dist: 'mirror', amount: 40, turn: true } },
-  { id: 'grow', name: { pt: 'Labirinto vivo', en: 'Living maze' }, state: { source: 'reaction', reaction: 'maze', mode: 'tone', cell: 9, dist: 'none', contrast: 140 } },
+  { id: 'grow', name: { pt: 'Caminhos vivos', en: 'Living paths' }, state: { source: 'reaction', reaction: 'maze', mode: 'tone', cell: 9, dist: 'none', contrast: 140 } },
   { id: 'coral', name: { pt: 'Coral', en: 'Coral' }, state: { source: 'reaction', reaction: 'coral', mode: 'halftone', cell: 12, dist: 'none', layer2: 'outline', l2Mult: 4 } },
   { id: 'split', name: { pt: 'Casas que dividem', en: 'Splitting tiles' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'tone', cell: 8, sub: 2, detail: 60, dist: 'flow', amount: 30 } },
   { id: 'current', name: { pt: 'Correnteza', en: 'Current' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'halftone', cell: 11, flowAlign: true, dist: 'flow', amount: 50 } },
