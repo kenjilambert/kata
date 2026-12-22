@@ -32,6 +32,7 @@ Quando ele disser "publica", faça tudo sem pedir passo manual: leve pra `main`,
 - O CSP em `_headers` é fechado em `'self'`: biblioteca nova entra vendorizada em `src/vendor/`, não por CDN.
 - `src/modules/object-3d/rubik.js` é o modelo puro do cubo mágico (inteiros, testado); `engine.js` só desenha.
 - No Objeto, lados que dividem cor se diferenciam pelo ícone ou acabamento, nunca por cor fora do tema.
+- Jeitos de grão da Textura (`texture/grain.js`): medida sempre em casas e tempo só como ângulo. Regras, pesquisa e ideias pendentes de dither em `DITHER.md`.
 - Texto de interface entra em `pt` e `en` em `src/core/i18n.js`: o site é mostrado pra gente que só fala inglês.
 
 ## Módulo novo

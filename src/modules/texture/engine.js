@@ -2,9 +2,11 @@
 // com as formas do Kata bem pequenas, como pixel. Quatro jeitos (meio-tom,
 // pontilhado, forma por tom, linhas), distorções por cima e uma lente que
 // segue o mouse. O tempo anda num círculo: o vídeo emenda o fim no começo.
-// Camadas de tinta (ink.js) é outro shader, ligado só quando alguém usa.
+// Camadas de tinta (ink.js) e os jeitos de grão (grain.js) são outros
+// shaders, ligados só quando alguém usa.
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
+import { GRAINS, GRAIN_FRAG, BLUE_SIDE, blueNoise, isGrain } from './grain.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
 
 const MAX_TONES = 8;
@@ -568,6 +570,7 @@ export function createTextureEngine(canvas) {
   const revealProg = () => program('reveal', MAIN_FRAG.replace('precision highp float;', '#define REVEAL 1\nprecision highp float;'), { uAtlas: 0, uSrc: 1, uSim: 2, uPaint: 4, uMask: 5, uPre: 7 });
   const sepProg = () => program('sep', SEP_FRAG, { uPaint: 4, uMask: 5, uPre: 7 });
   const inkProg = () => program('ink', INK_FRAG, { uAtlas: 0, uPaint: 4, uSep: 6 });
+  const grainProg = () => program('grain', GRAIN_FRAG, { uPaint: 4, uMask: 5, uPre: 7, uBlue: 8, uPre2: 9 });
   gl.useProgram(prog);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -619,12 +622,38 @@ export function createTextureEngine(canvas) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  // média da imagem (mipmaps): só quando as casas gigantes do Revelar pedem
-  function preMips(on) {
+  // grão: o ruído azul e, na fatia, a imagem de meia volta depois
+  let blueTex = null;
+  function ensureBlue() {
+    gl.activeTexture(gl.TEXTURE8);
+    if (blueTex) return gl.bindTexture(gl.TEXTURE_2D, blueTex);
+    blueTex = mkTex();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, BLUE_SIDE, BLUE_SIDE, 0, gl.RGBA, gl.UNSIGNED_BYTE, blueNoise());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+  const pre2 = { tex: null, fb: null, w: 0, h: 0 };
+  function ensurePre2() {
+    gl.activeTexture(gl.TEXTURE9);
+    if (pre2.tex && pre2.w === canvas.width && pre2.h === canvas.height) return gl.bindTexture(gl.TEXTURE_2D, pre2.tex);
+    if (pre2.tex) gl.deleteTexture(pre2.tex);
+    pre2.fb = pre2.fb || gl.createFramebuffer();
+    pre2.tex = mkTex();
+    pre2.w = canvas.width;
+    pre2.h = canvas.height;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pre2.w, pre2.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pre2.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pre2.tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // média da imagem (mipmaps): só quando as casas gigantes do Revelar ou o
+  // grão pedem. smooth: mistura dois níveis, pra prévia e PNG lerem igual
+  function preMips(on, smooth) {
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, pre.tex);
     if (on) gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, on ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, !on ? gl.LINEAR : smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST);
   }
 
   // separação das tintas: quanto de cada uma em cada ponto (um canal por tinta)
@@ -982,7 +1011,7 @@ export function createTextureEngine(canvas) {
   let opts = {
     source: 'noise', noise: 'cloud', scale: 3, cell: 10, mode: 'tone', dist: 'flow', amount: 30, lens: true,
     contrast: 120, bright: 0, invert: false, color: 'palette', mix: false, turn: false, motion: true, speed: 1, seed: 1,
-    palette: null, shapes: [], shapeDefs: null, inks: 3, inkSlip: 0, inkAngle: 30, reveal: 'none',
+    palette: null, shapes: [], shapeDefs: null, inks: 3, inkSlip: 0, inkAngle: 30, force: 50, reveal: 'none',
   };
   let lens = [0.5, 0.5, 0];
   let lensTo = [0.5, 0.5, 0];
@@ -1012,6 +1041,11 @@ export function createTextureEngine(canvas) {
     }
     if (srcEl && srcEl.tagName === 'VIDEO') uploadSrc();
     ensurePre();
+    const grain = isGrain(opts.mode) && grainProg();
+    if (grain) {
+      ensureBlue();
+      ensurePre2();
+    }
     lens[0] += (lensTo[0] - lens[0]) * 0.2;
     lens[1] += (lensTo[1] - lens[1]) * 0.2;
     lens[2] += (lensTo[2] - lens[2]) * 0.12;
@@ -1025,24 +1059,41 @@ export function createTextureEngine(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, reacting ? sim.tex[sim.cur] : srcTex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, pre.fb);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (grain && opts.mode === 'slice') {
+      gl.uniform1f(UP.uTh, ((t * opts.speed) / loopSec) * Math.PI * 2 + Math.PI);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pre2.fb);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // segunda: as formas (e, por cima, as tintas onde elas valem)
     const mixed = paint.used && opts.paintOp === 'mode';
     const ink = (opts.mode === 'ink' || (mixed && opts.mode2 === 'ink')) && sepProg() && inkProg();
     const revOn = !!REVEALS[opts.reveal] && opts.motion && !still;
-    const rev = revOn && !(ink && opts.mode === 'ink' && !mixed) ? revealProg() : null;
+    // o jeito cobre o quadro todo: as formas nem são desenhadas
+    const covers = !mixed && ((ink && opts.mode === 'ink') || !!grain);
+    const rev = revOn && !covers ? revealProg() : null;
     uploadLayer(paint);
     uploadLayer(mask);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-    preMips(!!rev);
-    if (!ink || opts.mode !== 'ink' || mixed) {
+    preMips(!!rev || !!grain, !!grain);
+    if (!covers) {
       const u = rev ? rev.u : U;
       gl.useProgram(rev ? rev.p : prog);
       setUniforms(u, t, reacting, pal);
       gl.uniform4fv(u.uQuad, quad);
       gl.uniform1i(u.uData, 0);
       if (rev) setReveal(u, t);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (grain) {
+      const { p, u } = grain;
+      gl.useProgram(p);
+      setUniforms(u, t, reacting, pal);
+      gl.uniform1i(u.uGrain, GRAINS[opts.mode]);
+      gl.uniform1f(u.uForce, Math.max(0, Math.min(1, (opts.force ?? 50) / 100)));
+      gl.uniform1i(u.uWhere, mixed ? 1 : 0);
+      setReveal(u, revOn ? t : null);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (ink) {
@@ -1123,8 +1174,8 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uHasSrc, hasSrc ? 1 : 0);
     gl.uniform1f(U.uSrcAspect, srcAspect);
     gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' || opts.source === 'video' ? 2 : opts.source === 'reaction' && !reacting ? 0 : SOURCES[opts.source] ?? 0);
-    // nas tintas as casas são iguais e não tem camada por cima
-    const inky = opts.mode === 'ink';
+    // nas tintas e no grão as casas são iguais e não tem camada por cima
+    const inky = opts.mode === 'ink' || isGrain(opts.mode);
     gl.uniform1i(U.uSub, inky ? 0 : Math.max(0, Math.min(2, opts.sub || 0)));
     gl.uniform1f(U.uSubT, 0.08 + (1 - (opts.detail ?? 50) / 100) * 0.4);
     gl.uniform1i(U.uFlowAlign, opts.flowAlign && !inky ? 1 : 0);
@@ -1256,7 +1307,7 @@ export function createTextureEngine(canvas) {
   // tamanho de cada casa; o desenho de cada forma vem do catálogo do Kata
   // SVG sai com a imagem inteira: o Revelar fica de fora
   function exportSVG() {
-    if (!opts.palette || opts.mode === 'lines' || !shapeN) return null;
+    if (!opts.palette || opts.mode === 'lines' || isGrain(opts.mode) || !shapeN) return null;
     still = true;
     try {
       return opts.mode === 'ink' ? inkSVG() : gridSVG();

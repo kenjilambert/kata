@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/core/palette.js';
 import { inkPlan, inkCount, plates } from '../src/modules/texture/ink.js';
+import { blueNoise, BLUE_SIDE, GRAINS, GRAIN_FRAG, isGrain } from '../src/modules/texture/grain.js';
 import { revealLevels } from '../src/modules/texture/reveal.js';
 
 const pal = (key) => ({ bg: PRESETS[key].background, colors: PRESETS[key].colors.map((c) => c.color) });
@@ -43,4 +44,23 @@ test('Revelar: a casa gigante cabe na imagem', () => {
   assert.equal(revealLevels('tone', 6, 1000, 1000), 0);
   assert.equal(revealLevels('center', 6, 1000, 1000), 3);
   assert.ok(40 * 2 ** revealLevels('split', 40, 1000, 1000) <= 1000 / 2);
+});
+
+test('Ruído azul: todo tom aparece igual, e vizinhos são bem diferentes', () => {
+  const px = blueNoise();
+  const v = Array.from({ length: BLUE_SIDE ** 2 }, (_, i) => px[i * 4]);
+  const count = new Array(256).fill(0);
+  v.forEach((x) => count[x]++);
+  assert.ok(count.every((n) => n === BLUE_SIDE ** 2 / 256));
+  // ruído comum daria perto de 85 de diferença média entre vizinhos
+  let sum = 0;
+  v.forEach((x, i) => (sum += Math.abs(x - v[(i - (i % BLUE_SIDE)) + ((i + 1) % BLUE_SIDE)])));
+  assert.ok(sum / v.length > 95, `média ${sum / v.length}`);
+});
+
+test('Grão: o tempo só entra como ângulo, pra o vídeo emendar', () => {
+  assert.ok(Object.keys(GRAINS).every(isGrain));
+  assert.equal(isGrain('ink'), false);
+  const uses = GRAIN_FRAG.replace('uniform float uTh;', '').match(/.*uTh.*/g) || [];
+  assert.ok(uses.length > 0 && uses.every((l) => /(sin|cos)\(uTh/.test(l)), uses.join('\n'));
 });

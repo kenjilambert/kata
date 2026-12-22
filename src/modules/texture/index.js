@@ -28,6 +28,7 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { createTextureEngine } from './engine.js';
 import { inkCount } from './ink.js';
+import { GRAINS, isGrain } from './grain.js';
 import { openVideo, isVideoFile } from './video.js';
 
 const L = {
@@ -45,6 +46,13 @@ const L = {
     videoFail: 'Este navegador não abre esse vídeo. Tente um MP4 comum (H.264) ou WebM.', recAt: 'Gravando {a}/{b} s',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
     texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe', m_ink: 'Camadas de tinta',
+    m_dust: 'Poeira', m_hair: 'Pelo', m_slice: 'Fatia', m_pull: 'Arrasto', m_pore: 'Poro',
+    h_dust: 'Blocos grandes onde a imagem é lisa, pontos miúdos onde tem detalhe.',
+    h_hair: 'Os pontos viram fios que seguem o contorno da imagem.',
+    h_slice: 'A imagem em cortes: cada um com outro momento, outro zoom e outro tamanho de ponto.',
+    h_pull: 'Faixas da imagem puxadas pro lado até esticar.',
+    h_pore: 'Bolinhas presas no relevo da imagem, que incham e apertam com ela.',
+    f_dust: 'Quanto detalhe', f_hair: 'Comprimento do fio', f_slice: 'Quantos cortes', f_pull: 'Quanto puxa', f_pore: 'Relevo',
     h_ink: 'A imagem vira tintas do tema, uma impressa por cima da outra, cada uma com a sua forma e o seu ângulo.',
     inks: 'Quantas tintas', inkSlip: 'Desalinhar', inkAngle: 'Ângulo das tintas', inkBy: 'Separar as tintas', by_palette: 'Pelo tom', by_image: 'Pela cor',
     h_fit: 'Cada casa escolhe a forma e o giro que mais parecem com aquele pedaço da imagem. As bordas viram desenho, como letras numa arte feita de texto.',
@@ -54,7 +62,7 @@ const L = {
     mode2: 'Jeito pintado', brush: 'Tamanho do pincel', eraser: 'Borracha', clearPaint: 'Limpar pintura',
     paintHint: 'Com o pincel ligado, arrastar na imagem pinta. A pintura fica por cima de tudo e sai no PNG, no vídeo e no SVG.',
     mask: 'Texto na imagem', maskOn: 'Recortar com texto', maskText: 'Texto', maskSide: 'A textura fica', ms_in: 'Dentro das letras', ms_out: 'Fora das letras',
-    svg: 'SVG', svgLines: 'O SVG sai nos outros jeitos; Linhas só em PNG.', svgMany: 'Casas demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas',
+    svg: 'SVG', svgLines: 'O SVG sai nos outros jeitos; Linhas só em PNG.', svgGrain: 'Esse jeito é feito de pontos demais pro SVG: use o PNG.', svgMany: 'Casas demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas',
     svgSub: 'O SVG sai só com casas iguais: deixe "Casas que se dividem" em Iguais e "Camada por cima" em Nada, ou use o PNG.',
     h_tone: 'Cada tom pede uma forma: as mais vazias no claro, as mais cheias no escuro.',
     h_halftone: 'A forma cresce onde a imagem é escura, como um meio-tom de jornal.',
@@ -86,6 +94,13 @@ const L = {
     videoFail: "This browser can't open that video. Try a regular MP4 (H.264) or WebM.", recAt: 'Recording {a}/{b} s',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
     texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_ink: 'Ink layers',
+    m_dust: 'Dust', m_hair: 'Hair', m_slice: 'Slice', m_pull: 'Pull', m_pore: 'Pore',
+    h_dust: 'Big blocks where the picture is smooth, tiny dots where there is detail.',
+    h_hair: 'The dots become strands that follow the outline of the picture.',
+    h_slice: 'The picture in cuts: each with another moment, another zoom and another dot size.',
+    h_pull: 'Bands of the picture pulled sideways until they stretch.',
+    h_pore: 'Dots stuck to the relief of the picture, swelling and tightening with it.',
+    f_dust: 'How much detail', f_hair: 'Strand length', f_slice: 'How many cuts', f_pull: 'How far it pulls', f_pore: 'Relief',
     h_ink: 'The picture becomes theme inks printed one over the other, each with its own shape and angle.',
     inks: 'How many inks', inkSlip: 'Misprint', inkAngle: 'Ink angle', inkBy: 'Split the inks', by_palette: 'By tone', by_image: 'By color',
     h_fit: 'Each tile picks the shape and turn that look most like that piece of the picture. Edges become drawing, like letters in text art.',
@@ -95,7 +110,7 @@ const L = {
     mode2: 'Painted style', brush: 'Brush size', eraser: 'Eraser', clearPaint: 'Clear painting',
     paintHint: 'With the brush on, dragging on the picture paints. The painting sits on top of everything and goes into the PNG, video and SVG.',
     mask: 'Text on the picture', maskOn: 'Cut out with text', maskText: 'Text', maskSide: 'The texture stays', ms_in: 'Inside the letters', ms_out: 'Outside the letters',
-    svg: 'SVG', svgLines: 'SVG works in the other styles; Lines is PNG only.', svgMany: 'Too many tiles for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes',
+    svg: 'SVG', svgLines: 'SVG works in the other styles; Lines is PNG only.', svgGrain: 'This style has too many dots for SVG: use PNG.', svgMany: 'Too many tiles for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes',
     svgSub: 'SVG only works with even tiles: set "Tiles that split" to Even and "Layer on top" to None, or use PNG.',
     h_tone: 'Each tone asks for a shape: the emptiest in the light, the fullest in the dark.',
     h_halftone: 'The shape grows where the picture is dark, like newspaper halftone.',
@@ -168,6 +183,8 @@ export const textureState = {
   inks: 3,
   inkSlip: 20,
   inkAngle: 30,
+  // jeitos de grão (poeira, pelo, fatia, arrasto, poro)
+  force: 50,
   reveal: 'none',
 };
 const DEFAULT_STATE = structuredClone(textureState);
@@ -177,6 +194,11 @@ const PRESET_BASE = { scale: 3, mode: 'tone', cell: 14, contrast: 130, bright: 0
 
 // cada preset mostra um jeito diferente
 const PRESETS = [
+  { id: 'dust', name: { pt: 'Poeira', en: 'Dust' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'dust', cell: 7, contrast: 190, force: 75, dist: 'flow', amount: 50 } },
+  { id: 'hair', name: { pt: 'Pelo', en: 'Hair' }, state: { source: 'noise', noise: 'cells', scale: 1.5, mode: 'hair', cell: 10, contrast: 150, force: 60, dist: 'flow', amount: 60 } },
+  { id: 'slice', name: { pt: 'Fatia', en: 'Slice' }, state: { source: 'gradient', mode: 'slice', cell: 8, contrast: 140, force: 70, dist: 'flow', amount: 60 } },
+  { id: 'pull', name: { pt: 'Arrasto', en: 'Pull' }, state: { source: 'gradient', mode: 'pull', cell: 9, contrast: 150, force: 80, dist: 'none', seed: 3 } },
+  { id: 'pore', name: { pt: 'Poro', en: 'Pore' }, state: { source: 'noise', noise: 'cells', scale: 1.5, mode: 'pore', cell: 14, contrast: 150, force: 60, dist: 'flow', amount: 40 } },
   { id: 'riso', name: { pt: 'Risografia', en: 'Risograph' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 14, contrast: 150, inks: 3, inkSlip: 20, inkAngle: 30, dist: 'flow', amount: 50 } },
   { id: 'misprint', name: { pt: 'Fora de registro', en: 'Off register' }, theme: 'nordico', state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 18, contrast: 170, bright: -12, inks: 3, inkSlip: 85, inkAngle: 45, dist: 'swirl', amount: 60 } },
   { id: 'birth', name: { pt: 'Nasce do centro', en: 'Born from center' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'ink', cell: 12, contrast: 150, inks: 3, inkSlip: 0, inkAngle: 30, dist: 'none', reveal: 'center' } },
@@ -202,10 +224,12 @@ const PRESETS = [
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
 ];
 
+const MODES = ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink', ...Object.keys(GRAINS)];
+
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
   scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
-  detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
+  force: [0, 100, 5], detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
 const LINK_OPTIONS = {
@@ -213,7 +237,7 @@ const LINK_OPTIONS = {
   source: ['noise', 'gradient', 'reaction'],
   noise: ['cloud', 'cells', 'veins', 'grain'],
   reaction: ['spots', 'maze', 'coral', 'split'],
-  mode: ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'],
+  mode: MODES,
   mode2: ['tone', 'halftone', 'dither', 'fit', 'ink'],
   reveal: ['none', 'center', 'sweep', 'tone', 'split'],
   dist: ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'],
@@ -629,7 +653,8 @@ export const textureModule = {
       if (!own()) S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
-      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'ink', 'ink']);
+      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'ink', 'ink', ...Object.keys(GRAINS)]);
+      S.force = pick([30, 50, 70, 90]);
       S.inks = pick([2, 3, 3, 4]);
       S.inkSlip = pick([0, 15, 30, 60]);
       S.inkAngle = pick([0, 15, 30, 45]);
@@ -653,6 +678,7 @@ export const textureModule = {
       S.invert = Math.random() < 0.2;
       S.color = S.mode === 'ink' ? S.color : pick(['palette', 'palette', 'two']);
       if (S.mode === 'ink') S.cell = pick([7, 9, 12, 16, 20]);
+      if (isGrain(S.mode)) S.cell = pick([6, 8, 10, 14, 20]);
       S.seed = 1 + Math.floor(Math.random() * 996);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
@@ -804,11 +830,15 @@ export const textureModule = {
 
       // textura
       const modeEls = [
-        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'], { rebuild: true }),
+        seg('mode', MODES, { rebuild: true }),
         hint(tl('h_' + S.mode)),
         createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
       ];
       const inky = S.mode === 'ink';
+      // no grão a posição, o giro e o tamanho do ponto já vêm da imagem
+      const grainy = isGrain(S.mode);
+      const plain = !inky && !grainy;
+      if (grainy) modeEls.push(createSlider({ label: tl('f_' + S.mode), min: 0, max: 100, step: 5, value: S.force, def: DEFAULT_STATE.force, formatValue: (v) => `${v}%`, onChange: (v) => ((S.force = v), update()) }).el);
       if (inky) {
         const max = inkCount(paletteFromPattern(patternState));
         if (max > 1) modeEls.push(createStepper({ label: tl('inks'), min: 2, max, step: 1, value: Math.min(S.inks, max), onChange: (v) => ((S.inks = v), update()) }).el);
@@ -826,9 +856,9 @@ export const textureModule = {
       }
       // no encaixe a forma e o giro já vêm da imagem
       if (S.mode === 'halftone' || S.mode === 'dither' || inky) modeEls.push(toggle('mix'));
-      if (S.mode !== 'lines' && S.mode !== 'fit') modeEls.push(toggle('turn'));
-      if (S.mode !== 'lines' && S.mode !== 'fit' && !inky) modeEls.push(toggle('flowAlign'));
-      if (S.mode !== 'lines' && !inky) {
+      if (S.mode !== 'lines' && S.mode !== 'fit' && !grainy) modeEls.push(toggle('turn'));
+      if (S.mode !== 'lines' && S.mode !== 'fit' && plain) modeEls.push(toggle('flowAlign'));
+      if (S.mode !== 'lines' && plain) {
         modeEls.push(
           createSegmented({
             label: tl('sub'),
@@ -839,7 +869,7 @@ export const textureModule = {
         );
         if (S.sub > 0) modeEls.push(slider('detail', 0, 100, 5), hint(tl('subHint')));
       }
-      if (!inky) modeEls.push(
+      if (plain) modeEls.push(
         createSegmented({
           label: tl('layer'),
           options: ['none', 'fill', 'outline'].map((v) => ({ value: v, label: tl('l_' + v) })),
@@ -847,7 +877,7 @@ export const textureModule = {
           onChange: (v) => ((S.layer2 = v), update(), buildSidebar()),
         }).el
       );
-      if (S.layer2 !== 'none' && !inky)
+      if (S.layer2 !== 'none' && plain)
         modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
       sidebar.appendChild(createSection(tl('texture'), modeEls, { id: 'tx-texture' }));
 
@@ -859,8 +889,8 @@ export const textureModule = {
         toggle('posterize', true),
       ];
       if (S.posterize) adjEls.push(createStepper({ label: tl('levels'), min: 2, max: 6, step: 1, value: S.levels, onChange: (v) => ((S.levels = v), update()) }).el);
-      if (!inky) adjEls.push(toggle('edges', true));
-      if (S.edges && !inky) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
+      if (plain) adjEls.push(toggle('edges', true));
+      if (S.edges && plain) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
       sidebar.appendChild(createSection(tl('adjust'), adjEls, { id: 'tx-adjust' }));
 
       // distorção
@@ -915,7 +945,7 @@ export const textureModule = {
       sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', collapsed: !S.maskOn }));
 
       // formas e cores: os blocos de todas as abas
-      if (S.mode !== 'lines')
+      if (S.mode !== 'lines' && !grainy)
         sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
       const colorModes = ['palette', 'two', ...(own() ? ['image'] : [])];
       if (!colorModes.includes(S.color)) S.color = 'palette';
@@ -982,6 +1012,7 @@ export const textureModule = {
         onClick: () => {
           if (engine.isRecording()) return showToast(tl('waitRec'));
           if (S.mode === 'lines') return showToast(tl('svgLines'));
+          if (isGrain(S.mode)) return showToast(tl('svgGrain'));
           // o SVG sai só da grade simples: casas que dividem e a camada de
           // cima ficariam de fora, então avisa em vez de sair diferente
           if (S.mode !== 'ink' && (S.sub > 0 || (S.layer2 && S.layer2 !== 'none'))) return showToast(tl('svgSub'));
