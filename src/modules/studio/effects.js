@@ -16,6 +16,7 @@
 
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
 import { MORE } from './effects-more.js';
+import { NEW } from './effects-new.js';
 import { cleanMods } from './modulate.js';
 
 const r = (k, pt, en, min, max, step, def, unit = '%', lo = min, hi = max) => ({ k, n: [pt, en], t: 'r', min, max, step, def, unit, lo, hi });
@@ -476,6 +477,7 @@ export const EFFECTS = [
 ];
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
+EFFECTS.push(...NEW({ r, n, s, b, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
