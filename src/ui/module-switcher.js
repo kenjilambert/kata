@@ -15,7 +15,7 @@ import { createDitherCover } from './ditherCover.js';
 import { showToast } from './toast.js';
 import { swapIn } from './motion.js';
 import { watchPanels } from './panelMotion.js';
-import { showWhile, loaderFor } from './loader.js';
+import { showWhile, loadHeavy, loaderFor } from './loader.js';
 import { createPhoneSheet } from './phoneSheet.js';
 
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
@@ -392,13 +392,14 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     // a mancha vem do lado da aba nova
     const fromIndex = current ? modules.indexOf(current) : -1;
     const toIndex = modules.indexOf(mod);
+    let ready = () => document.getElementById('boot')?.remove();
     try {
       markActiveTab(mod);
       // baixa o código ANTES de desmontar a aba atual — se a rede falhar, a
       // aba de antes continua inteira na tela
       let impl;
       try {
-        impl = await showWhile(resolveImpl(mod), content, loaderFor(mod.id));
+        impl = await (current ? showWhile(resolveImpl(mod), content, loaderFor(mod.id)) : resolveImpl(mod));
       } catch (err) {
         console.error(`Kata: falha ao carregar o módulo "${mod.id}"`, err);
         if (recoverByReload(mod)) {
@@ -411,6 +412,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         return;
       }
       if (current) await cover.hide(toIndex >= fromIndex);
+      ready = await loadHeavy(loaderFor(mod.id));
       sheet.detach();
       if (current?.impl?.unmount) current.impl.unmount();
       content.innerHTML = '';
@@ -424,6 +426,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       console.error(`Kata: falha ao abrir o módulo "${mod.id}"`, err);
       showToast(t('moduleLoadError'), { kind: 'error' });
     } finally {
+      await ready();
       busy = false;
       // a aba clicada durante a troca roda em QUALQUER saída (sucesso,
       // falha de rede, erro no mount) — senão ficava guardada e pulava

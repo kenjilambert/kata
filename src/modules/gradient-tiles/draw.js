@@ -330,6 +330,13 @@ export function createGradientPainter() {
         const { shapeKey, orientation } = cellAssignments[r * cols + c];
         const cx = offX + c * cellSize + cellSize / 2;
         const cy = offY + r * cellSize + cellSize / 2;
+        if (scale >= 1) {
+          // forma do tamanho da casa: começa e acaba em pixel inteiro, senão
+          // sobra um fio de fundo entre duas vizinhas da mesma cor
+          const px = Math.ceil(cellSize);
+          drawVideoShape(ctx, shapeKey, orientation, Math.floor(cx - cellSize / 2) + px / 2, Math.floor(cy - cellSize / 2) + px / 2, px, 1, color);
+          continue;
+        }
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
       }
     }

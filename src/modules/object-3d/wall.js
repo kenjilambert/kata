@@ -109,7 +109,7 @@ export function wallText(text, w, h) {
       else lines.push(wd);
     }
     const wide = Math.max(...lines.map((l) => [...l].length));
-    const fit = Math.min((w - 1) / (wide * (GLYPH_W + 1) - 1), (h - 1) / (lines.length * (GLYPH_H + 1) - 1));
+    const fit = Math.min((w - 2) / (wide * (GLYPH_W + 1) - 1), (h - 2) / (lines.length * (GLYPH_H + 1) - 1));
     if (!best || fit > best.fit) best = { lines, fit };
   }
   return { lines: best.lines, k: Math.max(1, Math.floor(best.fit)), fits: best.fit >= 1 };

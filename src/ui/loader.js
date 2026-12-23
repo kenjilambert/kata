@@ -40,6 +40,33 @@ export function showWhile(promise, host, kind = 'tiles', delay = 220) {
   return promise;
 }
 
+const frames = (n) =>
+  new Promise((done) => {
+    const guard = setTimeout(done, 200); // aba escondida não tem quadro
+    const next = () => (n-- > 0 ? requestAnimationFrame(next) : (clearTimeout(guard), done()));
+    next();
+  });
+
+/** Montar uma aba pesada trava a página, e nenhum relógio de JS anda. Este
+ *  entra na tela ANTES, invisível, e é o CSS que o acende se demorar.
+ *  Devolve a função que espera o primeiro desenho da aba e tira tudo. */
+export async function loadHeavy(kind) {
+  let box = document.getElementById('boot'); // a abertura já trouxe o dela
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'kl-over kl-late';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-label', getLang() === 'en' ? 'Loading' : 'Carregando');
+    box.append(createLoader(kind));
+    document.body.append(box);
+    await frames(2);
+  }
+  return async () => {
+    await frames(2);
+    box.remove();
+  };
+}
+
 /** O mesmo, dentro de um botão: as peças aparecem na hora, e só então a conta começa. */
 export async function workInButton(el, job) {
   const mark = createLoader('dots');

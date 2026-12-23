@@ -147,9 +147,6 @@ export function createMazePlay({ host, canvas, maze, tl, onWin, onQuit }) {
       x.fill();
     }
     const [ax, ay] = px(walk.done ? out : grid[walk.at].c);
-    // o placar sai do caminho: fica no canto de baixo se a peça está em cima
-    const low = chip.classList.contains('is-low');
-    if (low ? ay > layer.height * 0.72 : ay < layer.height * 0.28) chip.classList.toggle('is-low');
     x.fillStyle = piece;
     x.beginPath();
     x.arc(ax, ay, R, 0, 7);

@@ -15,6 +15,8 @@ export function createSegmented({ label, options, value, onChange, tiles = false
 
   const row = document.createElement('div');
   row.className = 'segmented-row' + (tiles ? ' segmented-tiles' : '');
+  // 5 ou 6 nomes compridos não cabem lado a lado: viram duas linhas
+  if (tiles && options.length > 4 && options.some((o) => o.label.length > 6)) row.classList.add(`tiles-${options.length}`);
   row.setAttribute('role', 'radiogroup');
   row.setAttribute('aria-label', label);
   wrap.appendChild(row);

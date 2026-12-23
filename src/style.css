@@ -57,7 +57,8 @@
   --text-muted: rgba(241, 238, 192, 0.62);
   --accent: #ea4530;
   --accent-2: #3aa1d8;
-  --accent-text: #f1eec0;
+  /* preto no vermelho: 5,4 de contraste (o creme dava 3,3) */
+  --accent-text: #0a0a0a;
   /* texto em cima do azul: creme no azul dá 2,4:1 (ilegível em texto
      pequeno); o preto do fundo dá ~6,9:1. */
   --on-accent: var(--bg);
@@ -1052,7 +1053,7 @@ body {
 }
 
 .frame-picker-caption {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1406,7 +1407,7 @@ body {
 
 .toggle-switch.on .toggle-switch-knob {
   transform: translateX(18px);
-  background: var(--accent-text);
+  background: var(--text);
   border-color: var(--accent-2);
 }
 
@@ -3639,11 +3640,15 @@ body {
   flex-direction: column;
   gap: 4px;
   padding: 8px 2px 6px;
-  font-size: 10.5px;
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   white-space: normal;
   text-align: center;
 }
+.segmented-tiles:is(.tiles-5, .tiles-6) { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.segmented-tiles:is(.tiles-5, .tiles-6) > .segmented-option { grid-column: span 2; }
+.tiles-5 > .segmented-option:nth-last-of-type(-n + 2) { grid-column: span 3; }
 .segmented-tiles .segmented-icon svg {
   width: 20px;
   height: 20px;
@@ -4877,7 +4882,7 @@ body {
 .ph-tile.is-on canvas { outline-color: var(--accent); }
 .ph-tile:focus-visible { outline: none; }
 .ph-tile:focus-visible canvas,
-.ph-add:focus-visible { outline: 2px solid var(--accent-2); }
+.ph-add:focus-visible { outline: 2px solid var(--text); }
 .ph-add {
   aspect-ratio: 1;
   align-self: start;
@@ -5361,7 +5366,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .pp-host .ph-patterns > .control { flex: none; width: 150px; }
   .pp-host .ph-tile { flex: none; width: 74px; font-size: 11px; }
   .pp-host .ph-tile canvas { aspect-ratio: 4 / 3; }
-  .pp-host .ph-tile span { white-space: nowrap; }
+  .pp-host .ph-tile span { line-height: 1.2; }
   .pp-host .ph-forms .ph-tile { width: 48px; }
   .pp-host .ph-forms .ph-tile canvas { aspect-ratio: 1; }
   .pp-in-presets .pp-host .ph-tile { width: 96px; font-size: 12px; }
@@ -6262,7 +6267,9 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 
 /* ---- jogar o labirinto (illusion/play.js) ---- */
 
-.ob-timer.il-play-chip.is-low { top: auto; bottom: 12px; }
+/* jogando, o placar tem a própria faixa em cima do desenho */
+.il-preview.il-playing { padding-top: 58px; background: none; }
+.il-playing > .il-play-chip { top: 8px; left: 0; }
 .il-play { position: absolute; pointer-events: none; }
 .il-preview.il-playing { cursor: grab; touch-action: none; }
 .il-preview.il-playing:active { cursor: grabbing; }
@@ -6306,10 +6313,17 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   .dk-fold svg { transition: transform 0.2s var(--ease-smooth); }
   .dk-fold:hover svg { transform: translateY(2px); }
   .dk-fold:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-  .ob-dock.is-folded { padding: 0; }
-  .ob-dock.is-folded > :not(.dk-fold) { display: none; }
-  .ob-dock.is-folded > .dk-fold { position: static; width: 100%; height: 44px; margin: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-radius: inherit; }
-  .is-folded > .dk-fold span { display: block; }
+  /* recolhida: uma linha só, com o que mais se usa */
+  .ob-dock.is-folded { flex-direction: row; align-items: center; gap: 6px; padding: 6px; }
+  .ob-dock.is-folded :is(.ob-dock-row, .ob-dock-tail, :has(> .kh-row)) { display: contents; }
+  .ob-dock.is-folded .kh-row ~ * { display: none; }
+  .ob-dock.is-folded :is(.dk-studio-row, .ob-dock-presets, .control-button:not(.kh-back, .kh-forward, .dk-star, .dk-png, .dk-video)) { display: none; }
+  .is-folded .control-button { height: 38px; min-height: 0; padding: 0 6px; }
+  .is-folded :is(.kh-back, .kh-forward, .dk-star) { flex: none; width: 34px; padding: 0; }
+  .is-folded :is(.dk-png, .dk-video) { flex: 1 1 0; min-width: 0; }
+  /* gravando, o contador precisa do espaço */
+  .is-folded:has(.dk-video:is(.vt-recording, .is-busy)) .control-button:not(.dk-video) { display: none; }
+  .ob-dock.is-folded > .dk-fold { position: static; order: 1; flex: none; width: 34px; height: 38px; margin: 0; border-radius: var(--radius-sm); }
   .is-folded > .dk-fold svg { transform: rotate(180deg); }
   .is-folded > .dk-fold:hover svg { transform: rotate(180deg) translateY(2px); }
   .is-folded > .dk-fold::after { content: none; }
@@ -6317,3 +6331,20 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 /* só o Studio é vermelho cheio no topo; a Galeria aberta fica creme */
 .gallery-button.active:not(.studio-button) { background: var(--text); border-color: var(--text); color: var(--bg); }
 .gallery-button.active:not(.studio-button) svg { color: var(--accent); }
+
+/* chave: o dedo acerta 44px, o desenho continua pequeno */
+.toggle-switch::after { content: ''; position: absolute; inset: -12px -8px; }
+@media (max-width: 768px) {
+  .gi-stage-tabs-label { font-size: 12px; }
+  .theme-arrow-button { width: 40px; height: 40px; }
+  .draw-close-btn { position: relative; }
+  .draw-close-btn::after { content: ''; position: absolute; inset: -8px; }
+}
+
+/* carregador que o CSS acende sozinho: anda mesmo com a página travada */
+.kl-late { position: fixed; z-index: 39; opacity: 0; animation: kl-late 0.2s 0.3s ease-out forwards; }
+@keyframes kl-late { to { opacity: 1; } }
+.kl-late .kl { zoom: 3; }
+.kl-late .kl i { will-change: transform; }
+/* a faixa rápida já tem a linha dela */
+.ob-quick + .control-section { border-top: 0; padding-top: 0; }
