@@ -114,6 +114,7 @@ function mountSheet(panel, id) {
   const tops = new Map(); // rolagem de cada seção
 
   const grab = make('button', 'ps-grab');
+  grab.setAttribute('aria-label', getLang() === 'en' ? 'Close menu' : 'Fechar menu');
   const sheet = make('div', 'ps-sheet is-shut');
   const bar = make('div', 'ps-bar pp-tabs pp-roll');
   bar.setAttribute('role', 'toolbar');

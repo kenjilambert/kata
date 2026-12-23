@@ -1203,6 +1203,7 @@ export const objectModule = {
       const input = document.createElement('input');
       input.type = 'color';
       input.className = 'background-color-input';
+      input.setAttribute('aria-label', tl(labelKey));
       input.value = get();
       input.addEventListener('input', () => {
         set(input.value);
