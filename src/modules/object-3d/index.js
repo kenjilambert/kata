@@ -540,8 +540,16 @@ export const objectModule = {
         showToast(tl('recFail'), { kind: 'error' });
         return;
       }
-      setButtonLabel(recBtn.el, tl('stop'));
       if (period) showToast(tl('loopRec'));
+      // quanto já gravou, no próprio botão de parar
+      const eng = engine;
+      const t0 = performance.now();
+      const paint = () => {
+        if (engine !== eng || !eng.isRecording()) return clearInterval(tick);
+        setButtonLabel(recBtn.el, `${tl('stop')} ${Math.floor((performance.now() - t0) / 1000)} s`);
+      };
+      const tick = setInterval(paint, 250);
+      paint();
     }
     async function finishVideo() {
       const eng = engine;

@@ -114,9 +114,12 @@ export function createGradientTilesEngine(outputCanvas) {
     // partir do tamanho real da caixa na tela (ver computeFullBox em
     // index.js), pra forma não sair borrada de tanto ser esticada por CSS
     // num monitor grande. Os formatos fixos seguem no padrão.
-    const out = lock || computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    // em "Tela" a imagem tem a proporção exata da moldura: a da grade é
+    // arredondada, e esticava as formas uns 3 a 8%
+    const shape = options.maxDim && options.ratio > 0 ? [options.ratio, 1] : [cols, rows];
+    const out = lock || computeOutputSize(shape[0], shape[1], clampOutputDim(options.maxDim));
     lastOut = out;
-    const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
+    const gifOut = computeOutputSize(shape[0], shape[1], GIF_MAX_DIM);
     // snapshot raso: no worker vira uma cópia estrutural de qualquer jeito;
     // no fallback o pintor só lê. Quem dimensiona o canvas é o runtime (no
     // modo worker o <canvas> daqui nem aceita mais width/height).

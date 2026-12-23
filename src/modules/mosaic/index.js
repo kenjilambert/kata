@@ -266,8 +266,19 @@ export const mosaicModule = {
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
-      const h = Math.max(160, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12));
+      // no computador o palco já tem altura certa: passar dela espremia a imagem
+      const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
+      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12)));
       return { w: Math.round(w), h: Math.round(h) };
+    }
+
+    // o mosaico inteiro cabe no palco, como nas outras abas: os azulejos são
+    // inteiros, então a proporção nunca bate exata com a da área livre
+    function fitHeight() {
+      const vb = preview.querySelector('svg')?.viewBox.baseVal;
+      const wide = window.matchMedia('(min-width: 769px)').matches;
+      preview.style.margin = '0 auto';
+      preview.style.maxWidth = wide && vb?.height && !document.fullscreenElement ? `${Math.floor((computeFullBox().h * vb.width) / vb.height)}px` : '';
     }
 
     function shuffle() {
@@ -447,6 +458,7 @@ export const mosaicModule = {
         maskImageEl: state.maskImageEl,
       });
       preview.innerHTML = svg;
+      fitHeight();
       // creme atrás da silhueta preta, só na tela: no escuro ela não aparecia
       preview.style.background = isBlackSilhouette() ? CREAM : '';
       exportSection?.refresh();
@@ -923,6 +935,7 @@ export const mosaicModule = {
     // canvas.
     let resizeRaf = null;
     const onResize = () => {
+      fitHeight();
       if (state.format !== 'full') return;
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {

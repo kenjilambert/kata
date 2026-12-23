@@ -205,8 +205,11 @@ export function createSoundTilesEngine(outputCanvas) {
     options.cols = cols;
     options.rows = rows;
     // gravando, o canvas não muda de tamanho por nada: quebraria o vídeo
-    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
-    const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
+    // em "Tela" a imagem tem a proporção exata da moldura: a da grade é
+    // arredondada, e esticava as formas uns 3 a 8%
+    const shape = options.maxDim && options.ratio > 0 ? [options.ratio, 1] : [cols, rows];
+    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(shape[0], shape[1], clampOutputDim(options.maxDim));
+    const gifOut = computeOutputSize(shape[0], shape[1], GIF_MAX_DIM);
     if (bandCount() !== prevBandCount) rebuildLevels();
     if (analyser) analyser.smoothingTimeConstant = Math.min(0.95, Math.max(0, options.smoothing));
     // snapshot raso: no worker vira uma cópia estrutural de qualquer jeito;

@@ -6,7 +6,7 @@
 // caminhos, então não tem risco de o worker e o fallback divergirem
 // visualmente com o tempo.
 import { createRng } from '../../core/seed.js';
-import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
+import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
 // mesmo catálogo de desenho em Canvas 2D do Espelho (ver video-tiles/shapes.js
 // — porta do catálogo de formas do Azulejo) — reaproveitado ao pé da letra,
@@ -272,7 +272,7 @@ export function createGradientPainter() {
     ctx.fillStyle = options.background;
     ctx.fillRect(0, 0, outW, outH);
 
-    const cellSize = outW / cols;
+    const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);
     rebuildCellShapesIfNeeded(options);
     rebuildColorLutIfNeeded(options);
 
@@ -328,8 +328,8 @@ export function createGradientPainter() {
         const scale = value * options.shapeScale;
 
         const { shapeKey, orientation } = cellAssignments[r * cols + c];
-        const cx = c * cellSize + cellSize / 2;
-        const cy = r * cellSize + cellSize / 2;
+        const cx = offX + c * cellSize + cellSize / 2;
+        const cy = offY + r * cellSize + cellSize / 2;
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
       }
     }

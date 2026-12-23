@@ -41,6 +41,10 @@
   white-space: nowrap;
   border: 0;
 }
+/* o rótulo escondido fica preso ao controle: solto, ele esticava a página */
+:has(> .control-label.visually-hidden) {
+  position: relative;
+}
 
 :root {
   /* paleta espelhada no kenjilambert.com: preto quase puro, creme como
@@ -2504,10 +2508,12 @@ body {
 .mo-preview {
   width: 100%;
   overflow: hidden;
+  border-radius: var(--radius-md);
   background: repeating-conic-gradient(rgba(241, 238, 192, 0.07) 0% 25%, rgba(241, 238, 192, 0.02) 0% 50%) 0 0 / 20px 20px;
 }
 
 .mo-preview svg {
+  border-radius: var(--radius-md);
   width: 100%;
   height: auto;
   display: block;
@@ -4245,6 +4251,7 @@ body {
 /* o mosaico inteiro cabe na tela */
 .mo-preview-wrap:fullscreen .mo-preview,
 .mo-preview-wrap:fullscreen .mo-preview svg {
+  border-radius: 0;
   height: 100%;
 }
 .mo-preview-wrap:fullscreen .mo-preview,
@@ -5484,7 +5491,9 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 @media (max-width: 768px) {
   :is(.studio-phone, .phone-ui) .brand { min-width: 0; flex: 1 1 auto; }
   :is(.studio-phone, .phone-ui) .header-actions { flex: none; margin-left: 4px; }
-  :is(.studio-phone, .phone-ui) .pp-top { width: 34px; height: 44px; }
+  :is(.studio-phone, .phone-ui) .pp-top { width: clamp(36px, 11.3vw, 44px); height: 44px; }
+  /* o Studio tem um botão a mais no topo */
+  .studio-phone .pp-top { width: clamp(34px, calc((100vw - 230px) / 4), 44px); }
   .pp-star { color: var(--accent-2); }
   .phone-ui :is(.gi-layout, .mo-layout) { gap: 0; padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
   .phone-ui :is(.gi-stage, .mo-stage) { padding: 4px 12px 10px; background: none; border: 0; border-radius: 0; overflow: visible; }

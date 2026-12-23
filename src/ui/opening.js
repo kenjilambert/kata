@@ -1,5 +1,5 @@
 // Abertura: um mural de quadrados grandes, cada um com uma arte viva de uma
-// aba. Eles viram em onda, e clicar num deles abre aquela aba. Aparece uma vez,
+// aba. As artes trocam em corte seco, em onda, e clicar num deles abre aquela aba. Aparece uma vez,
 // pergunta se a pessoa já conhece o Kata, e fica anotado no navegador dela.
 import { getLang, setLang, onLangChange } from '../core/i18n.js';
 
@@ -115,9 +115,8 @@ const ART = {
     };
     // só as faces viradas pra frente
     for (let i = 0; i < 4; i++) {
-      const w = a + (i * Math.PI) / 2;
-      if (Math.cos(w) <= 0.02) continue;
       const cs = [[0, 1], [1, 0], [0, -1], [-1, 0]][i];
+      if (cs[1] * Math.sin(a) + cs[0] * Math.cos(a) <= 0.02) continue;
       face(c.inks[i % 2], (u, v) => p(cs[1] * 1 + cs[0] * u, v, cs[0] * 1 - cs[1] * u));
     }
     face(c.inks[2], (u, v) => p(u, -1, v));
@@ -248,7 +247,7 @@ export function showOpening(done) {
     cells = [];
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) {
-        const c = old.find((o) => o.col === col && o.row === row) || { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row), flip: -9 };
+        const c = old.find((o) => o.col === col && o.row === row) || { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row) };
         if (!c.art) dress(c, 0);
         cells.push(c);
       }
@@ -266,29 +265,19 @@ export function showOpening(done) {
     paint();
   }
 
-  // 0 fechado, 1 aberto
-  const FLIP = 0.55;
+  // corte seco: cada quadrado entra, troca de arte e sai de uma vez
   function paint() {
     const t = calm ? 2 : secs();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, innerWidth, innerHeight);
     for (const c of cells) {
-      let open = 1;
       if (!calm) {
-        const born = t - (c.col + c.row) * 0.06;
-        if (born < 0.4) open = Math.max(0, born / 0.4);
-        const f = (t - c.flip) / FLIP;
-        if (f >= 0 && f < 1) {
-          if (f > 0.5 && c.next != null) (dress(c, c.next), (c.next = null));
-          open = Math.min(open, Math.abs(Math.cos(f * Math.PI)));
-        } else if (c.next != null && f >= 1) (dress(c, c.next), (c.next = null));
-        if (out) open = Math.min(open, 1 - (t - out.at - Math.hypot(c.col - out.col, c.row - out.row) * 0.05) / 0.28);
+        if (t < (c.col + c.row) * 0.06) continue;
+        if (c.next != null && t >= c.cut) (dress(c, c.next), (c.next = null));
+        if (out && t > out.at + 0.08 + Math.hypot(c.col - out.col, c.row - out.row) * 0.05) continue;
       }
-      if (open <= 0.01) continue;
-      const e = 1 - (1 - Math.min(1, open)) ** 2;
       g.save();
-      g.translate(c.col * s + (s * (1 - e)) / 2, c.row * s + oy);
-      g.scale(e, 1);
+      g.translate(c.col * s, c.row * s + oy);
       g.beginPath();
       g.rect(0, 0, s + 0.5, s + 0.5);
       g.clip();
@@ -303,7 +292,7 @@ export function showOpening(done) {
       g.restore();
     }
   }
-  const turnCell = (c, at) => c.next == null && ((c.flip = at), (c.next = c.turn + 1));
+  const turnCell = (c, at) => c.next == null && ((c.cut = at), (c.next = c.turn + 1));
 
   let over = null;
   let raf = 0;
@@ -315,7 +304,7 @@ export function showOpening(done) {
     last = now;
     const t = secs();
     if (t > wave && !out) {
-      // a cada poucos segundos uma onda vira o mural, cada vez de um lado
+      // a cada poucos segundos uma onda troca o mural, cada vez de um lado
       const side = ((wave / 3.4) | 0) % 2;
       for (const c of cells) if (c !== over && hash(c.id, (t * 10) | 0) > 0.35) turnCell(c, t + (side ? c.col : cols - c.col) * 0.09 + c.row * 0.04);
       wave = t + 3.4;

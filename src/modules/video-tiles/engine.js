@@ -205,9 +205,12 @@ export function createVideoTilesEngine(outputCanvas) {
     // apaga o canvas — sumia o quadro congelado e piscava a gravação.
     setCanvasSize(sampleCanvas, cols, rows);
     // gravando, o canvas não muda de tamanho por nada: quebraria o vídeo
-    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(cols, rows, clampOutputDim(options.maxDim));
+    // em "Tela" a imagem tem a proporção exata da moldura: a da grade é
+    // arredondada, e esticava as formas uns 3 a 8%
+    const shape = options.maxDim && options.ratio > 0 ? [options.ratio, 1] : [cols, rows];
+    const out = recSize ? { width: recSize[0], height: recSize[1] } : computeOutputSize(shape[0], shape[1], clampOutputDim(options.maxDim));
     const resized = setCanvasSize(outputCanvas, out.width, out.height);
-    const gifOut = computeOutputSize(cols, rows, GIF_MAX_DIM);
+    const gifOut = computeOutputSize(shape[0], shape[1], GIF_MAX_DIM);
     setCanvasSize(gifCanvas, gifOut.width, gifOut.height);
     rebuildCellShapesIfNeeded();
     if (!hasSource()) {
@@ -520,32 +523,65 @@ export function createVideoTilesEngine(outputCanvas) {
     const { cols, rows } = options;
     const t = calm.matches ? 0.6 : now / 1000;
     const g = sampleCtx;
-    const u = Math.min(cols, rows);
-    const x = cols / 2 + Math.sin(t * 0.9) * u * 0.05;
-    const y = rows / 2;
-    const [c1, c2, c3] = ['#ea4530', '#3aa1d8', '#f1eec0'];
-    g.fillStyle = '#0a0a0a';
+    const u = Math.min(cols * 0.8, rows); // em pé, a mão que acena cabe no quadro
+    const [red, blue, cream, ink] = ['#ea4530', '#3aa1d8', '#f1eec0', '#0a0a0a'];
+    const sway = Math.sin(t * 0.9);
+    const x = cols / 2 - u * 0.06 + sway * u * 0.03;
+    const y = rows / 2 - u * 0.12; // centro do rosto
+    const oval = (px, py, rx, ry, color, turn = 0) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.ellipse(px, py, rx, ry, turn, 0, 7);
+      g.fill();
+    };
+    const line = (color, width, ...pts) => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.stroke();
+    };
+    g.fillStyle = ink;
     g.fillRect(0, 0, cols, rows);
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    g.fillStyle = c2;
+    // tronco: ombros redondos e o corpo até o pé do quadro
+    const sh = y + u * 0.34;
+    g.fillStyle = blue;
     g.beginPath();
-    g.ellipse(x, y + u * 0.52, u * 0.33, u * 0.36, 0, 0, 7);
+    g.moveTo(x - u * 0.33, rows);
+    g.lineTo(x - u * 0.33, sh + u * 0.1);
+    g.quadraticCurveTo(x - u * 0.32, sh - u * 0.05, x - u * 0.1, sh - u * 0.07);
+    g.lineTo(x + u * 0.1, sh - u * 0.07);
+    g.quadraticCurveTo(x + u * 0.32, sh - u * 0.05, x + u * 0.33, sh + u * 0.1);
+    g.lineTo(x + u * 0.33, rows);
     g.fill();
-    g.strokeStyle = c1;
-    g.lineWidth = u * 0.12;
+    // braço que acena: manga azul, antebraço e mão
+    const wave = Math.sin(t * 3.2) * 0.42 + 0.12;
+    const elbow = [x + u * 0.47, y + u * 0.33];
+    const hand = [elbow[0] + Math.sin(wave) * u * 0.36, elbow[1] - Math.cos(wave) * u * 0.36];
+    line(blue, u * 0.13, [x + u * 0.25, sh + u * 0.07], elbow);
+    line(red, u * 0.1, elbow, hand);
+    oval(hand[0], hand[1], u * 0.085, u * 0.095, cream, wave);
+    // pescoço, cabelo e rosto
+    line(cream, u * 0.13, [x, y + u * 0.12], [x, sh - u * 0.05]);
+    const tilt = sway * 0.1;
+    g.save();
+    g.translate(x, y);
+    g.rotate(tilt);
+    oval(0, -u * 0.045, u * 0.215, u * 0.235, red);
+    oval(0, u * 0.03, u * 0.165, u * 0.2, cream);
+    g.fillStyle = red; // franja
+    g.fillRect(-u * 0.17, -u * 0.18, u * 0.34, u * 0.085);
+    const blink = t % 3.4 < 0.14 ? 0.2 : 1;
+    oval(-u * 0.07, u * 0.02, u * 0.032, u * 0.04 * blink, ink);
+    oval(u * 0.07, u * 0.02, u * 0.032, u * 0.04 * blink, ink);
+    g.strokeStyle = ink; // sorriso
+    g.lineWidth = u * 0.03;
     g.beginPath();
-    const wave = Math.sin(t * 3.2) * 0.35;
-    const ex = x + u * 0.38;
-    const ey = y + u * 0.12;
-    g.moveTo(x + u * 0.2, y + u * 0.3);
-    g.lineTo(ex, ey);
-    g.lineTo(ex + Math.sin(wave) * u * 0.32, ey - Math.cos(wave) * u * 0.34);
+    g.arc(0, u * 0.075, u * 0.07, 0.35, Math.PI - 0.35);
     g.stroke();
-    g.fillStyle = c3;
-    g.beginPath();
-    g.ellipse(x, y - u * 0.1, u * 0.17, u * 0.21, Math.sin(t * 0.9) * 0.12, 0, 7);
-    g.fill();
+    g.restore();
     drawSample(g.getImageData(0, 0, cols, rows).data, force);
   }
 

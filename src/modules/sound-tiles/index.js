@@ -194,7 +194,9 @@ export const soundTilesModule = {
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
       const sheetH = sheetReserve();
-      const h = Math.max(160, window.innerHeight - top - sheetH - padBottom - 12);
+      // no computador o palco já tem altura certa: passar dela espremia a imagem
+      const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
+      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetH - padBottom - 12));
       return { w: Math.round(w), h: Math.round(h) };
     }
 
