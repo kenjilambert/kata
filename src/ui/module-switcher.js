@@ -11,7 +11,7 @@
 // A Galeria (mod.aside) não é um modo: não entra na grade, abre pelo botão
 // próprio do canto (mod.asideButton, ver main.js).
 import { t, onLangChange } from '../core/i18n.js';
-import { withViewTransition } from './viewTransition.js';
+import { createDitherCover } from './ditherCover.js';
 import { showToast } from './toast.js';
 import { swapIn } from './motion.js';
 import { watchPanels } from './panelMotion.js';
@@ -371,6 +371,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   // no celular, o painel de cada aba vira uma folha (ver phoneSheet.js)
   const sheet = createPhoneSheet();
+  const cover = createDitherCover(() => content);
   let busy = false;
   let pending = null;
   async function activate(mod) {
@@ -388,10 +389,9 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       return;
     }
     busy = true;
-    // direção do slide do conteúdo (ver .module-content[view-transition-name])
+    // a mancha vem do lado da aba nova
     const fromIndex = current ? modules.indexOf(current) : -1;
     const toIndex = modules.indexOf(mod);
-    document.documentElement.dataset.moduleTransitionDir = toIndex >= fromIndex ? 'forward' : 'backward';
     try {
       markActiveTab(mod);
       // baixa o código ANTES de desmontar a aba atual — se a rede falhar, a
@@ -410,18 +410,14 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         else content.textContent = t('moduleLoadError');
         return;
       }
-      await withViewTransition(
-        async () => {
-          sheet.detach();
-          if (current?.impl?.unmount) current.impl.unmount();
-          content.innerHTML = '';
-          current = mod;
-          sheet.prepare(mod.id);
-          await impl.mount(content);
-          sheet.attach(content, mod.id);
-        },
-        { element: content, name: 'module-content' }
-      );
+      if (current) await cover.hide(toIndex >= fromIndex);
+      sheet.detach();
+      if (current?.impl?.unmount) current.impl.unmount();
+      content.innerHTML = '';
+      current = mod;
+      sheet.prepare(mod.id);
+      await impl.mount(content);
+      sheet.attach(content, mod.id);
       onActivate?.(mod.id);
     } catch (err) {
       // mount() que quebra não pode deixar a troca travada
@@ -435,7 +431,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       const next = pending;
       pending = null;
       if (next && next !== current) queueMicrotask(() => activate(next));
-      else if (current && current !== shown) markActiveTab(current);
+      else {
+        if (current && current !== shown) markActiveTab(current);
+        cover.show();
+      }
     }
   }
 

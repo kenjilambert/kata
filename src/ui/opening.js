@@ -1,5 +1,5 @@
 // Abertura: um mural de quadrados grandes, cada um com uma arte viva de uma
-// aba. Uma mancha de pontos varre o mural e troca as artes, e clicar num deles abre aquela aba. Aparece uma vez,
+// aba. As artes trocam em corte seco, em onda, e clicar num deles abre aquela aba. Aparece uma vez,
 // pergunta se a pessoa já conhece o Kata, e fica anotado no navegador dela.
 import { getLang, setLang, onLangChange } from '../core/i18n.js';
 
@@ -186,22 +186,6 @@ const ART = {
 };
 const IDS = Object.keys(ART);
 
-// Bayer 8x8: a mancha de pontos que varre o mural
-const BAYER = (() => {
-  let m = [[0]];
-  for (let k = 0; k < 3; k++) {
-    const n = m.length;
-    m = Array.from({ length: n * 2 }, (_, y) => Array.from({ length: n * 2 }, (_, x) => 4 * m[y % n][x % n] + [[0, 2], [3, 1]][y < n ? 0 : 1][x < n ? 0 : 1]));
-  }
-  return m.map((l) => l.map((v) => (v + 0.5) / 64));
-})();
-const DOT = 5; // lado de cada ponto
-const SOFT = 0.45; // largura do pontilhado
-const LEAD = 0.3; // quanto a cor chega antes da arte nova
-const SWEEP = 0.9; // segundos
-const RED = 0xff3045ea;
-const BLUE = 0xffd8a13a;
-
 /** @param {(answer: 'first'|'known'|'pick', tab?: string) => void} done */
 export function showOpening(done) {
   if (document.querySelector('.opening')) return;
@@ -238,12 +222,7 @@ export function showOpening(done) {
   let rows = 0;
   let dpr = 1;
   let cells = [];
-  let out = false;
-  // a varrida: { at, side, ink, fresh }. Sem fresh, é a entrada ou a saída
-  let sweep = calm ? null : { at: 0.05, side: 0, ink: RED };
-  const layer = document.createElement('canvas'); // artes novas
-  const dots = document.createElement('canvas'); // onde a arte nova já aparece
-  const tint = document.createElement('canvas'); // a cor na frente
+  let out = null; // { at, col, row } quando está saindo
   const t0 = performance.now();
   const secs = () => (performance.now() - t0) / 1000;
 
@@ -254,7 +233,6 @@ export function showOpening(done) {
     c.bg = pal[0];
     c.inks = pal[1];
     c.turn = turn;
-    return c;
   }
   function layout() {
     const w = innerWidth;
@@ -265,11 +243,6 @@ export function showOpening(done) {
     dpr = Math.min(devicePixelRatio || 1, 1.5);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
-    layer.width = cv.width;
-    layer.height = cv.height;
-    dots.width = tint.width = Math.ceil(w / DOT);
-    dots.height = tint.height = Math.ceil(h / DOT);
-    if (sweep?.fresh) sweep = null;
     const old = cells;
     cells = [];
     for (let row = 0; row < rows; row++)
@@ -292,100 +265,54 @@ export function showOpening(done) {
     paint();
   }
 
-  function wall(ctx, list, t) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    for (const c of list) {
-      ctx.save();
-      ctx.translate(c.col * s, c.row * s + oy);
-      ctx.beginPath();
-      ctx.rect(0, 0, s + 0.5, s + 0.5);
-      ctx.clip();
-      ctx.fillStyle = c.bg;
-      ctx.fillRect(0, 0, s + 1, s + 1);
-      ART[c.art](ctx, s, c, t + c.seed * 9);
-      if (c.col === over?.col && c.row === over.row) {
-        ctx.strokeStyle = c.bg === R || c.inks[0] === R ? C : R;
-        ctx.lineWidth = 6;
-        ctx.strokeRect(3, 3, s - 6, s - 6);
-      }
-      ctx.restore();
-    }
-  }
-  // quanto a mancha já andou neste ponto da tela; passa de 1 quando cobriu
-  function reach(x, y, t) {
-    const k = ((t - sweep.at) / SWEEP) * (1 + SOFT + LEAD);
-    const q = sweep.from ? Math.hypot(x - sweep.from[0], y - sweep.from[1]) / Math.hypot(innerWidth, innerHeight) : sweep.side ? 1 - x / innerWidth : x / innerWidth;
-    return (k - q) / SOFT;
-  }
-  function stamp(ctx, src, how) {
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalCompositeOperation = how;
-    ctx.drawImage(src, 0, 0, src.width * DOT, src.height * DOT);
-    ctx.restore();
-  }
+  // corte seco: cada quadrado entra, troca de arte e sai de uma vez
   function paint() {
     const t = calm ? 2 : secs();
-    if (sweep && !out && t > sweep.at + SWEEP) {
-      if (sweep.fresh) cells = sweep.fresh;
-      sweep = null;
-    }
-    wall(g, cells, t);
-    if (!sweep) return;
-    const w = dots.width;
-    const h = dots.height;
-    const dg = dots.getContext('2d');
-    const tg = tint.getContext('2d');
-    const di = dg.createImageData(w, h);
-    const ti = tg.createImageData(w, h);
-    const dp = new Uint32Array(di.data.buffer);
-    const tp = new Uint32Array(ti.data.buffer);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const v = reach((x + 0.5) * DOT, (y + 0.5) * DOT, t);
-        const b = BAYER[y & 7][x & 7];
-        if (v - LEAD / SOFT > b) dp[y * w + x] = 0xff000000;
-        else if (v > b) tp[y * w + x] = sweep.ink;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    for (const c of cells) {
+      if (!calm) {
+        if (t < (c.col + c.row) * 0.06) continue;
+        if (c.next != null && t >= c.cut) (dress(c, c.next), (c.next = null));
+        if (out && t > out.at + 0.08 + Math.hypot(c.col - out.col, c.row - out.row) * 0.05) continue;
       }
-    dg.putImageData(di, 0, 0);
-    tg.putImageData(ti, 0, 0);
-    if (sweep.fresh) {
-      const lg = layer.getContext('2d');
-      wall(lg, sweep.fresh, t);
-      stamp(lg, dots, 'destination-in');
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.drawImage(layer, 0, 0);
-    } else stamp(g, dots, out ? 'destination-out' : 'destination-in');
-    stamp(g, tint, 'source-over');
+      g.save();
+      g.translate(c.col * s, c.row * s + oy);
+      g.beginPath();
+      g.rect(0, 0, s + 0.5, s + 0.5);
+      g.clip();
+      g.fillStyle = c.bg;
+      g.fillRect(0, 0, s + 1, s + 1);
+      ART[c.art](g, s, c, t + c.seed * 9);
+      if (c === over) {
+        g.strokeStyle = c.bg === R || c.inks[0] === R ? C : R;
+        g.lineWidth = 6;
+        g.strokeRect(3, 3, s - 6, s - 6);
+      }
+      g.restore();
+    }
   }
+  const turnCell = (c, at) => c.next == null && ((c.cut = at), (c.next = c.turn + 1));
 
   let over = null;
   let raf = 0;
   let last = 0;
   let wave = 3.2;
-  let turns = 0;
   function loop(now) {
     raf = requestAnimationFrame(loop);
     if (now - last < 30) return; // ~30 quadros por segundo bastam
     last = now;
     const t = secs();
     if (t > wave && !out) {
-      // a cada poucos segundos a mancha troca o mural, cada vez de um lado;
-      // o quadrado embaixo do mouse não muda
-      const side = ++turns % 2;
-      sweep = { at: t, side, ink: side ? BLUE : RED, fresh: cells.map((c) => dress({ ...c }, c.turn + (c.col === over?.col && c.row === over.row ? 0 : 1))) };
-      wave = t + 3.6;
+      // a cada poucos segundos uma onda troca o mural, cada vez de um lado
+      const side = ((wave / 3.4) | 0) % 2;
+      for (const c of cells) if (c !== over && hash(c.id, (t * 10) | 0) > 0.35) turnCell(c, t + (side ? c.col : cols - c.col) * 0.09 + c.row * 0.04);
+      wave = t + 3.4;
     }
     paint();
   }
 
-  // no meio da varrida vale a arte que está à vista naquele ponto
-  const at = (e) => {
-    const list = sweep?.fresh && reach(e.clientX, e.clientY, secs()) - LEAD / SOFT > 0.5 ? sweep.fresh : cells;
-    return list.find((c) => c.col === Math.floor(e.clientX / s) && c.row === Math.floor((e.clientY - oy) / s));
-  };
+  const at = (e) => cells.find((c) => c.col === Math.floor(e.clientX / s) && c.row === Math.floor((e.clientY - oy) / s));
   cv.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     const c = at(e);
@@ -418,9 +345,7 @@ export function showOpening(done) {
     } catch {
       /* sem armazenamento: não aparece nesta visita de novo */
     }
-    if (sweep?.fresh) cells = sweep.fresh;
-    out = true;
-    if (!calm) sweep = { at: secs(), ink: answer === 'known' ? BLUE : RED, from: c ? [(c.col + 0.5) * s, (c.row + 0.5) * s + oy] : [innerWidth / 2, innerHeight] };
+    out = { at: secs(), col: c?.col ?? 2, row: c?.row ?? rows / 2 };
     over = null;
     root.classList.add('is-leaving');
     window.removeEventListener('keydown', onKey, true);
@@ -431,7 +356,7 @@ export function showOpening(done) {
       cancelAnimationFrame(raf);
       root.remove();
       if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
-    }, calm ? 200 : SWEEP * 1000);
+    }, calm ? 200 : 850);
   }
 
   layout();

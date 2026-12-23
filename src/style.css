@@ -430,43 +430,15 @@ body {
   padding: 28px;
   display: flex;
   flex-direction: column;
-  /* NENHUM view-transition-name fixo aqui — ele é setado/removido em JS,
-     só durante a troca de aba (ver module-switcher.js/withViewTransition).
+  /* NENHUM view-transition-name fixo aqui.
      Deixar fixo promove esse elemento (quase a página inteira) pra uma
      camada de composição própria O TEMPO TODO, não só durante a
      transição — foi o que deixou até o cursor lento. */
 }
 
-/* troca de aba — desliza fundido, ao estilo do segmented control do iOS
-   (Safari trocando de aba anônima/normal): o conteúdo velho sai deslizando
-   pro lado OPOSTO de onde a aba nova mora na barra, o novo entra vindo
-   de lá — não é só um cross-fade parado. Direção decidida em JS (ver
-   dataset.moduleTransitionDir em module-switcher.js) porque só ali se
-   sabe se a aba clicada fica à direita ou esquerda da atual. */
-@keyframes module-slide-out-left { to { transform: translateX(-8px); opacity: 0; filter: blur(3px); } }
-@keyframes module-slide-in-right { from { transform: translateX(8px); opacity: 0; filter: blur(3px); } }
-@keyframes module-slide-out-right { to { transform: translateX(8px); opacity: 0; filter: blur(3px); } }
-@keyframes module-slide-in-left { from { transform: translateX(-8px); opacity: 0; filter: blur(3px); } }
-
-:root[data-module-transition-dir='forward']::view-transition-old(module-content) {
-  animation: var(--dur-fast) var(--ease-smooth) both module-slide-out-left;
-}
-:root[data-module-transition-dir='forward']::view-transition-new(module-content) {
-  animation: var(--dur-fast) var(--ease-smooth) both module-slide-in-right;
-}
-:root[data-module-transition-dir='backward']::view-transition-old(module-content) {
-  animation: var(--dur-fast) var(--ease-smooth) both module-slide-out-right;
-}
-:root[data-module-transition-dir='backward']::view-transition-new(module-content) {
-  animation: var(--dur-fast) var(--ease-smooth) both module-slide-in-left;
-}
-/* o grupo em si (não old/new individualmente) controla quanto tempo a
-   troca de LAYOUT (largura/altura mudando entre módulos bem diferentes)
-   leva pra se acomodar — sem isso ficava mais rápido que o slide acima e
-   "cortava" o efeito no meio. */
-::view-transition-group(module-content) {
-  animation-duration: var(--dur-fast);
-}
+/* troca de modo: os pontos que cobrem a tela enquanto a aba nova monta (ver
+   ditherCover.js). Fica embaixo do topo e dos menus do celular. */
+.dither-cover { position: fixed; z-index: 38; image-rendering: pixelated; pointer-events: none; }
 
 /* grid-icons module */
 
