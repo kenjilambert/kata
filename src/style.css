@@ -1401,16 +1401,14 @@ body {
 }
 
 .toggle-switch {
-  /* desligado = vermelho sólido, ligado = azul sólido — as duas cores da
-     paleta, cheias as duas (nada de meio-tom/transparência num estado e
-     cor cheia no outro). */
+  /* desligado = neutro e vazado, ligado = azul cheio: o vermelho parecia ligado */
   flex-shrink: 0;
   position: relative;
   width: 40px;
   height: 22px;
   padding: 2px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
+  border: 1px solid var(--text-muted);
+  background: var(--bg);
   border-radius: var(--radius-md);
   cursor: pointer;
   transform: scale(1);
@@ -1421,8 +1419,8 @@ body {
   display: block;
   width: 16px;
   height: 16px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: var(--text-muted);
+  border: 1px solid transparent;
   border-radius: 50%;
   /* mola leve em vez de deslizar seco — pequeno "estica e assenta"
      (--ease-expressive) toda vez que liga/desliga. Cor/borda também
