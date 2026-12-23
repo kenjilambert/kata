@@ -1915,6 +1915,7 @@ export const studioModule = {
         if (!fx) return showToast(tl('needFx'));
         fx.w = PAINTED;
         S.style = '';
+        leftTab = 'tune';
         showToast(tl('nowPaints').replace('{n}', nm(FX[fx.id].n)), { duration: 4500 });
       } else {
         let l = S.layers[sel];
@@ -2659,12 +2660,48 @@ export const studioModule = {
       }
       return n;
     }
+    // dois cliques no nome: escreve ali mesmo
+    function renameRow(l) {
+      const b = root.querySelector('.ph-layers .is-on .ph-layer-name');
+      if (!b) return;
+      const inp = document.createElement('input');
+      inp.className = 'preset-name-input ph-text ph-rename';
+      inp.maxLength = 40;
+      inp.value = nameOf(l);
+      inp.setAttribute('aria-label', tl('rename'));
+      let done = false;
+      const end = (keep) => {
+        if (done) return;
+        done = true;
+        const v = inp.value.trim();
+        if (keep && v !== nameOf(l)) (l.name = v), history.record();
+        if (here()) buildSidebar();
+      };
+      inp.addEventListener('blur', () => end(true));
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' || e.key === 'Escape') end(e.key === 'Enter');
+      });
+      b.replaceWith(inp);
+      inp.focus();
+      inp.select();
+    }
     function layerRows() {
       const rows = div('ph-list ph-layers');
       ordered().forEach((o, at) => {
         if (o === 'fx') {
           const n = S.stack.filter((f) => f.on).length;
-          return rows.append(div('ph-fx-line', `${tl('effects')} (${n})`));
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ph-fx-line';
+          b.textContent = `${tl('effects')} (${n})`;
+          b.title = tl('tuneFx');
+          b.addEventListener('click', () => {
+            toLeft('tune');
+            if (narrow.matches) sideTab = 'edit';
+            buildSidebar();
+          });
+          return rows.append(b);
         }
         if (o.g && ordered()[at - 1]?.g !== o.g) rows.append(groupHead(o.g));
         if (o.g && shut.has(o.g)) return;
@@ -2676,13 +2713,15 @@ export const studioModule = {
         small.textContent = [o.blend && i ? nm(BLENDS[o.blend]) : '', o.op < 100 ? `${o.op}%` : ''].filter(Boolean).join(', ');
         b.append(layerThumb(o), div('', nameOf(o), small));
         b.setAttribute('aria-pressed', String(i === sel));
-        b.addEventListener('click', () => {
+        b.title = tl('renameTip');
+        b.addEventListener('click', (e) => {
           sel = i;
           if (!AREA.includes(S.drag) && !(S.drag === 'draw' && isDraw(o))) S.drag = 'photo';
           sideTab = 'layer';
           cropping = false;
           stage.classList.add('ph-live');
           buildSidebar();
+          if (e.detail === 2) renameRow(o);
         });
         b.dataset.src = o.src;
         const row = div('ph-layer' + (i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off') + (o.clip ? ' is-clip' : '') + (o.g ? ' is-in' : ''));
@@ -2738,7 +2777,7 @@ export const studioModule = {
           main.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
         main.push(div('control', labelOf(tl('examples')), ex));
       }
-      main.push(textInput(tl('rename'), l.name, 40, 0, (v) => ((l.name = v.trim()), refreshRow(l), history.recordSoon())));
+      if (phone.matches) main.push(textInput(tl('rename'), l.name, 40, 0, (v) => ((l.name = v.trim()), refreshRow(l), history.recordSoon())));
       main.push(
         createToggleSwitch({
           label: tl('aboveFx'),
@@ -2763,8 +2802,9 @@ export const studioModule = {
         paintZoom = () => (z.value = Math.min(600, Math.round(l.zoom)));
         place.push(z.el);
       }
+      const fit = [];
       if (!isPiece(l))
-        place.push(
+        fit.push(
           div(
             'ob-dock-row',
             createButton({ label: tl('frame'), onClick: () => (frame(l), update(), buildSidebar(), history.record()) }).el,
@@ -2781,7 +2821,7 @@ export const studioModule = {
             }).el
           )
         );
-      if (sel === 0 && !isPiece(l)) place.push(createButton({ label: tl('strong'), onClick: strongCrop }).el);
+      if (sel === 0 && !isPiece(l)) fit.push(createButton({ label: tl('strong'), onClick: strongCrop }).el);
       place.push(
         num('x', tl('x'), -100, 100),
         num('y', tl('y'), -100, 100),
@@ -2790,9 +2830,12 @@ export const studioModule = {
         num('sy', tl('tall'), 1, 400, '%', 100),
         toggle(l, 'flip', tl('flip')),
         toggle(l, 'flipV', tl('flipV')),
-        ...WARPS.map((k) => slider(l, k, tl(k), -100, 100, 1, '%', 0)),
-        createButton({ label: tl('noWarp'), onClick: () => (Object.assign(l, zeros(WARPS)), update(), buildSidebar(), history.record()) }).el
+        ...fit
       );
+      const warp = [
+        ...WARPS.map((k) => slider(l, k, tl(k), -100, 100, 1, '%', 0)),
+        createButton({ label: tl('noWarp'), onClick: () => (Object.assign(l, zeros(WARPS)), update(), buildSidebar(), history.record()) }).el,
+      ];
 
       const light = [
         ...(isPiece(l) ? [] : [toggle(l, 'auto', tl('auto'))]),
@@ -2826,7 +2869,7 @@ export const studioModule = {
       if (l.mk) mask.push(createButton({ label: tl('dropMask'), onClick: () => ((l.mk = ''), update(), buildSidebar(), history.record()) }).el);
       else if (eng.hasPaint()) mask.push(createButton({ label: tl('areaCut'), onClick: () => useArea('cut') }).el);
       else mask.push(hint(tl('maskHint')), createButton({ label: tl('markNow'), onClick: () => (phone.matches && (tab = 'brush'), useTool('lasso')) }).el);
-      return { main, place, light, curve, style, mask };
+      return { main, place, warp, light, curve, style, mask };
     }
     const curveWords = () => ({ names: ['c_all', 'c_r', 'c_g', 'c_b'].map(tl), points: [0, 1, 2, 3, 4].map((i) => tl('cp' + i)), resetName: tl('curveReset') });
     // encosta a camada num lado da folha, girada ou não
@@ -2851,7 +2894,8 @@ export const studioModule = {
       const kind = isText(l) ? 'sText' : isDraw(l) ? 'sDraw' : isPiece(l) ? 'sForm' : 'sPhoto';
       return [
         sec(tl(kind), o.main, 'ph-main'),
-        sec(tl('sPlace'), o.place, 'ph-spot', true),
+        sec(tl('sPlace'), o.place, 'ph-spot'),
+        sec(tl('sWarp'), o.warp, 'ph-warp', true),
         sec(tl('sLight'), o.light, 'ph-adjust', isPiece(l)),
         sec(tl('sCurve'), o.curve, 'ph-curves', true),
         sec(tl('sMask'), o.mask, 'ph-mask', true),
@@ -2904,7 +2948,7 @@ export const studioModule = {
       const l = S.layers[sel];
       const o = layerParts();
       const mix = [isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100)].filter(Boolean);
-      return [div('ph-stack', ...o.main, ...mix), sec(tl('sPlace'), [...o.place, ...o.mask, ...o.style], 'ph-spot'), sec(tl('sLight'), [...o.light, ...o.curve], 'ph-adjust')];
+      return [div('ph-stack', ...o.main, ...mix), sec(tl('sPlace'), [...o.place, ...o.warp, ...o.mask, ...o.style], 'ph-spot'), sec(tl('sLight'), [...o.light, ...o.curve], 'ph-adjust')];
     }
 
     function posterSection() {
@@ -2920,7 +2964,7 @@ export const studioModule = {
         posterTiles.push({ id: p.id, el });
         grid.appendChild(el);
       });
-      return sec(tl('posters'), [grid, toggle(S.poster, 'colors', tl('posterColors'), true), hint(tl('postersHint'))], 'ph-posters');
+      return sec(tl('posters'), phone.matches ? [grid, toggle(S.poster, 'colors', tl('posterColors'), true)] : [toggle(S.poster, 'colors', tl('posterColors'), true), grid, hint(tl('postersHint'))], 'ph-posters');
     }
 
     function styleSection() {
@@ -3282,11 +3326,12 @@ export const studioModule = {
       if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
       insertFx(makeFx(id));
       picking = false;
+      leftTab = 'tune';
       touched();
       buildSidebar();
       history.record();
       // os controles do efeito novo sobem pro alto do painel, longe da barra de salvar
-      sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: phone.matches ? 'nearest' : 'start' });
+      sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: 'nearest' });
     }
     function insertFx(fx) {
       const { id } = fx;
@@ -3395,19 +3440,62 @@ export const studioModule = {
       filter();
       return box;
     }
-    function fxSection() {
-      const more = createButton({
-        label: tl('addFx'),
-        onClick: () => {
-          sidebar.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-          sidebar.querySelector('.ph-picker input')?.focus({ preventScroll: true });
-        },
-      }).el;
-      const els = [fxPicker(), div('ph-onhead', labelOf(tl('fxOn')), more)];
+    // à esquerda: escolher, ajustar o que já está na imagem, animar
+    let leftTab = 'pick';
+    const toLeft = (id) => ((leftTab = id), (sidebar.scrollTop = 0));
+    function tuneEls() {
+      const more = createButton({ label: tl('addFx'), variant: 'primary', onClick: () => (toLeft('pick'), buildSidebar(), sidebar.querySelector('.ph-picker input')?.focus({ preventScroll: true })) }).el;
+      const els = [div('ph-onhead', labelOf(tl('fxOn')), more)];
       if (S.stack.length) els.push(div('ph-list ph-fxs', ...S.stack.map(fxCard)), ...saveMineEls());
       else els.push(hint(tl('fxNone')));
       if (S.stack.length > 1) els.push(hint(tl('fxHint')));
-      return sec(tl('effects'), els, 'ph-effects');
+      return [div('ph-stack ph-effects', ...els), sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes', true)];
+    }
+    function leftPanel() {
+      const parts = { pick: [fxPicker(), planSection()], tune: tuneEls(), move: [div('ph-stack ph-motion', ...motionEls())] };
+      const names = { pick: tl('effects'), tune: tl('tune'), move: tl('motion') };
+      const row = div('ph-lefttabs');
+      row.setAttribute('role', 'tablist');
+      const panes = [];
+      const ids = Object.keys(parts);
+      const show = (id, focus) => {
+        leftTab = id;
+        [...row.children].forEach((b, i) => {
+          const on = ids[i] === id;
+          b.setAttribute('aria-selected', String(on));
+          b.tabIndex = on ? 0 : -1;
+          if (on && focus) b.focus();
+          panes[i].hidden = !on;
+        });
+      };
+      ids.forEach((id, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-lefttab';
+        b.id = 'ph-left-' + id;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-controls', 'ph-leftpane-' + id);
+        b.textContent = names[id];
+        if (id === 'tune') {
+          const n = document.createElement('small');
+          n.textContent = S.stack.length;
+          b.append(n);
+        }
+        b.addEventListener('click', () => (id !== leftTab && (sidebar.scrollTop = 0), show(id)));
+        b.addEventListener('keydown', (e) => {
+          const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (d) (e.preventDefault(), show(ids[(i + d + ids.length) % ids.length], true));
+        });
+        row.append(b);
+        const p = div('ph-pane', ...parts[id]);
+        p.id = 'ph-leftpane-' + id;
+        p.classList.replace('ph-pane', 'ph-leftpane');
+        p.setAttribute('role', 'tabpanel');
+        p.setAttribute('aria-labelledby', b.id);
+        panes.push(p);
+      });
+      show(leftTab);
+      return [row, ...panes];
     }
 
     // ---- fontes: as do Kata, as enviadas e as do computador ----
@@ -3851,6 +3939,12 @@ export const studioModule = {
           slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
         );
       if (phone.matches) els.push(time.build());
+      else {
+        const b = createButton({ label: tl('timeline'), onClick: () => ((timeOpen = !timeOpen), buildSidebar(), layout()) }).el;
+        b.classList.toggle('is-on', timeOpen);
+        b.setAttribute('aria-pressed', String(timeOpen));
+        els.push(b);
+      }
       return [...els, ...soundControls()];
     }
 
@@ -3887,21 +3981,19 @@ export const studioModule = {
       const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
       const tool = S.drag === 'photo' ? null : sec(tl('b_' + S.drag), toolEls(), 'ph-tool');
-      const left = [tool, fxSection()].filter(Boolean);
+      const left = [tool, ...leftPanel()].filter(Boolean);
       const colors = [
         sec(t('themeSectionTitle'), [themeSelect.el], 'theme'),
         sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'),
         createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
-        sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes'),
       ];
-      left.push(sec(tl('motion'), motionEls(), 'ph-motion', true), planSection());
       const list = layerTop();
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras(), open: true });
       const panes = {
         ...(single ? { edit: left } : {}),
         layer: single ? [list, ...layerPanes()] : layerPanes(),
         colors,
-        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), laySection(), sec(tl('gridT'), gridEls(), 'ph-gridsec'), exportSec.el],
+        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), exportSec.el, sec(tl('gridT'), gridEls(), 'ph-gridsec', true), laySection()],
         presets: [hint(tl('presetsHint')), styleSection(), posterSection()],
       };
       const host = single ? sidebar : side;

@@ -13,7 +13,7 @@ const L = {
   en: { title: 'Export', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
-let collapsed = true;
+let collapsed = null; // a pessoa ainda não abriu nem fechou
 
 /**
  * @param {object} o
@@ -24,7 +24,7 @@ let collapsed = true;
  * @param {string} [o.from]         a própria aba (não leva pra ela mesma)
  * @param {HTMLElement[]} [o.extra] controles só da aba, no fim
  */
-export function createExportSection({ ratio, png = true, video = false, toTexture, from, extra = [] }) {
+export function createExportSection({ ratio, png = true, video = false, toTexture, from, extra = [], open = false }) {
   const els = [];
   const hint = () => {
     const p = document.createElement('p');
@@ -90,7 +90,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
   const refresh = () => paints.forEach((f) => f());
   refresh();
   return {
-    el: createSection(tl('title'), els, { id: 'export', collapsed, onToggleCollapse: (v) => (collapsed = v) }),
+    el: createSection(tl('title'), els, { id: 'export', collapsed: collapsed ?? !open, onToggleCollapse: (v) => (collapsed = v) }),
     refresh, // chame quando o formato mudar sem refazer o painel
   };
 }

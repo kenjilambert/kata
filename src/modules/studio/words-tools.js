@@ -1,6 +1,7 @@
 // Textos das ferramentas de mão, da linha do tempo e do que a pessoa cria.
 export const TOOL_WORDS = {
   pt: {
+    tune: 'Ajustar', tuneFx: 'Ajustar os efeitos', sWarp: 'Inclinar e curvar', renameTip: 'Dois cliques pra trocar o nome',
     d_push: 'Deformar com o pincel (U)', b_push: 'Deformar', d_stay: 'Congelar: o que não pode distorcer (Z)', b_stay: 'Congelar', d_mesh: 'Malha: puxar pontos (N)', b_mesh: 'Malha',
     d_path: 'Desenhar o caminho da distorção (J)', b_path: 'Caminho', d_trail: 'Rastro do mouse (T)', b_trail: 'Rastro', d_fxbrush: 'Pincel de efeito (Y)', b_fxbrush: 'Pincel de efeito',
     d_clone: 'Carimbo: copiar um pedaço (D)', b_clone: 'Carimbo', d_heal: 'Apagar mancha ou objeto pequeno (Q)', b_heal: 'Apagar mancha', d_pen: 'Caneta de curvas (A)', b_pen: 'Caneta',
@@ -25,6 +26,7 @@ export const TOOL_WORDS = {
     svgLast: 'O SVG precisa de Pontilhar, Serra, Linha que treme, Pontos soltos, Caminhos ou Bordado como último efeito da lista.', svgWhere: 'Pro SVG, deixe o último efeito valendo na imagem toda, sem mistura.', svgMany: 'São traços demais pra um SVG. Aumente o tamanho ou diminua as linhas.',
   },
   en: {
+    tune: 'Adjust', tuneFx: 'Adjust the effects', sWarp: 'Slant and bend', renameTip: 'Double-click to rename',
     d_push: 'Warp with a brush (U)', b_push: 'Warp', d_stay: 'Freeze: what must not distort (Z)', b_stay: 'Freeze', d_mesh: 'Mesh: pull points (N)', b_mesh: 'Mesh',
     d_path: 'Draw the path of the distortion (J)', b_path: 'Path', d_trail: 'Mouse trail (T)', b_trail: 'Trail', d_fxbrush: 'Effect brush (Y)', b_fxbrush: 'Effect brush',
     d_clone: 'Clone stamp: copy a piece (D)', b_clone: 'Clone stamp', d_heal: 'Remove a spot or small object (Q)', b_heal: 'Remove spot', d_pen: 'Curve pen (A)', b_pen: 'Pen',
