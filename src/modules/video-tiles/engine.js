@@ -123,6 +123,8 @@ export function createVideoTilesEngine(outputCanvas) {
   // em vez de ficar com a câmera ligada sem ninguém pra desligar.
   let webcamReq = 0;
   let destroyed = false;
+  let demoAt = 0; // último quadro do exemplo (ver renderDemo)
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   // aviso pra UI quando a fonte some sozinha (câmera desplugada, arquivo que
   // o navegador não abre) — index.js atualiza botão/dica/mensagem.
   let onSourceChange = null;
@@ -511,6 +513,42 @@ export function createVideoTilesEngine(outputCanvas) {
     return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
   }
 
+  // sem fonte: uma pessoa de mentira acenando, desenhada com o mesmo motor
+  function renderDemo(now, force) {
+    if (!force && (now - demoAt < 66 || (calm.matches && demoAt))) return;
+    demoAt = now;
+    const { cols, rows } = options;
+    const t = calm.matches ? 0.6 : now / 1000;
+    const g = sampleCtx;
+    const u = Math.min(cols, rows);
+    const x = cols / 2 + Math.sin(t * 0.9) * u * 0.05;
+    const y = rows / 2;
+    const [c1, c2, c3] = ['#ea4530', '#3aa1d8', '#f1eec0'];
+    g.fillStyle = '#0a0a0a';
+    g.fillRect(0, 0, cols, rows);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.fillStyle = c2;
+    g.beginPath();
+    g.ellipse(x, y + u * 0.52, u * 0.33, u * 0.36, 0, 0, 7);
+    g.fill();
+    g.strokeStyle = c1;
+    g.lineWidth = u * 0.12;
+    g.beginPath();
+    const wave = Math.sin(t * 3.2) * 0.35;
+    const ex = x + u * 0.38;
+    const ey = y + u * 0.12;
+    g.moveTo(x + u * 0.2, y + u * 0.3);
+    g.lineTo(ex, ey);
+    g.lineTo(ex + Math.sin(wave) * u * 0.32, ey - Math.cos(wave) * u * 0.34);
+    g.stroke();
+    g.fillStyle = c3;
+    g.beginPath();
+    g.ellipse(x, y - u * 0.1, u * 0.17, u * 0.21, Math.sin(t * 0.9) * 0.12, 0, 7);
+    g.fill();
+    drawSample(g.getImageData(0, 0, cols, rows).data, force);
+  }
+
   function loop() {
     // congelado: continua "vivo" (segue reagendando o próximo quadro,
     // pronto pra retomar na hora) mas para de redesenhar — o último quadro
@@ -518,7 +556,8 @@ export function createVideoTilesEngine(outputCanvas) {
     // <video>/webcam em si (senão descongelar teria que re-buffar o stream).
     // try/finally: um erro num quadro não pode parar o laço pra sempre
     try {
-      if (!paused) renderFrame();
+      if (!hasSource()) renderDemo(performance.now());
+      else if (!paused) renderFrame();
     } finally {
       scheduleNext();
     }
@@ -533,7 +572,7 @@ export function createVideoTilesEngine(outputCanvas) {
     // roda a 60fps). Sem suporte (Firefox/Safari mais antigos), cai de
     // volta pro requestAnimationFrame normal — funciona igual, só um pouco
     // menos eficiente.
-    if (video.requestVideoFrameCallback) {
+    if (video.requestVideoFrameCallback && hasSource()) {
       videoFrameCallbackId = video.requestVideoFrameCallback(loop);
     } else {
       rafId = requestAnimationFrame(loop);
@@ -779,7 +818,8 @@ export function createVideoTilesEngine(outputCanvas) {
   // quadro "vazio" (só o fundo) — mostrado assim que a fonte é removida, em
   // vez de deixar o último quadro do vídeo congelado no canvas pra sempre.
   function renderIdleFrame() {
-    ctx.fillStyle = options.background;
-    ctx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+    renderDemo(performance.now(), true);
+    // o laço pode ter ficado esperando um quadro de vídeo que não vem mais
+    if (videoFrameCallbackId != null) start();
   }
 }

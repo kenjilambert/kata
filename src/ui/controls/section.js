@@ -62,6 +62,9 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
   const bodyInner = document.createElement('div');
   bodyInner.className = 'control-section-body-inner';
   elements.forEach((el) => bodyInner.appendChild(el));
+  // rótulo igual ao título da seção (Tema, Tema): fica só pro leitor de tela
+  const twin = elements[0]?.querySelector?.('.control-label');
+  if (twin?.textContent.trim() === title) twin.classList.add('visually-hidden');
   body.appendChild(bodyInner);
 
   wrap.appendChild(header);

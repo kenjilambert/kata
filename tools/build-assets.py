@@ -33,10 +33,12 @@ Só stdlib. Rodar da raiz do repo ou de qualquer lugar: `py tools/build-assets.p
 """
 
 import base64
+import datetime
 import hashlib
 import json
 import posixpath
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -182,12 +184,34 @@ def resolve_spec(importer: str, spec: str) -> str:
     sys.exit(f'ERRO: {importer} importa especificador "bare" ({spec!r}) — sem bundler não há como resolver')
 
 
+def git(*args: str) -> str:
+    r = subprocess.run(['git', '-c', 'safe.directory=*', *args], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def write_version(changed: list) -> None:
+    count = git('rev-list', '--count', 'HEAD')
+    if not count or git('rev-parse', '--is-shallow-repository') != 'false':
+        return
+    dirty = bool(git('status', '--porcelain'))
+    n = int(count) + (1 if dirty else 0)
+    date = datetime.date.today().isoformat() if dirty else git('log', '-1', '--format=%ad', '--date=short')
+    since = git('log', '--reverse', '--format=%ad', '--date=short').splitlines()[0]
+    text = ('// GERADO por tools/build-assets.py: a versão é o número de mudanças no git.\n'
+            f"export const VERSION = {{ n: {n}, date: '{date}', since: '{since}' }};\n")
+    write_if_changed(SRC / 'generated' / 'version.js', text, changed)
+
+
 def main() -> int:
     # console do Windows por padrão não é UTF-8 — sem isso "mudanças" sai
     # com caractere quebrado.
     sys.stdout.reconfigure(encoding='utf-8')
     changed: list = []
     print('build-assets: versionando assets de src/')
+
+    # 0. versão do site: quantas mudanças o git tem (a que está sendo feita
+    # agora conta). Sem histórico completo, fica a que já estava escrita.
+    write_version(changed)
 
     # 1. assets NÃO-JS -> src/generated/asset-versions.js -------------------
     json_files = sorted(p for p in SRC.rglob('*.json'))

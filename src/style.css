@@ -6087,3 +6087,81 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .guide-btn.is-quiet { margin-left: -12px; padding: 0 12px; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 4px; }
 .guide-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .guide-ring { transition: none; } }
+
+/* abertura (ui/opening.js): o cartão ocupa quadrados inteiros do mural */
+.opening { position: fixed; inset: 0; z-index: 400; }
+.opening canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.opening-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: clamp(20px, 2.4vw, 36px);
+  background: var(--text);
+  color: var(--bg);
+  outline: none !important;
+  transition: opacity 0.2s var(--ease-smooth);
+}
+.opening.is-leaving { pointer-events: none; }
+.opening.is-leaving .opening-card { opacity: 0; }
+.opening-card h2 { margin: 0 0 0 -0.05em; font-size: clamp(76px, 11.5vw, 172px); font-weight: 700; line-height: 0.86; letter-spacing: -0.05em; }
+.opening-say { margin: 0 0 auto; max-width: 22ch; font-size: clamp(18px, 1.7vw, 24px); font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.opening-first, .opening-known {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.opening-first { margin-top: 12px; background: var(--accent); color: var(--bg); }
+.opening-known { background: var(--bg); color: var(--text); }
+.opening-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.opening-foot p { margin: 0; font-size: 13px; line-height: 1.35; }
+.opening-langs { display: flex; }
+.opening-langs button { min-width: 40px; height: 40px; border: 0; border-radius: var(--radius-md); background: none; color: var(--bg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.opening-langs button[aria-pressed="true"] { background: var(--accent-2); }
+.opening-card button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+
+/* rodapé: mora na margem de baixo que a página já tinha */
+.site-foot {
+  position: fixed;
+  left: 28px;
+  right: 28px;
+  bottom: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.site-foot .foot-version { color: var(--text); font-weight: 600; }
+.site-foot button { margin-right: auto; }
+.site-foot a, .site-foot button, .mode-about a, .mode-about button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.site-foot a, .site-foot button { height: 28px; line-height: 28px; }
+:is(.site-foot, .mode-about) :is(a, button):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+:is(.site-foot, .mode-about) .foot-mail { color: var(--accent-2); }
+.mode-about { display: none; }
+@media (max-width: 1100px) { .site-foot .foot-when { display: none; } }
+@media (max-width: 768px) {
+  .site-foot { display: none; }
+  .mode-about { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 0 18px; padding: 4px 12px 0; font-size: 13px; color: var(--text-muted); }
+  .mode-about .foot-when { display: none; }
+  .mode-about .foot-version { color: var(--text); }
+  .mode-about a, .mode-about button { min-height: 40px; line-height: 40px; }
+}
+
+/* título de seção: legível e fácil de acertar */
+.control-section-title { font-size: 13px; color: var(--text); }
+.control-section-toggle { min-height: 28px; margin: -6px 0; }
+/* Som e Espelho abrem com um exemplo vivo; o aviso fica em cima, com base sólida */
+.vt-source-hint { inset: 16px auto auto 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 16px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-weight: 500; }
+
+.drop-veil { position: fixed; inset: 0; z-index: 390; display: grid; place-items: center; background: var(--accent-2); color: var(--bg); font-size: clamp(28px, 5vw, 72px); font-weight: 700; letter-spacing: -0.03em; text-align: center; pointer-events: none; }
+.drop-veil[hidden] { display: none; }

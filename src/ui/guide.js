@@ -244,7 +244,7 @@ export function tabOpened(id) {
   if (id === current) return;
   current = id;
   if (close?.tab) close();
-  if (linked || close) return;
+  if (linked || close || document.querySelector('.opening:not(.is-leaving)')) return; // a abertura responde antes
   const first = !read(KEY);
   if (!first && (read(KEY_TABS) === 'off' || read(KEY_TABS).split(',').includes(id))) return;
   // espera a aba assentar; se a pessoa já mudou de aba, deixa pra próxima
@@ -255,6 +255,21 @@ export function tabOpened(id) {
     clearInterval(wait);
     setTimeout(() => current === id && !close && startGuide(first ? undefined : id), first ? 700 : 450);
   }, 200);
+}
+/** A resposta da abertura: primeira vez, já conhece, ou escolheu uma arte. */
+export function answerGuide(answer, tab) {
+  if (answer === 'known') {
+    write(KEY, '1');
+    write(KEY_TABS, 'off');
+  } else if (answer === 'first') {
+    write(KEY, '');
+    write(KEY_TABS, '');
+  }
+  close?.();
+  if (tab && tab !== current) return openTab(tab);
+  const id = current;
+  current = '';
+  if (id) tabOpened(id);
 }
 export const askGuide = () => startGuide(current, { asked: true });
 export const guideLabel = () => tl('label');

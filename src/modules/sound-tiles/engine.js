@@ -494,6 +494,15 @@ export function createSoundTilesEngine(outputCanvas) {
     return out;
   }
 
+  function demoBands(n, t) {
+    const beat = Math.exp(-((t * 1.9) % 1) * 3.5);
+    return Float32Array.from({ length: n }, (_, b) => {
+      const u = b / Math.max(1, n - 1);
+      const wave = 0.5 + 0.5 * Math.sin(u * 9 + t * 2.1) * Math.sin(u * 23 - t * 3.3);
+      return Math.min(0.95, 0.12 + beat * 0.6 * (1 - u) ** 2 + wave * 0.55 * (1 - u * 0.45));
+    });
+  }
+
   // sobe rápido/desce devagar em direção ao valor novo — ver ATTACK/RELEASE.
   function applyAttackRelease(rawValues) {
     for (let b = 0; b < levels.length; b++) {
@@ -518,15 +527,16 @@ export function createSoundTilesEngine(outputCanvas) {
       return;
     }
     const source = hasSource();
-    const idle = !source || (activeSource === 'file' && audio.paused);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const idle = (!source && calm) || (activeSource === 'file' && audio.paused);
     if (idle && idleFrames > IDLE_FRAMES && !gifRecording && !isRecording()) return;
     lastRenderAt = timestamp || 0;
-    // sem fonte, as barras só descem até a base
-    applyAttackRelease(source ? sampleBands(bandCount()) : new Float32Array(levels.length));
+    // sem fonte, uma música de mentira mostra o que a aba faz
+    applyAttackRelease(source ? sampleBands(bandCount()) : demoBands(levels.length, calm ? 1.3 : (timestamp || 0) / 1000));
     backend.drawFrame(levels);
     let peak = 0;
     for (let b = 0; b < levels.length; b++) peak = Math.max(peak, levels[b]);
-    idleFrames = idle && peak < 1e-3 ? idleFrames + 1 : 0;
+    idleFrames = idle && (peak < 1e-3 || !source) ? idleFrames + 1 : 0;
   }
 
   // rAF na main thread nos dois modos — é aqui que o AnalyserNode mora. Em

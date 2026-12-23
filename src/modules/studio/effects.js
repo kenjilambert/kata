@@ -17,6 +17,7 @@
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
 import { MORE } from './effects-more.js';
 import { NEW, HANDMADE } from './effects-new.js';
+import { MURAL } from './effects-mural.js';
 import { cleanTracks, animated } from './timeline.js';
 import { cleanPath } from './warp.js';
 import { cleanFormula, formulaTimed } from './formula.js';
@@ -485,7 +486,7 @@ export const EFFECTS = [
 ];
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
-EFFECTS.push(...NEW({ r, n, s, b, d }));
+EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }));
 
 export const REACH = {

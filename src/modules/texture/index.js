@@ -32,7 +32,7 @@ import { openVideo, isVideoFile } from './video.js';
 
 const L = {
   pt: {
-    source: 'Fonte', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
+    source: 'Origem', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
     reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Caminhos', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
     sub: 'Casas que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Onde dividir',

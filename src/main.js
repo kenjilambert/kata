@@ -3,14 +3,20 @@ import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
 import { initPress } from './ui/press.js';
 import { initHoldPlace } from './ui/holdPlace.js';
-import { tabOpened } from './ui/guide.js';
+import { tabOpened, answerGuide } from './ui/guide.js';
+import { wantsOpening, showOpening } from './ui/opening.js';
+import { mountAbout } from './ui/about.js';
 import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
+import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
+
+const openOpening = () => showOpening(answerGuide);
+if (wantsOpening()) openOpening();
 
 initCustomCursor();
 initPress();
@@ -292,8 +298,10 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   panelHost: document.querySelector('.app-header'),
 });
 setTabNavigator((id) => switcher.activateById(id));
+initDropToStudio(() => currentModuleId);
 mountPins(renderStudioLogo({ bare: true }));
 dressModePanel(document.getElementById('mode-panel'), renderStudioLogo({ bare: true }), () => switcher.closeMenu());
+mountAbout(document.getElementById('mode-panel'), openOpening, () => switcher.closeMenu());
 
 // Service worker (ver sw.js): offline + cache-first do que tem ?v=. Só em
 // produção — no dev (`py -m http.server`) um SW servindo do cache é
