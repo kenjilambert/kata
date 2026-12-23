@@ -2,7 +2,7 @@
 // Cada aba diz o que sabe fazer; tecla sem ação não faz nada nem aparece na lista.
 import { getLang } from '../core/i18n.js';
 import { leave } from './motion.js';
-import { startGuide } from './guide.js';
+import { askGuide } from './guide.js';
 
 const L = {
   pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço', guide: 'Ver o tutorial' },
@@ -103,7 +103,7 @@ export function openShortcuts() {
   again.type = 'button';
   again.className = 'control-button keys-guide';
   again.textContent = tl('guide');
-  again.addEventListener('click', () => (d.close(), startGuide()));
+  again.addEventListener('click', () => (d.close(), askGuide()));
   d.append(h, dl, again, close);
   // clique fora fecha
   d.addEventListener('click', (e) => e.target === d && shut());

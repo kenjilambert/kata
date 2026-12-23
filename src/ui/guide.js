@@ -1,14 +1,31 @@
-// Guia da primeira visita: cinco paradas curtas apontando pros botões de
-// verdade. Não trava a página (dá pra mexer com ele aberto), pula a qualquer
-// hora e aparece uma vez só. Fica anotado no navegador da pessoa, sem cookie.
+// Guia da primeira visita, e um menor na primeira vez em cada aba
+// (guideTabs.js): paradas curtas apontando pros botões de verdade. Não trava a página (dá pra mexer com ele aberto), pula a qualquer
+// hora e aparece uma vez só; quem pula não vê mais nenhum sozinho. Fica anotado no navegador da pessoa, sem cookie.
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
+import { TAB_STOPS, ART } from './guideTabs.js';
 import { DUR, EASE, play, leave } from './motion.js';
 
 const KEY = 'kata-guia';
+const KEY_TABS = 'kata-guia-abas'; // abas já vistas, ou 'off'
+const read = (k) => {
+  try {
+    return localStorage.getItem(k) || '';
+  } catch {
+    return 'off'; // sem armazenamento ele voltaria a cada visita: melhor não abrir
+  }
+};
+const write = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* idem */
+  }
+};
+const markTab = (id) => id && read(KEY_TABS) !== 'off' && write(KEY_TABS, [...new Set([...read(KEY_TABS).split(',').filter(Boolean), id])].join());
 const L = {
   pt: {
-    label: 'Tutorial', skip: 'Pular tutorial', next: 'Próximo', start: 'Começar', studioGo: 'Abrir o Studio', step: (a, b) => `Passo ${a} de ${b}`,
+    label: 'Tutorial', skip: 'Pular tutorial', next: 'Próximo', start: 'Começar', studioGo: 'Abrir o Studio', all: 'Tutorial geral', done: 'Entendi', step: (a, b) => `Passo ${a} de ${b}`,
     modes: ['Troque de modo aqui', 'Cada ícone faz um tipo de arte. Clique no nome pra ver a lista inteira.'],
     modesTouch: ['Troque de modo aqui', 'Cada modo faz um tipo de arte. Toque pra ver todos.'],
     panel: ['Mexa e veja na hora', 'Tudo neste painel muda a arte enquanto você mexe.'],
@@ -19,7 +36,7 @@ const L = {
     studio: ['Use suas fotos no Studio', 'Abra uma foto e distorça, pontilhe e misture camadas.'],
   },
   en: {
-    label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start', studioGo: 'Open Studio', step: (a, b) => `Step ${a} of ${b}`,
+    label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start', studioGo: 'Open Studio', all: 'Full tutorial', done: 'Got it', step: (a, b) => `Step ${a} of ${b}`,
     modes: ['Switch modes here', 'Each icon makes a different kind of art. Click the name to see the full list.'],
     modesTouch: ['Switch modes here', 'Each mode makes a different kind of art. Tap to see them all.'],
     panel: ['Change it and see it', 'Everything in this panel changes the art as you go.'],
@@ -52,16 +69,21 @@ const make = (tag, cls, text) => {
   return e;
 };
 
-let close = null;
+// a parada de uma aba vira [nome, seletores, textos]
+const tabStops = (id) =>
+  (TAB_STOPS[id] || []).map(([where, pt, en]) => ['', where === 'art' ? ART : Array.isArray(where) ? where : [`.pp-tab[data-tab="${where}"]`, `#app .control-section[data-section-id="${where}"]`], { pt, en }]);
 
-export function startGuide() {
+let close = null;
+let current = ''; // a aba aberta agora
+
+/** @param {string} [tab] só o guia desta aba; sem isto, o geral */
+export function startGuide(tab, { asked = false, intro: withIntro = true } = {}) {
   close?.();
-  try {
-    localStorage.setItem(KEY, '1');
-  } catch {
-    /* sem armazenamento, aparece de novo na próxima */
-  }
-  const steps = STEPS.filter(([, sels]) => targetOf(sels));
+  const intro = tabStops(current)[0];
+  const all = tab ? tabStops(tab) : [...(withIntro && intro && current !== 'gallery' ? [intro] : []), ...STEPS];
+  if (!tab) write(KEY, '1');
+  markTab(tab || current);
+  const steps = all.filter(([, sels]) => [...document.querySelectorAll(sels.join())].some((e) => e.getClientRects().length));
   if (!steps.length) return;
   let i = 0;
   const from = document.activeElement;
@@ -83,8 +105,13 @@ export function startGuide() {
     b.addEventListener('click', run);
     return b;
   };
-  const skip = btn('is-quiet', () => end());
-  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (end(), openTab('studio'))));
+  const skip = btn('is-quiet', () => {
+    const last = i === steps.length - 1;
+    end();
+    if (!last && !asked) write(KEY_TABS, 'off');
+    if (last && tab) startGuide(undefined, { intro: false }); // a aba ele acabou de ver
+  });
+  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (end(), !tab && openTab('studio'))));
   const row = make('div', 'guide-row');
   row.append(skip, next);
   card.append(marks, title, text, row);
@@ -92,23 +119,59 @@ export function startGuide() {
 
   function paint() {
     const id = steps[i][0];
-    const [a, b] = (phone.matches && tl(id + 'Touch')) || tl(id);
+    const [a, b] = steps[i][2]?.[getLang() === 'en' ? 'en' : 'pt'] || (phone.matches && tl(id + 'Touch')) || tl(id);
     const lastOne = i === steps.length - 1;
     title.textContent = a;
     text.textContent = b;
-    skip.textContent = lastOne ? tl('start') : tl('skip');
-    next.textContent = lastOne ? tl('studioGo') : tl('next');
+    skip.textContent = lastOne ? tl(tab ? 'all' : 'start') : tl('skip');
+    skip.hidden = lastOne && !!tab && !asked;
+    next.textContent = lastOne ? tl(tab ? 'done' : 'studioGo') : tl('next');
+    open();
+    bring();
+    // a seção que acabou de abrir ainda está crescendo
+    const at = i;
+    for (const ms of [300, 700]) setTimeout(() => close === end && at === i && bring(), ms);
     marks.setAttribute('role', 'img');
     marks.setAttribute('aria-label', tl('step')(i + 1, steps.length));
     [...marks.children].forEach((m, n) => m.classList.toggle('is-on', n <= i));
     place(true);
   }
 
+  // seção fechada: abre, pra mostrar do que o texto fala
+  function open() {
+    const el = steps[i][1].flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getClientRects().length);
+    if (el?.matches('.control-section')) el.querySelector('.control-section-toggle[aria-expanded="false"]')?.click();
+  }
+  // a seção pode estar lá embaixo no painel: traz pra vista, acima da barra azul
+  function bring() {
+    const el = steps[i][1].flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getClientRects().length);
+    const box = el?.closest('.gi-controls, .mo-controls, .pp-tabs');
+    if (!box || el === box || el.closest('.ob-dock')) return;
+    if (box.matches('.pp-tabs')) return el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+    box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 24 - lid(box, el), behavior: 'instant' });
+  }
+  // abas presas no alto do painel (Objeto e Fundo, Efeitos e Ajustar)
+  const lid = (box, el) => {
+    const bar = [...box.querySelectorAll('.ob-switch, .ph-lefttabs')].find((e) => !e.contains(el) && e.getClientRects().length && getComputedStyle(e).position === 'sticky');
+    return bar && bar.compareDocumentPosition(el) & 4 ? bar.offsetHeight : 0;
+  };
+  // só o pedaço que aparece: a seção pode passar por baixo da barra
+  function seen(el) {
+    const r = el.getBoundingClientRect();
+    const box = el.closest('.gi-controls, .mo-controls');
+    if (!box || el === box || el.closest('.ob-dock')) return r;
+    const b = box.getBoundingClientRect();
+    const dock = box.querySelector('.ob-dock')?.getBoundingClientRect();
+    const top = Math.max(r.top, b.top + lid(box, el) + 6);
+    const bottom = Math.min(r.bottom, b.bottom, dock?.height && dock.top > b.top ? dock.top - 12 : b.bottom);
+    return new DOMRect(r.left, top, r.width, Math.max(0, bottom - top));
+  }
+
   // anel e cartão seguem o botão de verdade: o painel rola, a janela muda
   let was = '';
   function place(jump) {
     const el = targetOf(steps[i][1]);
-    const r = el?.getBoundingClientRect();
+    const r = el && seen(el);
     const sig = r ? [r.left, r.top, r.width, r.height, innerWidth, innerHeight, card.offsetHeight].map(Math.round).join() : 'none';
     if (sig === was && !jump) return;
     was = sig;
@@ -132,8 +195,10 @@ export function startGuide() {
       if (side) y = Math.max(12, Math.min(innerHeight - h - 12, r.top + r.height / 2 - h / 2));
       else if (B0 + gap + h < innerHeight - 12) y = B0 + gap;
       else if (T0 - gap - h > 12) y = T0 - gap - h;
+      // no celular a arte ocupa a tela: o cartão desce pra ela aparecer
+      else if (phone.matches) y = Math.min(innerHeight - 76, B0) - h - 12;
       else y = Math.max(12, Math.min(innerHeight - h - 12, r.top + r.height / 2 - h / 2));
-      const beside = y !== B0 + gap && y !== T0 - gap - h;
+      const beside = !phone.matches && y !== B0 + gap && y !== T0 - gap - h;
       x = side ? panel.right + gap : beside ? (R0 + gap + w < innerWidth - 12 ? R0 + gap : L0 - gap - w) : r.left + r.width / 2 - w / 2;
     }
     x = Math.max(12, Math.min(innerWidth - w - 12, x));
@@ -148,6 +213,7 @@ export function startGuide() {
   const onKey = (e) => {
     if (e.key !== 'Escape' || document.querySelector('dialog[open], .mode-panel:not([hidden]), [aria-modal=true]')) return;
     e.stopPropagation();
+    if (!asked && i < steps.length - 1) write(KEY_TABS, 'off');
     end();
   };
   document.addEventListener('keydown', onKey, true);
@@ -162,6 +228,7 @@ export function startGuide() {
     leave(card, card, () => card.remove());
     if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
   }
+  end.tab = tab;
   close = end;
   paint();
   play(card, [{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: EASE.out });
@@ -169,20 +236,25 @@ export function startGuide() {
   card.focus({ preventScroll: true });
 }
 
-/** Primeira visita: espera a aba montar. Quem chega por um link vê a arte, não o guia. */
-export function firstVisit() {
-  const linked = /^#[\w-]+=/.test(location.hash);
-  try {
-    if (linked || localStorage.getItem(KEY)) return;
-  } catch {
-    return;
-  }
+// Quem chega por um link vê a arte, não o guia
+const linked = /^#[\w-]+=/.test(location.hash);
+
+/** Chamado sempre que uma aba termina de abrir. */
+export function tabOpened(id) {
+  if (id === current) return;
+  current = id;
+  if (close?.tab) close();
+  if (linked || close) return;
+  const first = !read(KEY);
+  if (!first && (read(KEY_TABS) === 'off' || read(KEY_TABS).split(',').includes(id))) return;
+  // espera a aba assentar; se a pessoa já mudou de aba, deixa pra próxima
   const t0 = performance.now();
   const wait = setInterval(() => {
-    if (performance.now() - t0 > 15000) return clearInterval(wait);
-    if (document.hidden || !document.querySelector('.ob-dock') || !targetOf(['.pp-tabs', '.ob-dock'])) return;
+    if (current !== id || close || performance.now() - t0 > 15000) return clearInterval(wait);
+    if (document.hidden || !targetOf(id === 'gallery' ? ['.gl-page'] : ['.pp-tabs', '.ob-dock'])) return;
     clearInterval(wait);
-    setTimeout(startGuide, 700);
+    setTimeout(() => current === id && !close && startGuide(first ? undefined : id), first ? 700 : 450);
   }, 200);
 }
+export const askGuide = () => startGuide(current, { asked: true });
 export const guideLabel = () => tl('label');

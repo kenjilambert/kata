@@ -4186,8 +4186,8 @@ body {
   outline: 2px solid var(--accent-2);
   outline-offset: 2px;
 }
-/* sem teclado (celular, tablet), o botão não serve pra nada */
-@media (hover: none), (max-width: 900px) {
+/* no celular o tutorial fica no menu de modos */
+@media (max-width: 768px) {
   .keys-button {
     display: none;
   }
@@ -6046,7 +6046,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   border: 3px solid var(--accent);
   box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--bg) 54%, transparent);
   pointer-events: none;
-  transition: left 0.32s var(--ease-smooth), top 0.32s var(--ease-smooth), width 0.32s var(--ease-smooth), height 0.32s var(--ease-smooth);
+  transition: left 0.2s var(--ease-smooth), top 0.2s var(--ease-smooth), width 0.2s var(--ease-smooth), height 0.2s var(--ease-smooth);
 }
 .guide-ring[hidden] { display: none; }
 .guide-card {
@@ -6068,6 +6068,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .guide-marks i:nth-child(3) { border-radius: 0 100% 0 0; }
 .guide-marks i:nth-child(4) { border-radius: 0 0 100% 0; }
 .guide-marks i:nth-child(5) { border-radius: 50% 0; }
+.guide-marks i:nth-child(6) { border-radius: 0 50% 50% 0; }
 .guide-marks i.is-on { background: var(--accent); }
 .guide-marks i.is-on:nth-child(even) { background: var(--accent-2); }
 .guide-row { display: flex; justify-content: space-between; gap: 8px; }
@@ -6081,7 +6082,8 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   font-weight: 700;
   cursor: pointer;
 }
-.guide-btn.is-main { background: var(--accent); color: var(--bg); }
+.guide-btn[hidden] { display: none; }
+.guide-btn.is-main { margin-left: auto; background: var(--accent); color: var(--bg); }
 .guide-btn.is-quiet { margin-left: -12px; padding: 0 12px; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 4px; }
 .guide-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .guide-ring { transition: none; } }
