@@ -5,17 +5,23 @@ import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
 const L = {
-  pt: { version: (n) => `Versão ${n}`, when: (a, b) => `${VERSION.n} mudanças desde ${a}. Última em ${b}.`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', opening: 'Ver a abertura' },
-  en: { version: (n) => `Version ${n}`, when: (a, b) => `${VERSION.n} changes since ${a}. Last one on ${b}.`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', opening: 'See the opening' },
+  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', opening: 'Ver a abertura' },
+  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', opening: 'See the opening' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
-const day = (iso, o) => new Date(`${iso}T12:00:00`).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR', o);
+const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
+const day = (date, o) => date.toLocaleDateString(lang(), o);
 
 function build(cls, onOpening) {
   const box = document.createElement('footer');
   box.className = cls;
   const version = document.createElement('span');
   version.className = 'foot-version';
+  // dia e hora no relógio de quem está vendo
+  const last = document.createElement('time');
+  last.className = 'foot-last';
+  last.dateTime = VERSION.at;
+  const at = new Date(VERSION.at);
   const when = document.createElement('span');
   when.className = 'foot-when';
   const opening = document.createElement('button');
@@ -28,8 +34,9 @@ function build(cls, onOpening) {
   const mail = document.createElement('a');
   mail.className = 'foot-mail';
   const paint = () => {
-    version.textContent = tl('version')(VERSION.n);
-    when.textContent = tl('when')(day(VERSION.since, { month: 'long', year: 'numeric' }), day(VERSION.date, { day: 'numeric', month: 'long' }));
+    version.textContent = `alpha v0.${VERSION.n}`;
+    last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
+    when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
     opening.textContent = tl('opening');
     by.textContent = tl('by');
     mail.textContent = tl('mail');
@@ -37,7 +44,7 @@ function build(cls, onOpening) {
   };
   paint();
   onLangChange(paint);
-  box.append(version, when, opening, by, mail);
+  box.append(version, last, when, opening, by, mail);
   return box;
 }
 

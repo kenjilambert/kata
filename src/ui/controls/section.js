@@ -1,4 +1,5 @@
 import { getLang } from '../../core/i18n.js';
+import { revealBody } from '../holdPlace.js';
 
 const L = {
   pt: { randomize: 'Sortear esta seção' },
@@ -87,6 +88,7 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
     isCollapsed = !isCollapsed;
     applyCollapsed();
     if (onToggleCollapse) onToggleCollapse(isCollapsed);
+    if (!isCollapsed) revealBody(wrap);
   });
 
   return wrap;

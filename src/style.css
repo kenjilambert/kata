@@ -6118,6 +6118,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   color: var(--text-muted);
 }
 .site-foot .foot-version { color: var(--text); font-weight: 600; }
+:is(.site-foot, .mode-about) :is(.foot-version, .foot-last) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .site-foot button { margin-right: auto; }
 .site-foot a, .site-foot button, .mode-about a, .mode-about button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .site-foot a, .site-foot button { height: 28px; line-height: 28px; }
@@ -6129,6 +6130,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   .site-foot { display: none; }
   .mode-about { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 0 18px; padding: 4px 12px 0; font-size: 13px; color: var(--text-muted); }
   .mode-about .foot-when { display: none; }
+  .mode-about .foot-last { flex: 1; }
   .mode-about .foot-version { color: var(--text); }
   .mode-about a, .mode-about button { min-height: 40px; line-height: 40px; }
 }
@@ -6273,3 +6275,45 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   .frame-picker-row:has(> :nth-child(5):last-child) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .frame-picker-row:has(> :nth-child(5):last-child) > .frame-picker-tile { min-width: 0; }
 }
+
+/* barra azul: orelha em cima pra recolher; recolhida vira uma tira com nome */
+.dk-fold { display: none; }
+@media (min-width: 769px) {
+  /* o fim da lista para antes da margem escura da barra, com a orelha no meio */
+  :is(.gi-controls, .mo-controls) > :is(:has(+ .ob-dock), :has(+ .hold-room)), .ph-leftpane { margin-bottom: 24px; }
+  .ob-dock > .dk-fold {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - 1px);
+    width: 64px;
+    height: 20px;
+    margin-left: -32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--accent-2);
+    color: var(--bg);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  /* alvo maior que o desenho */
+  .dk-fold::after { content: ''; position: absolute; inset: -8px -16px -2px; }
+  .dk-fold span { display: none; }
+  .dk-fold svg { transition: transform 0.2s var(--ease-smooth); }
+  .dk-fold:hover svg { transform: translateY(2px); }
+  .dk-fold:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .ob-dock.is-folded { padding: 0; }
+  .ob-dock.is-folded > :not(.dk-fold) { display: none; }
+  .ob-dock.is-folded > .dk-fold { position: static; width: 100%; height: 44px; margin: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-radius: inherit; }
+  .is-folded > .dk-fold span { display: block; }
+  .is-folded > .dk-fold svg { transform: rotate(180deg); }
+  .is-folded > .dk-fold:hover svg { transform: rotate(180deg) translateY(2px); }
+  .is-folded > .dk-fold::after { content: none; }
+}
+/* só o Studio é vermelho cheio no topo; a Galeria aberta fica creme */
+.gallery-button.active:not(.studio-button) { background: var(--text); border-color: var(--text); color: var(--bg); }
+.gallery-button.active:not(.studio-button) svg { color: var(--accent); }

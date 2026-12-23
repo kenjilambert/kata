@@ -8,6 +8,8 @@
 // Cor com função: só o que se baixa mais (PNG e Vídeo) tem o botão cheio. Nos
 // outros a cor fica no ícone: azul cria, vermelho = guardado ou gravando.
 import { createStudioRow } from './sendToStudio.js';
+import { getLang } from '../core/i18n.js';
+import { play } from './motion.js';
 
 // brilhos de 4 pontas (a estrela de 5 pontas parecia "favorito")
 const STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.8 4.6Q11.56 11.64 18.6 13.4Q11.56 15.16 9.8 22.2Q8.04 15.16 1 13.4Q8.04 11.64 9.8 4.6z" fill="currentColor"/><path class="dk-glint" d="M18.6 1Q19.48 4.52 23 5.4Q19.48 6.28 18.6 9.8Q17.72 6.28 14.2 5.4Q17.72 4.52 18.6 1z" fill="currentColor"/><path class="dk-glint" d="M19.3 15.6Q19.94 18.16 22.5 18.8Q19.94 19.44 19.3 22Q18.66 19.44 16.1 18.8Q18.66 18.16 19.3 15.6z" fill="currentColor"/></svg>';
@@ -24,6 +26,37 @@ function iconOnly(item, svg, className) {
   el.setAttribute('aria-label', name);
   el.classList.add('dk-icon', className);
   return el;
+}
+// recolhida, sobra uma tira com o nome: os ajustes ganham o painel inteiro.
+// A escolha vale pra toda aba e fica guardada.
+const FOLD = 'kata-dock-folded';
+const CHEVRON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let folded = false;
+try {
+  folded = localStorage.getItem(FOLD) === '1';
+} catch {}
+function foldButton(dock) {
+  const en = getLang() === 'en';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dk-fold';
+  btn.innerHTML = `<span>${en ? 'Save and download' : 'Salvar e baixar'}</span>${CHEVRON}`;
+  const paint = () => {
+    dock.classList.toggle('is-folded', folded);
+    btn.setAttribute('aria-expanded', String(!folded));
+    btn.title = folded ? (en ? 'Open' : 'Abrir') : en ? 'Fold' : 'Recolher';
+    btn.setAttribute('aria-label', `${en ? 'Save and download' : 'Salvar e baixar'}: ${btn.title}`);
+  };
+  btn.addEventListener('click', () => {
+    folded = !folded;
+    try {
+      localStorage.setItem(FOLD, folded ? '1' : '0');
+    } catch {}
+    paint();
+    play(dock, [{ transform: 'translateY(14px)' }, { transform: 'none' }]);
+  });
+  paint();
+  return btn;
 }
 const elOf = (x) => x?.el ?? x;
 
@@ -67,6 +100,7 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
   const el = document.createElement('div');
   el.className = 'ob-dock';
   el.append(
+    foldButton(el),
     ...[
       studio && createStudioRow(studio),
       elOf(history),

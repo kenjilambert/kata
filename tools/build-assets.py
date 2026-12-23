@@ -195,11 +195,16 @@ def write_version(changed: list) -> None:
         return
     dirty = bool(git('status', '--porcelain'))
     n = int(count) + (1 if dirty else 0)
-    date = datetime.date.today().isoformat() if dirty else git('log', '-1', '--format=%ad', '--date=short')
+    out = SRC / 'generated' / 'version.js'
+    # sem mudança pendente e com o número certo: a hora gravada já é a do ajuste
+    if not dirty and out.exists() and f'n: {n},' in out.read_text(encoding='utf-8'):
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    at = (now if dirty else datetime.datetime.fromtimestamp(int(git('log', '-1', '--format=%ct')), datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%MZ')
     since = git('log', '--reverse', '--format=%ad', '--date=short').splitlines()[0]
     text = ('// GERADO por tools/build-assets.py: a versão é o número de mudanças no git.\n'
-            f"export const VERSION = {{ n: {n}, date: '{date}', since: '{since}' }};\n")
-    write_if_changed(SRC / 'generated' / 'version.js', text, changed)
+            f"export const VERSION = {{ n: {n}, at: '{at}', since: '{since}' }};\n")
+    write_if_changed(out, text, changed)
 
 
 def main() -> int:

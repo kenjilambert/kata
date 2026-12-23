@@ -58,6 +58,25 @@ function room(box, need) {
   pad.style.height = `${pad.offsetHeight + need}px`;
 }
 
+// Abriu uma seção colada na barra azul: o conteúdo nasceria todo atrás dela.
+// Desliza só o que falta pra aparecer o começo, sem perder o título de vista.
+const PEEK = 220;
+export function revealBody(sec) {
+  setTimeout(() => {
+    const box = sec.isConnected && scrollerOf(sec);
+    if (!box) return;
+    const dock = box.querySelector('.ob-dock');
+    const b = box.getBoundingClientRect();
+    const stuck = dock && getComputedStyle(dock).position === 'sticky';
+    const floor = stuck ? dock.getBoundingClientRect().top - 28 : b.bottom;
+    const r = sec.getBoundingClientRect();
+    const by = Math.min(Math.min(r.bottom, r.top + PEEK) - floor, r.top - b.top - 60);
+    if (by < 2) return;
+    releaseHold();
+    box.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, 280);
+}
+
 function settle(marks) {
   for (const m of marks) {
     const el = m.find();
