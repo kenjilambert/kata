@@ -296,6 +296,19 @@ const folded = new Map(); // seções que a pessoa abriu ou fechou
 const sec = (title, els, id, closed = false) => createSection(title, els, { id, collapsed: folded.get(id) ?? closed, onToggleCollapse: (v) => folded.set(id, v) });
 
 const svg = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// um desenho por categoria de efeito: mostra o que ela faz com a imagem
+const GROUP_ICON = {
+  bend: svg('<path d="M3 7c3-4 6-4 9 0s6 4 9 0M3 12.5c3-4 6-4 9 0s6 4 9 0M3 18c3-4 6-4 9 0s6 4 9 0"/>'),
+  break: svg('<path d="M3 4h13v5H3zM8 9.5h13v5H8zM4 15h13v5H4z"/>'),
+  repeat: svg('<path d="M3 3h11v11H3zM17 7h1v11H7v-1M20.5 10.500h.5V21H10.500v-.5"/>'),
+  time: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2.5"/>'),
+  kata: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 11V3h8a8 8 0 0 1-8 8zM17 2.500l4.5 4.5-4.5 4.500L12.5 7zM3 21v-8l8 8z"/><circle cx="17" cy="17" r="4"/></svg>',
+  dither: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 3h5v5H3zM3 10h5v5H3zM3 17h5v4H3zM10.5 4h3.500v3.500h-3.500zM10.5 11h3.500v3.500h-3.500zM10.5 17.500h3.500V21h-3.500zM17.5 5h2v2h-2zM17.5 12h2v2h-2zM17.5 18.500h2v2h-2z"/></svg>',
+  grain: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="15" r="2.2"/><circle cx="8.5" cy="9.5" r="2"/><circle cx="14" cy="8" r="1.7"/><circle cx="18.5" cy="11" r="1.4"/><circle cx="21" cy="15.5" r="1.1"/><circle cx="9.5" cy="16.5" r="1.7"/><circle cx="14" cy="14.5" r="1.4"/><circle cx="17" cy="18.5" r="1.1"/></svg>',
+  light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v3M12 18.500v3M2.5 12h3M18.5 12h3M5.3 5.300l2.1 2.100M16.6 16.600l2.1 2.100M18.7 5.300l-2.1 2.100M7.4 16.600l-2.1 2.1"/>'),
+  image: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.500v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>',
+  focus: svg('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="3"/>'),
+};
 const ICON = {
   grip: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4h4v4H7zM13 4h4v4h-4zM7 10h4v4H7zM13 10h4v4h-4zM7 16h4v4H7zM13 16h4v4h-4z"/></svg>`,
   shuffle: svg('<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>'),
@@ -3035,8 +3048,9 @@ export const studioModule = {
       find.placeholder = tl('find');
       find.setAttribute('aria-label', tl('find'));
       find.value = fxWord;
-      const chips = div('ph-chips');
+      const chips = div('ph-cats');
       const none = hint(tl('noFind'));
+      let all = null; // "Todos" fica do lado da busca
       const plainWord = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const groups = GROUPS.map(([g, ...name]) => {
         const grid = div('ph-grid');
@@ -3059,7 +3073,7 @@ export const studioModule = {
         }
         box.classList.toggle('is-one', !w && !!fxOnly);
         none.hidden = any;
-        for (const c of chips.children) {
+        for (const c of [...chips.children, all]) {
           const on = !w && c.dataset.g === fxOnly;
           c.classList.toggle('is-on', on);
           c.setAttribute('aria-pressed', String(on));
@@ -3068,14 +3082,16 @@ export const studioModule = {
       for (const [g, ...name] of [...GROUPS, ['', ...['pt', 'en'].map((k) => WORDS[k].all)]]) {
         const c = document.createElement('button');
         c.type = 'button';
-        c.className = 'ph-chip';
+        c.className = g ? 'ph-cat' : 'ph-cat ph-cat-all';
         c.dataset.g = g;
-        c.textContent = nm(name);
+        if (g) c.innerHTML = GROUP_ICON[g];
+        c.append(div('', nm(name)));
         c.addEventListener('click', () => ((fxOnly = g), (fxWord = find.value = ''), filter()));
-        chips.append(c);
+        if (g) chips.append(c);
+        else all = c;
       }
       find.addEventListener('input', () => ((fxWord = find.value), filter()));
-      box.append(find, chips, ...groups.map((x) => x.el), none);
+      box.append(div('ph-find', find, all), chips, ...groups.map((x) => x.el), none);
       filter();
       return box;
     }
@@ -3311,7 +3327,8 @@ export const studioModule = {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'pp-chip' + (g === fxGroup ? ' is-on' : '');
-          b.textContent = nm(name);
+          b.innerHTML = GROUP_ICON[g];
+          b.append(nm(name));
           b.setAttribute('aria-pressed', String(g === fxGroup));
           b.addEventListener('click', () => ((fxGroup = g), buildSidebar()));
           chips.append(b);
