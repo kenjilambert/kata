@@ -504,7 +504,6 @@ body {
   /* rolagem suave (o scrollTo({behavior:'smooth'}) que leva de volta pro
      topo ao trocar de categoria já pede isso, mas vale de qualquer forma
      pra qualquer outro scroll programático) + inércia nativa no touch. */
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -5519,8 +5518,11 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
     max-height: min(34dvh, 280px);
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
   }
-  .ps-sheet.is-save { max-height: 58dvh; }
-  .ps-sheet.is-tall { max-height: 68dvh; }
+  .ps-sheet.is-steady { height: min(34dvh, 280px); }
+  .ps-sheet.is-steady > .ps-panel.ps-panel { flex: 1 1 auto; }
+  .ps-sheet.is-save { height: auto; max-height: 58dvh; }
+  .ps-sheet.is-tall { height: auto; max-height: 68dvh; }
+  .ps-sheet.is-tall.is-steady { height: 68dvh; }
   .ps-sheet.is-shut { transform: translateY(calc(100% + 70px)); visibility: hidden; transition-delay: 0s, 0.28s; }
   /* o blur mora no fundo: na folha ele prenderia os menus que abrem por cima */
   .ps-sheet::before {
@@ -5554,7 +5556,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
     scrollbar-width: none;
   }
   .ps-panel::-webkit-scrollbar { display: none; }
-  .ps-panel > :not(.ps-on, .ob-pane),
+  .ps-panel > :not(.ps-on, .ob-pane, .hold-room),
   .ps-panel .ob-pane > :not(.ps-on) { display: none !important; }
   .ps-panel .ob-pane { padding: 0; }
   .ps-panel .control-section { padding: 0; border: 0; }
@@ -6024,3 +6026,62 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 /* deu certo: peças do Azulejo saltam do botão (ui/press.js) */
 .kt-burst { position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
 .kt-burst i { position: absolute; display: block; }
+
+/* Studio: controles do efeito abrem embaixo da miniatura */
+.ph-picker .ph-grid { grid-auto-flow: row dense; }
+.ph-picked { grid-column: 1 / -1; }
+.ph-picked[hidden] { display: none; }
+.ph-picked .ph-grip { visibility: hidden; }
+.ph-picked .ph-card-head { grid-template-columns: 6px minmax(0, 1fr) 34px 34px; }
+.ph-fx.is-in canvas { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.ph-fx.is-in span { color: var(--text); }
+.ph-fx.is-picked span { font-weight: 700; }
+.mode-small.is-guide .pin-ico { display: none; }
+.keys-guide { margin-bottom: 8px; border-radius: 999px; }
+
+/* guia da primeira visita (ui/guide.js) */
+.guide-ring {
+  position: fixed;
+  z-index: 7000;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--bg) 54%, transparent);
+  pointer-events: none;
+  transition: left 0.32s var(--ease-smooth), top 0.32s var(--ease-smooth), width 0.32s var(--ease-smooth), height 0.32s var(--ease-smooth);
+}
+.guide-ring[hidden] { display: none; }
+.guide-card {
+  position: fixed;
+  z-index: 7001;
+  width: min(320px, calc(100vw - 24px));
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--text);
+  color: var(--bg);
+}
+.guide-card:focus { outline: none; }
+.guide-card h2 { margin: 16px 0 6px; font-size: 22px; line-height: 1.1; text-wrap: balance; }
+.guide-card p { margin: 0 0 20px; font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+/* o caminho: uma peça do Azulejo por parada */
+.guide-marks { display: flex; gap: 6px; }
+.guide-marks i { width: 14px; height: 14px; background: color-mix(in srgb, var(--bg) 18%, transparent); transition: background-color 0.2s; }
+.guide-marks i:nth-child(2) { border-radius: 50%; }
+.guide-marks i:nth-child(3) { border-radius: 0 100% 0 0; }
+.guide-marks i:nth-child(4) { border-radius: 0 0 100% 0; }
+.guide-marks i:nth-child(5) { border-radius: 50% 0; }
+.guide-marks i.is-on { background: var(--accent); }
+.guide-marks i.is-on:nth-child(even) { background: var(--accent-2); }
+.guide-row { display: flex; justify-content: space-between; gap: 8px; }
+.guide-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.guide-btn.is-main { background: var(--accent); color: var(--bg); }
+.guide-btn.is-quiet { margin-left: -12px; padding: 0 12px; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 4px; }
+.guide-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .guide-ring { transition: none; } }

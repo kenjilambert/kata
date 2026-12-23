@@ -25,6 +25,8 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { releaseHold } from '../../ui/holdPlace.js';
+import { foldIn } from '../../ui/motion.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
@@ -1915,7 +1917,6 @@ export const studioModule = {
         if (!fx) return showToast(tl('needFx'));
         fx.w = PAINTED;
         S.style = '';
-        leftTab = 'tune';
         showToast(tl('nowPaints').replace('{n}', nm(FX[fx.id].n)), { duration: 4500 });
       } else {
         let l = S.layers[sel];
@@ -3280,6 +3281,7 @@ export const studioModule = {
       see.setAttribute('aria-pressed', String(fx.on));
       const trash = iconBtn('trash', `${tl('remove')}: ${nm(def.n)}`, () => {
         S.stack.splice(i, 1);
+        pickOpen = false;
         if (open) openFx = S.stack[Math.min(i, S.stack.length - 1)] || null;
         touched();
         buildSidebar();
@@ -3326,12 +3328,34 @@ export const studioModule = {
       if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
       insertFx(makeFx(id));
       picking = false;
-      leftTab = 'tune';
+      pickOpen = true;
       touched();
       buildSidebar();
       history.record();
-      // os controles do efeito novo sobem pro alto do painel, longe da barra de salvar
-      sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: 'nearest' });
+      if (phone.matches) sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: 'nearest' });
+      else showPicked();
+    }
+    // escolheu: os controles abrem embaixo da miniatura, sem trocar de aba
+    let pickOpen = false;
+    function showPicked() {
+      const card = sidebar.querySelector('.ph-picked');
+      if (!card) return;
+      foldIn(card);
+      const dock = sidebar.querySelector('.ob-dock');
+      const floor = dock ? dock.getBoundingClientRect().top : sidebar.getBoundingClientRect().bottom;
+      const hid = card.getBoundingClientRect().top + 190 - floor;
+      if (hid <= 0) return;
+      // quase tudo ficou atrás da barra: desliza só o que falta, à vista
+      releaseHold();
+      setTimeout(() => sidebar.scrollBy({ top: hid, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 260);
+    }
+    function pickFx(id) {
+      const has = S.stack.findLast((f) => f.id === id);
+      if (!has) return addFx(id);
+      pickOpen = !(pickOpen && openFx === has);
+      openFx = has;
+      buildSidebar();
+      if (pickOpen) showPicked();
     }
     function insertFx(fx) {
       const { id } = fx;
@@ -3396,7 +3420,9 @@ export const studioModule = {
         const grid = div('ph-grid');
         EFFECTS.filter((e) => e.g === g).forEach((e) => {
           const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
-          const b = tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => addFx(e.id) });
+          const b = tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => pickFx(e.id) });
+          b.dataset.fx = e.id;
+          b.classList.toggle('is-in', S.stack.some((f) => f.id === e.id));
           b.dataset.word = plainWord(e.n.join(' ') + ' ' + name.join(' '));
           grid.appendChild(b);
         });
@@ -3407,12 +3433,24 @@ export const studioModule = {
         const grid = div('ph-grid', ...mine);
         groups.unshift({ g: 'mine', el: div('ph-pick-g', labelOf(tl('mine')), grid), grid });
       } else if (fxOnly === 'mine') fxOnly = GROUPS[0][0];
+      // o cartão entra logo depois da miniatura; a grade preenche a fileira em volta
+      if (pickOpen && S.stack.includes(openFx)) {
+        const b = groups.map((x) => x.grid.querySelector(`[data-fx="${openFx.id}"]`)).find(Boolean);
+        if (b) {
+          b.classList.add('is-picked');
+          b.setAttribute('aria-expanded', 'true');
+          b.after(div('ph-picked', fxCard(openFx, S.stack.indexOf(openFx))));
+        }
+      }
       const filter = () => {
         const w = plainWord(fxWord.trim());
         let any = false;
         for (const x of groups) {
           let n = 0;
-          for (const b of x.grid.children) n += !(b.hidden = !!w && !b.dataset.word.includes(w));
+          for (const b of x.grid.children) {
+            if (b.classList.contains('ph-picked')) b.hidden = b.previousElementSibling.hidden;
+            else n += !(b.hidden = !!w && !b.dataset.word.includes(w));
+          }
           x.el.hidden = !n || (!w && fxOnly && x.g !== fxOnly);
           any ||= !x.el.hidden;
         }
@@ -3452,7 +3490,8 @@ export const studioModule = {
       return [div('ph-stack ph-effects', ...els), sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes', true)];
     }
     function leftPanel() {
-      const parts = { pick: [fxPicker(), planSection()], tune: tuneEls(), move: [div('ph-stack ph-motion', ...motionEls())] };
+      // só a aba aberta é montada: as outras chegam no clique
+      const parts = { pick: () => [fxPicker(), planSection()], tune: tuneEls, move: () => [div('ph-stack ph-motion', ...motionEls())] };
       const names = { pick: tl('effects'), tune: tl('tune'), move: tl('motion') };
       const row = div('ph-lefttabs');
       row.setAttribute('role', 'tablist');
@@ -3481,13 +3520,13 @@ export const studioModule = {
           n.textContent = S.stack.length;
           b.append(n);
         }
-        b.addEventListener('click', () => (id !== leftTab && (sidebar.scrollTop = 0), show(id)));
+        b.addEventListener('click', () => id !== leftTab && (toLeft(id), buildSidebar(), sidebar.querySelector('#ph-left-' + id)?.focus({ preventScroll: true })));
         b.addEventListener('keydown', (e) => {
           const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-          if (d) (e.preventDefault(), show(ids[(i + d + ids.length) % ids.length], true));
+          if (d) (e.preventDefault(), row.children[(i + d + ids.length) % ids.length].click());
         });
         row.append(b);
-        const p = div('ph-pane', ...parts[id]);
+        const p = div('ph-pane', ...(id === leftTab ? parts[id]() : []));
         p.id = 'ph-leftpane-' + id;
         p.classList.replace('ph-pane', 'ph-leftpane');
         p.setAttribute('role', 'tabpanel');

@@ -187,6 +187,9 @@ function mountSheet(panel, id) {
         s.querySelector('.control-section-body-inner').inert = false;
       }
     }
+    // chave que abre controles: a folha já nasce na altura cheia, e nada muda
+    // de lugar quando eles aparecem
+    sheet.classList.toggle('is-steady', !!shown?.querySelector('.toggle-switch'));
     panel.querySelector('.ob-dock')?.classList.toggle('ps-on', open === 'save');
     panel.querySelector('.ob-switch')?.classList.toggle('ps-on', !!shown?.closest('.ob-pane') && open !== 'save');
     // pausar, ao contrário...: junto do movimento
@@ -200,6 +203,8 @@ function mountSheet(panel, id) {
   function show(next) {
     if (next && next !== last) sheet.classList.remove('is-tall');
     if (next) last = next;
+    // o respiro era da aba que estava aberta (holdPlace.js)
+    if (next !== open) panel.querySelector(':scope > .hold-room')?.remove();
     open = next;
     sheet.classList.toggle('is-shut', !open);
     sheet.classList.toggle('is-save', open === 'save');

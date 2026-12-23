@@ -1,0 +1,102 @@
+// O que a pessoa clicou fica parado embaixo do mouse. Muita aba refaz o painel
+// inteiro no clique e controles abrem e fecham espaço com animação: aqui a
+// rolagem é acertada a cada quadro, antes de ele ser pintado, até tudo assentar.
+// Um lugar só pra todas as abas.
+const PANEL = '.gi-controls, .mo-controls, .ps-panel';
+const ITEM = 'button, [role="switch"], [role="slider"], input, select, label';
+const TIME = 700; // cobre o rebuild e a animação de abrir (motion.js)
+const TABS = '[role="tab"], .gi-stage-tabs-label';
+
+let job = null;
+export const releaseHold = () => (job = null);
+
+const textOf = (el) => el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40);
+const sectionOf = (el) => {
+  const s = el.closest('.control-section');
+  return s ? s.dataset.sectionId || s.querySelector('.control-section-title')?.textContent || '' : '';
+};
+const seen = (el) => el.isConnected && el.getClientRects().length > 0;
+
+// o mesmo elemento depois do rebuild: mesma seção, mesmo nome, mesma ordem
+function mark(el, sel) {
+  const name = textOf(el);
+  const sec = sectionOf(el);
+  const same = () => [...document.querySelectorAll(PANEL)].flatMap((p) => [...p.querySelectorAll(sel)]).filter((e) => textOf(e) === name && sectionOf(e) === sec && seen(e));
+  const n = same().indexOf(el);
+  let now = el;
+  return { top: el.getBoundingClientRect().top, find: () => (seen(now) ? now : (now = same()[n] ?? same()[0] ?? now), seen(now) ? now : null) };
+}
+
+function scrollerOf(el) {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o === 'auto' || o === 'scroll') return p;
+  }
+  return null;
+}
+
+// painel ficou curto demais pra segurar o lugar: sobra um respiro no fim, que
+// some conforme a pessoa rola pra cima
+function room(box, need) {
+  let pad = box.querySelector(':scope > .hold-room');
+  if (!pad) {
+    pad = document.createElement('div');
+    pad.className = 'hold-room';
+    pad.setAttribute('aria-hidden', 'true');
+    pad.style.cssText = 'flex:none;height:0;margin:0;padding:0';
+    const dock = box.querySelector(':scope > .ob-dock');
+    dock ? dock.before(pad) : box.append(pad);
+    const trim = () => {
+      if (!pad.isConnected) return box.removeEventListener('scroll', trim);
+      if (job) return;
+      const h = pad.offsetHeight;
+      const extra = box.scrollHeight - box.clientHeight - box.scrollTop;
+      if (h && extra > 1) pad.style.height = `${Math.max(0, h - extra)}px`;
+    };
+    box.addEventListener('scroll', trim, { passive: true });
+  }
+  pad.style.height = `${pad.offsetHeight + need}px`;
+}
+
+function settle(marks) {
+  for (const m of marks) {
+    const el = m.find();
+    if (!el) continue;
+    const box = scrollerOf(el);
+    const off = el.getBoundingClientRect().top - m.top;
+    if (!box || Math.abs(off) < 1) return;
+    const to = box.scrollTop + off;
+    const max = box.scrollHeight - box.clientHeight;
+    if (to > max + 1) room(box, Math.ceil(to - max));
+    // instant: painel com rolagem suave transformaria o acerto em passeio
+    box.scrollTo({ top: to, behavior: 'instant' });
+    return;
+  }
+}
+
+export function initHoldPlace() {
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted) return; // clique dado pelo próprio código não é da pessoa
+    const el = e.target.closest?.(ITEM);
+    // trocar de aba é pra mudar de assunto mesmo
+    if (!el || !el.closest(PANEL) || el.closest(TABS) || el.closest('.ob-dock')) return void (job = null);
+    const ctl = el.closest('.control');
+    const sec = el.closest('.control-section');
+    const marks = [mark(el, ITEM)];
+    if (ctl && ctl !== el) marks.push(mark(ctl, '.control'));
+    const head = sec?.querySelector('.control-section-toggle');
+    if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));
+    const mine = (job = { until: performance.now() + TIME, marks });
+    const tick = () => {
+      if (job !== mine) return;
+      settle(marks);
+      if (performance.now() < mine.until) requestAnimationFrame(tick);
+      else job = null;
+    };
+    requestAnimationFrame(tick);
+  }, true);
+  // o painel já foi refeito quando o clique chega aqui: acerta antes de pintar
+  window.addEventListener('click', () => job && settle(job.marks));
+  // a mão da pessoa manda mais
+  for (const t of ['wheel', 'touchmove', 'pointerdown', 'keydown']) document.addEventListener(t, (e) => (t === 'keydown' && /^(Enter| )$/.test(e.key) ? 0 : releaseHold()), { capture: true, passive: true });
+}

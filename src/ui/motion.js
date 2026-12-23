@@ -10,7 +10,7 @@ export const EASE = { out: 'cubic-bezier(0.22, 1, 0.36, 1)', inOut: 'ease-in-out
 const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const canMove = () => !reduceQuery.matches && typeof Element.prototype.animate === 'function';
 
-function play(el, frames, options) {
+export function play(el, frames, options) {
   if (!el || !canMove()) return null;
   return el.animate(frames, { duration: DUR.fast, easing: EASE.out, ...options });
 }

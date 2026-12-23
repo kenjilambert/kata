@@ -1,0 +1,188 @@
+// Guia da primeira visita: cinco paradas curtas apontando pros botões de
+// verdade. Não trava a página (dá pra mexer com ele aberto), pula a qualquer
+// hora e aparece uma vez só. Fica anotado no navegador da pessoa, sem cookie.
+import { getLang, onLangChange } from '../core/i18n.js';
+import { openTab } from '../core/gallery.js';
+import { DUR, EASE, play, leave } from './motion.js';
+
+const KEY = 'kata-guia';
+const L = {
+  pt: {
+    label: 'Tutorial', skip: 'Pular tutorial', next: 'Próximo', start: 'Começar', studioGo: 'Abrir o Studio', step: (a, b) => `Passo ${a} de ${b}`,
+    modes: ['Troque de modo aqui', 'Cada ícone faz um tipo de arte. Clique no nome pra ver a lista inteira.'],
+    modesTouch: ['Troque de modo aqui', 'Cada modo faz um tipo de arte. Toque pra ver todos.'],
+    panel: ['Mexa e veja na hora', 'Tudo neste painel muda a arte enquanto você mexe.'],
+    panelTouch: ['Mexa e veja na hora', 'Cada botão abre os ajustes dele. Toque de novo pra fechar e ver a arte inteira.'],
+    lucky: ['Sem ideia? Aperte aqui', 'Sorteia uma arte nova. Se gostava mais da anterior, volte pela seta.'],
+    save: ['Guarde ou baixe', 'O marcador guarda na Galeria. Os botões da última fila baixam o arquivo.'],
+    saveTouch: ['Guarde ou baixe', 'Aqui você guarda na Galeria ou baixa a imagem e o vídeo.'],
+    studio: ['Use suas fotos no Studio', 'Abra uma foto e distorça, pontilhe e misture camadas.'],
+  },
+  en: {
+    label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start', studioGo: 'Open Studio', step: (a, b) => `Step ${a} of ${b}`,
+    modes: ['Switch modes here', 'Each icon makes a different kind of art. Click the name to see the full list.'],
+    modesTouch: ['Switch modes here', 'Each mode makes a different kind of art. Tap to see them all.'],
+    panel: ['Change it and see it', 'Everything in this panel changes the art as you go.'],
+    panelTouch: ['Change it and see it', 'Each button opens its settings. Tap again to close and see the whole piece.'],
+    lucky: ['No idea? Press this', 'It makes a new random piece. Liked the last one better? Use the back arrow.'],
+    save: ['Keep it or download it', 'The bookmark keeps it in your Gallery. The buttons in the last row download the file.'],
+    saveTouch: ['Keep it or download it', 'Keep it in your Gallery, or download the image and the video.'],
+    studio: ['Use your photos in Studio', 'Open a photo, then distort it, dither it and mix layers.'],
+  },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+
+const STEPS = [
+  ['modes', ['.mode-trigger']],
+  ['panel', ['.pp-tabs', '#app :is(.gi-controls, .mo-controls)']],
+  ['lucky', ['.pp-star', '.dk-star']],
+  ['save', ['.pp-out', '.ob-dock']],
+  ['studio', ['.phone-pins .pin', '#module-tab-studio']],
+];
+const phone = matchMedia('(max-width: 768px)');
+const shown = (el) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden';
+};
+const targetOf = (sels) => sels.flatMap((s) => [...document.querySelectorAll(s)]).find(shown);
+const make = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+let close = null;
+
+export function startGuide() {
+  close?.();
+  try {
+    localStorage.setItem(KEY, '1');
+  } catch {
+    /* sem armazenamento, aparece de novo na próxima */
+  }
+  const steps = STEPS.filter(([, sels]) => targetOf(sels));
+  if (!steps.length) return;
+  let i = 0;
+  const from = document.activeElement;
+  const ring = make('div', 'guide-ring');
+  const card = make('section', 'guide-card');
+  card.setAttribute('role', 'dialog');
+  card.tabIndex = -1;
+  const marks = make('div', 'guide-marks');
+  steps.forEach(() => marks.append(make('i')));
+  const title = make('h2');
+  title.id = 'guide-title';
+  const text = make('p');
+  text.id = 'guide-text';
+  card.setAttribute('aria-labelledby', title.id);
+  card.setAttribute('aria-describedby', text.id);
+  const btn = (cls, run) => {
+    const b = make('button', 'guide-btn ' + cls);
+    b.type = 'button';
+    b.addEventListener('click', run);
+    return b;
+  };
+  const skip = btn('is-quiet', () => end());
+  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (end(), openTab('studio'))));
+  const row = make('div', 'guide-row');
+  row.append(skip, next);
+  card.append(marks, title, text, row);
+  document.body.append(ring, card);
+
+  function paint() {
+    const id = steps[i][0];
+    const [a, b] = (phone.matches && tl(id + 'Touch')) || tl(id);
+    const lastOne = i === steps.length - 1;
+    title.textContent = a;
+    text.textContent = b;
+    skip.textContent = lastOne ? tl('start') : tl('skip');
+    next.textContent = lastOne ? tl('studioGo') : tl('next');
+    marks.setAttribute('role', 'img');
+    marks.setAttribute('aria-label', tl('step')(i + 1, steps.length));
+    [...marks.children].forEach((m, n) => m.classList.toggle('is-on', n <= i));
+    place(true);
+  }
+
+  // anel e cartão seguem o botão de verdade: o painel rola, a janela muda
+  let was = '';
+  function place(jump) {
+    const el = targetOf(steps[i][1]);
+    const r = el?.getBoundingClientRect();
+    const sig = r ? [r.left, r.top, r.width, r.height, innerWidth, innerHeight, card.offsetHeight].map(Math.round).join() : 'none';
+    if (sig === was && !jump) return;
+    was = sig;
+    ring.hidden = !r;
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    let x = (innerWidth - w) / 2;
+    let y = (innerHeight - h) / 2;
+    if (r) {
+      const p = 6;
+      const L0 = Math.max(4, r.left - p);
+      const T0 = Math.max(4, r.top - p);
+      const R0 = Math.min(innerWidth - 4, r.right + p);
+      const B0 = Math.min(innerHeight - 4, r.bottom + p);
+      const cs = getComputedStyle(el);
+      Object.assign(ring.style, { left: `${L0}px`, top: `${T0}px`, width: `${R0 - L0}px`, height: `${B0 - T0}px`, borderRadius: `${Math.min((B0 - T0) / 2, (parseFloat(cs.borderTopLeftRadius) || 0) + p)}px` });
+      const gap = 14;
+      // no painel do computador o cartão fica do lado, sem tapar os botões
+      const panel = !phone.matches && el.closest('.gi-controls, .mo-controls')?.getBoundingClientRect();
+      const side = panel && panel.right + gap + w < innerWidth - 12;
+      if (side) y = Math.max(12, Math.min(innerHeight - h - 12, r.top + r.height / 2 - h / 2));
+      else if (B0 + gap + h < innerHeight - 12) y = B0 + gap;
+      else if (T0 - gap - h > 12) y = T0 - gap - h;
+      else y = Math.max(12, Math.min(innerHeight - h - 12, r.top + r.height / 2 - h / 2));
+      const beside = y !== B0 + gap && y !== T0 - gap - h;
+      x = side ? panel.right + gap : beside ? (R0 + gap + w < innerWidth - 12 ? R0 + gap : L0 - gap - w) : r.left + r.width / 2 - w / 2;
+    }
+    x = Math.max(12, Math.min(innerWidth - w - 12, x));
+    card.style.left = `${Math.round(x)}px`;
+    card.style.top = `${Math.round(y)}px`;
+  }
+  let raf = requestAnimationFrame(function follow() {
+    place(false);
+    raf = requestAnimationFrame(follow);
+  });
+
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || document.querySelector('dialog[open], .mode-panel:not([hidden]), [aria-modal=true]')) return;
+    e.stopPropagation();
+    end();
+  };
+  document.addEventListener('keydown', onKey, true);
+  const offLang = onLangChange(paint);
+  function end() {
+    if (!close) return;
+    close = null;
+    cancelAnimationFrame(raf);
+    document.removeEventListener('keydown', onKey, true);
+    offLang();
+    ring.remove();
+    leave(card, card, () => card.remove());
+    if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
+  }
+  close = end;
+  paint();
+  play(card, [{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: EASE.out });
+  // o foco fica no cartão: Tab chega nos botões, e nada parece já escolhido
+  card.focus({ preventScroll: true });
+}
+
+/** Primeira visita: espera a aba montar. Quem chega por um link vê a arte, não o guia. */
+export function firstVisit() {
+  const linked = /^#[\w-]+=/.test(location.hash);
+  try {
+    if (linked || localStorage.getItem(KEY)) return;
+  } catch {
+    return;
+  }
+  const t0 = performance.now();
+  const wait = setInterval(() => {
+    if (performance.now() - t0 > 15000) return clearInterval(wait);
+    if (document.hidden || !document.querySelector('.ob-dock') || !targetOf(['.pp-tabs', '.ob-dock'])) return;
+    clearInterval(wait);
+    setTimeout(startGuide, 700);
+  }, 200);
+}
+export const guideLabel = () => tl('label');

@@ -3,6 +3,7 @@
 // ficam a Galeria e o idioma, que se usam bem menos.
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
+import { startGuide, guideLabel } from './guide.js';
 
 const L = {
   pt: { studio: 'Studio', gallery: 'Galeria' },
@@ -48,6 +49,7 @@ export function dressModePanel(panel, logo, close) {
   const foot = document.createElement('div');
   foot.className = 'mode-foot';
   const gallery = make('mode-small', SAVED, () => (close(), openTab('gallery')));
+  const guide = make('mode-small is-guide', '', () => (close(), startGuide()));
   const langs = document.createElement('div');
   langs.className = 'mode-langs';
   for (const id of ['pt', 'en']) {
@@ -61,11 +63,12 @@ export function dressModePanel(panel, logo, close) {
   }
   const paint = () => {
     gallery.lastChild.textContent = tl('gallery');
+    guide.lastChild.textContent = guideLabel();
     for (const b of langs.children) b.setAttribute('aria-pressed', String(b.dataset.lang === (getLang() === 'en' ? 'en' : 'pt')));
   };
   paint();
   onLangChange(paint);
-  foot.append(gallery, langs);
+  foot.append(gallery, guide, langs);
   panel.prepend(head);
   panel.append(foot);
 }

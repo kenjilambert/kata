@@ -70,7 +70,7 @@ function animateRebuild(oldRoots, panel) {
     if (was === to.classList.contains('on')) return;
     const at = (on) => ({ transform: on ? 'translateX(18px)' : 'translateX(0)' });
     to.querySelector('.toggle-switch-knob')?.animate([at(was), at(!was)], { duration: DUR.medium, easing: EASE.spring });
-    to.animate([{ backgroundColor: was ? 'var(--accent-2)' : 'var(--accent)' }, {}], { duration: DUR.quick });
+    to.animate([{ backgroundColor: was ? 'var(--accent-2)' : 'var(--bg)' }, {}], { duration: DUR.quick });
   });
   shared(a.sliders, b.sliders, (from, to) => {
     const p = (el) => el.style.getPropertyValue('--p');

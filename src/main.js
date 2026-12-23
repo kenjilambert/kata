@@ -2,6 +2,8 @@ import { mountPins, dressModePanel } from './ui/phonePins.js';
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
 import { initPress } from './ui/press.js';
+import { initHoldPlace } from './ui/holdPlace.js';
+import { firstVisit } from './ui/guide.js';
 import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
@@ -12,6 +14,8 @@ import { slidePill } from './ui/motion.js';
 
 initCustomCursor();
 initPress();
+initHoldPlace();
+firstVisit();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do
 // console, mostra UM aviso genérico na tela pra pessoa saber que algo falhou
