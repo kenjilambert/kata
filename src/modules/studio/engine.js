@@ -3,8 +3,12 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
-import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
-import { EFFECTS, FX, makeFx, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
+import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
+import { layerAt, animated } from './timeline.js';
+import { formulaGlsl } from './formula.js';
+import { LINE_FX, linesSvg } from './lines.js';
+import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
+import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
@@ -50,7 +54,7 @@ export function createPhotoEngine(canvas) {
 
   // ---- programas: cada um só é compilado quando aparece ----
   const progs = new Map();
-  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uClipT: 14 };
+  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uClipT: 14, uFeed: 14, uStay: 15 };
   // A placa compila em segundo plano: quem só mostra (tela e miniaturas) espera
   // o próximo quadro com o que já está lá; quem salva um arquivo espera na hora.
   const PAR = gl.getExtension('KHR_parallel_shader_compile');
@@ -114,17 +118,27 @@ export function createPhotoEngine(canvas) {
   }
   // sem máscara, mistura nem opacidade, o efeito usa a versão enxuta
   const isPlain = (f) => !f.w && !f.b && (f.m ?? 100) >= 100;
-  const fxProg = (f) => {
-    const lite = isPlain(f) && !progs.get(f.id);
+  const glslOf = (f) => (f.id === 'formula' ? formulaGlsl(f.tx) : f.id === 'dither' ? DITHER : FX[f.id].glsl);
+  const nameFx = (f) => (f.id === 'formula' ? 'formula' + (f.tx || []).join('|') : f.id);
+  const fxProg = (f, stay = false) => {
+    const id = nameFx(f);
+    if (f.id === 'formula') dropOldFormulas(id);
+    const lite = isPlain(f) && !stay && !progs.get(id);
     const cm = f.id === 'dither' && lite ? Math.round(f.v[D.color]) : -1;
-    return program(lite ? `${f.id}-${cm < 0 ? '' : cm}` : f.id, () => HEAD + (cm >= 0 ? ditherFor(cm) : f.id === 'dither' ? DITHER : FX[f.id].glsl) + (lite ? TAIL_LITE : TAIL));
+    return program(lite ? `${id}-${cm < 0 ? '' : cm}` : id, () => HEAD + (cm >= 0 ? ditherFor(cm) : glslOf(f)) + (lite ? TAIL_LITE : TAIL));
   };
   // com um controle que muda pela imagem, o efeito lê os valores ponto a ponto
-  const fieldProg = (id) => program(id + '~', () => HEAD + FIELD_HEAD + (id === 'dither' ? DITHER : FX[id].glsl).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
+  function dropOldFormulas(now) {
+    const old = [...progs.keys()].filter((k) => k.startsWith('formula') && !k.startsWith(now));
+    if (old.length < 24) return;
+    old.slice(0, 12).forEach((k) => (progs.get(k) && gl.deleteProgram(progs.get(k).p), progs.delete(k)));
+  }
+  const fieldProg = (f) => program(nameFx(f) + '~', () => HEAD + FIELD_HEAD + glslOf(f).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
   const layerProg = (l, first) => {
     const lite = !progs.get('#layer') && (first || !l.blend) && !(l.shape > 0) && !l.shp && !l.blu && !l.cla && !l.sk && !l.sop;
     return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
   };
+  const onlyProg = () => program('#only', () => HEAD + ONLY);
   const sheetProg = () => program('#sheet', () => HEAD + SHEET);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const downProg = () => program('#down', () => HEAD + DOWN);
@@ -175,17 +189,34 @@ export function createPhotoEngine(canvas) {
   const auxTex = mkTex(gl.NEAREST);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
   const sortTex = mkTex(gl.NEAREST);
-  const PUSH = 64;
-  const pushMap = new Uint8Array(PUSH * PUSH * 2).fill(128);
+  // ---- o que a mão deformou: empurrões, malha e rastro viram um campo só ----
+  const pushMap = newField();
   const pushTex = mkTex();
   let pushed = false;
-  function uploadPush() {
+  let stay = null; // o que está congelado, no tamanho do campo
+  let fieldAt = '';
+  let fieldNew = true;
+  const live = []; // rastro do mouse agora: { x, y, dx, dy, at }
+  function uploadField(o, phase) {
+    const T = o.trail;
+    let pts = [];
+    if (T) {
+      const now = performance.now();
+      const long = Math.max(0.05, (T.fade / 100) * loopSec()) * 1000;
+      while (live.length && now - live[0].at > long) live.shift();
+      if (T.rec.length > 3) pts = recordedTrail(T.rec, phase / (Math.PI * 2), T.fade / 100);
+      if (!o.still) for (const p of live) pts.push({ ...p, life: 1 - (now - p.at) / long });
+    }
+    const asp = canvas.width / Math.max(1, canvas.height);
+    const key = pts.length ? 'x' : JSON.stringify([o.mesh || 0, asp.toFixed(3)]);
+    if (!fieldNew && key === fieldAt && key !== 'x') return;
+    fieldAt = key;
+    fieldNew = false;
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, pushTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, PUSH, PUSH, 0, gl.RG, gl.UNSIGNED_BYTE, pushMap);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, FIELD, FIELD, 0, gl.RG, gl.FLOAT, wholeField(pushMap, o.mesh, T, pts, stay, asp));
   }
-  uploadPush();
-  // o conversor manda 128, que não é exatamente zero depois do filtro: o shader desconta
+  const trailAt = (x, y, dx, dy) => (live.push({ x, y, dx, dy, at: performance.now() }), live.length > 90 && live.shift(), invalidate());
 
   // ---- pintura: onde vale um efeito marcado como "Onde eu pintar" ----
   const paintMap = new Uint8Array(PAINT * PAINT);
@@ -198,7 +229,7 @@ export function createPhotoEngine(canvas) {
   }
   uploadPaint();
   // x, y de 0 a 1 (y pra cima); r em fração da altura; on: pinta ou apaga
-  function paintAt(x0, y0, x1, y1, r, on) {
+  function strokeOn(map, x0, y0, x1, y1, r, on) {
     const asp = canvas.width / canvas.height;
     const dx = (x1 - x0) * asp;
     const dy = y1 - y0;
@@ -216,12 +247,46 @@ export function createPhotoEngine(canvas) {
         // borda de um ponto do mapa, pra não sair em escada
         const a = Math.min(1, Math.max(0, (r - Math.hypot(u - dx * k, v - dy * k)) * PAINT * 0.7 + 0.5)) * 255;
         const o = j * PAINT + i;
-        paintMap[o] = on ? Math.max(paintMap[o], a) : Math.min(paintMap[o], 255 - a);
+        map[o] = on ? Math.max(map[o], a) : Math.min(map[o], 255 - a);
       }
+  }
+  function paintAt(...a) {
+    strokeOn(paintMap, ...a);
     painted = paintMap.some((v) => v > 127);
     uploadPaint();
     invalidate();
   }
+  const mapTex = (tex, map) => {
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, PAINT, PAINT, 0, gl.RED, gl.UNSIGNED_BYTE, map);
+  };
+  // congelado: não sai do lugar, nem com o pincel nem com efeito que distorce
+  const stayPaint = new Uint8Array(PAINT * PAINT);
+  const stayTex = mkTex();
+  function stayChanged() {
+    stay = stayMap(stayPaint, PAINT);
+    mapTex(stayTex, stayPaint);
+    fieldNew = true;
+    invalidate();
+  }
+  const stayAt = (...a) => (strokeOn(stayPaint, ...a), stayChanged());
+  const getStay = () => (stay ? packMask(stayPaint) : '');
+  function setStay(text) {
+    stayPaint.fill(0);
+    if (text) stayPaint.set(openMask(text));
+    stayChanged();
+  }
+  // pincel de efeito: a máscara que está sendo pintada agora ('live' no efeito)
+  const brushMap = new Uint8Array(PAINT * PAINT);
+  const brushTex = mkTex();
+  function brushStart(text) {
+    brushMap.fill(0);
+    if (text) brushMap.set(openMask(text));
+    mapTex(brushTex, brushMap);
+  }
+  const brushAt = (...a) => (strokeOn(brushMap, ...a), mapTex(brushTex, brushMap), invalidate());
+  const brushEnd = () => (brushMap.some((v) => v > 127) ? packMask(brushMap) : '');
   // guardada como liga/desliga: 8 KB por peça
   const getPaint = () => (painted ? packMask(paintMap) : '');
   function setMap(map) {
@@ -595,6 +660,14 @@ export function createPhotoEngine(canvas) {
     tri();
     return flip(readBack(w, h), w, h);
   }
+  // a foto inteira de volta, pra retocar
+  const readFull = (key) => (media.has(key) ? toCanvas(readMedia(media.get(key), Math.max(media.get(key).w, media.get(key).h))) : null);
+  function retouch(key, el) {
+    const m = media.get(key);
+    if (!m) return;
+    upload(m, el);
+    invalidate();
+  }
   function mediaThumb(key, side = 96) {
     const m = media.get(key) || (key.startsWith('sample:') ? sample(key.slice(7)) : null);
     return m ? toCanvas(readMedia(m, side)) : null;
@@ -664,7 +737,7 @@ export function createPhotoEngine(canvas) {
   let rec = null;
   let onReady = null;
   const time = () => (playing ? (performance.now() - t0) / 1000 : tPaused);
-  const loopSec = () => LOOP / (opts.speed || 1);
+  const loopSec = () => opts.secs || LOOP / (opts.speed || 1);
 
   let pal = { bg: [0, 0, 0], colors: [], ramp: ['#000000', '#ffffff'], hex: [] };
   function readPalette(p) {
@@ -711,8 +784,45 @@ export function createPhotoEngine(canvas) {
   // ---- um quadro ----
   // target: 'main' (canvas) ou 'mini'. Devolve o par de texturas; a imagem
   // pronta está em P.t[P.i]
+  const blit = (from, to, w, h) => {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  };
+  // o caminho desenhado, como distância e direção
+  const pathTexs = new Map();
+  function pathTex(flat, asp) {
+    const key = flat.join() + asp.toFixed(3);
+    let t = pathTexs.get(key);
+    if (t) return t;
+    if (pathTexs.size > 12) pathTexs.forEach((x, k) => (gl.deleteTexture(x), pathTexs.delete(k)));
+    const { data, side } = pathTexture(flat, asp);
+    gl.activeTexture(gl.TEXTURE7);
+    t = mkTex();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, side, side, 0, gl.RGBA, gl.FLOAT, data);
+    pathTexs.set(key, t);
+    return t;
+  }
+  // o quadro de antes, já quebrado: o próximo nasce dele
+  const feeds = new Map(); // efeito → nome do par de texturas e estado
+  function feedOf(f, name, phase, w, h, clean) {
+    if (name !== 'main') return null;
+    let s = feeds.get(f);
+    if (!s) {
+      if (feeds.size > 6) feeds.clear();
+      feeds.set(f, (s = { n: 0, at: 0, ph: 0, ready: false, dt: 1, src: '' }));
+    }
+    const F = pool('feed' + opts.stack.indexOf(f), sizing && s.w ? s.w : w, sizing && s.h ? s.h : h);
+    const now = performance.now();
+    const src = opts.layers.map((l) => l.src).join();
+    const again = (clean && playing && phase < s.ph - 1) || s.t !== F.t || s.src !== src;
+    if (sizing) return Object.assign(s, { t: F.t });
+    Object.assign(s, { t: F.t, w, h, src, n: s.n + 1, dt: Math.min(3, Math.max(0.2, ((now - s.at) / 1000) * 30)), at: now, ph: phase });
+    if (again) s.ready = false;
+    return s;
+  }
   function compose(name, w, h, o, phase) {
-    const P = pool(name, w, h);
+    let P = pool(name, w, h);
     P.i = 0;
     const U = o.unit ?? Math.max(w, h) / REF;
     const mv = o.motion ? o.amount / 100 : 0;
@@ -757,7 +867,12 @@ export function createPhotoEngine(canvas) {
 
     // fotos
     bind(3, noiseTex);
+    uploadField(o, phase);
     bind(6, pushTex);
+    bind(15, stayTex);
+    const pos = phase / (Math.PI * 2);
+    const loops = o.loops !== false;
+    o = { ...o, layers: o.layers.map((l) => layerAt(l, pos, loops)) };
     if (lazy) for (const l of o.layers) if (l.on !== false && !media.has(l.src) && pics.has(l.src.slice(7))) missing++;
     const shown = o.layers.filter((l) => l.on !== false && media.has(l.src));
     if (!shown.length) {
@@ -839,8 +954,40 @@ export function createPhotoEngine(canvas) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb);
       tri();
     };
-    shown.filter((l) => !late(l)).forEach((l) => drawLayer(l));
-    const on = o.stack.filter((f) => f.on);
+    const alive = o.stack.filter((f) => f.on);
+    // efeito preso numa camada que ainda existe: roda logo depois dela
+    const tied = alive.filter((f) => f.l && o.layers.some((l) => l.id === f.l));
+    const on = alive.filter((f) => !tied.includes(f));
+    const beat = name === 'main' && o.sound ? o.sound() : null;
+    const layerWithFx = (l) => {
+      const mine = l.id ? tied.filter((f) => f.l === l.id) : [];
+      if (!mine.length) return drawLayer(l);
+      const B = pool(name + ':before', w, h);
+      blit(P.t[P.i], B.t[0], w, h);
+      drawLayer(l);
+      const M = pool(name + ':shape', w, h);
+      M.i = 0;
+      drawLayer(l, M.t[0]);
+      for (const f of mine) {
+        runFx(f, null, false);
+        // a silhueta entorta junto com a camada
+        if (isWarp(f) && ![1, 2, 15, 18, 19].includes(f.w) && !f.b) {
+          const keep = P;
+          P = M;
+          runFx(f, null, false);
+          P = keep;
+        }
+      }
+      const pr = onlyProg();
+      if (!pr) return;
+      common(pr);
+      bind(12, B.t[0].tex);
+      bind(15, M.t[M.i].tex);
+      gl.viewport(0, 0, w, h);
+      pass(false);
+      bind(15, stayTex);
+    };
+    shown.filter((l) => !late(l)).forEach(layerWithFx);
     // assunto: a foto de baixo sem o fundo
     if (on.some((f) => f.w === 11 || f.w === 12)) {
       const M = pool(name + ':subj', w, h);
@@ -854,23 +1001,25 @@ export function createPhotoEngine(canvas) {
       if (on.some((f) => FX[f.id].flow)) measureFlow(w, h, common);
     }
     const pastOn = name === 'main' && past.n > 0 ? 1 : 0;
-    const beat = name === 'main' && o.sound ? o.sound() : null;
 
     // efeitos
     bind(8, paintTex);
     const mixed = on.some((f) => f.w >= MIXED && FX[f.id].points);
     let clean = null; // a foto de antes do primeiro pontilhado
-    for (let f of on) {
+    // hoisted: também serve pros efeitos presos numa camada
+    function runFx(f, C0, main) {
       const def = FX[f.id];
+      const raw = f;
       // os controles que se mexem ou mudam pela imagem
       let field = null;
-      if (f.q && Object.keys(f.q).length) {
-        const r = modulated(f, def.p, phase, beat, o.mouse);
+      if ((f.q && Object.keys(f.q).length) || (f.a && Object.keys(f.a).length)) {
+        const r = modulated(f, def.p, phase, beat, o.mouse, loops);
         field = r.field;
         f = { ...f, v: r.v };
       }
-      const pr = field ? fieldProg(f.id) : fxProg(f);
-      if (!pr) continue;
+      const stayOn = !!stay && isWarp(f);
+      const pr = field ? fieldProg(f) : fxProg(f, stayOn);
+      if (!pr) return;
       const { u } = pr;
       // o grave engorda o ponto, o agudo alisa
       if (beat && def.points) {
@@ -886,13 +1035,13 @@ export function createPhotoEngine(canvas) {
       const val = (k) => f.v[paramIndex(f.id, k)] ?? 0;
       const mod = val('mod');
       if (mod === 5) ensureHidden(o.hidden, w, h);
-      if (mixed && def.points && !clean) {
+      if (main && mixed && def.points && !clean) {
         clean = pool(name + ':clean', w, h).t[0];
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.t[P.i].fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, clean.fb);
         gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       }
-      const from = clean && def.points && f.w >= MIXED ? clean : null;
+      const from = main && clean && def.points && f.w >= MIXED ? clean : null;
       let dot = 0;
       if (f.id === 'dither') {
         dot = Math.max(1, Math.round(f.v[D.dot] * U));
@@ -902,6 +1051,7 @@ export function createPhotoEngine(canvas) {
         useRamp(u, ramp);
         useIcons(u, f.v[D.pat] === PAT.letters ? letters : icons);
         bind(2, auxTex);
+        if (f.v[D.pat] === PAT.own) gl.uniform1fv(u['uOwn[0]'] ?? u.uOwn, Float32Array.from(cleanDots(o.dots), Number));
       } else {
         if (def.cpu === 'sort') sorted(P.t[P.i], w, h, f, common);
         common(pr);
@@ -920,6 +1070,18 @@ export function createPhotoEngine(canvas) {
       gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 || f.w >= CELLS ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
       gl.uniform3fv(u.uWc, hexToRgb(K[4]));
       gl.uniform1i(u.uW, f.w || 0);
+      // cada efeito com o próprio centro e a própria área pintada
+      if (f.c) gl.uniform2f(u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
+      bind(8, f.mk === 'live' ? brushTex : f.mk ? maskTex(f.mk) : paintTex);
+      gl.uniform1i(u.uStayOn, stayOn ? 1 : 0);
+      if (def.path) bind(2, pathTex(f.pt || PATH_DEFAULT, w / h));
+      const feed = def.feed ? feedOf(raw, name, phase, w, h, val('clean')) : null;
+      if (def.feed) {
+        bind(14, feed ? feed.t[0].tex : white);
+        gl.uniform1i(u.uFeedOn, feed?.ready ? 1 : 0);
+        gl.uniform1f(u.uFr, feed ? feed.n % 997 : 0);
+        gl.uniform1f(u.uDt, feed ? feed.dt : 1);
+      }
       gl.uniform1f(u.uFm, (f.m ?? 100) / 100);
       gl.uniform1i(u.uFb, f.b || 0);
       gl.uniform1i(u.uM, mod);
@@ -934,8 +1096,10 @@ export function createPhotoEngine(canvas) {
       bind(12, P.t[P.i].tex);
       gl.viewport(0, 0, w, h);
       pass(def.mip || field || f.w === 15, from);
+      if (feed && !sizing) (blit(P.t[P.i], feed.t[0], w, h), (feed.ready = true));
     }
-    shown.filter(late).forEach((l) => drawLayer(l));
+    for (const f of on) runFx(f, null, true);
+    shown.filter(late).forEach(layerWithFx);
     const sp = name === 'main' && o.plan ? sheetProg() : null;
     if (sp) {
       ensurePlan(o.plan, w, h);
@@ -1055,7 +1219,7 @@ export function createPhotoEngine(canvas) {
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
   };
-  const hasLive = () => opts.layers.some((l) => l.on !== false && media.get(l.src)?.live && !media.get(l.src).el.paused);
+  const hasLive = () => live.length > 0 ||  opts.layers.some((l) => l.on !== false && media.get(l.src)?.live && !media.get(l.src).el.paused);
   function loop() {
     raf = 0;
     if (lost || dead) return;
@@ -1080,7 +1244,7 @@ export function createPhotoEngine(canvas) {
     if (next.palette) pal = readPalette(next.palette);
     if ('shapes' in next) ensureIcons(opts.shapes, opts.shapeDefs);
     if (opts.stack.some((f) => f.on && f.id === 'dither' && f.v[D.pat] === PAT.letters)) ensureLetters(opts.letters);
-    const run = !opts.held && (opts.motion || opts.stack.some(isTimed));
+    const run = !opts.held && (opts.motion || opts.stack.some((f) => isTimed(f) || selfMoving(f)) || opts.trail?.rec.length > 3 || opts.layers.some((l) => l.on !== false && animated(l.a)));
     if (run && !playing) {
       t0 = performance.now() - tPaused * 1000;
       playing = true;
@@ -1088,6 +1252,12 @@ export function createPhotoEngine(canvas) {
       tPaused = time();
       playing = false;
     }
+    invalidate();
+  }
+  // a linha do tempo leva a volta pra um ponto (0 a 1)
+  function seek(pos) {
+    tPaused = Math.min(0.9999, Math.max(0, pos)) * loopSec();
+    if (playing) t0 = performance.now() - tPaused * 1000;
     invalidate();
   }
   function setSize(w, h) {
@@ -1099,49 +1269,19 @@ export function createPhotoEngine(canvas) {
     draw(time());
   }
 
-  // ---- empurrar com o mouse ----
+  // ---- empurrar, girar, inchar e murchar com o mouse ----
   // x, y de 0 a 1 (y pra cima); dx, dy o quanto a mão andou; r em fração da altura
-  function pushAt(x, y, dx, dy, r) {
-    const asp = canvas.width / canvas.height;
-    const old = pushMap.slice();
-    const read = (i, j, c) => old[(Math.min(PUSH - 1, Math.max(0, j)) * PUSH + Math.min(PUSH - 1, Math.max(0, i))) * 2 + c] - 128;
-    for (let j = 0; j < PUSH; j++)
-      for (let i = 0; i < PUSH; i++) {
-        const u = (i + 0.5) / PUSH;
-        const v = (j + 0.5) / PUSH;
-        const d = Math.hypot((u - x) * asp, v - y) / r;
-        if (d >= 1) continue;
-        const k = (1 - d * d) ** 2;
-        // arrasta também o que já tinha sido empurrado, pra dar pra puxar longe
-        const si = Math.round(i - dx * k * PUSH);
-        const sj = Math.round(j - dy * k * PUSH);
-        const o = (j * PUSH + i) * 2;
-        pushMap[o] = Math.min(255, Math.max(1, Math.round(128 + read(si, sj, 0) - (dx * k * 127) / 0.35)));
-        pushMap[o + 1] = Math.min(255, Math.max(1, Math.round(128 + read(si, sj, 1) - (dy * k * 127) / 0.35)));
-      }
+  function handAt(kind, x, y, dx, dy, r, amt) {
+    liquify(pushMap, { kind, x, y, dx, dy, r, amt }, canvas.width / canvas.height, stay);
     pushed = true;
-    uploadPush();
+    fieldNew = true;
     invalidate();
   }
-  function getPush() {
-    if (!pushed) return '';
-    let s = '';
-    pushMap.forEach((b) => (s += String.fromCharCode(b)));
-    return btoa(s);
-  }
+  const getPush = () => (pushed ? packField(pushMap) : '');
   function setPush(text) {
-    pushMap.fill(128);
-    pushed = false;
-    if (text) {
-      try {
-        const s = atob(text);
-        if (s.length === pushMap.length) {
-          for (let i = 0; i < s.length; i++) pushMap[i] = s.charCodeAt(i);
-          pushed = true;
-        }
-      } catch {}
-    }
-    uploadPush();
+    openField(text, pushMap);
+    pushed = pushMap.some((v) => v);
+    fieldNew = true;
     invalidate();
   }
 
@@ -1215,7 +1355,21 @@ export function createPhotoEngine(canvas) {
    * um caminho; pontos vizinhos da mesma cor viram um retângulo só.
    */
   function exportSVG() {
-    const last = opts.stack.filter((f) => f.on).at(-1);
+    const last = opts.stack.filter((f) => f.on && !f.l).at(-1);
+    if (last && LINE_FX.includes(last.id)) {
+      if (last.w || last.b || (last.m ?? 100) < 100) return { why: 'where' };
+      const [w, h] = [canvas.width, canvas.height];
+      const ph = phaseAt(time());
+      const P = compose('main', w, h, { ...opts, stack: opts.stack.filter((f) => f !== last), layers: opts.layers.filter((l) => !l.top) }, ph);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
+      const img = flip(readBack(w, h), w, h);
+      invalidate();
+      const { v } = modulated(last, FX[last.id].p, ph, null, opts.mouse, opts.loops !== false);
+      const ramp = swapRamp(pal.ramp, v[paramIndex(last.id, FX[last.id].ramp)] || 1);
+      const r = linesSvg(last.id, v, img.data, w, h, { unit: Math.max(w, h) / REF, ramp, bg: pal.bgHex });
+      if (r.svg.length > 4e7) return { why: 'many' };
+      return { blob: new Blob([r.svg], { type: 'image/svg+xml' }), rects: r.count };
+    }
     if (!last || last.id !== 'dither') return { why: 'last' };
     if (last.w || last.b || (last.m ?? 100) < 100 || opts.stack.some((f) => f.on && f.w >= MIXED && FX[f.id].points)) return { why: 'where' };
     if (last.v[D.point] && !isIconPat(last.v[D.pat]) && last.v[D.dot] >= 4) return { why: 'point' };
@@ -1339,7 +1493,12 @@ export function createPhotoEngine(canvas) {
     renderNow: () => draw(time(), true),
     onBaked: (fn) => (onBaked = fn),
     baking: () => baking.size,
-    pushAt, getPush, setPush, hasPush: () => pushed,
+    handAt, getPush, setPush, hasPush: () => pushed,
+    trailAt, stayAt, getStay, setStay, hasStay: () => !!stay, stayMap: () => stayPaint, brushStart, brushAt, brushEnd,
+    pos: () => (time() % loopSec()) / loopSec(),
+    seek,
+    secs: loopSec,
+    readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
     exportPNG, exportParts, exportSVG, recordLoop, isRecording: () => !!rec,

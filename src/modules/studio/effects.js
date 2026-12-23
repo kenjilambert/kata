@@ -16,7 +16,10 @@
 
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
 import { MORE } from './effects-more.js';
-import { NEW } from './effects-new.js';
+import { NEW, HANDMADE } from './effects-new.js';
+import { cleanTracks, animated } from './timeline.js';
+import { cleanPath } from './warp.js';
+import { cleanFormula, formulaTimed } from './formula.js';
 import { cleanMods } from './modulate.js';
 
 const r = (k, pt, en, min, max, step, def, unit = '%', lo = min, hi = max) => ({ k, n: [pt, en], t: 'r', min, max, step, def, unit, lo, hi });
@@ -99,7 +102,12 @@ export const PATTERNS = [
   ['sierra', 'Sierra', 'Sierra', 'spread'],
   ['threads', 'Fios', 'Threads', 'spread'],
   ['curl', 'Novelo', 'Yarn', 'spread'],
+  ['own', 'Desenhado por você', 'Drawn by you', 'point'],
 ];
+// o padrão desenhado: 8 x 8 casas, cada uma com a ordem em que acende (0 a 7)
+export const OWN_SIDE = 8;
+export const OWN_DOTS = '7644446764233246423113244310013443100134423113246423324676444467';
+export const cleanDots = (s) => (typeof s === 'string' && /^[0-7]{64}$/.test(s) ? s : OWN_DOTS);
 export const PATTERN_GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
   ['point', 'Pontos', 'Points'],
@@ -107,7 +115,7 @@ export const PATTERN_GROUPS = [
   ['spread', 'Que se espalham', 'Spreading'],
 ];
 export const P = Object.fromEntries(PATTERNS.map(([id], i) => [id, i]));
-export const isSpread = (pat) => pat >= P.floyd;
+export const isSpread = (pat) => pat >= P.floyd && pat <= P.curl;
 const isTile = (p) => p === P.icons || p === P.letters;
 // padrões com casa própria (o tamanho dela é um controle)
 const hasSize = (p) => p <= P.scales || p === P.dots || p === P.lines || p === P.hatch;
@@ -478,6 +486,7 @@ export const EFFECTS = [
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...NEW({ r, n, s, b, d }));
+EFFECTS.push(...HANDMADE({ r, n, s, b, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
@@ -540,6 +549,23 @@ function cleanMask(k, w) {
   if (!Array.isArray(k)) return newMask();
   return [pct(k[0], 100, d[0]), pct(k[1], 100, d[1]), pct(k[2], 360, d[2]), k[3] ? 1 : 0, /^#[0-9a-f]{6}$/i.test(k[4]) ? k[4] : d[4]];
 }
+// o que só alguns efeitos têm: máscara pintada, centro, camada, caminho e fórmula
+const isMask = (s) => typeof s === 'string' && s.length < 12000 && s.length > 4 && /^[\w+/=]+$/.test(s);
+function ownOf(f) {
+  const out = {};
+  if (isMask(f.mk)) out.mk = f.mk;
+  if (Array.isArray(f.c) && f.c.length === 2 && f.c.every(Number.isFinite)) out.c = f.c.map((v) => Math.round(Math.min(100, Math.max(-100, v)) * 10) / 10);
+  if (typeof f.l === 'string' && /^[a-z0-9]{1,12}$/.test(f.l)) out.l = f.l;
+  if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);
+  if (FX[f.id].formula) out.tx = cleanFormula(f.tx);
+  return out;
+}
+/** Este efeito se mexe sozinho, sem o Movimento ligado? */
+export const selfMoving = (f) => f.on && (animated(f.a) || (f.id === 'melt2' && f.v[paramIndex('melt2', 'self')] > 0) || (f.id === 'formula' && formulaTimed(f.tx)));
+// efeitos que mudam o lugar das coisas: congelar segura, e a silhueta vai junto
+export const isWarp = (f) => ['bend', 'break', 'repeat'].includes(FX[f.id].g);
+/** Os que têm um centro. */
+export const hasCenter = (id) => id !== 'dither' && /uC\b|\bi?Q\(/.test(FX[id].glsl);
 export function cleanStack(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -554,6 +580,8 @@ export function cleanStack(list) {
       k: cleanMask(f.k, f.w),
       q: cleanMods(f.q, FX[f.id].p),
       w: Number.isInteger(f.w) && f.w >= 0 && f.w < WHERE.length ? f.w : 0,
+      a: cleanTracks(f.a, FX[f.id].p.filter((p) => p.t === 'r' || p.t === 'n')),
+      ...ownOf(f),
       // controle que não existia quando a peça foi guardada: o valor que não muda nada
       v: FX[f.id].p.map((p, i) => {
         const x = Array.isArray(f.v) ? f.v[i] : undefined;

@@ -24,6 +24,7 @@ export const MOD_WAYS = [
 ];
 const FIELD = MOD_WAYS.findIndex((w) => w.g === 'image');
 export const wayOf = (q) => MOD_WAYS[q?.[0]];
+import { valueAt } from './timeline.js';
 export const canMod = (p) => p.t === 'r' || p.t === 'n';
 export const isTimed = (f) => f.on && Object.values(f.q || {}).some((q) => wayOf(q)?.g === 'time');
 const roll = (n) => {
@@ -46,8 +47,14 @@ export function pushNow([way, , speed = 1], ph, beat, mouse) {
 }
 const spanOf = (p) => (Number.isFinite(p.hi) && p.hi > p.lo ? p.hi - p.lo : p.max - p.min);
 /** Os valores de agora, e o que ainda falta fazer ponto a ponto (field). */
-export function modulated(fx, params, ph, beat, mouse) {
+export function modulated(fx, params, ph, beat, mouse, loop = true) {
   const v = [...fx.v];
+  params.forEach((p, i) => {
+    const keys = fx.a?.[p.k];
+    if (!keys?.length || !canMod(p)) return;
+    const x = Math.min(p.max, Math.max(p.min, valueAt(keys, ph / (Math.PI * 2), loop)));
+    v[i] = p.t === 'n' ? Math.round(x) : x;
+  });
   let field = null;
   params.forEach((p, i) => {
     const q = fx.q?.[p.k];

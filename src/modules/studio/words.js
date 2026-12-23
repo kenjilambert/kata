@@ -1,4 +1,5 @@
 // Textos do Studio que chegaram com as ferramentas de edição.
+import { TOOL_WORDS } from './words-tools.js';
 export const WORDS = {
   pt: {
     tab_layer: 'Camada', layersT: 'Camadas', newPhoto: 'Somar foto', newText: 'Somar texto', newForm: 'Somar forma', newFill: 'Somar cor ou degradê', newDraw: 'Desenhar', newCam: 'Abrir câmera',
@@ -49,3 +50,4 @@ export const WORDS = {
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'See the whole sheet', vGrid: 'Thirds grid', vBefore: 'Hold to see it without effects', resetFx: 'Back to start',
   },
 };
+for (const k of ['pt', 'en']) Object.assign(WORDS[k], TOOL_WORDS[k]);

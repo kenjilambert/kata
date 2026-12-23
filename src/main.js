@@ -215,7 +215,7 @@ document.title = 'Kata';
 // botão do Studio: junta o que as outras abas fazem, então fica fora da grade
 const studioButton = document.getElementById('module-tab-studio');
 studioButton.innerHTML = '<span class="studio-ico" aria-hidden="true"></span><span class="gallery-button-label"></span>';
-const paintStudioIcon = () => (studioButton.firstElementChild.innerHTML = renderStudioLogo());
+const paintStudioIcon = () => (studioButton.firstElementChild.innerHTML = renderStudioLogo({ bare: true }));
 function labelStudioButton() {
   studioButton.lastElementChild.textContent = t('tabStudio');
   studioButton.setAttribute('aria-label', t('tabStudio'));
@@ -284,8 +284,8 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   panelHost: document.querySelector('.app-header'),
 });
 setTabNavigator((id) => switcher.activateById(id));
-mountPins(renderStudioLogo({ onRed: true }));
-dressModePanel(document.getElementById('mode-panel'), renderStudioLogo({ onRed: true }), () => switcher.closeMenu());
+mountPins(renderStudioLogo({ bare: true }));
+dressModePanel(document.getElementById('mode-panel'), renderStudioLogo({ bare: true }), () => switcher.closeMenu());
 
 // Service worker (ver sw.js): offline + cache-first do que tem ?v=. Só em
 // produção — no dev (`py -m http.server`) um SW servindo do cache é

@@ -177,12 +177,17 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     st.index = st.list.length - 1;
     render();
   }
+  let held = false;
+  const hold = (e) => (held = e.type === 'pointerdown');
+  const HOLD = ['pointerdown', 'pointerup', 'pointercancel'];
+  HOLD.forEach((n) => window.addEventListener(n, hold, true));
   // mexendo num slider: grava quando a mão para
   function recordSoon(ms = 700) {
     if (restoring || paused) return;
     clearTimeout(timer);
     bar.setSaved(false); // já não é mais a versão guardada
-    timer = setTimeout(record, ms);
+    // no meio de um arrasto espera soltar, senão o Voltar para no meio do caminho
+    timer = setTimeout(() => (held ? recordSoon(ms) : record()), ms);
   }
   // um ajuste ainda esperando a mão parar entra na lista antes de voltar,
   // senão o Voltar descartava a última mudança e pulava duas versões
@@ -435,6 +440,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     destroy() {
       offGallery();
       flush();
+      HOLD.forEach((n) => window.removeEventListener(n, hold, true));
       paused = 0;
     },
   };

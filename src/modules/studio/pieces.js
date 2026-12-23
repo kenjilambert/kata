@@ -11,7 +11,7 @@ let count = 0;
 export const pieceId = (kind) => `${kind}:${Date.now().toString(36)}${(count++).toString(36)}`;
 
 // ink e plate: número = cor do tema (0 é o fundo), #rrggbb = cor fixa, '' = sem
-export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, rep: 1, repX: 1, rg: 0, alt: 0, ...over });
+export const newText = (over = {}) => ({ s: 'Texto', font: 'kata', w: 700, align: 0, track: 0, lead: 0, fit: false, col: false, ink: 1, plate: '', pad: 20, line: 0, lineInk: 0, hole: false, rep: 1, repX: 1, rg: 0, alt: 0, arc: 0, wv: 0, wn: 2, ...over });
 export const newForm = (over = {}) => ({ form: 'rect', ink: 1, ink2: '', fade: false, ang: 90, round: false, ...over });
 // desenho à mão: traços em milésimos da camada. r: a proporção do quadro em que nasceu
 export const newDraw = (r = 1) => ({ r, st: [] });
@@ -42,6 +42,7 @@ export function cleanPiece(src, t, fontOk) {
     fit: t?.fit === true, col: t?.col === true, ink: inkOk(t?.ink, 1), plate: inkOk(t?.plate, ''), pad: num(t?.pad, 0, 200, 20),
     line: num(t?.line, 0, 40, 0), lineInk: inkOk(t?.lineInk, 0), hole: t?.hole === true,
     rep: Math.round(num(t?.rep, 1, 30, 1)), repX: Math.round(num(t?.repX, 1, 20, 1)), rg: num(t?.rg, -60, 300, 0), alt: Math.round(num(t?.alt, 0, 2, 0)),
+    arc: num(t?.arc, -360, 360, 0), wv: num(t?.wv, -200, 200, 0), wn: Math.round(num(t?.wn, 1, 12, 2)),
   };
 }
 
@@ -53,6 +54,53 @@ const TURNED = /[ー〜～…（）()「」『』\-–—]/;
  * T: o conteúdo, com ink, plate e lineInk já em cor. css: a família da fonte.
  * Devolve { canvas, em } (em = quantos pixels tem o corpo da letra).
  */
+// texto em arco e em onda: cada letra ganha lugar e giro próprios
+function bend(x, cells, T, W, H, B, gap) {
+  const arc = ((T.arc || 0) * Math.PI) / 180;
+  // inteiro no círculo, a última letra não encosta na primeira
+  const span = W + (Math.abs(T.arc) > 330 ? B * 0.4 : 0);
+  let R = arc ? span / arc : 0;
+  if (R < 0) R = Math.min(R, -H * 0.75);
+  const amp = ((T.wv || 0) / 100) * B;
+  const f = (Math.PI * 2 * (T.wn || 2)) / W;
+  const out = [];
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const o of cells.splice(0)) {
+    const all = [...o.s];
+    let done = '';
+    for (const s of all) {
+      const a = x.measureText(done).width;
+      done += s;
+      const w = x.measureText(done).width - a;
+      const glyph = Math.max(1, w - gap);
+      if (!s.trim()) continue;
+      const px = o.x + (a + glyph / 2) * o.k;
+      const wave = amp * Math.sin(f * px);
+      let rot = Math.atan(amp * f * Math.cos(f * px));
+      let [X, Y] = [px, o.y + wave];
+      if (R) {
+        const t = (px - W / 2) / R;
+        const r = R + H - Y;
+        X = W / 2 + r * Math.sin(t);
+        Y = H + R - r * Math.cos(t);
+        rot += t;
+      }
+      const [c, q] = [Math.cos(rot), Math.sin(rot)];
+      const [hw, up, dn] = [(glyph / 2) * o.k, B * 0.8 * o.k, B * 0.24 * o.k];
+      for (const [i, j] of [[-hw, -up], [hw, -up], [-hw, dn], [hw, dn]]) {
+        const [u, v] = [X + i * c - j * q, Y + i * q + j * c];
+        x0 = Math.min(x0, u);
+        x1 = Math.max(x1, u);
+        y0 = Math.min(y0, v);
+        y1 = Math.max(y1, v);
+      }
+      out.push({ ...o, s, x: X - hw * c, y: Y - hw * q, rot });
+    }
+  }
+  if (!out.length) return { W, H };
+  out.forEach((o) => cells.push({ ...o, x: o.x - x0, y: o.y - y0 }));
+  return { W: x1 - x0, H: y1 - y0 };
+}
 export function drawText(T, css, max = 2400) {
   const c = document.createElement('canvas');
   const x = c.getContext('2d');
@@ -111,6 +159,7 @@ export function drawText(T, css, max = 2400) {
     W += sx * (nx - 1);
     H += sy * (ny - 1);
   }
+  if ((T.arc || T.wv) && !T.col) ({ W, H } = bend(x, cells, T, W, H, B, gap));
   const thin = T.alt === 1 && nx * ny > 1; // uma cheia, uma só no contorno
   const edge = (T.line / 100) * B;
   const pad = Math.max(edge, thin ? B * 0.022 : 0) / 2 + (T.plate ? (T.pad / 100) * B : 0);
@@ -129,6 +178,7 @@ export function drawText(T, css, max = 2400) {
   for (const o of cells) {
     x.save();
     x.translate(o.x, o.y);
+    if (o.rot) x.rotate(o.rot);
     if (o.mid) {
       x.textAlign = 'center';
       x.textBaseline = 'middle';

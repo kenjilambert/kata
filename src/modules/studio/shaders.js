@@ -12,7 +12,7 @@ import { CELL_GLSL } from './grid.js';
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 vUv; out vec4 outC;
-uniform sampler2D uT,uIcons,uAux,uNoise,uPaint;
+uniform sampler2D uT,uIcons,uAux,uNoise,uPaint; uniform float uOwn[64];
 uniform vec2 uRes,uC; uniform float uP[16]; uniform float uPh,uMv,uU,uDot; uniform float uCov[16];
 uniform vec3 uPal[8],uRamp[8],uBg; uniform int uPn,uRn,uIn,uW;
 #define SL(u,l) textureLod(uT,u,l)
@@ -43,7 +43,7 @@ vec3 blendBy(vec3 g,vec3 c,int b){
 
 // onde o efeito vale, e a saída
 export const TAIL = BLEND + `
-uniform sampler2D uUnder,uSubj; uniform float uFm; uniform int uFb; uniform vec4 uWk; uniform vec3 uWc;
+uniform sampler2D uUnder,uSubj,uStay; uniform int uStayOn; uniform float uFm; uniform int uFb; uniform vec4 uWk; uniform vec3 uWc;
 // a área marcada, com a beirada macia que a pessoa pedir
 float marked(){ if(uWk.x<=0.) return step(.5,textureLod(uPaint,vUv,0.).r); float s=0.; vec2 e=uWk.x*.16*max(uRes.x,uRes.y)/uRes; for(int i=0;i<20;i++){ float f=float(i)+.5,a=f*2.39996; s+=textureLod(uPaint,clamp(vUv+vec2(cos(a),sin(a))*sqrt(f/20.)*e,0.,1.),0.).r; } return smoothstep(.02,.98,s/20.); }
 void main(){/*FIELD*/
@@ -83,6 +83,8 @@ void main(){/*FIELD*/
     if(uDot>0.) m=step(.5,m); if(uWk.w>.5) m=1.-m;
     b=mix(a,b,m);
   }
+  // o que está congelado não sai do lugar
+  if(uStayOn==1) b=mix(b,textureLod(uUnder,vUv,0.),smoothstep(.25,.75,textureLod(uStay,vUv,0.).r));
   outC=vec4(b.rgb,1.);
 }`;
 
@@ -95,6 +97,8 @@ export const REDUCE = `
 void main(){ vec2 n=ceil(uRes/uDot); vec2 g=floor(gl_FragCoord.xy); vec2 q=vec2(g.x,n.y-1.-g.y); vec2 c=(q+.5)*uDot; outC=vec4(SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,uDot))).rgb,1.); }`;
 
 export const DOWN = `void main(){ outC=vec4(SL(vUv,uDot).rgb,1.); }`;
+// cola o resultado dentro da silhueta de uma camada
+export const ONLY = `uniform sampler2D uUnder,uStay; void main(){ outC=vec4(mix(textureLod(uUnder,vUv,0.).rgb,S(vUv).rgb,textureLod(uStay,vUv,0.).r),1.); }`;
 export const COPY = `void main(){ outC=vec4(S(vUv).rgb,1.); }`;
 
 // ordem dos controles em effects.js: pat, dot, size, color, order, flat, hard,
@@ -124,14 +128,15 @@ float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
   if(P==11) return hash(q+floor(ph*24.)*13.);
   if(P==12){ vec2 k=r/s*6.2831853; return .5-.25*(cos(k.x)+cos(k.y)); }
   if(P==13) return tri(r.y/s-ph);
+  if(P==23){ ivec2 k=ivec2(mod(q+floor(vec2(ph*8.,0.)),8.)); return (uOwn[k.y*8+k.x]+.5+(bayer(q,1)-.5)*.02)/8.; }
   return min(tri(r.y/s-ph),.45+.55*tri(r.x/s+ph));
 }
 vec4 fx(vec2 uv){
   vec2 P=vec2(uv.x,1.-uv.y)*uRes; vec2 C=vec2(uC.x,1.-uC.y)*uRes; float D=uDot; int gr=int(uP[10]); int pat=int(uP[0]);
-  if(gr>0&&pat<15){ float M=gr<3?16.:8.; vec2 b=(floor(P/(D*M))+.5)*D*M; float k=gr==1?b.x/uRes.x:gr==2?b.y/uRes.y:gr==3?length(b-C)/(.6*max(uRes.x,uRes.y)):lum(SL(vec2(b.x,uRes.y-b.y)/uRes,log2(D*M)).rgb); D*=exp2(floor(clamp(k,0.,.999)*(log2(M)+1.))); }
+  if(gr>0&&(pat<15||pat==23)){ float M=gr<3?16.:8.; vec2 b=(floor(P/(D*M))+.5)*D*M; float k=gr==1?b.x/uRes.x:gr==2?b.y/uRes.y:gr==3?length(b-C)/(.6*max(uRes.x,uRes.y)):lum(SL(vec2(b.x,uRes.y-b.y)/uRes,log2(D*M)).rgb); D*=exp2(floor(clamp(k,0.,.999)*(log2(M)+1.))); }
   vec2 q=floor(P/D), c=(q+.5)*D; float M_=modAt(vec2(c.x,uRes.y-c.y))*uMa; vec2 qm=(pat>1&&pat<7)||pat==13||pat==14?q+vec2(0.,M_*max(2.,uP[2])*1.1)*rot(radians(uP[7])):q; vec3 col=SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,D))).rgb; float mt=qm==q?M_*.55:0.; if(uP[3]==2.||uP[3]==4.) col+=mt*.45;
   int cm=int(uP[3]); vec3 o=col, under=uBg; int ix=0; int n=max(1,uRn);
-  if(pat>=15){
+  if(pat>=15&&pat<23){
     ivec2 sz=textureSize(uAux,0); o=texelFetch(uAux,ivec2(int(q.x),sz.y-1-int(q.y)),0).rgb;
     float bd=9.; for(int i=0;i<8;i++){ if(i>=n) break; float d=distance(o,uRamp[i]); if(d<bd){bd=d;ix=i;} }
   } else {
@@ -179,7 +184,7 @@ float cover(vec2 u,float lod){ vec2 q=inL(u); vec2 k=step(uCrop.xy,q+.5)*step(q+
   if(uKey>0.) a*=textureLod(uCut,q,0.).r; if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
   if(uShape>=0){ vec2 g=(u-.5-uPos)*vec2(uRes.x/uRes.y,1.)/(min(uRes.x/uRes.y,1.)*min(1.,uZoom)*.94); a*=any(greaterThan(abs(g),vec2(.5)))?0.:smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,icon(g+.5,uShape)); } return a; }
 void main(){
-  vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+(textureLod(uPush,vUv,0.).rg*255.-128.)/127.*.35;
+  vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+textureLod(uPush,vUv,0.).rg;
   float h=hgt(); vec2 q=inL(u); vec2 cq=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); vec2 mid=q; q=q*uFlip+.5;
   float th=float(textureSize(uL,0).y), px=th/(uRes.y*h*min(uStr.x,uStr.y)); float lo=max(0.,log2(max(px,1e-3))); vec4 t=textureLod(uL,q,lo);
   // desfoque e nitidez: a média em volta, em medida da foto

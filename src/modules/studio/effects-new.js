@@ -7,6 +7,7 @@ const MIR = `vec4 MR(vec2 u,float l){ return SL(1.-abs(mod(u,2.)-1.),l); }
 const INK = `int nearR(vec3 c){ int k=0; float b=9.; for(int i=0;i<8;i++){ if(i>=uRn) break; float e=distance(c,uRamp[i]); if(e<b){ b=e; k=i; } } return k; }
 vec3 toneR(float t){ return uRamp[int(clamp(t,0.,.999)*float(max(1,uRn)))]; }
 `;
+import { HIST_GLSL as HISTORY } from './grain.js';
 const LIGHT = `vec3 lightP(){ vec3 c=uPal[0]; for(int i=1;i<8;i++){ if(i>=uPn) break; if(lum(uPal[i])>lum(c)) c=uPal[i]; } return c; }
 `;
 // a célula de Voronoi mais perto: centro, distância até a beirada e o número
@@ -151,3 +152,36 @@ export const NEW = ({ r, n, s, b, d }) => {
     },
   ];
 };
+
+// ---- os que pedem uma ferramenta: caminho desenhado, fórmula e vídeo quebrado ----
+export const HANDMADE = ({ r, n, s, b }) => [
+  {
+    id: 'follow', g: 'bend', n: ['Seguir o caminho', 'Follow a path'], path: true,
+    p: [s('kind', 'Jeito', 'Style', [['Puxa', 'Pulls'], ['Onda', 'Wave'], ['Fita', 'Ribbon'], ['Abre', 'Opens'], ['Enrola', 'Curls']], 0), r('amt', 'Força', 'Strength', -400, 400, 1, 190, '%', 40, 220), r('size', 'Largura', 'Width', 1, 120, 1, 42, '%', 12, 60), n('n', 'Repetições', 'Repeats', 1, 60, 1, 8, 3, 16)],
+    show: { n: (v) => v.kind === 1 || v.kind === 2 || v.kind === 4, amt: (v) => v.kind !== 2 },
+    glsl: `vec4 fx(vec2 uv){ vec4 k=textureLod(uAux,uv,0.); vec2 asp=vec2(uRes.x/uRes.y,1.); float W=uP[2]*.01, d=k.y, g=max(0.,1.-abs(d)/W); g=g*g*(3.-2.*g); vec2 T=k.zw, N=vec2(-T.y,T.x); g*=smoothstep(-.06,.02,k.x)*smoothstep(1.06,.98,k.x); float A=uP[1]*.01, ph=uMv*uPh; int m=int(uP[0]);
+      if(m==0) return S(uv-T*g*A*.24*(1.+.35*uMv*sin(uPh))/asp);
+      if(m==1) return S(uv+N*g*A*.1*sin(k.x*uP[3]*6.2831853-ph)/asp);
+      if(m==2){ if(abs(d)>W*.5||k.x<0.||k.x>1.) return S(uv); float x=k.x*uP[3]-ph/6.2831853; return S(vec2(1.-abs(mod(x,2.)-1.),clamp(d/W+.5,0.,1.))); }
+      if(m==3) return S(uv-N*sign(d)*smoothstep(0.,W*.12,abs(d))*g*A*.2*(1.+.35*uMv*sin(uPh))/asp);
+      float a=g*A*2.6*sin(k.x*uP[3]*3.1415927-ph); vec2 q=N*d; return S(uv+(rot(a)*q-q)/asp); }`,
+  },
+  {
+    id: 'formula', g: 'bend', n: ['Sua fórmula', 'Your formula'], formula: true,
+    p: [r('a', 'A', 'A', -300, 300, 1, 70, '%', 20, 120), r('b', 'B', 'B', -300, 300, 1, 50, '%', 10, 100)],
+    glsl: `vec4 fx(vec2 uv){ return S(uv); }`,
+  },
+  {
+    id: 'melt2', g: 'time', n: ['Vídeo que quebra', 'Breaking video'], mip: true, hist: true, flow: true, feed: true,
+    p: [r('amt', 'Força', 'Strength', 0, 500, 1, 140, '%', 80, 260), r('size', 'Bloco', 'Block', 1, 160, 1, 18, 'px', 8, 40), r('back', 'A imagem volta', 'Image comes back', 0, 100, 1, 4, '%', 1, 12), r('self', 'Escorre sozinho', 'Drips on its own', 0, 300, 1, 60, '%', 20, 120), r('dir', 'Pra que lado', 'Which way', 0, 360, 1, 270, '°'), b('clean', 'Recomeça a cada volta', 'Starts over each loop', 1)],
+    glsl: `${HISTORY}uniform sampler2D uFeed; uniform int uFeedOn; uniform float uFr,uDt;
+      vec2 own(vec2 c,float B){ float l=lum(SL(c,log2(B)).rgb), n=noise(c*uRes/(uU*110.)+3.); float a=radians(uP[4])+(n-.5)*1.5; return vec2(cos(a),sin(a))*smoothstep(.3,.75,n*.6+l*.55)*uP[3]*.012*uU; }
+      vec4 fx(vec2 uv){ float B=max(1.,uP[1]*uU); vec2 id=floor(uv*uRes/B), c=(id+.5)*B/uRes;
+        if(uFeedOn==0){ vec2 u=uv; for(int i=0;i<18;i++){ vec2 k=(floor(u*uRes/B)+.5)*B/uRes; u-=floor(own(k,B)*(1.+uP[0]*.012)+.5)/uRes; } return S(u); }
+        vec2 v=uHistOn==1?(textureLod(uAux,c,1.).rg*2.-1.-.0039)*.045*uP[0]*.01*uDt:vec2(0.); vec2 mv=v*uRes+own(c,B)*uDt;
+        // anda em pixel inteiro: a sobra vira sorte, e a imagem não embaça
+        mv=floor(mv+vec2(hash(id+uFr),hash(id+uFr+37.))); vec2 u=uv-mv/uRes; vec3 o=textureLod(uFeed,u,0.).rgb;
+        float back=hash(id*1.7+uFr*3.1); if(back<uP[2]*uP[2]*.0009*uDt) return S(uv);
+        return vec4(o,1.); }`,
+  },
+];

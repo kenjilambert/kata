@@ -51,7 +51,7 @@ const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // Lista: cada item é comparado com o primeiro item da referência.
 // `undefined` = não serve.
 export function matchShape(value, ref, depth = 0) {
-  if (depth > 6) return undefined;
+  if (depth > 7) return undefined; // os pontos da linha do tempo ficam no sétimo nível
   if (ref === null || ref === undefined) return value === null || typeof value === 'boolean' || Number.isFinite(value) ? value : safeText(value);
   if (typeof ref === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof ref === 'boolean') return typeof value === 'boolean' ? value : undefined;

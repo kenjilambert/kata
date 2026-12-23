@@ -28,7 +28,7 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { createDock } from '../../ui/dock.js';
 import { openVideo, isVideoFile } from '../texture/video.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
-import { EFFECTS, FX, GROUPS, PAINTED, CELLS, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
@@ -36,6 +36,13 @@ import { readPhoto, readShape, drawPlan, paintPlan, planSvg } from './blueprint.
 import { LAYOUTS, posterPieces, readable } from './poster.js';
 import { isPiece, isText, PIECE, pieceId, newText as textPiece, newForm, newDraw, isDraw, cleanPiece, drawText, drawForm, drawStrokes, unitOf, MAX_TEXT } from './pieces.js';
 import { WORDS } from './words.js';
+import { createHands, handState, HAND_TOOLS } from './hands.js';
+import { cleanMesh, cleanTrail, meshMoved, meshResize, HANDS, newTrail } from './warp.js';
+import { cleanTracks, LAYER_PARAMS } from './timeline.js';
+import { createTimeline } from './timeline-ui.js';
+import { readFormula, FORMULA_DEFAULT, FORMULA_IDEAS, FORMULA_MAX } from './formula.js';
+import { DOT_IDEAS, dotBoard } from './dots.js';
+import { listMine, saveMine, dropMine } from './mine.js';
 import { createCurve } from './curve.js';
 import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
@@ -121,7 +128,7 @@ const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto 
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
 // grupos da barra: mover, marcar, desenhar, deformar
-const TOOLS = [['photo', 'hand'], ['push', 'center'], ['rect', 'oval', 'lasso', 'wand', 'paint', 'erase', 'cell'], ['draw', 'pick']];
+const TOOLS = [['photo', 'hand'], ['push', 'mesh', 'path', 'trail', 'stay', 'center'], ['rect', 'oval', 'lasso', 'wand', 'paint', 'erase', 'cell'], ['fxbrush', 'draw', 'pen', 'clone', 'heal', 'pick']];
 const DRAGS = TOOLS.flat();
 const AREA = TOOLS[2];
 const MAX_LAYERS = 24;
@@ -136,7 +143,7 @@ const zeros = (list) => Object.fromEntries(list.map((k) => [k, 0]));
 const REC_MAX = 60;
 const START = 'waves'; // a imagem de abertura
 
-export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, top: false, set: false, hole: '', on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...zeros(WARPS), ...STYLE, skc: 1, sc: 0, clip: false, cv: null, mk: '', name: '', ...over });
+export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, shape: 0, copy: false, top: false, set: false, hole: '', on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...zeros(WARPS), ...STYLE, skc: 1, sc: 0, clip: false, cv: null, mk: '', name: '', id: '', g: '', a: null, ...over });
 const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, rot: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
 // bars vazio = as cores do tema, na ordem
 const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true, base: true, move: {} });
@@ -165,6 +172,10 @@ export const defaultState = () => ({
   speed: 'medium',
   amount: 60,
   drift: 30,
+  secs: 0, // segundos de uma volta; 0 segue a velocidade
+  loop: true,
+  dots: OWN_DOTS,
+  ...handState(),
 });
 // as de cima dos efeitos ficam sempre no fim da lista
 const byLevel = (list) => [...list.filter((l) => !l.top), ...list.filter((l) => l.top)];
@@ -172,22 +183,28 @@ let pieceRatio = 0; // o formato em que os textos e as formas foram medidos
 const photoState = defaultState();
 let push = '';
 let painted = '';
+let stayed = '';
 
 // ---- o que veio de um link ----
 const LAYER_RANGES = { x: [-200, 200, 0.01], y: [-200, 200, 0.01], zoom: [0.5, 4000, 0.01], rot: [-180, 180, 0.1], op: [0, 100, 1], blend: [0, BLENDS.length - 1, 1], tint: [0, 8, 1], cut: [0, 100, 5], shape: [0, 16, 1], sx: [0.2, 4000, 0.01], sy: [0.2, 4000, 0.01], ...Object.fromEntries(CROPS.map((k) => [k, [0, 90, 0.01]])), ...Object.fromEntries(LIGHT.map(([k]) => [k, [FROM_ZERO.includes(k) ? 0 : -100, 100, 1]])), ...Object.fromEntries(WARPS.map((k) => [k, [-100, 100, 1]])), sk: [0, 100, 1], sop: [0, 100, 1], sdist: [0, 100, 1], sang: [0, 360, 1], sblu: [0, 100, 1] };
 const inkOk = (v, def) => ((Number.isInteger(v) && v >= 0 && v <= 8) || isHex(v) ? v : def);
+const idOk = (v) => (typeof v === 'string' && /^[a-z0-9]{1,12}$/.test(v) ? v : '');
+const freshId = () => Math.random().toString(36).slice(2, 10);
 // curva, máscara, nome e cores de uma camada
 const extras = (l) => ({
   cv: Array.isArray(l?.cv) && l.cv.length === 14 && l.cv.every(Number.isFinite) ? l.cv.map((v) => Math.min(100, Math.max(0, v))) : null,
   mk: typeof l?.mk === 'string' && l.mk.length < 12000 && /^[\w+/=]*$/.test(l.mk) ? l.mk : '',
   name: String(l?.name ?? '').slice(0, 40),
+  id: idOk(l?.id),
+  g: idOk(l?.g),
+  a: ((a) => (Object.keys(a).length ? a : null))(cleanTracks(l?.a, LAYER_PARAMS)),
   skc: inkOk(l?.skc, 1),
   sc: inkOk(l?.sc, 0),
 });
 const MOVE_RANGES = { x: [-150, 150, 0.1], y: [-150, 150, 0.1], s: [10, 800, 0.1], r: [-180, 180, 1] };
 const BLOCKS = ['name', 'jp', 'num', 'facts'];
 const TEXT_RANGES = { mode: [0, 2, 1], ink: [0, 8, 1], size: [5, 400, 0.1], x: [-200, 200, 0.1], y: [-200, 200, 0.1], rot: [-180, 180, 1], lead: [-50, 200, 5], turn: [0, 1, 1], band: [0, 9, 1] };
-const RANGES = { brush: [1, 60, 1], tol: [0, 100, 1], amount: [0, 100, 5], drift: [0, 100, 5] };
+const RANGES = { brush: [1, 60, 1], tol: [0, 100, 1], amount: [0, 100, 5], drift: [0, 100, 5], secs: [0, 30, 1], handF: [1, 100, 1], soft: [0, 98, 1] };
 const clampTo = ([min, max, step], v, def) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round((Math.round(v / step) * step) * 1000) / 1000)) : def);
 function take(base, from, ranges) {
   const out = { ...base };
@@ -241,6 +258,12 @@ export function cleanState(s) {
   out.pen = { ink: inkOk(s?.pen?.ink, 1), w: n(s?.pen?.w, 0.2, 60, 3), o: n(s?.pen?.o, 1, 100, 100), s: n(s?.pen?.s, 0, 100, 0), e: s?.pen?.e === true };
   out.how = ['new', 'add', 'sub'].includes(s?.how) ? s.how : 'new';
   out.speed = Object.hasOwn(SPEEDS, s?.speed) ? s.speed : 'medium';
+  out.mesh = cleanMesh(s?.mesh);
+  out.trail = cleanTrail(s?.trail);
+  out.dots = cleanDots(s?.dots);
+  out.hand = HANDS.includes(s?.hand) ? s.hand : 'push';
+  out.fxb = Object.hasOwn(FX, s?.fxb ?? '') ? s.fxb : d.fxb;
+  out.penTo = ['area', 'line', 'path'].includes(s?.penTo) ? s.penTo : 'area';
   out.center = [0, 1].map((i) => clampTo([-100, 100, 0.1], s?.center?.[i], 0));
   return out;
 }
@@ -250,6 +273,10 @@ const plain = (s) => s.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>
 function forLink(p) {
   p.push = '';
   p.paint = '';
+  p.stay = '';
+  // num link cabe uma malha de até 5 por 5, e nenhum rastro gravado
+  if (p.state.mesh.n > 5) p.state.mesh = meshResize(p.state.mesh, 5);
+  p.state.trail.rec = [];
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && !isPiece(l) && (l.src = 'sample:' + START));
   // desenho e máscara não cabem num link
   const solid = p.state.layers.filter((l) => !isDraw(l));
@@ -262,7 +289,7 @@ function forLink(p) {
     // o que está no padrão não precisa ir
     for (const k of Object.keys(base)) if (k !== 'src' && l[k] === base[k]) delete l[k];
   }
-  p.state.stack.forEach((f) => (String(f.k) === String(newMask()) && delete f.k, f.q && !Object.keys(f.q).length && delete f.q));
+  p.state.stack.forEach((f) => (String(f.k) === String(newMask()) && delete f.k, f.q && !Object.keys(f.q).length && delete f.q, f.a && !Object.keys(f.a).length && delete f.a, delete f.mk));
   p.state.layers.forEach((l) => l.t?.s && (l.t.s = plain(l.t.s)));
   p.state.text.text = plain(p.state.text.text);
   p.state.letters = plain(p.state.letters);
@@ -307,6 +334,7 @@ const GROUP_ICON = {
   grain: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="15" r="2.2"/><circle cx="8.5" cy="9.5" r="2"/><circle cx="14" cy="8" r="1.7"/><circle cx="18.5" cy="11" r="1.4"/><circle cx="21" cy="15.5" r="1.1"/><circle cx="9.5" cy="16.5" r="1.7"/><circle cx="14" cy="14.5" r="1.4"/><circle cx="17" cy="18.5" r="1.1"/></svg>',
   light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v3M12 18.500v3M2.5 12h3M18.5 12h3M5.3 5.300l2.1 2.100M16.6 16.600l2.1 2.100M18.7 5.300l-2.1 2.100M7.4 16.600l-2.1 2.1"/>'),
   image: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.500v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>',
+  mine: svg('<path d="M6 3h12v18l-6-5-6 5z"/>'),
   focus: svg('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="3"/>'),
 };
 const ICON = {
@@ -350,6 +378,20 @@ const ICON = {
   al3: svg('<path d="M3 4h18M7 8h4v12H7zM14 8h4v7h-4z"/>'),
   al4: svg('<path d="M3 12h3M11 12h3M18 12h3M6.500 5h4v14h-4zM14 8h4v8h-4z"/>'),
   al5: svg('<path d="M3 20h18M7 4h4v12H7zM14 9h4v7h-4z"/>'),
+  t_mesh: svg('<path d="M3 4c6 2 12-2 18 0M3 12c6 3 12-3 18 0M3 20c6 2 12-2 18 0M3 4c2 5-1 11 0 16M12 4.500c-2 5 2 10 0 15M21 4c-1 5 2 11 0 16"/>', 20),
+  t_path: svg('<path d="M4 19c0-9 7-3 8-8s3-6 8-6"/><circle cx="4" cy="19" r="1.600" fill="currentColor"/><path d="M16.500 2l3.500 3-3.500 3"/>', 20),
+  t_trail: svg('<path d="M3 5c3-3 6 3 9 0M3 11c4-3 6 3 10 1"/><path d="M13 11l8 4-3.500 1-1 3.500z" fill="currentColor"/>', 20),
+  t_stay: svg('<path d="M12 2.500v19M3.800 7.250l16.400 9.500M20.200 7.250L3.800 16.750M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500"/>', 20),
+  t_fxbrush: svg('<path d="M20 3L11 12M10 13c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/><path d="M16 13c1.500-2 2.500 2 5 0M16 18c1.500-2 2.500 2 5 0"/>', 20),
+  t_pen: svg('<path d="M12 2.500l5.500 9L14 18h-4l-3.500-6.500zM12 3v9M8.500 21.500h7"/><circle cx="12" cy="12.500" r="1.200" fill="currentColor"/>', 20),
+  t_clone: svg('<path d="M9 13c1-2-1.500-3.500-1.500-6a4.500 4.500 0 0 1 9 0c0 2.500-2.500 4-1.500 6h5v5H4v-5zM4 21.500h16"/>', 20),
+  t_heal: svg('<path d="M4.500 13.500l9-9a4.200 4.200 0 0 1 6 6l-9 9a4.200 4.200 0 0 1-6-6zM10 8l6 6"/><path d="M12 11.900v.2M10.500 13.400v.2M13.500 13.400v.2" stroke-width="2"/>', 20),
+  clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9.500 2h5"/>'),
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M6 3.500v17l14-8.500z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>',
+  key: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 4l8 8-8 8-8-8z"/></svg>',
+  group: svg('<path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M8 8h5v5H8zM13 11h3v5h-5v-3"/>'),
+  ungroup: svg('<path d="M3 3h8v8H3zM13 13h8v8h-8z"/><path d="M15 3l6 6M21 3l-6 6" stroke-width="2"/>'),
   t_center: svg('<path d="M12 2v6M12 16v6M2 12h6M16 12h6M12 11.9v.2"/>', 20),
   t_push: svg('<path d="M3 8c5 0 5 8 10 8h7M16 12l4 4-4 4"/>', 20),
   t_paint: svg('<path d="M20 3L10 13M9 14c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/>', 20),
@@ -870,8 +912,12 @@ export const studioModule = {
     const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
     const mouse = [0.5, 0.5]; // onde o mouse está, pros controles que o seguem
     let held = false; // pausado na tecla P
+    let hands = null;
+    let time = null;
+    let timeOpen = false;
     function update() {
       if (!here()) return;
+      time?.catchEdits();
       if (S.text.on || S.poster.layout) modernize();
       syncPieces(S.layers);
       dropPieces();
@@ -883,6 +929,11 @@ export const studioModule = {
         grid: S.grid,
         letters: S.letters,
         hidden: S.hidden,
+        dots: S.dots,
+        mesh: S.mesh,
+        trail: S.drag === 'trail' || S.trail.rec.length ? S.trail : null,
+        secs: S.secs,
+        loops: S.loop,
         sound: ear ? ear.levels : null,
         plan: planFor(),
         motion: S.motion && !held,
@@ -1502,6 +1553,7 @@ export const studioModule = {
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
       push: here() ? eng.getPush() : push,
       paint: here() ? eng.getPaint() : painted,
+      stay: here() ? eng.getStay() : stayed,
     });
     let history = null;
     function restoreSnap(p) {
@@ -1518,6 +1570,9 @@ export const studioModule = {
         }
         eng.setPush(typeof p.push === 'string' ? p.push : '');
         eng.setPaint(typeof p.paint === 'string' ? p.paint : '');
+        eng.setStay(typeof p.stay === 'string' ? p.stay : '');
+        time?.forget();
+        hands?.cancel(true);
         sel = Math.min(sel, S.layers.length - 1);
         openFx = S.stack[openAt] || S.stack.at(-1) || null;
         pieceRatio = 0;
@@ -1557,8 +1612,8 @@ export const studioModule = {
       cleanLink: (p) => cleanLink(p, themes),
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
       linkShape: (p) => {
-        p.state.layers = [{ ...newLayer(''), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
-        p.state.stack = [{ ...makeFx('dither'), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
+        p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
+        p.state.stack = [{ ...makeFx('dither'), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
         p.state.pen = { ...p.state.pen, ink: null };
         return p;
       },
@@ -1610,6 +1665,8 @@ export const studioModule = {
         handles.focus();
       }
       trail = null;
+      if (fingers.size > 1) hands.cancel();
+      else if (HAND_TOOLS.includes(S.drag)) return hands.down(p, e);
       if (fingers.size === 1) {
         const how = e.shiftKey ? 'add' : e.altKey ? 'sub' : S.how;
         if (['rect', 'oval', 'lasso'].includes(S.drag)) trail = { how, pts: [p] };
@@ -1648,12 +1705,9 @@ export const studioModule = {
         moved = true;
         return;
       }
-      const dx = now[0] - was[0];
-      const dy = now[1] - was[1];
-      if (S.drag === 'center') S.center = [r1(Math.min(100, Math.max(-100, (now[0] - 0.5) * 200))), r1(Math.min(100, Math.max(-100, (now[1] - 0.5) * 200)))];
-      else if (S.drag === 'push') {
-        if (dx || dy) eng.pushAt(now[0], 1 - now[1], dx, -dy, S.brush / 100);
-      } else if (painting()) paintTo(was, now);
+      if (HAND_TOOLS.includes(S.drag)) return hands.move(was, now, e);
+      if (S.drag === 'center') centerOf().splice(0, 2, r1(Math.min(100, Math.max(-100, (now[0] - 0.5) * 200))), r1(Math.min(100, Math.max(-100, (now[1] - 0.5) * 200))));
+      else if (painting()) paintTo(was, now);
       else if (trail?.stroke) {
         // o navegador junta vários pontos num evento só
         const all = e.getCoalescedEvents?.() || [];
@@ -1673,12 +1727,15 @@ export const studioModule = {
         handles.guide(s.gx, s.gy);
       }
       moved = true;
-      if (S.drag === 'center') update();
+      if (S.drag === 'center') (update(), hands.paint());
     };
+    // o centro que a mão move: o do efeito aberto, se ele tem um só dele
+    const centerOf = () => openFx?.c || S.center;
     const onUp = (e) => {
       if (pan) return void (pan = null);
       if (!fingers.delete(e.pointerId)) return;
       two = null;
+      if (HAND_TOOLS.includes(S.drag)) return void (fingers.size || (moved ? ((moved = false), history.record()) : hands.up()));
       // dois toques num texto: escrever (o iPhone nem sempre manda dblclick)
       if (e.pointerType === 'touch' && !moved && !fingers.size && S.drag === 'photo') {
         const quick = e.timeStamp - lastTap < 340;
@@ -1700,7 +1757,7 @@ export const studioModule = {
       moved = false;
       history.record();
       // as opções de limpar aparecem depois do primeiro traço
-      if (S.drag === 'push' || S.drag === 'draw' || AREA.includes(S.drag)) buildSidebar();
+      if (S.drag === 'draw' || AREA.includes(S.drag)) buildSidebar();
       paintArea();
     };
     let wheelTimer = 0;
@@ -1728,6 +1785,7 @@ export const studioModule = {
       previewWrap.style.transform = on ? `translate(${view.x}px, ${view.y}px) scale(${view.z})` : '';
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
       paintBox();
+      hands.paint();
     }
     function zoomView(k, at) {
       const r = previewWrap.getBoundingClientRect();
@@ -1750,8 +1808,13 @@ export const studioModule = {
       grid.setAttribute('aria-pressed', String(thirds));
       const cells = iconBtn('grid', tl('vCells'), () => ((S.grid.on = !S.grid.on), update(), buildSidebar(), history.record()), S.grid.on ? 'is-on' : '');
       cells.setAttribute('aria-pressed', String(S.grid.on));
-      viewBar.replaceChildren(iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')));
+      viewBar.replaceChildren(iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')), clockBtn());
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
+    }
+    function clockBtn() {
+      const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
+      b.setAttribute('aria-pressed', String(timeOpen));
+      return b;
     }
     // ---- por cima da imagem: a área marcada, o traço e as linhas ----
     const over = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1767,7 +1830,7 @@ export const studioModule = {
     };
     function paintArea() {
       const M = (v) => (v * MASK).toFixed(2);
-      let d = AREA.includes(S.drag) && eng.hasPaint() ? eng.paintEdges() : '';
+      let d = (AREA.includes(S.drag) || (S.drag === 'pen' && S.penTo === 'area')) && eng.hasPaint() ? eng.paintEdges() : '';
       if (trail && !trail.stroke && trail.pts.length > 1) {
         const [a, b] = [trail.pts[0], trail.pts.at(-1)];
         if (S.drag === 'rect' || S.drag === 'cell') d += `M${M(a[0])} ${M(a[1])}H${M(b[0])}V${M(b[1])}H${M(a[0])}Z`;
@@ -1859,7 +1922,7 @@ export const studioModule = {
         if (!m) return;
         if (what === 'copy') {
           if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
-          l = { ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), copy: false, lock: false, name: `${nameOf(l)} (${tl('cutName')})`.slice(0, 40) };
+          l = { ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: '', copy: false, lock: false, name: `${nameOf(l)} (${tl('cutName')})`.slice(0, 40) };
           S.layers.splice(sel + 1, 0, l);
           sel++;
         }
@@ -1884,8 +1947,25 @@ export const studioModule = {
     const boxOf = () => (S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null);
     const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
     function setBox(f, how) {
+      const l = S.layers[sel];
+      const now = layerBox(l)?.frame;
+      const mates = how === 'crop' || !l.g || l.lock || !now ? [] : S.layers.filter((o) => o !== l && o.g === l.g && !o.lock);
+      // o grupo acompanha: mesmo passo, mesmo giro e mesma escala
+      const was = mates.map((o) => layerBox(o)?.frame);
+      placeBox(l, f, how);
+      const got = mates.length ? layerBox(l).frame : null;
+      const k = got && how === 'scale' ? got.w / now.w : 1;
+      mates.forEach((o, i) => {
+        const b = was[i];
+        if (!b) return;
+        const d = turn([(b.cx - now.cx) * shownRatio * k, (b.cy - now.cy) * k], got.rot - now.rot);
+        placeBox(o, { cx: got.cx + d[0] / shownRatio, cy: got.cy + d[1], w: b.w * k, h: b.h * k, rot: Math.round((((b.rot + got.rot - now.rot + 540) % 360) - 180) * 10) / 10 }, how === 'side' ? 'move' : how);
+      });
+      paintZoom();
+      update();
+    }
+    function placeBox(l, f, how) {
       {
-        const l = S.layers[sel];
         if (l.lock) return;
         const now = layerBox(l);
         if (!now) return;
@@ -1909,8 +1989,6 @@ export const studioModule = {
           l.y = lim((f.cy - 0.5 - o[1]) * 100, -200, 200);
         }
       }
-      paintZoom();
-      update();
     }
     // clicou: texto e forma primeiro (são pequenos), depois a foto já escolhida, depois a de cima
     function pickAt(p) {
@@ -1942,7 +2020,10 @@ export const studioModule = {
     }
     function removeLayer(i) {
       if (S.layers.length < 2) return;
-      S.layers.splice(i, 1);
+      const [gone] = S.layers.splice(i, 1);
+      // o efeito que era só dela vai junto
+      if (gone.id) S.stack = S.stack.filter((f) => f.l !== gone.id);
+      tidyGroups();
       sel = Math.max(0, Math.min(S.layers.length - 1, sel >= i ? sel - 1 : sel));
       const used = S.layers.map((o) => o.src);
       if (!used.includes('camera')) stopCamera();
@@ -1955,7 +2036,7 @@ export const studioModule = {
     function doubleLayer(i) {
       if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
       const l = structuredClone(S.layers[i]);
-      S.layers.splice(i + 1, 0, { ...l, ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
+      S.layers.splice(i + 1, 0, { ...l, ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: '', copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
       sel = i + 1;
       update();
       buildSidebar();
@@ -1972,9 +2053,37 @@ export const studioModule = {
       list.splice(to, 0, l);
       const at = list.indexOf('fx');
       list.forEach((o, i) => o !== 'fx' && (o.top = i < at));
+      // solta no meio de um grupo entra nele; longe dos seus, sai
+      const [a, b] = [list[to - 1], list[to + 1]];
+      if (a?.g && a.g === b?.g) l.g = a.g;
+      else if (l.g && a?.g !== l.g && b?.g !== l.g) l.g = '';
+      tidyGroups();
       S.layers = [...list.slice(at + 1).reverse(), ...list.slice(0, at).reverse()];
       sel = Math.max(0, S.layers.indexOf(chosen));
       S.style = '';
+      update();
+      buildSidebar();
+      history.record();
+    }
+    // ---- grupos ----
+    function tidyGroups() {
+      for (const l of S.layers) if (l.g && S.layers.filter((o) => o.g === l.g && o.top === l.top).length < 2) l.g = '';
+    }
+    function groupDown(l) {
+      const list = ordered();
+      const mine = l.g ? list.findLastIndex((o) => o !== 'fx' && o.g === l.g) : list.indexOf(l);
+      const under = list[mine + 1];
+      if (!under || under === 'fx') return showToast(tl('groupNo'));
+      const g = l.g || under.g || freshId();
+      const old = [l.g, under.g].filter(Boolean);
+      S.layers.forEach((o) => (o === l || o === under || old.includes(o.g)) && (o.g = g));
+      update();
+      buildSidebar();
+      history.record();
+    }
+    const groupOf = (g) => S.layers.filter((o) => o.g === g);
+    function ungroup(g) {
+      groupOf(g).forEach((o) => (o.g = ''));
       update();
       buildSidebar();
       history.record();
@@ -2111,26 +2220,57 @@ export const studioModule = {
       previewWrap.dataset.tool = S.drag;
     }
     function useTool(v) {
+      hands.cancel(true);
       S.drag = v;
       cropping = false;
       update();
       buildSidebar();
     }
     stage.append(toolbox, viewBar);
+    // ---- ferramentas de mão e linha do tempo ----
+    const kit = {
+      S, eng, tl, nm, previewWrap, here, hint, update, buildSidebar, touched, blobs, isPiece, nameOf: (l) => nameOf(l), iconBtn, insertFx, inFrame, layerBox, paintArea, inkEls: () => inkEls(), areaEls: () => areaEls(),
+      record: () => history.record(),
+      layer: () => S.layers[sel],
+      ratio: () => shownRatio,
+      zoom: () => view.z,
+      touch: (e) => e.pointerType === 'touch',
+      openFx: () => (S.stack.includes(openFx) ? openFx : null),
+      setOpenFx: (f) => (openFx = f),
+      dropFx: (f) => ((S.stack = S.stack.filter((x) => x !== f)), openFx === f && (openFx = S.stack.at(-1) || null)),
+      select: (o) => createSelect(o).el,
+      hold: (v) => {
+        held = v;
+        eng.setOptions({ held, motion: S.motion && !held });
+      },
+      resume: () => (held = false),
+      addStroke: (pts) => {
+        S.pen.e = false;
+        startStroke(pts[0]);
+        const l = trail?.l;
+        trail = null;
+        paintInk();
+        if (l) endStroke({ l, pts });
+      },
+    };
+    hands = createHands(kit);
+    time = createTimeline(kit);
     // o tamanho do pincel segue o mouse
     const ring = div('ph-ring');
     stage.append(ring);
     const onHover = (e) => {
-      const on = (painting() || S.drag === 'push' || S.drag === 'draw') && e.pointerType !== 'touch';
+      hands.hover(pointAt(e), e);
+      const of = S.drag === 'draw' ? S.pen.w : painting() ? S.brush : hands.ring();
+      const on = of > 0 && e.pointerType !== 'touch';
       ring.hidden = !on;
       if (!on) return;
       const s = stage.getBoundingClientRect();
-      const d = (previewWrap.getBoundingClientRect().height * (S.drag === 'draw' ? S.pen.w : S.brush)) / 100;
+      const d = (previewWrap.getBoundingClientRect().height * of) / 100;
       ring.style.width = ring.style.height = d + 'px';
       ring.style.transform = `translate(${e.clientX - s.left - stage.clientLeft - d / 2}px, ${e.clientY - s.top - stage.clientTop - d / 2}px)`;
     };
     previewWrap.addEventListener('pointermove', onHover);
-    previewWrap.addEventListener('pointerleave', () => (ring.hidden = true));
+    previewWrap.addEventListener('pointerleave', (e) => ((ring.hidden = true), hands.hover([0, 0], { pointerType: 'touch' })));
     ring.hidden = true;
     // tocou fora da área da imagem: a caixa some e sobra só a peça
     const onAway = (e) => !stage.contains(e.target) && stage.classList.remove('ph-live');
@@ -2144,9 +2284,10 @@ export const studioModule = {
     };
     document.addEventListener('keydown', onDelete);
     // uma letra por ferramenta, e Ctrl+D duplica
-    const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', g: 'cell', u: 'push', c: 'center', i: 'pick' };
+    const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', g: 'cell', u: 'push', c: 'center', i: 'pick', n: 'mesh', j: 'path', t: 'trail', z: 'stay', y: 'fxbrush', a: 'pen', d: 'clone', q: 'heal' };
     const onTool = (e) => {
       if (e.defaultPrevented || e.altKey || phone.matches || e.repeat || e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open], .mode-panel:not([hidden])')) return;
+      if (hands.key(e)) return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (k !== 'd' || e.shiftKey) return;
@@ -2422,6 +2563,13 @@ export const studioModule = {
               createSegmented({ label: tl('repAlt'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('alt_' + v) })), value: String(T.alt), onChange: (v) => set('alt')(+v) }).el,
             ]
           : []),
+        ...(T.col
+          ? []
+          : [
+              range('arc', tl('arc'), -360, 360, 1, '°', 0, true),
+              createSlider({ label: tl('wv'), min: -200, max: 200, step: 1, value: T.wv, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => { const had = !!T.wv; set('wv', true)(v); if (had !== !!v) buildSidebar(); } }).el,
+              ...(T.wv ? [createStepper({ label: tl('wn'), min: 1, max: 12, step: 1, value: T.wn, onChange: set('wn', true) }).el] : []),
+            ]),
         T.col ? null : flag('fit', tl('fit')),
         flag('col', tl('col')),
         range('line', tl('outline'), 0, 40, 0.5, '%', 0),
@@ -2485,6 +2633,32 @@ export const studioModule = {
       return c;
     }
     // ---- à direita: o que está na imagem ----
+    const shut = new Set(); // grupos recolhidos
+    function groupHead(g) {
+      const all = groupOf(g);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ph-group-name';
+      b.textContent = tl('groupN').replace('{n}', all.length);
+      b.setAttribute('aria-expanded', String(!shut.has(g)));
+      b.addEventListener('click', () => (shut.has(g) ? shut.delete(g) : shut.add(g), buildSidebar()));
+      const on = all.some((o) => o.on);
+      const lock = all.every((o) => o.lock);
+      const each = (k, v) => (all.forEach((o) => (o[k] = v)), update(), buildSidebar(), history.record());
+      const head = div('ph-group', b, iconBtn('ungroup', tl('ungroup'), () => ungroup(g)), iconBtn(on ? 'eye' : 'hide', tl(on ? 'hideL' : 'showL'), () => each('on', !on)), iconBtn(lock ? 'lock' : 'open', tl(lock ? 'unlock' : 'lockL'), () => each('lock', !lock), lock ? 'is-on' : ''));
+      head.dataset.g = g;
+      return head;
+    }
+    // a posição na lista de camadas, sem contar os títulos dos grupos e somando o que está recolhido
+    function rowsBefore(rows, row, to) {
+      let n = 0;
+      for (const c of [...rows.children].slice(0, to)) {
+        if (c === row) continue;
+        if (!c.classList.contains('ph-group')) n++;
+        else if (shut.has(c.dataset.g)) n += groupOf(c.dataset.g).length;
+      }
+      return n;
+    }
     function layerRows() {
       const rows = div('ph-list ph-layers');
       ordered().forEach((o, at) => {
@@ -2492,6 +2666,8 @@ export const studioModule = {
           const n = S.stack.filter((f) => f.on).length;
           return rows.append(div('ph-fx-line', `${tl('effects')} (${n})`));
         }
+        if (o.g && ordered()[at - 1]?.g !== o.g) rows.append(groupHead(o.g));
+        if (o.g && shut.has(o.g)) return;
         const i = S.layers.indexOf(o);
         const b = document.createElement('button');
         b.type = 'button';
@@ -2509,9 +2685,9 @@ export const studioModule = {
           buildSidebar();
         });
         b.dataset.src = o.src;
-        const row = div('ph-layer' + (i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off') + (o.clip ? ' is-clip' : ''));
+        const row = div('ph-layer' + (i === sel ? ' is-on' : '') + (o.on ? '' : ' is-off') + (o.clip ? ' is-clip' : '') + (o.g ? ' is-in' : ''));
         const grip = iconBtn('grip', `${nameOf(o)}: ${tl('move')}`, () => {}, 'ph-grip');
-        sortable(grip, row, (to) => moveLayer(o, to), (d) => moveLayer(o, at + d));
+        sortable(grip, row, (to) => moveLayer(o, rowsBefore(rows, row, to)), (d) => moveLayer(o, at + d));
         const see = iconBtn(o.on ? 'eye' : 'hide', tl(o.on ? 'hideL' : 'showL'), () => ((o.on = !o.on), update(), buildSidebar(), history.record()));
         const lock = iconBtn(o.lock ? 'lock' : 'open', tl(o.lock ? 'unlock' : 'lockL'), () => ((o.lock = !o.lock), update(), buildSidebar()), o.lock ? 'is-on' : '');
         row.append(grip, b, see, lock);
@@ -2528,12 +2704,14 @@ export const studioModule = {
       const l = S.layers[sel];
       const pickImg = filePick('image/*', (list) => useFiles(list), true);
       const news = div('ph-adds', ...[['photo', 'newPhoto', () => pickImg.click()], ['text', 'newText', addText], ['form', 'newForm', addForm], ['fill', 'newFill', addFill], ['t_draw', 'newDraw', () => useTool('draw')], ['cam', 'newCam', () => useCamera()]].map(([i, n, go]) => iconBtn(i, tl(n), go)));
+      const join = iconBtn('group', tl('group'), () => groupDown(l));
+      join.disabled = S.layers.length < 2;
       const clip = iconBtn('clip', tl(l.clip ? 'clipOff' : 'clip'), () => setClip(l), l.clip ? 'is-on' : '');
       clip.setAttribute('aria-pressed', String(l.clip));
       clip.disabled = sel === 0;
       const del = iconBtn('trash', tl('del'), () => removeLayer(sel));
       del.disabled = S.layers.length < 2;
-      const foot = div('ph-acts', iconBtn('copy', tl('double') + ' (Ctrl+D)', () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), clip, del);
+      const foot = div('ph-acts', iconBtn('copy', tl('double') + ' (Ctrl+D)', () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), join, clip, del);
       return div('ph-top', div('ph-top-head', labelOf(tl('layersT')), news), pickImg, layerRows(), foot, isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100));
     }
     // as propriedades da camada escolhida, por assunto
@@ -2567,6 +2745,8 @@ export const studioModule = {
           value: l.top,
           onChange: (v) => {
             l.top = v;
+            l.g = '';
+            tidyGroups();
             S.layers = byLevel(S.layers);
             sel = S.layers.indexOf(l);
             update();
@@ -2678,39 +2858,47 @@ export const studioModule = {
         sec(tl('sStyle'), o.style, 'ph-style', true),
       ];
     }
+    const inkEls = () => [
+      inkPicker(tl('penInk'), S.pen.ink, (v) => ((S.pen.ink = v), (S.pen.e = false))),
+      slider(S.pen, 'w', tl('pen'), 0.2, 60, 0.1, '%', 3, () => {}),
+      slider(S.pen, 'o', tl('penO'), 1, 100, 1, '%', 100, () => {}),
+      slider(S.pen, 's', tl('penS'), 0, 100, 1, '%', 0, () => {}),
+    ];
     // as opções da ferramenta que está na mão
     function toolEls() {
       const tool = [];
       const line = (text) => tool.push(hint(tl(text)));
       if (S.drag === 'draw') {
         tool.push(
-          inkPicker(tl('penInk'), S.pen.ink, (v) => ((S.pen.ink = v), (S.pen.e = false))),
-          slider(S.pen, 'w', tl('pen'), 0.2, 60, 0.1, '%', 3, () => {}),
-          slider(S.pen, 'o', tl('penO'), 1, 100, 1, '%', 100, () => {}),
-          slider(S.pen, 's', tl('penS'), 0, 100, 1, '%', 0, () => {}),
+          ...inkEls(),
           toggle(S.pen, 'e', tl('penE'), false, () => {})
         );
         line('drawHint');
       }
-      if (S.drag === 'push' || painting()) tool.push(slider(S, 'brush', tl('brush'), 1, 60, 1, '%', 22, () => {}));
+      if (HAND_TOOLS.includes(S.drag)) return hands.els();
+      if (painting()) tool.push(slider(S, 'brush', tl('brush'), 1, 60, 1, '%', 22, () => {}));
       if (S.drag === 'wand') tool.push(slider(S, 'tol', tl('tol'), 0, 100, 1, '%', 18, () => {}), toggle(S, 'near', tl('near'), false, () => {}));
       if (AREA.includes(S.drag)) {
         if (!painting()) tool.push(createSegmented({ label: tl('how'), options: ['new', 'add', 'sub'].map((v) => ({ value: v, label: tl('how_' + v) })), value: S.how, onChange: (v) => (S.how = v) }).el);
         line(S.drag === 'wand' ? 'wandHint' : painting() ? 'paintHint' : 'areaHint');
-        if (eng.hasPaint())
-          tool.push(
+        tool.push(...areaEls());
+      }
+      const word = { hand: 'handHint', pick: 'pickHint', center: 'centerHint' }[S.drag];
+      if (S.drag === 'center' && openFx?.c) tool.push(hint(tl('centerOwn').replace('{n}', nm(FX[openFx.id].n))));
+      else if (word) line(word);
+      return tool;
+    }
+    // o que dá pra fazer com o que está marcado
+    const areaEls = () =>
+      eng.hasPaint()
+        ? [
             createButton({ label: tl('areaFx'), variant: 'primary', onClick: () => useArea('fx') }).el,
             createButton({ label: tl('areaCut'), onClick: () => useArea('cut') }).el,
             createButton({ label: tl('areaOut'), onClick: () => useArea('out') }).el,
             createButton({ label: tl('areaCopy'), onClick: () => useArea('copy') }).el,
-            div('ob-dock-row', createButton({ label: tl('flipArea'), onClick: () => (eng.markFlip(), buildSidebar(), history.record()) }).el, createButton({ label: tl('clearArea'), onClick: () => (eng.setPaint(''), buildSidebar(), history.record()) }).el)
-          );
-      }
-      const word = { hand: 'handHint', pick: 'pickHint', center: 'centerHint', push: 'pushHint' }[S.drag];
-      if (word) line(word);
-      if (S.drag === 'push' && eng.hasPush()) tool.push(createButton({ label: tl('clearPush'), onClick: () => (eng.setPush(''), buildSidebar(), history.record()) }).el);
-      return tool;
-    }
+            div('ob-dock-row', createButton({ label: tl('flipArea'), onClick: () => (eng.markFlip(), buildSidebar(), history.record()) }).el, createButton({ label: tl('clearArea'), onClick: () => (eng.setPaint(''), buildSidebar(), history.record()) }).el),
+          ]
+        : [];
     // no celular: a mesma camada, em duas ferramentas
     function photoSection() {
       const l = S.layers[sel];
@@ -2768,6 +2956,7 @@ export const studioModule = {
       const options = p.opts.map((o, k) => ({ value: String(k), label: nm(o) }));
       return (options.length <= 5 ? createSegmented : makeSelect)({ label, options, value: String(fx.v[i]), onChange: (v) => set(+v) }).el;
     }
+    let dotLevel = 0;
     function patternPicker(fx, i) {
       const cur = fx.v[i];
       const wrap = div('control ph-patterns', labelOf(tl('pattern')));
@@ -2795,6 +2984,15 @@ export const studioModule = {
           );
         });
         wrap.appendChild(grid);
+      }
+      if (cur === P.own) {
+        const board = dotBoard({ value: S.dots, level: () => dotLevel, label: tl('ownDots'), onChange: (v) => ((S.dots = v), touched()), onDone: () => history.record() });
+        wrap.append(
+          createSegmented({ label: tl('ownLevel'), options: Array.from({ length: 8 }, (_, k) => ({ value: String(k), label: String(k + 1) })), value: String(dotLevel), onChange: (v) => (dotLevel = +v) }).el,
+          board,
+          hint(tl('ownDotsHint')),
+          makeSelect({ label: tl('ownFrom'), options: [{ value: '', label: tl('fmPick') }, ...DOT_IDEAS.map((_, k) => ({ value: String(k), label: tl('dots_' + k) }))], value: '', onChange: (v) => v && ((S.dots = DOT_IDEAS[+v]()), touched(), buildSidebar(), history.record()) }).el
+        );
       }
       if (cur === P.letters) wrap.appendChild(textInput(tl('letters'), S.letters, 16, 0, (v) => ((S.letters = v), touched())));
       return wrap;
@@ -2892,7 +3090,8 @@ export const studioModule = {
       const open = modOpen === id;
       const b = iconBtn('wave', `${tl('modulate')}: ${nm(p.n)}`, () => ((modOpen = open ? '' : id), buildSidebar()), 'ph-mod' + (on ? ' is-on' : ''));
       b.setAttribute('aria-expanded', String(open));
-      const row = div('ph-param' + (open ? ' is-open' : ''), el, b);
+      const mark = timeOpen ? iconBtn('key', `${tl('tlKey')}: ${nm(p.n)}`, () => time.addTrack(fx, p.k), 'ph-mod ph-keybtn' + (time.keyed(fx, p.k) ? ' is-on' : '')) : null;
+      const row = div('ph-param' + (open ? ' is-open' : '') + (mark ? ' has-key' : ''), el, ...[mark].filter(Boolean), b);
       return open ? div('ph-param-box', row, div('ph-mod-body', ...modControls(fx, p))) : row;
     }
     // um grupo que abre e fecha dentro do efeito, com o resumo do que está valendo
@@ -2914,6 +3113,18 @@ export const studioModule = {
       const bar = (i, label, max = 100, unit = '%', def = newMask(fx.w)[i]) => createSlider({ label, min: 0, max, step: 1, value: k[i], def, formatValue: (v) => `${v}${unit}`, onChange: (v) => ((k[i] = v), touched()) }).el;
       const els = [
         makeSelect({
+          label: tl('fxLayer'),
+          options: [{ value: '', label: tl('fxAll') }, ...ordered().filter((l) => l !== 'fx').map((l) => ({ value: String(S.layers.indexOf(l)), label: nameOf(l) }))],
+          value: String(fx.l ? S.layers.findIndex((l) => l.id === fx.l) : ''),
+          onChange: (v) => {
+            if (v === '') delete fx.l;
+            else fx.l = S.layers[+v].id ||= freshId();
+            touched();
+            buildSidebar();
+            history.record();
+          },
+        }).el,
+        makeSelect({
           label: tl('where'),
           options: WHERE.map((w, i) => ({ value: String(i), label: nm(w) })),
           value: String(fx.w),
@@ -2927,7 +3138,12 @@ export const studioModule = {
         }).el,
       ];
       if (!fx.w) return els;
-      if ((fx.w === PAINTED || fx.w === PAINTED + 1) && !eng.hasPaint()) els.push(createButton({ label: tl('markNow'), onClick: () => (phone.matches && (tab = 'brush'), useTool('lasso')) }).el);
+      if (fx.mk && (fx.w === PAINTED || fx.w === PAINTED + 1))
+        els.push(
+          hint(tl('fxbOwn')),
+          div('ob-dock-row', createButton({ label: tl('fxbMore'), onClick: () => ((S.fxb = fx.id), (S.rub = false), phone.matches && (tab = 'brush'), useTool('fxbrush')) }).el, createButton({ label: tl('fxbDrop'), onClick: () => (delete fx.mk, touched(), buildSidebar(), history.record()) }).el)
+        );
+      if ((fx.w === PAINTED || fx.w === PAINTED + 1) && !fx.mk && !eng.hasPaint()) els.push(createButton({ label: tl('markNow'), onClick: () => (phone.matches && (tab = 'brush'), useTool('lasso')) }).el);
       if (fx.w === 18) {
         const c = document.createElement('input');
         c.type = 'color';
@@ -2946,7 +3162,46 @@ export const studioModule = {
       return els;
     }
     const pageAt = new Map(); // em que página cada efeito comprido está
+    function centerEls(fx) {
+      if (!hasCenter(fx.id)) return [];
+      const own = createToggleSwitch({
+        label: tl('ownCenter'),
+        value: !!fx.c,
+        onChange: (v) => {
+          if (v) fx.c = [...S.center];
+          else delete fx.c;
+          touched();
+          buildSidebar();
+          history.record();
+        },
+      }).el;
+      return fx.c ? [own, createButton({ label: tl('moveCenter'), onClick: () => (phone.matches && (tab = 'brush'), useTool('center')) }).el] : [own];
+    }
+    // a conta escrita pela pessoa: só vale quando dá pra entender
+    function formulaEls(fx) {
+      const now = fx.tx || FORMULA_DEFAULT;
+      const bad = hint(tl('fmBad'));
+      bad.classList.add('ph-bad');
+      bad.hidden = true;
+      const rows = ['fmX', 'fmY', 'fmL'].map((k, i) => {
+        const el = textInput(tl(k), now[i], FORMULA_MAX, 0, (v) => {
+          const ok = !!readFormula(v).glsl;
+          el.querySelector('input').setAttribute('aria-invalid', String(!ok));
+          bad.hidden = !el.parentElement.querySelector('[aria-invalid=true]');
+          if (!ok) return;
+          fx.tx = (fx.tx || FORMULA_DEFAULT).map((o, j) => (j === i ? v : o));
+          touched();
+        });
+        el.querySelector('input').classList.add('ph-code');
+        return el;
+      });
+      const idea = makeSelect({ label: tl('fmIdea'), options: [{ value: '', label: tl('fmPick') }, ...FORMULA_IDEAS.map(([n], i) => ({ value: String(i), label: nm(n) }))], value: '', onChange: (v) => v && ((fx.tx = [...FORMULA_IDEAS[+v][1]]), touched(), buildSidebar(), history.record()) }).el;
+      return [idea, div('pp-box ph-formula', ...rows, bad, hint(tl('fmHint')))];
+    }
     function fxMain(fx) {
+      return [...(fx.id === 'formula' ? formulaEls(fx) : []), ...fxParams(fx), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
+    }
+    function fxParams(fx) {
       const def = FX[fx.id];
       if (def.ui === 'curve')
         return [createCurve({ ...curveWords(), label: nm(def.n), values: fx.v, onChange: () => touched(), onDone: () => history.record(), onReset: () => ((fx.v = makeFx(fx.id).v), touched(), buildSidebar(), history.record()) })];
@@ -2994,7 +3249,8 @@ export const studioModule = {
         'ph-tools',
         iconBtn('shuffle', tl('shuffle'), () => ((fx.v = randomValues(fx.id)), touched(), buildSidebar(), history.record())),
         iconBtn('turn', tl('resetFx'), () => {
-          Object.assign(fx, { v: makeFx(fx.id).v, q: {}, m: 100, b: 0, w: 0, k: newMask() });
+          Object.assign(fx, { v: makeFx(fx.id).v, q: {}, a: {}, m: 100, b: 0, w: 0, k: newMask() });
+          for (const k of ['mk', 'c', 'l', 'pt', 'tx']) delete fx[k];
           touched();
           buildSidebar();
           history.record();
@@ -3024,19 +3280,58 @@ export const studioModule = {
     }
     function addFx(id) {
       if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
-      const fx = makeFx(id);
-      // distorção nova entra antes do acabamento: depois dele embaralharia os pontos
-      const finish = ['dither', 'tiles', 'inks', 'blocks', 'contour'];
-      const last = S.stack.at(-1);
-      const before = last && finish.includes(last.id) && !finish.includes(id) && !['grain', 'paper', 'edgeshade'].includes(id);
-      S.stack.splice(S.stack.length - (before ? 1 : 0), 0, fx);
-      openFx = fx;
+      insertFx(makeFx(id));
       picking = false;
       touched();
       buildSidebar();
       history.record();
       // os controles do efeito novo sobem pro alto do painel, longe da barra de salvar
       sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: phone.matches ? 'nearest' : 'start' });
+    }
+    function insertFx(fx) {
+      const { id } = fx;
+      // distorção nova entra antes do acabamento: depois dele embaralharia os pontos
+      const finish = ['dither', 'tiles', 'inks', 'blocks', 'contour'];
+      const last = S.stack.at(-1);
+      const before = last && finish.includes(last.id) && !finish.includes(id) && !['grain', 'paper', 'edgeshade'].includes(id);
+      S.stack.splice(S.stack.length - (before ? 1 : 0), 0, fx);
+      return (openFx = fx);
+    }
+    // ---- efeitos que a pessoa guardou ----
+    function useMine(x) {
+      const room = MAX_STACK - S.stack.length;
+      if (room < x.stack.length) return showToast(tl('fxFull'));
+      S.stack.push(...structuredClone(x.stack));
+      openFx = S.stack.at(-1);
+      picking = false;
+      touched();
+      buildSidebar();
+      history.record();
+    }
+    const mineTiles = () =>
+      listMine().map((x) => {
+        const cv = thumbCanvas('mine:' + x.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: x.stack }));
+        const b = tileButton({ label: x.name, canvas: cv, cls: 'ph-mini ph-fx', onClick: () => useMine(x) });
+        const drop = iconBtn('trash', `${tl('dropMine')}: ${x.name}`, () => (dropMine(x.id), buildSidebar()), 'ph-dropmine');
+        const wrap = div('ph-mine', b, drop);
+        wrap.dataset.word = x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        return wrap;
+      });
+    let naming = false;
+    function saveMineEls() {
+      if (!naming) return [createButton({ label: tl('saveFx'), onClick: () => ((naming = true), buildSidebar(), root.querySelector('.ph-savefx input')?.focus()) }).el];
+      let name = '';
+      const input = textInput(tl('saveFxName'), '', 40, 0, (v) => (name = v));
+      const go = () => {
+        if (!name.trim()) return input.querySelector('input').focus();
+        naming = false;
+        showToast(saveMine(name, S.stack) ? tl('saveFxOk').replace('{n}', name.trim()) : tl('saveFxNo'), { duration: 4500 });
+        fxOnly = 'mine';
+        fxGroup = 'mine';
+        buildSidebar();
+      };
+      input.querySelector('input').addEventListener('keydown', (e) => e.key === 'Enter' && go());
+      return [div('ph-savefx', input, createButton({ label: tl('keep'), variant: 'primary', onClick: go }).el)];
     }
     let fxWord = ''; // o que está escrito na busca de efeitos
     let fxOnly = GROUPS[0][0]; // o assunto escolhido
@@ -3062,6 +3357,11 @@ export const studioModule = {
         });
         return { g, el: div('ph-pick-g', labelOf(nm(name)), grid), grid };
       });
+      const mine = mineTiles();
+      if (mine.length) {
+        const grid = div('ph-grid', ...mine);
+        groups.unshift({ g: 'mine', el: div('ph-pick-g', labelOf(tl('mine')), grid), grid });
+      } else if (fxOnly === 'mine') fxOnly = GROUPS[0][0];
       const filter = () => {
         const w = plainWord(fxWord.trim());
         let any = false;
@@ -3079,7 +3379,7 @@ export const studioModule = {
           c.setAttribute('aria-pressed', String(on));
         }
       };
-      for (const [g, ...name] of [...GROUPS, ['', ...['pt', 'en'].map((k) => WORDS[k].all)]]) {
+      for (const [g, ...name] of [...GROUPS, ...(mine.length ? [['mine', WORDS.pt.mine, WORDS.en.mine]] : []), ['', ...['pt', 'en'].map((k) => WORDS[k].all)]]) {
         const c = document.createElement('button');
         c.type = 'button';
         c.className = g ? 'ph-cat' : 'ph-cat ph-cat-all';
@@ -3104,7 +3404,7 @@ export const studioModule = {
         },
       }).el;
       const els = [fxPicker(), div('ph-onhead', labelOf(tl('fxOn')), more)];
-      if (S.stack.length) els.push(div('ph-list ph-fxs', ...S.stack.map(fxCard)));
+      if (S.stack.length) els.push(div('ph-list ph-fxs', ...S.stack.map(fxCard)), ...saveMineEls());
       else els.push(hint(tl('fxNone')));
       if (S.stack.length > 1) els.push(hint(tl('fxHint')));
       return sec(tl('effects'), els, 'ph-effects');
@@ -3166,6 +3466,36 @@ export const studioModule = {
       });
     }
 
+    // a mesma peça com cada foto no lugar da primeira. Não mexe no que está na tela
+    async function batch(files, tell) {
+      const out = [];
+      const main = S.layers.find((l) => !isPiece(l) && !l.copy);
+      const src = 'photo:lote';
+      try {
+        for (const [i, f] of files.entries()) {
+          tell(i + 1, files.length);
+          await new Promise((r) => setTimeout(r, 20));
+          try {
+            const { url, img } = await loadImageAsset(await shrinkPhoto(f));
+            URL.revokeObjectURL(url);
+            if (!here()) return [];
+            eng.setMedia(src, img);
+            const layers = structuredClone(S.layers);
+            const me = layers[S.layers.indexOf(main)];
+            layers.forEach((l) => l.src === main.src && !isPiece(l) && (l.src = src));
+            const center = place(me, { cover: true });
+            eng.setOptions({ layers, center: main === S.layers[0] ? center : S.center });
+            const blob = await eng.exportPNG(...sizeFor(shownRatio, getPngSize()));
+            if (blob) out.push({ name: `${String(i + 1).padStart(2, '0')}-${f.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) || 'foto'}.png`, blob });
+          } catch (err) {
+            console.warn('Studio: lote', f.name, err);
+          }
+        }
+      } finally {
+        if (here()) (update(), eng.dropMedia(src));
+      }
+      return out;
+    }
     // ---- saídas a mais, na seção Exportar ----
     function exportExtras() {
       let busy = false;
@@ -3192,6 +3522,26 @@ export const studioModule = {
         });
         return b.el;
       };
+      let batchFiles = [];
+      const batchBtn = createButton({ label: tl('batch'), onClick: () => (S.layers.some((l) => !isPiece(l) && !l.copy) ? !busy && batchPick.click() : showToast(tl('batchNo'))) });
+      const batchPick = filePick('image/*', async (list) => {
+        if (busy || busyRec()) return;
+        busy = true;
+        const lab = batchBtn.el.querySelector('.control-button-label');
+        try {
+          const out = await batch(list.slice(0, 60), (a, b) => (lab.textContent = tl('batchAt').replace('{a}', a).replace('{b}', b)));
+          if (!out.length) return showToast(tl('batchFail'), { kind: 'error' });
+          downloadBlob(await zipFiles(out), fileName() + '-fotos.zip');
+          if (out.length < list.length) showToast(tl('batchSome').replace('{n}', list.length - out.length), { duration: 5000 });
+          flashExportSuccess(batchBtn.el);
+        } catch (err) {
+          console.error(err);
+          showToast(tl('pngFail'), { kind: 'error' });
+        } finally {
+          busy = false;
+          lab.textContent = tl('batch');
+        }
+      }, true);
       const pickRecipe = filePick('.json,application/json', ([f]) => openRecipe(f));
       const parts = (kind) => eng.exportParts(...sizeFor(shownRatio, getPngSize()), kind, S.layers.filter(isPiece).flatMap((l) => (isDraw(l) ? l.t.st.map((o) => hexOf(o.c)) : [hexOf(l.t.ink)])));
       return [
@@ -3200,6 +3550,8 @@ export const studioModule = {
           const list = await parts('inks');
           downloadBlob(await zipFiles(list.map(({ color, blob }, i) => ({ name: `${i + 1}-${color.slice(1)}.png`, blob }))), fileName() + '-cores.zip');
         }),
+        batchPick,
+        batchBtn.el,
         labelOf(tl('recipe')),
         pickRecipe,
         div('ob-dock-row', createButton({ label: tl('recipeSave'), onClick: saveRecipe }).el, createButton({ label: tl('recipeOpen'), onClick: () => pickRecipe.click() }).el),
@@ -3323,7 +3675,9 @@ export const studioModule = {
       });
       if (picking || !openFx) {
         const chips = roll('groups', 'pp-chips');
-        for (const [g, ...name] of GROUPS) {
+        const mine = mineTiles();
+        if (!mine.length && fxGroup === 'mine') fxGroup = GROUPS[0][0];
+        for (const [g, ...name] of [...GROUPS, ...(mine.length ? [['mine', WORDS.pt.mine, WORDS.en.mine]] : [])]) {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'pp-chip' + (g === fxGroup ? ' is-on' : '');
@@ -3334,6 +3688,7 @@ export const studioModule = {
           chips.append(b);
         }
         const tiles = roll('pick-' + fxGroup, 'pp-tiles');
+        if (fxGroup === 'mine') tiles.append(...mine);
         EFFECTS.filter((e) => e.g === fxGroup).forEach((e) => {
           const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
           tiles.append(tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => addFx(e.id) }));
@@ -3379,8 +3734,14 @@ export const studioModule = {
         return createPager('presets', toItems([named(tl('styles'), grid), named(tl('posters'), posters), colors]), pick);
       }
       if (tab === 'brush') {
-        const tools = makeSelect({ label: tl('drag'), options: ['draw', ...AREA, 'pick', 'push', 'center'].map((v) => ({ value: v, label: tl('b_' + v) })), value: S.drag, onChange: useTool }).el;
+        const tools = makeSelect({ label: tl('drag'), options: ['fxbrush', 'push', 'mesh', 'path', 'trail', 'stay', 'center', 'draw', 'pen', 'clone', 'heal', ...AREA, 'pick'].map((v) => ({ value: v, label: tl('b_' + v) })), value: S.drag, onChange: useTool }).el;
         tools.classList.add('pp-tools');
+        // a ferramenta da mão fica à vista na faixa
+        requestAnimationFrame(() => {
+          const on = tools.querySelector('.is-on, .active, .selected, [aria-checked=true], [aria-pressed=true]');
+          const row = on?.parentElement;
+          if (row) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+        });
         return [tools, ...createPager('brush-' + S.drag, toItems(toolEls()), pick)];
       }
       if (tab === 'colors') {
@@ -3485,10 +3846,11 @@ export const studioModule = {
       els[0].addEventListener('change', () => (held = false));
       if (S.motion)
         els.push(
-          createSegmented({ label: tl('speed'), options: Object.keys(SPEEDS).map((v) => ({ value: v, label: tl(v) })), value: S.speed, onChange: (v) => ((S.speed = v), update()) }).el,
+          createSegmented({ label: tl('speed'), options: Object.keys(SPEEDS).map((v) => ({ value: v, label: tl(v) })), value: S.speed, onChange: (v) => ((S.speed = v), (S.secs = 0), update()) }).el,
           slider(S, 'amount', tl('amount'), 0, 100, 5, '%', 60),
           slider(S, 'drift', tl('drift'), 0, 100, 5, '%', 30)
         );
+      if (phone.matches) els.push(time.build());
       return [...els, ...soundControls()];
     }
 
@@ -3513,7 +3875,11 @@ export const studioModule = {
       paintViewBar();
       paintArea();
       paintBox();
-      if (phone.matches) return buildPhone();
+      hands.paint();
+      stage.classList.toggle('has-time', timeOpen && !phone.matches);
+      if (phone.matches) return (time.el.remove(), buildPhone());
+      if (timeOpen) stage.append(time.build());
+      else time.el.remove();
       handles.keepBar();
       placeCam();
 
@@ -3612,6 +3978,7 @@ export const studioModule = {
     eng.onBaked(pumpThumbs);
     if (push) eng.setPush(push);
     if (painted) eng.setPaint(painted);
+    if (stayed) eng.setStay(stayed);
     layout();
     S.layers.forEach((l) => l.src.startsWith('sample:') && eng.sample(l.src.slice(7)));
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:' + START));
@@ -3640,7 +4007,8 @@ export const studioModule = {
       update();
     });
     cleanup = [
-      () => ((push = eng.getPush()), (painted = eng.getPaint())),
+      () => ((push = eng.getPush()), (painted = eng.getPaint()), (stayed = eng.getStay())),
+      () => (hands.cancel(true), time.stop()),
       () => handles.destroy(),
       () => closeVariations?.(true),
       offKeys,
