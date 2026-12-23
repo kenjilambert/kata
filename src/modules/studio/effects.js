@@ -24,19 +24,18 @@ const s = (k, pt, en, opts, def = 0, pick) => ({ k, n: [pt, en], t: 's', opts, d
 const b = (k, pt, en, def = 0) => ({ k, n: [pt, en], t: 't', def, min: 0, max: 1, step: 1 });
 const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', def: 1, min: 1, max: 99, step: 1 });
 
-// na ordem de quem edita: acerta a luz, a cor e o foco, depois deforma, quebra
-// e repete, e por fim escolhe o acabamento
+// a distorção é o coração do Studio e vem primeiro; luz e foco fecham a lista
 export const GROUPS = [
-  ['image', 'Luz e cor', 'Light and color'],
-  ['focus', 'Foco e traço', 'Focus and line'],
   ['bend', 'Distorcer', 'Distort'],
   ['break', 'Quebrar', 'Break'],
   ['repeat', 'Repetir', 'Repeat'],
   ['time', 'Tempo', 'Time'],
   ['kata', 'Do Kata', 'From Kata'],
   ['dither', 'Pontilhar', 'Dither'],
-  ['grain', 'Pontos que seguem a foto', 'Dots that follow the photo'],
+  ['grain', 'Grão vivo', 'Live grain'],
   ['light', 'Brilho e papel', 'Glow and paper'],
+  ['image', 'Luz e cor', 'Light and color'],
+  ['focus', 'Foco', 'Focus'],
 ];
 
 // onde o efeito vale

@@ -86,6 +86,10 @@ void main(){/*FIELD*/
   outC=vec4(b.rgb,1.);
 }`;
 
+// a saída sem máscara, mistura nem opacidade: compila em um décimo do tempo
+export const TAIL_LITE = `
+void main(){ outC=vec4(fx(vUv).rgb,1.); }`;
+
 // reduz a imagem a um pixel por ponto, na mesma grade do Pontilhar
 export const REDUCE = `
 void main(){ vec2 n=ceil(uRes/uDot); vec2 g=floor(gl_FragCoord.xy); vec2 q=vec2(g.x,n.y-1.-g.y); vec2 c=(q+.5)*uDot; outC=vec4(SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,uDot))).rgb,1.); }`;
@@ -217,6 +221,13 @@ void main(){
 export const SHEET = `
 uniform sampler2D uL;
 void main(){ vec4 o=textureLod(uL,vUv,0.); outC=vec4(S(vUv).rgb*(1.-o.a)+o.rgb,1.); }`;
+// A camada sem o que ela não usa (desfoque, sombra, contorno, mistura, forma):
+// a mesma conta, com os controles parados em zero. O compilador joga o resto fora
+const FLAT = [[/uAdj\[(6|7|12)\]/g, '0.'], [/uSh\.w/g, '0.'], [/uSk\b/g, '0.'], [/uBlend\b/g, '0'], [/uShape(?=[<>])/g, '(-1)'], [/uShape\b/g, '0']];
+export const LAYER_LITE = LAYER.split('\n').map((l) => (l.startsWith('uniform ') ? l : FLAT.reduce((s, [a, b]) => s.replace(a, b), l))).join('\n');
+// o Pontilhar num jeito de cor só: a busca pelo melhor par só entra onde é usada
+export const ditherFor = (cm) => DITHER.replace(/uP\[3\]/g, cm + '.');
+
 // ---- fotos de exemplo: desenhadas na hora, sem arquivo e sem foto de ninguém ----
 // uma bola de vidro preto: brilho duro, reflexo de janela e a luz que vaza na borda
 const BALL = `vec3 ball(vec2 q,vec3 rimA,vec3 rimB){ float r=length(q); vec3 N=vec3(q,sqrt(max(0.,1.-r*r))); vec3 c=vec3(.012,.012,.02);
@@ -288,7 +299,11 @@ const SCENE = {
     float h=H(p),hx=H(p+e.xy)-h,hy=H(p+e.yx)-h; vec3 N=normalize(vec3(-hx,-hy,e.x*1.5)); vec3 L=normalize(vec3(-.5,.75,.55)); float d=max(0.,dot(N,L)); float s=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),26.); vec3 c=mix(vec3(.05,.07,.24),vec3(.2,.5,.95),d); c=mix(c,vec3(.95,.3,.25),smoothstep(.35,.75,fb(p*1.1+7.))*.85*(.35+d)); return clamp(c*(.35+.9*d)+s*vec3(.95,.9,.8)*.85,0.,1.); }`,
 };
 // o olho fica por último: é a mais antiga, e links guardados ainda usam
-export const SAMPLES = ['lens', 'wheel', 'marbles', 'flower', 'cloth', 'dunes', 'eye'];
+// as cenas do Kata são imagens prontas (samples/); lente, bolas e dunas são
+// desenhadas na hora. Roda, olho, flor e tecido saíram da lista, mas continuam
+// aqui: peça antiga da Galeria ou de um link abre igual
+export const PICTURES = ['blocks', 'mural', 'maze', 'cube', 'waves'];
+export const SAMPLES = [...PICTURES, 'lens', 'marbles', 'dunes'];
 export const sampleFrag = (id) => `#version 300 es
 precision highp float; in vec2 vUv; out vec4 outC;
 float hs(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }

@@ -3,8 +3,8 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
-import { VERT, HEAD, TAIL, REDUCE, DOWN, COPY, DITHER, LAYER, SHEET, SAMPLES, sampleFrag } from './shaders.js';
-import { FX, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
+import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
+import { EFFECTS, FX, makeFx, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
@@ -51,10 +51,30 @@ export function createPhotoEngine(canvas) {
   // ---- programas: cada um só é compilado quando aparece ----
   const progs = new Map();
   const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uClipT: 14 };
+  // A placa compila em segundo plano: quem só mostra (tela e miniaturas) espera
+  // o próximo quadro com o que já está lá; quem salva um arquivo espera na hora.
+  const PAR = gl.getExtension('KHR_parallel_shader_compile');
+  const baking = new Map(); // nome → { p, fs }
+  let lazy = false;
+  let missing = 0;
+  let bakeTimer = 0;
+  const watch = () => {
+    bakeTimer ||= setTimeout(() => {
+      bakeTimer = 0;
+      if (lost || dead) return;
+      let done = false;
+      for (const [name, j] of baking) if (gl.getProgramParameter(j.p, PAR.COMPLETION_STATUS_KHR)) (finish(name, j), (done = true));
+      if (done) (onBaked?.(), waiting && ((waiting = false), invalidate()));
+      if (baking.size) watch();
+      else if (!waiting && !dirty) warm();
+    }, 12);
+  };
+  let waiting = false; // a tela está esperando um programa
+  let onBaked = null;
   function program(name, frag) {
     if (progs.has(name)) return progs.get(name);
-    let out = null;
-    try {
+    let j = baking.get(name);
+    if (!j) {
       const sh = (type, src) => {
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
@@ -62,12 +82,25 @@ export function createPhotoEngine(canvas) {
         return s;
       };
       const p = gl.createProgram();
-      const vs = sh(gl.VERTEX_SHADER, VERT);
       const fs = sh(gl.FRAGMENT_SHADER, frag());
-      gl.attachShader(p, vs);
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
       gl.attachShader(p, fs);
       gl.bindAttribLocation(p, 0, 'aPos');
       gl.linkProgram(p);
+      j = { p, fs };
+      baking.set(name, j);
+    }
+    if (lazy && PAR) {
+      missing++;
+      watch();
+      return null;
+    }
+    return finish(name, j);
+  }
+  function finish(name, { p, fs }) {
+    baking.delete(name);
+    let out = null;
+    try {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(p) || 'link');
       const u = new Proxy({}, { get: (c, k) => (k in c ? c[k] : (c[k] = gl.getUniformLocation(p, k))) });
       gl.useProgram(p);
@@ -79,10 +112,19 @@ export function createPhotoEngine(canvas) {
     progs.set(name, out);
     return out;
   }
-  const fxProg = (id) => program(id, () => HEAD + (id === 'dither' ? DITHER : FX[id].glsl) + TAIL);
+  // sem máscara, mistura nem opacidade, o efeito usa a versão enxuta
+  const isPlain = (f) => !f.w && !f.b && (f.m ?? 100) >= 100;
+  const fxProg = (f) => {
+    const lite = isPlain(f) && !progs.get(f.id);
+    const cm = f.id === 'dither' && lite ? Math.round(f.v[D.color]) : -1;
+    return program(lite ? `${f.id}-${cm < 0 ? '' : cm}` : f.id, () => HEAD + (cm >= 0 ? ditherFor(cm) : f.id === 'dither' ? DITHER : FX[f.id].glsl) + (lite ? TAIL_LITE : TAIL));
+  };
   // com um controle que muda pela imagem, o efeito lê os valores ponto a ponto
   const fieldProg = (id) => program(id + '~', () => HEAD + FIELD_HEAD + (id === 'dither' ? DITHER : FX[id].glsl).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
-  const layerProg = () => program('#layer', () => HEAD + LAYER);
+  const layerProg = (l, first) => {
+    const lite = !progs.get('#layer') && (first || !l.blend) && !(l.shape > 0) && !l.shp && !l.blu && !l.cla && !l.sk && !l.sop;
+    return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
+  };
   const sheetProg = () => program('#sheet', () => HEAD + SHEET);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const downProg = () => program('#down', () => HEAD + DOWN);
@@ -262,7 +304,9 @@ export function createPhotoEngine(canvas) {
     bind(0, P.t[P.i].tex);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    common(downProg(), Math.max(0, Math.log2(w / gw)));
+    const dn = downProg();
+    if (!dn) return;
+    common(dn, Math.max(0, Math.log2(w / gw)));
     gl.bindFramebuffer(gl.FRAMEBUFFER, past.fb);
     gl.viewport(0, 0, gw, gh);
     // o primeiro quadro enche todos: sem passado preto no começo
@@ -492,10 +536,27 @@ export function createPhotoEngine(canvas) {
     invalidate();
     return m;
   }
+  // exemplo pronto: baixa só quando é usado, e a tela espera por ele
+  const pics = new Map();
+  function picture(id) {
+    if (!pics.has(id))
+      pics.set(id, new Promise((done) => {
+        const img = new Image();
+        img.onload = () => {
+          if (!dead && !lost) (setMedia('sample:' + id, img), onReady?.());
+          done(true);
+        };
+        img.onerror = () => (pics.delete(id), done(false));
+        img.src = `/src/modules/studio/samples/${id}-1.webp`;
+      }));
+    return pics.get(id);
+  }
+  const sampleReady = async (id) => (PICTURES.includes(id) && !media.has('sample:' + id) ? picture(id) : !!sample(id));
   // foto de exemplo: desenhada uma vez pela placa
   function sample(id) {
     const key = 'sample:' + id;
     if (media.has(key)) return media.get(key);
+    if (PICTURES.includes(id)) return void picture(id);
     const pr = program(key, () => sampleFrag(id));
     if (!pr) return null;
     const n = 1280;
@@ -633,6 +694,20 @@ export function createPhotoEngine(canvas) {
     return a;
   };
 
+  // com a peça na tela, os outros efeitos vão ficando prontos um de cada vez,
+  // em segundo plano: abrir a lista ou somar um efeito não espera nada
+  let toWarm = null;
+  function warm() {
+    if (!PAR || (toWarm && !toWarm.length) || baking.size || !matchMedia('(pointer: fine)').matches) return;
+    toWarm ||= EFFECTS.filter((e) => e.id !== 'dither').map((e) => makeFx(e.id)).concat([0, 1, 2, 3, 4].map((c) => makeFx('dither', { color: c })));
+    lazy = true;
+    try {
+      while (toWarm.length && !baking.size) fxProg(toWarm.shift());
+    } finally {
+      lazy = false;
+    }
+  }
+
   // ---- um quadro ----
   // target: 'main' (canvas) ou 'mini'. Devolve o par de texturas; a imagem
   // pronta está em P.t[P.i]
@@ -683,13 +758,13 @@ export function createPhotoEngine(canvas) {
     // fotos
     bind(3, noiseTex);
     bind(6, pushTex);
+    if (lazy) for (const l of o.layers) if (l.on !== false && !media.has(l.src) && pics.has(l.src.slice(7))) missing++;
     const shown = o.layers.filter((l) => l.on !== false && media.has(l.src));
     if (!shown.length) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[0].fb);
       gl.clearColor(...palette.bg, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    const lp = shown.length ? layerProg() : null;
     // o xerox entra por cima de tudo, sem pontilhar
     // e o que a pessoa pôs por cima dos efeitos também
     const late = (l) => l.top || (l !== shown[0] && isXerox(l.blend));
@@ -711,6 +786,7 @@ export function createPhotoEngine(canvas) {
         }
       }
       const i = shown.indexOf(l);
+      const lp = layerProg(l, l === base);
       if (!lp) return;
       const m = media.get(l.src);
       if (m.live && m.el.readyState >= 2 && !o.still) upload(m, m.el);
@@ -793,7 +869,7 @@ export function createPhotoEngine(canvas) {
         field = r.field;
         f = { ...f, v: r.v };
       }
-      const pr = field ? fieldProg(f.id) : fxProg(f.id);
+      const pr = field ? fieldProg(f.id) : fxProg(f);
       if (!pr) continue;
       const { u } = pr;
       // o grave engorda o ponto, o agudo alisa
@@ -885,7 +961,9 @@ export function createPhotoEngine(canvas) {
   function spread(from, w, h, dot, f, ramp, common, { phase, center, unit }) {
     const gw = Math.ceil(w / dot);
     const gh = Math.ceil(h / dot);
-    const px = shrink(from, gw, gh, () => common(reduceProg(), dot));
+    const rp = reduceProg();
+    if (!rp) return;
+    const px = shrink(from, gw, gh, () => common(rp, dot));
     const kind = f.v[D.mod] || 0;
     const shift = modField(px, gw, gh, { kind, amt: f.v[D.modAmt] / 100, size: kind === 4 ? f.v[D.modSize] : (f.v[D.modSize] * unit) / dot, phase, center, hide: hideAt });
     const out = spreadError(px, gw, gh, { kernel: PATTERNS[f.v[D.pat]][0], ramp: ramp.map(hexToRgb), mode: f.v[D.color], flat: f.v[D.flat] / 100, hard: f.v[D.hard] / 100, shift });
@@ -897,7 +975,9 @@ export function createPhotoEngine(canvas) {
     const k = SORT_SIDE / Math.max(w, h);
     const gw = Math.max(4, Math.round(w * k));
     const gh = Math.max(4, Math.round(h * k));
-    const px = shrink(from, gw, gh, () => common(copyProg()));
+    const cp = copyProg();
+    if (!cp) return;
+    const px = shrink(from, gw, gh, () => common(cp));
     const [dir, lo, hi, len, rev, gap = 0, , wide = 1] = f.v;
     const out = sortOffsets(px, gw, gh, { vertical: dir === 1, lo: Math.min(lo, hi) / 100, hi: Math.max(lo, hi) / 100, len: len / 100, reverse: rev === 1, gap: gap / 100, wide });
     gl.activeTexture(gl.TEXTURE2);
@@ -906,12 +986,23 @@ export function createPhotoEngine(canvas) {
   }
 
   const phaseAt = (t) => ((t % loopSec()) / loopSec()) * Math.PI * 2;
-  function draw(t) {
+  function draw(t, now = false) {
     if (lost || dead || !canvas.width) return;
     const w = canvas.width;
     const h = canvas.height;
-    const P = compose('main', w, h, opts, phaseAt(t));
-    const pr = copyProg();
+    // na tela, falta programa: fica o quadro de antes até a placa terminar
+    lazy = !rec && !sizing && !now;
+    missing = 0;
+    let P;
+    let pr;
+    try {
+      P = compose('main', w, h, opts, phaseAt(t));
+      pr = copyProg();
+    } finally {
+      lazy = false;
+    }
+    if (missing) return void (waiting = true);
+    warm();
     gl.useProgram(pr.p);
     bind(0, P.t[P.i].tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -930,23 +1021,50 @@ export function createPhotoEngine(canvas) {
     const o = { ...opts, motion: false, still: true, unit: over.unit ?? Math.max(w, h) / REF, ...over };
     if (over.palette) o.pal = readPalette(over.palette);
     if (o.stack.some((f) => f.on && f.id === 'dither' && f.v[D.pat] === PAT.letters)) ensureLetters(opts.letters);
-    const P = compose('mini', w, h, o, 0);
+    lazy = !!over.lazy;
+    missing = 0;
+    let P;
+    try {
+      P = compose('mini', w, h, o, 0);
+    } finally {
+      lazy = false;
+    }
+    if (missing) return undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
     return flip(readBack(w, h), w, h);
   }
 
   let dirty = true;
   let lastDraw = 0;
+  // A placa ainda está no quadro de antes? Então este espera. Sem isso a fila
+  // cresce e o navegador inteiro (até o mouse) fica lento junto.
+  let fence = null;
+  let cost = 0; // quanto o processador gasta num quadro, em ms
+  const gpuBusy = () => {
+    if (!fence) return false;
+    if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - lastDraw < 400) return true;
+    gl.deleteSync(fence);
+    fence = null;
+    return false;
+  };
+  const drawLive = (now) => {
+    lastDraw = now;
+    draw(time());
+    cost = cost * 0.7 + (performance.now() - now) * 0.3;
+    if (fence) gl.deleteSync(fence);
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  };
   const hasLive = () => opts.layers.some((l) => l.on !== false && media.get(l.src)?.live && !media.get(l.src).el.paused);
   function loop() {
     raf = 0;
     if (lost || dead) return;
     const now = performance.now();
     if (rec) rec.recorder && recFrame();
-    else if (dirty || ((playing || hasLive() || opts.sound) && document.visibilityState !== 'hidden' && now - lastDraw >= 31)) {
+    else if (dirty || ((playing || hasLive() || opts.sound) && document.visibilityState !== 'hidden' && now - lastDraw >= Math.max(31, cost * 2.5))) {
+      if (gpuBusy()) return kick();
       dirty = false;
-      lastDraw = now;
-      draw(time());
+      drawLive(now);
     }
     if (rec || playing || hasLive() || opts.sound || dirty) kick();
   }
@@ -1215,10 +1333,12 @@ export function createPhotoEngine(canvas) {
   }
 
   return {
-    setOptions, setSize, setMedia, dropMedia, sample, mediaThumb, mini, toCanvas, invalidate,
+    setOptions, setSize, setMedia, dropMedia, sample, sampleReady, mediaThumb, mini, toCanvas, invalidate,
     media: (key) => media.get(key),
     hasMedia: (key) => media.has(key),
-    renderNow: () => draw(time()),
+    renderNow: () => draw(time(), true),
+    onBaked: (fn) => (onBaked = fn),
+    baking: () => baking.size,
     pushAt, getPush, setPush, hasPush: () => pushed,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
