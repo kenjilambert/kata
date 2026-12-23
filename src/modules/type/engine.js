@@ -1059,6 +1059,21 @@ export function createTypeEngine(canvas) {
     return { x, y, rot: 0, sc: 1 };
   }
 
+  // ---------- fatias: o texto cortado em tiras, cada uma pra um lado ----------
+  // as formas andam inteiras (o corte segue a grade), então sai igual no SVG
+  const slicing = () => opts.sliceN > 1 && opts.slice > 0;
+  function sliced(x, y, L, pm) {
+    const n = opts.sliceN || 8;
+    const up = opts.sliceDir === 'v';
+    const band = Math.floor(((up ? x / L.CW : y / L.CH) * n));
+    const r = hash(band, 5, opts.seed || 1) * 2 - 1;
+    // vizinhas nunca vão pro mesmo lado: senão duas tiras viram uma
+    const side = (band & 1 ? 1 : -1) * (0.35 + 0.65 * Math.abs(r));
+    const k = opts.sliceMove ? Math.sin(pm * TAU + r * 1.4) : 1;
+    const d = side * k * (opts.slice / 100) * (up ? L.CH : L.CW) * 0.45;
+    return up ? [x, y + d] : [x + d, y];
+  }
+
   // ---------- movimento ----------
   function frame(cell, L, inst, ph, pm, live) {
     const f = place(cell, L, inst, ph, pm);
@@ -1121,6 +1136,11 @@ export function createTypeEngine(canvas) {
     y = cv.y;
     rot += cv.rot;
     sc *= cv.sc;
+    if (slicing()) {
+      const all = bgPattern() === 'full' && opts.knock; // vazado: o padrão todo anda, e o buraco vai junto
+      if (!cell.bg || all) [x, y] = sliced(x, y, L, pm);
+      if (all) ((x = ((x % L.CW) + L.CW) % L.CW), (y = ((y % L.CH) + L.CH) % L.CH));
+    }
     return { x, y, rot, sc, fx: inst.flip ? -1 : 1 };
   }
   function withMouse(f, cell, L) {
@@ -1179,7 +1199,7 @@ export function createTypeEngine(canvas) {
     const laps = Math.max(1, Math.round((P * opts.speed) / LOOP_SEC));
     return ((((t / P) * laps) % 1) + 1) % 1;
   }
-  const simpleLayout = () => !opts.repeat && (opts.curve || 'none') === 'none';
+  const simpleLayout = () => !opts.repeat && (opts.curve || 'none') === 'none' && !slicing();
   const is3D = () => !!opts.depth3d && !(opts.mode === 'fill' && opts.crisp && simpleLayout());
 
   // cores das faces do bloco: topo claro, lado escuro, sempre diferentes da frente
@@ -1247,7 +1267,7 @@ export function createTypeEngine(canvas) {
         const f = still(cell, inst);
         if (f) add(cell, inst, live ? withMouse(f, cell, L) : f, cell.size * f.sc);
       }
-      const key = [L.CW, opts.amount, opts.curve, opts.bend, opts.offset, opts.rowAlt].join('|');
+      const key = [L.CW, opts.amount, opts.curve, opts.bend, opts.offset, opts.rowAlt, opts.slice, opts.sliceN, opts.sliceDir, opts.seed].join('|');
       if (L.fall?.key !== key) {
         const items = [];
         for (const inst of insts) for (const cell of L.cells) {
@@ -1330,6 +1350,18 @@ export function createTypeEngine(canvas) {
         bgOps.push({ k: 'poly', pts: square(it.x, it.y, it.cell.s * (it.s / it.cell.size) + 0.5, it.rot), color: L.plate });
       }
       bgOps.push(img(it));
+    }
+    // eco: a palavra de novo atrás, chapada, uma cor por cópia, cada uma mais longe
+    if (opts.echo > 0 && !knock) {
+      const a = ((opts.echoAngle ?? 45) * Math.PI) / 180;
+      const step = (Math.min(L.CW, L.CH) * (opts.echoGap ?? 30)) / 1000;
+      for (let e = opts.echo; e >= 1; e--) {
+        const color = colors[(e - 1) % colors.length];
+        const [dx, dy] = [Math.cos(a) * step * e, Math.sin(a) * step * e];
+        for (const it of txt) bgOps.push({ k: 'poly', pts: square(it.x + dx, it.y + dy, it.s, it.rot), color });
+      }
+      // a da frente tem chão escuro: as formas se leem por cima das cópias
+      for (const it of txt) bgOps.push({ k: 'poly', pts: square(it.x, it.y, it.s, it.rot), color: opts.palette.ink });
     }
     let txtOps;
     if (cube) {
@@ -1526,7 +1558,7 @@ export function createTypeEngine(canvas) {
   }
   function animating() {
     if (!opts) return false;
-    return opts.motion !== 'none' || !!wordTiming() || (opts.repeat && opts.marquee) || (opts.curveMove && (opts.curve || 'none') !== 'none');
+    return opts.motion !== 'none' || !!wordTiming() || (opts.repeat && opts.marquee) || (slicing() && opts.sliceMove) || (opts.curveMove && (opts.curve || 'none') !== 'none');
   }
   function draw(t = time()) {
     if (!opts) return;

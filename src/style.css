@@ -6141,3 +6141,135 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 
 .drop-veil { position: fixed; inset: 0; z-index: 390; display: grid; place-items: center; background: var(--accent-2); color: var(--bg); font-size: clamp(28px, 5vw, 72px); font-weight: 700; letter-spacing: -0.03em; text-align: center; pointer-events: none; }
 .drop-veil[hidden] { display: none; }
+
+/* ---- botão direito e busca geral (ui/command.js) ---- */
+.cm-menu {
+  position: fixed;
+  z-index: 950;
+  min-width: 248px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--accent-2);
+  color: var(--bg);
+  outline: 0;
+  animation: cm-in 130ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes cm-in { from { opacity: 0; transform: scale(0.94); } }
+.cm-menu:focus-visible { outline: 0; }
+.cm-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.cm-menu button.has-gap { margin-top: 10px; }
+.cm-menu button:focus { outline: 0; background: var(--bg); color: var(--text); }
+.cm-keys { display: flex; flex: none; gap: 3px; margin-left: auto; }
+.cm-keys kbd {
+  min-width: 24px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.cm-menu button:focus kbd,
+.cm-row[aria-selected='true'] kbd { background: color-mix(in srgb, currentColor 18%, transparent); }
+
+.cm-find {
+  width: min(600px, calc(100vw - 24px));
+  height: min(560px, calc(100dvh - 12vh - 16px));
+  margin: 10vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg, 16px);
+  background: var(--accent-2);
+  color: var(--bg);
+  overflow: hidden;
+  animation: modal-in var(--dur-fast) var(--ease-smooth);
+}
+.cm-find[open] { display: flex; flex-direction: column; }
+.cm-find::backdrop { animation: overlay-in var(--dur-fast) ease; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.cm-find input {
+  flex: none;
+  width: 100%;
+  padding: 22px 24px 18px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--bg);
+  font: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.cm-find input::placeholder { color: color-mix(in srgb, var(--bg) 62%, transparent); }
+.cm-list { flex: 1; min-height: 0; padding: 0 10px 14px; overflow: auto; overscroll-behavior: contain; }
+.cm-group > p { margin: 10px 14px 4px; font-size: 13px; font-weight: 600; }
+.cm-group.has-icons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cm-group.has-icons > p { grid-column: 1 / -1; }
+.cm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cm-row small { margin-left: auto; font-size: 13px; font-weight: 500; }
+.cm-row i { flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: var(--bg); }
+.cm-row i svg { display: block; width: 100%; height: 100%; }
+.cm-group.has-icons .cm-row { padding-left: 10px; }
+.cm-row[aria-selected='true'] { background: var(--bg); color: var(--text); }
+.cm-none { margin: 20px 14px; font-weight: 600; }
+/* o controle que a busca achou acende */
+.cm-spot { border-radius: var(--radius-md); animation: cm-spot 1.5s ease-out; }
+@keyframes cm-spot { 0%, 45% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-2) 32%, transparent); background: color-mix(in srgb, var(--accent-2) 32%, transparent); } }
+.find-button { display: grid; place-items: center; }
+@media (max-width: 768px) {
+  .mode-find { display: flex; flex: none; align-items: center; gap: 10px; height: 60px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent-2); color: var(--bg); font: inherit; font-size: 15px; font-weight: 700; }
+  .cm-find { margin-top: 12px; height: min(560px, calc(100dvh - 24px)); }
+  .cm-find input { padding: 18px 18px 14px; font-size: 22px; }
+  .cm-find .cm-keys { display: none; }
+  .cm-row { min-height: 46px; }
+  .cm-group.has-icons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-menu, .cm-find, .cm-find::backdrop, .cm-spot { animation: none; }
+  .cm-spot { outline: 2px solid var(--accent-2); outline-offset: 4px; }
+}
+
+/* ---- jogar o labirinto (illusion/play.js) ---- */
+
+.ob-timer.il-play-chip.is-low { top: auto; bottom: 12px; }
+.il-play { position: absolute; pointer-events: none; }
+.il-preview.il-playing { cursor: grab; touch-action: none; }
+.il-preview.il-playing:active { cursor: grabbing; }
+
+/* seis formatos: duas fileiras de três, em vez de quatro e duas esticadas */
+@media (min-width: 769px) {
+  .frame-picker-row:has(> :nth-child(6):last-child) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 769px) {
+  .frame-picker-row:has(> :nth-child(5):last-child) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .frame-picker-row:has(> :nth-child(5):last-child) > .frame-picker-tile { min-width: 0; }
+}

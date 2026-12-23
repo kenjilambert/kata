@@ -17,6 +17,8 @@ import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { createIllusionEngine, KINDS, diskMinQ, loopSeconds, mazeSize } from './engine.js';
 import { MAZE_SHAPES } from './maze.js';
+import { createMazePlay } from './play.js';
+import { burst } from '../../ui/press.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { PRESETS } from './presets.js';
 import { buildSequence, themeColors } from './sequence.js';
@@ -135,6 +137,7 @@ const L = {
     k_maze: 'Labirinto', h_maze: 'Um labirinto de verdade: só um caminho liga a entrada à saída. As formas andam por ele, e as paredes de cada lado ficam numa cor.',
     mazeShape: 'Desenho', ms_square: 'Quadrado', ms_round: 'Redondo', ms_hex: 'Colmeia', mazeCells: 'Casas por lado', mazeWall: 'Espessura da parede',
     mazeFill: 'Corredores', mf_sides: 'Lisos', mf_waves: 'Em ondas', mazePath: 'Mostrar o caminho', mazeNew: 'Sortear outro',
+    play: 'Jogar', playStop: 'Parar de jogar', playAgain: 'Recomeçar', playHint: 'Leve a peça até a saída com as setas ou arrastando.', playDone: 'Saiu!', playStep: 'passo', playSteps: 'passos',
     mazePickBtn: 'Escolher entrada e saída', mazePick1: 'Clique na borda do labirinto, onde o caminho começa.', mazePick2: 'Agora clique onde ele termina.', mazePickOff: 'Voltar pro sorteio', mazeCancel: 'Cancelar',
     mix: 'Misturar figuras', mixOn: 'Misturar com outra', mixKind: 'Segunda figura', mixWay: 'Como',
     mw_invert: 'Inverte', mw_halves: 'Faixas', mw_checker: 'Xadrez', mw_shape: 'Na forma', mw_turns: 'Revezar',
@@ -206,6 +209,7 @@ const L = {
     k_maze: 'Maze', h_maze: 'A real maze: only one path links the entrance to the exit. The shapes walk along it, and the walls on each side get their own color.',
     mazeShape: 'Layout', ms_square: 'Square', ms_round: 'Round', ms_hex: 'Honeycomb', mazeCells: 'Cells per side', mazeWall: 'Wall thickness',
     mazeFill: 'Corridors', mf_sides: 'Plain', mf_waves: 'In waves', mazePath: 'Show the path', mazeNew: 'Draw another',
+    play: 'Play', playStop: 'Stop playing', playAgain: 'Start over', playHint: 'Take the piece to the exit with the arrow keys or by dragging.', playDone: 'You are out!', playStep: 'step', playSteps: 'steps',
     mazePickBtn: 'Choose entrance and exit', mazePick1: 'Click the edge of the maze where the path starts.', mazePick2: 'Now click where it ends.', mazePickOff: 'Back to random', mazeCancel: 'Cancel',
     mix: 'Mix figures', mixOn: 'Mix with another', mixKind: 'Second figure', mixWay: 'How',
     mw_invert: 'Inverts', mw_halves: 'Bands', mw_checker: 'Checker', mw_shape: 'In a shape', mw_turns: 'Take turns',
@@ -413,6 +417,7 @@ function figIcon(k) {
 }
 
 let engine = null;
+let quitPlay = null;
 let cleanup = [];
 
 export const illusionModule = {
@@ -547,6 +552,7 @@ export const illusionModule = {
       // num monitor 4K o desenho ao vivo ficaria pesado demais
       if (isFull()) w = Math.min(w, 2560, 2560 * r);
       engine.setSize(w, w / r);
+      play?.sync();
       exportSec?.refresh();
     }
     function themeName() {
@@ -563,8 +569,10 @@ export const illusionModule = {
     function update() {
       const tpal = illusionPalette();
       const tcols = [tpal.ramp[0] || '#f1eec0', ...themeColors(tpal)];
+      if (play && S.kind !== 'maze') stopPlay();
       engine.setOptions({
         ...S,
+        ...(play ? PLAYING : null),
         textColor: tcols[Math.min(tcols.length - 1, S.textColor || 0)],
         speed: SPEEDS[S.speed] ?? 1,
         palette: illusionPalette(),
@@ -572,7 +580,47 @@ export const illusionModule = {
         shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
+      play?.sync();
       history?.recordSoon();
+    }
+    // jogar: o labirinto reto, inteiro e sem a resposta (nada disso muda o S)
+    const PLAYING = { mazePath: false, zoom: 100, center: [0, 0], repeat: 1, twist: 0, mixOn: false, margin: 0, cut: 0, slices: 0, misreg: 0, warp: 0, text: '', grid: 0, shapesOn: false };
+    let play = null;
+    quitPlay = stopPlay;
+    function stopPlay() {
+      play?.stop();
+      play = null;
+      previewWrap.classList.remove('il-playing');
+    }
+    function startPlay() {
+      S.paintOn = false;
+      setPicking(0);
+      play = { sync() {}, stop() {} }; // o update de baixo já desenha o labirinto limpo
+      update();
+      previewWrap.classList.add('il-playing');
+      play = createMazePlay({
+        host: previewWrap,
+        canvas,
+        tl,
+        maze: () => {
+          const p = illusionPalette();
+          const now = engine.mazeNow();
+          // o rastro é a cor que menos parece com a parede
+          const all = [...new Set([p.ramp[0] || '#f1eec0', ...themeColors(p)].map((c) => c.toLowerCase()))];
+          const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+          const far = (c) => Math.min(...[now.wall, p.ink].map((o) => Math.hypot(...rgb(c).map((v, i) => v - rgb(o)[i]))));
+          const sorted = all.sort((x, y) => far(y) - far(x));
+          const trail = sorted[1] && far(sorted[1]) > 60 ? sorted[1] : sorted[0];
+          return { ...now, colors: { trail, piece: sorted[0], goal: trail } };
+        },
+        onWin: () => {
+          burst(previewWrap);
+          buildSidebar();
+        },
+        onQuit: () => (stopPlay(), update(), buildSidebar()),
+      });
+      document.activeElement?.blur?.(); // as setas são do jogo, não do botão
+      buildSidebar();
     }
     async function exportBlob(long) {
       const blob = await engine?.exportPNG(long);
@@ -814,6 +862,21 @@ export const illusionModule = {
     }
     const onDown = (e) => {
       if (e.button > 0) return;
+      if (play) {
+        e.preventDefault();
+        dragging = true;
+        try {
+          previewWrap.setPointerCapture(e.pointerId);
+        } catch {}
+        play.drag(e);
+        const pm = (ev) => play?.drag(ev);
+        const pu = () => {
+          dragging = false;
+          for (const [n, f] of [['pointermove', pm], ['pointerup', pu], ['pointercancel', pu]]) previewWrap.removeEventListener(n, f);
+        };
+        for (const [n, f] of [['pointermove', pm], ['pointerup', pu], ['pointercancel', pu]]) previewWrap.addEventListener(n, f);
+        return;
+      }
       if (picking) {
         e.preventDefault();
         return pickPoint(e);
@@ -892,6 +955,7 @@ export const illusionModule = {
     let wheelT = 0;
     const onWheel = (e) => {
       e.preventDefault();
+      if (play) return;
       // sem arredondar e sem teto: o zoom vai até onde a figura aguentar
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       S.zoom = clampZoom(S.zoom * Math.exp(-dy * 0.0015));
@@ -1204,16 +1268,20 @@ export const illusionModule = {
         };
         drawEls.unshift(
           seg('mazeShape', MAZE_SHAPES.map((k) => ({ value: k, label: tl('ms_' + k) })), { rebuild: true }),
-          createButton({ label: tl('mazeNew'), onClick: () => redraw({ mazeSeed: 1 + Math.floor(Math.random() * 996), mazePick: false }) }).el
+          createButton({ label: tl('mazeNew'), onClick: () => redraw({ mazeSeed: 1 + Math.floor(Math.random() * 996), mazePick: false }) }).el,
+          createButton({ label: tl(play ? 'playStop' : 'play'), variant: 'primary', onClick: () => (play ? (stopPlay(), update(), buildSidebar()) : startPlay()) }).el,
+          ...(play ? [hint(tl('playHint')), createButton({ label: tl('playAgain'), onClick: () => play?.restart() }).el] : [])
         );
         drawEls.push(
           createSlider({ label: tl('mazeWall'), min: 0, max: 100, step: 5, value: S.mortar, def: DEFAULT_STATE.mortar, formatValue: (v) => `${v}%`, onChange: (v) => ((S.mortar = v), update()) }).el,
           seg('mazeFill', ['sides', 'waves'].map((k) => ({ value: k, label: tl('mf_' + k) }))),
-          toggle('mazePath')
+          ...(play ? [] : [toggle('mazePath')])
         );
+        if (!play) {
         if (picking) drawEls.push(hint(tl('mazePick' + picking)), createButton({ label: tl('mazeCancel'), onClick: () => (setPicking(0), buildSidebar()) }).el);
         else drawEls.push(createButton({ label: tl('mazePickBtn'), onClick: () => (setPicking(1), buildSidebar()) }).el);
         if (S.mazePick && !picking) drawEls.push(createButton({ label: tl('mazePickOff'), onClick: () => redraw({ mazePick: false }) }).el);
+        }
       }
       const pct = (key, label, step = 1) =>
         createSlider({ label: tl(label), min: 0, max: 100, step, value: key === 'twist' ? Math.round(S.twist * 100) : S[key], formatValue: (v) => `${v}%`, onChange: (v) => ((S[key] = key === 'twist' ? v / 100 : v), update()) }).el;
@@ -1541,6 +1609,7 @@ export const illusionModule = {
   },
 
   unmount() {
+    quitPlay?.();
     cleanup.forEach((f) => f?.());
     cleanup = [];
     // o atalho segurava a aba inteira (DOM e imagens) depois de sair dela

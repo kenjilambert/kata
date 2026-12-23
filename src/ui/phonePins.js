@@ -4,6 +4,7 @@
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { askGuide, guideLabel } from './guide.js';
+import { openFind, findLabel } from './command.js';
 
 const L = {
   pt: { studio: 'Studio', gallery: 'Galeria' },
@@ -11,6 +12,8 @@ const L = {
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const SAVED = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
+
+const FIND = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5 5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>';
 
 const make = (cls, icon, onClick) => {
   const b = document.createElement('button');
@@ -50,6 +53,9 @@ export function dressModePanel(panel, logo, close) {
   foot.className = 'mode-foot';
   const gallery = make('mode-small', SAVED, () => (close(), openTab('gallery')));
   const guide = make('mode-small is-guide', '', () => (close(), askGuide()));
+  // a busca divide a primeira fileira com o Studio
+  const find = make('mode-find', FIND, () => (close(), openFind()));
+  head.append(find);
   const langs = document.createElement('div');
   langs.className = 'mode-langs';
   for (const id of ['pt', 'en']) {
@@ -63,6 +69,7 @@ export function dressModePanel(panel, logo, close) {
   }
   const paint = () => {
     gallery.lastChild.textContent = tl('gallery');
+    find.lastChild.textContent = findLabel();
     guide.lastChild.textContent = guideLabel();
     for (const b of langs.children) b.setAttribute('aria-pressed', String(b.dataset.lang === (getLang() === 'en' ? 'en' : 'pt')));
   };

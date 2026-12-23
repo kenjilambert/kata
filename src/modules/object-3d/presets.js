@@ -260,6 +260,15 @@ export const BUILTIN_PRESETS = [
       state: { shape: 'rubik', puzzle: 'mosaic', faces: PLAIN, mosaicN: 6, mosaicPic: 'pattern', wallView: 'iso', wallFill: true, wallOrder: 'wave', scramble: 10, seed: 8, turnSpeed: 1.5, speed: 0, az: 45, el: 35.264, zoom: 1, light: 0.6, bgMode: 'solid', bgMove: false, format: 'portrait' },
     },
   },
+  {
+    id: 'cube-sign',
+    name: { pt: 'Letreiro', en: 'Sign' },
+    preset: {
+      v: 1,
+      pattern: KATA_PATTERN,
+      state: { shape: 'rubik', puzzle: 'mosaic', faces: PLAIN, mosaicN: 11, mosaicPic: 'text', mosaicText: 'KA TA', wallView: 'front', wallFill: true, wallOrder: 'wave', scramble: 8, seed: 5, turnSpeed: 1.5, speed: 0, az: 0, el: 0, zoom: 1, light: 0.4, bgMode: 'solid', bgMove: false, format: 'square' },
+    },
+  },
   // efeitos de imagem (post.js)
   {
     id: 'ink-echo',
@@ -412,7 +421,7 @@ const ENUMS = {
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
   impVariant: ['triangle', 'cube'],
-  mosaicPic: ['one', 'pattern', 'photo'],
+  mosaicPic: ['one', 'pattern', 'photo', 'text'],
   wallView: ['front', 'iso'],
   wallOrder: ['together', 'wave', 'shuffle'],
   photoMode: ['whole', 'shapes'],
@@ -517,6 +526,7 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
       if (INTS.has(k)) v = Math.round(v);
     }
     if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
+    if (k === 'mosaicText') v = v.slice(0, 60);
     // tinta escolhida à mão: só hex
     if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;

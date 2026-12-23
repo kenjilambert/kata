@@ -320,5 +320,5 @@ export function buildMaze({ shape = 'square', n = 12, aspect = 1, seed = 1, from
   function wrapQ(d) {
     return d - Q * Math.round(d / Q);
   }
-  return { shape, data, w: G.w, h: G.h, size: G.size, length: path.length, points, pw: PW, ph: PH, cells: N, open, path, sides: new Set(cells.flatMap((c) => c.edges.flatMap((e) => [find(e.a), find(e.b)]))).size };
+  return { shape, data, w: G.w, h: G.h, size: G.size, length: path.length, points, pw: PW, ph: PH, cells: N, grid: cells, start: A, end: B, doorIn: dA.slot, doorOut: dB.slot, open, path, sides: new Set(cells.flatMap((c) => c.edges.flatMap((e) => [find(e.a), find(e.b)]))).size };
 }

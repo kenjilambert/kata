@@ -1775,6 +1775,7 @@ export function createIllusionEngine(canvas) {
     mazes.set(key, m);
     return m;
   }
+  let lastWall = [0, 0, 0];
   function setMaze(o, pal, roles) {
     const aspect = o.repeat > 1 ? 1 : canvas.width / canvas.height;
     const m = mazeFor(o, aspect);
@@ -1785,6 +1786,7 @@ export function createIllusionEngine(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, m.ptex);
     gl.activeTexture(gl.TEXTURE0);
     const c = mazeColors(pal, roles, o);
+    lastWall = c.c.slice(0, 3);
     gl.uniform1i(U.uMzK, { square: 0, round: 1, hex: 2 }[m.shape]);
     gl.uniform4fv(U.uMzBox, mazeBox(m, w, aspect));
     gl.uniform1f(U.uMzW, w);
@@ -1793,6 +1795,16 @@ export function createIllusionEngine(canvas) {
     gl.uniform3fv(U.uMzS, c.shape);
     gl.uniform3fv(U.uMzV, c.v);
     gl.uniform1f(U.uMzVN, c.n);
+  }
+
+  // o labirinto da tela, pra jogar por cima dele
+  function mazeNow() {
+    const aspect = canvas.width / canvas.height;
+    const m = mazeFor(opts, aspect);
+    const [, , ux, uy] = mazeBox(m, mazeWall(opts.mortar), aspect);
+    const [r, g, b] = lastWall;
+    const hex = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
+    return { m, unit: [ux, uy], wall: '#' + hex(r) + hex(g) + hex(b) };
   }
 
   // Misturar: cada figura vai pra uma imagem do tamanho do quadro. Só existem
@@ -2268,5 +2280,5 @@ export function createIllusionEngine(canvas) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  return { getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paintUsed, setOptions, setLook, setPointer, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
+  return { mazeNow, getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paintUsed, setOptions, setLook, setPointer, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, startRecording, stopRecording, recordLoop, isRecording: () => isRecording() || !!rec, dispose };
 }

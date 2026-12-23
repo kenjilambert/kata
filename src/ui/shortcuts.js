@@ -5,10 +5,12 @@ import { leave } from './motion.js';
 import { askGuide } from './guide.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', space: 'Espaço', guide: 'Ver o tutorial' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Back', redo: 'Forward', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', space: 'Space', guide: 'See the tutorial' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Voltar', redo: 'Avançar', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Back', redo: 'Forward', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
+export const actionName = tl;
+export const currentActions = () => active;
 export const shortcutsLabel = () => tl('open');
 
 const FIELD = 'input, textarea, select, [contenteditable]';
@@ -74,6 +76,7 @@ export function openShortcuts() {
     [active, ['[', ']'], 'theme'],
     [a.pause, ['P'], 'pause'],
     [a.stage, ['F'], 'fullscreen'],
+    [true, ['Ctrl', 'K'], 'find'],
     [true, ['?'], 'help'],
   ].filter(([on]) => on);
   const d = document.createElement('dialog');

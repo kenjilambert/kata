@@ -1599,6 +1599,8 @@ export const studioModule = {
       actions: {
         lucky: () => lucky(),
         shuffle: () => shuffleLay(),
+        // a busca geral (Ctrl+K) acha e põe qualquer efeito
+        effects: () => EFFECTS.map((e) => ({ name: nm(e.n), note: nm(GROUPS.find(([g]) => g === e.g)?.slice(1) || ['', '']), run: () => addFx(e.id) })),
         png: () => savePng(),
         pause: () => {
           if (eng.moves()) held = true;

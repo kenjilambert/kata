@@ -12,6 +12,7 @@ import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
+import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
 
@@ -260,6 +261,18 @@ labelKeysButton();
 onLangChange(labelKeysButton);
 keysButton.addEventListener('click', openShortcuts);
 listenHelpKey();
+// busca geral: lupa no topo e Ctrl+K
+const findButton = document.getElementById('find-button');
+findButton.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5 5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></svg>';
+const labelFindButton = () => {
+  findButton.title = `${findLabel()} (Ctrl+K)`;
+  findButton.setAttribute('aria-label', findLabel());
+};
+labelFindButton();
+onLangChange(labelFindButton);
+findButton.addEventListener('click', openFind);
+initFind(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label, icon: logoSvgFor(m.id) })));
+listenRightClick();
 
 function renderLangSwitcher() {
   const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));

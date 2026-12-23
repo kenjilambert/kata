@@ -10,6 +10,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { FACE_AXIS, FACE_SIGN, FACE_BASIS, createCube, applyMove } from './rubik.js';
 import { createRng } from '../../core/seed.js';
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
+import { GLYPH_W, GLYPH_H, glyphFor } from '../type/glyphs.js';
 import { MAX_PAL, photoPalette, photoCells, sourceFor, cropRect } from './photo.js';
 
 // 400 cubos = 10.400 peças e 21.600 adesivos
@@ -93,6 +94,32 @@ void main() {
 }
 `;
 
+// quebra o texto nas linhas que deixam a letra maior. k = adesivos por ponto
+// (0 = não coube: a parede precisa de mais cubos)
+export function wallText(text, w, h) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return { lines: [], k: 1 };
+  let best = null;
+  const longest = Math.max(...words.map((x) => [...x].length));
+  for (let max = longest; max <= words.join(' ').length; max++) {
+    const lines = [];
+    for (const wd of words) {
+      const last = lines.at(-1);
+      if (last != null && [...last].length + 1 + [...wd].length <= max) lines[lines.length - 1] = last + ' ' + wd;
+      else lines.push(wd);
+    }
+    const wide = Math.max(...lines.map((l) => [...l].length));
+    const fit = Math.min((w - 1) / (wide * (GLYPH_W + 1) - 1), (h - 1) / (lines.length * (GLYPH_H + 1) - 1));
+    if (!best || fit > best.fit) best = { lines, fit };
+  }
+  return { lines: best.lines, k: Math.max(1, Math.floor(best.fit)), fits: best.fit >= 1 };
+}
+// quantos cubos de largura a parede precisa pro texto caber
+export function wallTextN(text, ratio = 1) {
+  for (let n = 3; n <= 20; n++) if (wallText(text, n * 3, Math.max(1, Math.round(n / ratio)) * 3).fits) return n;
+  return 20;
+}
+
 // a imagem sem foto: uma forma grande ou o padrão, em pixels (um por adesivo),
 // cada pixel na cor do tema mais perto. Devolve índices da photoPalette
 function wallImage(w, h, p) {
@@ -107,7 +134,23 @@ function wallImage(w, h, p) {
   const pick = (i) => shapes[((i % shapes.length) + shapes.length) % shapes.length];
   const ORI = ['tl', 'tr', 'br', 'bl'];
   const px = Math.min(w, h);
-  if (p.mosaicPic === 'pattern') {
+  if (p.mosaicPic === 'text') {
+    // letras de 5×7: cada ponto é um adesivo. Uma cor por linha
+    const [paper, inks] = cols.length > 2 ? [cols.at(-1), cols.slice(0, -1)] : [pal.ink, cols];
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, w, h);
+    const { lines, k } = wallText(p.mosaicText, w, h);
+    const y0 = Math.round((h - (lines.length * (GLYPH_H + 1) - 1) * k) / 2);
+    lines.forEach((line, i) => {
+      const x0 = Math.round((w - ([...line].length * (GLYPH_W + 1) - 1) * k) / 2);
+      ctx.fillStyle = inks[i % inks.length];
+      [...line].forEach((ch, c) =>
+        glyphFor(ch).rows.forEach((row, r) =>
+          [...row].forEach((on, q) => on === '#' && ctx.fillRect(x0 + (c * (GLYPH_W + 1) + q) * k, y0 + (i * (GLYPH_H + 1) + r) * k, k, k))
+        )
+      );
+    });
+  } else if (p.mosaicPic === 'pattern') {
     // um ladrilho do Azulejo a cada 3 cubos (9 pixels). Mosaico pequeno:
     // menos ladrilhos e maiores (2×2), senão a forma vira ruído
     const n = px >= 27 ? Math.round(px / 9) : px >= 12 ? 2 : 1;

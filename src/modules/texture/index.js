@@ -44,10 +44,11 @@ const L = {
     videoHint: 'O botão Vídeo grava do começo ao fim ({n} s), com o som se ele tiver.', videoLong: 'O botão Vídeo grava os primeiros {n} s, com o som se ele tiver.',
     videoFail: 'Este navegador não abre esse vídeo. Tente um MP4 comum (H.264) ou WebM.', recAt: 'Gravando {a}/{b} s',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
-    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe', m_ink: 'Camadas de tinta',
+    texture: 'Textura', mode: 'Jeito', m_tone: 'Forma por tom', m_halftone: 'Meio-tom', m_dither: 'Pontilhado', m_lines: 'Linhas', m_fit: 'Encaixe', m_contour: 'Curvas de nível', m_ink: 'Camadas de tinta',
     h_ink: 'A imagem vira tintas do tema, uma impressa por cima da outra, cada uma com a sua forma e o seu ângulo.',
     inks: 'Quantas tintas', inkSlip: 'Desalinhar', inkAngle: 'Ângulo das tintas', inkBy: 'Separar as tintas', by_palette: 'Pelo tom', by_image: 'Pela cor',
     h_fit: 'Cada casa escolhe a forma e o giro que mais parecem com aquele pedaço da imagem. As bordas viram desenho, como letras numa arte feita de texto.',
+    h_contour: 'Como um mapa de relevo: as formas fazem fila por onde a imagem tem o mesmo tom.', bands: 'Quantas curvas', bandFill: 'Pontos entre as curvas',
     adjust: 'Ajustes', posterize: 'Poucos tons', levels: 'Quantos tons', edges: 'Só as bordas', edgeAmt: 'Força da borda',
     edgesHint: 'As formas aparecem só onde a imagem muda: o contorno das coisas.',
     paint: 'Pincel', paintOn: 'Pintar na imagem', paintOp: 'O pincel', p_invert: 'Inverte', p_color: 'Troca a cor', p_erase: 'Apaga', p_mode: 'Outro jeito',
@@ -85,10 +86,11 @@ const L = {
     videoHint: 'The Video button records from start to end ({n} s), with sound if it has any.', videoLong: 'The Video button records the first {n} s, with sound if it has any.',
     videoFail: "This browser can't open that video. Try a regular MP4 (H.264) or WebM.", recAt: 'Recording {a}/{b} s',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
-    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_ink: 'Ink layers',
+    texture: 'Texture', mode: 'Style', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_contour: 'Contour map', m_ink: 'Ink layers',
     h_ink: 'The picture becomes theme inks printed one over the other, each with its own shape and angle.',
     inks: 'How many inks', inkSlip: 'Misprint', inkAngle: 'Ink angle', inkBy: 'Split the inks', by_palette: 'By tone', by_image: 'By color',
     h_fit: 'Each tile picks the shape and turn that look most like that piece of the picture. Edges become drawing, like letters in text art.',
+    h_contour: 'Like a terrain map: the shapes line up wherever the picture has the same tone.', bands: 'How many curves', bandFill: 'Dots between the curves',
     adjust: 'Adjust', posterize: 'Few tones', levels: 'How many tones', edges: 'Edges only', edgeAmt: 'Edge strength',
     edgesHint: 'Shapes only show where the picture changes: the outline of things.',
     paint: 'Brush', paintOn: 'Paint on the picture', paintOp: 'The brush', p_invert: 'Inverts', p_color: 'Swaps the color', p_erase: 'Erases', p_mode: 'Another style',
@@ -159,6 +161,8 @@ export const textureState = {
   paintOn: false,
   paintOp: 'invert',
   mode2: 'dither',
+  bands: 8,
+  bandFill: true,
   brush: 4,
   eraser: false,
   maskOn: false,
@@ -197,6 +201,7 @@ const PRESETS = [
   { id: 'drip', name: { pt: 'Tinta escorrendo', en: 'Dripping ink' }, state: { source: 'gradient', mode: 'dither', cell: 9, dist: 'drip', amount: 70, color: 'two' } },
   { id: 'fit', name: { pt: 'Encaixe', en: 'Fit' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'fit', cell: 12, dist: 'flow', amount: 25, contrast: 160 } },
   { id: 'edges', name: { pt: 'Só contornos', en: 'Outlines only' }, state: { source: 'noise', noise: 'veins', scale: 2, mode: 'tone', cell: 8, edges: true, edgeAmt: 60, dist: 'flow', amount: 40 } },
+  { id: 'contour', name: { pt: 'Mapa', en: 'Map' }, state: { source: 'noise', noise: 'cloud', scale: 3, mode: 'contour', cell: 9, bands: 9, contrast: 150 } },
   { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, state: { source: 'gradient', mode: 'fit', cell: 16, posterize: true, levels: 3, dist: 'swirl', amount: 50 } },
   { id: 'word', name: { pt: 'Letreiro', en: 'Sign' }, state: { source: 'noise', noise: 'cloud', mode: 'dither', cell: 7, maskOn: true, maskText: 'KA\nTA', maskSide: 'in', layer2: 'outline', l2Mult: 4, dist: 'flow', amount: 40 } },
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
@@ -205,7 +210,7 @@ const PRESETS = [
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
   scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
-  detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
+  detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], bands: [3, 24, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
 const LINK_OPTIONS = {
@@ -213,8 +218,8 @@ const LINK_OPTIONS = {
   source: ['noise', 'gradient', 'reaction'],
   noise: ['cloud', 'cells', 'veins', 'grain'],
   reaction: ['spots', 'maze', 'coral', 'split'],
-  mode: ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'],
-  mode2: ['tone', 'halftone', 'dither', 'fit', 'ink'],
+  mode: ['tone', 'halftone', 'dither', 'fit', 'contour', 'lines', 'ink'],
+  mode2: ['tone', 'halftone', 'dither', 'fit', 'contour', 'ink'],
   reveal: ['none', 'center', 'sweep', 'tone', 'split'],
   dist: ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'],
   color: ['palette', 'two'],
@@ -629,7 +634,7 @@ export const textureModule = {
       if (!own()) S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
-      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'ink', 'ink']);
+      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'contour', 'contour', 'ink', 'ink']);
       S.inks = pick([2, 3, 3, 4]);
       S.inkSlip = pick([0, 15, 30, 60]);
       S.inkAngle = pick([0, 15, 30, 45]);
@@ -804,11 +809,13 @@ export const textureModule = {
 
       // textura
       const modeEls = [
-        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'lines', 'ink'], { rebuild: true }),
+        seg('mode', ['tone', 'halftone', 'dither', 'fit', 'contour', 'lines', 'ink'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
         createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
       ];
       const inky = S.mode === 'ink';
+      if (S.mode === 'contour')
+        modeEls.push(createStepper({ label: tl('bands'), min: 3, max: 24, step: 1, value: S.bands, onChange: (v) => ((S.bands = v), update()) }).el, toggle('bandFill'));
       if (inky) {
         const max = inkCount(paletteFromPattern(patternState));
         if (max > 1) modeEls.push(createStepper({ label: tl('inks'), min: 2, max, step: 1, value: Math.min(S.inks, max), onChange: (v) => ((S.inks = v), update()) }).el);
@@ -825,9 +832,9 @@ export const textureModule = {
           );
       }
       // no encaixe a forma e o giro já vêm da imagem
-      if (S.mode === 'halftone' || S.mode === 'dither' || inky) modeEls.push(toggle('mix'));
-      if (S.mode !== 'lines' && S.mode !== 'fit') modeEls.push(toggle('turn'));
-      if (S.mode !== 'lines' && S.mode !== 'fit' && !inky) modeEls.push(toggle('flowAlign'));
+      if (S.mode === 'halftone' || S.mode === 'dither' || S.mode === 'contour' || inky) modeEls.push(toggle('mix'));
+      if (!['lines', 'fit', 'contour'].includes(S.mode)) modeEls.push(toggle('turn'));
+      if (!['lines', 'fit', 'contour'].includes(S.mode) && !inky) modeEls.push(toggle('flowAlign'));
       if (S.mode !== 'lines' && !inky) {
         modeEls.push(
           createSegmented({
@@ -878,7 +885,7 @@ export const textureModule = {
         paintEls.push(
           createSegmented({
             label: tl('mode2'),
-            options: ['tone', 'halftone', 'dither', 'fit', ...(inky ? [] : ['ink'])].map((v) => ({ value: v, label: tl('m_' + v) })),
+            options: ['tone', 'halftone', 'dither', 'fit', 'contour', ...(inky ? [] : ['ink'])].map((v) => ({ value: v, label: tl('m_' + v) })),
             value: S.mode2,
             onChange: (v) => ((S.mode2 = v), update()),
           }).el

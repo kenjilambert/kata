@@ -70,6 +70,8 @@ const L = {
     defaultWords: 'KATA\nFORMA\nRITMO', wordHold: 'Tempo parado', wordWay: 'Jeito da viagem', ww_hop: 'Salto', ww_swirl: 'Giro', ww_burst: 'Explode', ww_rain: 'Cascata', c_word: 'Palavra', moveSpeed: 'Velocidade da viagem',
     h_tiles: 'Com as formas viajando, a borda da letra é feita de casas.',
     mo_fall: 'Cair', fitWidth: 'Encher a largura', h_fit: 'Cada linha cresce até a largura do quadro. Palavra curta fica gigante.', fitSize: 'Tamanho do bloco', fitGap: 'Vão entre linhas',
+    slice: 'Quanto desliza', sliceN: 'Fatias', sliceDir: 'Corte', sd_h: 'Deitado', sd_v: 'Em pé', sliceMove: 'Mexer as fatias',
+    echo: 'Eco', echoGap: 'Distância do eco', echoAngle: 'Direção do eco',
     shapeAuto: 'Auto', noBg: 'Sem fundo', h_noBg: 'PNG, SVG e imagem copiada saem transparentes. O vídeo sai com a cor do fundo.', saveFail: 'Não deu pra salvar. Tente um tamanho menor.',
   },
   en: {
@@ -112,6 +114,8 @@ const L = {
     defaultWords: 'KATA\nSHAPE\nBEAT', wordHold: 'Time on hold', wordWay: 'How they travel', ww_hop: 'Hop', ww_swirl: 'Swirl', ww_burst: 'Burst', ww_rain: 'Cascade', c_word: 'Word', moveSpeed: 'Travel speed',
     h_tiles: 'With the shapes traveling, the edge of the letter is made of tiles.',
     mo_fall: 'Fall', fitWidth: 'Fill the width', h_fit: 'Each line grows to the width of the frame. Short words get huge.', fitSize: 'Block size', fitGap: 'Gap between lines',
+    slice: 'How far they slide', sliceN: 'Slices', sliceDir: 'Cut', sd_h: 'Across', sd_v: 'Down', sliceMove: 'Move the slices',
+    echo: 'Echo', echoGap: 'Echo distance', echoAngle: 'Echo direction',
     shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
 };
@@ -163,6 +167,13 @@ export const typeState = {
   rows: 5,
   offset: 25,
   rowAlt: 'colors',
+  slice: 20,
+  sliceN: 1,
+  sliceDir: 'h',
+  sliceMove: false,
+  echo: 0,
+  echoGap: 30,
+  echoAngle: 45,
   // blocos 3D
   depth3d: false,
   depth: 100,
@@ -204,6 +215,8 @@ const PRESETS = [
   { id: 'arch', name: { pt: 'Arco', en: 'Arch' }, state: { text: 'KATA', mode: 'pixel', cell: 8, size: 100, curve: 'arc', bend: 60, colorBy: 'letter' } },
   { id: 'wheel', name: { pt: 'Roda', en: 'Wheel' }, state: { text: 'KATA KATA', mode: 'pixel', cell: 7, curve: 'circle', bend: 100, mix: true, turn: 'rhythm', colorBy: 'letter' } },
   { id: 'wall', name: { pt: 'Parede', en: 'Wall' }, state: { mode: 'pixel', cell: 8, repeat: true, rows: 6, offset: 30, rowAlt: 'colors', corners: true } },
+  { id: 'sliced', name: { pt: 'Fatiado', en: 'Sliced' }, state: { mode: 'pixel', cell: 12, corners: false, fitWidth: true, slice: 12, sliceN: 10, colorBy: 'line' } },
+  { id: 'echo', name: { pt: 'Eco', en: 'Echo' }, state: { mode: 'pixel', cell: 10, corners: true, scale: 90, colorBy: 'line', echo: 4, echoGap: 28, echoAngle: 40 } },
   { id: 'ring', name: { pt: 'Anéis', en: 'Rings' }, state: { mode: 'outline', cell: 7, rings: 3, mix: true, colorBy: 'tone' } },
   { id: 'halo', name: { pt: 'Aura', en: 'Halo' }, state: { mode: 'outline', cell: 8, rings: 3, ringDir: 'out', spacing: 130, colorBy: 'tone' } },
   { id: 'stitch', name: { pt: 'Costura', en: 'Stitch' }, state: { mode: 'outline', cell: 9, rings: 1, follow: true, spacing: 120 } },
@@ -222,7 +235,7 @@ const PRESETS = [
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
-  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], wordHold: [2, 40], seed: [1, 996],
+  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], seed: [1, 996],
 };
 const ENUMS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
@@ -234,6 +247,7 @@ const ENUMS = {
   colorBy: ['cell', 'letter', 'line', 'tone'],
   curve: ['none', 'arc', 'circle', 'wave', 'bulge', 'skew'],
   rowAlt: ['none', 'mirror', 'colors'],
+  sliceDir: ['h', 'v'],
   extDir: ['ul', 'ur', 'dl', 'dr'],
   bgPat: ['none', 'dots', 'full'],
   motion: ['none', 'wave', 'spin', 'assemble', 'type', 'breathe', 'fall'],
@@ -619,6 +633,12 @@ export const typeModule = {
       S.bend = pick([30, 50, 70]);
       S.repeat = S.curve === 'none' && Math.random() < 0.25;
       S.rows = pick([3, 4, 5, 6]);
+      S.slice = pick([10, 15, 30]);
+      S.sliceN = S.repeat || Math.random() > 0.18 ? 1 : pick([5, 8, 12]);
+      S.sliceDir = pick(['h', 'h', 'v']);
+      S.sliceMove = false;
+      S.echo = !S.repeat && Math.random() < 0.18 ? pick([2, 3, 5]) : 0;
+      S.echoAngle = pick([40, 90, 140, 320]);
       S.colorBy = pick(['cell', 'cell', 'letter', 'line', 'tone']);
       // quase sempre parado: letra é coisa de pôster
       S.motion = Math.random() < 0.2 ? pick(motions().slice(1)) : 'none';
@@ -888,6 +908,20 @@ export const typeModule = {
                   seg('rowAlt', ['none', 'mirror', 'colors'], { prefix: 'ra_' }),
                 ]
               : []),
+            createStepper({ label: tl('sliceN'), min: 1, max: 24, step: 1, value: S.sliceN, onChange: (v) => { const flip = S.sliceN > 1 !== v > 1; S.sliceN = v; update(); if (flip) buildSidebar(); } }).el,
+            ...(S.sliceN > 1
+              ? [
+                  slider('slice', 0, 100, 5),
+                  seg('sliceDir', ['h', 'v'], { prefix: 'sd_' }),
+                ]
+              : []),
+            // vazado, a letra é buraco: não tem o que repetir atrás
+            ...(S.knock && S.bgPat === 'full'
+              ? []
+              : [
+                  createStepper({ label: tl('echo'), min: 0, max: 6, step: 1, value: S.echo, onChange: (v) => { const flip = !S.echo !== !v; S.echo = v; update(); if (flip) buildSidebar(); } }).el,
+                  ...(S.echo ? [slider('echoGap', 5, 150, 5), createSlider({ label: tl('echoAngle'), min: 0, max: 355, step: 5, value: S.echoAngle, def: DEFAULT_STATE.echoAngle, formatValue: (v) => `${v}°`, onChange: (v) => ((S.echoAngle = v), update()) }).el] : []),
+                ]),
           ],
           { id: 'tp-layout' }
         )
@@ -913,7 +947,7 @@ export const typeModule = {
       const loose = S.words || S.motion === 'fall';
       if (m === 'fill') drawEls.push(...(loose ? [hint(tl('h_tiles'))] : [toggle('crisp', true), toggle('solid')]));
       // blocos 3D (na Preenchida com borda exata a letra é plana: não entra)
-      const flatFill = m === 'fill' && S.crisp && !loose && !S.repeat && S.curve === 'none';
+      const flatFill = m === 'fill' && S.crisp && !loose && !S.repeat && S.curve === 'none' && S.sliceN < 2;
       if (!flatFill) {
         drawEls.push(toggle('depth3d', true));
         if (S.depth3d) drawEls.push(hint(tl('h_depth3d')), slider('depth', 20, 200, 10), seg('extDir', ['ul', 'ur', 'dl', 'dr'], { prefix: 'e_' }));
@@ -948,12 +982,13 @@ export const typeModule = {
       // a velocidade vale também pro letreiro e pra curva andando (mesma regra do motor)
       const falling = S.motion === 'fall'; // a pilha é fixa: curva e fileiras ficam paradas
       const travels = S.words && parseWords(wordText()).length > 1;
-      if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed' }));
+      if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove) || (S.sliceN > 1 && S.sliceMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed' }));
       if (S.curve !== 'none' && !falling) motEls.push(toggle('curveMove', true));
       if (S.repeat && !falling) motEls.push(toggle('marquee', true));
+      if (S.sliceN > 1 && !falling) motEls.push(toggle('sliceMove', true));
       motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
       if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
-      const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.hover !== 'off';
+      const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.sliceMove || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
       exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }) });
       sidebar.appendChild(exportSec.el);

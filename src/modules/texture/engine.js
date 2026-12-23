@@ -55,6 +55,8 @@ uniform int uMaskOn;      // 0 nada, 1 só dentro das letras, 2 só fora
 uniform int uLevels;      // poucos tons: 0 desligado, 2 a 6
 uniform float uEdge;      // só as bordas: 0 desligado, até 1
 uniform vec4 uQuad[64];   // encaixe: quanto cada forma (e giro) enche cada quarto da casa
+uniform float uBands;      // curvas de nível: quantas
+uniform int uBandFill;    // 1 = pontos miúdos nas faixas entre as curvas
 uniform int uData;        // 1 = passada de dados pro SVG (uma casa por pixel)
 out vec4 outColor;
 
@@ -322,6 +324,22 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
       C.ang = 0.0;
       C.ci = inkIdx(sc, t * 0.7);
     }
+  } else if (mode == 5) {
+    // curvas de nível: as formas andam em fila por onde o tom é o mesmo
+    vec2 o = cs / uRes;
+    vec4 q = tone4(cuv, vec2(o.x, 0.0), vec2(-o.x, 0.0), vec2(0.0, o.y), vec2(0.0, -o.y), row);
+    vec2 gr = vec2(q.x - q.y, q.z - q.w) * 0.5;
+    float raw = tone(sc);
+    float b = (op == 1 ? 1.0 - raw : raw) * uBands;
+    float near = min(fract(b), 1.0 - fract(b)) / max(length(gr) * uBands, 1e-4); // distância em casas
+    int line = int(floor(b + 0.5));
+    bool on = near < 0.62 && line > 0 && float(line) < uBands;
+    int n = max(uToneN, 1);
+    int k = on ? line : int(floor(b)) + 1;
+    C.shape = pick;
+    if (on) C.ang = atan(gr.y, gr.x);
+    else C.size = 0.3;
+    if (on || uBandFill == 1) C.ci = uColor == 2 ? nearestIdx(sc) : uColor == 1 ? 0 : k % n;
   } else {
     // forma por tom: claro pede forma vazia, escuro forma cheia
     int n = max(uShapeN, 1);
@@ -466,7 +484,7 @@ const lum = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4 };
+const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4, contour: 5 };
 const PAINT_OPS = { invert: 1, color: 2, erase: 3, mode: 4 };
 const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3 };
 const DISTS = { none: 0, wave: 1, flow: 2, swirl: 3, glitch: 4, mirror: 5, drip: 6 };
@@ -577,7 +595,7 @@ export function createTextureEngine(canvas) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
   const UP = {};
-  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uQuad', 'uData', 'uPre']) {
+  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
     U[n] = gl.getUniformLocation(prog, n);
     UP[n] = gl.getUniformLocation(preProg, n);
   }
@@ -1155,6 +1173,8 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uTurn, opts.turn ? 1 : 0);
     gl.uniform1f(U.uSeed, opts.seed % 997);
     gl.uniform1i(U.uMode2, MODES[opts.mode2] ?? 1);
+    gl.uniform1f(U.uBands, Math.max(3, Math.min(24, opts.bands || 8)));
+    gl.uniform1i(U.uBandFill, opts.bandFill === false ? 0 : 1);
     gl.uniform1i(U.uPaintOp, paint.used ? PAINT_OPS[opts.paintOp] ?? 0 : 0);
     gl.uniform1i(U.uMaskOn, maskText && opts.maskOn ? (opts.maskSide === 'out' ? 2 : 1) : 0);
     gl.uniform1i(U.uLevels, opts.posterize ? Math.max(2, Math.min(6, opts.levels || 3)) : 0);
