@@ -1,5 +1,6 @@
 import { swapIn } from '../motion.js';
-import { waitInButton } from '../loader.js';
+import { workInButton } from '../loader.js';
+import { burst } from '../press.js';
 
 export function createButton({ label, variant = 'default', icon, onClick }) {
   const btn = document.createElement('button');
@@ -18,10 +19,14 @@ export function createButton({ label, variant = 'default', icon, onClick }) {
   labelSpan.className = 'control-button-label';
   labelSpan.textContent = label;
   btn.appendChild(labelSpan);
+  // baixar arquivo demora e trava a página: o botão avisa antes de começar, e
+  // cliques seguidos contam como um só
+  let lastClick = -Infinity;
   btn.addEventListener('click', (e) => {
-    const job = onClick?.(e);
-    // o PNG grande demora: o botão mostra que está trabalhando
-    if (job?.then && btn.classList.contains('dk-png')) waitInButton(btn, job);
+    if (!btn.matches('.dk-png, .dk-file')) return onClick?.(e);
+    const again = performance.now() - lastClick < 1000;
+    lastClick = performance.now();
+    if (!again && !btn.classList.contains('is-waiting')) workInButton(btn, () => onClick?.(e));
   });
   return { el: btn };
 }
@@ -46,6 +51,7 @@ export function setButtonLabel(el, text) {
 // pra reiniciar a animação do zero mesmo se a pessoa clicar de novo antes
 // da anterior terminar.
 export function flashExportSuccess(el) {
+  burst(el);
   el.classList.remove('export-flash');
   void el.offsetWidth;
   el.classList.add('export-flash');

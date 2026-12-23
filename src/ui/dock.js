@@ -58,6 +58,8 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
   }
   elOf(png)?.classList.add('dk-png');
   elOf(video)?.classList.add('dk-video');
+  // GIF grava e tem contagem própria; SVG e Illustrator saem de uma vez
+  for (const b of other.map(elOf)) if (b && !/gif/i.test(b.textContent)) b.classList.add('dk-file');
   // criar e baixar dividem a linha quando cabem; senão, uma embaixo da outra
   const tail = document.createElement('div');
   tail.className = 'ob-dock-tail';

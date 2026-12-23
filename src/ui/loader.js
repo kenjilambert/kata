@@ -40,20 +40,26 @@ export function showWhile(promise, host, kind = 'tiles', delay = 220) {
   return promise;
 }
 
-/** O mesmo, dentro de um botão: o texto dá lugar às peças. */
-export function waitInButton(el, promise) {
-  let mark = null;
-  const timer = setTimeout(() => {
-    mark = createLoader('dots');
-    el.classList.add('is-waiting');
-    el.setAttribute('aria-busy', 'true');
-    el.append(mark);
-  }, 260);
-  const end = () => {
-    clearTimeout(timer);
-    mark?.remove();
-    el.classList.remove('is-waiting');
-    el.removeAttribute('aria-busy');
-  };
-  promise.then(end, end);
+/** O mesmo, dentro de um botão: as peças aparecem na hora, e só então a conta começa. */
+export async function workInButton(el, job) {
+  const mark = createLoader('dots');
+  el.classList.add('is-waiting');
+  el.setAttribute('aria-busy', 'true');
+  el.append(mark);
+  const from = performance.now();
+  // dois quadros: o primeiro ainda não foi pintado (aba escondida não tem quadro)
+  await new Promise((r) => {
+    const t = setTimeout(r, 120);
+    requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(t), r())));
+  });
+  try {
+    await job();
+  } finally {
+    // curto demais viraria uma piscada
+    setTimeout(() => {
+      mark.remove();
+      el.classList.remove('is-waiting');
+      el.removeAttribute('aria-busy');
+    }, Math.max(0, 300 - (performance.now() - from)));
+  }
 }

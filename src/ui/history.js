@@ -3,6 +3,7 @@
 // (a aba decide o que é isso em capture/restore). O histórico fica na memória
 // por aba: trocar de aba e voltar não perde nada; recarregar a página perde.
 import { getLang } from '../core/i18n.js';
+import { burst } from './press.js';
 import { createButton } from './controls/button.js';
 import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
@@ -301,6 +302,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       const saved = await addToGallery({ tab: id, snap, thumb: thumbFromCanvas(src), ratio: src?.width && src?.height ? src.width / src.height : 1 });
       if (entry) entry.saved = saved;
       paintSaved();
+      burst(bar.saveBtn, 8);
       showToast(tl('saved'), { kind: 'success', duration: 1800 });
     } catch (err) {
       console.error(err);

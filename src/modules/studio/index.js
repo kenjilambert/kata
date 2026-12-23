@@ -3711,6 +3711,7 @@ export const studioModule = {
       pngBtn = createButton({ label: tl('png'), onClick: savePng });
       recBtn = createButton({ label: tl('record'), onClick: recordVideo });
       pngBtn.el.classList.add('dk-png');
+      svgBtn.el.classList.add('dk-file');
       recBtn.el.classList.add('dk-video');
       show(tl('out'), [div('ob-dock-row pp-save', pngBtn.el, recBtn.el, svgBtn.el), ...loose(exportSec.el)]);
     }

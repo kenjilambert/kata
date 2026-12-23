@@ -2129,30 +2129,7 @@ body {
   border-color: var(--accent-2);
 }
 
-/* feedback de toque — encolhe de leve ao pressionar (dedo ou clique) em
-   tudo que é botão/aba/pílula clicável do app. Sem isso, num touchscreen
-   não tem confirmação nenhuma de "eu toquei aqui" até o efeito (a troca de
-   painel, o preview mudando) acontecer — parece menos responsivo/vivo do
-   que realmente é. */
-.control-button:active,
-.gi-stage-tabs-label:active,
-.frame-picker-tile:active,
-.lang-button:active,
-.toggle-switch:active,
-.draw-close-btn:active,
-.preset-delete-button:active {
-  transform: scale(0.97);
-  /* desce rápido no aperto e volta com calma */
-  transition-duration: var(--dur-press);
-}
-/* botão só de ícone é pequeno: 0.97 quase não aparece */
-.dk-icon:active,
-.kh-save:active,
-.kh-back:active,
-.kh-forward:active {
-  transform: scale(0.92);
-}
-
+/* o aperto de todo botão mora em ui/press.js */
 .control-button-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -6043,3 +6020,7 @@ button.ph-fx-line { width: 100%; min-height: 30px; border: 0; background: none; 
 button.ph-fx-line:hover { color: var(--text); }
 button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .ph-rename { flex: 1; min-width: 0; height: 34px; padding: 0 8px; }
+
+/* deu certo: peças do Azulejo saltam do botão (ui/press.js) */
+.kt-burst { position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
+.kt-burst i { position: absolute; display: block; }
