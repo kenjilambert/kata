@@ -3,6 +3,7 @@
 import { answer, sameSite, body, json, Stop, whoIs, mustBe, openSession, cookie, readCookie, random, putChallenge, takeChallenge, newAccount, cleanName, now, b64u, sha256, shortCode, renew } from '../../../servidor/base.js';
 import { ALGS, checkNew, checkLogin, challengeOf } from '../../../servidor/chave.js';
 import { NETS, ready } from '../../../servidor/redes.js';
+import { mailOn, cleanMail, sendLetter, openLetter, sweep } from '../../../servidor/carta.js';
 
 const go = (to, ...cookies) => {
   const h = new Headers({ Location: to, 'Cache-Control': 'no-store' });
@@ -24,9 +25,10 @@ const relay = () =>
 const viasOf = async (db, id) => (await db.prepare('SELECT via FROM acesso WHERE conta = ?').bind(id).all()).results.map((r) => r.via);
 
 const GET = {
-  async ''({ request, env }) {
+  async ''({ request, env, waitUntil }) {
+    if (mailOn(env)) waitUntil?.(sweep(env.CONTAS).catch(() => {}));
     const me = await whoIs(env.CONTAS, request);
-    return json({ conta: me && { id: me.id, nome: me.nome, vias: await viasOf(env.CONTAS, me.id) }, redes: ready(env) }, 200, me ? await renew(env.CONTAS, request) : {});
+    return json({ conta: me && { id: me.id, nome: me.nome, vias: await viasOf(env.CONTAS, me.id) }, redes: ready(env), email: mailOn(env) }, 200, me ? await renew(env.CONTAS, request) : {});
   },
   async ir({ request, env }, via) {
     if (!Object.hasOwn(NETS, via) || !ready(env).includes(via)) throw new Stop(404, 'rede');
@@ -42,6 +44,24 @@ const GET = {
     return done(how, ...cookies);
   },
 };
+/** A pessoa provou quem é: soma à conta aberta, entra ou cria. [como, cookies] */
+async function enter(db, request, from, via, sub, name) {
+  const had = await db.prepare('SELECT conta FROM acesso WHERE via = ? AND sub = ?').bind(via, sub).first();
+  if (from) {
+    const me = await whoIs(db, request);
+    if (me?.id !== from) throw new Stop(400, 'rede');
+    if (had && had.conta !== me.id) return ['outra'];
+    if (!had) await link(db, me.id, via, sub).run();
+    return ['somou'];
+  }
+  let id = had?.conta;
+  if (!id) {
+    const a = await newAccount(db, name);
+    await db.batch([a.make, link(db, a.id, via, sub)]);
+    id = a.id;
+  }
+  return [had ? 'entrou' : 'criou', await openSession(db, id)];
+}
 /** Fecha a ida à rede: [como terminou, cookies]. proof é o código ou o crachá. */
 async function finish({ request, env }, via, state, proof) {
   const off = cookie('ida', '', 0);
@@ -52,22 +72,8 @@ async function finish({ request, env }, via, state, proof) {
     if (p.via !== via) throw new Stop(400, 'rede');
     if (!proof) return ['desistiu', off];
     const { sub, name } = await NETS[via].who(env, proof, p);
-    const db = env.CONTAS;
-    const me = await whoIs(db, request);
-    const had = await db.prepare('SELECT conta FROM acesso WHERE via = ? AND sub = ?').bind(via, sub).first();
-    if (p.de) {
-      if (me?.id !== p.de) throw new Stop(400, 'rede');
-      if (had && had.conta !== me.id) return ['outra', off];
-      if (!had) await link(db, me.id, via, sub).run();
-      return ['somou', off];
-    }
-    let id = had?.conta;
-    if (!id) {
-      const a = await newAccount(db, name);
-      await db.batch([a.make, link(db, a.id, via, sub)]);
-      id = a.id;
-    }
-    return [had ? 'entrou' : 'criou', off, await openSession(db, id)];
+    const [how, ...cookies] = await enter(env.CONTAS, request, p.de, via, sub, name);
+    return [how, off, ...cookies];
   } catch (err) {
     if (!(err instanceof Stop)) console.error('volta', err.stack || err.message);
     return ['falhou', off];
@@ -75,14 +81,30 @@ async function finish({ request, env }, via, state, proof) {
 }
 const link = (db, conta, via, sub, key = null, alg = null, count = 0) => db.prepare('INSERT INTO acesso (via, sub, conta, chave, alg, contador, criado) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(via, sub, conta, key, alg, count, now());
 
+const ended = (how, cookies) => {
+  const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  cookies.forEach((c) => h.append('Set-Cookie', c));
+  return new Response(JSON.stringify({ como: how }), { headers: h });
+};
 const POST = {
   async volta(ctx, via) {
     if (!Object.hasOwn(NETS, via) || !NETS[via].token || !ready(ctx.env).includes(via)) throw new Stop(404, 'rede');
     const d = await body(ctx.request);
     const [how, ...cookies] = await finish(ctx, via, String(d.state || ''), String(d.cracha || ''));
-    const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    cookies.forEach((c) => h.append('Set-Cookie', c));
-    return new Response(JSON.stringify({ como: how }), { headers: h });
+    return ended(how, cookies);
+  },
+  // código por email: o pedido fica preso a este navegador por um cookie
+  async carta({ request, env }) {
+    if (!mailOn(env)) throw new Stop(404, 'rede');
+    const d = await body(request);
+    const id = await sendLetter(env, { mail: cleanMail(d.email), lang: d.lingua === 'en' ? 'en' : 'pt', from: (await whoIs(env.CONTAS, request))?.id || '', ip: request.headers.get('CF-Connecting-IP') });
+    return json({ ok: true }, 200, { 'Set-Cookie': cookie('carta', id, 600) });
+  },
+  async abrir({ request, env }) {
+    if (!mailOn(env)) throw new Stop(404, 'rede');
+    const { sub, from } = await openLetter(env.CONTAS, readCookie(request, 'carta'), (await body(request)).codigo);
+    const [how, ...cookies] = await enter(env.CONTAS, request, from, 'email', sub);
+    return ended(how, [cookie('carta', '', 0), ...cookies]);
   },
   // o começo dos dois caminhos da chave de acesso
   async desafio({ request, env }) {
@@ -150,7 +172,7 @@ const POST = {
   async apagar({ request, env }) {
     const db = env.CONTAS;
     const me = await mustBe(db, request);
-    await db.batch(['peca', 'foto', 'acesso', 'sessao'].map((t) => db.prepare(`DELETE FROM ${t} WHERE conta = ?`).bind(me.id)).concat(db.prepare('DELETE FROM conta WHERE id = ?').bind(me.id)));
+    await db.batch(['peca', 'foto', 'acesso', 'sessao', 'carta'].map((t) => db.prepare(`DELETE FROM ${t} WHERE conta = ?`).bind(me.id)).concat(db.prepare('DELETE FROM conta WHERE id = ?').bind(me.id)));
     return json({ ok: true }, 200, { 'Set-Cookie': cookie('kata', '', 0) });
   },
 };

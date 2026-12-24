@@ -28,7 +28,7 @@ const write = (k, v) => {
 };
 let local = read(KEY);
 if (local && !local.id) local = null;
-const S = { account: null, nets: [], state: local ? 'wait' : 'out', used: 0, limit: 0, big: 0, count: 0 };
+const S = { account: null, nets: [], mail: false, state: local ? 'wait' : 'out', used: 0, limit: 0, big: 0, count: 0 };
 const listeners = new Set();
 export const onAccount = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const tell = () => listeners.forEach((f) => f(S));
@@ -68,7 +68,7 @@ export async function loadAccount() {
     local.nome = d.conta.nome;
     save();
   } else if (local) forget();
-  set({ account: d.conta, nets: d.redes, state: d.conta ? (S.state === 'out' ? 'wait' : S.state) : 'out' });
+  set({ account: d.conta, nets: d.redes, mail: !!d.email, state: d.conta ? (S.state === 'out' ? 'wait' : S.state) : 'out' });
   return d.conta;
 }
 function forget() {
@@ -115,6 +115,14 @@ export const makeCode = async () => (await ask('conta/codigo', 'POST')).codigo;
 export async function useCode(codigo) {
   await ask('conta/usar', 'POST', { codigo });
   await entered('entrou');
+}
+
+// ---- código por email ----
+export const askLetter = (email, lingua) => ask('conta/carta', 'POST', { email, lingua });
+export async function openLetter(codigo) {
+  const { como } = await ask('conta/abrir', 'POST', { codigo });
+  await entered(como);
+  return como;
 }
 
 // ---- redes: abrem numa janelinha, a arte aberta fica onde está ----

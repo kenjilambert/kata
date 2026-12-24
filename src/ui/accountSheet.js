@@ -1,7 +1,7 @@
 // Janela da conta: entrar com digital, rosto, PIN ou uma rede; ver o que está
 // guardado; sair e apagar. O botão do topo e o do menu do celular abrem ela.
 import { getLang, onLangChange } from '../core/i18n.js';
-import { account, onAccount, onEnter, loadAccount, sync, canPasskey, createPasskey, usePasskey, makeCode, useCode, openNet, rename, leaveAccount, eraseAccount, isIn } from '../core/account.js';
+import { account, onAccount, onEnter, loadAccount, sync, canPasskey, createPasskey, usePasskey, makeCode, useCode, askLetter, openLetter, openNet, rename, leaveAccount, eraseAccount, isIn } from '../core/account.js';
 import { showToast } from './toast.js';
 
 const L = {
@@ -13,6 +13,8 @@ const L = {
     s_wait: 'Conferindo sua conta', s_busy: 'Guardando suas peças', s_ok: 'Tudo guardado', s_fail: 'Sem conexão com a conta. Suas peças continuam aqui e sobem depois.', s_full: 'Sua conta está cheia. Apague peças que não usa e tente de novo.', s_big: (n) => (n === 1 ? '1 peça é grande demais pra conta e ficou só neste aparelho.' : `${n} peças são grandes demais pra conta e ficaram só neste aparelho.`),
     now: 'Conferir agora', ways: 'Formas de entrar', chave: 'Digital, rosto ou PIN', add: 'Somar', more: 'Somar outra', other: 'Entrar em outro aparelho', otherHow: 'No outro aparelho, abra Entrar, Já tenho conta e digite este código. Vale por 10 minutos, uma vez só.', code: 'Código', codeGo: 'Entrar', codeHow: 'Já entrou em outro aparelho? Abra Conta nele e peça um código.', e_code: 'Esse código não vale mais. Peça outro.', out: 'Sair', outWipe: 'Sair e limpar daqui', outHint: 'Num computador emprestado, saia e limpe: as peças saem daqui e continuam na conta.',
     erase: 'Apagar minha conta', eraseSure: 'Apagar mesmo? Não tem volta', erased: 'Conta apagada. As peças deste aparelho continuam aqui', left: 'Você saiu da conta',
+    mail: 'Email', mailAsk: 'Entrar com email', mailHint: 'Mando um código de 6 números. Sem senha.', yours: 'Seu email', send: 'Mandar código', back: 'Voltar', sentTo: (m) => `Código enviado pra ${m}. Se não aparecer, olhe no spam.`, six: 'Código de 6 números', again: 'Mandar outro', againIn: (n) => `Mandar outro em ${n}s`, sent: 'Mandei outro código', callMe: 'Como te chamo?', ready: 'Pronto', later: 'Agora não',
+    e_mail: 'Confira o email.', e_six: 'Código errado ou vencido. Confira ou peça outro.', e_wait: 'Espere um pouco antes de pedir outro código.', e_many: 'Muitos códigos por hoje. Entre de outra forma ou tente amanhã.', e_send: 'O email não saiu. Tente de novo ou entre de outra forma.',
     entrou: 'Você entrou', criou: 'Conta criada', somou: 'Agora dá pra entrar por aí também', desistiu: 'Você não terminou de entrar', falhou: 'Não deu pra entrar. Tente de novo.', outra: 'Essa conta já é de outra pessoa no Kata.',
     e_unknown: 'Não achei uma conta com essa chave. Crie uma em Primeira vez.', e_cancel: 'Entrada cancelada', e_net: 'Sem conexão. Tente de novo.', none: 'Este navegador não aceita digital, rosto ou PIN. Tente num navegador atualizado.',
   },
@@ -24,6 +26,8 @@ const L = {
     s_wait: 'Checking your account', s_busy: 'Saving your pieces', s_ok: 'Everything saved', s_fail: "Can't reach the account. Your pieces are still here and go up later.", s_full: "Your account is full. Delete pieces you don't use and try again.", s_big: (n) => (n === 1 ? '1 piece is too big for the account and stayed on this device.' : `${n} pieces are too big for the account and stayed on this device.`),
     now: 'Check now', ways: 'Ways to sign in', chave: 'Fingerprint, face or PIN', add: 'Add', more: 'Add another', other: 'Sign in on another device', otherHow: 'On the other device, open Sign in, I have an account, and type this code. It works once, for 10 minutes.', code: 'Code', codeGo: 'Sign in', codeHow: 'Signed in somewhere else? Open Account there and ask for a code.', e_code: 'That code no longer works. Ask for a new one.', out: 'Sign out', outWipe: 'Sign out and clear', outHint: 'On a borrowed computer, sign out and clear: the pieces leave it and stay in your account.',
     erase: 'Delete my account', eraseSure: "Delete for real? There's no undo", erased: 'Account deleted. The pieces on this device are still here', left: 'You signed out',
+    mail: 'Email', mailAsk: 'Sign in with email', mailHint: 'You get a 6-digit code. No password.', yours: 'Your email', send: 'Send code', back: 'Back', sentTo: (m) => `Code sent to ${m}. If it doesn’t show up, check spam.`, six: '6-digit code', again: 'Send another', againIn: (n) => `Send another in ${n}s`, sent: 'I sent another code', callMe: 'What should I call you?', ready: 'Done', later: 'Not now',
+    e_mail: 'Check the email address.', e_six: 'Wrong or expired code. Check it or ask for another.', e_wait: 'Wait a moment before asking for another code.', e_many: 'Too many codes for today. Sign in another way or try tomorrow.', e_send: 'The email didn’t go out. Try again or sign in another way.',
     entrou: 'You are in', criou: 'Account created', somou: 'You can sign in that way too now', desistiu: "You didn't finish signing in", falhou: "Couldn't sign in. Try again.", outra: 'That account already belongs to someone else on Kata.',
     e_unknown: "I couldn't find an account with that key. Create one under First time.", e_cancel: 'Sign in cancelled', e_net: 'No connection. Try again.', none: "This browser doesn't support fingerprint, face or PIN. Try an updated browser.",
   },
@@ -38,6 +42,8 @@ const NETS = {
   apple: ['Apple', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>'],
   facebook: ['Facebook', '<svg viewBox="0 0 24 24"><path fill="#0866FF" d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14C17.17 2.1 15.94 2 14.64 2 11.93 2 10 3.66 10 6.7v2.8H7v4h3V22h4z"/></svg>'],
 };
+// a carta em dois triângulos do Azulejo
+const LETTER = '<svg viewBox="0 0 24 24"><path d="M2 5h20L12 13.5ZM2 8v11h20V8l-10 8.5Z" fill="currentColor"/></svg>';
 // a pessoa em duas formas do Azulejo: círculo e meio círculo
 export const PERSON = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM3 22a9 9 0 0 1 18 0Z" fill="currentColor"/></svg>';
 
@@ -54,6 +60,7 @@ const button = (text, go, main) => {
   return b;
 };
 
+const MAILS = { email: 'e_mail', espera: 'e_wait', cartas: 'e_many', envio: 'e_send' };
 let open = null;
 export function openAccount() {
   if (open) return;
@@ -61,15 +68,28 @@ export function openAccount() {
   let fresh = true; // primeira vez ou já tem conta
   let typed = '';
   let code = '';
+  let step = ''; // email: 'mail' pede o endereço, 'six' o código, 'name' o nome
+  let mail = '';
+  let wait = 0; // quando dá pra pedir outro código
+  let clock = 0;
   // um pedido por vez; cancelar no aparelho não é erro
   const tryIt = (fn) => async (b) => {
     b.disabled = true;
+    d.querySelector('.acc-err')?.remove();
     try {
       await fn();
     } catch (err) {
-      const why = err.name === 'NotAllowedError' || err.name === 'AbortError' ? 'e_cancel' : err.message === 'desconhecida' ? 'e_unknown' : err.message === 'codigo' ? 'e_code' : err instanceof TypeError ? 'e_net' : 'falhou';
+      const why = err.name === 'NotAllowedError' || err.name === 'AbortError' ? 'e_cancel' : err.message === 'desconhecida' ? 'e_unknown' : err.message === 'codigo' ? (step === 'six' ? 'e_six' : 'e_code') : MAILS[err.message] ? MAILS[err.message] : err instanceof TypeError ? 'e_net' : 'falhou';
       if (why === 'falhou') console.error('Conta', err);
-      showToast(tl(why), { kind: why === 'e_cancel' ? 'info' : 'error', duration: 4500 });
+      if (why === 'e_cancel' || !b.isConnected) showToast(tl(why), { kind: why === 'e_cancel' ? 'info' : 'error', duration: 4500 });
+      else {
+        // dentro da janela: atrás dela o aviso ficaria apagado
+        const box = b.closest('.acc-key, .acc-box, .acc-other, .acc-ways, .acc-out');
+        const say = make('p', 'acc-err', tl(why));
+        say.setAttribute('role', 'alert');
+        if (box) box.querySelector(':scope > input') ? box.querySelector(':scope > input').after(say) : box.append(say);
+        else b.before(say);
+      }
     }
     b.disabled = false;
   };
@@ -81,9 +101,69 @@ export function openAccount() {
     b.addEventListener('click', () => openNet(id));
     return b;
   };
+  const goTo = (s) => {
+    step = s;
+    paint();
+    d.scrollTop = 0;
+    d.querySelector('.acc-step input')?.focus();
+  };
+  const mailButton = () => {
+    const b = make('button', 'acc-net');
+    const ico = make('i');
+    ico.innerHTML = LETTER;
+    b.append(ico, `${tl('with')} email`);
+    b.addEventListener('click', () => goTo('mail'));
+    return b;
+  };
+  const field = (label, o) => {
+    const f = Object.assign(make('input', 'preset-name-input'), { placeholder: label, spellcheck: false, ...o });
+    f.setAttribute('aria-label', label);
+    return f;
+  };
+  const enterKey = (f, b) => f.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), b.click()));
+  const send = async () => {
+    await askLetter(mail, getLang());
+    wait = Date.now() + 46e3;
+  };
+  function mailStep() {
+    if (step === 'name') {
+      const f = field(tl('name'), { maxLength: 40, autocomplete: 'given-name' });
+      const ok = button(tl('ready'), tryIt(async () => (f.value.trim() && (await rename(f.value)), goTo(''))), true);
+      enterKey(f, ok);
+      return [make('h2', '', tl('callMe')), make('div', 'acc-key acc-step', f, ok, button(tl('later'), () => goTo('')))];
+    }
+    if (step === 'mail') {
+      const f = field(tl('yours'), { type: 'email', maxLength: 160, autocomplete: 'email', inputMode: 'email', value: mail });
+      f.addEventListener('input', () => (mail = f.value.trim()));
+      const ok = button(tl('send'), tryIt(async () => (await send(), goTo('six'))), true);
+      enterKey(f, ok);
+      return [make('h2', '', tl('mailAsk')), make('p', 'acc-hint', tl('mailHint')), make('div', 'acc-key acc-step', f, ok, button(tl('back'), () => goTo('')))];
+    }
+    const f = field(tl('six'), { maxLength: 7, autocomplete: 'one-time-code', inputMode: 'numeric' });
+    f.classList.add('acc-six');
+    const ok = button(tl('codeGo'), tryIt(async () => {
+      const how = await openLetter(f.value);
+      mail = '';
+      goTo(how === 'criou' ? 'name' : '');
+    }), true);
+    enterKey(f, ok);
+    // colou ou digitou os seis: já entra
+    f.addEventListener('input', () => f.value.replace(/\D/g, '').length === 6 && !ok.disabled && ok.click());
+    const more = button('', tryIt(async () => (await send(), showToast(tl('sent')), tick())));
+    const tick = () => {
+      clearTimeout(clock);
+      const left = Math.ceil((wait - Date.now()) / 1000);
+      more.textContent = left > 0 ? tl('againIn', left) : tl('again');
+      more.setAttribute('aria-disabled', String(left > 0));
+      if (left > 0 && more.isConnected) clock = setTimeout(tick, 1000);
+    };
+    setTimeout(tick);
+    more.addEventListener('click', (e) => Date.now() < wait && e.stopImmediatePropagation(), true);
+    return [make('h2', '', tl('mailAsk')), make('p', 'acc-hint', tl('sentTo', mail)), make('div', 'acc-key acc-step', f, ok, make('div', 'acc-two', more, button(tl('back'), () => goTo('mail'))))];
+  }
   function outside(S) {
     const kids = [make('h2', '', tl('title')), make('p', 'acc-hint', tl('hint'))];
-    if (S.nets.length) kids.push(make('div', 'acc-nets', ...S.nets.map((id) => netButton(id, `${tl('with')} ${NETS[id][0]}`))));
+    if (S.nets.length || S.mail) kids.push(make('div', 'acc-nets', ...S.nets.map((id) => netButton(id, `${tl('with')} ${NETS[id][0]}`)), ...(S.mail ? [mailButton()] : [])));
     {
       const seg = make('div', 'acc-seg');
       for (const v of [true, false]) {
@@ -149,6 +229,7 @@ export function openAccount() {
     };
     const ways = [
       ...S.nets.map((id) => way(NETS[id][1], NETS[id][0], has.has(id), small(() => openNet(id)))),
+      ...(S.mail || has.has('email') ? [way(LETTER, tl('mail'), has.has('email'), small(() => goTo('mail')))] : []),
       ...(has.has('chave') || canPasskey() ? [way(PERSON, tl('chave'), has.has('chave'), small(tryIt(() => createPasskey()), has.has('chave') && canPasskey()))] : []),
     ];
     const other = code
@@ -186,14 +267,14 @@ export function openAccount() {
     const x = make('button', 'acc-x', '×');
     x.setAttribute('aria-label', tl('close'));
     x.addEventListener('click', () => d.close());
-    d.replaceChildren(...(S.account ? inside(S) : outside(S)), make('div', 'acc-foot', link), x);
+    d.replaceChildren(...(step ? mailStep() : S.account ? inside(S) : outside(S)), make('div', 'acc-foot', link), x);
   }
   // digitando o nome, não refaz a janela por baixo do dedo
-  const calm = () => d.contains(document.activeElement) && document.activeElement.matches('input') && !!account().account;
+  const calm = () => step || (d.contains(document.activeElement) && document.activeElement.matches('input') && !!account().account);
   const offs = [onAccount(() => calm() || paint()), onLangChange(paint)];
   paint();
   d.addEventListener('click', (e) => e.target === d && d.close());
-  d.addEventListener('close', () => (offs.forEach((f) => f()), d.remove(), (open = null)));
+  d.addEventListener('close', () => (offs.forEach((f) => f()), clearTimeout(clock), d.remove(), (open = null)));
   document.body.append(d);
   d.showModal();
   loadAccount().catch(() => account().account || showToast(tl('e_net'), { kind: 'error' }));

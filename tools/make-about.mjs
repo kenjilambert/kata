@@ -88,7 +88,8 @@ const P = {
     path: '/privacidade/', h: 'Privacidade', title: 'Privacidade no Kata', desc: 'O que o Kata guarda, onde fica e como apagar.', lead: 'O Kata guarda o mínimo. Aqui está tudo, sem letra miúda.', other: ['/en/privacy/', 'English', 'en'],
     rows: [
       ['Sem conta', 'O que você cria e as fotos que usa ficam só no seu navegador.'],
-      ['Com conta', 'Fica guardado o nome que você escolheu e um número pra cada forma de entrar. Entrando por Google ou Facebook, seu primeiro nome vem de lá. Email, foto de perfil e senha não são pedidos.'],
+      ['Com conta', 'Fica guardado o nome que você escolheu e um número pra cada forma de entrar. Entrando por Google ou Facebook, seu primeiro nome vem de lá. Foto de perfil e senha não são pedidas.'],
+      ['Entrar com email', 'O Resend, serviço de envio, recebe seu email pra entregar o código e registra o envio. No Kata o email não fica: fica só um número feito dele, pra reconhecer você na volta. Pra barrar robô, seu endereço de internet vira um número embaralhado, apagado depois de um dia.'],
       ['Digital, rosto e PIN', 'Não saem do seu aparelho. O Kata só recebe uma chave pública, que sozinha não abre nada.'],
       ['Suas peças', 'Com conta, as peças da galeria e as fotos usadas nelas ficam em servidores da Cloudflare, até 60 MB. No Kata, só a sua conta abre elas.'],
       ['Cookies', 'Um cookie lembra que você entrou, e só existe se você entrar. Os do Google Analytics só entram se você aceitar.'],
@@ -102,7 +103,8 @@ const P = {
     path: '/en/privacy/', h: 'Privacy', title: 'Privacy on Kata', desc: 'What Kata stores, where it lives and how to delete it.', lead: 'Kata stores as little as it can. Here is all of it, no fine print.', other: ['/privacidade/', 'Português', 'pt-BR'],
     rows: [
       ['Without an account', 'What you make and the photos you use stay in your browser.'],
-      ['With an account', 'Kata keeps the name you picked and one number for each way you sign in. With Google or Facebook, your first name comes from them. It doesn’t ask for your email, profile picture or password.'],
+      ['With an account', 'Kata keeps the name you picked and one number for each way you sign in. With Google or Facebook, your first name comes from them. It doesn’t ask for a profile picture or password.'],
+      ['Signing in with email', 'Resend, the sending service, gets your email to deliver the code and logs the delivery. Kata doesn’t keep the email, only a number made from it, to recognise you next time. To stop bots, your internet address becomes a scrambled number, deleted after a day.'],
       ['Fingerprint, face and PIN', 'They never leave your device. Kata only gets a public key, which opens nothing on its own.'],
       ['Your pieces', 'With an account, the pieces in your gallery and the photos in them are kept on Cloudflare servers, up to 60 MB. On Kata, only your account can open them.'],
       ['Cookies', 'One cookie remembers you signed in, and it only exists if you do. Google Analytics cookies only load if you accept them.'],
