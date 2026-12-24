@@ -1,5 +1,5 @@
 // O que se mexe na página de apresentação: o mural do topo e do rodapé, o
-// dither de brincar e o padrão com defeito do contato. Só anima o que está na tela.
+// dither de brincar e as formas com defeito do contato. Só anima o que está na tela.
 import { ART, INKS, K, C, R, B, hash, shape } from './mural.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,48 +101,38 @@ if (play) {
   });
 }
 
-// padrão com defeito: faixas escorregam em corte seco, mais forte perto do
-// mouse. Mensagem enviada: tudo volta pro lugar por uns segundos
+// três formas; uma de cada vez falha: abre em fatias, em corte seco, e volta.
+// A do mouse falha na hora. Mensagem enviada: ficam inteiras por uns segundos
 const box = document.querySelector('.glitch');
 if (box) {
   let fixed = -99;
-  let near = null;
-  box.addEventListener('pointermove', (e) => (near = (e.clientY - box.getBoundingClientRect().top) / box.clientHeight));
-  box.addEventListener('pointerleave', () => (near = null));
+  let near = -1;
+  box.addEventListener('pointermove', (e) => {
+    const r = box.getBoundingClientRect();
+    near = Math.floor(((e.clientX - r.left) / Math.min(r.width, r.height * 3)) * 3);
+  });
+  box.addEventListener('pointerleave', () => (near = -1));
   document.addEventListener('kata-enviou', () => (fixed = performance.now() / 1000));
+  const CUTS = 5;
   scene(box, (g, w, h, t) => {
-    const n = w < 500 ? 8 : 12;
-    const s = w / n;
-    const rows = Math.ceil(h / s);
-    const ok = t - fixed < 5;
-    const beat = Math.floor(t * 5);
-    g.fillStyle = K;
-    g.fillRect(0, 0, w, h);
-    // o padrão certo: um azulejo de 2 × 2 que se repete
-    const tile = (i, j) => [[4, R], [1, C], [2, B], [5, C]][(i & 1) + 2 * (j & 1)];
-    const strips = rows * 4;
-    for (let k = 0; k < strips; k++) {
-      const y = (k * s) / 4;
-      const group = Math.floor(k / (2 + Math.floor(hash(beat >> 2, 5) * 4)));
-      const wild = near == null ? 0.34 : 0.34 + 0.6 * Math.max(0, 1 - Math.abs(k / strips - near) * 4);
-      const v = hash(group, beat, 7);
-      const off = ok || calm || v > wild ? 0 : Math.round((hash(group, beat, 2) - 0.5) * 8) * s * 0.5;
-      const swap = off && hash(group, beat, 4) > 0.6;
-      g.save();
-      g.beginPath();
-      g.rect(0, y, w, s / 4 + 0.5);
-      g.clip();
-      if (swap) {
-        g.fillStyle = C;
-        g.fillRect(0, y, w, s);
+    g.clearRect(0, 0, w, h);
+    const s = Math.min(w / 3, h);
+    const y = (h - s) / 2;
+    const beat = Math.floor(t * 7);
+    const turn = Math.floor(t / 1.8);
+    const failing = near >= 0 ? near : t % 1.8 < 0.9 ? turn % 3 : -1;
+    [[0, K], [1, C], [3, R]].forEach(([form, ink], i) => {
+      g.fillStyle = ink;
+      if (calm ? i !== 1 : i !== failing || t - fixed < 5) return shape(g, form, i * s, y, s);
+      for (let k = 0; k < CUTS; k++) {
+        const off = calm ? [0, 1, 0, -1, 0][k] / 5 : Math.round((hash(k, beat, i) - 0.5) * 4) / 5;
+        g.save();
+        g.beginPath();
+        g.rect(0, y + (k * s) / CUTS, w, s / CUTS + 0.5);
+        g.clip();
+        shape(g, form, i * s + off * s, y, s);
+        g.restore();
       }
-      const j = Math.floor(k / 4);
-      for (let i = -4; i < n + 4; i++) {
-        const [form, ink] = tile(i, j);
-        g.fillStyle = swap ? (ink === C ? K : ink) : ink;
-        shape(g, form, i * s + off, j * s, s);
-      }
-      g.restore();
-    }
+    });
   });
 }
