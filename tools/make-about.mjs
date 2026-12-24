@@ -172,8 +172,8 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
 .ja>div{display:grid;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
-.ja dt{font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
-.ja dd{margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
+.ja h3{margin:0;padding:0;font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
+.ja p{padding:0;margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
 .path{padding-bottom:4cqw;background:#ea4530;color:#0a0a0a}
 .path h2{padding-top:5cqw}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
@@ -279,9 +279,9 @@ const page = (t) => `${head(t)}<body>
 </header>
 <main>
 <h2 class="word">${t.more.name}</h2>
-<dl class="ja">
-${t.more.ja.map(([a, b], i) => `<div style="--c:${['#f1eec0', '#3aa1d8'][i]}"><svg viewBox="0 0 100 100" role="img" aria-label="${JA[i][0]}" lang="ja" fill="none" stroke-width="10.5"><path stroke="#0a0a0a" d="${JA[i][2]}"/><path stroke="${JA[i][1]}" d="${JA[i][3]}"/></svg><div><dt>${a}</dt><dd>${b}</dd></div></div>`).join('\n')}
-</dl>
+<div class="ja">
+${t.more.ja.map(([a, b], i) => `<div style="--c:${['#f1eec0', '#3aa1d8'][i]}"><svg viewBox="0 0 100 100" role="img" aria-label="${JA[i][0]}" lang="ja" fill="none" stroke-width="10.5"><path stroke="#0a0a0a" d="${JA[i][2]}"/><path stroke="${JA[i][1]}" d="${JA[i][3]}"/></svg><div><h3>${a}</h3><p>${b}</p></div></div>`).join('\n')}
+</div>
 <section class="path">
 <h2>${t.more.steps}</h2>
 <ol class="steps">
