@@ -72,7 +72,7 @@ body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-
 a{color:inherit}
 a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
 .mural{display:block;width:100%}
-.wrap{container-type:inline-size}
+.wrap{position:relative;container-type:inline-size}
 .top{position:relative;display:grid;grid-template-columns:repeat(8,1fr);padding:12.5cqw 0}
 .top .mural{position:absolute;inset:0;height:100%}
 .name{position:relative;grid-column:1/5;height:25cqw;display:grid;align-items:center;padding-left:2.4cqw;background:#f1eec0;color:#0a0a0a;overflow:hidden}
@@ -110,7 +110,8 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;background:#3aa1d8;color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
 .talk p{font-size:20px}
-.bug{display:block;width:min(100%,400px);aspect-ratio:4/3.5;margin:auto;touch-action:pan-y}
+.bug-home{width:224px;aspect-ratio:1;margin:-8px auto}
+.bug{position:absolute;top:0;left:0;z-index:5;width:224px;height:224px;pointer-events:none;will-change:transform}
 .talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
 .write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;background:#f1eec0;color:#0a0a0a}
 .write[hidden]{display:none}
@@ -141,6 +142,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
 h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
 .faq{grid-template-columns:1fr}.faq section{min-height:0}.faq h3{font-size:28px}
 footer{padding:16px 20px 24px}}
+@media(max-width:767px){.bug-home,.bug{width:164px}.bug{height:164px}}
 @media(max-width:380px){.say p{font-size:24px}}
 `;
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
@@ -190,7 +192,7 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#f1eec0'][i]}"><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
 </div>
 <section class="talk" id="contato">
-<div><h2>${t.talk}</h2><canvas class="bug" aria-hidden="true"></canvas><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
+<div><h2>${t.talk}</h2><div class="bug-home"></div><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
 <form class="write" novalidate hidden data-wait="${t.f.wait}" data-done="${t.f.done}" data-fail="${t.f.fail}" data-empty="${t.f.empty}" data-mail="${t.f.bad}">
 <label>${t.f.name}<input name="name" maxlength="80" autocomplete="name"></label>
 <label>${t.f.mail}<input name="mail" type="email" maxlength="160" autocomplete="email"></label>
@@ -202,6 +204,7 @@ ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d
 </main>
 <canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
 <footer><a href="https://kenjilambert.com">${t.by}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+<canvas class="bug" aria-hidden="true"></canvas>
 </div>
 <script type="module" src="/sobre/pagina.js"></script>
 <script type="module" src="/sobre/contato.js"></script>

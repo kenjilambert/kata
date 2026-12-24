@@ -11,8 +11,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IDS = Object.keys(ART);
 const scenes = [];
 
-/** canvas que ocupa o pai; draw(g, w, h, t) */
-function scene(cv, draw) {
+/** canvas que ocupa o pai; draw(g, w, h, t). Anima com ele ou com `also` na tela */
+function scene(cv, draw, also) {
   const g = cv.getContext('2d');
   const o = { on: false, draw: () => {} };
   let w = 0;
@@ -32,7 +32,14 @@ function scene(cv, draw) {
     o.draw(calm ? 2 : performance.now() / 1000);
   };
   new ResizeObserver(fit).observe(cv);
-  new IntersectionObserver(([e]) => ((o.on = e.isIntersecting), wake())).observe(cv);
+  const seen = new Set();
+  const io = new IntersectionObserver((list) => {
+    for (const e of list) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+    o.on = seen.size > 0;
+    wake();
+  });
+  io.observe(cv);
+  if (also) io.observe(also);
   scenes.push(o);
   return o;
 }
@@ -106,27 +113,133 @@ if (play) {
   });
 }
 
-// besouro visto de cima, só com círculos, meios círculos e traços retos. Anda no
-// lugar e abre as asas de vez em quando, com o mouse em cima ou ao tocar;
-// mensagem enviada: bate as asas por uns segundos
+// joaninha vista de cima, só com círculos, meios círculos e traços retos. Sai do
+// canto dela, voa pela tela, pousa em qualquer lugar, anda um pouco e voa de
+// novo. Foge do mouse e do dedo, nunca segura um clique, e fica quieta em casa
+// enquanto a pessoa escreve ou quando o contato sai da tela
 const box = document.querySelector('.bug');
 if (box) {
-  let sent = -99;
-  let touched = -99;
-  let over = false;
-  let open = 0;
+  const home = document.querySelector('.bug-home');
+  const talk = document.querySelector('.talk');
+  const page = box.parentElement;
   const now = () => performance.now() / 1000;
-  box.addEventListener('pointerenter', (e) => (over = e.pointerType === 'mouse'));
-  box.addEventListener('pointerleave', () => (over = false));
-  box.addEventListener('pointerdown', () => (touched = now()));
-  document.addEventListener('kata-enviou', () => (sent = now()));
+  const clamp = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+  let pos = null; // centro, na página
+  let turn = 0; // para onde aponta; 0 é pra cima
+  let open = 0;
+  let trip = null; // voo em curso
+  let walk = 0; // quanto ainda anda depois de pousar
+  let until = 0; // hora do próximo voo
+  let last = 0;
+  let sent = -99;
+  let near = null;
+  let atHome = true;
+
+  const place = (el) => {
+    const p = page.getBoundingClientRect();
+    const q = el.getBoundingClientRect();
+    return { x: q.left - p.left, y: q.top - p.top, w: q.width, h: q.height };
+  };
+  const nest = () => {
+    const q = place(home);
+    return [q.x + q.w / 2, q.y + q.h / 2];
+  };
+  const typing = () => talk.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  const talkOn = () => {
+    const q = talk.getBoundingClientRect();
+    return q.bottom > 80 && q.top < innerHeight - 80;
+  };
+  /** um ponto da tela, longe de onde ela está e de quem a espantou */
+  const spot = (size) => {
+    const top = -page.getBoundingClientRect().top;
+    const m = size * 0.5;
+    let best = pos;
+    let far = -1;
+    for (let n = 0; n < 6; n++) {
+      const x = m + Math.random() * (page.clientWidth - size);
+      const y = clamp(top + m + Math.random() * (innerHeight - size), m, page.clientHeight - m);
+      const d = Math.min(Math.hypot(x - pos[0], y - pos[1]), near ? Math.hypot(x - near[0], y - near[1]) : 1e9);
+      if (d > far) [best, far] = [[x, y], d];
+      if (far > innerHeight * 0.4 && n > 1) break;
+    }
+    return best;
+  };
+  const takeOff = (t, to, size) => {
+    const d = Math.hypot(to[0] - pos[0], to[1] - pos[1]);
+    const bend = () => (Math.random() - 0.5) * Math.min(700, d * 1.3);
+    const m = size * 0.5;
+    // dois desvios no caminho: o voo sai torto, como o de um inseto
+    const mid = (k) => [
+      clamp(pos[0] + (to[0] - pos[0]) * k + bend(), m, page.clientWidth - m),
+      clamp(pos[1] + (to[1] - pos[1]) * k + bend(), m, page.clientHeight - m),
+    ];
+    trip = { a: pos, b: mid(0.3), c: mid(0.7), d: to, t0: t, dur: clamp(d / 420, 1, 2.6) };
+    walk = 0;
+  };
+  const bez = (p, k, n) => {
+    const q = 1 - k;
+    return q * q * q * p.a[n] + 3 * q * q * k * p.b[n] + 3 * q * k * k * p.c[n] + k * k * k * p.d[n];
+  };
+  const point = (e) => {
+    const p = page.getBoundingClientRect();
+    near = [e.clientX - p.left, e.clientY - p.top];
+  };
+  addEventListener('pointermove', (e) => e.pointerType === 'mouse' && point(e), { passive: true });
+  addEventListener('pointerdown', point, { passive: true });
+  addEventListener('scroll', () => (near = null), { passive: true });
+  document.addEventListener('kata-enviou', () => {
+    document.activeElement?.blur?.();
+    sent = now();
+  });
+
   scene(box, (g, w, h, t) => {
+    const u = w / 4.4;
+    const dt = Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    if (!pos) [pos, until] = [nest(), t + 1.6];
+    if (atHome && !trip) pos = nest(); // a página pode ter mudado de tamanho
+    if (calm) open = 0;
+    else if (trip) {
+      const k = Math.min(1, (t - trip.t0) / trip.dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+      const to = [bez(trip, e, 0), bez(trip, e, 1)];
+      const [dx, dy] = [to[0] - pos[0], to[1] - pos[1]];
+      if (Math.hypot(dx, dy) > 0.5) {
+        const want = Math.atan2(dx, -dy);
+        turn += Math.atan2(Math.sin(want - turn), Math.cos(want - turn)) * Math.min(1, dt * 9);
+      }
+      pos = to;
+      if (k === 1) {
+        trip = null;
+        walk = atHome ? 0 : 0.5 + Math.random() * 0.9;
+        until = t + 2.4 + Math.random() * 2.4;
+      }
+    } else {
+      const away = typing() || !talkOn();
+      const scared = near && Math.hypot(near[0] - pos[0], near[1] - pos[1]) < w * 0.42;
+      if (away) {
+        if (!atHome) {
+          atHome = true;
+          takeOff(t, nest(), w);
+        }
+      } else if (scared || t > until || t - sent < 0.3) {
+        atHome = false;
+        takeOff(t, spot(w), w);
+      } else if (walk > 0) {
+        walk -= dt;
+        const m = w * 0.45;
+        pos = [clamp(pos[0] + Math.sin(turn) * dt * u * 1.1, m, page.clientWidth - m), clamp(pos[1] - Math.cos(turn) * dt * u * 1.1, m, page.clientHeight - m)];
+      }
+      if (atHome) turn += -Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 6);
+    }
+    const fly = !!trip;
+    const want = fly ? 0.62 + 0.3 * Math.sign(Math.sin(t * 34)) : 0;
+    if (!calm) open += (want - open) * (fly ? 0.7 : 0.35);
+    // mais perto de quem olha no meio do voo
+    const lift = fly ? 1 + 0.22 * Math.sin(Math.PI * Math.min(1, (t - trip.t0) / trip.dur)) : 1;
+    box.style.transform = `translate(${pos[0] - w / 2}px, ${pos[1] - h / 2}px) rotate(${turn}rad) scale(${lift})`;
     g.clearRect(0, 0, w, h);
-    const u = Math.min(w / 4, h / 3.5);
-    const fly = t - sent < 5;
-    const want = calm ? 0 : fly ? 0.45 + 0.35 * Math.sign(Math.sin(t * 22)) : over || t - touched < 1.2 || t % 5 > 4 ? 0.7 : 0;
-    open += (want - open) * (fly ? 0.7 : 0.35);
-    const step = calm || fly ? 0 : Math.floor(t * 5) % 2;
+    const step = walk > 0 && !fly ? Math.floor(t * 9) % 2 : 0;
     const disc = (x, y, r, ink, a = 0, b = Math.PI * 2) => {
       g.fillStyle = ink;
       g.beginPath();
@@ -134,7 +247,7 @@ if (box) {
       g.fill();
     };
     g.save();
-    g.translate(2 * u, 2.15 * u);
+    g.translate(w / 2, h / 2 + 0.28 * u);
     g.scale(u, u);
     g.strokeStyle = K;
     g.lineWidth = 0.15;
@@ -177,5 +290,5 @@ if (box) {
       g.restore();
     }
     g.restore();
-  });
+  }, talk);
 }
