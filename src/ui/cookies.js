@@ -7,8 +7,8 @@ import { DUR, EASE, play, leave } from './motion.js';
 const GA_ID = ''; // código G- da propriedade "Kata"; vazio desliga tudo
 const KEY = 'kata-cookies';
 const L = {
-  pt: { text: 'Posso usar cookies do Google Analytics pra saber como o Kata é usado?', yes: 'Pode', no: 'Não', label: 'Cookies' },
-  en: { text: 'Can I use Google Analytics cookies to see how Kata gets used?', yes: 'Sure', no: 'No', label: 'Cookies' },
+  pt: { text: 'Este site usa cookies do Google Analytics pra entender como o Kata é usado e melhorar.', yes: 'Aceitar cookies', no: 'Recusar', label: 'Cookies' },
+  en: { text: 'This site uses Google Analytics cookies to understand how Kata is used and make it better.', yes: 'Accept cookies', no: 'Decline', label: 'Cookies' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const id = window.KATA_GA || GA_ID;
@@ -61,7 +61,7 @@ export function askCookies() {
   const btn = (answer) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'guide-btn';
+    b.className = answer === 'sim' ? 'guide-btn is-yes' : 'guide-btn';
     b.addEventListener('click', () => {
       try {
         localStorage.setItem(KEY, answer);
