@@ -54,9 +54,11 @@ export async function sendLetter(env, { mail, lang, from, ip }) {
     body: JSON.stringify({ from: 'Kata <kata@kenjilambert.com>', to: [mail], ...letter(code, lang) }),
   }).catch(() => null);
   if (!r?.ok) {
-    console.error('carta', r?.status, r && (await r.json().catch(() => ({}))).name);
+    const why = r ? await r.json().catch(() => ({})) : {};
+    console.error('carta', r?.status, why.name, why.message);
     await db.prepare('UPDATE carta SET usada = 1 WHERE id = ?').bind(await mark(id)).run();
-    throw new Stop(r?.status === 429 ? 429 : 502, r?.status === 429 ? 'cartas' : 'envio');
+    // 500 e não 502: a Cloudflare troca o 502 pela página dela e o motivo se perde
+    throw new Stop(r?.status === 429 ? 429 : 500, r?.status === 429 ? 'cartas' : 'envio');
   }
   return id;
 }

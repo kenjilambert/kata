@@ -251,7 +251,7 @@ test('código por email: entra, soma, limita e não guarda o email', async (t) =
   assert.equal(await how(key, last()), undefined);
   // o envio falhou: a pessoa fica sabendo
   status = 500;
-  assert.equal((await r.conta('carta', post({ email: 'duda@exemplo.com' }))).status, 502);
+  assert.equal((await r.conta('carta', post({ email: 'duda@exemplo.com' }))).status, 500);
   status = 200;
   // limites do dia, e a limpeza depois dele
   for (let i = 0; i < 20; i++) (later(), await r.conta('carta', post({ email: 'eva@exemplo.com' })));
