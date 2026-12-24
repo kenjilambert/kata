@@ -132,7 +132,7 @@ const page = (t) => `<!doctype html>
 <main>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="720" height="720" alt="${t.alt(name)}"${i > 1 ? ' loading="lazy"' : ''}><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}"${i > 1 ? ' loading="lazy"' : ''}><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
 </ul>
 <h2>${t.ask}</h2>
 <div class="faq">
