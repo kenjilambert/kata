@@ -3,7 +3,7 @@
 const no = (status) => new Response(null, { status });
 const text = (v, n) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return no(403);
   const raw = await request.text();
   if (raw.length > 20000) return no(413);
@@ -25,5 +25,11 @@ export async function onRequestPost({ request, env }) {
     console.error('contato', err.message);
     return no(500);
   }
+  // já está guardada: se o email falhar, ela não se perde
+  waitUntil(
+    env.CORREIO.fetch('https://correio/', { method: 'POST', body: JSON.stringify({ name, mail, msg }) })
+      .then((r) => r.ok || console.error('correio', r.status))
+      .catch((err) => console.error('correio', err.message))
+  );
   return no(204);
 }

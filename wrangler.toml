@@ -7,3 +7,8 @@ compatibility_date = "2026-10-01"
 binding = "USO"
 database_name = "kata-uso"
 database_id = "864a57be-5909-449e-bce5-2c61ef7eced5"
+
+# manda a mensagem do contato por email (pasta correio/)
+[[services]]
+binding = "CORREIO"
+service = "kata-correio"

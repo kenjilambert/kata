@@ -30,5 +30,8 @@ form.addEventListener('submit', async (e) => {
   }
   send.disabled = false;
   say(ok ? 'done' : 'fail'); // se falhar, o texto continua no campo
-  if (ok) form.reset();
+  if (ok) {
+    form.reset();
+    document.dispatchEvent(new Event('kata-enviou'));
+  }
 });

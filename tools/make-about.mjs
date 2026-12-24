@@ -21,12 +21,12 @@ const T = {
       video: ['Espelho', 'Ligue a câmera ou envie um vídeo e se veja feito de azulejos.'],
       studio: ['Studio', 'Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.'],
     },
+    dit: ['O que é dither?', 'É um jeito de mostrar tons e degradês usando poucas cores: os pontos crescem onde tem luz e encolhem onde tem sombra. No Kata, cada ponto pode ser um quadrado, um círculo, um triângulo e outras formas.', 'Passe o mouse ou o dedo na arte.'],
     ask: 'Perguntas',
     faq: [
       ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro.'],
       ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular.'],
       ['Minhas fotos vão pra algum servidor?', 'Não. A imagem é processada no seu aparelho e não sai dele.'],
-      ['O que é dither?', 'É um jeito de mostrar tons e degradês usando poucas cores: os pontos ficam mais juntos ou mais espalhados. No Kata, esses pontos podem ser quadrados, círculos, triângulos e outras formas.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
     ],
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
@@ -51,12 +51,12 @@ const T = {
       video: ['Mirror', 'Turn on your camera or upload a video and see yourself made of tiles.'],
       studio: ['Studio', 'Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.'],
     },
+    dit: ['What is dithering?', 'It’s a way to show tones and gradients with very few colors: dots grow where there’s light and shrink where there’s shadow. In Kata each dot can be a square, a circle, a triangle and other shapes.', 'Move your mouse or finger over the art.'],
     ask: 'Questions',
     faq: [
       ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up.'],
       ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone.'],
       ['Are my photos uploaded to a server?', 'No. Images are processed on your device and stay there.'],
-      ['What is dithering?', 'It’s a way to show tones and gradients with very few colors, by packing dots closer together or spreading them out. In Kata those dots can be squares, circles, triangles and other shapes.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
     ],
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
@@ -71,32 +71,47 @@ const CSS = `
 body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
 a{color:inherit}
 a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
-.top{display:grid;grid-template-columns:repeat(4,1fr)}
-.name{grid-column:span 2;aspect-ratio:2;display:grid;align-items:center;padding-left:4%;background:#f1eec0;color:#0a0a0a;overflow:hidden}
-h1{font-size:21vw;font-weight:700;line-height:.8;letter-spacing:-.05em;margin-top:-.08em}
-.say{grid-column:span 2;aspect-ratio:2;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2.4vw;background:#ea4530;color:#0a0a0a}
-.say p{font-size:clamp(20px,2.6vw,44px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.mural{display:block;width:100%}
+.wrap{container-type:inline-size}
+.top{position:relative;display:grid;grid-template-columns:repeat(8,1fr);padding:12.5cqw 0}
+.top .mural{position:absolute;inset:0;height:100%}
+.name{position:relative;grid-column:1/5;height:25cqw;display:grid;align-items:center;padding-left:2.4cqw;background:#f1eec0;color:#0a0a0a;overflow:hidden}
+h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-top:-.1em}
+.say{position:relative;grid-column:5/8;height:25cqw;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2.4cqw;background:#ea4530;color:#0a0a0a}
+.say p{font-size:clamp(18px,2.6cqw,54px);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
 .say div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.end{aspect-ratio:8}
 .btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
 .btn:hover{background:#f1eec0;color:#0a0a0a}
 .lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
 h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
 .modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
-.modes li{display:grid;grid-template-columns:1fr 1fr}
+.modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
 .modes img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
 .txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
 .txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
 .txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
 .txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
 .modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
-.faq{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 5vw;padding:0 2.4vw min(9vw,120px)}
-.faq h3{font-size:24px;line-height:1.15}
-.faq p{margin-top:10px;max-width:58ch;opacity:.86}
+.txt a::after{content:'';position:absolute;inset:0}
+.txt a:focus-visible{outline:0}.txt a:focus-visible::after{outline:4px solid #f1eec0;outline-offset:-8px}
+.modes li:hover .txt{background:#0a0a0a;color:var(--c)}
+.play{display:grid;grid-template-columns:1fr 1fr}
+.play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;background:#f1eec0;color:#0a0a0a}
+.play h2{padding:0}
+.play p{max-width:44ch;font-size:clamp(18px,1.5vw,24px)}
+.play p+p{margin-top:auto;font-weight:700}
+.play canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:crosshair}
+.faq{display:grid;grid-template-columns:repeat(4,1fr)}
+.faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+.faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
 .talk{display:grid;grid-template-columns:1fr 1fr}
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;background:#3aa1d8;color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
 .talk p{font-size:20px}
-.talk .mail{margin-top:auto;font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
+.glitch{display:block;flex:1;width:calc(100% + 4.8vw);margin:0 -2.4vw;min-height:220px;touch-action:pan-y}
+.talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
 .write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;background:#f1eec0;color:#0a0a0a}
 .write[hidden]{display:none}
 .write label{display:grid;gap:6px;font-size:16px;font-weight:700}
@@ -111,12 +126,17 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .note{flex:1;min-width:200px;font-size:16px;font-weight:700}
 footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
 footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
-@media(max-width:900px){
-.name,.say{grid-column:span 4}.say{aspect-ratio:auto;gap:32px;padding:24px 20px}h1{font-size:43vw}.say p{font-size:28px}
+@media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:36cqw;padding:20px}}
+@media(max-width:767px){
+.top{padding:25cqw 0}.name{grid-column:1/-1;height:50cqw;padding-left:4cqw}h1{font-size:41cqw}
+.say{grid-column:1/-1;height:75cqw;padding:20px}.say p{font-size:28px}.end{aspect-ratio:4}
 .modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
 .modes img{aspect-ratio:auto;min-height:50vw}
 .modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
-.talk{grid-template-columns:1fr}.talk>div,.write{padding:40px 20px}h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
+h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
+.faq{grid-template-columns:1fr}.faq section{min-height:0}.faq h3{font-size:28px}.glitch{min-height:200px;width:calc(100% + 40px);margin:0 -20px}
+footer{padding:16px 20px 24px}}
+@media(max-width:380px){.say p{font-size:24px}}
 `;
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
 const page = (t) => `<!doctype html>
@@ -147,7 +167,9 @@ const page = (t) => `<!doctype html>
 <style>${CSS}</style>
 </head>
 <body>
+<div class="wrap">
 <header class="top">
+<canvas class="mural" aria-hidden="true"></canvas>
 <div class="name"><h1>Kata</h1></div>
 <div class="say"><p>${t.lead}</p><div><a class="btn" href="/">${t.open}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></div></div>
 </header>
@@ -156,12 +178,13 @@ const page = (t) => `<!doctype html>
 <ul class="modes">
 ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}"${i > 1 ? ' loading="lazy"' : ''}><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
 </ul>
+<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.ask}</h2>
 <div class="faq">
-${t.faq.map(([q, a]) => `<section><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
+${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#f1eec0'][i]}"><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
 </div>
 <section class="talk" id="contato">
-<div><h2>${t.talk}</h2><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
+<div><h2>${t.talk}</h2><canvas class="glitch" aria-hidden="true"></canvas><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
 <form class="write" novalidate hidden data-wait="${t.f.wait}" data-done="${t.f.done}" data-fail="${t.f.fail}" data-empty="${t.f.empty}" data-mail="${t.f.bad}">
 <label>${t.f.name}<input name="name" maxlength="80" autocomplete="name"></label>
 <label>${t.f.mail}<input name="mail" type="email" maxlength="160" autocomplete="email"></label>
@@ -171,11 +194,15 @@ ${t.faq.map(([q, a]) => `<section><h3>${q}</h3><p>${a}</p></section>`).join('\n'
 </form>
 </section>
 </main>
+<canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
 <footer><a href="https://kenjilambert.com">${t.by}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+</div>
+<script type="module" src="/sobre/pagina.js"></script>
 <script type="module" src="/sobre/contato.js"></script>
 </body>
 </html>
 `;
+fs.copyFileSync(new URL('../src/ui/muralArt.js', import.meta.url), new URL('../sobre/mural.js', import.meta.url));
 for (const t of Object.values(T)) fs.writeFileSync(new URL(`..${t.path}index.html`, import.meta.url), page(t));
 const alt = `<xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/"/>`;
 fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>
