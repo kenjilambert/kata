@@ -70,8 +70,24 @@ export function initCustomCursor() {
     cursor.style.transform = `translate(${lastX - 1}px, ${lastY - 1}px) ${scale}`;
   }
 
+  // <dialog>, popover e tela cheia abrem na camada de cima do navegador, onde
+  // z-index não chega: a seta ficava atrás da janela. Ela sobe junto (como
+  // popover, reaberta por último) e volta quando a janela fecha.
+  let over = null;
+  function raise(target) {
+    const top = target?.closest?.('dialog[open], [popover]') || document.fullscreenElement || null;
+    if (top === over) return;
+    over = top;
+    cursor.classList.toggle('on-sheet', Boolean(top?.matches('dialog')));
+    if (!cursor.showPopover) return top?.matches('dialog') ? top.append(cursor) : document.body.append(cursor);
+    if (cursor.matches(':popover-open')) cursor.hidePopover();
+    cursor.popover = top ? 'manual' : null;
+    if (top) cursor.showPopover();
+  }
+
   function onMove(e) {
     show();
+    raise(e.target);
     lastX = e.clientX;
     lastY = e.clientY;
     applyTransform();
@@ -102,6 +118,8 @@ export function initCustomCursor() {
     pressed = false;
     cursor.classList.remove('pressed');
     applyTransform();
+    // o clique pode ter aberto ou fechado uma janela com o mouse parado
+    setTimeout(() => raise(document.elementFromPoint(lastX, lastY)), 80);
   }
 
   window.addEventListener('mousemove', onMove);

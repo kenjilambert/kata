@@ -3249,6 +3249,14 @@ body {
   position: fixed;
   top: 0;
   left: 0;
+  /* zera o que o navegador põe em todo popover (ver raise() no JS) */
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
   z-index: 10000;
   pointer-events: none;
   opacity: 0;
@@ -3278,6 +3286,14 @@ body {
   fill: var(--accent-2);
   mix-blend-mode: normal;
   transition: fill 0.1s ease;
+}
+
+/* as janelas são azuis, da cor da seta: ali ela é creme com contorno preto */
+.custom-cursor.on-sheet .custom-cursor-shape {
+  fill: #f1eec0;
+  stroke: #0a0a0a;
+  stroke-width: 1.5;
+  paint-order: stroke;
 }
 
 .custom-cursor.hover .custom-cursor-shape {
