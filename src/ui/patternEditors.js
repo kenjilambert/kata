@@ -1,3 +1,5 @@
+import { getBrand } from '../core/brand.js';
+import { openBrand } from './brandSheet.js';
 // Editores de cor e de forma que todas as abas usam do mesmo jeito: a mesma
 // paleta, as mesmas formas e o mesmo fundo do Azulejo (patternState), com os
 // mesmos controles, na mesma ordem e com os mesmos nomes. Uma aba nova que
@@ -104,6 +106,16 @@ export function createPatternBackground({ onChange, custom = markCustom, label =
 }
 
 // tema: o mesmo seletor (com as bolinhas das cores) em todas as abas
+/** O botão que abre a janela da marca. */
+export function brandButton(onSave) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'control-button brand-open';
+  b.textContent = t(getBrand() ? 'editBrand' : 'makeBrand');
+  b.addEventListener('click', () => openBrand(onSave));
+  return b;
+}
+
 export function createPatternTheme({ themes, onChange, label = t('themeLabel') }) {
   const keys = Object.keys(themes);
   const dots = (key) => {
@@ -158,6 +170,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
   const row = document.createElement('div');
   row.className = 'theme-row';
   combo.replaceWith(row);
+  sel.el.append(brandButton((on) => (applyTheme(on ? 'brand' : 'kata', themes), onChange?.(patternState.themeKey))));
   row.append(arrow(-1), combo, arrow(1));
   return sel;
 }

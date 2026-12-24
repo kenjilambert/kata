@@ -39,8 +39,8 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const COPY_SIZE = 2000;
 
 const L = {
-  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto do link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from the link', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Essa arte veio por link e agora é sua também: mexa e mande a sua versão no botão de link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'This art came by link and is now yours too: change it and send your version with the link button', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -410,7 +410,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
         record();
         if (incomingId != null && st.list[st.index]) st.list[st.index].saved = incomingId;
         paintSaved();
-        showToast(tl(openedMsg), { kind: 'success', duration: 1800 });
+        showToast(tl(openedMsg), { kind: 'success', duration: openedMsg === 'linkOpened' ? 6500 : 1800 });
       }, 120);
     }, 150);
   }

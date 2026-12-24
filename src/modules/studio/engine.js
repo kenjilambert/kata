@@ -915,7 +915,10 @@ export function createPhotoEngine(canvas) {
       gl.uniform1i(u.uHole, l.hole ? 1 : 0);
       if (l.hole) gl.uniform3fv(u.uHoleC, hexToRgb(l.hole));
       gl.uniform1f(u.uLA, m.aspect);
-      gl.uniform1f(u.uZoom, l.zoom / 100);
+      const dr = (mv > 0 && !l.top ? o.drift / 100 : 0) * 0.09;
+      // passeando, a foto que enche o quadro cresce o que anda: a borda dela não aparece
+      const full = l === base && l.zoom >= 100 && !l.shape && !l.rot;
+      gl.uniform1f(u.uZoom, full ? Math.max(l.zoom / 100, 1 + 2 * dr) : l.zoom / 100);
       gl.uniform1f(u.uRot, (-l.rot * Math.PI) / 180);
       gl.uniform1f(u.uOp, l.op / 100);
       gl.uniform1f(u.uKey, subject ? 35 : l.cut);
@@ -939,7 +942,6 @@ export function createPhotoEngine(canvas) {
       gl.uniform3fv(u.uSkC, hexToRgb(l.skh || '#f1eec0'));
       gl.uniform3fv(u.uShC, hexToRgb(l.sch || '#0a0a0a'));
       gl.uniform1f(u.uNeg, l.neg ? 1 : 0);
-      const dr = (mv > 0 && !l.top ? o.drift / 100 : 0) * 0.09;
       const a = phase + i * 2.2;
       gl.uniform2f(u.uPos, l.x / 100 + Math.cos(a) * dr, -l.y / 100 + Math.sin(a) * dr);
       gl.uniform3f(u.uLv, ...(l.auto ? [m.info.lo, m.info.hi, m.info.gamma] : [0, 1, 1]));

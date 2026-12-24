@@ -237,7 +237,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
 }
 
 // Quem chega por um link vê a arte, não o guia
-const linked = /^#[\w-]+=/.test(location.hash);
+const linked = /^#[\w-]+=|^#studio-dia/.test(location.hash);
 
 /** Chamado sempre que uma aba termina de abrir. */
 export function tabOpened(id) {

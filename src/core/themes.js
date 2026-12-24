@@ -5,6 +5,7 @@
 // só a LÓGICA de carregar/aplicar um tema virou compartilhada.
 import { PRESETS, clonePreset } from './palette.js';
 import { patternState } from './patternState.js';
+import { withBrand } from './brand.js';
 import { ASSET_VERSIONS } from '../generated/asset-versions.js';
 
 // fetch() NÃO passa pelo import map (só import/import() passam), então o
@@ -52,7 +53,7 @@ export function loadThemes() {
   if (!themesPromise) {
     themesPromise = fetch(THEMES_URL)
       .then((res) => res.json())
-      .then((fetchedThemes) => ({ blank: BLANK_THEME, ...fetchedThemes }))
+      .then((fetchedThemes) => withBrand({ blank: BLANK_THEME, ...fetchedThemes }))
       .catch((err) => {
         // uma falha de rede não pode virar cache permanente de erro — zera
         // pra próxima tentativa poder buscar de novo.

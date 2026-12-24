@@ -31,7 +31,7 @@ const LETTERS = {
 };
 
 export function wantsOpening() {
-  if (/^#[\w-]+=/.test(location.hash)) return false; // link: a pessoa veio ver a arte
+  if (/^#[\w-]+=|^#studio-dia/.test(location.hash)) return false; // link: a pessoa veio ver a arte
   try {
     return !localStorage.getItem(KEY);
   } catch {

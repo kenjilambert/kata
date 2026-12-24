@@ -302,6 +302,22 @@ def main() -> int:
     )
     write_if_changed(INDEX_HTML, html, changed)
 
+    # 4b. embed/index.html: a arte do Studio sozinha, pra dentro de outro site
+    embed = eol.join([
+        '<!doctype html>', '<html lang="pt-BR">', '<head>', '<meta charset="UTF-8" />',
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+        '<meta name="robots" content="noindex" />', '<title>Kata</title>',
+        '<script type="importmap">' + importmap_text + '</script>',
+        f'<link rel="stylesheet" href="{versioned("/src/style.css")}" />',
+        '</head>', '<body class="is-embed">', '<main id="app"></main>',
+        f'<script type="module" src="{versioned("/src/embed.js")}"></script>',
+        '</body>', '</html>', '',
+    ])
+    (ROOT / 'embed').mkdir(exist_ok=True)
+    if not (ROOT / 'embed' / 'index.html').exists():
+        (ROOT / 'embed' / 'index.html').write_text('', encoding='utf-8')
+    write_if_changed(ROOT / 'embed' / 'index.html', embed, changed)
+
     # 5. sw.js ---------------------------------------------------------------
     if SW_JS.exists():
         sw = read_text(SW_JS)
@@ -361,8 +377,8 @@ def main() -> int:
             f"script-src 'self' '{importmap_hash}'",
             headers_text,
         )
-        if n != 1:
-            sys.exit(f'ERRO: esperava exatamente 1 "script-src \'self\'" no _headers, achei {n}')
+        if n != 2:  # a do site e a do /embed/
+            sys.exit(f'ERRO: esperava exatamente 2 "script-src \'self\'" no _headers, achei {n}')
         rules = []
         for url in sorted(worker_chain):
             rules.append(url)

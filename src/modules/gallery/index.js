@@ -1,9 +1,11 @@
+import { askDaily } from '../../core/daily.js';
 // Aba Galeria: tudo o que a pessoa guardou nas outras abas (botão marcador
 // ao lado do Histórico; no Azulejo, ao lado de "Estou com sorte"). Clicar
 // numa peça abre ela de novo, editável, na aba de onde veio.
 import { getLang, onLangChange, t } from '../../core/i18n.js';
 import { listGallery, removeFromGallery, onGalleryChange, setPendingOpen, openTab } from '../../core/gallery.js';
 import { exportGallery, importGallery } from '../../core/galleryBackup.js';
+import { canFolder, folderState, pickFolder, allowFolder, dropFolder, onFolderChange, uncopied, markCopied } from '../../core/folder.js';
 import { downloadBlob } from '../../core/export.js';
 import { createButton } from '../../ui/controls/button.js';
 import { showToast } from '../../ui/toast.js';
@@ -22,6 +24,16 @@ const L = {
     emptyBody: 'Em qualquer aba, aperte o marcador ao lado do Histórico. No Azulejo, ele fica ao lado de "Estou com sorte". A peça aparece aqui e abre de novo do jeito que estava.',
     note: 'A galeria fica neste navegador. Limpar os dados do site apaga ela: baixe uma cópia de vez em quando.',
     backup: 'Baixar cópia',
+    folder: 'Guardar numa pasta',
+    daily: 'Ver o Kata do dia',
+    folderWhy: 'Escolha uma pasta do computador e cada peça guardada vai pra lá sozinha.',
+    folderOn: (n) => `Tudo o que você guarda também vai pra pasta ${n}, sozinho. Pode limpar o navegador sem medo.`,
+    folderAsk: (n) => `O navegador quer confirmar a pasta ${n} de novo.`,
+    folderAllow: 'Confirmar pasta',
+    folderDrop: 'Parar de usar a pasta',
+    folderFail: 'Não deu pra usar essa pasta. Tente outra.',
+    folderOk: 'Pronto: agora ela guarda sozinha',
+    loose: (n) => (n === 1 ? '1 peça ainda sem cópia. ' : `${n} peças ainda sem cópia. `),
     restore: 'Abrir cópia',
     backupFail: 'Não deu pra montar a cópia.',
     restoreBad: 'Esse arquivo não é uma cópia da galeria do Kata.',
@@ -41,6 +53,16 @@ const L = {
     emptyBody: 'In any tab, press the bookmark next to History. In Tile, it sits next to "I\'m feeling lucky". The piece shows up here and opens again just as it was.',
     note: 'The gallery lives in this browser. Clearing the site data deletes it: download a copy now and then.',
     backup: 'Download a copy',
+    folder: 'Keep in a folder',
+    daily: "See today's Kata",
+    folderWhy: 'Pick a folder on your computer and every saved piece goes there by itself.',
+    folderOn: (n) => `Everything you save also goes to the ${n} folder by itself. You can clear the browser without worry.`,
+    folderAsk: (n) => `The browser wants to confirm the ${n} folder again.`,
+    folderAllow: 'Confirm folder',
+    folderDrop: 'Stop using the folder',
+    folderFail: "Couldn't use that folder. Try another one.",
+    folderOk: 'Done: it now saves by itself',
+    loose: (n) => (n === 1 ? '1 piece with no copy yet. ' : `${n} pieces with no copy yet. `),
     restore: 'Open a copy',
     backupFail: "Couldn't build the copy.",
     restoreBad: "That file isn't a Kata gallery copy.",
@@ -93,6 +115,9 @@ export const galleryModule = {
     // cópia de segurança: baixar tudo num arquivo, e abrir de volta
     const copyRow = document.createElement('div');
     copyRow.className = 'gl-copy';
+    const today = createButton({ label: tl('daily'), onClick: () => (askDaily(), openTab('studio')), variant: 'primary' });
+    today.el.classList.add('gl-daily');
+    titleWrap.append(today.el);
     head.append(titleWrap, filters);
     const grid = document.createElement('div');
     grid.className = 'gl-grid';
@@ -121,10 +146,41 @@ export const galleryModule = {
       try {
         const { blob } = await exportGallery();
         downloadBlob(blob, `kata-galeria-${new Date().toISOString().slice(0, 10)}.json`);
+        markCopied();
+        paintFolder();
       } catch (err) {
         console.error(err);
         showToast(tl('backupFail'), { kind: 'error' });
       }
+    }
+    // pasta do computador: guarda sozinha a cada peça
+    const folderRow = document.createElement('div');
+    folderRow.className = 'gl-folder';
+    foot.append(folderRow);
+    const tryFolder = (fn, ok) => async () => {
+      try {
+        if ((await fn()) !== false && ok) showToast(tl(ok), { kind: 'success' });
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        console.error(err);
+        showToast(tl('folderFail'), { kind: 'error' });
+      }
+    };
+    async function paintFolder() {
+      const [{ state, name }, loose] = await Promise.all([folderState(), uncopied().catch(() => 0)]);
+      if (!root.isConnected) return;
+      const p = document.createElement('p');
+      const act = (label, go, variant) => createButton({ label: tl(label), onClick: go, variant }).el;
+      const bring = (text) => importGallery(text, TABS.map(([id]) => id)).catch(() => null);
+      const kids = [];
+      if (state === 'on') kids.push(p, act('folderDrop', () => dropFolder()));
+      else if (state === 'ask') kids.push(p, act('folderAllow', tryFolder(allowFolder, 'folderOk'), 'primary'));
+      else if (canFolder()) kids.push(p, act('folder', tryFolder(() => pickFolder(bring), 'folderOk'), 'primary'));
+      p.textContent = state === 'on' ? tl('folderOn')(name) : state === 'ask' ? tl('folderAsk')(name) : tl('folderWhy');
+      folderRow.classList.toggle('is-on', state === 'on');
+      folderRow.replaceChildren(...kids);
+      folderRow.hidden = !kids.length;
+      note.textContent = (state !== 'on' && loose ? tl('loose')(loose) : '') + tl('note');
     }
     container.appendChild(root);
 
@@ -139,6 +195,7 @@ export const galleryModule = {
 
     function draw() {
       title.textContent = tl('title');
+      today.el.querySelector('.control-button-label').textContent = tl('daily');
       count.textContent = tl('count')(items.length);
       note.textContent = tl('note');
       note.hidden = !items.length;
@@ -261,14 +318,14 @@ export const galleryModule = {
         showToast(tl('fail'), { kind: 'error' });
         items = [];
       }
-      if (root.isConnected) render();
+      if (root.isConnected) (render(), paintFolder());
     }
 
     render();
     await load();
     const offChange = onGalleryChange(load);
     const offLang = onLangChange(render);
-    cleanup = [offChange, offLang];
+    cleanup = [offChange, offLang, onFolderChange(paintFolder), onLangChange(paintFolder)];
     window.__kataGallery = { load, get items() { return items; } };
   },
   unmount() {

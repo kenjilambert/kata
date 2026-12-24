@@ -458,7 +458,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (current) triggerLabel.textContent = resolveLabel(current);
   });
 
-  const fromHash = modules.find((mod) => location.hash.startsWith('#' + mod.id + '='));
+  const fromHash = modules.find((mod) => new RegExp(`^#${mod.id}[-=]`).test(location.hash));
   let reopenId = null;
   try {
     reopenId = sessionStorage.getItem(RELOAD_TAB_KEY);

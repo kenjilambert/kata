@@ -162,6 +162,9 @@ const STRINGS = {
     historyLabel: 'Histórico',
 
     theme_blank: 'Limpo',
+    theme_brand: 'Minha marca',
+    editBrand: 'Editar minha marca',
+    makeBrand: 'Criar minha marca',
     theme_kata: 'Kata',
     theme_tropical: 'Tropical',
     theme_nordico: 'Nórdico',
@@ -478,6 +481,9 @@ const STRINGS = {
     historyLabel: 'History',
 
     theme_blank: 'Blank',
+    theme_brand: 'My brand',
+    editBrand: 'Edit my brand',
+    makeBrand: 'Create my brand',
     theme_kata: 'Kata',
     theme_tropical: 'Tropical',
     theme_nordico: 'Nordic',

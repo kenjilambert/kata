@@ -36,6 +36,7 @@ import { ghostOut } from '../../ui/motion.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
 import { scoreComposition } from '../../core/composition.js';
+import { brandButton } from '../../ui/patternEditors.js';
 import { SHAPES } from './shapes.js';
 import {
   generateIcon,
@@ -2259,8 +2260,16 @@ export const gridIconsModule = {
       themeRow.appendChild(themePrevButton);
       themeRow.appendChild(themeCombo);
       themeRow.appendChild(themeNextButton);
+      const themeBrand = brandButton((on) => {
+        // a marca entra ou sai da lista de temas que já estava montada
+        themeKeys.splice(0, themeKeys.length, ...Object.keys(themes));
+        pushToHistory();
+        applyTheme(on ? 'brand' : 'kata');
+        buildSidebar();
+        render();
+      });
 
-      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeRow], sectionOptions('theme')));
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeRow, themeBrand], sectionOptions('theme')));
 
       // o painel de opções de tema precisa escapar do corte da seção que
       // o contém — .control-section-body-inner tem overflow:hidden (é o

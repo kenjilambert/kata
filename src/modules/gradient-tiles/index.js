@@ -1,3 +1,4 @@
+import { activeBrand } from '../../core/brand.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
@@ -62,6 +63,16 @@ function frameOptions() {
 // gradiente, não pesos de sorteio como as cores do Azulejo) — paleta
 // inspirada nas cores de referência (fundo bem escuro → ciano → roxo →
 // vermelho), parecida com o vídeo de referência que o Kenji mandou.
+let branded = ''; // a marca que já entrou no degradê
+// a marca entra uma vez: depois a pessoa mexe nas cores à vontade
+function useBrand() {
+  const b = activeBrand();
+  const now = b ? b.bg + b.colors : '';
+  if (now === branded) return;
+  branded = now;
+  if (!b) return;
+  gradientState.colors = [b.bg, ...b.colors].slice(0, 6).map((color) => ({ color, weight: 1 })).sort((x, y) => contrastRatio(x.color, b.bg) - contrastRatio(y.color, b.bg));
+}
 const gradientState = {
   // decide a forma de cada célula e o campo inteiro: guardada aqui, a versão
   // do histórico, da galeria ou do link reabre com o mesmo desenho
@@ -169,6 +180,8 @@ export const gradientTilesModule = {
       applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
       patternState.resolution = 3; // mesma grade com que o Azulejo abre
     }
+
+    useBrand();
 
     const root = document.createElement('div');
     root.className = 'mo-layout';

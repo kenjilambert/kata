@@ -11,6 +11,7 @@ import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
+import { watchGallery } from './core/folder.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
@@ -22,6 +23,7 @@ if (wantsOpening()) openOpening();
 initCustomCursor();
 initPress();
 initHoldPlace();
+watchGallery();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do
 // console, mostra UM aviso genérico na tela pra pessoa saber que algo falhou

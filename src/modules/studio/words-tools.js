@@ -2,7 +2,10 @@
 export const TOOL_WORDS = {
   pt: {
     pg_add: 'Adicionar', pg_fx: 'Efeitos', pg_colors: 'Cores', pg_motion: 'Mexer', pg_presets: 'Prontos', pg_format: 'Formato', pg_export: 'Baixar', pg_tune: 'Ajustar', pg_layer: 'Camadas',
-    sd_fx: 'Efeitos', sd_layer: 'Camada', sd_tool: 'Ferramenta', addNew: '+ Adicionar', bigPhoto: 'Sua foto', bigFill: 'Cor',
+    sd_fx: 'Efeitos', sd_layer: 'Camada', sd_tool: 'Ferramenta', addNew: '+ Adicionar', stage: 'Modo palco', stageHint: 'Tela inteira, sem menu, trocando de cena na batida da música.', yours: 'Sua arte', myLogo: 'Meu logo', noLogo: 'O logo não está mais neste navegador. Envie de novo em Minha marca.',
+    forPrint: 'Pra gráfica', paper: 'Papel', trap: 'Uma tinta entra embaixo da outra', plates: 'Tintas separadas (PDF)', platesHint: 'Uma página por tinta, em preto, com marca de corte e de encaixe. Pra risografia e serigrafia.',
+    forUse: 'Pra usar', pack: 'Pacote de formatos', packAt: 'Fazendo {a} de {b}', packHint: 'Post, quadrado, story, faixa, papel de parede e um vídeo em pé, num arquivo só.', site: 'Copiar código pro site', siteOk: 'Código copiado. Cole no bloco de código do Webflow, do Framer ou de outro site.', siteBig: 'Essa peça é grande demais pra virar código.', siteFail: 'Não deu pra copiar o código.', siteHint: 'A arte viva, que segue o mouse de quem visita. Vai uma foto só, pequena; desenho à mão e vídeo ficam de fora.',
+    daily: 'Kata do dia', dailyHint: 'Uma arte nova por dia, a mesma pra todo mundo.', dailyOpen: 'Abrir a de hoje', share: 'Compartilhar', shareOk: 'Link do Kata do dia copiado', shareFail: 'Não deu pra compartilhar', bigPhoto: 'Sua foto', bigFill: 'Cor',
     tools0: 'Mover', tools1: 'Distorcer', tools2: 'Marcar', tools3: 'Pintar', lp_light: 'Luz', lp_color: 'Cor', lp_detail: 'Detalhe',
     tune: 'Ajustar', tuneFx: 'Ajustar os efeitos', sWarp: 'Inclinar e curvar', renameTip: 'Dois cliques pra trocar o nome',
     d_push: 'Deformar com o pincel (U)', b_push: 'Deformar', d_stay: 'Congelar: o que não pode distorcer (Z)', b_stay: 'Congelar', d_mesh: 'Malha: puxar pontos (N)', b_mesh: 'Malha',
@@ -30,7 +33,10 @@ export const TOOL_WORDS = {
   },
   en: {
     pg_add: 'Add', pg_fx: 'Effects', pg_colors: 'Colors', pg_motion: 'Motion', pg_presets: 'Presets', pg_format: 'Format', pg_export: 'Export', pg_tune: 'Adjust', pg_layer: 'Layers',
-    sd_fx: 'Effects', sd_layer: 'Layer', sd_tool: 'Tool', addNew: '+ Add', bigPhoto: 'Your photo', bigFill: 'Color',
+    sd_fx: 'Effects', sd_layer: 'Layer', sd_tool: 'Tool', addNew: '+ Add', stage: 'Stage mode', stageHint: 'Full screen, no menu, changing scenes on the beat.', yours: 'Your art', myLogo: 'My logo', noLogo: 'The logo is no longer in this browser. Upload it again in My brand.',
+    forPrint: 'For print', paper: 'Paper', trap: 'One ink goes under the next', plates: 'Separate inks (PDF)', platesHint: 'One page per ink, in black, with crop and registration marks. For risograph and screen printing.',
+    forUse: 'To use', pack: 'Format pack', packAt: 'Making {a} of {b}', packHint: 'Post, square, story, banner, wallpaper and a vertical video, in one file.', site: 'Copy code for a site', siteOk: 'Code copied. Paste it in the code block of Webflow, Framer or another site.', siteBig: 'This piece is too big to become code.', siteFail: "Couldn't copy the code.", siteHint: 'The living art, following the visitor\'s mouse. Only one small photo goes along; hand drawing and video stay out.',
+    daily: "Today's Kata", dailyHint: 'A new piece every day, the same for everyone.', dailyOpen: "Open today's", share: 'Share', shareOk: "Link to today's Kata copied", shareFail: "Couldn't share", bigPhoto: 'Your photo', bigFill: 'Color',
     tools0: 'Move', tools1: 'Distort', tools2: 'Select', tools3: 'Paint', lp_light: 'Light', lp_color: 'Color', lp_detail: 'Detail',
     tune: 'Adjust', tuneFx: 'Adjust the effects', sWarp: 'Slant and bend', renameTip: 'Double-click to rename',
     d_push: 'Warp with a brush (U)', b_push: 'Warp', d_stay: 'Freeze: what must not distort (Z)', b_stay: 'Freeze', d_mesh: 'Mesh: pull points (N)', b_mesh: 'Mesh',
