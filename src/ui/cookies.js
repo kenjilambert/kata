@@ -4,7 +4,7 @@ import { getLang, onLangChange } from '../core/i18n.js';
 import { onTrack } from '../core/usage.js';
 import { DUR, EASE, play, leave } from './motion.js';
 
-const GA_ID = ''; // código G- da propriedade "Kata"; vazio desliga tudo
+const GA_ID = 'G-KG2D9V5CCL'; // propriedade "Kata" no Google Analytics; vazio desliga tudo
 const KEY = 'kata-cookies';
 const L = {
   pt: { text: 'Este site usa cookies do Google Analytics pra entender como o Kata é usado e melhorar.', yes: 'Aceitar cookies', no: 'Recusar', label: 'Cookies' },
