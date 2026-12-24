@@ -6400,7 +6400,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
     left: 50%;
     bottom: calc(100% - 1px);
     width: 64px;
-    height: 20px;
+    height: 26px;
     margin-left: -32px;
     display: grid;
     place-items: center;
@@ -6415,7 +6415,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
     cursor: pointer;
   }
   /* alvo maior que o desenho */
-  .dk-fold::after { content: ''; position: absolute; inset: -8px -16px -2px; }
+  .dk-fold::after { content: ''; position: absolute; inset: -4px -16px -2px; }
   .dk-fold span { display: none; }
   .dk-fold svg { transition: transform 0.2s var(--ease-smooth); }
   .dk-fold:hover svg { transform: translateY(2px); }

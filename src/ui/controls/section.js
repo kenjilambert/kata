@@ -29,7 +29,7 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
   chevron.className = 'control-section-chevron';
   chevron.textContent = '▾';
 
-  const heading = document.createElement('h3');
+  const heading = document.createElement('h2');
   heading.className = 'control-section-title';
   heading.textContent = title;
 
