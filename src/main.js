@@ -17,6 +17,7 @@ import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js
 import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
 import { track, trackTab } from './core/usage.js';
+import { initCookies } from './ui/cookies.js';
 
 const openOpening = () => showOpening(answerGuide);
 if (wantsOpening()) openOpening();
@@ -25,6 +26,7 @@ initCustomCursor();
 initPress();
 initHoldPlace();
 watchGallery();
+initCookies();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do
 // console, mostra UM aviso genérico na tela pra pessoa saber que algo falhou

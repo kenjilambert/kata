@@ -1,6 +1,7 @@
 // Rodapé do site: versão, quem fez e onde mandar sugestão. No computador é a
 // linha de baixo; no celular fica no pé do menu de modos.
 import { getLang, onLangChange } from '../core/i18n.js';
+import { usesCookies, askCookies } from './cookies.js';
 import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
@@ -12,7 +13,7 @@ const tl = (k) => (L[getLang()] || L.pt)[k];
 const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
 const day = (date, o) => date.toLocaleDateString(lang(), o);
 
-function build(cls, onOpening) {
+function build(cls, onOpening, onCookies) {
   const box = document.createElement('footer');
   box.className = cls;
   const version = document.createElement('span');
@@ -24,8 +25,13 @@ function build(cls, onOpening) {
   const at = new Date(VERSION.at);
   const when = document.createElement('span');
   when.className = 'foot-when';
-  const use = document.createElement('span');
+  // com o Analytics ligado vira botão: a pessoa muda de ideia quando quiser
+  const use = document.createElement(usesCookies ? 'button' : 'span');
   use.className = 'foot-use';
+  if (usesCookies) {
+    use.type = 'button';
+    use.addEventListener('click', onCookies);
+  }
   const opening = document.createElement('button');
   opening.type = 'button';
   opening.addEventListener('click', onOpening);
@@ -39,7 +45,7 @@ function build(cls, onOpening) {
     version.textContent = `alpha v0.${VERSION.n}`;
     last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
     when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
-    use.textContent = tl('use');
+    use.textContent = usesCookies ? 'Cookies' : tl('use');
     opening.textContent = tl('opening');
     by.textContent = tl('by');
     mail.textContent = tl('mail');
@@ -52,6 +58,6 @@ function build(cls, onOpening) {
 }
 
 export function mountAbout(panel, openOpening, closeMenu) {
-  document.body.append(build('site-foot', openOpening));
-  panel?.append(build('mode-about', () => (closeMenu(), openOpening())));
+  document.body.append(build('site-foot', openOpening, askCookies));
+  panel?.append(build('mode-about', () => (closeMenu(), openOpening()), () => (closeMenu(), askCookies())));
 }

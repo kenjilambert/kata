@@ -30,7 +30,12 @@ let total = 0;
 let errors = 0;
 const now = () => performance.now() / 1000;
 
+const listeners = [];
+/** quem mais quer saber (o Analytics, se a pessoa deixou) */
+export const onTrack = (fn) => listeners.push(fn);
+
 export function track(kind, value = '') {
+  for (const fn of listeners) fn(kind, String(value).slice(0, 100));
   if (off || total >= 400) return;
   if (kind === 'erro' && ++errors > 5) return;
   total++;

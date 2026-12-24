@@ -6161,6 +6161,13 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .guide-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .guide-ring { transition: none; } }
 
+/* pergunta dos cookies (ui/cookies.js): os dois botões têm o mesmo peso */
+.cookie-card { position: fixed; right: 28px; bottom: 60px; z-index: 390; box-sizing: border-box; width: min(340px, calc(100vw - 24px)); padding: 18px; border-radius: 16px; background: var(--text); color: var(--bg); }
+.cookie-card p { margin: 0 0 14px; font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+.cookie-card div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cookie-card .guide-btn { background: var(--bg); color: var(--text); }
+@media (max-width: 768px) { .cookie-card { right: 12px; left: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); } }
+
 /* abertura (ui/opening.js): o cartão ocupa quadrados inteiros do mural */
 .opening { position: fixed; inset: 0; z-index: 400; }
 .opening canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -6216,7 +6223,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 }
 .site-foot .foot-version { color: var(--text); font-weight: 600; }
 :is(.site-foot, .mode-about) :is(.foot-version, .foot-last) { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.site-foot button { margin-right: auto; }
+.site-foot button:not(.foot-use) { margin-right: auto; }
 .site-foot a, .site-foot button, .mode-about a, .mode-about button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .site-foot a, .site-foot button { height: 28px; line-height: 28px; }
 :is(.site-foot, .mode-about) :is(a, button):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

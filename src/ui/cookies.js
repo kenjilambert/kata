@@ -1,0 +1,109 @@
+// Google Analytics, só depois do sim. Sem resposta ou com não, nada do Google
+// carrega. A medição sem cookie (core/usage.js) não depende disto.
+import { getLang, onLangChange } from '../core/i18n.js';
+import { onTrack } from '../core/usage.js';
+import { DUR, EASE, play, leave } from './motion.js';
+
+const GA_ID = ''; // código G- da propriedade "Kata"; vazio desliga tudo
+const KEY = 'kata-cookies';
+const L = {
+  pt: { text: 'Posso usar cookies do Google Analytics pra saber como o Kata é usado?', yes: 'Pode', no: 'Não', label: 'Cookies' },
+  en: { text: 'Can I use Google Analytics cookies to see how Kata gets used?', yes: 'Sure', no: 'No', label: 'Cookies' },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+const id = window.KATA_GA || GA_ID;
+const quiet = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || location.pathname.startsWith('/embed');
+export const usesCookies = !!id && !quiet;
+const read = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return 'nao'; // sem onde anotar, perguntaria toda vez
+  }
+};
+
+function gtag() {
+  window.dataLayer.push(arguments);
+}
+let on = false;
+function start() {
+  window[`ga-disable-${id}`] = false;
+  if (on) return;
+  on = true;
+  window.dataLayer = window.dataLayer || [];
+  gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  gtag('js', new Date());
+  // o endereço vai sem o # (é lá que mora a arte de quem recebeu um link)
+  gtag('config', id, { page_location: location.origin + location.pathname, allow_google_signals: false, allow_ad_personalization_signals: false });
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+  document.head.append(s);
+  onTrack((kind, value) => read() === 'sim' && !['erro', 'tempo'].includes(kind) && gtag('event', kind, { valor: value }));
+}
+function stop() {
+  window[`ga-disable-${id}`] = true;
+  for (const c of document.cookie.split('; ')) {
+    const name = c.split('=')[0];
+    if (!name.startsWith('_ga')) continue;
+    for (const d of ['', '; domain=' + location.hostname, '; domain=.' + location.hostname.split('.').slice(-2).join('.')]) document.cookie = `${name}=; path=/; max-age=0${d}`;
+  }
+}
+
+let card = null;
+export function askCookies() {
+  if (card || !usesCookies) return;
+  card = document.createElement('section');
+  card.className = 'cookie-card';
+  card.setAttribute('role', 'region');
+  const text = document.createElement('p');
+  const row = document.createElement('div');
+  const btn = (answer) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'guide-btn';
+    b.addEventListener('click', () => {
+      try {
+        localStorage.setItem(KEY, answer);
+      } catch {
+        /* vale só nesta visita */
+      }
+      if (answer === 'sim') start();
+      else stop();
+      const el = card;
+      card = null;
+      off();
+      leave(el, el, () => el.remove());
+    });
+    return b;
+  };
+  const no = btn('nao');
+  const yes = btn('sim');
+  row.append(no, yes);
+  card.append(text, row);
+  const paint = () => {
+    card.setAttribute('aria-label', tl('label'));
+    text.textContent = tl('text');
+    no.textContent = tl('no');
+    yes.textContent = tl('yes');
+  };
+  const off = onLangChange(paint);
+  paint();
+  document.body.append(card);
+  play(card, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: EASE.out });
+}
+
+export function initCookies() {
+  if (!usesCookies) return;
+  if (read() === 'sim') return start();
+  if (read()) return;
+  // só depois da abertura e do tutorial: uma coisa de cada vez
+  let calm = 0;
+  const wait = setInterval(() => {
+    if (document.hidden) return;
+    calm = document.querySelector('.opening, .guide-card, dialog[open], .mode-panel:not([hidden])') ? 0 : calm + 1;
+    if (calm < 6) return;
+    clearInterval(wait);
+    askCookies();
+  }, 1000);
+}
