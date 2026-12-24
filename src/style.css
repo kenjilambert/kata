@@ -312,11 +312,12 @@ body {
      abaixo), independente da largura do seletor de idioma do outro lado. */
   position: relative;
   flex-shrink: 0;
+  box-sizing: border-box;
+  min-height: 70px;
   display: flex;
   align-items: center;
   padding: 16px 28px;
   background: var(--bg);
-  min-height: 64px;
 }
 
 /* nav em pílula flutuante, inspirada no componente "PillNav" do React
@@ -3007,7 +3008,10 @@ body {
      overflow:hidden no .brand: cortava o anel de foco do botão. */
   .app-header {
     justify-content: space-between;
-    padding: 12px 14px;
+    /* altura fixa: os botões entram aos poucos e a página não pode pular */
+    height: 60px;
+    min-height: 0;
+    padding: 8px 12px;
   }
 
   .brand {
@@ -5240,7 +5244,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 :is(.studio-phone, .phone-ui) .pp-bar { display: flex; align-items: center; gap: 2px; }
 :is(.studio-phone, .phone-ui) .header-actions > :not(.pp-bar) { display: none; }
 :is(.studio-phone, .phone-ui) .mode-trigger { padding-right: 8px; gap: 6px; font-size: 13.5px; overflow: hidden; }
-:is(.studio-phone, .phone-ui) .app-header { padding: 8px 12px; min-height: 54px; }
+:is(.studio-phone, .phone-ui) .app-header { padding: 8px 12px; min-height: 60px; }
 :is(.studio-phone, .phone-ui) .module-content { padding: 0; }
 .pp-top {
   display: grid;
