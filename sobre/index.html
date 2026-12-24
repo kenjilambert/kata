@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O que é o Kata: gerador de padrões, dither e arte geométrica</title>
+<meta name="description" content="Dez modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.">
+<link rel="canonical" href="https://kata.kenjilambert.com/sobre/">
+<link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/">
+<link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://kata.kenjilambert.com/en/">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kata">
+<meta property="og:title" content="O que é o Kata: gerador de padrões, dither e arte geométrica">
+<meta property="og:description" content="Dez modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.">
+<meta property="og:url" content="https://kata.kenjilambert.com/sobre/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://kata.kenjilambert.com/icons/kata-link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kata","url":"https://kata.kenjilambert.com/","description":"Dez modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.","image":"https://kata.kenjilambert.com/icons/kata-link.jpg","applicationCategory":"DesignApplication","operatingSystem":"Web","inLanguage":["pt-BR","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"author":{"@type":"Person","name":"Kenji Lambert","url":"https://kenjilambert.com"}}</script>
+<style>
+@font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
+.top{display:grid;grid-template-columns:repeat(4,1fr)}
+.name{grid-column:span 2;aspect-ratio:2;display:grid;align-items:center;padding-left:4%;background:#f1eec0;color:#0a0a0a;overflow:hidden}
+h1{font-size:21vw;font-weight:700;line-height:.8;letter-spacing:-.05em;margin-top:-.08em}
+.say{grid-column:span 2;aspect-ratio:2;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2.4vw;background:#ea4530;color:#0a0a0a}
+.say p{font-size:clamp(20px,2.6vw,44px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.say div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
+.btn:hover{background:#f1eec0;color:#0a0a0a}
+.lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+.modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
+.modes li{display:grid;grid-template-columns:1fr 1fr}
+.modes img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
+.txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
+.txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
+.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
+.faq{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 5vw;padding:0 2.4vw min(9vw,120px)}
+.faq h3{font-size:24px;line-height:1.15}
+.faq p{margin-top:10px;max-width:58ch;opacity:.86}
+footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+@media(max-width:900px){
+.name,.say{grid-column:span 4}.say{aspect-ratio:auto;gap:32px;padding:24px 20px}h1{font-size:43vw}.say p{font-size:28px}
+.modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
+.modes img{aspect-ratio:auto;min-height:50vw}
+.modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
+h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="name"><h1>Kata</h1></div>
+<div class="say"><p>Crie padrões, dither e arte geométrica no navegador. É grátis e não pede cadastro.</p><div><a class="btn" href="/">Abrir o Kata</a><a class="lang" href="/en/" hreflang="en" lang="en">English</a></div></div>
+</header>
+<main>
+<h2>Dez jeitos de criar</h2>
+<ul class="modes">
+<li><img src="/sobre/arte/grid-icons.webp" width="720" height="720" alt="Arte feita no modo Azulejo do Kata"><div class="txt" style="--c:#f1eec0"><h3>Azulejo</h3><p>Monte um desenho com quadrados, círculos e triângulos. Escolha a grade e as cores, ou deixe sortear.</p><a href="/#grid-icons" aria-label="Abrir Azulejo">Abrir</a></div></li>
+<li><img src="/sobre/arte/mosaic.webp" width="720" height="720" alt="Arte feita no modo Mosaico do Kata"><div class="txt" style="--c:#3aa1d8"><h3>Mosaico</h3><p>Repita o azulejo até virar uma estampa sem emenda. Dá pra levar pro Illustrator como padrão.</p><a href="/#mosaic" aria-label="Abrir Mosaico">Abrir</a></div></li>
+<li><img src="/sobre/arte/texture.webp" width="720" height="720" alt="Arte feita no modo Textura do Kata" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Textura</h3><p>Transforme foto ou vídeo em pontos, linhas e formas com dither.</p><a href="/#texture" aria-label="Abrir Textura">Abrir</a></div></li>
+<li><img src="/sobre/arte/object.webp" width="720" height="720" alt="Arte feita no modo Objeto do Kata" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Objeto</h3><p>Gire um cubo mágico em 3D coberto com os seus padrões e baixe pra imprimir em 3D.</p><a href="/#object" aria-label="Abrir Objeto">Abrir</a></div></li>
+<li><img src="/sobre/arte/gradient.webp" width="720" height="720" alt="Arte feita no modo Gradiente do Kata" loading="lazy"><div class="txt" style="--c:#3aa1d8"><h3>Gradiente</h3><p>Faça degradês animados em que cada ponto do dither é uma forma.</p><a href="/#gradient" aria-label="Abrir Gradiente">Abrir</a></div></li>
+<li><img src="/sobre/arte/illusion.webp" width="720" height="720" alt="Arte feita no modo Labirinto do Kata" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Labirinto</h3><p>Crie padrões que giram e enganam o olho, do caleidoscópio ao moiré.</p><a href="/#illusion" aria-label="Abrir Labirinto">Abrir</a></div></li>
+<li><img src="/sobre/arte/type.webp" width="720" height="720" alt="Arte feita no modo Fontes do Kata" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Fontes</h3><p>Escreva uma palavra e veja cada letra virar um desenho de formas.</p><a href="/#type" aria-label="Abrir Fontes">Abrir</a></div></li>
+<li><img src="/sobre/arte/sound.webp" width="720" height="720" alt="Arte feita no modo Som do Kata" loading="lazy"><div class="txt" style="--c:#3aa1d8"><h3>Som</h3><p>Envie um áudio ou ligue o microfone e a arte se mexe com a música.</p><a href="/#sound" aria-label="Abrir Som">Abrir</a></div></li>
+<li><img src="/sobre/arte/video.webp" width="720" height="720" alt="Arte feita no modo Espelho do Kata" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Espelho</h3><p>Ligue a câmera ou envie um vídeo e se veja feito de azulejos.</p><a href="/#video" aria-label="Abrir Espelho">Abrir</a></div></li>
+<li><img src="/sobre/arte/studio.webp" width="720" height="720" alt="Arte feita no modo Studio do Kata" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Studio</h3><p>Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.</p><a href="/#studio" aria-label="Abrir Studio">Abrir</a></div></li>
+</ul>
+<h2>Perguntas</h2>
+<div class="faq">
+<section><h3>O Kata é grátis?</h3><p>Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro.</p></section>
+<section><h3>Preciso instalar alguma coisa?</h3><p>Não. Ele roda no navegador do computador e do celular.</p></section>
+<section><h3>Minhas fotos vão pra algum servidor?</h3><p>Não. A imagem é processada no seu aparelho e não sai dele.</p></section>
+<section><h3>O que é dither?</h3><p>É um jeito de mostrar tons e degradês usando poucas cores: os pontos ficam mais juntos ou mais espalhados. No Kata, esses pontos podem ser quadrados, círculos, triângulos e outras formas.</p></section>
+<section><h3>Em que formato eu baixo?</h3><p>PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.</p></section>
+</div>
+</main>
+<footer><a href="https://kenjilambert.com">Feito por Kenji Lambert</a><a href="mailto:kenjilambert@gmail.com?subject=Kata%3A%20sugest%C3%A3o">Mandar sugestão ou crítica</a></footer>
+</body>
+</html>

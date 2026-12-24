@@ -6,8 +6,8 @@ import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
 const L = {
-  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
-  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
+  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', what: 'O que é o Kata', page: '/sobre/', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
+  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', what: 'What is Kata', page: '/en/', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
@@ -35,6 +35,7 @@ function build(cls, onOpening, onCookies) {
   const opening = document.createElement('button');
   opening.type = 'button';
   opening.addEventListener('click', onOpening);
+  const what = document.createElement('a');
   const by = document.createElement('a');
   by.href = 'https://kenjilambert.com';
   by.target = '_blank';
@@ -47,13 +48,15 @@ function build(cls, onOpening, onCookies) {
     when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
     use.textContent = usesCookies ? 'Cookies' : tl('use');
     opening.textContent = tl('opening');
+    what.textContent = tl('what');
+    what.href = tl('page');
     by.textContent = tl('by');
     mail.textContent = tl('mail');
     mail.href = `mailto:${MAIL}?subject=${encodeURIComponent(tl('subject'))}`;
   };
   paint();
   onLangChange(paint);
-  box.append(version, last, when, opening, use, by, mail);
+  box.append(version, last, when, opening, use, what, by, mail);
   return box;
 }
 

@@ -458,7 +458,9 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (current) triggerLabel.textContent = resolveLabel(current);
   });
 
-  const fromHash = modules.find((mod) => new RegExp(`^#${mod.id}[-=]`).test(location.hash));
+  const fromHash = modules.find((mod) => new RegExp(`^#${mod.id}([-=]|$)`).test(location.hash));
+  // #studio sozinho só escolhe a aba (vem da página de apresentação): some pra não prender a próxima recarga
+  if (fromHash && location.hash === `#${fromHash.id}`) history.replaceState(history.state, '', location.pathname + location.search);
   let reopenId = null;
   try {
     reopenId = sessionStorage.getItem(RELOAD_TAB_KEY);

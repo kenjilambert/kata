@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kata: free pattern generator, dither tool and geometric art maker</title>
+<meta name="description" content="Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.">
+<link rel="canonical" href="https://kata.kenjilambert.com/en/">
+<link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/">
+<link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://kata.kenjilambert.com/en/">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kata">
+<meta property="og:title" content="Kata: free pattern generator, dither tool and geometric art maker">
+<meta property="og:description" content="Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.">
+<meta property="og:url" content="https://kata.kenjilambert.com/en/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://kata.kenjilambert.com/icons/kata-link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kata","url":"https://kata.kenjilambert.com/","description":"Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.","image":"https://kata.kenjilambert.com/icons/kata-link.jpg","applicationCategory":"DesignApplication","operatingSystem":"Web","inLanguage":["pt-BR","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"author":{"@type":"Person","name":"Kenji Lambert","url":"https://kenjilambert.com"}}</script>
+<style>
+@font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
+.top{display:grid;grid-template-columns:repeat(4,1fr)}
+.name{grid-column:span 2;aspect-ratio:2;display:grid;align-items:center;padding-left:4%;background:#f1eec0;color:#0a0a0a;overflow:hidden}
+h1{font-size:21vw;font-weight:700;line-height:.8;letter-spacing:-.05em;margin-top:-.08em}
+.say{grid-column:span 2;aspect-ratio:2;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2.4vw;background:#ea4530;color:#0a0a0a}
+.say p{font-size:clamp(20px,2.6vw,44px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.say div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
+.btn:hover{background:#f1eec0;color:#0a0a0a}
+.lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+.modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
+.modes li{display:grid;grid-template-columns:1fr 1fr}
+.modes img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
+.txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
+.txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
+.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
+.faq{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 5vw;padding:0 2.4vw min(9vw,120px)}
+.faq h3{font-size:24px;line-height:1.15}
+.faq p{margin-top:10px;max-width:58ch;opacity:.86}
+footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+@media(max-width:900px){
+.name,.say{grid-column:span 4}.say{aspect-ratio:auto;gap:32px;padding:24px 20px}h1{font-size:43vw}.say p{font-size:28px}
+.modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
+.modes img{aspect-ratio:auto;min-height:50vw}
+.modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
+h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="name"><h1>Kata</h1></div>
+<div class="say"><p>Make patterns, dithered images and geometric art in your browser. It’s free, with no sign-up.</p><div><a class="btn" href="/">Open Kata</a><a class="lang" href="/sobre/" hreflang="pt-BR" lang="pt-BR">Português</a></div></div>
+</header>
+<main>
+<h2>Ten ways to make art</h2>
+<ul class="modes">
+<li><img src="/sobre/arte/grid-icons.webp" width="720" height="720" alt="Art made in Kata’s Tile mode"><div class="txt" style="--c:#f1eec0"><h3>Tile</h3><p>Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.</p><a href="/#grid-icons" aria-label="Open Tile">Open</a></div></li>
+<li><img src="/sobre/arte/mosaic.webp" width="720" height="720" alt="Art made in Kata’s Mosaic mode"><div class="txt" style="--c:#3aa1d8"><h3>Mosaic</h3><p>Repeat your tile into a seamless pattern. You can take it to Illustrator as a pattern swatch.</p><a href="/#mosaic" aria-label="Open Mosaic">Open</a></div></li>
+<li><img src="/sobre/arte/texture.webp" width="720" height="720" alt="Art made in Kata’s Texture mode" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Texture</h3><p>Turn a photo or video into dithered dots, lines and shapes.</p><a href="/#texture" aria-label="Open Texture">Open</a></div></li>
+<li><img src="/sobre/arte/object.webp" width="720" height="720" alt="Art made in Kata’s Object mode" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Object</h3><p>Spin a 3D puzzle cube covered in your patterns, then download it for 3D printing.</p><a href="/#object" aria-label="Open Object">Open</a></div></li>
+<li><img src="/sobre/arte/gradient.webp" width="720" height="720" alt="Art made in Kata’s Gradient mode" loading="lazy"><div class="txt" style="--c:#3aa1d8"><h3>Gradient</h3><p>Make animated gradients where every dither dot is a shape.</p><a href="/#gradient" aria-label="Open Gradient">Open</a></div></li>
+<li><img src="/sobre/arte/illusion.webp" width="720" height="720" alt="Art made in Kata’s Maze mode" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Maze</h3><p>Make patterns that spin and trick the eye, from kaleidoscopes to moiré.</p><a href="/#illusion" aria-label="Open Maze">Open</a></div></li>
+<li><img src="/sobre/arte/type.webp" width="720" height="720" alt="Art made in Kata’s Type mode" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Type</h3><p>Write a word and watch each letter become a drawing made of shapes.</p><a href="/#type" aria-label="Open Type">Open</a></div></li>
+<li><img src="/sobre/arte/sound.webp" width="720" height="720" alt="Art made in Kata’s Sound mode" loading="lazy"><div class="txt" style="--c:#3aa1d8"><h3>Sound</h3><p>Upload audio or turn on the mic and the art moves with the music.</p><a href="/#sound" aria-label="Open Sound">Open</a></div></li>
+<li><img src="/sobre/arte/video.webp" width="720" height="720" alt="Art made in Kata’s Mirror mode" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Mirror</h3><p>Turn on your camera or upload a video and see yourself made of tiles.</p><a href="/#video" aria-label="Open Mirror">Open</a></div></li>
+<li><img src="/sobre/arte/studio.webp" width="720" height="720" alt="Art made in Kata’s Studio mode" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Studio</h3><p>Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.</p><a href="/#studio" aria-label="Open Studio">Open</a></div></li>
+</ul>
+<h2>Questions</h2>
+<div class="faq">
+<section><h3>Is Kata free?</h3><p>Yes. Open it, make art and download it without paying or signing up.</p></section>
+<section><h3>Do I need to install anything?</h3><p>No. It runs in your browser, on a computer or a phone.</p></section>
+<section><h3>Are my photos uploaded to a server?</h3><p>No. Images are processed on your device and stay there.</p></section>
+<section><h3>What is dithering?</h3><p>It’s a way to show tones and gradients with very few colors, by packing dots closer together or spreading them out. In Kata those dots can be squares, circles, triangles and other shapes.</p></section>
+<section><h3>Which formats can I download?</h3><p>PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.</p></section>
+</div>
+</main>
+<footer><a href="https://kenjilambert.com">Made by Kenji Lambert</a><a href="mailto:kenjilambert@gmail.com?subject=Kata%3A%20suggestion">Send a suggestion</a></footer>
+</body>
+</html>

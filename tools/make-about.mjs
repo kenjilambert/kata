@@ -1,0 +1,154 @@
+// Gera sobre/index.html e en/index.html: a apresentação do Kata em texto, que
+// é o que a busca consegue ler. Rodar com `node tools/make-about.mjs`.
+import fs from 'node:fs';
+const SITE = 'https://kata.kenjilambert.com';
+const T = {
+  pt: {
+    path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', other: ['/en/', 'English', 'en'],
+    title: 'O que é o Kata: gerador de padrões, dither e arte geométrica',
+    desc: 'Dez modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.',
+    lead: 'Crie padrões, dither e arte geométrica no navegador. É grátis e não pede cadastro.',
+    open: 'Abrir o Kata', go: 'Abrir', modes: 'Dez jeitos de criar', alt: (n) => `Arte feita no modo ${n} do Kata`,
+    m: {
+      'grid-icons': ['Azulejo', 'Monte um desenho com quadrados, círculos e triângulos. Escolha a grade e as cores, ou deixe sortear.'],
+      mosaic: ['Mosaico', 'Repita o azulejo até virar uma estampa sem emenda. Dá pra levar pro Illustrator como padrão.'],
+      texture: ['Textura', 'Transforme foto ou vídeo em pontos, linhas e formas com dither.'],
+      object: ['Objeto', 'Gire um cubo mágico em 3D coberto com os seus padrões e baixe pra imprimir em 3D.'],
+      gradient: ['Gradiente', 'Faça degradês animados em que cada ponto do dither é uma forma.'],
+      illusion: ['Labirinto', 'Crie padrões que giram e enganam o olho, do caleidoscópio ao moiré.'],
+      type: ['Fontes', 'Escreva uma palavra e veja cada letra virar um desenho de formas.'],
+      sound: ['Som', 'Envie um áudio ou ligue o microfone e a arte se mexe com a música.'],
+      video: ['Espelho', 'Ligue a câmera ou envie um vídeo e se veja feito de azulejos.'],
+      studio: ['Studio', 'Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.'],
+    },
+    ask: 'Perguntas',
+    faq: [
+      ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro.'],
+      ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular.'],
+      ['Minhas fotos vão pra algum servidor?', 'Não. A imagem é processada no seu aparelho e não sai dele.'],
+      ['O que é dither?', 'É um jeito de mostrar tons e degradês usando poucas cores: os pontos ficam mais juntos ou mais espalhados. No Kata, esses pontos podem ser quadrados, círculos, triângulos e outras formas.'],
+      ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
+    ],
+    by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
+  },
+  en: {
+    path: '/en/', html: 'en', locale: 'en_US', other: ['/sobre/', 'Português', 'pt-BR'],
+    title: 'Kata: free pattern generator, dither tool and geometric art maker',
+    desc: 'Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.',
+    lead: 'Make patterns, dithered images and geometric art in your browser. It’s free, with no sign-up.',
+    open: 'Open Kata', go: 'Open', modes: 'Ten ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
+    m: {
+      'grid-icons': ['Tile', 'Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.'],
+      mosaic: ['Mosaic', 'Repeat your tile into a seamless pattern. You can take it to Illustrator as a pattern swatch.'],
+      texture: ['Texture', 'Turn a photo or video into dithered dots, lines and shapes.'],
+      object: ['Object', 'Spin a 3D puzzle cube covered in your patterns, then download it for 3D printing.'],
+      gradient: ['Gradient', 'Make animated gradients where every dither dot is a shape.'],
+      illusion: ['Maze', 'Make patterns that spin and trick the eye, from kaleidoscopes to moiré.'],
+      type: ['Type', 'Write a word and watch each letter become a drawing made of shapes.'],
+      sound: ['Sound', 'Upload audio or turn on the mic and the art moves with the music.'],
+      video: ['Mirror', 'Turn on your camera or upload a video and see yourself made of tiles.'],
+      studio: ['Studio', 'Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.'],
+    },
+    ask: 'Questions',
+    faq: [
+      ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up.'],
+      ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone.'],
+      ['Are my photos uploaded to a server?', 'No. Images are processed on your device and stay there.'],
+      ['What is dithering?', 'It’s a way to show tones and gradients with very few colors, by packing dots closer together or spreading them out. In Kata those dots can be squares, circles, triangles and other shapes.'],
+      ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
+    ],
+    by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
+  },
+};
+const CSS = `
+@font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
+.top{display:grid;grid-template-columns:repeat(4,1fr)}
+.name{grid-column:span 2;aspect-ratio:2;display:grid;align-items:center;padding-left:4%;background:#f1eec0;color:#0a0a0a;overflow:hidden}
+h1{font-size:21vw;font-weight:700;line-height:.8;letter-spacing:-.05em;margin-top:-.08em}
+.say{grid-column:span 2;aspect-ratio:2;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2.4vw;background:#ea4530;color:#0a0a0a}
+.say p{font-size:clamp(20px,2.6vw,44px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.say div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
+.btn:hover{background:#f1eec0;color:#0a0a0a}
+.lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+.modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
+.modes li{display:grid;grid-template-columns:1fr 1fr}
+.modes img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
+.txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
+.txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
+.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
+.faq{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 5vw;padding:0 2.4vw min(9vw,120px)}
+.faq h3{font-size:24px;line-height:1.15}
+.faq p{margin-top:10px;max-width:58ch;opacity:.86}
+footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+@media(max-width:900px){
+.name,.say{grid-column:span 4}.say{aspect-ratio:auto;gap:32px;padding:24px 20px}h1{font-size:43vw}.say p{font-size:28px}
+.modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
+.modes img{aspect-ratio:auto;min-height:50vw}
+.modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
+h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
+`;
+const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
+const page = (t) => `<!doctype html>
+<html lang="${t.html}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t.title}</title>
+<meta name="description" content="${t.desc}">
+<link rel="canonical" href="${SITE}${t.path}">
+<link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/">
+<link rel="alternate" hreflang="en" href="${SITE}/en/">
+<link rel="alternate" hreflang="x-default" href="${SITE}/en/">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kata">
+<meta property="og:title" content="${t.title}">
+<meta property="og:description" content="${t.desc}">
+<meta property="og:url" content="${SITE}${t.path}">
+<meta property="og:locale" content="${t.locale}">
+<meta property="og:image" content="${SITE}/icons/kata-link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Kata', url: SITE + '/', description: t.desc, image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web', inLanguage: ['pt-BR', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@type': 'Person', name: 'Kenji Lambert', url: 'https://kenjilambert.com' } })}</script>
+<style>${CSS}</style>
+</head>
+<body>
+<header class="top">
+<div class="name"><h1>Kata</h1></div>
+<div class="say"><p>${t.lead}</p><div><a class="btn" href="/">${t.open}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></div></div>
+</header>
+<main>
+<h2>${t.modes}</h2>
+<ul class="modes">
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="720" height="720" alt="${t.alt(name)}"${i > 1 ? ' loading="lazy"' : ''}><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
+</ul>
+<h2>${t.ask}</h2>
+<div class="faq">
+${t.faq.map(([q, a]) => `<section><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
+</div>
+</main>
+<footer><a href="https://kenjilambert.com">${t.by}</a><a href="mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}">${t.mail}</a></footer>
+</body>
+</html>
+`;
+for (const t of Object.values(T)) fs.writeFileSync(new URL(`..${t.path}index.html`, import.meta.url), page(t));
+const alt = `<xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/"/>`;
+fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>${SITE}/</loc></url>
+  <url><loc>${SITE}/sobre/</loc>${alt}</url>
+  <url><loc>${SITE}/en/</loc>${alt}</url>
+</urlset>
+`);
