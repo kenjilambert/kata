@@ -1,5 +1,5 @@
 // O que se mexe na página de apresentação: o mural do topo e do rodapé, o
-// dither de brincar e o besouro do contato. Só anima o que está na tela.
+// dither de brincar e a joaninha do contato. Só anima o que está na tela.
 import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
@@ -143,7 +143,7 @@ if (play) {
   });
 }
 
-// joaninha vista de cima, só com círculos, meios círculos e traços retos. Sai do
+// joaninha montada com as formas do Kata, chapada: arcos, losango, triângulo. Sai do
 // canto dela, voa pela tela, pousa em qualquer lugar, anda um pouco e voa de
 // novo. Foge do mouse e do dedo, nunca segura um clique, e fica quieta em casa
 // enquanto a pessoa escreve ou quando o contato sai da tela
@@ -228,102 +228,68 @@ if (box) {
     g.ellipse(x, y, rx, ry, rot, from, to);
     g.fill();
   };
-  // raiz, joelho e ponta de cada pata do lado direito
-  const LEGS = [
-    [[0.45, -0.62], [0.98, -0.92], [1.12, -1.36]],
-    [[0.7, 0.02], [1.28, -0.04], [1.6, 0.26]],
-    [[0.6, 0.55], [1.08, 0.84], [1.24, 1.34]],
-  ];
+  const poly = (g, ink, ...p) => {
+    g.fillStyle = ink;
+    g.beginPath();
+    for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.fill();
+  };
   /** a joaninha em si, com 1 = raio do corpo e a cabeça pra cima */
-  function draw(g, u, w, h, high, fly, gait, flap) {
+  function draw(g, u, w, h, fly, gait, flap) {
     g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(w / 2, h / 2 + 0.1 * u);
+    g.translate(w / 2, h / 2 + 0.3 * u);
     g.scale(u, u);
-    // sombra: sempre pra baixo e pra direita da tela, seja qual for o giro
-    const far = 0.1 + high * 0.55;
-    g.globalAlpha = 0.22;
-    oval(g, far * (Math.cos(turn) + Math.sin(turn)), 0.1 + far * (Math.cos(turn) - Math.sin(turn)), 0.95, 1.12, K);
-    g.globalAlpha = 1;
-    g.strokeStyle = K;
-    g.lineCap = g.lineJoin = 'round';
     for (const m of [-1, 1]) {
-      LEGS.forEach(([a, b, c], k) => {
-        // três patas no chão enquanto as outras três avançam
-        const swing = gait ? Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.16 : 0;
-        const tuck = fly ? 0.72 : 1;
+      g.save();
+      g.scale(m, 1);
+      // patas: três triângulos, que andam alternados
+      for (let k = 0; k < 3; k++) {
+        const swing = gait ? Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.2 : 0;
         g.save();
-        g.scale(m, 1);
-        g.translate(a[0], a[1]);
-        g.rotate(swing + (fly ? 0.35 : 0));
-        g.scale(tuck, tuck);
-        g.lineWidth = 0.13;
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(b[0] - a[0], b[1] - a[1]);
-        g.stroke();
-        g.lineWidth = 0.075;
-        g.beginPath();
-        g.moveTo(b[0] - a[0], b[1] - a[1]);
-        g.lineTo(c[0] - a[0], c[1] - a[1]);
-        g.stroke();
+        g.rotate((k - 1) * 0.62 + swing);
+        poly(g, K, 0.8, -0.2, fly ? 1.25 : 1.5, 0, 0.8, 0.2);
         g.restore();
-      });
-      g.lineWidth = 0.06;
-      g.beginPath();
-      g.moveTo(m * 0.14, -1.32);
-      g.quadraticCurveTo(m * 0.2, -1.66, m * 0.5, -1.72);
-      g.stroke();
-      oval(g, m * 0.52, -1.72, 0.09, 0.07, K);
+      }
+      // antena: haste reta com um losango
+      poly(g, K, 0.2, -1.4, 0.46, -1.8, 0.58, -1.74, 0.34, -1.34);
+      poly(g, K, 0.56, -2.0, 0.76, -1.8, 0.56, -1.6, 0.36, -1.8);
+      g.restore();
     }
-    oval(g, 0, 0.14, 0.8, 0.98, K); // barriga
-    // asas de voar, finas, que batem rápido
+    // cabeça: meio círculo com dois olhos redondos
+    oval(g, 0, -0.84, 0.78, 0.78, K, 0, Math.PI, Math.PI * 2);
+    oval(g, 0, -0.84, 0.64, 0.64, B, 0, Math.PI, Math.PI * 2);
+    for (const m of [-1, 1]) {
+      oval(g, m * 0.27, -1.2, 0.17, 0.17, C);
+      oval(g, m * 0.27, -1.24, 0.08, 0.08, K);
+    }
+    oval(g, 0, 0, 1, 1, K);
+    // asas de voar: um quarto de círculo de cada lado
     if (open > 0.04)
       for (const m of [-1, 1]) {
         g.save();
         g.scale(m, 1);
-        g.translate(0.12, -0.5);
-        g.rotate(-open * (0.82 + 0.3 * flap));
-        oval(g, 0.12, 0.92 * open, 0.4, 0.95 * open, C);
-        g.lineWidth = 0.035;
+        g.translate(0.1, -0.35);
+        g.rotate(-open * (0.5 + 0.35 * flap));
+        g.fillStyle = C;
         g.beginPath();
-        g.moveTo(0.04, 0.1);
-        g.lineTo(0.12, 1.55 * open);
-        g.moveTo(0.08, 0.6 * open);
-        g.lineTo(0.34, 1.15 * open);
-        g.stroke();
+        g.moveTo(0, 0);
+        g.arc(0, 0, 1.45 * open, 0, Math.PI / 2);
+        g.fill();
         g.restore();
       }
-    // asas duras: vermelhas, com fio preto, sete pintas ao todo
+    // casca: dois meios círculos, cada um com um losango e um círculo
     for (const m of [-1, 1]) {
       g.save();
       g.scale(m, 1);
-      g.translate(0.06, -0.78);
+      g.translate(0, -0.9);
       g.rotate(-open * 1.05);
-      g.translate(-0.06, 0.78);
-      g.beginPath();
-      g.moveTo(0.025, -0.9);
-      g.ellipse(0.025, 0.12, 0.95, 1.06, 0, -Math.PI / 2, Math.PI / 2);
-      g.closePath();
-      g.fillStyle = R;
-      g.fill();
-      g.save();
-      g.clip();
-      oval(g, 0, -0.56, 0.2, 0.24, K);
-      oval(g, 0.56, -0.26, 0.17, 0.19, K);
-      oval(g, 0.34, 0.22, 0.17, 0.19, K);
-      oval(g, 0.52, 0.68, 0.14, 0.15, K);
+      g.translate(0, 0.9);
+      oval(g, 0, 0, 1.08, 1.08, K, 0, -Math.PI / 2, Math.PI / 2);
+      oval(g, 0.05, 0, 0.93, 0.95, R, 0, -Math.PI / 2, Math.PI / 2);
+      poly(g, K, 0.45, -0.66, 0.73, -0.38, 0.45, -0.1, 0.17, -0.38);
+      oval(g, 0.45, 0.36, 0.22, 0.22, K);
       g.restore();
-      g.lineWidth = 0.055;
-      g.stroke();
-      g.restore();
-    }
-    // cabeça e o escudo atrás dela, com as manchas claras
-    oval(g, 0, -1.16, 0.36, 0.28, K);
-    oval(g, 0, -0.86, 0.64, 0.38, K);
-    for (const m of [-1, 1]) {
-      oval(g, m * 0.43, -0.92, 0.12, 0.17, C, m * -0.5);
-      oval(g, m * 0.17, -1.27, 0.065, 0.075, C);
     }
     g.restore();
   }
@@ -370,9 +336,9 @@ if (box) {
     }
     const fly = !!trip;
     if (!calm) open += ((fly ? 1 : 0) - open) * Math.min(1, dt * (fly ? 14 : 9));
-    // sobe no meio do voo: ela cresce um pouco e a sombra se afasta
+    // sobe no meio do voo: ela cresce um pouco
     const high = fly ? Math.sin(Math.PI * Math.min(1, (t - trip.t0) / trip.dur)) : 0;
     box.style.transform = `translate(${pos[0] - w / 2}px, ${pos[1] - h / 2}px) rotate(${turn}rad) scale(${1 + 0.2 * high})`;
-    draw(g, u, w, h, high, fly, walk > 0 && !fly ? t : 0, fly ? Math.sin(t * 70) : 0);
+    draw(g, u, w, h, fly, walk > 0 && !fly ? t : 0, fly ? Math.sin(t * 70) : 0);
   }, talk);
 }

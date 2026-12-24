@@ -20,12 +20,13 @@ const T = {
       video: ['Espelho', 'Ligue a câmera ou envie um vídeo e se veja feito de azulejos.'],
       studio: ['Studio', 'Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.'],
     },
-    dit: ['O que é dither?', 'É um jeito de mostrar tons e degradês usando poucas cores: os pontos crescem onde tem luz e encolhem onde tem sombra. No Kata, cada ponto pode ser um quadrado, um círculo, um triângulo e outras formas.', 'Passe o mouse ou o dedo na arte.'],
+    dit: ['O que é dither?', 'É um truque pra poucas cores parecerem muitas. Os pontos crescem onde tem luz e encolhem onde tem sombra. De longe, seu olho mistura tudo e vê um degradê. No Kata, cada ponto é uma forma.', 'Passe o mouse ou o dedo na arte.'],
     ask: 'Perguntas',
     more: {
-      h: 'O que é o Kata', lead: 'É uma ferramenta pra criar arte com formas simples. Você escolhe as formas, as cores e o quanto quer bagunçar.',
-      name: 'Kata é uma palavra japonesa. Quer dizer forma, molde.',
-      steps: 'De uma forma a uma estampa',
+      h: 'O que é o Kata', lead: 'Um lugar pra criar arte com quadrados, círculos e triângulos. Monte um padrão, use uma foto, a câmera ou uma música, e baixe o que fizer.',
+      name: 'Em japonês, kata se escreve de dois jeitos.',
+      ja: [['Forma', 'É o desenho de uma coisa, o contorno que você vê. No Kata, são os quadrados, círculos e triângulos.'], ['Molde', 'É o modelo que se usa pra repetir. No Kata, suas formas viram um azulejo, e o azulejo vira estampa.']],
+      steps: 'De uma forma a um dither',
       s: [['Uma forma', 'Tudo começa com um círculo, um triângulo ou um losango.'], ['Um azulejo', 'As formas se juntam numa grade pequena.'], ['Uma estampa', 'O azulejo se repete até cobrir tudo.'], ['Um dither', 'As mesmas formas crescem e encolhem pra desenhar luz e sombra.']],
       hint: 'Clique num quadrado pra trocar as formas.',
       keep: 'Onde fica o que você cria',
@@ -58,12 +59,13 @@ const T = {
       video: ['Mirror', 'Turn on your camera or upload a video and see yourself made of tiles.'],
       studio: ['Studio', 'Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.'],
     },
-    dit: ['What is dithering?', 'It’s a way to show tones and gradients with very few colors: dots grow where there’s light and shrink where there’s shadow. In Kata each dot can be a square, a circle, a triangle and other shapes.', 'Move your mouse or finger over the art.'],
+    dit: ['What is dithering?', 'It’s a trick that makes a few colors look like many. Dots grow where there’s light and shrink where there’s shadow. From far away, your eye blends them into a gradient. In Kata, every dot is a shape.', 'Move your mouse or finger over the art.'],
     ask: 'Questions',
     more: {
-      h: 'What is Kata', lead: 'It’s a tool for making art with simple shapes. You pick the shapes, the colors and how messy it gets.',
-      name: 'Kata is a Japanese word. It means form, or mold.',
-      steps: 'From one shape to a pattern',
+      h: 'What is Kata', lead: 'A place to make art with squares, circles and triangles. Build a pattern, use a photo, your camera or a song, and download what you make.',
+      name: 'In Japanese, there are two ways to write kata.',
+      ja: [['Shape', 'It’s the outline of a thing, the form you see. In Kata, that’s the squares, circles and triangles.'], ['Mold', 'It’s the model you use to repeat something. In Kata, your shapes become a tile, and the tile becomes a pattern.']],
+      steps: 'From one shape to a dither',
       s: [['A shape', 'It all starts with a circle, a triangle or a diamond.'], ['A tile', 'Shapes come together on a small grid.'], ['A pattern', 'The tile repeats until it covers everything.'], ['A dither', 'The same shapes grow and shrink to draw light and shadow.']],
       hint: 'Click a square to change the shapes.',
       keep: 'Where your work is kept',
@@ -89,6 +91,7 @@ const COOKIES = `.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-
 const CSS = `
 @font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
 *{box-sizing:border-box;margin:0}
+html{background:#0a0a0a;scrollbar-width:thin;scrollbar-color:#f1eec0 #0a0a0a}
 body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
 a{color:inherit}
 a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
@@ -102,7 +105,8 @@ h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-
 h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
 .modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
 .modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
-.modes img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
+.modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
+.txt,.faq section,.play>div,.talk>div,.write{box-shadow:0 0 0 1px var(--c)}
 .txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
 .txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
 .txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
@@ -112,7 +116,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .txt a:focus-visible{outline:0}.txt a:focus-visible::after{outline:4px solid #f1eec0;outline-offset:-8px}
 .modes li:hover .txt{background:#0a0a0a;color:var(--c)}
 .play{display:grid;grid-template-columns:1fr 1fr}
-.play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;background:#f1eec0;color:#0a0a0a}
+.play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
 .play h2{padding:0}
 .play p{max-width:44ch;font-size:clamp(18px,1.5vw,24px)}
 .play p+p{margin-top:auto;font-weight:700}
@@ -122,19 +126,25 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
 .faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
 .talk{display:grid;grid-template-columns:1fr 1fr}
-.talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;background:#3aa1d8;color:#0a0a0a}
+.talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
 .talk p{font-size:20px}
 .bug-home{width:136px;aspect-ratio:1;margin:auto 0}
 .bug{position:absolute;top:0;left:0;z-index:5;width:136px;height:136px;pointer-events:none;will-change:transform}
-.intro{display:grid;grid-template-columns:5fr 3fr;background:#ea4530;color:#0a0a0a}
+.intro{display:grid;grid-template-columns:1fr 1fr;background:#ea4530;color:#0a0a0a}
 .intro>div{display:flex;flex-direction:column;align-items:flex-start;padding:2.4cqw}
 .intro .mural{aspect-ratio:1}
-.intro h1{margin:0 0 32px;font-size:11cqw;line-height:.88;text-wrap:balance}
+.intro h1{margin:0 0 32px;font-size:11cqw;line-height:1.02;text-wrap:balance}
 .intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
 .intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
-@media(max-width:1100px){.intro{grid-template-columns:1fr 1fr}}
-.word{padding:9cqw 2.4cqw;background:#f1eec0;color:#0a0a0a;font-size:clamp(34px,6.4cqw,130px);font-weight:700;line-height:1;letter-spacing:-.04em;text-wrap:balance}
+.word{padding:7cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,6.4cqw,130px);font-weight:700;line-height:1;letter-spacing:-.04em;text-wrap:balance}
+.ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.ja>div{display:grid;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
+.ja dt{font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
+.ja dd{margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
+.path{padding-bottom:4cqw;background:#ea4530;color:#0a0a0a}
+.path h2{padding-top:5cqw}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
 .steps canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer}
 .steps h3{padding:20px 2.4cqw 0;font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em}
@@ -144,7 +154,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .keep dt{font-size:clamp(28px,3.4vw,60px);font-weight:700;line-height:1;letter-spacing:-.03em}
 .keep dd{margin:0;max-width:44ch;font-size:clamp(17px,1.5vw,24px);line-height:1.35}
 .talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
-.write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;background:#f1eec0;color:#0a0a0a}
+.write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
 .write[hidden]{display:none}
 .write label{display:grid;gap:6px;font-size:16px;font-weight:700}
 .write :is(input,textarea){width:100%;min-height:52px;padding:13px 14px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:17px;line-height:1.35}
@@ -169,9 +179,15 @@ h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>
 footer{padding:16px 20px 24px}}
 @media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
 .intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
-.word{padding:56px 20px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
+.word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
 .keep div{grid-template-columns:1fr;padding:20px}}
 `;
+// os dois jeitos de escrever kata, riscados com barras, quadrados e arcos: a
+// parte da esquerda é a mesma nos dois; a cor marca o que muda
+const JA = [
+  ['形', '#ea4530', 'M4 15H58M0 47H62M46 15V100M20 15V47Q20 84 2 97', 'M96 4Q88 24 68 30M98 35Q90 56 68 63M100 66Q92 90 66 97'],
+  ['型', '#f1eec0', 'M4 10H58M0 31H62M46 10V56M20 10V31Q20 48 5 55M73 10V40M93 4V56', 'M50 60V95M16 73H84M0 95H100'],
+];
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
 const head = (t) => `<!doctype html>
 <html lang="${t.html}">
@@ -231,17 +247,22 @@ const page = (t) => `${head(t)}<body>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
-<p class="word">${t.more.name}</p>
+<h2 class="word">${t.more.name}</h2>
+<dl class="ja">
+${t.more.ja.map(([a, b], i) => `<div style="--c:${['#f1eec0', '#3aa1d8'][i]}"><svg viewBox="0 0 100 100" role="img" aria-label="${JA[i][0]}" lang="ja" fill="none" stroke-width="10.5"><path stroke="#0a0a0a" d="${JA[i][2]}"/><path stroke="${JA[i][1]}" d="${JA[i][3]}"/></svg><div><dt>${a}</dt><dd>${b}</dd></div></div>`).join('\n')}
+</dl>
+<section class="path">
 <h2>${t.more.steps}</h2>
 <ol class="steps">
 ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3><p>${b}</p></li>`).join('\n')}
 </ol>
 <p class="hint">${t.more.hint}</p>
+</section>
+<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}"${i > 1 ? ' loading="lazy"' : ''}><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
 </ul>
-<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.more.keep}</h2>
 <dl class="keep">
 ${t.more.k.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
