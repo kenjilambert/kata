@@ -170,6 +170,7 @@ const page = (t) => `<!doctype html>
 <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Kata', url: SITE + '/', description: t.desc, image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web', inLanguage: ['pt-BR', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@type': 'Person', name: 'Kenji Lambert', url: 'https://kenjilambert.com' } })}</script>
 <style>${CSS}</style>
+<!-- assets:importmap:start --><!-- assets:importmap:end -->
 </head>
 <body>
 <div class="wrap">
@@ -207,7 +208,6 @@ ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d
 </body>
 </html>
 `;
-fs.copyFileSync(new URL('../src/ui/muralArt.js', import.meta.url), new URL('../sobre/mural.js', import.meta.url));
 for (const t of Object.values(T)) fs.writeFileSync(new URL(`..${t.path}index.html`, import.meta.url), page(t));
 const alt = `<xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/"/>`;
 fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>

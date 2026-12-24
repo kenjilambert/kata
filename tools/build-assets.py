@@ -302,6 +302,16 @@ def main() -> int:
     )
     write_if_changed(INDEX_HTML, html, changed)
 
+    # 4a. páginas de apresentação (tools/make-about.mjs): o mesmo mapa, pra
+    # usarem os módulos de /src sempre com ?v=, e os scripts delas também
+    for page in ('sobre', 'en'):
+        path = ROOT / page / 'index.html'
+        text = replace_between(read_text(path), IMPORTMAP_START, IMPORTMAP_END, importmap_body, f'{page}/index.html')
+        for name in ('pagina.js', 'contato.js'):
+            v = short_hash((ROOT / 'sobre' / name).read_bytes())
+            text = re.sub(rf'/sobre/{re.escape(name)}(\?v=\w+)?"', f'/sobre/{name}?v={v}"', text)
+        write_if_changed(path, text, changed)
+
     # 4b. embed/index.html: a arte do Studio sozinha, pra dentro de outro site
     embed = eol.join([
         '<!doctype html>', '<html lang="pt-BR">', '<head>', '<meta charset="UTF-8" />',

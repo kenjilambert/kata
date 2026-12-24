@@ -1,6 +1,6 @@
 // O que se mexe na página de apresentação: o mural do topo e do rodapé, o
 // dither de brincar e o besouro do contato. Só anima o que está na tela.
-import { ART, INKS, K, C, R, B, hash, shape } from './mural.js';
+import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 

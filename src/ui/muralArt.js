@@ -1,5 +1,5 @@
 // As artes do mural: uma por aba, desenhadas em quadrados. Usadas na abertura
-// (ui/opening.js) e na página de apresentação (tools/make-about.mjs copia).
+// (ui/opening.js) e na página de apresentação (sobre/pagina.js).
 export const K = '#0a0a0a';
 export const C = '#f1eec0';
 export const R = '#ea4530';
