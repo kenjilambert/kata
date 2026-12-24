@@ -1,3 +1,5 @@
+import { initAccount } from './core/account.js';
+import { openAccount, dressAccountButton, initAccountSheet, PERSON } from './ui/accountSheet.js';
 import { mountPins, dressModePanel } from './ui/phonePins.js';
 import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
@@ -281,6 +283,13 @@ onLangChange(labelFindButton);
 findButton.addEventListener('click', openFind);
 initFind(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label, icon: logoSvgFor(m.id) })));
 listenRightClick();
+// conta: a galeria que acompanha a pessoa entre aparelhos
+const accountButton = document.getElementById('account-button');
+accountButton.innerHTML = PERSON;
+dressAccountButton(accountButton);
+accountButton.addEventListener('click', openAccount);
+initAccountSheet();
+initAccount();
 
 function renderLangSwitcher() {
   const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));

@@ -30,12 +30,12 @@ const T = {
       s: [['Uma forma', 'Tudo começa com um círculo, um triângulo ou um losango.'], ['Um azulejo', 'As formas se juntam numa grade pequena.'], ['Uma estampa', 'O azulejo se repete até cobrir tudo.'], ['Um dither', 'As mesmas formas crescem e encolhem pra desenhar luz e sombra.']],
       hint: 'Clique num quadrado pra trocar as formas.',
       keep: 'Onde fica o que você cria',
-      k: [['Sua galeria', 'Fica guardada neste navegador. Se você limpar os dados dele, ela some, então baixe o que importa.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
+      k: [['Sua galeria', 'Fica guardada neste navegador. Se quiser, entre numa conta e ela aparece em qualquer aparelho seu.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
     },
     faq: [
-      ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro.'],
+      ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro. A conta é opcional.'],
       ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular.'],
-      ['Minhas fotos vão pra algum servidor?', 'Não. A imagem é processada no seu aparelho e não sai dele.'],
+      ['Minhas fotos vão pra algum servidor?', 'Só se você entrar numa conta e guardar a peça na galeria. Sem conta, nada sai do seu aparelho.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
     ],
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
@@ -69,17 +69,48 @@ const T = {
       s: [['A shape', 'It all starts with a circle, a triangle or a diamond.'], ['A tile', 'Shapes come together on a small grid.'], ['A pattern', 'The tile repeats until it covers everything.'], ['A dither', 'The same shapes grow and shrink to draw light and shadow.']],
       hint: 'Click a square to change the shapes.',
       keep: 'Where your work is kept',
-      k: [['Your gallery', 'It’s saved in this browser. If you clear the browser’s data it goes away, so download what matters.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
+      k: [['Your gallery', 'It’s saved in this browser. Sign in if you want it on every device you use.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
     },
     faq: [
-      ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up.'],
+      ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up. An account is optional.'],
       ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone.'],
-      ['Are my photos uploaded to a server?', 'No. Images are processed on your device and stay there.'],
+      ['Are my photos uploaded to a server?', 'Only if you sign in and save the piece to your gallery. Without an account, nothing leaves your device.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
     ],
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
+  },
+};
+// o que fica guardado: a mesma coisa que o servidor faz, em texto simples
+const P = {
+  pt: {
+    path: '/privacidade/', h: 'Privacidade', title: 'Privacidade no Kata', desc: 'O que o Kata guarda, onde fica e como apagar.', lead: 'O Kata guarda o mínimo. Aqui está tudo, sem letra miúda.', other: ['/en/privacy/', 'English', 'en'],
+    rows: [
+      ['Sem conta', 'O que você cria e as fotos que usa ficam só no seu navegador.'],
+      ['Com conta', 'Fica guardado o nome que você escolheu e um número pra cada forma de entrar. Entrando por Google ou Facebook, seu primeiro nome vem de lá. Email, foto de perfil e senha não são pedidos.'],
+      ['Digital, rosto e PIN', 'Não saem do seu aparelho. O Kata só recebe uma chave pública, que sozinha não abre nada.'],
+      ['Suas peças', 'Com conta, as peças da galeria e as fotos usadas nelas ficam em servidores da Cloudflare, até 60 MB. No Kata, só a sua conta abre elas.'],
+      ['Cookies', 'Um cookie lembra que você entrou, e só existe se você entrar. Os do Google Analytics só entram se você aceitar.'],
+      ['Visitas', 'Contam quais modos e efeitos são usados, por quanto tempo e o que deu erro, sem dizer quem é você.'],
+      ['Mensagens', 'O nome, o email e o texto do formulário de contato ficam guardados pra eu poder responder.'],
+    ],
+    del: ['Apagar tudo', 'Abra o Kata, entre em Conta e aperte Apagar minha conta. A conta, as peças e as fotos saem do servidor na hora, e as cópias de segurança automáticas somem em até 30 dias. O que está no seu aparelho continua com você.', 'Não consegue entrar? Escreva pra mim:'],
+    when: 'Vale desde 24 de dezembro de 2026. Quem responde pelo Kata é Kenji Lambert.',
+  },
+  en: {
+    path: '/en/privacy/', h: 'Privacy', title: 'Privacy on Kata', desc: 'What Kata stores, where it lives and how to delete it.', lead: 'Kata stores as little as it can. Here is all of it, no fine print.', other: ['/privacidade/', 'Português', 'pt-BR'],
+    rows: [
+      ['Without an account', 'What you make and the photos you use stay in your browser.'],
+      ['With an account', 'Kata keeps the name you picked and one number for each way you sign in. With Google or Facebook, your first name comes from them. It doesn’t ask for your email, profile picture or password.'],
+      ['Fingerprint, face and PIN', 'They never leave your device. Kata only gets a public key, which opens nothing on its own.'],
+      ['Your pieces', 'With an account, the pieces in your gallery and the photos in them are kept on Cloudflare servers, up to 60 MB. On Kata, only your account can open them.'],
+      ['Cookies', 'One cookie remembers you signed in, and it only exists if you do. Google Analytics cookies only load if you accept them.'],
+      ['Visits', 'They count which modes and effects get used, for how long and what broke, without saying who you are.'],
+      ['Messages', 'The name, email and text from the contact form are kept so I can reply.'],
+    ],
+    del: ['Delete everything', 'Open Kata, go to Account and press Delete my account. The account, pieces and photos leave the server right away, and automatic backups are gone within 30 days. What’s on your device stays with you.', 'Can’t sign in? Write to me:'],
+    when: 'In effect since December 24, 2026. Kenji Lambert is responsible for Kata.',
   },
 };
 const MAIL = (t) => `mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}`;
@@ -231,7 +262,7 @@ const talk = (t) => `<section class="talk" id="contato">
 `;
 const foot = (t) => `</main>
 <canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
-<footer><a href="https://kenjilambert.com">${t.by}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+<footer><a href="https://kenjilambert.com">${t.by}</a><a href="${P[t.html === 'en' ? 'en' : 'pt'].path}">${P[t.html === 'en' ? 'en' : 'pt'].h}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
 <canvas class="bug" aria-hidden="true"></canvas>
 </div>
 <script type="module" src="/sobre/pagina.js"></script>
@@ -280,11 +311,36 @@ const out = (path, html) => {
 for (const t of Object.values(T)) {
   out(t.path, page({ ...t, pt: T.pt.path, en: T.en.path }));
 }
+// sem script: só texto e um azulejo do Kata
+const TILE = `<svg class="mural" viewBox="0 0 6 6" aria-hidden="true"><path fill="#0a0a0a" d="M0 0h6v6H0z"/><path fill="#f1eec0" d="M0 0h2v2a2 2 0 0 1-2-2zM4 2l2 2H4zM2 6a2 2 0 0 1 2-2v2z"/><path fill="#3aa1d8" d="M2 0h2v2zM0 4a2 2 0 0 1 2-2v2zM4 4h2a2 2 0 0 1-2 2z"/><path fill="#ea4530" d="M4 0h2L4 2zM3 2l1 1-1 1-1-1zM0 4l2 2H0z"/></svg>`;
+for (const [lang, p] of Object.entries(P)) {
+  const t = { ...T[lang], path: p.path, title: p.title, desc: p.desc, pt: P.pt.path, en: P.en.path };
+  const html = `${head(t).replace(/<script type="application\/ld\+json">.*?<\/script>\n/s, '').replace('<!-- assets:importmap:start --><!-- assets:importmap:end -->\n', '')}<body>
+<div class="wrap">
+<header class="intro" style="background:#3aa1d8">
+<div><h1 style="font-size:clamp(52px,8cqw,150px)">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/">${t.open}</a><a class="lang" href="${p.other[0]}" hreflang="${p.other[2]}" lang="${p.other[2]}">${p.other[1]}</a></nav></div>
+${TILE}
+</header>
+<main>
+<dl class="keep" style="margin:0">
+${p.rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
+</dl>
+<section class="path" id="apagar"><h2>${p.del[0]}</h2><div style="display:grid;gap:20px;max-width:760px;padding:0 max(20px,2.4cqw);font-size:clamp(18px,1.6cqw,26px)"><p>${p.del[1]}</p><p>${p.del[2]} <a href="mailto:kenjilambert@gmail.com">kenjilambert@gmail.com</a></p></div></section>
+</main>
+<footer><span style="display:inline-flex;align-items:center">${p.when}</span><a href="${T[lang].path}">${T[lang].more.h}</a></footer>
+</div>
+</body>
+</html>
+`;
+  out(p.path, html);
+}
 const alt = `<xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/"/>`;
 fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>${SITE}/</loc></url>
   <url><loc>${SITE}/sobre/</loc>${alt}</url>
   <url><loc>${SITE}/en/</loc>${alt}</url>
+  <url><loc>${SITE}/privacidade/</loc></url>
+  <url><loc>${SITE}/en/privacy/</loc></url>
 </urlset>
 `);

@@ -4566,7 +4566,7 @@ body {
 }
 
 /* sem largura pros ícones do lado: fica só o botão e a grade */
-@media (max-width: 1139px) {
+@media (max-width: 1279px) {
   .mode-side {
     display: none;
   }
@@ -6515,3 +6515,64 @@ body.is-embed #app > * { visibility: hidden; }
 .is-embed :is(.toast-region, .pp-top, .site-foot) { display: none; }
 .embed-glass { position: fixed; inset: 0; z-index: 99; }
 .ph-out-name { padding-top: 10px; border-top: 2px solid var(--accent-2); color: var(--accent-2); font-weight: 700; }
+
+/* ---------- conta (ui/accountSheet.js) ---------- */
+.account-button { display: inline-flex; align-items: center; justify-content: center; }
+.account-button.is-in { background: var(--accent-2); border-color: var(--accent-2); color: var(--bg); }
+.acc-dialog { width: min(440px, calc(100vw - 32px)); }
+.acc-dialog h2 { overflow-wrap: anywhere; }
+.acc-hint { margin: -4px 0 20px; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.acc-small { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.acc-nets { display: grid; gap: 8px; margin-bottom: 8px; }
+.acc-net { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.16s var(--ease-smooth); }
+.acc-net:active { transform: scale(0.98); }
+.acc-net i, .acc-way i { display: flex; flex: none; width: 20px; height: 20px; }
+.acc-net svg, .acc-way svg { width: 100%; height: 100%; }
+.acc-key, .acc-box, .acc-out, .acc-ways { display: grid; gap: 10px; }
+.acc-key, .acc-box { padding: 14px; border-radius: var(--radius-md); background: var(--bg); color: var(--text); }
+.acc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.acc-seg button { height: 44px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.acc-seg button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.acc-dialog .preset-name-input { width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font: inherit; font-size: 16px; font-weight: 600; }
+.acc-dialog .preset-name-input::placeholder { color: var(--bg); opacity: 0.65; }
+.acc-dialog .control-button { min-height: 48px; height: auto; padding-block: 8px; }
+.acc-dialog :is(button, input, a):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.acc-state { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.acc-bar { height: 10px; background: color-mix(in srgb, var(--text) 24%, var(--bg)); }
+.acc-bar i { display: block; height: 100%; background: var(--accent); }
+.acc-label { display: grid; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; }
+label.acc-label { margin: 16px 0; }
+.acc-ways { margin-bottom: 20px; gap: 0; }
+.acc-way { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; font-weight: 600; }
+.acc-way span { flex: 1; }
+.acc-way b { font-size: 20px; }
+.acc-way svg [fill^='#'] { fill: currentColor; }
+.acc-add { min-width: 72px; height: 40px; border: 0; border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.acc-out { grid-template-columns: 1fr 1fr; }
+.acc-out .acc-small { grid-column: 1 / -1; }
+.acc-dialog .acc-erase { margin-top: 20px; min-height: 44px; border: 0; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 3px; }
+.acc-dialog .acc-erase.is-sure { background: var(--accent); text-decoration: none; }
+.acc-foot { display: grid; justify-items: center; margin-top: 4px; }
+.acc-key + .acc-foot { margin-top: 12px; }
+.acc-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--bg); color: var(--text); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.acc-dialog h2 { padding-right: 48px; }
+@media (min-width: 769px) and (max-width: 900px) {
+  .header-actions { gap: 3px; }
+}
+.acc-other { display: grid; gap: 8px; margin-bottom: 20px; }
+.acc-dialog .acc-other .control-button { width: 100%; }
+.acc-code { margin: 0; padding: 14px; border-radius: var(--radius-md); background: var(--text); font-size: 34px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; text-align: center; user-select: all; }
+.acc-line { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.acc-dialog .acc-line .control-button { width: auto; padding-inline: 18px; }
+/* com mais um botão no topo, a Galeria mostra só o ícone até ter espaço */
+@media (min-width: 1400px) and (max-width: 1599px) {
+  #module-tab-gallery { width: 38px; padding: 0; justify-content: center; }
+  #module-tab-gallery .gallery-button-label { display: none; }
+}
+.acc-foot a { color: inherit; font-size: 14px; font-weight: 700; text-underline-offset: 3px; padding: 6px; }
+.gl-foot .gl-cloud { order: -1; }
+@media (max-width: 768px) {
+  .mode-foot { gap: 0; }
+  .mode-foot .mode-small, .mode-langs button { gap: 6px; padding: 0 9px; }
+  .mode-small.is-account.is-in .pin-ico { color: var(--accent-2); }
+}

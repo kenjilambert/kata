@@ -6,6 +6,8 @@ import { getLang, onLangChange, t } from '../../core/i18n.js';
 import { listGallery, removeFromGallery, onGalleryChange, setPendingOpen, openTab } from '../../core/gallery.js';
 import { exportGallery, importGallery } from '../../core/galleryBackup.js';
 import { canFolder, folderState, pickFolder, allowFolder, dropFolder, onFolderChange, uncopied, markCopied } from '../../core/folder.js';
+import { account, onAccount, isIn } from '../../core/account.js';
+import { openAccount, accountText } from '../../ui/accountSheet.js';
 import { downloadBlob } from '../../core/export.js';
 import { createButton } from '../../ui/controls/button.js';
 import { showToast } from '../../ui/toast.js';
@@ -14,6 +16,8 @@ import { flipChildren, ghostOut, slidePill, swapIn } from '../../ui/motion.js';
 const L = {
   pt: {
     title: 'Galeria',
+    cloudWhy: 'Entre e esta galeria aparece em qualquer aparelho seu.',
+    noteIn: 'A galeria fica neste navegador e na sua conta.',
     count: (n) => (n === 1 ? '1 peça guardada' : `${n} peças guardadas`),
     all: 'Todas',
     open: 'Abrir',
@@ -43,6 +47,8 @@ const L = {
   },
   en: {
     title: 'Gallery',
+    cloudWhy: 'Sign in and this gallery shows up on any device you use.',
+    noteIn: 'The gallery lives in this browser and in your account.',
     count: (n) => (n === 1 ? '1 saved piece' : `${n} saved pieces`),
     all: 'All',
     open: 'Open',
@@ -153,6 +159,18 @@ export const galleryModule = {
         showToast(tl('backupFail'), { kind: 'error' });
       }
     }
+    // conta: a mesma galeria em outros aparelhos
+    const cloudRow = document.createElement('div');
+    cloudRow.className = 'gl-folder gl-cloud';
+    foot.append(cloudRow);
+    function paintCloud() {
+      const S = account();
+      const p = document.createElement('p');
+      p.textContent = isIn() ? accountText('s_' + (S.state === 'out' ? 'wait' : S.state), S.big) : tl('cloudWhy');
+      cloudRow.classList.toggle('is-on', isIn());
+      cloudRow.replaceChildren(p, createButton({ label: accountText(isIn() ? 'mine' : 'in'), onClick: openAccount, variant: isIn() ? undefined : 'primary' }).el);
+    }
+    paintCloud();
     // pasta do computador: guarda sozinha a cada peça
     const folderRow = document.createElement('div');
     folderRow.className = 'gl-folder';
@@ -180,7 +198,7 @@ export const galleryModule = {
       folderRow.classList.toggle('is-on', state === 'on');
       folderRow.replaceChildren(...kids);
       folderRow.hidden = !kids.length;
-      note.textContent = (state !== 'on' && loose ? tl('loose')(loose) : '') + tl('note');
+      note.textContent = isIn() ? tl('noteIn') : (state !== 'on' && loose ? tl('loose')(loose) : '') + tl('note');
     }
     container.appendChild(root);
 
@@ -325,7 +343,7 @@ export const galleryModule = {
     await load();
     const offChange = onGalleryChange(load);
     const offLang = onLangChange(render);
-    cleanup = [offChange, offLang, onFolderChange(paintFolder), onLangChange(paintFolder)];
+    cleanup = [offChange, offLang, onFolderChange(paintFolder), onLangChange(paintFolder), onAccount(() => (paintCloud(), paintFolder())), onLangChange(paintCloud)];
     window.__kataGallery = { load, get items() { return items; } };
   },
   unmount() {

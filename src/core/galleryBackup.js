@@ -37,7 +37,14 @@ export function readBackup(text, tabs) {
     return null;
   }
   if (data?.kind !== KIND || !Array.isArray(data.items)) return null;
-  const items = data.items
+  const items = cleanItems(data.items, tabs);
+  const photos = Object.entries(data.photos || {}).filter(([id, url]) => PHOTO_ID.test(id) && typeof url === 'string' && IMAGE.test(url));
+  return { items, photos, skipped: data.items.length - items.length };
+}
+
+/** Só peça de aba conhecida, sem nada que rode código. */
+export function cleanItems(list, tabs) {
+  return list
     .filter((i) => i && tabs.includes(i.tab) && i.snap && typeof i.snap === 'object' && !UNSAFE.test(JSON.stringify(i.snap)))
     .map((i) => ({
       tab: i.tab,
@@ -46,8 +53,6 @@ export function readBackup(text, tabs) {
       ratio: Number.isFinite(i.ratio) && i.ratio > 0.05 && i.ratio < 20 ? i.ratio : 1,
       createdAt: Number.isFinite(i.createdAt) ? Math.min(i.createdAt, Date.now()) : Date.now(),
     }));
-  const photos = Object.entries(data.photos || {}).filter(([id, url]) => PHOTO_ID.test(id) && typeof url === 'string' && IMAGE.test(url));
-  return { items, photos, skipped: data.items.length - items.length };
 }
 
 function toBlob(url) {

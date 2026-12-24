@@ -3,4 +3,6 @@
   <url><loc>https://kata.kenjilambert.com/</loc></url>
   <url><loc>https://kata.kenjilambert.com/sobre/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/"/></url>
   <url><loc>https://kata.kenjilambert.com/en/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/"/></url>
+  <url><loc>https://kata.kenjilambert.com/privacidade/</loc></url>
+  <url><loc>https://kata.kenjilambert.com/en/privacy/</loc></url>
 </urlset>

@@ -244,6 +244,19 @@ if (box) {
     [0.5, 1, 1.5, 1, 1, 0.5],
   ];
   /** um azulejo de quatro quartos de círculo que abre no meio pra voar */
+  // no chão preto, patas e cabeça trocam pra creme
+  let ink = K;
+  let looked = 0;
+  function look(t) {
+    if (t - looked < 0.15) return;
+    looked = t;
+    const r = box.getBoundingClientRect();
+    let el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el) return;
+    while (el && el.tagName !== 'CANVAS' && getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)') el = el.parentElement;
+    const c = el && el.tagName !== 'CANVAS' ? getComputedStyle(el).backgroundColor.match(/[\d.]+/g) : null;
+    ink = c && +c[0] + +c[1] + +c[2] < 150 ? C : K;
+  }
   function draw(g, u, w, h, fly, gait, flap) {
     g.clearRect(0, 0, w, h);
     g.save();
@@ -267,10 +280,10 @@ if (box) {
         g.save();
         // três patas avançam enquanto as outras três ficam
         if (gait) g.translate(0, Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.12);
-        poly(g, K, ...leg);
+        poly(g, ink, ...leg);
         g.restore();
       }));
-    poly(g, K, -0.75, -0.8, 0, -1.55, 0.75, -0.8);
+    poly(g, ink, -0.75, -0.8, 0, -1.55, 0.75, -0.8);
     if (open > 0.06) {
       both(() => {
         swing(open * (0.4 + 0.22 * flap));
@@ -295,6 +308,7 @@ if (box) {
     const u = w / 4.4;
     const dt = Math.min(0.1, Math.max(0, t - last));
     last = t;
+    look(t);
     if (!pos) [pos, until] = [nest(), t + 1.6];
     if (atHome && !trip) pos = nest(); // a página pode ter mudado de tamanho
     if (calm) open = 0;

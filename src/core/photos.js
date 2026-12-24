@@ -65,6 +65,9 @@ export async function savePhoto(blob) {
   await run('readwrite', (s) => s.put({ id, blob, at: Date.now() }));
   return id;
 }
+/** A foto que veio da conta entra com o número que ela já tinha. */
+export const keepPhoto = (id, blob) => run('readwrite', (s) => s.put({ id, blob, at: Date.now() }));
+export const dropPhotos = (ids) => run('readwrite', (s) => (ids.forEach((id) => s.delete(id)), null));
 export async function loadPhoto(id) {
   return (await run('readonly', (s) => s.get(id)))?.blob || null;
 }

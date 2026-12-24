@@ -77,8 +77,20 @@ export async function galleryIds() {
   return new Set((await run('readonly', (s) => s.getAllKeys())) || []);
 }
 
+/** Avisa quando a pessoa apaga uma peça (a conta apaga também). */
+const removed = new Set();
+export const onGalleryRemove = (fn) => (removed.add(fn), () => removed.delete(fn));
+/** Junta ou tira várias de uma vez, sem contar como peça nova nem apagada. */
+export async function mergeGallery({ add = [], drop = [] }) {
+  if (!add.length && !drop.length) return;
+  await run('readwrite', (s) => (add.forEach((it) => s.add(it)), drop.forEach((id) => s.delete(id)), null));
+  changed();
+}
+
 export async function removeFromGallery(id) {
+  const item = await run('readonly', (s) => s.get(id));
   await run('readwrite', (s) => s.delete(id));
+  if (item) removed.forEach((f) => f(item));
   changed();
 }
 

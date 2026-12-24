@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy on Kata</title>
+<meta name="description" content="What Kata stores, where it lives and how to delete it.">
+<link rel="canonical" href="https://kata.kenjilambert.com/en/privacy/">
+<link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/privacidade/">
+<link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/privacy/">
+<link rel="alternate" hreflang="x-default" href="https://kata.kenjilambert.com/en/privacy/">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kata">
+<meta property="og:title" content="Privacy on Kata">
+<meta property="og:description" content="What Kata stores, where it lives and how to delete it.">
+<meta property="og:url" content="https://kata.kenjilambert.com/en/privacy/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://kata.kenjilambert.com/icons/kata-link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{background:#0a0a0a;scrollbar-width:thin;scrollbar-color:#f1eec0 #0a0a0a}
+body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
+.mural{display:block;width:100%}
+.wrap{position:relative;container-type:inline-size;overflow:clip}
+h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-top:-.1em}
+.end{aspect-ratio:8}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
+.btn:hover{background:#f1eec0;color:#0a0a0a}
+.lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+.modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
+.modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
+.modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
+.txt,.faq section,.play>div,.talk>div,.write{box-shadow:0 0 0 1px var(--c)}
+.txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
+.txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
+.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
+.txt a::after{content:'';position:absolute;inset:0}
+.txt a:focus-visible{outline:0}.txt a:focus-visible::after{outline:4px solid #f1eec0;outline-offset:-8px}
+.modes li:hover .txt{background:#0a0a0a;color:var(--c)}
+.play{display:grid;grid-template-columns:1fr 1fr}
+.play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
+.play h2{padding:0}
+.play p{max-width:44ch;font-size:clamp(18px,1.5vw,24px)}
+.play p+p{margin-top:auto;font-weight:700}
+.play canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:crosshair}
+.faq{display:grid;grid-template-columns:repeat(4,1fr)}
+.faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+.faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
+.talk{display:grid;grid-template-columns:1fr 1fr}
+.talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
+.talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
+.talk p{font-size:20px}
+.bug-home{width:136px;aspect-ratio:1;margin:auto 0}
+.bug{position:absolute;top:0;left:0;z-index:5;width:136px;height:136px;pointer-events:none;will-change:transform}
+.intro{display:grid;grid-template-columns:1fr 1fr;background:#ea4530;color:#0a0a0a}
+.intro>div{display:flex;flex-direction:column;align-items:flex-start;padding:2.4cqw}
+.intro .mural{aspect-ratio:1}
+.intro h1{margin:0 0 32px;font-size:11cqw;line-height:1.02;text-wrap:balance}
+.intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
+.intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.word{padding:7cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,6.4cqw,130px);font-weight:700;line-height:1;letter-spacing:-.04em;text-wrap:balance}
+.ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.ja>div{display:grid;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
+.ja dt{font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
+.ja dd{margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
+.path{padding-bottom:4cqw;background:#ea4530;color:#0a0a0a}
+.path h2{padding-top:5cqw}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
+.steps canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer}
+.steps h3{padding:20px 2.4cqw 0;font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em}
+.steps p{padding:10px 2.4cqw 0;font-size:clamp(16px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.hint{padding:28px 2.4cqw 0;font-weight:700}
+.keep div{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;padding:24px 2.4cqw;border-top:1px solid #f1eec0}
+.keep dt{font-size:clamp(28px,3.4vw,60px);font-weight:700;line-height:1;letter-spacing:-.03em}
+.keep dd{margin:0;max-width:44ch;font-size:clamp(17px,1.5vw,24px);line-height:1.35}
+.talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
+.write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
+.write[hidden]{display:none}
+.write label{display:grid;gap:6px;font-size:16px;font-weight:700}
+.write :is(input,textarea){width:100%;min-height:52px;padding:13px 14px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:17px;line-height:1.35}
+.write textarea{min-height:150px;resize:vertical}
+.write :is(input,textarea,button):focus-visible{outline:3px solid #3aa1d8;outline-offset:2px}
+.write .trap{position:absolute;left:-9999px}
+.send{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.send button{border:0;font:inherit;font-weight:700;cursor:pointer}
+.send button:hover{background:#ea4530;color:#0a0a0a}
+.send button:disabled{opacity:.5}
+.note{flex:1;min-width:200px;font-size:16px;font-weight:700}
+footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-index:9;display:flex;align-items:center;gap:24px;max-width:760px;margin-left:auto;padding:16px 16px 16px 20px;border-radius:16px;background:#f1eec0;color:#0a0a0a;box-shadow:0 0 0 4px #0a0a0a;font-size:15px;line-height:1.4}
+.cookie-card p{flex:1}.cookie-card div{display:flex;gap:8px}
+.guide-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:none;box-shadow:inset 0 0 0 1px #0a0a0a;color:#0a0a0a;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.guide-btn.is-yes{background:#3aa1d8;box-shadow:none}
+@media(max-width:767px){.cookie-card{flex-direction:column;align-items:stretch;gap:14px;right:12px;bottom:12px;left:12px}.cookie-card div{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:36cqw;padding:20px}}
+@media(max-width:767px){
+.modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
+.modes img{aspect-ratio:auto;min-height:50vw}
+.modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
+h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
+.faq{grid-template-columns:1fr}.faq section{min-height:0}.faq h3{font-size:28px}
+footer{padding:16px 20px 24px}}
+@media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
+.intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
+.word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
+.keep div{grid-template-columns:1fr;padding:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="intro" style="background:#3aa1d8">
+<div><h1 style="font-size:clamp(52px,8cqw,150px)">Privacy</h1><p>Kata stores as little as it can. Here is all of it, no fine print.</p><nav><a class="btn" href="/">Open Kata</a><a class="lang" href="/privacidade/" hreflang="pt-BR" lang="pt-BR">Português</a></nav></div>
+<svg class="mural" viewBox="0 0 6 6" aria-hidden="true"><path fill="#0a0a0a" d="M0 0h6v6H0z"/><path fill="#f1eec0" d="M0 0h2v2a2 2 0 0 1-2-2zM4 2l2 2H4zM2 6a2 2 0 0 1 2-2v2z"/><path fill="#3aa1d8" d="M2 0h2v2zM0 4a2 2 0 0 1 2-2v2zM4 4h2a2 2 0 0 1-2 2z"/><path fill="#ea4530" d="M4 0h2L4 2zM3 2l1 1-1 1-1-1zM0 4l2 2H0z"/></svg>
+</header>
+<main>
+<dl class="keep" style="margin:0">
+<div><dt>Without an account</dt><dd>What you make and the photos you use stay in your browser.</dd></div>
+<div><dt>With an account</dt><dd>Kata keeps the name you picked and one number for each way you sign in. With Google or Facebook, your first name comes from them. It doesn’t ask for your email, profile picture or password.</dd></div>
+<div><dt>Fingerprint, face and PIN</dt><dd>They never leave your device. Kata only gets a public key, which opens nothing on its own.</dd></div>
+<div><dt>Your pieces</dt><dd>With an account, the pieces in your gallery and the photos in them are kept on Cloudflare servers, up to 60 MB. On Kata, only your account can open them.</dd></div>
+<div><dt>Cookies</dt><dd>One cookie remembers you signed in, and it only exists if you do. Google Analytics cookies only load if you accept them.</dd></div>
+<div><dt>Visits</dt><dd>They count which modes and effects get used, for how long and what broke, without saying who you are.</dd></div>
+<div><dt>Messages</dt><dd>The name, email and text from the contact form are kept so I can reply.</dd></div>
+</dl>
+<section class="path" id="apagar"><h2>Delete everything</h2><div style="display:grid;gap:20px;max-width:760px;padding:0 max(20px,2.4cqw);font-size:clamp(18px,1.6cqw,26px)"><p>Open Kata, go to Account and press Delete my account. The account, pieces and photos leave the server right away, and automatic backups are gone within 30 days. What’s on your device stays with you.</p><p>Can’t sign in? Write to me: <a href="mailto:kenjilambert@gmail.com">kenjilambert@gmail.com</a></p></div></section>
+</main>
+<footer><span style="display:inline-flex;align-items:center">In effect since December 24, 2026. Kenji Lambert is responsible for Kata.</span><a href="/en/">What is Kata</a></footer>
+</div>
+</body>
+</html>

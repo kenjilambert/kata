@@ -4,6 +4,7 @@
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { askGuide, guideLabel } from './guide.js';
+import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
 
 const L = {
@@ -53,6 +54,8 @@ export function dressModePanel(panel, logo, close) {
   foot.className = 'mode-foot';
   const gallery = make('mode-small', SAVED, () => (close(), openTab('gallery')));
   const guide = make('mode-small is-guide', '', () => (close(), askGuide()));
+  const conta = make('mode-small is-account', PERSON, () => (close(), openAccount()));
+  dressAccountButton(conta, true);
   // a busca divide a primeira fileira com o Studio
   const find = make('mode-find', FIND, () => (close(), openFind()));
   head.append(find);
@@ -75,7 +78,7 @@ export function dressModePanel(panel, logo, close) {
   };
   paint();
   onLangChange(paint);
-  foot.append(gallery, guide, langs);
+  foot.append(gallery, conta, guide, langs);
   panel.prepend(head);
   panel.append(foot);
 }

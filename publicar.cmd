@@ -33,6 +33,7 @@ xcopy /e /i /q icons dist\icons >nul
 xcopy /e /i /q embed dist\embed >nul
 xcopy /e /i /q sobre dist\sobre >nul
 xcopy /e /i /q en dist\en >nul
+xcopy /e /i /q privacidade dist\privacidade >nul
 xcopy /e /i /q src dist\src >nul
 
 echo [4/4] publicando no Cloudflare Pages (projeto kata)

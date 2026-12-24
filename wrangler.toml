@@ -12,3 +12,9 @@ database_id = "864a57be-5909-449e-bce5-2c61ef7eced5"
 [[services]]
 binding = "CORREIO"
 service = "kata-correio"
+
+# contas e galeria de quem entra (functions/api/conta e galeria, servidor/)
+[[d1_databases]]
+binding = "CONTAS"
+database_name = "kata-contas"
+database_id = "d049ad5c-ac3d-4f18-8521-5d81eeef9cd9"
