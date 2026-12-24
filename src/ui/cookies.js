@@ -10,8 +10,8 @@ const L = {
   pt: { text: 'Este site usa cookies do Google Analytics pra entender como o Kata é usado e melhorar.', yes: 'Aceitar cookies', no: 'Recusar', label: 'Cookies' },
   en: { text: 'This site uses Google Analytics cookies to understand how Kata is used and make it better.', yes: 'Accept cookies', no: 'Decline', label: 'Cookies' },
 };
-// a página de apresentação tem língua fixa: /sobre/ e /en/
-const fixed = { '/sobre/': 'pt', '/en/': 'en' }[location.pathname];
+// as páginas de texto têm língua fixa: /sobre/… e /en/…
+const fixed = location.pathname.startsWith('/sobre/') ? 'pt' : location.pathname.startsWith('/en/') ? 'en' : '';
 const tl = (k) => (L[fixed || getLang()] || L.pt)[k];
 const id = window.KATA_GA || GA_ID;
 const quiet = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || location.pathname.startsWith('/embed');

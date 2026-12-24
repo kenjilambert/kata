@@ -4,7 +4,7 @@ import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 
-trackTab(location.pathname.startsWith('/en') ? 'apresentacao-en' : 'apresentacao');
+trackTab({ '/en/': 'apresentacao-en', '/en/about/': 'saiba-mais-en', '/sobre/saiba-mais/': 'saiba-mais' }[location.pathname] || 'apresentacao');
 initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,9 +24,9 @@ function scene(cv, draw, also) {
     draw(g, w, h, t);
   };
   const fit = () => {
-    const r = cv.getBoundingClientRect();
-    [w, h] = [r.width, r.height];
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    [w, h] = [cv.offsetWidth, cv.offsetHeight]; // sem contar giro e escala
+    // a joaninha é pequena e gira: sempre com pixels de sobra
+    dpr = cv.className === 'bug' ? 3 : Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
     o.draw(calm ? 2 : performance.now() / 1000);
@@ -62,7 +62,7 @@ document.addEventListener('visibilitychange', wake);
 for (const cv of document.querySelectorAll('.mural')) {
   const shift = +cv.dataset.shift || 0;
   scene(cv, (g, w, h, t) => {
-    const cols = w < 768 ? 4 : 8;
+    const cols = +cv.dataset.cols || (w < 768 ? 4 : 8);
     const s = w / cols;
     for (let row = 0; row * s < h - 1; row++)
       for (let col = 0; col < cols; col++) {
@@ -80,6 +80,36 @@ for (const cv of document.querySelectorAll('.mural')) {
         g.restore();
       }
   });
+}
+
+// de uma forma a uma estampa: os quatro quadrados mostram o mesmo azulejo, que
+// troca de tempos em tempos (ou com um clique)
+const steps = [...document.querySelectorAll('.steps canvas')];
+let extra = 0;
+for (const [n, cv] of steps.entries()) {
+  cv.addEventListener('click', () => {
+    extra++;
+    if (calm) dispatchEvent(new Event('kata-passo'));
+  });
+  const o = scene(cv, (g, w, h, t) => {
+    const turn = (calm ? 0 : Math.floor(t / 3)) + extra;
+    const [bg, inks] = INKS[(turn * 5) % INKS.length];
+    const part = (i, x, y, s, k = 1) => {
+      g.fillStyle = inks[(hash(i, turn, 1) * 3) | 0];
+      shape(g, [1, 2, 3, 4, 5, 6][(hash(i, turn, 2) * 6) | 0], x, y, s, k);
+    };
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    if (n === 0) return part(0, w * 0.2, h * 0.2, w * 0.6);
+    const cells = [0, 2, 8, 20][n];
+    const s = w / cells;
+    for (let j = 0; j < cells; j++)
+      for (let i = 0; i < cells; i++) {
+        const k = n < 3 ? 1 : Math.max(0.08, Math.min(1, 1.25 - Math.hypot(i / cells - 0.5 - 0.2 * Math.sin(t * 0.8), j / cells - 0.5 - 0.2 * Math.cos(t)) * 1.9));
+        part((i % 2) + 2 * (j % 2), i * s, j * s, s, k);
+      }
+  });
+  addEventListener('kata-passo', () => o.draw(2));
 }
 
 // dither: a luz segue o mouse ou o dedo; sem ninguém, passeia sozinha
@@ -192,6 +222,112 @@ if (box) {
     sent = now();
   });
 
+  const oval = (g, x, y, rx, ry, ink, rot = 0, from = 0, to = Math.PI * 2) => {
+    g.fillStyle = ink;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, rot, from, to);
+    g.fill();
+  };
+  // raiz, joelho e ponta de cada pata do lado direito
+  const LEGS = [
+    [[0.45, -0.62], [0.98, -0.92], [1.12, -1.36]],
+    [[0.7, 0.02], [1.28, -0.04], [1.6, 0.26]],
+    [[0.6, 0.55], [1.08, 0.84], [1.24, 1.34]],
+  ];
+  /** a joaninha em si, com 1 = raio do corpo e a cabeça pra cima */
+  function draw(g, u, w, h, high, fly, gait, flap) {
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.translate(w / 2, h / 2 + 0.1 * u);
+    g.scale(u, u);
+    // sombra: sempre pra baixo e pra direita da tela, seja qual for o giro
+    const far = 0.1 + high * 0.55;
+    g.globalAlpha = 0.22;
+    oval(g, far * (Math.cos(turn) + Math.sin(turn)), 0.1 + far * (Math.cos(turn) - Math.sin(turn)), 0.95, 1.12, K);
+    g.globalAlpha = 1;
+    g.strokeStyle = K;
+    g.lineCap = g.lineJoin = 'round';
+    for (const m of [-1, 1]) {
+      LEGS.forEach(([a, b, c], k) => {
+        // três patas no chão enquanto as outras três avançam
+        const swing = gait ? Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.16 : 0;
+        const tuck = fly ? 0.72 : 1;
+        g.save();
+        g.scale(m, 1);
+        g.translate(a[0], a[1]);
+        g.rotate(swing + (fly ? 0.35 : 0));
+        g.scale(tuck, tuck);
+        g.lineWidth = 0.13;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(b[0] - a[0], b[1] - a[1]);
+        g.stroke();
+        g.lineWidth = 0.075;
+        g.beginPath();
+        g.moveTo(b[0] - a[0], b[1] - a[1]);
+        g.lineTo(c[0] - a[0], c[1] - a[1]);
+        g.stroke();
+        g.restore();
+      });
+      g.lineWidth = 0.06;
+      g.beginPath();
+      g.moveTo(m * 0.14, -1.32);
+      g.quadraticCurveTo(m * 0.2, -1.66, m * 0.5, -1.72);
+      g.stroke();
+      oval(g, m * 0.52, -1.72, 0.09, 0.07, K);
+    }
+    oval(g, 0, 0.14, 0.8, 0.98, K); // barriga
+    // asas de voar, finas, que batem rápido
+    if (open > 0.04)
+      for (const m of [-1, 1]) {
+        g.save();
+        g.scale(m, 1);
+        g.translate(0.12, -0.5);
+        g.rotate(-open * (0.82 + 0.3 * flap));
+        oval(g, 0.12, 0.92 * open, 0.4, 0.95 * open, C);
+        g.lineWidth = 0.035;
+        g.beginPath();
+        g.moveTo(0.04, 0.1);
+        g.lineTo(0.12, 1.55 * open);
+        g.moveTo(0.08, 0.6 * open);
+        g.lineTo(0.34, 1.15 * open);
+        g.stroke();
+        g.restore();
+      }
+    // asas duras: vermelhas, com fio preto, sete pintas ao todo
+    for (const m of [-1, 1]) {
+      g.save();
+      g.scale(m, 1);
+      g.translate(0.06, -0.78);
+      g.rotate(-open * 1.05);
+      g.translate(-0.06, 0.78);
+      g.beginPath();
+      g.moveTo(0.025, -0.9);
+      g.ellipse(0.025, 0.12, 0.95, 1.06, 0, -Math.PI / 2, Math.PI / 2);
+      g.closePath();
+      g.fillStyle = R;
+      g.fill();
+      g.save();
+      g.clip();
+      oval(g, 0, -0.56, 0.2, 0.24, K);
+      oval(g, 0.56, -0.26, 0.17, 0.19, K);
+      oval(g, 0.34, 0.22, 0.17, 0.19, K);
+      oval(g, 0.52, 0.68, 0.14, 0.15, K);
+      g.restore();
+      g.lineWidth = 0.055;
+      g.stroke();
+      g.restore();
+    }
+    // cabeça e o escudo atrás dela, com as manchas claras
+    oval(g, 0, -1.16, 0.36, 0.28, K);
+    oval(g, 0, -0.86, 0.64, 0.38, K);
+    for (const m of [-1, 1]) {
+      oval(g, m * 0.43, -0.92, 0.12, 0.17, C, m * -0.5);
+      oval(g, m * 0.17, -1.27, 0.065, 0.075, C);
+    }
+    g.restore();
+  }
+
   scene(box, (g, w, h, t) => {
     const u = w / 4.4;
     const dt = Math.min(0.1, Math.max(0, t - last));
@@ -233,62 +369,10 @@ if (box) {
       if (atHome) turn += -Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 6);
     }
     const fly = !!trip;
-    const want = fly ? 0.62 + 0.3 * Math.sign(Math.sin(t * 34)) : 0;
-    if (!calm) open += (want - open) * (fly ? 0.7 : 0.35);
-    // mais perto de quem olha no meio do voo
-    const lift = fly ? 1 + 0.22 * Math.sin(Math.PI * Math.min(1, (t - trip.t0) / trip.dur)) : 1;
-    box.style.transform = `translate(${pos[0] - w / 2}px, ${pos[1] - h / 2}px) rotate(${turn}rad) scale(${lift})`;
-    g.clearRect(0, 0, w, h);
-    const step = walk > 0 && !fly ? Math.floor(t * 9) % 2 : 0;
-    const disc = (x, y, r, ink, a = 0, b = Math.PI * 2) => {
-      g.fillStyle = ink;
-      g.beginPath();
-      g.arc(x, y, r, a, b);
-      g.fill();
-    };
-    g.save();
-    g.translate(w / 2, h / 2 + 0.28 * u);
-    g.scale(u, u);
-    g.strokeStyle = K;
-    g.lineWidth = 0.15;
-    g.lineJoin = 'miter';
-    for (const m of [-1, 1]) {
-      // patas: três de cada lado, em passo alternado
-      [[-0.55, -0.5, -0.35], [0.05, 0, 0.3], [0.55, 0.45, 0.45]].forEach(([y, up, down], k) => {
-        const d = (k + (m > 0) + step) % 2 ? 0.08 : -0.08;
-        g.beginPath();
-        g.moveTo(m * 0.6, y);
-        g.lineTo(m * 1.22, y + up * 0.5 + d);
-        g.lineTo(m * 1.5, y + up * 0.5 + down + d);
-        g.stroke();
-      });
-      // antenas
-      g.beginPath();
-      g.moveTo(m * 0.2, -1.2);
-      g.lineTo(m * 0.62, -1.82);
-      g.stroke();
-      disc(m * 0.62, -1.86, 0.15, K);
-    }
-    disc(0, -0.92, 0.55, K); // cabeça
-    disc(0, 0, 0.93, K); // corpo
-    for (const m of [-1, 1]) {
-      // asa de baixo, creme, só aparece aberta
-      g.save();
-      g.translate(0, -0.9);
-      g.rotate(-m * open * 0.55);
-      g.translate(0, 0.9);
-      if (open > 0.03) disc(0, 0, 0.94, C, m > 0 ? -Math.PI / 2 : Math.PI / 2, m > 0 ? Math.PI / 2 : Math.PI * 1.5);
-      g.restore();
-      // asa de cima, vermelha, com as pintas
-      g.save();
-      g.translate(m * 0.045, -0.95);
-      g.rotate(-m * open);
-      g.translate(0, 0.95);
-      disc(0, 0, 1, R, m > 0 ? -Math.PI / 2 : Math.PI / 2, m > 0 ? Math.PI / 2 : Math.PI * 1.5);
-      disc(m * 0.46, -0.3, 0.2, K);
-      disc(m * 0.42, 0.38, 0.2, K);
-      g.restore();
-    }
-    g.restore();
+    if (!calm) open += ((fly ? 1 : 0) - open) * Math.min(1, dt * (fly ? 14 : 9));
+    // sobe no meio do voo: ela cresce um pouco e a sombra se afasta
+    const high = fly ? Math.sin(Math.PI * Math.min(1, (t - trip.t0) / trip.dur)) : 0;
+    box.style.transform = `translate(${pos[0] - w / 2}px, ${pos[1] - h / 2}px) rotate(${turn}rad) scale(${1 + 0.2 * high})`;
+    draw(g, u, w, h, high, fly, walk > 0 && !fly ? t : 0, fly ? Math.sin(t * 70) : 0);
   }, talk);
 }
