@@ -1,11 +1,19 @@
 // Relatório de uso no terminal: node tools/uso.mjs [dias] [etiqueta]
 import { execSync } from 'node:child_process';
+const ask = (sql) => {
+  const out = execSync(`npx -y wrangler@latest d1 execute kata-uso --remote --json --command "${sql}"`, { encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'inherit'] });
+  return JSON.parse(out.slice(out.indexOf('[')))[0].results;
+};
+// node tools/uso.mjs mensagens: o que chegou pelo formulário de contato
+if (process.argv[2] === 'mensagens') {
+  for (const m of ask('SELECT * FROM mensagens ORDER BY id DESC LIMIT 100')) console.log(`${m.quando}  ${m.nome || 'sem nome'}  ${m.email || 'sem email'}\n  ${m.mensagem}\n`);
+  process.exit();
+}
 const days = Math.max(1, parseInt(process.argv[2], 10) || 7);
 const via = (process.argv[3] || '').replace(/[^\w-]/g, '');
 const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19);
 const sql = `SELECT * FROM uso WHERE quando >= '${since}'${via ? ` AND via = '${via}'` : ''} ORDER BY id`;
-const out = execSync(`npx -y wrangler@latest d1 execute kata-uso --remote --json --command "${sql}"`, { encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'inherit'] });
-const rows = JSON.parse(out.slice(out.indexOf('[')))[0].results;
+const rows = ask(sql);
 const visits = new Map();
 for (const r of rows) {
   const v = visits.get(r.visita) || { ...r, e: [] };

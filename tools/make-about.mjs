@@ -29,6 +29,8 @@ const T = {
       ['O que é dither?', 'É um jeito de mostrar tons e degradês usando poucas cores: os pontos ficam mais juntos ou mais espalhados. No Kata, esses pontos podem ser quadrados, círculos, triângulos e outras formas.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
     ],
+    talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
+    f: { name: 'Nome', mail: 'Seu email, se quiser resposta', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
   },
   en: {
@@ -57,9 +59,12 @@ const T = {
       ['What is dithering?', 'It’s a way to show tones and gradients with very few colors, by packing dots closer together or spreading them out. In Kata those dots can be squares, circles, triangles and other shapes.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
     ],
+    talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
+    f: { name: 'Name', mail: 'Your email, if you want a reply', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
   },
 };
+const MAIL = (t) => `mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}`;
 const CSS = `
 @font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
 *{box-sizing:border-box;margin:0}
@@ -87,6 +92,23 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .faq{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 5vw;padding:0 2.4vw min(9vw,120px)}
 .faq h3{font-size:24px;line-height:1.15}
 .faq p{margin-top:10px;max-width:58ch;opacity:.86}
+.talk{display:grid;grid-template-columns:1fr 1fr}
+.talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;background:#3aa1d8;color:#0a0a0a}
+.talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
+.talk p{font-size:20px}
+.talk .mail{margin-top:auto;font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
+.write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;background:#f1eec0;color:#0a0a0a}
+.write[hidden]{display:none}
+.write label{display:grid;gap:6px;font-size:16px;font-weight:700}
+.write :is(input,textarea){width:100%;min-height:52px;padding:13px 14px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:17px;line-height:1.35}
+.write textarea{min-height:150px;resize:vertical}
+.write :is(input,textarea,button):focus-visible{outline:3px solid #3aa1d8;outline-offset:2px}
+.write .trap{position:absolute;left:-9999px}
+.send{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.send button{border:0;font:inherit;font-weight:700;cursor:pointer}
+.send button:hover{background:#ea4530;color:#0a0a0a}
+.send button:disabled{opacity:.5}
+.note{flex:1;min-width:200px;font-size:16px;font-weight:700}
 footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
 footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
 @media(max-width:900px){
@@ -94,7 +116,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
 .modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
 .modes img{aspect-ratio:auto;min-height:50vw}
 .modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
-h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
+.talk{grid-template-columns:1fr}.talk>div,.write{padding:40px 20px}h2{padding:64px 20px 24px}.faq{grid-template-columns:1fr;gap:32px;padding:0 20px 64px}footer{padding:16px 20px 24px}}
 `;
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
 const page = (t) => `<!doctype html>
@@ -138,8 +160,19 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 <div class="faq">
 ${t.faq.map(([q, a]) => `<section><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
 </div>
+<section class="talk" id="contato">
+<div><h2>${t.talk}</h2><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
+<form class="write" novalidate hidden data-wait="${t.f.wait}" data-done="${t.f.done}" data-fail="${t.f.fail}" data-empty="${t.f.empty}" data-mail="${t.f.bad}">
+<label>${t.f.name}<input name="name" maxlength="80" autocomplete="name"></label>
+<label>${t.f.mail}<input name="mail" type="email" maxlength="160" autocomplete="email"></label>
+<label>${t.f.msg}<textarea name="msg" maxlength="4000" required></textarea></label>
+<label class="trap" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+<div class="send"><button class="btn">${t.f.go}</button><p class="note" role="status"></p></div>
+</form>
+</section>
 </main>
-<footer><a href="https://kenjilambert.com">${t.by}</a><a href="mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}">${t.mail}</a></footer>
+<footer><a href="https://kenjilambert.com">${t.by}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+<script type="module" src="/sobre/contato.js"></script>
 </body>
 </html>
 `;
