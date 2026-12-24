@@ -48,7 +48,7 @@ jobs:
       - name: Monta a pasta publicada (sem testes, tools e docs)
         run: |
           mkdir -p dist
-          cp -r index.html embed sobre en robots.txt sitemap.xml 404.html _headers sw.js manifest.json fonts icons src dist/
+          cp -r index.html embed sobre en robots.txt sitemap.xml 404.html _headers _redirects sw.js manifest.json fonts icons src dist/
 
       - name: Aviso de que falta o token
         if: env.TEM_TOKEN != 'true'

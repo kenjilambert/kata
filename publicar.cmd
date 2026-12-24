@@ -23,6 +23,7 @@ mkdir dist
 copy /y index.html dist\ >nul
 copy /y 404.html dist\ >nul
 copy /y _headers dist\ >nul
+copy /y _redirects dist\ >nul
 copy /y sw.js dist\ >nul
 copy /y manifest.json dist\ >nul
 copy /y robots.txt dist\ >nul

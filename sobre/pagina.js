@@ -4,7 +4,7 @@ import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 
-trackTab({ '/en/': 'apresentacao-en', '/en/about/': 'saiba-mais-en', '/sobre/saiba-mais/': 'saiba-mais' }[location.pathname] || 'apresentacao');
+trackTab(location.pathname.startsWith('/en') ? 'apresentacao-en' : 'apresentacao');
 initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
