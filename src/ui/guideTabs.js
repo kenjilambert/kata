@@ -50,8 +50,8 @@ export const TAB_STOPS = {
   ],
   studio: [
     ['art', ['Studio edita suas fotos', 'Distorça, pontilhe e misture camadas. A foto não sai do seu aparelho.'], ['Studio edits your photos', 'Distort, dither and mix layers. The photo never leaves your device.']],
-    [['.pp-tab[data-tab="fx"]', '.ph-picker'], ['Escolha um efeito', 'Os ajustes abrem junto dele. Dá pra somar vários.'], ['Pick an effect', 'Its settings open with it. You can stack several.']],
-    [['.pp-tab[data-tab="add"]', '.ph-top'], ['Some camadas', 'Junte fotos, textos e formas, uma por cima da outra.'], ['Add layers', 'Stack photos, text and shapes on top of each other.']],
+    [['.pp-tab[data-tab="fx"]', '.ph-picker'], ['Escolha um efeito', 'Os ajustes dele abrem na hora. Dá pra somar vários.'], ['Pick an effect', 'Its settings open right away. You can stack several.']],
+    [['.pp-tab[data-tab="add"]', '#ph-rail-add'], ['Some camadas', 'Junte fotos, textos e formas, uma por cima da outra.'], ['Add layers', 'Stack photos, text and shapes on top of each other.']],
   ],
   gallery: [
     [['.gl-grid > *', '.gl-page'], ['Galeria guarda suas peças', 'Abra uma peça pra continuar de onde parou. Elas ficam só neste navegador.'], ['Gallery keeps your pieces', 'Open a piece to pick up where you left off. They stay only in this browser.']],

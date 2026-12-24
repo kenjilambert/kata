@@ -339,6 +339,24 @@ const GROUP_ICON = {
   mine: svg('<path d="M6 3h12v18l-6-5-6 5z"/>'),
   focus: svg('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="3"/>'),
 };
+const SEC_ICON = {
+  place: svg('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
+  curve: svg('<path d="M3 3v18h18M4 19C12 19 11 6 20 5"/>'),
+  mask: svg('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="5" fill="currentColor"/>'),
+  style: svg('<path d="M3 3h13v13H3z"/><path d="M8 20h12V8" stroke-width="4"/>'),
+};
+// as páginas da esquerda: [id, cor, desenho]. Vermelho põe, azul transforma, creme prepara
+const PAGES = [
+  ['add', 'a', svg('<path d="M12 4v16M4 12h16" stroke-width="3"/>', 22)],
+  ['fx', 'b', svg('<path d="M3 7c3-4 6-4 9 0s6 4 9 0M3 12.5c3-4 6-4 9 0s6 4 9 0M3 18c3-4 6-4 9 0s6 4 9 0"/>', 22)],
+  ['colors', 'b', '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M3 3h8v8H3zM13 21v-8h8zM21 11a8 8 0 0 0-8-8v8z"/><circle cx="7" cy="17" r="4"/></svg>'],
+  ['motion', 'b', '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M9 4l12 8-12 8zM3 7h4v3H3zM3 14h4v3H3z"/></svg>'],
+  ['presets', 'c', '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M3 3h11v11H3z"/><path d="M16 8h5v13H8v-5h8z" opacity=".55"/></svg>'],
+  ['format', 'c', svg('<path d="M7 2v15h15M2 7h15v15"/>', 22)],
+  ['export', 'c', svg('<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>', 22)],
+  ['tune', 'b', svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.500"/><circle cx="9" cy="17" r="2.500"/>', 22)],
+  ['layer', 'c', svg('<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', 22)],
+];
 const ICON = {
   grip: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4h4v4H7zM13 4h4v4h-4zM7 10h4v4H7zM13 10h4v4h-4zM7 16h4v4H7zM13 16h4v4h-4z"/></svg>`,
   shuffle: svg('<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>'),
@@ -452,7 +470,7 @@ export const studioModule = {
     let picking = false; // lista de efeitos pra somar (no celular; no computador fica sempre aberta)
     let morePats = false;
 
-    let sideTab = window.matchMedia('(max-width: 900px)').matches ? 'edit' : 'layer';
+    let sideTab = 'fx'; // à direita: os efeitos da imagem, a camada escolhida ou a ferramenta na mão
     const sidebar = div('mo-controls vt-controls ob-controls');
     const stage = div('mo-stage');
     const resultTitle = div('mo-result-title');
@@ -2209,9 +2227,10 @@ export const studioModule = {
     function paintTools() {
       toolbox.setAttribute('aria-label', tl('drag'));
       toolbox.replaceChildren(
-        ...TOOLS.map((g) =>
+        ...TOOLS.map((g, at) =>
           div(
-            'ph-tools-g',
+            'ph-tools-g is-g' + at,
+            ...(phone.matches ? [] : [Object.assign(document.createElement('span'), { className: 'ph-tools-n', textContent: tl('tools' + at) })]),
             ...g.map((v) => {
               const b = iconBtn('t_' + v, tl('d_' + v), () => useTool(v), S.drag === v ? 'is-on' : '');
               b.setAttribute('role', 'radio');
@@ -2226,11 +2245,33 @@ export const studioModule = {
     function useTool(v) {
       hands.cancel(true);
       S.drag = v;
+      if (v !== 'photo') sideTab = 'tool';
+      else if (sideTab === 'tool') sideTab = 'layer';
       cropping = false;
       update();
       buildSidebar();
     }
     stage.append(toolbox, viewBar);
+    // o nome do ícone aparece na hora em que o mouse chega
+    const tip = div('ph-tip');
+    tip.hidden = true;
+    root.append(tip);
+    root.addEventListener('pointerover', (e) => {
+      const b = e.pointerType === 'mouse' && e.buttons === 0 && e.target.closest('.ph-icon, .ph-view button');
+      const name = b && b.getAttribute('aria-label');
+      tip.hidden = !name;
+      if (!name) return;
+      b.removeAttribute('title');
+      tip.textContent = name;
+      const r = b.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const beside = b.closest('.ph-toolbox');
+      tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, beside ? r.right + 8 : r.left + r.width / 2 - w / 2)) + 'px';
+      tip.style.top = (beside ? r.top + r.height / 2 - h / 2 : r.top - h - 6 < 6 ? r.bottom + 6 : r.top - h - 6) + 'px';
+    });
+    root.addEventListener('pointerdown', () => (tip.hidden = true), true);
+    root.addEventListener('pointerleave', () => (tip.hidden = true));
     // ---- ferramentas de mão e linha do tempo ----
     const kit = {
       S, eng, tl, nm, previewWrap, here, hint, update, buildSidebar, touched, blobs, isPiece, nameOf: (l) => nameOf(l), iconBtn, insertFx, inFrame, layerBox, paintArea, inkEls: () => inkEls(), areaEls: () => areaEls(),
@@ -2700,8 +2741,8 @@ export const studioModule = {
           b.textContent = `${tl('effects')} (${n})`;
           b.title = tl('tuneFx');
           b.addEventListener('click', () => {
-            toLeft('tune');
-            if (narrow.matches) sideTab = 'edit';
+            leftTab = narrow.matches ? 'tune' : leftTab;
+            sideTab = 'fx';
             buildSidebar();
           });
           return rows.append(b);
@@ -2744,8 +2785,6 @@ export const studioModule = {
     // sempre à vista: somar, misturar, a lista e o que se faz com a escolhida
     function layerTop() {
       const l = S.layers[sel];
-      const pickImg = filePick('image/*', (list) => useFiles(list), true);
-      const news = div('ph-adds', ...[['photo', 'newPhoto', () => pickImg.click()], ['text', 'newText', addText], ['form', 'newForm', addForm], ['fill', 'newFill', addFill], ['t_draw', 'newDraw', () => useTool('draw')], ['cam', 'newCam', () => useCamera()]].map(([i, n, go]) => iconBtn(i, tl(n), go)));
       const join = iconBtn('group', tl('group'), () => groupDown(l));
       join.disabled = S.layers.length < 2;
       const clip = iconBtn('clip', tl(l.clip ? 'clipOff' : 'clip'), () => setClip(l), l.clip ? 'is-on' : '');
@@ -2754,8 +2793,12 @@ export const studioModule = {
       const del = iconBtn('trash', tl('del'), () => removeLayer(sel));
       del.disabled = S.layers.length < 2;
       const foot = div('ph-acts', iconBtn('copy', tl('double') + ' (Ctrl+D)', () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), join, clip, del);
-      return div('ph-top', div('ph-top-head', labelOf(tl('layersT')), news), pickImg, layerRows(), foot, isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100));
+      return div('ph-top', div('ph-top-head', labelOf(tl('layersT')), createButton({ label: tl('addNew'), variant: 'primary', onClick: () => toPage('add') }).el), layerRows(), foot, isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100));
     }
+    const LIGHT_PARTS = { light: ['ex', 'br', 'co', 'hi', 'sh', 'fd'], color: ['te', 'gm', 'sa', 'vi', 'hue'], detail: ['cla', 'shp', 'blu', 'gra', 'vig'] };
+    let lightPart = 'light';
+    // a barra mostra pra que cor ela leva
+    const tinted = (k, el) => (['te', 'gm', 'sa', 'vi', 'hue'].includes(k) && el.classList.add('rs-tint', 'rs-' + k), el);
     // as propriedades da camada escolhida, por assunto
     function layerParts() {
       const l = S.layers[sel];
@@ -2842,9 +2885,9 @@ export const studioModule = {
 
       const light = [
         ...(isPiece(l) ? [] : [toggle(l, 'auto', tl('auto'))]),
-        ...LIGHT_ORDER.map((k) => slider(l, k, tl(LIGHT.find((x) => x[0] === k)[1]), FROM_ZERO.includes(k) ? 0 : -100, 100, 1, '', 0)),
-        swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())),
-        toggle(l, 'neg', tl('neg')),
+        ...(phone.matches ? [] : [createSegmented({ label: tl('sLight'), options: Object.keys(LIGHT_PARTS).map((v) => ({ value: v, label: tl('lp_' + v) })), value: lightPart, onChange: (v) => ((lightPart = v), buildSidebar()) }).el]),
+        ...LIGHT_ORDER.filter((k) => phone.matches || LIGHT_PARTS[lightPart].includes(k)).map((k) => tinted(k, slider(l, k, tl(LIGHT.find((x) => x[0] === k)[1]), FROM_ZERO.includes(k) ? 0 : -100, 100, 1, '', 0))),
+        ...(phone.matches || lightPart === 'color' ? [swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())), toggle(l, 'neg', tl('neg'))] : []),
         createButton({ label: tl('resetLight'), onClick: () => (Object.assign(l, zeros(LIGHT.map(([k]) => k)), { tint: 0, neg: false }), update(), buildSidebar(), history.record()) }).el,
       ];
       const curve = [
@@ -2895,14 +2938,23 @@ export const studioModule = {
       const l = S.layers[sel];
       const o = layerParts();
       const kind = isText(l) ? 'sText' : isDraw(l) ? 'sDraw' : isPiece(l) ? 'sForm' : 'sPhoto';
+      const part = (icon, title, els, id, closed) => {
+        const el = sec(title, els, id, closed);
+        const i = document.createElement('i');
+        i.className = 'ph-sec-icon';
+        i.innerHTML = icon;
+        el.querySelector('.control-section-title').before(i);
+        return el;
+      };
+      const first = { sText: ICON.text, sDraw: ICON.t_draw, sForm: ICON.form, sPhoto: ICON.photo }[kind];
       return [
-        sec(tl(kind), o.main, 'ph-main'),
-        sec(tl('sPlace'), o.place, 'ph-spot'),
-        sec(tl('sWarp'), o.warp, 'ph-warp', true),
-        sec(tl('sLight'), o.light, 'ph-adjust', isPiece(l)),
-        sec(tl('sCurve'), o.curve, 'ph-curves', true),
-        sec(tl('sMask'), o.mask, 'ph-mask', true),
-        sec(tl('sStyle'), o.style, 'ph-style', true),
+        part(first, tl(kind), o.main, 'ph-main'),
+        part(SEC_ICON.place, tl('sPlace'), o.place, 'ph-spot', true),
+        part(GROUP_ICON.bend, tl('sWarp'), o.warp, 'ph-warp', true),
+        part(GROUP_ICON.light, tl('sLight'), o.light, 'ph-adjust', true),
+        part(SEC_ICON.curve, tl('sCurve'), o.curve, 'ph-curves', true),
+        part(SEC_ICON.mask, tl('sMask'), o.mask, 'ph-mask', true),
+        part(SEC_ICON.style, tl('sStyle'), o.style, 'ph-style', true),
       ];
     }
     const inkEls = () => [
@@ -3271,7 +3323,7 @@ export const studioModule = {
         if (to < 0 || to >= S.stack.length) return;
         moveFx(i, to);
         buildSidebar();
-        sidebar.querySelectorAll('.ph-fxs .ph-grip')[to]?.focus();
+        root.querySelectorAll('.ph-fxs .ph-grip')[to]?.focus();
       });
       const name = document.createElement('button');
       name.type = 'button';
@@ -3331,33 +3383,31 @@ export const studioModule = {
       insertFx(makeFx(id));
       picking = false;
       pickOpen = true;
+      if (!narrow.matches) sideTab = 'fx';
       touched();
       buildSidebar();
       history.record();
       if (phone.matches) sidebar.querySelector('.ph-card.is-open')?.scrollIntoView({ block: 'nearest' });
       else showPicked();
     }
-    // escolheu: os controles abrem embaixo da miniatura, sem trocar de aba
+    // escolheu: os controles abrem à direita, e a lista fica onde está
     let pickOpen = false;
     function showPicked() {
-      const card = sidebar.querySelector('.ph-picked');
+      const card = root.querySelector('.ph-fxs .ph-card.is-open');
       if (!card) return;
       foldIn(card);
-      const dock = sidebar.querySelector('.ob-dock');
-      const floor = dock ? dock.getBoundingClientRect().top : sidebar.getBoundingClientRect().bottom;
-      const hid = card.getBoundingClientRect().top + 190 - floor;
-      if (hid <= 0) return;
-      // quase tudo ficou atrás da barra: desliza só o que falta, à vista
-      releaseHold();
-      setTimeout(() => sidebar.scrollBy({ top: hid, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 260);
+      const box = card.closest('.ph-pane');
+      if (box) box.scrollTop = Math.max(0, card.offsetTop - 60);
     }
     function pickFx(id) {
       const has = S.stack.findLast((f) => f.id === id);
       if (!has) return addFx(id);
-      pickOpen = !(pickOpen && openFx === has);
+      if (phone.matches) pickOpen = !(pickOpen && openFx === has);
       openFx = has;
+      if (!narrow.matches) sideTab = 'fx';
       buildSidebar();
-      if (pickOpen) showPicked();
+      if (!phone.matches) showPicked();
+      else if (pickOpen) showPicked();
     }
     function insertFx(fx) {
       const { id } = fx;
@@ -3425,6 +3475,7 @@ export const studioModule = {
           const b = tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => pickFx(e.id) });
           b.dataset.fx = e.id;
           b.classList.toggle('is-in', S.stack.some((f) => f.id === e.id));
+          b.classList.toggle('is-now', openFx?.id === e.id && S.stack.includes(openFx));
           b.dataset.word = plainWord(e.n.join(' ') + ' ' + name.join(' '));
           grid.appendChild(b);
         });
@@ -3436,7 +3487,7 @@ export const studioModule = {
         groups.unshift({ g: 'mine', el: div('ph-pick-g', labelOf(tl('mine')), grid), grid });
       } else if (fxOnly === 'mine') fxOnly = GROUPS[0][0];
       // o cartão entra logo depois da miniatura; a grade preenche a fileira em volta
-      if (pickOpen && S.stack.includes(openFx)) {
+      if (phone.matches && pickOpen && S.stack.includes(openFx)) {
         const b = groups.map((x) => x.grid.querySelector(`[data-fx="${openFx.id}"]`)).find(Boolean);
         if (b) {
           b.classList.add('is-picked');
@@ -3481,62 +3532,113 @@ export const studioModule = {
       return box;
     }
     // à esquerda: escolher, ajustar o que já está na imagem, animar
-    let leftTab = 'pick';
-    const toLeft = (id) => ((leftTab = id), (sidebar.scrollTop = 0));
+    let leftTab = 'fx';
+    const toPage = (id) => {
+      leftTab = id;
+      sidebar.scrollTop = 0;
+      buildSidebar();
+      sidebar.querySelector('#ph-rail-' + id)?.focus({ preventScroll: true });
+    };
     function tuneEls() {
-      const more = createButton({ label: tl('addFx'), variant: 'primary', onClick: () => (toLeft('pick'), buildSidebar(), sidebar.querySelector('.ph-picker input')?.focus({ preventScroll: true })) }).el;
-      const els = [div('ph-onhead', labelOf(tl('fxOn')), more)];
+      const els = [];
       if (S.stack.length) els.push(div('ph-list ph-fxs', ...S.stack.map(fxCard)), ...saveMineEls());
-      else els.push(hint(tl('fxNone')));
+      else els.push(hint(tl('fxNone')), createButton({ label: tl('addFx'), variant: 'primary', onClick: () => toPage('fx') }).el);
       if (S.stack.length > 1) els.push(hint(tl('fxHint')));
       return [div('ph-stack ph-effects', ...els), sec(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], 'shapes', true)];
     }
-    function leftPanel() {
-      // só a aba aberta é montada: as outras chegam no clique
-      const parts = { pick: () => [fxPicker(), planSection()], tune: tuneEls, move: () => [div('ph-stack ph-motion', ...motionEls())] };
-      const names = { pick: tl('effects'), tune: tl('tune'), move: tl('motion') };
-      const row = div('ph-lefttabs');
-      row.setAttribute('role', 'tablist');
-      const panes = [];
-      const ids = Object.keys(parts);
-      const show = (id, focus) => {
-        leftTab = id;
-        [...row.children].forEach((b, i) => {
-          const on = ids[i] === id;
-          b.setAttribute('aria-selected', String(on));
-          b.tabIndex = on ? 0 : -1;
-          if (on && focus) b.focus();
-          panes[i].hidden = !on;
-        });
+    // somar: cada coisa com nome e desenho grande
+    function addEls() {
+      const sampleAt = () => S.layers.findIndex((l) => l.src.startsWith('sample:'));
+      // a primeira foto da pessoa entra no lugar da foto de exemplo
+      const pickImg = filePick('image/*', (list) => useFiles(list, sampleAt()), true);
+      const pickVid = filePick('video/*', ([f]) => useVideo(f, sampleAt()));
+      const big = ([icon, name, go, cls = '']) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-big ' + cls;
+        b.innerHTML = icon;
+        b.append(div('', tl(name)));
+        b.addEventListener('click', go);
+        return b;
       };
+      const at = () => (isPiece(S.layers[sel]) ? S.layers.findIndex((l) => !isPiece(l)) : sel);
+      const now = S.layers[at()]?.src;
+      const ex = div('ph-examples', ...SAMPLES.map((id) => sampleTile(id, now === 'sample:' + id, () => (at() < 0 ? addLayer(newLayer('sample:' + id)) : setSource(at(), 'sample:' + id)))));
+      return [
+        pickImg,
+        pickVid,
+        big([ICON.photo, 'bigPhoto', () => pickImg.click(), 'is-first']),
+        div('ph-bigs', ...[[ICON.play || PAGES[3][2], 'video', () => pickVid.click()], [ICON.cam, 'camera', () => useCamera()], [ICON.text, 'sText', addText], [ICON.form, 'sForm', addForm], [ICON.fill, 'bigFill', addFill], [ICON.t_draw, 'sDraw', () => useTool('draw')]].map(big)),
+        div('control', labelOf(tl('examples')), ex),
+      ];
+    }
+    function sampleTile(id, on, onClick) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 96;
+      const img = new Image();
+      img.onload = () => (cv.getContext('2d').drawImage(img, 0, 0, 96, 96), cv.classList.add('is-ready'));
+      img.src = `/src/modules/studio/samples/${id}-s1.webp`;
+      return tileButton({ label: tl('s_' + id), canvas: cv, on, cls: 'ph-mini', onClick });
+    }
+    // uma fileira de botões que troca a página ao lado
+    function tabRow(cls, ids, now, name, go) {
+      const row = div(cls);
+      row.setAttribute('role', 'tablist');
+      if (cls === 'ph-rail') row.setAttribute('aria-orientation', 'vertical');
       ids.forEach((id, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ph-lefttab';
-        b.id = 'ph-left-' + id;
+        b.id = `${cls}-${id}`;
+        b.dataset.tab = id;
         b.setAttribute('role', 'tab');
-        b.setAttribute('aria-controls', 'ph-leftpane-' + id);
-        b.textContent = names[id];
-        if (id === 'tune') {
-          const n = document.createElement('small');
-          n.textContent = S.stack.length;
-          b.append(n);
-        }
-        b.addEventListener('click', () => id !== leftTab && (toLeft(id), buildSidebar(), sidebar.querySelector('#ph-left-' + id)?.focus({ preventScroll: true })));
+        b.setAttribute('aria-selected', String(id === now));
+        b.setAttribute('aria-controls', cls + '-page');
+        b.tabIndex = id === now ? 0 : -1;
+        name(b, id);
+        b.addEventListener('click', () => id !== now && go(id));
         b.addEventListener('keydown', (e) => {
-          const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-          if (d) (e.preventDefault(), row.children[(i + d + ids.length) % ids.length].click());
+          const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (d) (e.preventDefault(), go(ids[(i + d + ids.length) % ids.length]));
         });
         row.append(b);
-        const p = div('ph-pane', ...(id === leftTab ? parts[id]() : []));
-        p.id = 'ph-leftpane-' + id;
-        p.classList.replace('ph-pane', 'ph-leftpane');
-        p.setAttribute('role', 'tabpanel');
-        p.setAttribute('aria-labelledby', b.id);
-        panes.push(p);
       });
-      show(leftTab);
-      return [row, ...panes];
+      return row;
+    }
+    const countOf = (n) => Object.assign(document.createElement('small'), { textContent: n });
+    // só a página aberta é montada: as outras chegam no clique
+    function leftPanel(parts) {
+      const ids = PAGES.map(([id]) => id).filter((id) => parts[id]);
+      if (!ids.includes(leftTab)) leftTab = 'fx';
+      const rail = tabRow('ph-rail', ids, leftTab, (b, id) => {
+        const [, ink, icon] = PAGES.find((p) => p[0] === id);
+        b.className = 'ph-rail-b is-' + ink;
+        b.innerHTML = icon;
+        b.append(Object.assign(document.createElement('span'), { textContent: tl('pg_' + id) }));
+        if (id === 'tune' && S.stack.length) b.append(countOf(S.stack.length));
+      }, toPage);
+      const title = Object.assign(document.createElement('h2'), { className: 'ph-page-t', textContent: tl('pg_' + leftTab) });
+      const page = div('ph-page is-' + PAGES.find((p) => p[0] === leftTab)[1], title, ...parts[leftTab]().filter(Boolean));
+      page.id = 'ph-rail-page';
+      page.dataset.page = leftTab;
+      page.setAttribute('role', 'tabpanel');
+      page.setAttribute('aria-labelledby', 'ph-rail-' + leftTab);
+      return div('ph-work', rail, page);
+    }
+    // à direita: ajustar o que está na imagem
+    function rightPanel(parts) {
+      const ids = Object.keys(parts);
+      if (!parts[sideTab]) sideTab = 'fx';
+      const tabs = tabRow('ph-tabs', ids, sideTab, (b, id) => {
+        b.className = 'ph-tab';
+        b.append(tl('sd_' + id));
+        if (id === 'fx') b.append(countOf(S.stack.length));
+      }, (id) => ((sideTab = id), buildSidebar(), side.querySelector('#ph-tabs-' + id)?.focus({ preventScroll: true })));
+      const pane = div('ph-pane', ...parts[sideTab]().filter(Boolean));
+      pane.id = 'ph-tabs-page';
+      pane.dataset.tab = sideTab;
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('aria-labelledby', 'ph-tabs-' + sideTab);
+      return [tabs, pane];
     }
 
     // ---- fontes: as do Kata, as enviadas e as do computador ----
@@ -3997,7 +4099,7 @@ export const studioModule = {
       keepScroll(sidebar);
       const scrollTop = sidebar.scrollTop;
       const listTop = root.querySelector('.ph-layers')?.scrollTop || 0;
-      const sideTop = side.querySelector('.ph-pane:not([hidden])')?.scrollTop || 0;
+      const sideTop = side.querySelector('.ph-pane')?.scrollTop || 0;
       destroyers.forEach((d) => d());
       destroyers = [];
       clearThumbs();
@@ -4022,64 +4124,28 @@ export const studioModule = {
       // tema trocado à mão: as barras seguem as cores dele
       const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
-      const tool = S.drag === 'photo' ? null : sec(tl('b_' + S.drag), toolEls(), 'ph-tool');
-      const left = [tool, ...leftPanel()].filter(Boolean);
-      const colors = [
-        sec(t('themeSectionTitle'), [themeSelect.el], 'theme'),
-        sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'),
-        createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
-      ];
-      const list = layerTop();
+      const tool = () => [sec(tl('b_' + S.drag), toolEls(), 'ph-tool')];
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras(), open: true });
-      const panes = {
-        ...(single ? { edit: left } : {}),
-        layer: single ? [list, ...layerPanes()] : layerPanes(),
-        colors,
-        format: [sec(t('formatSectionTitle'), [formatPick()], 'format'), exportSec.el, sec(tl('gridT'), gridEls(), 'ph-gridsec', true), laySection()],
-        presets: [hint(tl('presetsHint')), styleSection(), posterSection()],
+      const pages = {
+        add: addEls,
+        fx: () => [fxPicker(), planSection()],
+        colors: () => [
+          sec(t('themeSectionTitle'), [themeSelect.el], 'theme'),
+          sec(tl('colors'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), 'colors'),
+          createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
+        ],
+        motion: () => [div('ph-stack ph-motion', ...motionEls())],
+        presets: () => [hint(tl('presetsHint')), styleSection(), posterSection()],
+        format: () => [createSection(t('formatSectionTitle'), [formatPick()], { id: 'format' }), sec(tl('gridT'), gridEls(), 'ph-gridsec', true), laySection()],
+        export: () => [exportSec.el],
+        ...(single ? { tune: tuneEls, layer: () => [layerTop(), ...layerPanes()] } : {}),
       };
-      const host = single ? sidebar : side;
-      if (!panes[sideTab]) sideTab = 'layer';
-      const tabs = div('ph-tabs');
-      tabs.setAttribute('role', 'tablist');
-      const show = (id, focus) => {
-        if (single && sideTab !== id) sidebar.scrollTop = 0;
-        sideTab = id;
-        for (const b of tabs.children) {
-          const on = b.dataset.tab === id;
-          b.setAttribute('aria-selected', String(on));
-          b.tabIndex = on ? 0 : -1;
-          if (on && focus) b.focus();
-        }
-        for (const p of host.querySelectorAll('.ph-pane')) p.hidden = p.dataset.tab !== id;
-      };
-      const ids = Object.keys(panes);
-      const bodies = ids.map((id, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'ph-tab';
-        b.dataset.tab = id;
-        b.id = 'ph-tab-' + id;
-        b.setAttribute('role', 'tab');
-        b.setAttribute('aria-controls', 'ph-pane-' + id);
-        b.textContent = tl('tab_' + id);
-        b.addEventListener('click', () => show(id));
-        b.addEventListener('keydown', (e) => {
-          const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-          if (d) (e.preventDefault(), show(ids[(i + d + ids.length) % ids.length], true));
-        });
-        tabs.append(b);
-        const p = div('ph-pane', ...panes[id]);
-        p.id = 'ph-pane-' + id;
-        p.dataset.tab = id;
-        p.setAttribute('role', 'tabpanel');
-        p.setAttribute('aria-labelledby', b.id);
-        return p;
-      });
-      if (!single) side.append(list);
-      host.append(tabs, ...bodies);
-      if (!single) sidebar.append(...left);
-      show(sideTab);
+      if (single) sidebar.append(...(S.drag === 'photo' ? [] : tool()));
+      sidebar.append(leftPanel(pages));
+      if (!single) {
+        if (sideTab === 'tool' && S.drag === 'photo') sideTab = 'layer';
+        side.append(layerTop(), ...rightPanel({ fx: tuneEls, layer: layerPanes, ...(S.drag === 'photo' ? {} : { tool }) }));
+      }
 
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       paintRec();
@@ -4097,7 +4163,7 @@ export const studioModule = {
       );
       history.refresh();
       sidebar.scrollTop = scrollTop;
-      const open = side.querySelector('.ph-pane:not([hidden])');
+      const open = side.querySelector('.ph-pane');
       if (open) open.scrollTop = sideTop;
       const rows = root.querySelector('.ph-layers');
       if (rows) {

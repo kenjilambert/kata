@@ -1,6 +1,9 @@
 // Textos das ferramentas de mão, da linha do tempo e do que a pessoa cria.
 export const TOOL_WORDS = {
   pt: {
+    pg_add: 'Adicionar', pg_fx: 'Efeitos', pg_colors: 'Cores', pg_motion: 'Mexer', pg_presets: 'Prontos', pg_format: 'Formato', pg_export: 'Baixar', pg_tune: 'Ajustar', pg_layer: 'Camadas',
+    sd_fx: 'Efeitos', sd_layer: 'Camada', sd_tool: 'Ferramenta', addNew: '+ Adicionar', bigPhoto: 'Sua foto', bigFill: 'Cor',
+    tools0: 'Mover', tools1: 'Distorcer', tools2: 'Marcar', tools3: 'Pintar', lp_light: 'Luz', lp_color: 'Cor', lp_detail: 'Detalhe',
     tune: 'Ajustar', tuneFx: 'Ajustar os efeitos', sWarp: 'Inclinar e curvar', renameTip: 'Dois cliques pra trocar o nome',
     d_push: 'Deformar com o pincel (U)', b_push: 'Deformar', d_stay: 'Congelar: o que não pode distorcer (Z)', b_stay: 'Congelar', d_mesh: 'Malha: puxar pontos (N)', b_mesh: 'Malha',
     d_path: 'Desenhar o caminho da distorção (J)', b_path: 'Caminho', d_trail: 'Rastro do mouse (T)', b_trail: 'Rastro', d_fxbrush: 'Pincel de efeito (Y)', b_fxbrush: 'Pincel de efeito',
@@ -26,6 +29,9 @@ export const TOOL_WORDS = {
     svgLast: 'O SVG precisa de Pontilhar, Serra, Linha que treme, Pontos soltos, Caminhos ou Bordado como último efeito da lista.', svgWhere: 'Pro SVG, deixe o último efeito valendo na imagem toda, sem mistura.', svgMany: 'São traços demais pra um SVG. Aumente o tamanho ou diminua as linhas.',
   },
   en: {
+    pg_add: 'Add', pg_fx: 'Effects', pg_colors: 'Colors', pg_motion: 'Motion', pg_presets: 'Presets', pg_format: 'Format', pg_export: 'Export', pg_tune: 'Adjust', pg_layer: 'Layers',
+    sd_fx: 'Effects', sd_layer: 'Layer', sd_tool: 'Tool', addNew: '+ Add', bigPhoto: 'Your photo', bigFill: 'Color',
+    tools0: 'Move', tools1: 'Distort', tools2: 'Select', tools3: 'Paint', lp_light: 'Light', lp_color: 'Color', lp_detail: 'Detail',
     tune: 'Adjust', tuneFx: 'Adjust the effects', sWarp: 'Slant and bend', renameTip: 'Double-click to rename',
     d_push: 'Warp with a brush (U)', b_push: 'Warp', d_stay: 'Freeze: what must not distort (Z)', b_stay: 'Freeze', d_mesh: 'Mesh: pull points (N)', b_mesh: 'Mesh',
     d_path: 'Draw the path of the distortion (J)', b_path: 'Path', d_trail: 'Mouse trail (T)', b_trail: 'Trail', d_fxbrush: 'Effect brush (Y)', b_fxbrush: 'Effect brush',

@@ -263,6 +263,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
   let cur = clamp(value);
   if (hasDef) el.style.setProperty('--d', String(ratioOf(clamp(def))));
   el.classList.toggle('rs-has-def', hasDef);
+  if (min < 0 && max > 0) el.style.setProperty('--z', String(ratioOf(0)));
 
   function paint() {
     el.style.setProperty('--p', String(ratioOf(cur)));
