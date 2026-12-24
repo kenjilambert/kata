@@ -54,7 +54,7 @@ import { listMine, saveMine, dropMine } from './mine.js';
 import { createCurve } from './curve.js';
 import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
-import { MASK, WARPS, toLayer, maskForLayer } from './place.js';
+import { MASK, WARPS, toLayer, maskForLayer, packMask } from './place.js';
 import { createHandles, turn, inside, snapFrame } from './handles.js';
 import { newGrid, GRID_RANGES, gridOf, gridLines, gridPath } from './grid.js';
 import { LAYS, LAY, arrange, keepPlace } from './layouts.js';
@@ -1979,6 +1979,36 @@ export const studioModule = {
       buildSidebar();
       history.record();
     }
+    // ---- a pessoa da foto: vira máscara da camada ou área marcada ----
+    let seeking = false;
+    async function person(what) {
+      const l = S.layers[sel];
+      const m = eng.media(l.src);
+      if (seeking || !m) return;
+      if (what === 'cut' && l.lock) return showToast(tl('unlock'));
+      seeking = true;
+      try {
+        const { findPerson, maskToFrame, SIDE } = await import('./person.js');
+        // a foto pura, esticada num quadrado: é assim que o modelo olha
+        const tall = Math.max(1 / m.aspect, 1);
+        const img = eng.mini(SIDE, SIDE, { stack: [], layers: [newLayer(l.src, { auto: false, sx: 100 / (tall * m.aspect), sy: 100 / tall })] });
+        const map = img && (await showWhile(findPerson(img), previewWrap, 'dots'));
+        if (!stage.isConnected || S.layers[sel] !== l) return;
+        if (!map) return showToast(tl('noPerson'), { duration: 4500 });
+        if (what === 'cut') l.mk = packMask(map);
+        else eng.markArea(maskToFrame(map, l, shownRatio, m.aspect), S.how);
+        showToast(tl(what === 'cut' ? 'personCut' : 'personOn'), { kind: 'success' });
+        update();
+        buildSidebar();
+        history.record();
+      } catch (err) {
+        console.error('Studio: pessoa', err);
+        showToast(tl('personFail'), { kind: 'error' });
+      } finally {
+        seeking = false;
+      }
+    }
+    const canPerson = () => S.layers[sel]?.src.startsWith('photo:') && !isPiece(S.layers[sel]);
     // ---- o que está escolhido, e a caixa com alças em volta ----
     const layerBox = (l, asp = shownRatio) => {
       const m = eng.media(l.src);
@@ -3080,6 +3110,9 @@ export const studioModule = {
         main.push(pickOne, pickVid, createButton({ label: tl('swapPhoto'), onClick: () => pickOne.click() }).el, div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: () => useCamera(S.layers.indexOf(l)) }).el));
         if (l.src === 'video' && clip)
           main.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
+        // só em foto da pessoa: exemplo não tem ninguém, e vídeo muda a cada quadro
+        if (l.src.startsWith('photo:'))
+          main.push(l.mk ? createButton({ label: tl('dropMask'), onClick: () => ((l.mk = ''), update(), buildSidebar(), history.record()) }).el : createButton({ label: tl('person'), variant: 'primary', onClick: () => person('cut') }).el, ...(l.mk ? [] : [hint(tl('personHint'))]));
         main.push(div('control', labelOf(tl('examples')), ex));
       }
       if (phone.matches) main.push(textInput(tl('rename'), l.name, 40, 0, (v) => ((l.name = v.trim()), refreshRow(l), history.recordSoon())));
@@ -3239,6 +3272,7 @@ export const studioModule = {
       if (AREA.includes(S.drag)) {
         if (!painting()) tool.push(createSegmented({ label: tl('how'), options: ['new', 'add', 'sub'].map((v) => ({ value: v, label: tl('how_' + v) })), value: S.how, onChange: (v) => (S.how = v) }).el);
         line(S.drag === 'wand' ? 'wandHint' : painting() ? 'paintHint' : 'areaHint');
+        if (canPerson()) tool.push(createButton({ label: tl('personMark'), onClick: () => person('mark') }).el);
         tool.push(...areaEls());
       }
       const word = { hand: 'handHint', pick: 'pickHint', center: 'centerHint' }[S.drag];

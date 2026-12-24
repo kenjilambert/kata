@@ -1501,7 +1501,7 @@ export function createPhotoEngine(canvas) {
     seek,
     secs: loopSec,
     readFull, retouch,
-    paintAt, getPaint, setPaint, hasPaint: () => painted, markShape, markLike, markFlip, colorAt,
+    paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
     exportPNG, exportParts, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
