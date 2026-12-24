@@ -3107,12 +3107,13 @@ export const studioModule = {
           img.src = `/src/modules/studio/samples/${id}-s1.webp`;
           ex.appendChild(tileButton({ label: tl('s_' + id), canvas: cv, on: l.src === 'sample:' + id, cls: 'ph-mini', onClick: () => setSource(sel, 'sample:' + id) }));
         });
-        main.push(pickOne, pickVid, createButton({ label: tl('swapPhoto'), onClick: () => pickOne.click() }).el, div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: () => useCamera(S.layers.indexOf(l)) }).el));
-        if (l.src === 'video' && clip)
-          main.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
+        main.push(pickOne, pickVid, createButton({ label: tl('swapPhoto'), onClick: () => pickOne.click() }).el);
         // só em foto da pessoa: exemplo não tem ninguém, e vídeo muda a cada quadro
         if (l.src.startsWith('photo:'))
           main.push(l.mk ? createButton({ label: tl('dropMask'), onClick: () => ((l.mk = ''), update(), buildSidebar(), history.record()) }).el : createButton({ label: tl('person'), variant: 'primary', onClick: () => person('cut') }).el, ...(l.mk ? [] : [hint(tl('personHint'))]));
+        main.push(div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: () => useCamera(S.layers.indexOf(l)) }).el));
+        if (l.src === 'video' && clip)
+          main.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el);
         main.push(div('control', labelOf(tl('examples')), ex));
       }
       if (phone.matches) main.push(textInput(tl('rename'), l.name, 40, 0, (v) => ((l.name = v.trim()), refreshRow(l), history.recordSoon())));
