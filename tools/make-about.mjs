@@ -110,7 +110,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;background:#3aa1d8;color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
 .talk p{font-size:20px}
-.glitch{display:block;width:100%;max-width:560px;aspect-ratio:3;margin:auto 0;touch-action:pan-y}
+.bug{display:block;width:min(100%,400px);aspect-ratio:4/3.5;margin:auto;touch-action:pan-y}
 .talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
 .write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;background:#f1eec0;color:#0a0a0a}
 .write[hidden]{display:none}
@@ -126,6 +126,11 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .note{flex:1;min-width:200px;font-size:16px;font-weight:700}
 footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
 footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-index:9;display:flex;align-items:center;gap:24px;max-width:760px;margin-left:auto;padding:16px 16px 16px 20px;border-radius:16px;background:#f1eec0;color:#0a0a0a;box-shadow:0 0 0 4px #0a0a0a;font-size:15px;line-height:1.4}
+.cookie-card p{flex:1}.cookie-card div{display:flex;gap:8px}
+.guide-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:none;box-shadow:inset 0 0 0 1px #0a0a0a;color:#0a0a0a;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.guide-btn.is-yes{background:#3aa1d8;box-shadow:none}
+@media(max-width:767px){.cookie-card{flex-direction:column;align-items:stretch;gap:14px;right:12px;bottom:12px;left:12px}.cookie-card div{display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:36cqw;padding:20px}}
 @media(max-width:767px){
 .top{padding:25cqw 0}.name{grid-column:1/-1;height:50cqw;padding-left:4cqw}h1{font-size:41cqw}
@@ -184,7 +189,7 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#f1eec0'][i]}"><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
 </div>
 <section class="talk" id="contato">
-<div><h2>${t.talk}</h2><canvas class="glitch" aria-hidden="true"></canvas><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
+<div><h2>${t.talk}</h2><canvas class="bug" aria-hidden="true"></canvas><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
 <form class="write" novalidate hidden data-wait="${t.f.wait}" data-done="${t.f.done}" data-fail="${t.f.fail}" data-empty="${t.f.empty}" data-mail="${t.f.bad}">
 <label>${t.f.name}<input name="name" maxlength="80" autocomplete="name"></label>
 <label>${t.f.mail}<input name="mail" type="email" maxlength="160" autocomplete="email"></label>

@@ -1,6 +1,11 @@
 // O que se mexe na página de apresentação: o mural do topo e do rodapé, o
-// dither de brincar e as formas com defeito do contato. Só anima o que está na tela.
+// dither de brincar e o besouro do contato. Só anima o que está na tela.
 import { ART, INKS, K, C, R, B, hash, shape } from './mural.js';
+import { trackTab } from '../src/core/usage.js';
+import { initCookies } from '../src/ui/cookies.js';
+
+trackTab(location.pathname.startsWith('/en') ? 'apresentacao-en' : 'apresentacao');
+initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IDS = Object.keys(ART);
@@ -101,38 +106,76 @@ if (play) {
   });
 }
 
-// três formas; uma de cada vez falha: abre em fatias, em corte seco, e volta.
-// A do mouse falha na hora. Mensagem enviada: ficam inteiras por uns segundos
-const box = document.querySelector('.glitch');
+// besouro visto de cima, só com círculos, meios círculos e traços retos. Anda no
+// lugar e abre as asas de vez em quando, com o mouse em cima ou ao tocar;
+// mensagem enviada: bate as asas por uns segundos
+const box = document.querySelector('.bug');
 if (box) {
-  let fixed = -99;
-  let near = -1;
-  box.addEventListener('pointermove', (e) => {
-    const r = box.getBoundingClientRect();
-    near = Math.floor(((e.clientX - r.left) / Math.min(r.width, r.height * 3)) * 3);
-  });
-  box.addEventListener('pointerleave', () => (near = -1));
-  document.addEventListener('kata-enviou', () => (fixed = performance.now() / 1000));
-  const CUTS = 5;
+  let sent = -99;
+  let touched = -99;
+  let over = false;
+  let open = 0;
+  const now = () => performance.now() / 1000;
+  box.addEventListener('pointerenter', (e) => (over = e.pointerType === 'mouse'));
+  box.addEventListener('pointerleave', () => (over = false));
+  box.addEventListener('pointerdown', () => (touched = now()));
+  document.addEventListener('kata-enviou', () => (sent = now()));
   scene(box, (g, w, h, t) => {
     g.clearRect(0, 0, w, h);
-    const s = Math.min(w / 3, h);
-    const y = (h - s) / 2;
-    const beat = Math.floor(t * 7);
-    const turn = Math.floor(t / 1.8);
-    const failing = near >= 0 ? near : t % 1.8 < 0.9 ? turn % 3 : -1;
-    [[0, K], [1, C], [3, R]].forEach(([form, ink], i) => {
+    const u = Math.min(w / 4, h / 3.5);
+    const fly = t - sent < 5;
+    const want = calm ? 0 : fly ? 0.45 + 0.35 * Math.sign(Math.sin(t * 22)) : over || t - touched < 1.2 || t % 5 > 4 ? 0.7 : 0;
+    open += (want - open) * (fly ? 0.7 : 0.35);
+    const step = calm || fly ? 0 : Math.floor(t * 5) % 2;
+    const disc = (x, y, r, ink, a = 0, b = Math.PI * 2) => {
       g.fillStyle = ink;
-      if (calm ? i !== 1 : i !== failing || t - fixed < 5) return shape(g, form, i * s, y, s);
-      for (let k = 0; k < CUTS; k++) {
-        const off = calm ? [0, 1, 0, -1, 0][k] / 5 : Math.round((hash(k, beat, i) - 0.5) * 4) / 5;
-        g.save();
+      g.beginPath();
+      g.arc(x, y, r, a, b);
+      g.fill();
+    };
+    g.save();
+    g.translate(2 * u, 2.15 * u);
+    g.scale(u, u);
+    g.strokeStyle = K;
+    g.lineWidth = 0.15;
+    g.lineJoin = 'miter';
+    for (const m of [-1, 1]) {
+      // patas: três de cada lado, em passo alternado
+      [[-0.55, -0.5, -0.35], [0.05, 0, 0.3], [0.55, 0.45, 0.45]].forEach(([y, up, down], k) => {
+        const d = (k + (m > 0) + step) % 2 ? 0.08 : -0.08;
         g.beginPath();
-        g.rect(0, y + (k * s) / CUTS, w, s / CUTS + 0.5);
-        g.clip();
-        shape(g, form, i * s + off * s, y, s);
-        g.restore();
-      }
-    });
+        g.moveTo(m * 0.6, y);
+        g.lineTo(m * 1.22, y + up * 0.5 + d);
+        g.lineTo(m * 1.5, y + up * 0.5 + down + d);
+        g.stroke();
+      });
+      // antenas
+      g.beginPath();
+      g.moveTo(m * 0.2, -1.2);
+      g.lineTo(m * 0.62, -1.82);
+      g.stroke();
+      disc(m * 0.62, -1.86, 0.15, K);
+    }
+    disc(0, -0.92, 0.55, K); // cabeça
+    disc(0, 0, 0.93, K); // corpo
+    for (const m of [-1, 1]) {
+      // asa de baixo, creme, só aparece aberta
+      g.save();
+      g.translate(0, -0.9);
+      g.rotate(-m * open * 0.55);
+      g.translate(0, 0.9);
+      if (open > 0.03) disc(0, 0, 0.94, C, m > 0 ? -Math.PI / 2 : Math.PI / 2, m > 0 ? Math.PI / 2 : Math.PI * 1.5);
+      g.restore();
+      // asa de cima, vermelha, com as pintas
+      g.save();
+      g.translate(m * 0.045, -0.95);
+      g.rotate(-m * open);
+      g.translate(0, 0.95);
+      disc(0, 0, 1, R, m > 0 ? -Math.PI / 2 : Math.PI / 2, m > 0 ? Math.PI / 2 : Math.PI * 1.5);
+      disc(m * 0.46, -0.3, 0.2, K);
+      disc(m * 0.42, 0.38, 0.2, K);
+      g.restore();
+    }
+    g.restore();
   });
 }
