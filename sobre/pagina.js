@@ -143,7 +143,7 @@ if (play) {
   });
 }
 
-// joaninha montada com as formas do Kata, chapada: arcos, losango, triângulo. Sai do
+// joaninha montada como um azulejo do Kata: quartos de círculo, losangos e triângulos. Sai do
 // canto dela, voa pela tela, pousa em qualquer lugar, anda um pouco e voa de
 // novo. Foge do mouse e do dedo, nunca segura um clique, e fica quieta em casa
 // enquanto a pessoa escreve ou quando o contato sai da tela
@@ -222,10 +222,12 @@ if (box) {
     sent = now();
   });
 
-  const oval = (g, x, y, rx, ry, ink, rot = 0, from = 0, to = Math.PI * 2) => {
+  // as peças: fatia de círculo e polígono, chapadas
+  const slice = (g, ink, x, y, r, from = 0, to = Math.PI * 2) => {
     g.fillStyle = ink;
     g.beginPath();
-    g.ellipse(x, y, rx, ry, rot, from, to);
+    g.moveTo(x, y);
+    g.arc(x, y, r, from, to);
     g.fill();
   };
   const poly = (g, ink, ...p) => {
@@ -234,63 +236,58 @@ if (box) {
     for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
     g.fill();
   };
-  /** a joaninha em si, com 1 = raio do corpo e a cabeça pra cima */
+  const Q = Math.PI / 2;
+  // três triângulos de cada lado, na grade do azulejo
+  const LEGS = [
+    [0.5, -1, 1.5, -1, 1, -0.5],
+    [0.9, -0.5, 1.5, 0, 0.9, 0.5],
+    [0.5, 1, 1.5, 1, 1, 0.5],
+  ];
+  /** um azulejo de quatro quartos de círculo que abre no meio pra voar */
   function draw(g, u, w, h, fly, gait, flap) {
     g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(w / 2, h / 2 + 0.3 * u);
+    g.translate(w / 2, h / 2 + 0.2 * u);
     g.scale(u, u);
-    for (const m of [-1, 1]) {
-      g.save();
-      g.scale(m, 1);
-      // patas: três triângulos, que andam alternados
-      for (let k = 0; k < 3; k++) {
-        const swing = gait ? Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.2 : 0;
-        g.save();
-        g.rotate((k - 1) * 0.62 + swing);
-        poly(g, K, 0.8, -0.2, fly ? 1.25 : 1.5, 0, 0.8, 0.2);
-        g.restore();
-      }
-      // antena: haste reta com um losango
-      poly(g, K, 0.2, -1.4, 0.46, -1.8, 0.58, -1.74, 0.34, -1.34);
-      poly(g, K, 0.56, -2.0, 0.76, -1.8, 0.56, -1.6, 0.36, -1.8);
-      g.restore();
-    }
-    // cabeça: meio círculo com dois olhos redondos
-    oval(g, 0, -0.84, 0.78, 0.78, K, 0, Math.PI, Math.PI * 2);
-    oval(g, 0, -0.84, 0.64, 0.64, B, 0, Math.PI, Math.PI * 2);
-    for (const m of [-1, 1]) {
-      oval(g, m * 0.27, -1.2, 0.17, 0.17, C);
-      oval(g, m * 0.27, -1.24, 0.08, 0.08, K);
-    }
-    oval(g, 0, 0, 1, 1, K);
-    // asas de voar: um quarto de círculo de cada lado
-    if (open > 0.04)
+    const both = (part) => {
       for (const m of [-1, 1]) {
         g.save();
         g.scale(m, 1);
-        g.translate(0.1, -0.35);
-        g.rotate(-open * (0.5 + 0.35 * flap));
-        g.fillStyle = C;
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.arc(0, 0, 1.45 * open, 0, Math.PI / 2);
-        g.fill();
+        part(m);
         g.restore();
       }
-    // casca: dois meios círculos, cada um com um losango e um círculo
-    for (const m of [-1, 1]) {
-      g.save();
-      g.scale(m, 1);
+    };
+    const swing = (a) => {
       g.translate(0, -0.9);
-      g.rotate(-open * 1.05);
+      g.rotate(-a);
       g.translate(0, 0.9);
-      oval(g, 0, 0, 1.08, 1.08, K, 0, -Math.PI / 2, Math.PI / 2);
-      oval(g, 0.05, 0, 0.93, 0.95, R, 0, -Math.PI / 2, Math.PI / 2);
-      poly(g, K, 0.45, -0.66, 0.73, -0.38, 0.45, -0.1, 0.17, -0.38);
-      oval(g, 0.45, 0.36, 0.22, 0.22, K);
-      g.restore();
+    };
+    if (!fly)
+      both((m) => LEGS.forEach((leg, k) => {
+        g.save();
+        // três patas avançam enquanto as outras três ficam
+        if (gait) g.translate(0, Math.sin(gait * 16 + ((k + (m > 0)) % 2) * Math.PI) * 0.12);
+        poly(g, K, ...leg);
+        g.restore();
+      }));
+    poly(g, K, -0.75, -0.8, 0, -1.55, 0.75, -0.8);
+    if (open > 0.06) {
+      both(() => {
+        swing(open * (0.4 + 0.22 * flap));
+        slice(g, K, 0, -0.9, 0.2 + 1.8 * open, 0, Q);
+        slice(g, C, 0.09, -0.81, 1.8 * open, 0, Q);
+      });
+      poly(g, K, 0, -1.1, 0.55, 0, 0, 1.1, -0.55, 0);
+      poly(g, R, 0, -0.45, 0.22, 0, 0, 0.45, -0.22, 0);
     }
+    both(() => {
+      swing(open * 0.95);
+      slice(g, K, 0, 0, 1.1, -Q, Q);
+      slice(g, R, 0.05, -0.05, 0.96, -Q, 0);
+      slice(g, R, 0.05, 0.05, 0.96, 0, Q);
+      poly(g, K, 0.44, -0.69, 0.69, -0.44, 0.44, -0.19, 0.19, -0.44);
+      slice(g, K, 0.44, 0.44, 0.2);
+    });
     g.restore();
   }
 
