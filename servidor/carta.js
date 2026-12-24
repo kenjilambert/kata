@@ -7,7 +7,9 @@ const TRIES = 5;
 const WAIT = 45; // segundos entre um código e outro pro mesmo email
 const LIMIT = { sub: 6, ip: 15, all: 95 }; // por dia; o plano grátis manda 100
 
-export const mailOn = (env) => !!env.RESEND_CHAVE;
+// só o que tem cara de chave: colar no terminal às vezes traz sobra junto
+const keyOf = (env) => String(env.RESEND_CHAVE || '').match(/re_\w{16,}/)?.[0] || '';
+export const mailOn = (env) => !!keyOf(env);
 export function cleanMail(v) {
   const m = String(v ?? '').trim().toLowerCase();
   if (m.length > 160 || !/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(m)) throw new Stop(400, 'email');
@@ -40,7 +42,7 @@ export async function sendLetter(env, { mail, lang, from, ip }) {
   const t = now();
   const sub = await mark('email', mail);
   // embaralhado com o segredo: sem ele não dá pra voltar ao endereço
-  const spot = await mark(env.RESEND_CHAVE, ip || '');
+  const spot = await mark(keyOf(env), ip || '');
   await sweep(db);
   const n = await db.prepare('SELECT count(*) todos, coalesce(sum(sub = ?), 0) meus, coalesce(sum(ip = ?), 0) daqui, max(CASE WHEN sub = ? THEN quando END) ultimo FROM carta').bind(sub, spot, sub).first();
   if (n.ultimo && t - n.ultimo < WAIT) throw new Stop(429, 'espera');
@@ -50,7 +52,7 @@ export async function sendLetter(env, { mail, lang, from, ip }) {
   await db.prepare('INSERT INTO carta (id, sub, ip, codigo, conta, tentativas, usada, quando) VALUES (?, ?, ?, ?, ?, 0, 0, ?)').bind(await mark(id), sub, spot, await mark(id, code), from, t).run();
   const r = await fetch(env.RESEND_URL || 'https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_CHAVE}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${keyOf(env)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: 'Kata <kata@kenjilambert.com>', to: [mail], ...letter(code, lang) }),
   }).catch(() => null);
   if (!r?.ok) {

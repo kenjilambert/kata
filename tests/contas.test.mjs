@@ -197,7 +197,9 @@ test('redes: só aparecem com segredo, e o pedido tem que voltar pro mesmo naveg
 test('código por email: entra, soma, limita e não guarda o email', async (t) => {
   const env = { CONTAS: d1() };
   assert.equal((await person(env).conta('carta', post({ email: 'a@b.co' }))).status, 404, 'sem segredo não existe');
-  env.RESEND_CHAVE = 'segredo';
+  env.RESEND_CHAVE = 'colou errado';
+  assert.equal((await (await person(env).conta('')).json()).email, false, 'chave torta não liga o botão');
+  env.RESEND_CHAVE = '\u0016re_abcdefgh_1234567890\r\n';
   const sent = [];
   let status = 200;
   t.mock.method(globalThis, 'fetch', async (url, o) => (sent.push({ url, ...JSON.parse(o.body), auth: o.headers.Authorization }), new Response('{}', { status })));
@@ -210,7 +212,7 @@ test('código por email: entra, soma, limita e não guarda o email', async (t) =
   assert.equal(sent.length, 0);
   const how = async (who, codigo) => (await (await who.conta('abrir', post({ codigo }))).json()).como;
   assert.equal((await p.conta('carta', post({ email: ' Ana@Exemplo.com ' }))).status, 200);
-  assert.deepEqual([sent[0].url, sent[0].to, sent[0].auth], ['https://api.resend.com/emails', ['ana@exemplo.com'], 'Bearer segredo']);
+  assert.deepEqual([sent[0].url, sent[0].to, sent[0].auth], ['https://api.resend.com/emails', ['ana@exemplo.com'], 'Bearer re_abcdefgh_1234567890']);
   assert.ok(sent[0].html.includes(last()) && sent[0].subject.includes(last()));
   assert.equal((await p.conta('carta', post({ email: 'ana@exemplo.com' }))).status, 429, 'cedo demais');
   // outro navegador não usa o código, nem sabendo ele
