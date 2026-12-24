@@ -228,7 +228,9 @@ setInterval(() => {
   updateLogoAndFavicon();
 }, 110);
 
-document.title = 'Kata';
+const nameTab = () => (document.title = getLang() === 'en' ? 'Kata: pattern, dither and geometric art generator' : 'Kata: gerador de padrões, dither e arte geométrica');
+nameTab();
+onLangChange(nameTab);
 
 // botão do Studio: junta o que as outras abas fazem, então fica fora da grade
 const studioButton = document.getElementById('module-tab-studio');
