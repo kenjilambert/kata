@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { generateKeyPairSync, createSign, createHash, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, sign, createSign, createHash, randomBytes } from 'node:crypto';
 import { onRequestGet, onRequestPost } from '../functions/api/conta/[[rota]].js';
 import { onRequest as gallery } from '../functions/api/galeria/[[rota]].js';
 import { planSync } from '../src/core/account.js';
@@ -128,13 +128,21 @@ test('galeria: cada pessoa só vê o que é dela, e apagar vale em todo lugar', 
 });
 
 test('redes: só aparecem com segredo, e o pedido tem que voltar pro mesmo navegador', async () => {
-  const env = { CONTAS: d1(), GOOGLE_ID: 'g', GOOGLE_SEGREDO: 's', FACEBOOK_ID: 'f', FACEBOOK_SEGREDO: 's', APPLE_ID: 'a', APPLE_TIME: 't', APPLE_CHAVE_ID: 'k', APPLE_CHAVE: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+  const env = { CONTAS: d1(), GOOGLE_ID: 'g', FACEBOOK_ID: 'f', FACEBOOK_SEGREDO: 's', APPLE_ID: 'a', APPLE_TIME: 't', APPLE_CHAVE_ID: 'k', APPLE_CHAVE: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
   assert.deepEqual((await (await person({ CONTAS: env.CONTAS }).conta('')).json()).redes, []);
   assert.equal((await person({ CONTAS: env.CONTAS }).conta('ir/google')).status, 404);
   let sub = '1001';
   let nonce = '';
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const fake = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const badge = (key = rsa, more = {}) => {
+    const t = `${part({ alg: 'RS256', kid: 'k1' })}.${part({ iss: 'https://accounts.google.com', aud: 'g', exp: Date.now() / 1000 + 60, nonce, sub, given_name: '<b>Ana</b>', ...more })}`;
+    return `${t}.${sign('RSA-SHA256', Buffer.from(t), key.privateKey).toString('base64url')}`;
+  };
   const real = globalThis.fetch;
   globalThis.fetch = async (u) => {
+    if (String(u).includes('/certs')) return Response.json({ keys: [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' }] });
     const iss = String(u).includes('apple') ? 'https://appleid.apple.com' : 'https://accounts.google.com';
     const c = { iss, aud: iss.includes('apple') ? 'a' : 'g', exp: Date.now() / 1000 + 60, nonce, sub, given_name: '<b>Ana</b>' };
     return Response.json(String(u).includes('/me?') ? { id: sub, first_name: 'Ana' } : { access_token: 'x', id_token: `a.${Buffer.from(JSON.stringify(c)).toString('base64url')}.c` });
@@ -142,9 +150,13 @@ test('redes: só aparecem com segredo, e o pedido tem que voltar pro mesmo naveg
   const enter = async (p, via) => {
     const to = new URL((await p.conta('ir/' + via)).headers.get('Location'));
     nonce = to.searchParams.get('nonce');
+    if (via === 'google') return p.conta('volta/google', post({ state: to.searchParams.get('state'), cracha: badge() }));
     return p.conta(`volta/${via}?code=1&state=${to.searchParams.get('state')}`);
   };
-  const how = async (r) => (await r.text()).match(/conta=(\w+)/)[1];
+  const how = async (r) => {
+    const t = await r.text();
+    return (t.match(/"como":"(\w+)"/) || t.match(/end\('(\w+)'\)/))[1];
+  };
   try {
     const p = person(env);
     assert.equal(await how(await enter(p, 'google')), 'criou');
@@ -165,9 +177,18 @@ test('redes: só aparecem com segredo, e o pedido tem que voltar pro mesmo naveg
     const x = person(env);
     const to = new URL((await x.conta('ir/google')).headers.get('Location'));
     const y = person(env);
-    assert.equal(await how(await y.conta(`volta/google?code=1&state=${to.searchParams.get('state')}`)), 'falhou');
+    assert.equal(await how(await y.conta('volta/google', post({ state: to.searchParams.get('state'), cracha: badge() }))), 'falhou');
     nonce = 'outro';
-    assert.equal(await how(await x.conta(`volta/google?code=1&state=${to.searchParams.get('state')}`)), 'falhou');
+    assert.equal(await how(await x.conta('volta/google', post({ state: to.searchParams.get('state'), cracha: badge() }))), 'falhou');
+    // assinatura de outro, crachá de outro site e crachá vencido
+    for (const [key, more] of [[fake, {}], [rsa, { aud: 'outro' }], [rsa, { exp: 1 }]]) {
+      const z = person(env);
+      const at = new URL((await z.conta('ir/google')).headers.get('Location'));
+      nonce = at.searchParams.get('nonce');
+      assert.equal(await how(await z.conta('volta/google', post({ state: at.searchParams.get('state'), cracha: badge(key, more) }))), 'falhou');
+      assert.equal((await (await z.conta('')).json()).conta, null);
+    }
+    assert.match(await (await x.conta('volta/google')).text(), /location\.hash/);
   } finally {
     globalThis.fetch = real;
   }

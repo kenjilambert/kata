@@ -18,3 +18,7 @@ service = "kata-correio"
 binding = "CONTAS"
 database_name = "kata-contas"
 database_id = "d049ad5c-ac3d-4f18-8521-5d81eeef9cd9"
+
+# login com Google: este ID é público (não existe chave secreta, ver servidor/LEIAME.md)
+[vars]
+GOOGLE_ID = "920345731522-k31r2gjtsl1p0tebrvvqpeh30jm4at5m.apps.googleusercontent.com"

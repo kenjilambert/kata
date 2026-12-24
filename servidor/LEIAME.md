@@ -12,7 +12,7 @@ Production, tipo Secret. Depois é só publicar de novo.
 
 | Rede | Segredos | Endereço de retorno pra cadastrar |
 |---|---|---|
-| Google | `GOOGLE_ID`, `GOOGLE_SEGREDO` | `https://kata.kenjilambert.com/api/conta/volta/google` |
+| Google | só `GOOGLE_ID`, que é público e fica em `wrangler.toml` | `https://kata.kenjilambert.com/api/conta/volta/google` |
 | Facebook | `FACEBOOK_ID`, `FACEBOOK_SEGREDO` | `https://kata.kenjilambert.com/api/conta/volta/facebook` |
 | Apple | `APPLE_ID` (Services ID), `APPLE_TIME` (Team ID), `APPLE_CHAVE_ID` (Key ID), `APPLE_CHAVE` (o texto do arquivo .p8) | `https://kata.kenjilambert.com/api/conta/volta/apple` |
 
