@@ -1,0 +1,9 @@
+# Cloudflare Pages: site estático + /api/uso (medição anônima, functions/api/uso.js)
+name = "kata"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "USO"
+database_name = "kata-uso"
+database_id = "864a57be-5909-449e-bce5-2c61ef7eced5"

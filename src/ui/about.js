@@ -5,8 +5,8 @@ import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
 const L = {
-  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', opening: 'Ver a abertura' },
-  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', opening: 'See the opening' },
+  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
+  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
@@ -24,6 +24,8 @@ function build(cls, onOpening) {
   const at = new Date(VERSION.at);
   const when = document.createElement('span');
   when.className = 'foot-when';
+  const use = document.createElement('span');
+  use.className = 'foot-use';
   const opening = document.createElement('button');
   opening.type = 'button';
   opening.addEventListener('click', onOpening);
@@ -37,6 +39,7 @@ function build(cls, onOpening) {
     version.textContent = `alpha v0.${VERSION.n}`;
     last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
     when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
+    use.textContent = tl('use');
     opening.textContent = tl('opening');
     by.textContent = tl('by');
     mail.textContent = tl('mail');
@@ -44,7 +47,7 @@ function build(cls, onOpening) {
   };
   paint();
   onLangChange(paint);
-  box.append(version, last, when, opening, by, mail);
+  box.append(version, last, when, opening, use, by, mail);
   return box;
 }
 

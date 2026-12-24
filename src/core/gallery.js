@@ -1,3 +1,4 @@
+import { track } from './usage.js';
 // Galeria: o que a pessoa guardou, em qualquer aba, fica neste navegador
 // (IndexedDB, que aguenta as miniaturas sem estourar o limite do
 // localStorage). Cada item é o mesmo estado que o Histórico da aba usa,
@@ -59,6 +60,7 @@ export function onGalleryChange(fn) {
 
 export async function addToGallery({ tab, snap, thumb = '', ratio = 1, createdAt = Date.now() }) {
   const id = await run('readwrite', (s) => s.add({ tab, snap, thumb, ratio, createdAt }));
+  track('guardou', tab);
   // pede pro navegador não apagar sozinho quando o disco enche
   navigator.storage?.persist?.().catch(() => {});
   changed();

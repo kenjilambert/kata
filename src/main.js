@@ -16,6 +16,7 @@ import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js'
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
+import { track, trackTab } from './core/usage.js';
 
 const openOpening = () => showOpening(answerGuide);
 if (wantsOpening()) openOpening();
@@ -33,6 +34,7 @@ watchGallery();
 let lastGlobalErrorToastAt = 0;
 function reportUnhandledError(err) {
   console.error(err);
+  track('erro', String(err?.message || err).replace(/(https?|blob|data):\S+/g, ''));
   const now = Date.now();
   if (now - lastGlobalErrorToastAt < 8000) return;
   lastGlobalErrorToastAt = now;
@@ -307,6 +309,7 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   onActivate: (id) => {
     updateLogoAndFavicon(id);
     tabOpened(id);
+    trackTab(id);
   },
   iconFor: logoSvgFor,
   logoEl,

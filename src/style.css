@@ -6222,7 +6222,9 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 :is(.site-foot, .mode-about) :is(a, button):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 :is(.site-foot, .mode-about) .foot-mail { color: var(--accent-2); }
 .mode-about { display: none; }
-@media (max-width: 1100px) { .site-foot .foot-when { display: none; } }
+@media (max-width: 1500px) { .site-foot .foot-when { display: none; } }
+.site-foot > * { white-space: nowrap; }
+@media (max-width: 1100px) { .site-foot .foot-last { display: none; } }
 @media (max-width: 768px) {
   .site-foot { display: none; }
   .mode-about { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 0 18px; padding: 4px 12px 0; font-size: 13px; color: var(--text-muted); }

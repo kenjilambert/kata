@@ -1,5 +1,6 @@
 // Studio: fotos por baixo, efeitos em sequência por cima, nas cores e nas
 // formas do Kata. Mesmo painel das outras abas, com a lista de efeitos no meio.
+import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -1136,6 +1137,7 @@ export const studioModule = {
       return at;
     }
     async function useFiles(files, into = -1) {
+      if (files.length) track('foto', 'studio');
       const v = files.find(isVideoFile);
       if (v) return useVideo(v, into);
       for (const file of files.filter((x) => x.type.startsWith('image/')).slice(0, MAX_LAYERS)) {
@@ -3638,6 +3640,7 @@ export const studioModule = {
     function addFx(id) {
       if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
       insertFx(makeFx(id));
+      track('efeito', id);
       picking = false;
       pickOpen = true;
       if (!narrow.matches) sideTab = 'fx';

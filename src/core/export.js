@@ -1,8 +1,11 @@
+import { track, currentTab } from './usage.js';
+
 export function serializeSvgDocument(svgString) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${svgString}`;
 }
 
 export function downloadBlob(blob, filename) {
+  track('baixou', `${currentTab()} ${String(filename).split('.').pop()}`);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -2,6 +2,7 @@
 // cada versão. Cada versão guarda TUDO o que a aba precisa pra voltar igual
 // (a aba decide o que é isso em capture/restore). O histórico fica na memória
 // por aba: trocar de aba e voltar não perde nada; recarregar a página perde.
+import { track } from '../core/usage.js';
 import { getLang } from '../core/i18n.js';
 import { burst } from './press.js';
 import { createButton } from './controls/button.js';
@@ -394,6 +395,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     if (clean) {
       incoming = clean;
       openedMsg = 'linkOpened';
+      track('link', 'abriu');
     } else showToast(tl('linkBad'), { kind: 'error' });
   }
   if (incoming) {

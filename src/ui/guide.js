@@ -4,6 +4,7 @@
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { TAB_STOPS, ART } from './guideTabs.js';
+import { track } from '../core/usage.js';
 import { DUR, EASE, play, leave } from './motion.js';
 
 const KEY = 'kata-guia';
@@ -107,11 +108,12 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   };
   const skip = btn('is-quiet', () => {
     const last = i === steps.length - 1;
+    track('guia', `${tab || 'geral'} ${last ? 'terminou' : `pulou no passo ${i + 1}`}`);
     end();
     if (!last && !asked) write(KEY_TABS, 'off');
     if (last && tab) startGuide(undefined, { intro: false }); // a aba ele acabou de ver
   });
-  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (end(), !tab && openTab('studio'))));
+  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (track('guia', `${tab || 'geral'} terminou`), end(), !tab && openTab('studio'))));
   const row = make('div', 'guide-row');
   row.append(skip, next);
   card.append(marks, title, text, row);

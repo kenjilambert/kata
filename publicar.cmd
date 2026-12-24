@@ -27,6 +27,7 @@ copy /y sw.js dist\ >nul
 copy /y manifest.json dist\ >nul
 xcopy /e /i /q fonts dist\fonts >nul
 xcopy /e /i /q icons dist\icons >nul
+xcopy /e /i /q embed dist\embed >nul
 xcopy /e /i /q src dist\src >nul
 
 echo [4/4] publicando no Cloudflare Pages (projeto kata)
