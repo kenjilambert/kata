@@ -133,6 +133,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .intro h1{margin:0 0 32px;font-size:11cqw;line-height:.88;text-wrap:balance}
 .intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
 .intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+@media(max-width:1100px){.intro{grid-template-columns:1fr 1fr}}
 .word{padding:9cqw 2.4cqw;background:#f1eec0;color:#0a0a0a;font-size:clamp(34px,6.4cqw,130px);font-weight:700;line-height:1;letter-spacing:-.04em;text-wrap:balance}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
 .steps canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer}
