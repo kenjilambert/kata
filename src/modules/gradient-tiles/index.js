@@ -4,7 +4,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createPatternColors, createPatternBackground, orderSections } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternBackground, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -145,6 +145,7 @@ function cleanGradientLink(snap, themes) {
 }
 
 let cleanupLang = null;
+let cleanupThemeSelect = null;
 let cleanupResize = null;
 let engine = null;
 let recordTimerId = null;
@@ -351,6 +352,14 @@ export const gradientTilesModule = {
       applyOptions();
     }
 
+    // a ordem das cores É o gradiente: do que some no fundo ao que salta
+    function colorsFromTheme() {
+      const bg = patternState.background;
+      gradientState.colors = patternState.colors
+        .map((c) => ({ color: c.color, weight: 1 }))
+        .sort((a, b) => contrastRatio(a.color, bg) - contrastRatio(b.color, bg));
+    }
+
     function lucky() {
       history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -366,11 +375,7 @@ export const gradientTilesModule = {
       const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
       if (themeKeys.length) {
         applyTheme(pick(themeKeys), themes);
-        // a ordem das cores É o gradiente: do que some no fundo ao que salta
-        const bg = patternState.background;
-        gradientState.colors = patternState.colors
-          .map((c) => ({ color: c.color, weight: 1 }))
-          .sort((a, b) => contrastRatio(a.color, bg) - contrastRatio(b.color, bg));
+        colorsFromTheme();
       }
       // metade das vezes, as formas do tema; na outra, 2 a 4 do catálogo
       if (!themeKeys.length || Math.random() < 0.5) {
@@ -494,6 +499,8 @@ export const gradientTilesModule = {
 
     function buildSidebar() {
       const scrollTop = sidebar.scrollTop; // Sorte fica no fim do painel
+      cleanupThemeSelect?.();
+      cleanupThemeSelect = null;
       sidebar.innerHTML = '';
 
       const framePicker = createFrameTilePicker({
@@ -508,6 +515,20 @@ export const gradientTilesModule = {
         },
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
+
+      if (themes) {
+        // o mesmo seletor de tema de todas as abas
+        const themeSelect = createPatternTheme({
+          themes,
+          onChange: () => {
+            colorsFromTheme();
+            buildSidebar();
+            applyOptions();
+          },
+        });
+        cleanupThemeSelect = themeSelect.destroy;
+        sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
+      }
 
       resolutionSlider = createSlider({
         label: t('videoResolutionLabel'),
@@ -723,6 +744,8 @@ export const gradientTilesModule = {
       cleanupResize();
       cleanupResize = null;
     }
+    cleanupThemeSelect?.();
+    cleanupThemeSelect = null;
     if (cleanupLang) {
       cleanupLang();
       cleanupLang = null;

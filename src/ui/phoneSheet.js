@@ -114,7 +114,6 @@ function mountSheet(panel, id) {
   const tops = new Map(); // rolagem de cada seção
 
   const grab = make('button', 'ps-grab');
-  grab.setAttribute('aria-label', getLang() === 'en' ? 'Close menu' : 'Fechar menu');
   const sheet = make('div', 'ps-sheet is-shut');
   const bar = make('div', 'ps-bar pp-tabs pp-roll');
   bar.setAttribute('role', 'toolbar');
@@ -129,6 +128,7 @@ function mountSheet(panel, id) {
   const press = (sel) => panel.querySelector('.ob-dock ' + sel)?.click();
   let undo, redo, saveBtn;
   function buildTop() {
+    grab.setAttribute('aria-label', getLang() === 'en' ? 'Close menu' : 'Fechar menu');
     undo = iconOnly(PHONE_ICON.undo, tl('undo'), () => press('.kh-back'));
     redo = iconOnly(PHONE_ICON.redo, tl('redo'), () => press('.kh-forward'));
     saveBtn = make('button', 'pp-out', tl('save'));
