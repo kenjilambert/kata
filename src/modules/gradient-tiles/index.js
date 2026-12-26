@@ -17,6 +17,8 @@ import { createGradientTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { showToast } from '../../ui/toast.js';
 import { getPngSize } from '../../core/exportSize.js';
@@ -52,6 +54,7 @@ function frameOptions() {
     },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
+    { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -289,15 +292,18 @@ export const gradientTilesModule = {
     }
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas)
+    const capture = () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) });
+    const restore = (snap) => {
+      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, snap.g);
+      restorePattern(snap?.p);
+      buildSidebar();
+      applyOptions();
+    };
+    const mine = createMyPresets({ id: 'gradient', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'gradient',
-      capture: () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) }),
-      restore: (snap) => {
-        if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, snap.g);
-        restorePattern(snap?.p);
-        buildSidebar();
-        applyOptions();
-      },
+      capture,
+      restore,
       canvas: () => canvas,
       exportBlob: (long) => eng.exportPNG(long),
       actions: { lucky: () => lucky(), png: () => savePng(), pause: () => togglePause() },
@@ -396,7 +402,7 @@ export const gradientTilesModule = {
       if (savingPng) return;
       savingPng = true;
       try {
-        downloadBlob(await eng.exportPNG(getPngSize()), 'kata-gradiente.png');
+        await saveImage(await eng.exportPNG(getPngSize(), { clear: wantsClear() }), 'kata-gradiente.png');
         flashExportSuccess(pngButton.el);
       } catch (err) {
         console.error(err);
@@ -666,9 +672,16 @@ export const gradientTilesModule = {
         gifLabel().textContent = `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}`;
       }
       pngButton = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      const dock = createDock({ history, lucky: luckyButton, make: [mixButton, freezeButton], other: [gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
+      const svgButton = createButton({
+        label: 'SVG',
+        onClick: async () => {
+          downloadBlob(await eng.exportSVG(isClear()), 'kata-gradiente.svg');
+          flashExportSuccess(svgButton.el);
+        },
+      });
+      const dock = createDock({ history, preset: mine.select(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
       sidebar.appendChild(dock);
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), extra: [recordButton.el] });
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el] });
       sidebar.appendChild(exportSection.el);
       history.refresh();
       orderSections(sidebar);

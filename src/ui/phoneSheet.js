@@ -49,7 +49,7 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.shapes, 'tp-bg': I.fill, 'tp-letters': I.text, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.mix, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': PHONE_ICON.format, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: PHONE_ICON.format,
-  'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.image, 'ms-seam': I.many,
+  'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.image, 'ms-seam': I.many,
 };
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];

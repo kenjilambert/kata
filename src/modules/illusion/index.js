@@ -25,6 +25,8 @@ import { buildSequence, themeColors } from './sequence.js';
 import { decodeState } from '../../core/share.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
+import { createGifButton } from '../../ui/gifButton.js';
 import { createDock } from '../../ui/dock.js';
 import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
@@ -634,7 +636,7 @@ export const illusionModule = {
       pngBusy = true;
       const name = `kata-maze-${S.kind}-${patternState.themeKey || 'kata'}.png`;
       try {
-        downloadBlob(await exportBlob(getPngSize()), name);
+        await saveImage(await exportBlob(getPngSize()), name, { cut: true });
         flashExportSuccess(pngEl);
       } catch (err) {
         console.error(err);
@@ -1476,7 +1478,7 @@ export const illusionModule = {
             { id: 'il-motion' }
           )
         );
-      exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob });
+      exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true });
       pane.appendChild(exportSec.el);
       orderSections(pane, { rest: ['il-motion'] });
       sidebar.appendChild(pane);
@@ -1565,7 +1567,7 @@ export const illusionModule = {
         });
       }
       const varBtn = createButton({ label: tl('variations'), onClick: openVariations });
-      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], png: pngBtn, video: recBtn, studio: { still: exportBlob, canvas: () => canvas, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) } });
+      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], other: [createGifButton({ canvas: () => canvas, name: () => `kata-maze-${S.kind}`, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), locked: () => engine.isRecording(), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) })], png: pngBtn, video: recBtn, studio: { still: exportBlob, canvas: () => canvas, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) } });
       history.refresh();
       sidebar.appendChild(dock);
       sidebar.scrollTop = scrollTop;

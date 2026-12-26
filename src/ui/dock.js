@@ -10,6 +10,7 @@
 import { createStudioRow } from './sendToStudio.js';
 import { getLang } from '../core/i18n.js';
 import { play } from './motion.js';
+import { imageName } from '../core/saveImage.js';
 
 // brilhos de 4 pontas (a estrela de 5 pontas parecia "favorito")
 const STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.8 4.6Q11.56 11.64 18.6 13.4Q11.56 15.16 9.8 22.2Q8.04 15.16 1 13.4Q8.04 11.64 9.8 4.6z" fill="currentColor"/><path class="dk-glint" d="M18.6 1Q19.48 4.52 23 5.4Q19.48 6.28 18.6 9.8Q17.72 6.28 14.2 5.4Q17.72 4.52 18.6 1z" fill="currentColor"/><path class="dk-glint" d="M19.3 15.6Q19.94 18.16 22.5 18.8Q19.94 19.44 19.3 22Q18.66 19.44 16.1 18.8Q18.66 18.16 19.3 15.6z" fill="currentColor"/></svg>';
@@ -59,6 +60,11 @@ function foldButton(dock) {
   return btn;
 }
 const elOf = (x) => x?.el ?? x;
+// o botão de imagem diz o formato escolhido em Exportar
+export function paintImageName(el = document.querySelector('.dk-png')) {
+  const label = el?.querySelector('.control-button-label');
+  if (label) label.textContent = imageName();
+}
 
 function rowOf(items, className = '') {
   const list = items.map(elOf).filter(Boolean);
@@ -90,6 +96,7 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
     keep.insertAdjacentHTML('afterbegin', `<span class="control-button-icon" aria-hidden="true">${PLUS}</span>`);
   }
   elOf(png)?.classList.add('dk-png');
+  if (png) paintImageName(elOf(png));
   elOf(video)?.classList.add('dk-video');
   // GIF grava e tem contagem própria; SVG e Illustrator saem de uma vez
   for (const b of other.map(elOf)) if (b && !/gif/i.test(b.textContent)) b.classList.add('dk-file');

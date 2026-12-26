@@ -27,6 +27,8 @@ import { createPatternColors, createPatternHarmonySection, createPatternTheme } 
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
+import { createGifButton } from '../../ui/gifButton.js';
 import { createDock } from '../../ui/dock.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { wallTextN } from './wall.js';
@@ -522,7 +524,7 @@ export const objectModule = {
       try {
         const blob = await engine.exportPNG(getPngSize());
         if (!blob) throw new Error('sem imagem');
-        downloadBlob(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
+        await saveImage(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
         if (pngBtn) flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -2157,7 +2159,7 @@ export const objectModule = {
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);
       const [savePreset, deletePreset] = presetActions.children;
-      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
+      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, other: [createGifButton({ canvas: () => canvas, name: 'kata-objeto', seconds: () => engine.loopPeriod() || 4, locked: () => engine.isRecording() })], png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
       sidebar.appendChild(dock);
       history.refresh();
 

@@ -9,11 +9,13 @@ import {
 } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { loadThemes, applyTheme as applyThemeShared, themePreviewColorsFor as themePreviewColorsForShared } from '../../core/themes.js';
-import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, copyPngToClipboard, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { exportSvgString, rasterizeSvgToPng, copyPngToClipboard, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createDock } from '../../ui/dock.js';
+import { createTileMotionKit, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
 import { createHistoryRow, confirmIcon } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -506,6 +508,17 @@ export const gridIconsModule = {
     preview.className = 'gi-preview';
     previewWrap.appendChild(preview);
 
+    const motion = createTileMotionKit({
+      host: previewWrap,
+      svg: () => currentFramedIconSvg,
+      backdrop: () => backdropColor() ?? (state.transparentBg ? CREAM : null),
+      name: 'kata-azulejo',
+      // arrastando bloco, a peça fica parada
+      hold: () => canEditBlocks(),
+      before: () => pushToHistory(),
+      changed: (rebuild) => rebuild && buildSidebar(),
+    });
+
     // botão de pressionar (não switch, não pílula) — precisa ser
     // visivelmente diferente das abas Resultado/Variações/Histórico (que
     // ficam do lado dele agora, na mesma linha) pra não confundir os dois
@@ -848,10 +861,7 @@ export const gridIconsModule = {
       if (exportingPng) return;
       exportingPng = true;
       try {
-        await exportPngFromSvgString(currentFramedIconSvg, `icone-${state.themeKey}.png`, {
-          background: backdropColor({ forExport: true }),
-          targetSize: getPngSize(),
-        });
+        await saveImage(await pngBlob(getPngSize()), `icone-${state.themeKey}.png`);
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         // sem isso, uma falha (ex.: navegador bloqueando canvas/blob)
@@ -1475,6 +1485,7 @@ export const gridIconsModule = {
         preview.innerHTML = currentFramedIconSvg;
         shownPreviewSvg = currentFramedIconSvg;
       }
+      motion.sync();
       // o controle de blocos só existe no formato quadrado (ver
       // syncGridEditorOverlay) — se essa condição mudou desde a última vez
       // (trocou de/para quadrado), precisa criar ou remover o overlay de
@@ -1495,6 +1506,7 @@ export const gridIconsModule = {
         { value: 'full', ratio: stage.isConnected && stage.clientWidth > 200 ? fullFrameRatio() : 1.4, label: t('gradientFrameFull'), caption: t('frameFullShort') },
         { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
         { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
+        { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
         { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
         { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
       ];
@@ -1686,7 +1698,7 @@ export const gridIconsModule = {
       const svg = gridOverride
         ? renderGridToSvg({ ...iconParams(state.seed, HISTORY_THUMB_SIZE), grid: gridOverride })
         : iconSvg(state.seed, HISTORY_THUMB_SIZE);
-      return { svg, snapshot, gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
+      return { svg, snapshot, motion: pickMotion(), gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
     }
 
     function pushToHistory(keepEntry = null) {
@@ -1730,6 +1742,7 @@ export const gridIconsModule = {
     }
 
     function restoreHistoryEntry(entry) {
+      restoreMotion(entry.motion);
       Object.assign(state, entry.snapshot);
       state.colors = entry.snapshot.colors.map((c) => ({ ...c }));
       state.shapesAllowed = [...entry.snapshot.shapesAllowed];
@@ -3094,6 +3107,7 @@ export const gridIconsModule = {
         presetElements.push(presetList);
       }
 
+      sidebar.appendChild(motion.section(sectionOptions('tile-motion')));
       sidebar.appendChild(
         createSection(t('presetsSectionTitle'), presetElements, sectionOptions('presets'))
       );
@@ -3189,12 +3203,14 @@ export const gridIconsModule = {
               createButton({ label: t('regenerateButton'), onClick: handleRegenerate }),
               createButton({ label: t('variationsButton'), onClick: handleShowVariations }),
             ],
-        other: [exportSvgButton],
+        other: [exportSvgButton, motion.gif()],
         png: exportPngButton,
-        studio: { still: (long) => pngBlob(long, backdropColor() || CREAM), from: () => previewWrap },
+        video: motion.video(),
+        studio: { ...motion.studio(), still: (long) => pngBlob(long, backdropColor() || CREAM), from: () => previewWrap },
       });
       exportSection = createExportSection({
         ratio: () => lastFramedRatio || 1,
+        video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
         extra: [],
@@ -3255,6 +3271,7 @@ export const gridIconsModule = {
         copy: copyImage,
         undo,
         redo,
+        pause: () => motion.toggle(),
         stage: () => previewWrap,
       },
       () => !!colorMenuEl
@@ -3287,6 +3304,7 @@ export const gridIconsModule = {
     };
     mobileQuery.addEventListener('change', handleMobileQueryChange);
     cleanupFrameResize = () => {
+      motion.destroy();
       window.removeEventListener('resize', updatePreviewFrame);
       document.removeEventListener('fullscreenchange', updatePreviewFrame);
       mobileQuery.removeEventListener('change', handleMobileQueryChange);

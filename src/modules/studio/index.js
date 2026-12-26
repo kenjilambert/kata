@@ -26,6 +26,8 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage, imageName } from '../../core/saveImage.js';
+import { createGifButton } from '../../ui/gifButton.js';
 import { releaseHold } from '../../ui/holdPlace.js';
 import { foldIn } from '../../ui/motion.js';
 import { createDock } from '../../ui/dock.js';
@@ -2443,6 +2445,19 @@ export const studioModule = {
       return eng.exportPNG(...sizeFor(shownRatio, long));
     }
     const fileName = () => `kata-studio-${S.poster.id || S.style || 'mistura'}-${patternState.themeKey || 'kata'}`;
+    const makeGifBtn = () =>
+      createGifButton({
+        canvas: () => canvas,
+        name: fileName,
+        seconds: () => eng.secs(),
+        locked: busyRec,
+        play: () => {
+          if (S.motion || clip || ear?.clip || eng.moves()) return;
+          S.motion = true;
+          update();
+          buildSidebar();
+        },
+      });
     let savingPng = false;
     async function savePng() {
       if (savingPng || busyRec()) return;
@@ -2450,7 +2465,7 @@ export const studioModule = {
       try {
         const blob = await makePng(getPngSize());
         if (!blob) throw new Error('PNG vazio');
-        downloadBlob(blob, fileName() + '.png');
+        await saveImage(blob, fileName() + '.png');
         flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -4164,7 +4179,7 @@ export const studioModule = {
       pngBtn.el.classList.add('dk-png');
       svgBtn.el.classList.add('dk-file');
       recBtn.el.classList.add('dk-video');
-      show(tl('out'), [div('ob-dock-row pp-save', pngBtn.el, recBtn.el, svgBtn.el), ...loose(exportSec.el)]);
+      show(tl('out'), [div('ob-dock-row pp-save', pngBtn.el, recBtn.el, svgBtn.el, makeGifBtn().el), ...loose(exportSec.el)]);
     }
     function moreSheet() {
       show(tl('moreMenu'), [
@@ -4481,7 +4496,7 @@ export const studioModule = {
           history,
           lucky: createButton({ label: tl('lucky'), onClick: lucky }),
           make: [createButton({ label: tl('variations'), onClick: openVariations })],
-          other: [svgBtn],
+          other: [svgBtn, makeGifBtn()],
           png: pngBtn,
           video: recBtn,
         })

@@ -25,6 +25,9 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
+import { createGifButton } from '../../ui/gifButton.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { createTextureEngine } from './engine.js';
 import { inkCount } from './ink.js';
@@ -368,10 +371,7 @@ export const textureModule = {
       paint: engine?.getPaint() || '',
     });
     let history = null;
-    history = createHistory({
-      id: 'texture',
-      capture: snap,
-      restore: (p) => {
+    const restore = (p) => {
         if (!p || typeof p.state !== 'object') return;
         const cam = S.source === 'camera';
         Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
@@ -392,7 +392,12 @@ export const textureModule = {
         layout();
         update();
         buildSidebar();
-      },
+    };
+    const mine = createMyPresets({ id: 'texture', capture: snap, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
+    history = createHistory({
+      id: 'texture',
+      capture: snap,
+      restore,
       canvas: () => engine?.stillCanvas() || canvas,
       exportBlob: async (long) => {
         const b = await makePng(long);
@@ -684,7 +689,7 @@ export const textureModule = {
       try {
         const blob = await makePng(getPngSize());
         if (!blob) throw new Error('PNG vazio');
-        downloadBlob(blob, name);
+        await saveImage(blob, name, { cut: true });
         flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -946,18 +951,19 @@ export const textureModule = {
         if (S.reveal !== 'none') motEls.push(hint(tl('revealHint')));
       }
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture' });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture', clear: true });
       sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['tx-motion'] });
 
       // dock
       const lang = getLang();
-      const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt }))];
+      const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })), ...mine.options()];
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
+        value: mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default'),
         onChange: (v) => {
+          if (mine.apply(v)) return;
           history.record();
           presetSel = v;
           const keep = { format: S.format, source: S.source };
@@ -982,6 +988,18 @@ export const textureModule = {
         },
       });
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
+      const gifBtn = createGifButton({
+        canvas: () => canvas,
+        name: () => `kata-textura-${S.mode}`,
+        seconds: () => (S.source === 'video' && clip ? clipDur() : engine.turn()),
+        locked: () => engine.isRecording(),
+        play: () => {
+          if (S.motion || S.source === 'video' || S.source === 'camera') return;
+          S.motion = true;
+          update();
+          buildSidebar();
+        },
+      });
       paintRec();
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       const svgBtn = createButton({
@@ -1004,7 +1022,9 @@ export const textureModule = {
         history,
         preset: presetSelect,
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
-        other: [svgBtn],
+        savePreset: mine.saveButton(),
+        deletePreset: mine.deleteButton(),
+        other: [svgBtn, gifBtn],
         png: pngBtn,
         video: recBtn,
         studio: {

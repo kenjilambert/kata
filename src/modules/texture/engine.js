@@ -1593,5 +1593,5 @@ export function createTextureEngine(canvas) {
     return canvas;
   }
 
-  return { rewind, stillCanvas, kick, onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  return { turn: () => loopSec / opts.speed, rewind, stillCanvas, kick, onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }

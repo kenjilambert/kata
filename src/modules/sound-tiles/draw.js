@@ -142,7 +142,10 @@ export function createSoundPainter() {
     // aos poucos. trail=0 mantém a limpeza total de sempre.
     ctx.globalAlpha = 1 - Math.min(0.95, Math.max(0, options.trail));
     ctx.fillStyle = options.background;
+    // sem fundo, o rastro some pela transparência em vez de pela cor
+    if (options.clear) ctx.globalCompositeOperation = 'destination-out';
     ctx.fillRect(0, 0, outW, outH);
+    if (options.clear) ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
     const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);

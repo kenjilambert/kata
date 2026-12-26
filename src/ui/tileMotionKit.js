@@ -1,0 +1,191 @@
+// A seção Movimento do Azulejo e do Mosaico: as duas dividem o mesmo motor
+// (core/tileMotion.js), os mesmos ajustes e os mesmos botões de vídeo e GIF.
+import { getLang } from '../core/i18n.js';
+import { createTileMotion, motionState, MOVES, ORDERS } from '../core/tileMotion.js';
+import { downloadBlob } from '../core/export.js';
+import { videoSize, sizeFor } from '../core/exportSize.js';
+import { gifOfLoop } from '../core/gifMaker.js';
+import { createToggleSwitch } from './controls/toggleSwitch.js';
+import { createSegmented } from './controls/segmented.js';
+import { createSelect } from './controls/select.js';
+import { createSlider } from './controls/slider.js';
+import { createSection } from './controls/section.js';
+import { createButton } from './controls/button.js';
+import { showToast } from './toast.js';
+
+const L = {
+  pt: {
+    title: 'Movimento', on: 'Em movimento', move: 'O que as peças fazem', order: 'Ordem', seconds: 'Duração da volta', amount: 'Peças que se mexem',
+    turn: 'Girar', flip: 'Virar', swap: 'Trocar', pulse: 'Pulsar', slide: 'Deslizar', build: 'Montar',
+    diag: 'Em diagonal', center: 'Do centro pra fora', rows: 'De cima pra baixo', random: 'Sorteada', together: 'Todas juntas',
+    video: 'Vídeo', gif: 'GIF', recording: 'Gravando {n}%', making: 'Montando…', fail: 'Não deu pra gravar. Tenta de novo.',
+  },
+  en: {
+    title: 'Motion', on: 'Moving', move: 'What the pieces do', order: 'Order', seconds: 'Loop length', amount: 'Pieces that move',
+    turn: 'Turn', flip: 'Flip', swap: 'Swap', pulse: 'Pulse', slide: 'Slide', build: 'Build',
+    diag: 'Diagonal', center: 'From the center out', rows: 'Top to bottom', random: 'Random', together: 'All at once',
+    video: 'Video', gif: 'GIF', recording: 'Recording {n}%', making: 'Building…', fail: "Couldn't record it. Try again.",
+  },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+const MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
+
+export const pickMotion = () => ({ ...motionState });
+export function restoreMotion(m) {
+  if (!m || typeof m !== 'object') return;
+  motionState.on = m.on === true;
+  if (MOVES.includes(m.move)) motionState.move = m.move;
+  if (ORDERS.includes(m.order)) motionState.order = m.order;
+  if (m.seconds >= 2 && m.seconds <= 12) motionState.seconds = m.seconds;
+  if (m.amount >= 0.1 && m.amount <= 1) motionState.amount = m.amount;
+}
+
+/**
+ * @param {object} o
+ * @param {HTMLElement} o.host        a caixa da prévia: o canvas cobre ela
+ * @param {() => string} o.svg        o desenho atual
+ * @param {() => string|null} o.backdrop  cor de trás no vídeo quando não há fundo
+ * @param {string} o.name             nome dos arquivos
+ * @param {() => boolean} [o.hold]    true quando a prévia tem que ficar parada
+ * @param {() => void} [o.before]     antes de mudar (histórico)
+ * @param {() => void} o.changed      refaz o painel e registra a mudança
+ */
+export function createTileMotionKit({ host, svg, backdrop, name, hold, before, changed }) {
+  const view = createTileMotion({
+    size: (ratio) => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const long = Math.round(Math.min(1500, Math.max(320, Math.max(host.clientWidth, host.clientHeight) * dpr)));
+      return sizeFor(ratio, long);
+    },
+  });
+  view.canvas.hidden = true;
+  host.classList.add('tile-motion-host');
+  host.appendChild(view.canvas);
+  let busy = false;
+
+  function sync() {
+    const run = () => motionState.on && !hold?.();
+    const show = () => {
+      view.canvas.hidden = !run();
+      host.classList.toggle('is-moving', run());
+    };
+    if (!run()) {
+      view.stop();
+      return show();
+    }
+    view.update(svg()).then(show);
+    view.start();
+  }
+
+  function set(patch, rebuild) {
+    before?.();
+    Object.assign(motionState, patch);
+    if ('on' in patch || 'move' in patch) view.restart();
+    if ('on' in patch) sync();
+    changed(rebuild);
+  }
+
+  function section(options = {}) {
+    const items = [createToggleSwitch({ label: tl('on'), value: motionState.on, onChange: (on) => set({ on }, true) }).el];
+    if (motionState.on) {
+      items.push(
+        createSegmented({ label: tl('move'), options: MOVES.map((v) => ({ value: v, label: tl(v) })), value: motionState.move, onChange: (move) => set({ move }) }).el,
+        createSelect({ label: tl('order'), options: ORDERS.map((v) => ({ value: v, label: tl(v) })), value: motionState.order, onChange: (order) => set({ order }) }).el,
+        createSlider({ label: tl('seconds'), min: 2, max: 12, step: 1, value: motionState.seconds, formatValue: (v) => `${v} s`, onChange: (v) => (motionState.seconds = v, changed(false)) }).el,
+        createSlider({ label: tl('amount'), min: 10, max: 100, step: 5, value: Math.round(motionState.amount * 100), formatValue: (v) => `${v}%`, onChange: (v) => (motionState.amount = v / 100, changed(false)) }).el
+      );
+      items[1].classList.add('tile-moves');
+    }
+    return createSection(tl('title'), items, { ...options, id: 'tile-motion' });
+  }
+
+  // um palco à parte, no tamanho do arquivo: a prévia segue rodando
+  async function stage(size) {
+    const m = createTileMotion({ size, backdrop: () => backdrop() || '#f1eec0' });
+    await m.update(svg());
+    m.draw(0);
+    return m;
+  }
+  const ratioNow = () => {
+    const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg()) || [0, 1, 1];
+    return w / h;
+  };
+
+  async function record(onTime) {
+    const type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
+    if (!type) throw new Error('sem gravação');
+    const m = await stage((r) => videoSize(r) || sizeFor(r, 900).map((v) => v & ~1));
+    const stream = m.canvas.captureStream(0);
+    const track = stream.getVideoTracks()[0];
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16e6 });
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const ended = new Promise((res, rej) => ((rec.onstop = res), (rec.onerror = () => rej(rec.error))));
+    rec.start();
+    const total = motionState.seconds;
+    const n = Math.round(total * 30);
+    const t0 = performance.now();
+    for (let i = 0; i < n && host.isConnected; i++) {
+      m.draw(i / n);
+      track.requestFrame();
+      onTime(i / n);
+      const wait = t0 + ((i + 1) * 1000) / 30 - performance.now();
+      await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+    }
+    rec.stop();
+    await ended;
+    track.stop();
+    m.destroy();
+    return new Blob(chunks, { type: type.split(';')[0] });
+  }
+
+  async function gif(onTime) {
+    const m = await stage((r) => sizeFor(r, 960));
+    const blob = await gifOfLoop({ frame: (p) => (m.draw(p), m.canvas), seconds: motionState.seconds, ratio: ratioNow(), background: backdrop() || '#f1eec0', onTime });
+    m.destroy();
+    return blob;
+  }
+
+  function saver(key, run, ext) {
+    const b = createButton({
+      label: tl(key),
+      variant: key === 'video' ? 'primary' : undefined,
+      onClick: async () => {
+        if (busy) return;
+        busy = true;
+        // o painel pode ser refeito no meio: pinta sempre o botão que está nele
+        const now = () => document.querySelector(`.tm-${key}`);
+        const say = (text) => now() && (now().querySelector('.control-button-label').textContent = text);
+        try {
+          const blob = await run((p) => {
+            now()?.classList.add('is-busy');
+            say(p >= 1 ? tl('making') : tl('recording').replace('{n}', Math.round(p * 100)));
+          });
+          if (!host.isConnected) return;
+          if (!blob?.size) throw new Error('vazio');
+          downloadBlob(blob, `${name}.${ext || (blob.type.includes('mp4') ? 'mp4' : 'webm')}`);
+        } catch (err) {
+          console.error(err);
+          if (host.isConnected) showToast(tl('fail'), { kind: 'error' });
+        } finally {
+          busy = false;
+          now()?.classList.remove('is-busy');
+          say(tl(key));
+        }
+      },
+    });
+    b.el.classList.add(`tm-${key}`);
+    return b;
+  }
+
+  return {
+    sync,
+    section,
+    isOn: () => motionState.on,
+    toggle: () => set({ on: !motionState.on }, true),
+    video: () => (motionState.on && window.MediaRecorder ? saver('video', record) : null),
+    gif: () => (motionState.on ? saver('gif', gif, 'gif') : null),
+    studio: () => (motionState.on ? { canvas: () => view.canvas, seconds: () => motionState.seconds } : {}),
+    destroy: () => view.destroy(),
+  };
+}

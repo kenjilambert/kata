@@ -672,7 +672,7 @@ export function createSoundTilesEngine(outputCanvas) {
     isRecording,
     isRecordingWhole: () => Boolean(job?.whole),
     // PNG do quadro atual repintado em width×height
-    renderStill: (width, height) => Promise.resolve(backend.still({ width, height })),
+    renderStill: (width, height, how = {}) => Promise.resolve(backend.still({ width, height, ...how })),
     startGifRecording: () => {
       if (gifRecording) return;
       gifRecording = true;

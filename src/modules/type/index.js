@@ -25,6 +25,9 @@ import { createTypeEngine, parseWords, MAX_WORDS } from './engine.js';
 import { WORD_WAYS } from './moves.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
+import { createGifButton } from '../../ui/gifButton.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { SHAPES } from '../grid-icons/shapes.js';
@@ -449,18 +452,20 @@ export const typeModule = {
         if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
       }
     }
+    const restore = (p) => {
+      applySnap(p);
+      presetSel = '';
+      sel = -1;
+      layout();
+      loadFont();
+      update();
+      buildSidebar();
+    };
+    const mine = createMyPresets({ id: 'type', capture: snap, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'type',
       capture: snap,
-      restore: (p) => {
-        applySnap(p);
-        presetSel = '';
-        sel = -1;
-        layout();
-        loadFont();
-        update();
-        buildSidebar();
-      },
+      restore,
       canvas: thumbCanvas,
       exportBlob: (long) => pngBlob(long),
       actions: { lucky: () => lucky(), png: () => savePNG() },
@@ -492,7 +497,7 @@ export const typeModule = {
         const blob = await pngBlob(getPngSize());
         if (engine !== eng) return; // aba fechada no meio
         if (!blob) throw new Error('Falha ao gerar PNG');
-        downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.png`);
+        await saveImage(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.png`);
         flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -996,12 +1001,13 @@ export const typeModule = {
 
       // dock
       const lang = getLang();
-      const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt }))];
+      const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })), ...mine.options()];
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
+        value: mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default'),
         onChange: (v) => {
+          if (mine.apply(v)) return;
           history.record();
           presetSel = v;
           // o texto, a fonte e o "Sem fundo" são da pessoa: o preset não mexe
@@ -1045,11 +1051,25 @@ export const typeModule = {
       if (engine.isRecording()) recBtn.el.classList.add('is-busy');
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePNG });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSVG(svgBtn) });
+      const gifBtn = createGifButton({
+        canvas: () => canvas,
+        name: () => `kata-fontes-${S.mode}`,
+        seconds: () => engine.period(),
+        locked: () => engine.isRecording(),
+        play: () => {
+          if (engine.isAnimating()) return;
+          S.motion = 'wave';
+          update();
+          buildSidebar();
+        },
+      });
       const dock = createDock({
         history,
         preset: presetSelect,
+        savePreset: mine.saveButton(),
+        deletePreset: mine.deleteButton(),
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
-        other: [svgBtn],
+        other: [svgBtn, gifBtn],
         png: pngBtn,
         video: recBtn,
         studio: {

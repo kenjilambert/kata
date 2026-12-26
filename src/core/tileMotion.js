@@ -1,0 +1,269 @@
+// Azulejo e Mosaico em movimento. Os dois desenham em SVG; aqui cada peça é
+// recortada desse desenho e animada num canvas por cima dele. Uma volta sempre
+// termina como começou: o vídeo e o GIF fecham em loop.
+export const MOVES = ['turn', 'flip', 'swap', 'pulse', 'slide', 'build'];
+export const ORDERS = ['diag', 'center', 'rows', 'random', 'together'];
+// quantos passos cada movimento dá até voltar ao começo
+const STEPS = { turn: 4, flip: 2, swap: 2, pulse: 1, slide: 2, build: 1 };
+
+export const motionState = { on: false, move: 'turn', order: 'diag', seconds: 6, amount: 1 };
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const back = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+// sorteio fixo por peça: a mesma peça sempre cai no mesmo lugar da fila
+export const chance = (i, salt) => {
+  let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
+
+// a vez de cada peça na onda, 0..1
+export function turnOf(cell, i, order, W, H) {
+  const x = (cell.x + cell.s / 2) / W;
+  const y = (cell.y + cell.s / 2) / H;
+  if (order === 'center') return clamp(Math.hypot(x - 0.5, y - 0.5) / 0.7072);
+  if (order === 'rows') return y;
+  if (order === 'random') return chance(i, 3);
+  if (order === 'together') return 0;
+  return (x + y) / 2;
+}
+
+/** Onde a peça está em `p` (0..1 da volta): deslocamento, giro e escala. */
+export function poseOf(cell, i, p, o, W, H) {
+  const rest = { dx: 0, dy: 0, a: 0, sx: 1, sy: 1 };
+  if (o.move === 'slide') {
+    // faixas inteiras: primeiro as linhas, depois as colunas
+    const step = p < 0.5 ? 0 : 1;
+    const band = Math.floor(((step ? cell.x : cell.y) + cell.s / 2) / cell.band);
+    if (chance(band, 11 + step) >= o.amount) return rest;
+    const n = Math.max(1, Math.round((step ? W : H) / cell.band) - 1);
+    const d = o.order === 'together' ? 0 : o.order === 'random' ? chance(band, 5) : o.order === 'center' ? Math.abs((band / n) * 2 - 1) : band / n;
+    const u = ease(clamp((p * 2 - step - d * 0.4) / 0.5)) * (band % 2 ? -1 : 1);
+    return step ? { ...rest, dy: u * H } : { ...rest, dx: u * W };
+  }
+  if (chance(i, 1) >= o.amount) return rest;
+  const d = turnOf(cell, i, o.order, W, H);
+  if (o.move === 'build') {
+    const k = p < 0.6 ? back(clamp((p - d * 0.3) / 0.16)) : 1 - ease(clamp((p - 0.66 - d * 0.18) / 0.14));
+    const s = Math.max(0, p < 0.6 && p <= d * 0.3 ? 0 : k);
+    return { ...rest, sx: s, sy: s };
+  }
+  const steps = STEPS[o.move];
+  const step = Math.min(steps - 1, Math.floor(p * steps));
+  const len = o.order === 'together' ? 0.6 : 0.42;
+  const u = ease(clamp((p * steps - step - d * (0.9 - len)) / len));
+  if (o.move === 'turn') return { ...rest, a: (step + u) * (Math.PI / 2) };
+  if (o.move === 'flip') return { ...rest, sx: Math.cos(Math.PI * (step + u)) };
+  if (o.move === 'pulse') {
+    const s = 0.5 + 0.5 * Math.cos(2 * Math.PI * u);
+    return { ...rest, sx: s, sy: s };
+  }
+  const to = cell.pair; // swap
+  if (!to) return rest;
+  const k = step ? 1 - u : u;
+  const s = 1 - 0.3 * Math.sin(Math.PI * u);
+  return { ...rest, dx: (to.x - cell.x) * k, dy: (to.y - cell.y) * k, sx: s, sy: s };
+}
+
+// cada peça troca com outra do mesmo tamanho, sorteada
+export function pairUp(cells) {
+  const bySize = new Map();
+  cells.forEach((c, i) => {
+    c.pair = null;
+    const k = Math.round(c.s);
+    if (!bySize.has(k)) bySize.set(k, []);
+    bySize.get(k).push([chance(i, 9), c]);
+  });
+  for (const list of bySize.values()) {
+    list.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      list[i][1].pair = list[i + 1][1];
+      list[i + 1][1].pair = list[i][1];
+    }
+  }
+}
+
+const matrixOf = (el, root) => {
+  let m = new DOMMatrix();
+  for (let n = el; n && n !== root; n = n.parentNode) {
+    const own = n.transform?.baseVal?.consolidate()?.matrix;
+    if (own) m = new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f]).multiply(m);
+  }
+  return m;
+};
+
+async function raster(svg, W, H) {
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    c.getContext('2d').drawImage(img, 0, 0, W, H);
+    return c;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * @param {object} o
+ * @param {(ratio: number) => [number, number]} o.size  tamanho do canvas
+ * @param {() => string|null} [o.backdrop]  cor atrás quando a peça não tem fundo
+ */
+export function createTileMotion({ size, backdrop }) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'tile-motion';
+  const ctx = canvas.getContext('2d');
+  let art = null; // { base, atlas: 4 folhas, cells, W, H }
+  let raf = 0;
+  let t0 = performance.now();
+  let token = 0;
+  let want = '';
+  let job = null;
+
+  async function build(text) {
+    const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+    const vb = svg.viewBox.baseVal;
+    const [W, H] = size(vb.width / vb.height);
+    const k = W / vb.width;
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    const cells = [];
+    const groups = [0, 1, 2, 3].map(() => new Set());
+    for (const el of svg.querySelectorAll('.cell')) {
+      const s = Number(el.dataset.s) || 0;
+      if (!s) continue;
+      const m = matrixOf(el, svg);
+      const a = m.transformPoint({ x: 0, y: 0 });
+      const b = m.transformPoint({ x: s, y: s });
+      const side = Math.abs(b.x - a.x) * k;
+      const x = Math.min(a.x, b.x) * k;
+      const y = Math.min(a.y, b.y) * k;
+      // vizinhas nunca dividem a mesma folha: senão a borda de uma vinha
+      // grudada na outra quando ela gira
+      const sheet = (Math.round(x / side) & 1) + 2 * (Math.round(y / side) & 1);
+      groups[sheet].add(cells.length);
+      el.dataset.i = cells.length;
+      cells.push({ x, y, s: side, sheet });
+    }
+    const band = cells.reduce((v, c) => Math.max(v, c.s), 1);
+    for (const c of cells) c.band = band;
+    pairUp(cells);
+    const bare = svg.cloneNode(true);
+    bare.querySelectorAll('.cell').forEach((el) => el.remove());
+    svg.querySelectorAll('#background, svg > rect').forEach((el) => el.remove());
+    const sheets = groups.map((ids) => {
+      if (!ids.size) return null;
+      const one = svg.cloneNode(true);
+      one.querySelectorAll('.cell').forEach((el) => !ids.has(Number(el.dataset.i ?? -1)) && el.remove());
+      return raster(one, W, H);
+    });
+    const [base, ...atlas] = await Promise.all([raster(bare, W, H), ...sheets]);
+    return { base, atlas, cells, W, H };
+  }
+
+  // o desenho muda a cada passo de um slider: só o último pedido é montado
+  function update(text) {
+    want = text;
+    if (job) return job;
+    job = (async () => {
+      const mine = token;
+      let done = '';
+      while (want !== done && mine === token) {
+        done = want;
+        try {
+          const next = await build(done);
+          if (mine !== token) return;
+          art = next;
+          if (canvas.width !== art.W) canvas.width = art.W;
+          if (canvas.height !== art.H) canvas.height = art.H;
+          draw(now());
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    })().finally(() => (job = null));
+    return job;
+  }
+
+  const now = () => (((performance.now() - t0) / 1000 / motionState.seconds) % 1 + 1) % 1;
+
+  function draw(p, g = ctx, w = canvas.width, h = canvas.height) {
+    if (!art) return;
+    const { base, atlas, cells, W, H } = art;
+    g.setTransform(w / W, 0, 0, h / H, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const bg = backdrop?.();
+    if (bg) {
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+    }
+    g.drawImage(base, 0, 0);
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      // 1 px de folga: a borda suave da peça vem inteira
+      const x = Math.floor(c.x) - 1;
+      const y = Math.floor(c.y) - 1;
+      const sw = Math.ceil(c.x + c.s) + 1 - x;
+      const sh = Math.ceil(c.y + c.s) + 1 - y;
+      const pic = atlas[c.sheet];
+      if (sw < 1 || sh < 1) continue;
+      const q = poseOf(c, i, p, motionState, W, H);
+      if (Math.abs(q.sx) < 0.004 || Math.abs(q.sy) < 0.004) continue;
+      if (motionState.move === 'slide') {
+        const dx = Math.round(q.dx);
+        const dy = Math.round(q.dy);
+        g.drawImage(pic, x, y, sw, sh, x + dx, y + dy, sw, sh);
+        // o que sai por um lado volta pelo outro
+        if (dx) g.drawImage(pic, x, y, sw, sh, x + dx - Math.sign(dx) * W, y, sw, sh);
+        if (dy) g.drawImage(pic, x, y, sw, sh, x, y + dy - Math.sign(dy) * H, sw, sh);
+        continue;
+      }
+      if (!q.a && q.sx === 1 && q.sy === 1 && !q.dx && !q.dy) {
+        g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
+        continue;
+      }
+      g.save();
+      const mx = c.x + c.s / 2;
+      const my = c.y + c.s / 2;
+      g.translate(mx + q.dx, my + q.dy);
+      if (q.a) g.rotate(q.a);
+      g.scale(q.sx, q.sy);
+      g.drawImage(pic, x, y, sw, sh, x - mx, y - my, sw, sh);
+      g.restore();
+    }
+  }
+
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    if (canvas.offsetParent) draw(now());
+  }
+
+  return {
+    canvas,
+    draw: (p) => draw(p),
+    update,
+    ready: () => job || Promise.resolve(),
+    restart: () => (t0 = performance.now()),
+    start() {
+      if (!raf) raf = requestAnimationFrame(loop);
+    },
+    stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+    destroy() {
+      token++;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      canvas.remove();
+      art = null;
+    },
+  };
+}

@@ -10,6 +10,7 @@
 // roda em worker) — a cada quadro ele lê o espectro, suaviza (attack/
 // release) e chama paintLevels(levels) com um Float32Array pequeno (uma
 // entrada por barra). O desenho pesado (cols×rows formas) é o que fica aqui.
+import { createSvgContext } from '../../core/svgContext.js';
 import { createGifRecorder, scanFramesPalette } from '../../core/gifEncoder.js';
 import { trailFrames } from '../video-tiles/shapes.js';
 import { buildSoundGifPalette, createSoundPainter, GIF_FPS, GIF_MAX_SECONDS } from './draw.js';
@@ -48,11 +49,17 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
 
   // a imagem de agora REPINTADA em outro tamanho (não esticada): refaz os
   // últimos quadros pra o rastro sair igual
-  function renderStill({ width, height }) {
+  function renderStill({ width, height, svg = false, clear = false }) {
+    if (svg) {
+      const pen = createSvgContext(width, height);
+      // só o quadro de agora: o rastro encheria o arquivo de formas escondidas
+      painter.paint(pen, width, height, { ...options, trail: 0 }, recent[recent.length - 1] || []);
+      return Promise.resolve(pen.toBlob(clear ? options.background : null));
+    }
     const out = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
     const outCtx = out.getContext('2d');
     (recent.length ? recent : [[]]).forEach((levels, i) => {
-      painter.paint(outCtx, width, height, i ? options : { ...options, trail: 0 }, levels);
+      painter.paint(outCtx, width, height, { ...options, clear, ...(i ? {} : { trail: 0 }) }, levels);
     });
     return out.convertToBlob ? out.convertToBlob({ type: 'image/png' }) : new Promise((done) => out.toBlob(done, 'image/png'));
   }

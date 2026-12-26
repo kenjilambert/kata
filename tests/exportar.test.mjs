@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cutBackground } from '../src/core/saveImage.js';
+import { createSvgContext } from '../src/core/svgContext.js';
+import { poseOf, pairUp, MOVES, ORDERS } from '../src/core/tileMotion.js';
+
+test('fundo transparente: some o fundo, fica a tinta, a borda vira meia tinta', () => {
+  const px = new Uint8ClampedArray([10, 10, 10, 255, 240, 70, 50, 255, 125, 40, 30, 255, 90, 200, 90, 255]);
+  cutBackground(px, '#0a0a0a', ['#f04632', '#f1eec0']);
+  assert.equal(px[3], 0);
+  assert.deepEqual([...px.slice(4, 8)], [240, 70, 50, 255]);
+  assert.deepEqual([...px.slice(8, 11)], [240, 70, 50]);
+  assert.ok(px[11] > 110 && px[11] < 145);
+  assert.deepEqual([...px.slice(12)], [90, 200, 90, 255], 'cor de fora da paleta fica como está');
+});
+
+test('SVG das formas: giro, círculo e fundo opcional', async () => {
+  const c = createSvgContext(100, 50);
+  c.fillStyle = '#0a0a0a';
+  c.fillRect(0, 0, 100, 50);
+  c.fillStyle = '#f04632';
+  c.save();
+  c.translate(50, 25);
+  c.rotate(Math.PI / 2);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(10, 0);
+  c.closePath();
+  c.fill();
+  c.restore();
+  c.beginPath();
+  c.arc(20, 20, 5, 0, Math.PI * 2);
+  c.fill();
+  const text = await c.toBlob('#0a0a0a').text();
+  assert.match(text, /M50 25L50 35Z/);
+  assert.equal((text.match(/C/g) || []).length, 4);
+  assert.ok(!text.includes('L100 0'), 'sem o retângulo de fundo');
+});
+
+test('movimento das peças: toda volta termina onde começou', () => {
+  const cells = Array.from({ length: 9 }, (_, i) => ({ x: (i % 3) * 100, y: Math.floor(i / 3) * 100, s: 100, band: 100 }));
+  pairUp(cells);
+  for (const move of MOVES)
+    for (const order of ORDERS)
+      cells.forEach((c, i) => {
+        const q = poseOf(c, i, 1 - 1e-7, { move, order, amount: 1 }, 300, 300);
+        const a = poseOf(c, i, 0, { move, order, amount: 1 }, 300, 300);
+        const turn = Math.abs(Math.sin((q.a - a.a) / 2));
+        const wrap = (v) => Math.abs(v - 300 * Math.round(v / 300));
+        assert.ok(turn < 1e-3 && Math.abs(q.sx - a.sx) < 1e-3 && Math.abs(q.sy - a.sy) < 1e-3, `${move} ${order} ${i}`);
+        assert.ok(wrap(q.dx - a.dx) < 1e-2 && wrap(q.dy - a.dy) < 1e-2, `${move} ${order} ${i} posição`);
+      });
+});

@@ -8,10 +8,13 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
-import { exportSvgString, exportPngFromSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { exportSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage } from '../../core/saveImage.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
+import { createTileMotionKit, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
 import { sanitizeSnapshot, clampNumber } from '../grid-icons/snapshot.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { exportSeamlessPatternAsAi } from '../../core/aiPatternExport.js';
@@ -74,6 +77,7 @@ function frameOptions() {
     },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
+    { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -349,7 +353,7 @@ export const mosaicModule = {
       exportingPng = true;
       try {
         flushRender();
-        await exportPngFromSvgString(lastSvg, 'mosaico.png', { targetSize: getPngSize() });
+        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: getPngSize() }), 'mosaico.png');
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         showError('exportPngErrorToast', err);
@@ -358,14 +362,12 @@ export const mosaicModule = {
       }
     }
 
-    const history = createHistory({
-      id: 'mosaic',
-      capture: () => {
+    const capture = () => {
         const m = {};
         for (const [k, v] of Object.entries(state)) if (!MOSAIC_SKIP.includes(k)) m[k] = v && typeof v === 'object' ? structuredClone(v) : v;
-        return { m, p: pickPattern(PATTERN_KEYS) };
-      },
-      restore: (snap) => {
+        return { m, p: pickPattern(PATTERN_KEYS), t: pickMotion() };
+    };
+    const restore = (snap) => {
         const m = snap?.m && typeof snap.m === 'object' ? snap.m : {};
         for (const [k, v] of Object.entries(m)) {
           if (MOSAIC_SKIP.includes(k) || !(k in state)) continue;
@@ -373,12 +375,18 @@ export const mosaicModule = {
           else state[k] = v;
         }
         restorePattern(snap?.p);
+        restoreMotion(snap?.t);
         buildSidebar();
         render();
-      },
+    };
+    const mine = createMyPresets({ id: 'mosaic', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
+    const history = createHistory({
+      id: 'mosaic',
+      capture,
+      restore,
       canvas: () => (thumbDrawn ? thumbCanvas : null),
       exportBlob: (long) => pngBlob(long),
-      actions: { lucky: shuffle, png: downloadPng },
+      actions: { lucky: shuffle, png: downloadPng, pause: () => motion.toggle() },
       stage: () => previewWrap,
       forLink: mosaicForLink,
       cleanLink: (snap) => cleanMosaicLink(snap, Object.keys(themes)),
@@ -463,6 +471,7 @@ export const mosaicModule = {
       preview.style.background = isBlackSilhouette() ? CREAM : '';
       exportSection?.refresh();
       lastSvg = svg;
+      motion.sync();
       clearTimeout(thumbTimer);
       thumbTimer = setTimeout(rasterThumb, 150);
       history.recordSoon();
@@ -547,6 +556,17 @@ export const mosaicModule = {
     // guardados pra o resize atualizar a grade sem reconstruir o painel
     let columnsSlider = null;
     let rowsSlider = null;
+
+    const motion = createTileMotionKit({
+      host: previewWrap,
+      svg: () => (flushRender(), lastSvg),
+      backdrop: () => (pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
+      name: 'kata-mosaico',
+      changed: (rebuild) => {
+        if (rebuild) buildSidebar();
+        history.recordSoon();
+      },
+    });
 
     function buildSidebar() {
       destroyTheme?.();
@@ -874,8 +894,10 @@ export const mosaicModule = {
       sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: scheduleRender })], { id: 'shapes' }));
       sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: scheduleRender, onRebuild: buildSidebar }), { id: 'colors' }));
       sidebar.appendChild(createPatternHarmonySection({ onChange: scheduleRender, onRebuild: buildSidebar }));
+      sidebar.appendChild(motion.section());
       exportSection = createExportSection({
         ratio: () => (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap),
+        video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
       });
@@ -910,10 +932,14 @@ export const mosaicModule = {
       sidebar.appendChild(
         createDock({
           history,
+          preset: mine.select(),
+          savePreset: mine.saveButton(),
+          deletePreset: mine.deleteButton(),
           make: [createButton({ label: t('mosaicShuffleButton'), onClick: shuffle })],
-          other: [exportAiButton, exportSvgButton],
+          other: [exportAiButton, exportSvgButton, motion.gif()],
           png: exportPngButton,
-          studio: { still: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null), from: () => stage },
+          video: motion.video(),
+          studio: { ...motion.studio(), still: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null), from: () => stage },
         })
       );
       history.refresh();
@@ -986,6 +1012,7 @@ export const mosaicModule = {
     };
 
     cleanupMount = () => {
+      motion.destroy();
       destroyTheme?.();
       destroyTheme = null;
       if (renderRaf != null) cancelAnimationFrame(renderRaf);

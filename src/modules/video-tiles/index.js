@@ -23,6 +23,8 @@ import { withViewTransition } from '../../ui/viewTransition.js';
 import { createVideoTilesEngine } from './engine.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
+import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { showToast } from '../../ui/toast.js';
 import { videoExt } from './recorder.js';
@@ -54,6 +56,7 @@ function frameOptions() {
     },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
+    { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -351,15 +354,18 @@ export const videoTilesModule = {
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
     // Guarda só os ajustes — a fonte (câmera/vídeo) fica a que estiver tocando.
+    const capture = () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) });
+    const restore = (snap) => {
+      if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, snap.s);
+      restorePattern(snap?.p);
+      buildSidebar();
+      applyOptionsAndMaybePalette();
+    };
+    const mine = createMyPresets({ id: 'video', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'video',
-      capture: () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) }),
-      restore: (snap) => {
-        if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, snap.s);
-        restorePattern(snap?.p);
-        buildSidebar();
-        applyOptionsAndMaybePalette();
-      },
+      capture,
+      restore,
       canvas: () => canvas,
       exportBlob,
       actions: { lucky: () => lucky(), png: () => downloadPng(), pause: () => toggleFreeze() },
@@ -393,18 +399,28 @@ export const videoTilesModule = {
     let cameraSelectSlot;
 
     // PNG repintado no tamanho pedido (lado maior)
-    async function exportBlob(long) {
-      const blob = await engine.renderStill(...sizeFor(currentRatio(), long));
+    async function exportBlob(long, how) {
+      const blob = await engine.renderStill(...sizeFor(currentRatio(), long), how);
       if (!blob) throw new Error('Falha ao gerar PNG');
       return blob;
     }
     let pngBusy = false;
+    async function downloadSvg(btn) {
+      if (!engine.hasSource()) return showToast(t('videoSourceHint'));
+      try {
+        downloadBlob(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg');
+        flashExportSuccess(btn.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      }
+    }
     async function downloadPng() {
       if (pngBusy) return;
       if (!engine.hasSource()) return showToast(t('videoSourceHint'));
       pngBusy = true;
       try {
-        downloadBlob(await exportBlob(getPngSize()), 'kata-video-quadro.png');
+        await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), 'kata-video-quadro.png');
         flashExportSuccess(frameButton.el);
       } catch (err) {
         console.error(err);
@@ -862,18 +878,22 @@ export const videoTilesModule = {
         label: t('videoDownloadFrameButton'),
         onClick: downloadPng,
       });
+      const svgButton = createButton({ label: 'SVG', onClick: () => downloadSvg(svgButton) });
       const dock = createDock({
         history,
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
         make: [createButton({ label: tl('remix'), onClick: remix }), freezeButton],
-        other: [gifButton],
+        preset: mine.select(),
+        savePreset: mine.saveButton(),
+        deletePreset: mine.deleteButton(),
+        other: [svgButton, gifButton],
         png: frameButton,
         video: recordButton,
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
       history.refresh();
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob });
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true });
       sidebar.appendChild(exportSection.el);
       orderSections(sidebar);
       

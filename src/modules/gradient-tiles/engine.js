@@ -1,3 +1,4 @@
+import { createSvgContext } from '../../core/svgContext.js';
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend, watchVisibility } from '../video-tiles/offscreen.js';
@@ -239,8 +240,8 @@ export function createGradientTilesEngine(outputCanvas) {
   const snapshot = () => ({ ...options, colors: options.colors.map((c) => ({ ...c })), shapesAllowed: [...options.shapesAllowed], ...framedGridDims(options.resolution, options.ratio) });
 
   // PNG de verdade (não a prévia ampliada) do instante que está na tela
-  async function exportPNG(long) {
-    const snap = snapshot();
+  async function exportPNG(long, { clear = false } = {}) {
+    const snap = { ...snapshot(), clear };
     const time = await backend.getTime();
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = sizeFor(snap.ratio, long);
@@ -250,6 +251,15 @@ export function createGradientTilesEngine(outputCanvas) {
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar PNG'))), 'image/png');
     });
+  }
+
+  async function exportSVG(clear = false) {
+    const snap = { ...snapshot(), clear };
+    const time = await backend.getTime();
+    const [w, h] = sizeFor(snap.ratio, 1500);
+    const pen = createSvgContext(w, h);
+    createGradientPainter().paintFit(pen, w, h, snap, time);
+    return pen.toBlob();
   }
 
   // grava `seconds` que emendam: no fim o campo vira o de t − D, então o
@@ -379,6 +389,7 @@ export function createGradientTilesEngine(outputCanvas) {
     recordLoop,
     isLooping: () => Boolean(loopJob),
     exportPNG,
+    exportSVG,
     startGifRecording: () => {
       if (gifRecording) return;
       gifRecording = true;

@@ -1,3 +1,4 @@
+import { createSvgContext } from '../../core/svgContext.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { encodeGif } from '../../core/gifEncoder.js';
@@ -432,7 +433,7 @@ export function createVideoTilesEngine(outputCanvas) {
   // desenha a grade de formas a partir de uma amostra cols×rows já lida.
   // fullClear: redesenho de ajuste com o quadro congelado (sem rastro).
   // target: outro contexto (PNG no tamanho pedido) em vez do canvas da tela.
-  function drawSample(data, fullClear, target = ctx) {
+  function drawSample(data, fullClear, target = ctx, clear = false) {
     const ctx = target;
     const { cols, rows } = options;
     const outW = ctx.canvas.width;
@@ -444,7 +445,10 @@ export function createVideoTilesEngine(outputCanvas) {
     // mantém o comportamento de sempre (opacidade 1 = limpeza total).
     ctx.globalAlpha = fullClear ? 1 : 1 - Math.min(0.95, Math.max(0, options.trail));
     ctx.fillStyle = options.background;
+    // sem fundo, o rastro some pela transparência em vez de pela cor
+    if (clear) ctx.globalCompositeOperation = 'destination-out';
     ctx.fillRect(0, 0, outW, outH);
+    if (clear) ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
     const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);
@@ -497,18 +501,24 @@ export function createVideoTilesEngine(outputCanvas) {
   }
 
   // o quadro atual com o rastro, refeito do zero no contexto pedido
-  function drawRecent(target) {
-    recent.forEach((data, i) => drawSample(data, i === 0, target));
+  function drawRecent(target, clear) {
+    recent.forEach((data, i) => drawSample(data, i === 0, target, clear));
   }
 
   // PNG do quadro atual REPINTADO em width×height (não esticado)
-  function renderStill(width, height) {
+  function renderStill(width, height, { svg = false, clear = false } = {}) {
+    if (svg) {
+      if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
+      const pen = createSvgContext(width, height);
+      if (recent.length) drawSample(recent[recent.length - 1], true, pen);
+      return Promise.resolve(pen.toBlob(clear ? options.background : null));
+    }
     const out = document.createElement('canvas');
     out.width = width;
     out.height = height;
     const outCtx = out.getContext('2d');
     if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
-    if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx);
+    if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx, clear);
     else {
       outCtx.fillStyle = options.background;
       outCtx.fillRect(0, 0, width, height);

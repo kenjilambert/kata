@@ -649,7 +649,7 @@ export function renderGridToSvg({
     } else {
       inner = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, paintStyle);
     }
-    const wrapped = `<g class="cell" data-shape="${cell.shape}">${inner}</g>`;
+    const wrapped = `<g class="cell" data-shape="${cell.shape}" data-s="${cellBoxSize}">${inner}</g>`;
     return wrapCellGroup(wrapped, x, y, cellBoxSize, cell.manualRotation);
   }
 

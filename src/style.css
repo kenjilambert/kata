@@ -6596,3 +6596,9 @@ label.acc-label { margin: 16px 0; }
   .mode-foot .mode-small, .mode-langs button { gap: 6px; padding: 0 9px; }
   .mode-small.is-account.is-in .pin-ico { color: var(--accent-2); }
 }
+
+/* Azulejo e Mosaico em movimento: o canvas cobre o desenho parado */
+.tile-motion-host { position: relative; }
+.tile-motion { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; }
+.tile-motion-host.is-moving > :is(.gi-preview, .mo-preview) > svg { visibility: hidden; }
+.tile-moves .segmented-row { display: grid; grid-template-columns: repeat(3, 1fr); }

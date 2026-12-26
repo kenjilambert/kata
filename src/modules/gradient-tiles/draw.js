@@ -269,8 +269,10 @@ export function createGradientPainter() {
   function paint(ctx, outW, outH, options, time, blend = null) {
     const { cols, rows } = options;
 
-    ctx.fillStyle = options.background;
-    ctx.fillRect(0, 0, outW, outH);
+    if (!options.clear) {
+      ctx.fillStyle = options.background;
+      ctx.fillRect(0, 0, outW, outH);
+    }
 
     const { cell: cellSize, x: offX, y: offY } = fitGrid(outW, outH, cols, rows);
     rebuildCellShapesIfNeeded(options);
