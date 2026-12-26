@@ -40,6 +40,7 @@ import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
 import { openStage } from './stage.js';
 import { plateOf, platesPdf, placeArt } from './print.js';
+import { FILES, makePsd, psdSize, makeVector, makeTile, showTile } from './files.js';
 import { activeBrand, getBrand } from '../../core/brand.js';
 import { buildLink } from '../../core/share.js';
 import { dayOf, dayRoll, takeDaily, DAILY_HASH } from '../../core/daily.js';
@@ -109,7 +110,7 @@ const L = {
     posters: 'With type', postersHint: 'Each one builds photos, text and shapes as separate layers. After applying, edit each one in Layers.', posterColors: 'Use the preset colors', base: 'Plate behind letters when the photo gets in the way', layout: 'Layout', name: 'Name', jp: 'In Japanese', num: 'Number', facts: 'Facts, one per line', factsHint: 'Whatever comes after | goes to the right side.', fillFacts: "Use this piece's facts", jpFont: 'Japanese font', f_gothic: 'Plain', f_mincho: 'With serifs', sendFont: 'Upload font', pcFonts: 'From computer', pcPick: 'Pick a font', fontsHint: 'The font stays in this browser. The link carries only its name.', noFont: 'This piece uses the font {n}, which is not in this browser. Upload it to see the same.', fontFail: "Couldn't open that font.", fontDenied: "The browser didn't allow the computer's fonts.", bars: 'Bar colors', barsMix: 'Swap bar colors', stamp: 'Stamp color', clear: 'PNG without background', inks: 'One PNG per color', inksBusy: 'Splitting…', svgPoster: 'The SVG only carries what sits below the effects. In Layers, turn off Above the effects.',
   },
 };
-for (const k of ['pt', 'en']) Object.assign(L[k], WORDS[k], PRO[k]);
+for (const k of ['pt', 'en']) Object.assign(L[k], WORDS[k], PRO[k], FILES[k]);
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 const nm = (pair) => pair[getLang() === 'en' ? 1 : 0];
 
@@ -2599,16 +2600,58 @@ export const studioModule = {
         savingPng = false;
       }
     }
+    const vec = { n: 8, smooth: 3, dirt: 6 };
+    async function saveVector() {
+      const [w, h] = outSize();
+      const res = await makeVector(await eng.exportPNG(...sizeFor(w / h, Math.min(2000, Math.max(w, h)))), vec);
+      if (res.why) {
+        showToast(tl('vecMany'), { duration: 6000 });
+        return false;
+      }
+      downloadBlob(new Blob([res.svg], { type: 'image/svg+xml' }), fileName() + '-vetor.svg');
+      showToast(tl('vecOk').replace('{n}', res.colors.length), { kind: 'success' });
+      return true;
+    }
+    // o ponto e a linha saem exatos; qualquer outra arte vira manchas de cor
+    async function anyVector(btn) {
+      const lab = btn.el.querySelector('.control-button-label');
+      const was = lab.textContent;
+      if (btn.el.classList.contains('is-busy')) return;
+      btn.el.classList.add('is-busy');
+      try {
+        if (await saveVector()) flashExportSuccess(btn.el);
+      } catch (err) {
+        console.error(err);
+        showToast(tl('pngFail'), { kind: 'error' });
+      } finally {
+        lab.textContent = was;
+        btn.el.classList.remove('is-busy');
+      }
+    }
+    async function savePsd(tell) {
+      const want = outSize();
+      const size = psdSize(want, S.layers.filter((l) => l.on).length + S.stack.filter((f) => f.on).length);
+      const blob = await makePsd(eng, size, {
+        bg: palette().bg,
+        dpi: S.format === OWN ? pagePixels(S.page).dpi : 72,
+        names: { bg: tl('psdBg'), mix: tl('psdMix'), layer: nameOf, fx: (f) => nm(FX[f.id].n) },
+        tell,
+      });
+      if (!blob) throw new Error('PSD vazio');
+      downloadBlob(blob, fileName() + '.psd');
+      if (size[0] < want[0]) showToast(tl('psdSmall').replace('{a}', size[0]).replace('{b}', size[1]), { duration: 6000 });
+    }
+    const tileOf = { mode: 'cut', over: 20, soft: 0 };
     function saveSvg(btn) {
       if (busyRec()) return;
-      if (!S.plan.on && S.layers.some((l, i) => l.on && (l.top || (i && isXerox(l.blend))))) return showToast(tl('svgPoster'), { duration: 6000 });
+      if (!S.plan.on && S.layers.some((l, i) => l.on && (l.top || (i && isXerox(l.blend))))) return anyVector(btn);
       const plan = planFor();
       if (plan) {
         downloadBlob(new Blob([plan.svg()], { type: 'image/svg+xml' }), fileName() + '-blueprint.svg');
         return flashExportSuccess(btn.el);
       }
       const res = eng.exportSVG();
-      if (res.why) return showToast(tl({ last: 'svgLast', where: 'svgWhere', point: 'svgPoint', many: 'svgMany' }[res.why]), { duration: 5000 });
+      if (res.why) return anyVector(btn);
       downloadBlob(res.blob, fileName() + '.svg');
       flashExportSuccess(btn.el);
     }
@@ -4295,6 +4338,43 @@ export const studioModule = {
     const el = (c) => c.el || c;
     const outName = (k) => { const e = labelOf(tl(k)); e.classList.add('ph-out-name'); return e; };
     const extraInks = () => S.layers.filter(isPiece).flatMap((l) => (isDraw(l) ? l.t.st.map((o) => hexOf(o.c)) : [hexOf(l.t.ink)])).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+    function tileBox(job) {
+      const view = document.createElement('canvas');
+      view.className = 'ph-tile-view';
+      view.hidden = true;
+      view.setAttribute('role', 'img');
+      view.setAttribute('aria-label', tl('tileAlt'));
+      let turn = 0;
+      let wait = 0;
+      // a prévia sai de uma cópia pequena; o ponto tem a mesma proporção do arquivo
+      const look = async () => {
+        const my = ++turn;
+        const tile = await makeTile(await eng.exportPNG(...sizeFor(shownRatio, 720)), tileOf);
+        if (my !== turn) return;
+        showTile(view, tile);
+        view.hidden = false;
+      };
+      const again = () => {
+        clearTimeout(wait);
+        if (!view.hidden) wait = setTimeout(() => look().catch(console.error), 200);
+      };
+      const cutOnly = div('ph-tile-cut',
+        createSlider({ label: tl('tileOver'), min: 5, max: 50, step: 1, value: tileOf.over, def: 20, formatValue: (v) => `${v}%`, onChange: (v) => ((tileOf.over = v), again()) }).el,
+        createSlider({ label: tl('tileSoft'), min: 0, max: 100, step: 1, value: tileOf.soft, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => ((tileOf.soft = v), again()) }).el
+      );
+      cutOnly.hidden = tileOf.mode !== 'cut';
+      return [
+        createSegmented({ label: tl('tileMode'), options: [{ value: 'cut', label: tl('tileCut') }, { value: 'mirror', label: tl('tileMirror') }], value: tileOf.mode, onChange: (v) => ((tileOf.mode = v), (cutOnly.hidden = v !== 'cut'), again()) }).el,
+        cutOnly,
+        view,
+        job(tl('tileSee'), look),
+        job(tl('tile'), async () => {
+          const tile = await makeTile(await eng.exportPNG(...outSize()), tileOf);
+          downloadBlob(await new Promise((r) => tile.toBlob(r, 'image/png')), fileName() + '-estampa.png');
+        }),
+        hint(tl('tileHint')),
+      ];
+    }
     function exportExtras() {
       let busy = false;
       const job = (label, fn) => {
@@ -4307,8 +4387,8 @@ export const studioModule = {
             lab.textContent = tl('inksBusy');
             await new Promise((r) => setTimeout(r, 30));
             try {
-              await fn((a, z) => (lab.textContent = tl('packAt').replace('{a}', a).replace('{b}', z)));
-              flashExportSuccess(b.el);
+              const done = await fn((a, z) => (lab.textContent = tl('packAt').replace('{a}', a).replace('{b}', z)));
+              if (done !== false) flashExportSuccess(b.el);
             } catch (err) {
               console.error(err);
               showToast(tl('pngFail'), { kind: 'error' });
@@ -4350,6 +4430,17 @@ export const studioModule = {
         }),
         batchPick,
         batchBtn.el,
+        outName('forEdit'),
+        job(tl('psd'), savePsd),
+        hint(tl('psdHint')),
+        outName('asVector'),
+        createStepper({ label: tl('vecN'), min: 2, max: 32, step: 1, value: vec.n, onChange: (v) => (vec.n = v) }).el,
+        createSlider({ label: tl('vecSmooth'), min: 0, max: 10, step: 1, value: vec.smooth, def: 3, onChange: (v) => (vec.smooth = v) }).el,
+        createSlider({ label: tl('vecDirt'), min: 0, max: 200, step: 1, value: vec.dirt, def: 6, formatValue: (v) => `${v} px`, onChange: (v) => (vec.dirt = v) }).el,
+        job(tl('vec'), saveVector),
+        hint(tl('vecHint')),
+        outName('asTile'),
+        ...tileBox(job),
         outName('forUse'),
         job(tl('pack'), savePack),
         hint(tl('packHint')),

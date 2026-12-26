@@ -6655,3 +6655,7 @@ label.acc-label { margin: 16px 0; }
   .swatch-paste, .gl-name { font-size: 16px; }
   .gl-name { height: 44px; }
 }
+
+/* estampa que repete: a prévia três por três */
+.ph-tile-view { display: block; width: 100%; height: auto; }
+.ph-tile-view[hidden], .ph-tile-cut[hidden] { display: none; }

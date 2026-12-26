@@ -2,6 +2,8 @@ import { t } from '../../core/i18n.js';
 import { hslToHex } from '../../core/color.js';
 import { readPalette } from '../../core/palettePaste.js';
 import { showToast } from '../toast.js';
+import { aseFile } from '../../core/ase.js';
+import { downloadBlob } from '../../core/export.js';
 
 function randomColor() {
   return hslToHex(Math.floor(Math.random() * 360), 65, 55);
@@ -79,7 +81,8 @@ export function createColorSwatches({ label, colors, onChange }) {
       console.warn('Copiar cores', err);
     }
   });
-  tools.append(open, copy);
+  const save = link('savePalette', () => downloadBlob(new Blob([aseFile(currentColors.map((c) => c.color))], { type: 'application/octet-stream' }), 'kata-paleta.ase'));
+  tools.append(open, copy, save);
   wrap.append(tools, field);
 
   function render() {

@@ -3,6 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
+import { unmatte } from '../../core/psd.js';
 import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
 import { layerAt, animated } from './timeline.js';
 import { formulaGlsl } from './formula.js';
@@ -892,7 +893,7 @@ export function createPhotoEngine(canvas) {
     const drawLayer = (l, mask, subject) => {
       // presa na de baixo: só aparece onde a de baixo aparece
       let clipT = null;
-      if (l.clip && !mask) {
+      if (l.clip && !mask && !o.alone) {
         const under = shown.slice(0, shown.indexOf(l)).findLast((o) => !o.clip);
         if (under) {
           const M = pool(name + ':clip', w, h);
@@ -901,7 +902,7 @@ export function createPhotoEngine(canvas) {
         }
       }
       const i = shown.indexOf(l);
-      const lp = layerProg(l, l === base);
+      const lp = layerProg(l, l === base || (!!o.alone && !isXerox(l.blend)));
       if (!lp) return;
       const m = media.get(l.src);
       if (m.live && m.el.readyState >= 2 && !o.still) upload(m, m.el);
@@ -911,7 +912,7 @@ export function createPhotoEngine(canvas) {
       bind(4, m.tex);
       bind(5, l.cut > 0 || subject ? cutOf(m, l.cut || 35) : white);
       gl.uniform1i(u.uMaskOut, mask ? 1 : 0);
-      gl.uniform1i(u.uFirst, l === base && !mask ? 1 : 0);
+      gl.uniform1i(u.uFirst, l === base && !mask && !o.alone ? 1 : 0);
       gl.uniform1i(u.uHole, l.hole ? 1 : 0);
       if (l.hole) gl.uniform3fv(u.uHoleC, hexToRgb(l.hole));
       gl.uniform1f(u.uLA, m.aspect);
@@ -920,7 +921,7 @@ export function createPhotoEngine(canvas) {
       const full = l === base && l.zoom >= 100 && !l.shape && !l.rot;
       gl.uniform1f(u.uZoom, full ? Math.max(l.zoom / 100, 1 + 2 * dr) : l.zoom / 100);
       gl.uniform1f(u.uRot, (-l.rot * Math.PI) / 180);
-      gl.uniform1f(u.uOp, l.op / 100);
+      gl.uniform1f(u.uOp, o.alone ? 1 : l.op / 100);
       gl.uniform1f(u.uKey, subject ? 35 : l.cut);
       gl.uniform2f(u.uKt, l.kc ? 0.01 + (l.kt ?? 30) * 0.004 : 0, 0.005 + (l.ks ?? 25) * 0.003);
       if (l.kc) gl.uniform3fv(u.uKc, hexToRgb(l.kc));
@@ -950,7 +951,7 @@ export function createPhotoEngine(canvas) {
       const ink = palette.colors[(l.tint - 1) % Math.max(1, palette.colors.length)] || [1, 1, 1];
       gl.uniform1i(u.uTint, l.tint > 0 ? 1 : 0);
       gl.uniform3fv(u.uInk, ink);
-      gl.uniform1i(u.uBlend, l === base ? 0 : l.blend);
+      gl.uniform1i(u.uBlend, l === base || (o.alone && !isXerox(l.blend)) ? 0 : l.blend);
       gl.uniform1i(u.uShape, l.shape > 0 && icons.n ? (l.shape - 1) % icons.n : -1);
       gl.uniform3fv(u.uDark, hexToRgb(palette.ramp[0]));
       gl.uniform3fv(u.uLight, hexToRgb(palette.ramp.at(-1)));
@@ -963,6 +964,7 @@ export function createPhotoEngine(canvas) {
     const tied = alive.filter((f) => f.l && o.layers.some((l) => l.id === f.l));
     const on = alive.filter((f) => !tied.includes(f));
     const beat = name === 'main' && o.sound ? o.sound() : null;
+    const pastOn = name === 'main' && past.n > 0 ? 1 : 0;
     const layerWithFx = (l) => {
       const mine = l.id ? tied.filter((f) => f.l === l.id) : [];
       if (!mine.length) return drawLayer(l);
@@ -991,6 +993,17 @@ export function createPhotoEngine(canvas) {
       pass(false);
       bind(15, stayTex);
     };
+    // uma camada só, sobre uma cor lisa: é daí que sai a transparência do PSD
+    if (o.alone) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
+      gl.clearColor(...o.alone.on, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const l = shown.find((x) => x.at === o.alone.at);
+      if (!l) return P;
+      drawLayer(l);
+      for (const f of tied) if (f.l === l.id && (o.alone.all || isWarp(f))) runFx(f, null, false);
+      return P;
+    }
     shown.filter((l) => !late(l)).forEach(layerWithFx);
     // assunto: a foto de baixo sem o fundo
     if (on.some((f) => f.w === 11 || f.w === 12)) {
@@ -1004,8 +1017,6 @@ export function createPhotoEngine(canvas) {
       keepFrame(P, w, h, common);
       if (on.some((f) => FX[f.id].flow)) measureFlow(w, h, common);
     }
-    const pastOn = name === 'main' && past.n > 0 ? 1 : 0;
-
     // efeitos
     bind(8, paintTex);
     const mixed = on.some((f) => f.w >= MIXED && FX[f.id].points);
@@ -1319,6 +1330,50 @@ export function createPhotoEngine(canvas) {
   }
 
   /**
+   * As camadas uma por uma, de baixo pra cima, pro PSD. put recebe cada uma
+   * assim que fica pronta, e a última chamada traz a arte inteira em flat.
+   */
+  async function exportLayers(W, H, put) {
+    if (rec) return;
+    const ph = phaseAt(time());
+    const shot = (more) => {
+      const P = compose('main', canvas.width, canvas.height, { ...opts, ...more }, ph);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
+      return flip(readBack(canvas.width, canvas.height), canvas.width, canvas.height).data;
+    };
+    const list = opts.layers.map((l, at) => ({ ...l, at }));
+    const shown = list.filter((l) => l.on !== false && media.has(l.src));
+    const late = (l) => l.top || (l !== shown[0] && isXerox(l.blend));
+    const own = opts.stack.filter((f) => f.on && f.l && list.some((l) => l.id === f.l));
+    const all = opts.stack.filter((f) => f.on && !own.includes(f));
+    const steps = [];
+    const one = (l) =>
+      steps.push(() => {
+        const alone = { at: l.at, on: [0, 0, 0] };
+        const black = shot({ layers: list, alone });
+        const white = shot({ layers: list, alone: { ...alone, on: [1, 1, 1] } });
+        const mine = own.some((f) => f.l === l.id && !isWarp(f));
+        const color = mine ? shot({ layers: list, alone: { ...alone, on: pal.bg, all: true } }) : null;
+        return { layer: opts.layers[l.at], data: unmatte(black, white, color) };
+      });
+    const under = shown.filter((l) => !late(l));
+    under.forEach(one);
+    const base = list.filter((l) => !shown.includes(l) || !late(l));
+    // mistura que só existe no Kata não abre em outro programa: vai o resultado dela
+    if (under.some((l) => l.blend >= 7 && l.blend <= 10)) steps.push(() => ({ mix: true, data: shot({ layers: base, stack: own, plan: null }) }));
+    all.forEach((f, i) => steps.push(() => ({ fx: f, data: shot({ layers: base, stack: [...own, ...all.slice(0, i + 1)], plan: null }) })));
+    shown.filter(late).forEach(one);
+    if (opts.plan) steps.push(() => ({ mix: true, data: shot({}) }));
+    let size;
+    for (const [i, step] of [...steps, () => ({ flat: true, data: shot({}) })].entries()) {
+      const got = atSize(W, H, () => ((size = [canvas.width, canvas.height]), step()));
+      put(got, size, i, steps.length);
+      await new Promise((r) => setTimeout(r));
+    }
+    invalidate();
+  }
+
+  /**
    * O PNG por cor. 'clear' tira a cor do fundo; 'inks' devolve um PNG preto
    * por cor, pra serigrafia ou riso. Cada ponto vai pra cor mais próxima.
    */
@@ -1510,7 +1565,7 @@ export function createPhotoEngine(canvas) {
     readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
-    exportPNG, exportParts, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),
