@@ -54,8 +54,8 @@ async function handle({ request, env, params }) {
       const { n } = await db.prepare('SELECT count(*) n FROM peca WHERE conta = ?').bind(me.id).first();
       if (n >= PIECES) throw new Stop(507, 'cheia');
       await room(db, me.id, size);
-      // apagada em outro aparelho não volta
-      await db.prepare('INSERT INTO peca (conta, uid, dados, tamanho, mudou, fotos) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (conta, uid) DO NOTHING').bind(me.id, key, raw, size, now(), [...new Set([...raw.matchAll(/"photo:([0-9a-f]{20})"/g)].map((m) => m[1]))].join(' ')).run();
+      // mandar de novo é trocar o nome; apagada em outro aparelho não volta
+      await db.prepare('INSERT INTO peca (conta, uid, dados, tamanho, mudou, fotos) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (conta, uid) DO UPDATE SET dados = excluded.dados, tamanho = excluded.tamanho, mudou = excluded.mudou, fotos = excluded.fotos WHERE peca.apagada = 0').bind(me.id, key, raw, size, now(), [...new Set([...raw.matchAll(/"photo:([0-9a-f]{20})"/g)].map((m) => m[1]))].join(' ')).run();
       return json({ ok: true });
     }
   }

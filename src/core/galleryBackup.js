@@ -1,7 +1,7 @@
 // Cópia de segurança da Galeria: um arquivo só, com todas as peças e as fotos
 // que elas usam. Serve pra não perder nada ao limpar o navegador e pra levar a
 // Galeria pra outro computador.
-import { listGallery, addToGallery } from './gallery.js';
+import { listGallery, addToGallery, cleanName } from './gallery.js';
 import { loadPhoto, savePhoto, photoIdsIn, PHOTO_ID } from './photos.js';
 
 const KIND = 'kata-gallery';
@@ -24,7 +24,7 @@ export async function exportGallery() {
     const blob = await loadPhoto(id).catch(() => null);
     if (blob) photos[id] = await toDataUrl(blob);
   }
-  const data = { kind: KIND, version: 1, items: items.map(({ tab, snap, thumb, ratio, createdAt }) => ({ tab, snap, thumb, ratio, createdAt })), photos };
+  const data = { kind: KIND, version: 1, items: items.map(({ tab, snap, thumb, ratio, createdAt, name }) => ({ tab, snap, thumb, ratio, createdAt, ...(name ? { name } : {}) })), photos };
   return { blob: new Blob([JSON.stringify(data)], { type: 'application/json' }), count: items.length };
 }
 
@@ -52,6 +52,7 @@ export function cleanItems(list, tabs) {
       thumb: typeof i.thumb === 'string' && IMAGE.test(i.thumb) ? i.thumb : '',
       ratio: Number.isFinite(i.ratio) && i.ratio > 0.05 && i.ratio < 20 ? i.ratio : 1,
       createdAt: Number.isFinite(i.createdAt) ? Math.min(i.createdAt, Date.now()) : Date.now(),
+      ...(cleanName(i.name) ? { name: cleanName(i.name) } : {}),
     }));
 }
 

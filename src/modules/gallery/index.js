@@ -3,7 +3,7 @@ import { askDaily } from '../../core/daily.js';
 // ao lado do Histórico; no Azulejo, ao lado de "Estou com sorte"). Clicar
 // numa peça abre ela de novo, editável, na aba de onde veio.
 import { getLang, onLangChange, t } from '../../core/i18n.js';
-import { listGallery, removeFromGallery, onGalleryChange, setPendingOpen, openTab } from '../../core/gallery.js';
+import { listGallery, removeFromGallery, onGalleryChange, renameInGallery, setPendingOpen, openTab } from '../../core/gallery.js';
 import { exportGallery, importGallery } from '../../core/galleryBackup.js';
 import { canFolder, folderState, pickFolder, allowFolder, dropFolder, onFolderChange, uncopied, markCopied } from '../../core/folder.js';
 import { account, onAccount, isIn } from '../../core/account.js';
@@ -11,6 +11,7 @@ import { openAccount, accountText } from '../../ui/accountSheet.js';
 import { downloadBlob } from '../../core/export.js';
 import { createButton } from '../../ui/controls/button.js';
 import { showToast } from '../../ui/toast.js';
+import { matches } from '../../core/find.js';
 import { flipChildren, ghostOut, slidePill, swapIn } from '../../ui/motion.js';
 
 const L = {
@@ -20,6 +21,11 @@ const L = {
     noteIn: 'A galeria fica neste navegador e na sua conta.',
     count: (n) => (n === 1 ? '1 peça guardada' : `${n} peças guardadas`),
     all: 'Todas',
+    find: 'Buscar por nome, aba ou data',
+    name: 'Dar um nome',
+    nameOf: 'Nome da peça',
+    none: (q) => `Nada com "${q}".`,
+    clear: 'Limpar busca',
     open: 'Abrir',
     del: 'Apagar',
     delSure: 'Apagar mesmo?',
@@ -51,6 +57,11 @@ const L = {
     noteIn: 'The gallery lives in this browser and in your account.',
     count: (n) => (n === 1 ? '1 saved piece' : `${n} saved pieces`),
     all: 'All',
+    find: 'Search by name, tab or date',
+    name: 'Add a name',
+    nameOf: 'Piece name',
+    none: (q) => `Nothing with "${q}".`,
+    clear: 'Clear search',
     open: 'Open',
     del: 'Delete',
     delSure: 'Delete for real?',
@@ -104,6 +115,7 @@ export const galleryModule = {
   async mount(container) {
     let items = [];
     let filter = 'all';
+    let query = '';
 
     const root = document.createElement('div');
     root.className = 'gl-page';
@@ -124,7 +136,19 @@ export const galleryModule = {
     const today = createButton({ label: tl('daily'), onClick: () => (askDaily(), openTab('studio')), variant: 'primary' });
     today.el.classList.add('gl-daily');
     titleWrap.append(today.el);
-    head.append(titleWrap, filters);
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'gl-search';
+    search.autocomplete = 'off';
+    search.addEventListener('input', () => {
+      query = search.value;
+      render();
+    });
+    search.addEventListener('keydown', (e) => e.stopPropagation());
+    const side = document.createElement('div');
+    side.className = 'gl-side';
+    side.append(search, filters);
+    head.append(titleWrap, side);
     const grid = document.createElement('div');
     grid.className = 'gl-grid';
     const note = document.createElement('p');
@@ -240,7 +264,13 @@ export const galleryModule = {
         }
       }
 
-      const shown = new Set(items.filter((it) => filter === 'all' || it.tab === filter).map((it) => String(it.id)));
+      search.placeholder = tl('find');
+      search.setAttribute('aria-label', tl('find'));
+      search.hidden = items.length < 4 && !query;
+      const fmt = new Intl.DateTimeFormat(getLang() === 'en' ? 'en' : 'pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const long = new Intl.DateTimeFormat(getLang() === 'en' ? 'en' : 'pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+      const visible = (it) => (filter === 'all' || it.tab === filter) && (!query.trim() || matches(query, it.name, tabName(it.tab), fmt.format(it.createdAt), long.format(it.createdAt)));
+      const shown = new Set(items.filter(visible).map((it) => String(it.id)));
       for (const card of grid.children) if (card.dataset.key && !shown.has(card.dataset.key)) ghostOut(card);
       grid.innerHTML = '';
       if (!items.length) {
@@ -261,9 +291,15 @@ export const galleryModule = {
         return;
       }
       grid.classList.remove('is-empty');
-      const fmt = new Intl.DateTimeFormat(getLang() === 'en' ? 'en' : 'pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (!shown.size) {
+        const p = document.createElement('p');
+        p.className = 'gl-none';
+        p.textContent = tl('none')(query.trim());
+        grid.append(p, createButton({ label: tl('clear'), onClick: () => ((search.value = query = ''), render(), search.focus()) }).el);
+        return;
+      }
       for (const it of items) {
-        if (filter !== 'all' && it.tab !== filter) continue;
+        if (!visible(it)) continue;
         const card = document.createElement('figure');
         card.className = 'gl-item';
         card.dataset.key = it.id;
@@ -271,7 +307,7 @@ export const galleryModule = {
         const open = document.createElement('button');
         open.type = 'button';
         open.className = 'gl-thumb';
-        open.setAttribute('aria-label', `${tl('open')}: ${tabName(it.tab)}, ${fmt.format(it.createdAt)}`);
+        open.setAttribute('aria-label', `${tl('open')}: ${it.name || tabName(it.tab)}, ${fmt.format(it.createdAt)}`);
         if (it.thumb) {
           let img = thumbs.get(it.id);
           if (!img) {
@@ -322,8 +358,21 @@ export const galleryModule = {
           await removeFromGallery(it.id);
           showToast(tl('deleted'), { duration: 1600 });
         });
+        // o nome se escreve no lugar; sem nome, o convite fica apagadinho
+        const name = document.createElement('input');
+        name.className = 'gl-name';
+        name.value = it.name || '';
+        name.placeholder = tl('name');
+        name.maxLength = 60;
+        name.setAttribute('aria-label', tl('nameOf'));
+        name.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') name.blur();
+          if (e.key === 'Escape') ((name.value = it.name || ''), name.blur());
+        });
+        name.addEventListener('change', () => renameInGallery(it.id, name.value));
         cap.append(tag, date, del);
-        card.append(open, cap);
+        card.append(open, name, cap);
         grid.appendChild(card);
       }
     }

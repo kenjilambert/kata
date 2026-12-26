@@ -87,6 +87,18 @@ export async function mergeGallery({ add = [], drop = [] }) {
   changed();
 }
 
+const renamed = new Set();
+export const onGalleryRename = (fn) => (renamed.add(fn), () => renamed.delete(fn));
+export const cleanName = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+export async function renameInGallery(id, name) {
+  const item = await run('readonly', (s) => s.get(id));
+  if (!item || (item.name || '') === cleanName(name)) return;
+  item.name = cleanName(name);
+  await run('readwrite', (s) => s.put(item));
+  renamed.forEach((f) => f(item));
+  changed();
+}
+
 export async function removeFromGallery(id) {
   const item = await run('readonly', (s) => s.get(id));
   await run('readwrite', (s) => s.delete(id));

@@ -1,5 +1,7 @@
 import { t } from '../../core/i18n.js';
 import { hslToHex } from '../../core/color.js';
+import { readPalette } from '../../core/palettePaste.js';
+import { showToast } from '../toast.js';
 
 function randomColor() {
   return hslToHex(Math.floor(Math.random() * 360), 65, 55);
@@ -19,6 +21,66 @@ export function createColorSwatches({ label, colors, onChange }) {
   wrap.appendChild(row);
 
   let currentColors = colors;
+
+  // paleta de fora: o campo abre no lugar e aplica assim que entende o texto
+  const tools = document.createElement('div');
+  tools.className = 'swatch-tools';
+  const link = (key, go) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch-tool';
+    b.textContent = t(key);
+    b.addEventListener('click', go);
+    return b;
+  };
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.className = 'swatch-paste';
+  field.placeholder = t('pasteHint');
+  field.setAttribute('aria-label', t('pasteHint'));
+  field.autocomplete = 'off';
+  field.spellcheck = false;
+  field.hidden = true;
+  const take = (text, final) => {
+    const found = readPalette(text);
+    if (!found.length) {
+      if (final && text.trim()) showToast(t('pasteNone'), { kind: 'error' });
+      return;
+    }
+    currentColors = found.map((color) => ({ color, weight: 1 }));
+    render();
+    onChange(currentColors);
+  };
+  const open = link('pastePalette', () => {
+    field.hidden = !field.hidden;
+    open.setAttribute('aria-expanded', String(!field.hidden));
+    if (!field.hidden) field.focus({ preventScroll: true });
+  });
+  open.setAttribute('aria-expanded', 'false');
+  field.addEventListener('paste', (e) => {
+    // o texto colado pode ter várias linhas, e o campo só guarda uma
+    const text = e.clipboardData?.getData('text') || '';
+    e.preventDefault();
+    e.stopPropagation();
+    field.value = text.replace(/\s+/g, ' ').slice(0, 300);
+    take(text, true);
+  });
+  field.addEventListener('change', () => take(field.value, true));
+  field.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') take(field.value, true);
+    if (e.key === 'Escape') open.click();
+  });
+  const copy = link('copyPalette', async () => {
+    try {
+      await navigator.clipboard.writeText(currentColors.map((c) => c.color).join(', '));
+      showToast(t('copiedPalette'), { kind: 'success', duration: 1600 });
+    } catch (err) {
+      console.warn('Copiar cores', err);
+    }
+  });
+  tools.append(open, copy);
+  wrap.append(tools, field);
 
   function render() {
     row.innerHTML = '';

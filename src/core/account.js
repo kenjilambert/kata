@@ -2,7 +2,7 @@
 // A galeria deste navegador continua sendo a principal e funciona sem conta;
 // a conta guarda uma cópia e junta as duas. Nada é pedido ao servidor até a
 // pessoa abrir a janela de entrar.
-import { listGallery, mergeGallery, onGalleryChange, onGalleryRemove } from './gallery.js';
+import { listGallery, mergeGallery, onGalleryChange, onGalleryRemove, onGalleryRename } from './gallery.js';
 import { cleanItems } from './galleryBackup.js';
 import { loadPhoto, keepPhoto, dropPhotos, photoIdsIn } from './photos.js';
 import { track } from './usage.js';
@@ -248,11 +248,14 @@ async function run() {
     if (small) await api('galeria/foto/' + id, 'PUT', small, small.type);
   }, 2);
   const ok = new Set(p.joined);
-  await pool(p.up, async (u) => {
-    const { tab, snap, thumb, ratio, createdAt } = byUid.get(u);
+  // peça que só mudou de nome sobe de novo
+  const names = (local.nomes || []).filter((u) => byUid.has(u) && !p.up.includes(u) && cloud.pecas.includes(u));
+  await pool([...p.up, ...names], async (u) => {
+    const { tab, snap, thumb, ratio, createdAt, name } = byUid.get(u);
     try {
-      await api('galeria/peca/' + u, 'PUT', { tab, snap, thumb, ratio, createdAt });
+      await api('galeria/peca/' + u, 'PUT', { tab, snap, thumb, ratio, createdAt, ...(name ? { name } : {}) });
       ok.add(u);
+      local.nomes = (local.nomes || []).filter((x) => x !== u);
     } catch (err) {
       if (err.status !== 413) throw err;
       big++;
@@ -300,6 +303,11 @@ export function initAccount() {
     if (!local) return;
     local.apagar = [...new Set([...local.apagar, uidOf(item)])].slice(-2000);
     local.juntas = local.juntas.filter((u) => u !== uidOf(item));
+    save();
+  });
+  onGalleryRename((item) => {
+    if (!local) return;
+    local.nomes = [...new Set([...(local.nomes || []), uidOf(item)])].slice(-2000);
     save();
   });
   let t = 0;

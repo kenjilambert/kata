@@ -122,6 +122,11 @@ const STRINGS = {
     removeColor: 'Remover cor',
     addColor: 'Adicionar cor',
     rotateColorsButton: 'Girar cores',
+    pastePalette: 'Colar paleta',
+    copyPalette: 'Copiar cores',
+    copiedPalette: 'Cores copiadas',
+    pasteHint: 'Link do Coolors ou códigos de cor',
+    pasteNone: 'Não achei nenhuma cor nesse texto.',
 
     harmonySectionTitle: 'Gerar paleta a partir de 1 cor',
     harmonyBaseColorLabel: 'Cor base',
@@ -445,6 +450,11 @@ const STRINGS = {
     removeColor: 'Remove color',
     addColor: 'Add color',
     rotateColorsButton: 'Rotate colors',
+    pastePalette: 'Paste palette',
+    copyPalette: 'Copy colors',
+    copiedPalette: 'Colors copied',
+    pasteHint: 'Coolors link or color codes',
+    pasteNone: 'No colors found in that text.',
 
     harmonySectionTitle: 'Generate palette from 1 color',
     harmonyBaseColorLabel: 'Base color',

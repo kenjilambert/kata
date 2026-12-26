@@ -1,6 +1,7 @@
 // Rodapé do site: versão, quem fez e onde mandar sugestão. No computador é a
 // linha de baixo; no celular fica no pé do menu de modos.
 import { getLang, onLangChange } from '../core/i18n.js';
+import { installButton } from './install.js';
 import { usesCookies, askCookies } from './cookies.js';
 import { VERSION } from '../generated/version.js';
 
@@ -59,7 +60,7 @@ function build(cls, onOpening, onCookies) {
   };
   paint();
   onLangChange(paint);
-  box.append(version, last, when, opening, use, what, priv, by, mail);
+  box.append(version, last, when, installButton(), opening, use, what, priv, by, mail);
   return box;
 }
 
