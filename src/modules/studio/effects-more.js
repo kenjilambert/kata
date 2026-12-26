@@ -45,6 +45,12 @@ export const MORE = ({ r, n, s, b, d }) => {
       glsl: `vec3 hc(float h){ return clamp(abs(mod(h/60.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); } vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; float l=clamp(lum(c)-uP[6]*.003,0.,1.); vec3 a=hc(uP[0]),m=hc(uP[2]),h=hc(uP[4]); c+=(a-lum(a))*uP[1]*.0075*(1.-smoothstep(0.,.6,l)); c+=(m-lum(m))*uP[3]*.0075*(1.-abs(2.*l-1.)); c+=(h-lum(h))*uP[5]*.0075*smoothstep(.4,1.,l); return vec4(clamp(c,0.,1.),1.); }`,
     },
     {
+      id: 'lut', g: 'image', n: ['Filtro de cor (.cube)', 'Color filter (.cube)'], lut: true,
+      p: [r('amt', 'Força', 'Strength', 0, 200, 1, 100, '%', 60, 100)],
+      // a tira tem 32 quadrados de 32 por 32: vermelho em x, verde em y, azul no número do quadrado
+      glsl: `uniform sampler2D uL; uniform int uLutOn; vec3 lut(vec3 q,float z){ return textureLod(uL,vec2((q.r+.5+z*32.)/1024.,1.-(q.g+.5)/32.),0.).rgb; } vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; if(uLutOn==0) return vec4(c,1.); vec3 q=clamp(c,0.,1.)*31.; float z=floor(q.b); vec3 o=mix(lut(q,z),lut(q,min(31.,z+1.)),q.b-z); return vec4(clamp(mix(c,o,uP[0]*.01),0.,1.),1.); }`,
+    },
+    {
       id: 'mixer', g: 'image', n: ['Misturar canais', 'Mix channels'], pages: { n: 3, names: [['Verm.', 'Red'], ['Verde', 'Green'], ['Azul', 'Blue']] },
       p: [['r', 'Vermelho', 'Red'], ['g', 'Verde', 'Green'], ['b', 'Azul', 'Blue']].flatMap(([k, a, e]) => [['r', 'vermelho', 'red'], ['g', 'verde', 'green'], ['b', 'azul', 'blue']].map(([j, c, f]) => r(k + j, `${a} recebe ${c}`, `${e} gets ${f}`, -200, 200, 1, k === j ? 100 : 0, '%', k === j ? 40 : -40, k === j ? 120 : 80))).concat(b('mono', 'Preto e branco', 'Black and white')),
       glsl: `vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; vec3 o=vec3(dot(c,vec3(uP[0],uP[1],uP[2])),dot(c,vec3(uP[3],uP[4],uP[5])),dot(c,vec3(uP[6],uP[7],uP[8])))*.01; if(uP[9]>.5) o=vec3(o.r); return vec4(clamp(o,0.,1.),1.); }`,

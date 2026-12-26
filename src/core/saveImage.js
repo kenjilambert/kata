@@ -73,6 +73,32 @@ export function cutBackground(data, background, inks) {
   }
 }
 
+/** Escreve os pontos por polegada no PNG ou JPG: sem isso a gráfica abre no tamanho errado. */
+export async function withDpi(blob, dpi) {
+  if (!(dpi > 0)) return blob;
+  const b = new Uint8Array(await blob.arrayBuffer());
+  if (b[0] === 0xff && b[6] === 0x4a && b[7] === 0x46) {
+    const d = Math.round(dpi);
+    b.set([1, d >> 8, d & 255, d >> 8, d & 255], 13);
+    return new Blob([b], { type: blob.type });
+  }
+  if (b[1] !== 0x50 || b[2] !== 0x4e) return blob;
+  const c = new Uint8Array(21);
+  const v = new DataView(c.buffer);
+  v.setUint32(0, 9);
+  c.set([0x70, 0x48, 0x59, 0x73], 4); // pHYs
+  v.setUint32(8, Math.round(dpi / 0.0254));
+  v.setUint32(12, Math.round(dpi / 0.0254));
+  c[16] = 1;
+  let crc = -1;
+  for (let i = 4; i < 17; i++) {
+    crc ^= c[i];
+    for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  v.setUint32(17, ~crc >>> 0);
+  return new Blob([b.subarray(0, 33), c, b.subarray(33)], { type: blob.type }); // depois do IHDR
+}
+
 async function redraw(blob, work) {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
@@ -87,11 +113,11 @@ async function redraw(blob, work) {
 }
 
 /** `blob` é o PNG da aba. `cut`: a aba não sabe desenhar sem fundo, tira daqui. */
-export async function saveImage(blob, name, { cut = false } = {}) {
+export async function saveImage(blob, name, { cut = false, dpi = 0 } = {}) {
   if (!blob) throw new Error('sem imagem');
   const base = name.replace(/\.png$/, '');
   const strip = cut && wantsClear();
-  if (type === 'png' && !strip) return downloadBlob(blob, `${base}.png`);
+  if (type === 'png' && !strip) return downloadBlob(await withDpi(blob, dpi), `${base}.png`);
   const out = await redraw(blob, (g, c, bmp) => {
     if (type === 'jpg') {
       g.fillStyle = CREAM;
@@ -105,6 +131,6 @@ export async function saveImage(blob, name, { cut = false } = {}) {
   });
   // navegador que não grava WebP devolve PNG: o nome acompanha o arquivo
   const ext = out.type === 'image/png' ? 'png' : out.type === 'image/jpeg' ? 'jpg' : 'webp';
-  downloadBlob(out, `${base}.${ext}`);
+  downloadBlob(await withDpi(out, dpi), `${base}.${ext}`);
 }
 

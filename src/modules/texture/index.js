@@ -31,7 +31,9 @@ import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { createTextureEngine } from './engine.js';
 import { inkCount } from './ink.js';
-import { openVideo, isVideoFile } from './video.js';
+import { isVideoFile } from './video.js';
+import { openClipFile, clipControls } from '../../ui/clipTools.js';
+import { showWhile } from '../../ui/loader.js';
 
 const L = {
   pt: {
@@ -483,7 +485,7 @@ export const textureModule = {
       const eng = engine;
       const req = ++clipReq;
       try {
-        const next = await openVideo(file);
+        const next = await showWhile(openClipFile(file), previewWrap, 'dots');
         if (req !== clipReq || engine !== eng) return next.close();
         closeClip();
         stopCamera();
@@ -718,7 +720,7 @@ export const textureModule = {
         if (relayout) layout();
         if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
         downloadBlob(res.blob, `${name}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-      }, file ? { cue: file.cue, release: file.release, dur: clipDur(), onTime: (a, b) => paintRec([Math.floor(a), Math.round(b)]) } : null);
+      }, file ? { cue: file.cue, release: file.release, now: file.now, roll: file.roll, dur: clipDur(), onTime: (a, b) => paintRec([Math.floor(a), Math.round(b)]) } : null);
       paintRec();
     }
 
@@ -799,7 +801,7 @@ export const textureModule = {
           row.className = 'ob-dock-row';
           row.append(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: toggleClip }).el, send);
           const long = clip.duration() > REC_MAX;
-          srcEls.push(file, row, hint(tl(long ? 'videoLong' : 'videoHint').replace('{n}', Math.max(1, Math.round(clipDur())))));
+          srcEls.push(file, row, ...clipControls({ clip, busy: clipBusy, reopen: useVideo, changed: (all) => (engine.kick(), all && buildSidebar()) }), hint(tl(long ? 'videoLong' : 'videoHint').replace('{n}', Math.max(1, Math.round(clipDur())))));
         }
       }
       if (S.source === 'reaction')

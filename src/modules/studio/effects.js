@@ -559,6 +559,10 @@ function ownOf(f) {
   if (typeof f.l === 'string' && /^[a-z0-9]{1,12}$/.test(f.l)) out.l = f.l;
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);
   if (FX[f.id].formula) out.tx = cleanFormula(f.tx);
+  if (FX[f.id].lut && typeof f.lu === 'string' && /^photo:[0-9a-f]{20}$/.test(f.lu)) {
+    out.lu = f.lu;
+    out.ln = String(f.ln ?? '').slice(0, 40);
+  }
   return out;
 }
 /** Este efeito se mexe sozinho, sem o Movimento ligado? */

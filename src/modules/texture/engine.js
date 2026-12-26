@@ -1476,7 +1476,7 @@ export function createTextureEngine(canvas) {
   }
   // vídeo enviado: a gravação segue o relógio do arquivo, do começo ao fim
   function fileRecFrame() {
-    const at = srcEl?.currentTime || 0;
+    const at = rec.now ? rec.now() : srcEl?.currentTime || 0;
     // o arquivo travou (disco, formato torto): fecha com o que já tem
     const stuck = performance.now() - rec.start > (rec.dur * 2 + 10) * 1000;
     if (srcEl !== rec.el) return rec.recorder.state !== 'inactive' && rec.recorder.stop();
@@ -1558,12 +1558,12 @@ export function createTextureEngine(canvas) {
     if (opts.motion && REVEALS[opts.reveal]) rec.from = 0;
     if (file) {
       // voltas inteiras do movimento dentro do vídeo; parado, fica parado
-      Object.assign(rec, { file, el: srcEl, dur: file.dur, onTime: file.onTime, span: opts.motion ? Math.max(1, Math.round(file.dur / turn)) * turn : 0 });
+      Object.assign(rec, { file, el: srcEl, dur: file.dur, now: file.now, onTime: file.onTime, span: opts.motion ? Math.max(1, Math.round(file.dur / turn)) * turn : 0 });
       // o arquivo só anda com o gravador já ligado: não perde o começo
       const el = srcEl;
-      recorder.onstart = () => el.play().catch(() => {});
     }
     recorder.start();
+    if (file) file.roll ? file.roll(recorder) : srcEl.play().catch(() => {});
     recFrame();
     kick();
   }

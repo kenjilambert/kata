@@ -26,9 +26,10 @@ let collapsed = null; // a pessoa ainda não abriu nem fechou
  * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura
  * @param {string} [o.from]         a própria aba (não leva pra ela mesma)
  * @param {boolean} [o.clear]       mostra o Fundo transparente (a aba salva com { cut: true })
+ * @param {() => [number[], string] | false} [o.fixed]  tamanho decidido pela aba, com o aviso
  * @param {HTMLElement[]} [o.extra] controles só da aba, no fim
  */
-export function createExportSection({ ratio, png = true, video = false, toTexture, from, clear = false, extra = [], open = false }) {
+export function createExportSection({ ratio, png = true, video = false, toTexture, from, clear = false, extra = [], open = false, fixed }) {
   const els = [];
   const hint = () => {
     const p = document.createElement('p');
@@ -38,7 +39,6 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
   const paints = [];
   if (png) {
     const h = hint();
-    const paint = () => (h.textContent = sizeFor(ratio(), getPngSize()).join(' × ') + ' px');
     const seg = createSegmented({
       label: tl('png'),
       options: PNG_SIZES.map((v) => ({ value: v, label: v === 3840 ? '4K' : String(v) })),
@@ -46,6 +46,12 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
       onChange: (v) => (setPngSize(v), paint()),
     });
     paints.push(paint);
+    function paint() {
+      // a aba manda no tamanho (Studio com a folha livre)
+      const own = fixed?.();
+      seg.el.hidden = !!own;
+      h.textContent = `${(own ? own[0] : sizeFor(ratio(), getPngSize())).join(' × ')} px${own ? '. ' + own[1] : ''}`;
+    }
     const th = hint();
     const cut = clear ? createToggleSwitch({ label: tl('clear'), value: isClear(), onChange: setClear }).el : null;
     const paintType = () => {

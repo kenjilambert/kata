@@ -89,8 +89,8 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
   root.hidden = true;
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   line.setAttribute('class', 'ph-box-line');
-  line.innerHTML = '<polygon class="is-under"/><polygon/><path class="ph-guide"/>';
-  const [under, over, guide] = line.children;
+  line.innerHTML = '<polygon class="is-under"/><polygon/><path class="ph-guide"/><path class="ph-more"/>';
+  const [under, over, guide, rest] = line.children;
   const body = document.createElement('div');
   body.className = 'ph-box-body';
   body.tabIndex = 0;
@@ -149,6 +149,11 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
     const s = stage.getBoundingClientRect();
     const r = wrap.getBoundingClientRect();
     const [X, Y] = [r.left - s.left - stage.clientLeft, r.top - s.top - stage.clientTop];
+    // as outras escolhidas: só o contorno
+    rest.setAttribute('d', (o.more || []).map((g) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y], i) => {
+      const v = turn([(x * g.w) / 2, (y * g.h) / 2], g.rot);
+      return `${i ? 'L' : 'M'}${(X + g.cx * r.width + v[0] * r.height).toFixed(1)} ${(Y + g.cy * r.height + v[1] * r.height).toFixed(1)}`;
+    }).join('') + 'Z').join(''));
     const px = ([x, y]) => {
       const v = turn([x, y], f.rot);
       return [X + f.cx * r.width + v[0] * r.height, Y + f.cy * r.height + v[1] * r.height];

@@ -922,6 +922,8 @@ export function createPhotoEngine(canvas) {
       gl.uniform1f(u.uRot, (-l.rot * Math.PI) / 180);
       gl.uniform1f(u.uOp, l.op / 100);
       gl.uniform1f(u.uKey, subject ? 35 : l.cut);
+      gl.uniform2f(u.uKt, l.kc ? 0.01 + (l.kt ?? 30) * 0.004 : 0, 0.005 + (l.ks ?? 25) * 0.003);
+      if (l.kc) gl.uniform3fv(u.uKc, hexToRgb(l.kc));
       gl.uniform2f(u.uFlip, l.flip ? -1 : 1, l.flipV ? -1 : 1);
       gl.uniform2f(u.uStr, (l.sx ?? 100) / 100, (l.sy ?? 100) / 100);
       gl.uniform4f(u.uCrop, (l.cl || 0) / 100, (l.cb || 0) / 100, (l.cr || 0) / 100, (l.ct || 0) / 100);
@@ -1076,6 +1078,11 @@ export function createPhotoEngine(canvas) {
       if (f.c) gl.uniform2f(u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
       bind(8, f.mk === 'live' ? brushTex : f.mk ? maskTex(f.mk) : paintTex);
       gl.uniform1i(u.uStayOn, stayOn ? 1 : 0);
+      if (def.lut) {
+        const m = f.lu && media.get(f.lu);
+        bind(4, m ? m.tex : white);
+        gl.uniform1i(u.uLutOn, m ? 1 : 0);
+      }
       if (def.path) bind(2, pathTex(f.pt || PATH_DEFAULT, w / h));
       const feed = def.feed ? feedOf(raw, name, phase, w, h, val('clean')) : null;
       if (def.feed) {
@@ -1426,7 +1433,7 @@ export function createPhotoEngine(canvas) {
   const stopRec = () => rec?.recorder && rec.recorder.state !== 'inactive' && rec.recorder.stop();
   function recFrame() {
     const wall = (performance.now() - rec.start) / 1000;
-    const at = rec.file ? rec.file.el.currentTime : wall;
+    const at = rec.file ? (rec.file.now ? rec.file.now() : rec.file.el.currentTime) : wall;
     if (at >= rec.dur - 0.01 || rec.file?.el.ended || wall > rec.dur * 2 + 10) return stopRec();
     draw(rec.from + (rec.file ? (rec.span * at) / rec.dur : at));
     rec.track.requestFrame?.();
@@ -1473,8 +1480,8 @@ export function createPhotoEngine(canvas) {
       const turn = loopSec();
       const dur = file ? file.dur : turn;
       rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
-      if (file) recorder.onstart = () => file.el.play().catch(() => {});
       recorder.start();
+      if (file) file.roll ? file.roll(recorder) : file.el.play().catch(() => {});
       kick();
     };
     Promise.resolve(file ? file.cue() : null).then(go).catch(fail);

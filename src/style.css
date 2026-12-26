@@ -6603,3 +6603,32 @@ label.acc-label { margin: 16px 0; }
 .tile-motion-host.is-moving > :is(.gi-preview, .mo-preview) > svg { visibility: hidden; }
 .tile-moves .segmented-row { display: grid; grid-template-columns: repeat(3, 1fr); }
 
+/* ---------- Studio: folha livre, várias camadas, histograma e filtros ---------- */
+.ph-page-size { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); gap: 8px; align-items: end; }
+.ph-page-size .ph-text { width: 100%; height: 40px; font-variant-numeric: tabular-nums; }
+.ph-page-size .ph-icon { width: 40px; height: 40px; }
+.ph-more { fill: none; stroke: var(--accent-2); stroke-width: 1.5; }
+.ph-many { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--accent-2); border-radius: var(--radius-md); }
+.ph-many > strong { font-size: 14px; }
+.ph-histo { display: block; width: 100%; height: 60px; border-radius: var(--radius-md); background: var(--bg); }
+.ph-many .ph-align:has(.ph-icon:nth-child(2):last-child) .ph-acts { justify-content: flex-start; }
+
+/* ---------- cortar o vídeo ---------- */
+.clip-trim { display: flex; flex-direction: column; gap: 8px; }
+.clip-trim > .control-label { display: flex; justify-content: space-between; }
+.clip-trim output { color: var(--text); font-variant-numeric: tabular-nums; }
+.clip-bar { position: relative; height: 48px; margin-inline: 14px; touch-action: none; }
+.clip-bar canvas { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--bg); }
+.clip-zone { position: absolute; inset-block: 0; border-block: 3px solid var(--accent); pointer-events: none; }
+.clip-end { position: absolute; top: 0; width: 36px; height: 100%; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: none; }
+.clip-end::before { content: ''; position: absolute; inset-block: 0; width: 14px; border-radius: 4px; background: var(--accent); }
+.clip-end.is-a { margin-left: -14px; }
+.clip-end.is-b { margin-left: -22px; }
+.clip-end.is-a::before { left: 0; }
+.clip-end.is-b::before { right: 0; }
+.clip-end::after { content: ''; position: absolute; top: 16px; width: 2px; height: 16px; background: var(--bg); }
+.clip-end.is-a::after { left: 6px; }
+.clip-end.is-b::after { right: 6px; }
+.clip-end:focus-visible { outline: none; }
+.clip-end:focus-visible::before { background: var(--text); }
+.pp-host .clip-trim > .control-label { display: flex; }

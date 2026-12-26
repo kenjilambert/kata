@@ -165,7 +165,10 @@ float cur3(float x,float a,float b,float c){ x=clamp(x,0.,1.); return clamp(a*(1
 
 // ---- uma foto por cima do que já tem ----
 export const LAYER = CURVE + BLEND + `
-uniform sampler2D uL,uCut,uPush,uMsk,uClipT; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uBend,uAdj[16],uCv[14]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop,uWarp,uSh; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut,uCvOn,uMk,uClip; uniform vec3 uDark,uLight,uHoleC,uShC,uSkC; uniform int uHole; uniform float uSk;
+uniform sampler2D uL,uCut,uPush,uMsk,uClipT; uniform float uLA,uZoom,uRot,uOp,uKey,uNeg,uBend,uAdj[16],uCv[14]; uniform vec2 uPos,uStr,uFlip; uniform vec4 uCrop,uWarp,uSh; uniform vec3 uLv,uInk; uniform int uBlend,uTint,uShape,uFirst,uMaskOut,uCvOn,uMk,uClip; uniform vec3 uDark,uLight,uHoleC,uShC,uSkC; uniform int uHole; uniform float uSk; uniform vec3 uKc; uniform vec2 uKt;
+// tela verde: mede só a cor, sem a luz, pra pegar o pano claro e o pano na sombra
+vec2 cbr(vec3 c){ float y=lum(c); return vec2(c.b-y,c.r-y)/max(.25,y+.35); }
+float keyed(vec3 c){ return uKt.x>0.?smoothstep(uKt.x,uKt.x+uKt.y,distance(cbr(c),cbr(uKc))):1.; }
 // ajustes: 0 luz, 1 contraste, 2 sombras, 3 claros, 4 saturação, 5 calor, 6 nitidez, 7 desfoque,
 // 8 exposição, 9 verde-magenta, 10 vibração, 11 desbotar, 12 textura, 13 grão, 14 vinheta, 15 girar cores
 vec3 lev(vec3 c){ c=pow(clamp((c-uLv.x)/max(.05,uLv.y-uLv.x),0.,1.),vec3(uLv.z)); c*=exp2(uAdj[8]*3.);
@@ -181,7 +184,7 @@ float hgt(){ return max(uRes.x/uRes.y/uLA,1.)*uZoom; }
 vec2 inL(vec2 u){ vec2 p=rot(-uRot)*((u-.5-uPos)*vec2(uRes.x/uRes.y,1.)); vec2 q=p/(hgt()*vec2(uLA,1.)*uStr); q.x-=uWarp.x*q.y*uStr.y/(uLA*uStr.x); q.y-=uWarp.y*q.x; q/=max(.05,1.+dot(uWarp.zw,q)); q.y-=uBend*(1.-4.*q.x*q.x); return q; }
 // o quanto a camada cobre o ponto u
 float cover(vec2 u,float lod){ vec2 q=inL(u); vec2 k=step(uCrop.xy,q+.5)*step(q+.5,1.-uCrop.zw); q=q*uFlip+.5; vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=textureLod(uL,q,lod).a*e.x*e.y*k.x*k.y;
-  if(uKey>0.) a*=textureLod(uCut,q,0.).r; if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
+  if(uKey>0.) a*=textureLod(uCut,q,0.).r; if(uKt.x>0.) a*=keyed(textureLod(uL,q,lod).rgb); if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
   if(uShape>=0){ vec2 g=(u-.5-uPos)*vec2(uRes.x/uRes.y,1.)/(min(uRes.x/uRes.y,1.)*min(1.,uZoom)*.94); a*=any(greaterThan(abs(g),vec2(.5)))?0.:smoothstep(uCov[uShape]+.004,uCov[uShape]-.004,icon(g+.5,uShape)); } return a; }
 void main(){
   vec3 base=uFirst==1?uBg:S(vUv).rgb; float asp=uRes.x/uRes.y; vec2 u=vUv+textureLod(uPush,vUv,0.).rg;
@@ -193,6 +196,8 @@ void main(){
   if(uAdj[12]!=0.){ float bl=max(lo,log2(max(1.,th*.03))); vec2 e2=vec2(.022/uLA,.022); vec3 m=(textureLod(uL,q+e2,bl).rgb+textureLod(uL,q-e2,bl).rgb+textureLod(uL,q+vec2(e2.x,-e2.y),bl).rgb+textureLod(uL,q+vec2(-e2.x,e2.y),bl).rgb)*.25; float g=lum(t.rgb); t.rgb=clamp(t.rgb+(g-lum(m))*uAdj[12]*1.5*(1.-abs(2.*g-1.)*.6),0.,1.); }
   vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
+  // o reflexo do pano na beirada: baixa o canal que manda na cor tirada
+  if(uKt.x>0.){ a*=keyed(c); if(uKc.g>=max(uKc.r,uKc.b)) c.g=min(c.g,max(c.r,c.b)); else if(uKc.b>=max(uKc.r,uKc.g)) c.b=min(c.b,max(c.r,c.g)); }
   if(uMk==1) a*=smoothstep(.3,.7,textureLod(uMsk,q,0.).r);
   if(uHole==1){ a=1.-a; c=uHoleC; }
   if(uMaskOut==1&&uShape<0){ outC=vec4(vec3(a),1.); return; }

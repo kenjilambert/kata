@@ -30,6 +30,7 @@ export async function openVideo(file) {
   function close() {
     if (closed) return;
     closed = true;
+    cancelAnimationFrame(watch);
     document.removeEventListener('visibilitychange', onHide);
     el.pause();
     el.removeAttribute('src');
@@ -38,9 +39,24 @@ export async function openVideo(file) {
     ctx?.close().catch(() => {});
     ctx = null;
   }
+  // o trecho escolhido: a volta é nossa, porque o loop do navegador vai sempre ao zero
+  let locked = false;
+  let cut = { a: 0, b: 0, rate: 1 };
+  const trimmed = () => cut.a > 0 || cut.b > 0;
+  const full = () => (Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0);
+  const end = () => cut.b || full();
+  let watch = 0;
+  function loopCut() {
+    cancelAnimationFrame(watch);
+    if (closed || locked || !trimmed()) return;
+    if (!el.seeking && (el.ended || el.currentTime >= end() - 0.02 || el.currentTime < cut.a - 0.1)) {
+      el.currentTime = cut.a;
+      if (playing && el.paused) play();
+    }
+    watch = requestAnimationFrame(loopCut);
+  }
   const play = () => el.play().catch(() => {});
   // aba do navegador escondida: não decodifica à toa
-  let locked = false;
   function onHide() {
     if (locked) return;
     if (document.visibilityState === 'hidden') el.pause();
@@ -67,7 +83,24 @@ export async function openVideo(file) {
   return {
     el,
     close,
-    duration: () => (Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0),
+    // o que sai: o trecho, na velocidade escolhida
+    duration: () => (end() - cut.a) / cut.rate,
+    now: () => Math.max(0, el.currentTime - cut.a) / cut.rate,
+    setCut(c) {
+      cut = { a: c.a || 0, b: c.b || 0, rate: c.rate || 1 };
+      el.playbackRate = cut.rate;
+      el.defaultPlaybackRate = cut.rate;
+      if (locked) return;
+      el.loop = !trimmed();
+      loopCut();
+      if (playing) play();
+    },
+    // mostra um ponto enquanto a alça anda
+    peek(t) {
+      cancelAnimationFrame(watch);
+      el.pause();
+      el.currentTime = t;
+    },
     isPlaying: () => playing,
     setPlaying(v) {
       playing = v;
@@ -81,18 +114,40 @@ export async function openVideo(file) {
       el.pause();
       const track = await sound();
       if (closed) return null;
-      if (el.currentTime > 0) {
-        el.currentTime = 0;
+      cancelAnimationFrame(watch);
+      if (el.currentTime !== cut.a) {
+        el.currentTime = cut.a;
         await once(el, ['seeked'], 3000);
       }
       return track;
+    },
+    // o gravador espera o vídeo andar de verdade: sem isso o arquivo abre com
+    // meio segundo parado, e um vídeo sem som nem dava a largada
+    async roll(recorder) {
+      // ligar o codificador leva meio segundo: ele acorda com um quadro só e
+      // espera pausado, senão o arquivo abre parado
+      const awake = new Promise((r) => recorder.addEventListener('start', r, { once: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      if (recorder.state === 'recording') recorder.pause();
+      await Promise.race([awake, new Promise((r) => setTimeout(r, 1500))]);
+      if (closed || recorder.state !== 'paused') return;
+      const from = el.currentTime;
+      await el.play().catch(() => {});
+      const t0 = performance.now();
+      const go = () => {
+        if (closed || recorder.state !== 'paused') return;
+        if (el.currentTime > from || performance.now() - t0 > 2500) return recorder.resume();
+        requestAnimationFrame(go);
+      };
+      go();
     },
     // depois da gravação: volta a tocar em volta, mudo
     release() {
       locked = false;
       if (closed) return;
       el.muted = true;
-      el.loop = true;
+      el.loop = !trimmed();
+      loopCut();
       if (playing) play();
       else el.pause();
     },
