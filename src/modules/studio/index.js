@@ -4174,7 +4174,7 @@ export const studioModule = {
       if (busyRec()) return;
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', extra: exportExtras() });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSvg(svgBtn) });
-      pngBtn = createButton({ label: tl('png'), onClick: savePng });
+      pngBtn = createButton({ label: imageName(), onClick: savePng });
       recBtn = createButton({ label: tl('record'), onClick: recordVideo });
       pngBtn.el.classList.add('dk-png');
       svgBtn.el.classList.add('dk-file');
@@ -4489,7 +4489,7 @@ export const studioModule = {
 
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       paintRec();
-      pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
+      pngBtn = createButton({ label: imageName(), variant: 'primary', onClick: savePng });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSvg(svgBtn) });
       sidebar.appendChild(
         createDock({
@@ -4617,3 +4617,4 @@ export const studioModule = {
     engine = null;
   },
 };
+

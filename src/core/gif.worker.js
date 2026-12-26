@@ -6,3 +6,4 @@ self.onmessage = ({ data }) => {
   const list = frames.map((b) => new Uint8ClampedArray(b));
   self.postMessage(encodeGif({ width, height, frames: list, delayCs, palette: scanFramesPalette(list, background) }));
 };
+

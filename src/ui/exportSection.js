@@ -111,3 +111,4 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     refresh, // chame quando o formato mudar sem refazer o painel
   };
 }
+

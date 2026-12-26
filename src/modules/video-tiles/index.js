@@ -990,3 +990,4 @@ function stopGifTimerCleanup() {
     gifTimerId = null;
   }
 }
+

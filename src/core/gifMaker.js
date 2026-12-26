@@ -87,3 +87,4 @@ export async function gifOfScreen({ canvas, seconds, ratio, background = '#0a0a0
   onTime?.(1);
   return s.done(background);
 }
+

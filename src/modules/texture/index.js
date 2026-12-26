@@ -1022,7 +1022,7 @@ export const textureModule = {
         history,
         preset: presetSelect,
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
-        savePreset: mine.saveButton(),
+        savePreset: mine.saveButton(false),
         deletePreset: mine.deleteButton(),
         other: [svgBtn, gifBtn],
         png: pngBtn,
@@ -1096,3 +1096,4 @@ export const textureModule = {
     engine = null;
   },
 };
+

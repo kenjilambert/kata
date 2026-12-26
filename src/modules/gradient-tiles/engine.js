@@ -408,3 +408,4 @@ export function createGradientTilesEngine(outputCanvas) {
     getGridSize: () => ({ cols: options.cols, rows: options.rows }),
   };
 }
+

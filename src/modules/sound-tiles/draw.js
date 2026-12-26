@@ -224,3 +224,4 @@ export function buildSoundGifPalette(options, frames, scanFrames) {
   }
   return [options.background, options.inkColor];
 }
+

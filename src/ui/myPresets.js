@@ -6,8 +6,8 @@ import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
 
 const L = {
-  pt: { pick: 'Meus presets', none: 'Escolher', save: 'Salvar', del: 'Apagar', name: 'Meu preset {n}', saved: 'Preset salvo', full: 'Não coube. Apaga um preset antigo.' },
-  en: { pick: 'My presets', none: 'Choose', save: 'Save', del: 'Delete', name: 'My preset {n}', saved: 'Preset saved', full: "It didn't fit. Delete an old preset." },
+  pt: { pick: 'Meus presets', none: 'Escolher', save: 'Salvar', first: 'Salvar preset', del: 'Apagar', name: 'Meu preset {n}', saved: 'Preset salvo', full: 'Não coube. Apaga um preset antigo.' },
+  en: { pick: 'My presets', none: 'Choose', save: 'Save', first: 'Save preset', del: 'Delete', name: 'My preset {n}', saved: 'Preset saved', full: "It didn't fit. Delete an old preset." },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -58,9 +58,9 @@ export function createMyPresets({ id, capture, restore, before, rebuild }) {
     },
     // tab sem presets de fábrica: o menu só aparece quando há o que escolher
     select: () => (list.length ? createSelect({ label: tl('pick'), options: [{ value: '', label: tl('none') }, ...list.map((p, i) => ({ value: `m:${i}`, label: p.name }))], value: at(sel) ? sel : '', onChange: (v) => apply(v) }) : null),
-    saveButton: () =>
+    saveButton: (alone = true) =>
       createButton({
-        label: tl('save'),
+        label: tl(alone && !list.length ? 'first' : 'save'),
         onClick: () => {
           let n = list.length + 1;
           while (list.some((p) => p.name === tl('name').replace('{n}', n))) n++;
@@ -83,3 +83,4 @@ export function createMyPresets({ id, capture, restore, before, rebuild }) {
         : null,
   };
 }
+

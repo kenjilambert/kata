@@ -751,3 +751,4 @@ export function generateFramedIcon(params, ratio) {
   const { grid } = buildIconGrid({ ...params, cols, rows, imageGuide: null });
   return renderGridToSvg({ ...params, grid, cols, rows, rotation: 0 });
 }
+

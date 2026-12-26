@@ -173,3 +173,4 @@ export async function copyPngToClipboard(blobPromise) {
   png.catch(() => {}); // quem avisa é o write logo abaixo
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 }
+

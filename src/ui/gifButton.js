@@ -56,3 +56,4 @@ export function createGifButton({ canvas, name, seconds, play, locked }) {
   b.el.classList.add('dk-gif');
   return b;
 }
+

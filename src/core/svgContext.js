@@ -75,3 +75,4 @@ export function createSvgContext(width, height) {
   };
   return ctx;
 }
+

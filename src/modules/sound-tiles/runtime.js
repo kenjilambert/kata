@@ -82,3 +82,4 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     destroy: gif.destroy,
   };
 }
+

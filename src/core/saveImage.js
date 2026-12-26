@@ -107,3 +107,4 @@ export async function saveImage(blob, name, { cut = false } = {}) {
   const ext = out.type === 'image/png' ? 'png' : out.type === 'image/jpeg' ? 'jpg' : 'webp';
   downloadBlob(out, `${base}.${ext}`);
 }
+

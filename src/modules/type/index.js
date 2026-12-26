@@ -1066,7 +1066,7 @@ export const typeModule = {
       const dock = createDock({
         history,
         preset: presetSelect,
-        savePreset: mine.saveButton(),
+        savePreset: mine.saveButton(false),
         deletePreset: mine.deleteButton(),
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
         other: [svgBtn, gifBtn],
@@ -1135,3 +1135,4 @@ export const typeModule = {
     localSel = null; // os ouvintes dela eram da montagem que saiu
   },
 };
+
