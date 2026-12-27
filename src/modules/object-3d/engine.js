@@ -18,6 +18,7 @@
 //     superfície e soltos ao longo da normal.
 // O twist (torção em Y) é aplicado no shader pros dois, então a torre gira
 // "de verdade", com as linhas acompanhando.
+import { steadyRecorder } from '../../core/film.js';
 import * as THREE from '../../vendor/three/three.module.js';
 import { OBJLoader } from '../../vendor/three/OBJLoader.js';
 import { STLLoader } from '../../vendor/three/STLLoader.js';
@@ -2817,8 +2818,11 @@ export function createObjectEngine(outputCanvas) {
       rafId = requestAnimationFrame(loop);
       return;
     }
+    // gravando uma volta, o tempo anda um quadro do vídeo por vez
+    const film = recLoop && recorder?.steady;
+    if (film && recorder.busy) return void (rafId = requestAnimationFrame(loop));
     // pausado o tempo não anda; mão, empurrão e explosão têm relógio próprio
-    if (lastTs != null && !paused && isAnimated()) time += Math.min(0.1, (ts - lastTs) / 1000);
+    if (lastTs != null && !paused && isAnimated()) time += film ? 1 / 60 : Math.min(0.1, (ts - lastTs) / 1000);
     lastTs = ts;
     // volta completa: este quadro seria igual ao primeiro, então não entra
     if (recLoop && time - recLoop.t0 >= recLoop.D - 1e-3) {
@@ -2985,6 +2989,7 @@ export function createObjectEngine(outputCanvas) {
       const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
       return blob;
     },
+    glCanvas, // a tela da placa fica escondida; a visível é cópia
     loopPeriod,
     // dims: [largura, altura] do vídeo, ou null = o da prévia. period: grava
     // só uma volta (segundos) e chama onEnd; sem ele, grava até stopRecording
@@ -3006,19 +3011,20 @@ export function createObjectEngine(outputCanvas) {
         const mimeType = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || 'video/webm';
         // cada gravação com a sua lista: o fim de uma não cai na seguinte
         const chunks = [];
-        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+        const film = steadyRecorder(outputCanvas, { live: !period });
+        const rec = film || new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
         rec._chunks = chunks;
         rec._stream = stream;
         rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         rec.start(250);
         recorder = rec;
         if (period) {
-          recLoop = { t0: time, D: period, track, onEnd };
+          recLoop = { t0: time, D: period, track: film ? film.stream.getTracks()[0] : track, onEnd };
           lastTs = null; // o tempo gasto aqui não entra na volta
           document.addEventListener('visibilitychange', onRecVisibility);
           renderNow(); // o primeiro quadro é o próprio t0
         }
-        return mimeType;
+        return rec.mimeType || mimeType;
       } catch (err) {
         // navegador sem gravador (ou sem esse formato): a prévia volta ao normal
         console.error(err);

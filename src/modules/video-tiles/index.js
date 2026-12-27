@@ -406,7 +406,6 @@ export const videoTilesModule = {
     }
     let pngBusy = false;
     async function downloadSvg(btn) {
-      if (!engine.hasSource()) return showToast(t('videoSourceHint'));
       try {
         downloadBlob(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg');
         flashExportSuccess(btn.el);
@@ -417,7 +416,6 @@ export const videoTilesModule = {
     }
     async function downloadPng() {
       if (pngBusy) return;
-      if (!engine.hasSource()) return showToast(t('videoSourceHint'));
       pngBusy = true;
       try {
         await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), 'kata-video-quadro.png');
@@ -483,7 +481,6 @@ export const videoTilesModule = {
         engine.stopRecording();
         return;
       }
-      if (!engine.hasSource()) return showToast(t('videoSourceHint'));
       const eng = engine;
       recBusy = true;
       // enquanto grava, proporção e caixa ficam as de agora
@@ -554,7 +551,6 @@ export const videoTilesModule = {
     }
 
     function startGif() {
-      if (!engine.hasSource()) return;
       engine.startGifRecording();
       gifButton.el.classList.add('vt-recording');
       gifStartedAt = Date.now();

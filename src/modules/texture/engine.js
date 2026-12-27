@@ -3,6 +3,7 @@
 // pontilhado, forma por tom, linhas), distorções por cima e uma lente que
 // segue o mouse. O tempo anda num círculo: o vídeo emenda o fim no começo.
 // Camadas de tinta (ink.js) é outro shader, ligado só quando alguém usa.
+import { steadyRecorder, recNow } from '../../core/film.js';
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
@@ -1288,13 +1289,19 @@ export function createTextureEngine(canvas) {
   const SZ = 100;
   function svgSymbols() {
     const defs = opts.shapeDefs || {};
-    const sym = atlasKeysNow
-      .map((k, i) => {
+    const bodies = atlasKeysNow.map((k) => {
         const def = defs[k];
         const body = def?.draw ? def.draw(SZ, 'currentColor', 'tl', {}) : `<circle cx="50" cy="50" r="45" fill="currentColor"/>`;
-        return `<g id="s${i}">${body}</g>`;
-      })
-      .join('');
+        return body.replace(/\s*\/>/g, '/>').trim();
+    });
+    // cada forma vai desenhada no lugar, com a cor nela: o Illustrator não lê
+    // <use href> nem cor herdada, e abria o arquivo todo preto
+    const flat = (text, base) =>
+      text.replace(/<use href="#s(\d+)" transform="([^"]*)"(?: style="color:([^"]*)")?\/>/g, (_, i, tf, color) => {
+        const body = (bodies[i] || '').replaceAll('currentColor', color || base);
+        const lone = /^<\w+[^>]*\/>$/.test(body) && !/ transform=/.test(body);
+        return lone ? body.replace(/^<\w+/, (tag) => `${tag} transform="${tf}"`) : `<g transform="${tf}">${body}</g>`;
+      });
     // formas enviadas como imagem (Azulejo) desenham com máscara: sem o
     // <mask> nas defs elas sumiriam do SVG
     const maskDefs = atlasKeysNow
@@ -1302,7 +1309,7 @@ export function createTextureEngine(canvas) {
       .filter((d) => d?.maskId && d.maskDataUrl)
       .map((d) => `<mask id="${d.maskId}" maskContentUnits="objectBoundingBox"><image href="${d.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></mask>`)
       .join('');
-    return maskDefs + sym;
+    return { defs: maskDefs, flat };
   }
   // lê uma passada de dados (uma casa por pixel) do shader ligado agora
   function readCells(cols, rows) {
@@ -1334,6 +1341,7 @@ export function createTextureEngine(canvas) {
     if (half > 250 || ((W * H) / (cs * cs)) * opts.inks > 90000) return { tooMany: true };
     draw(time());
     if (!inkProg()) return null;
+    const { defs, flat } = svgSymbols();
     const { p, u } = inkProg();
     const plan = inkPlan(pal, opts.inks);
     const place = plates(plan.inks.length, opts.inkAngle, opts.inkSlip, W, H);
@@ -1372,9 +1380,9 @@ export function createTextureEngine(canvas) {
         }
       // multiplicar pede a tinta sem a cor do papel; no escuro a mais clara cobre
       const ink = plan.light ? `rgb(${hexRgb(hex).map((v, i) => Math.round(Math.min(1, v / Math.max(0.02, bg[i])) * 255)).join(',')})` : hex;
-      return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${out.join('')}</g>`;
+      return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${flat(out.join(''), ink)}</g>`;
     });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${svgSymbols()}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate"><rect width="${W}" height="${H}" fill="${pal.bg}"/>${layers.join('')}</g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate"><rect width="${W}" height="${H}" fill="${pal.bg}"/>${layers.join('')}</g></svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }
   function gridSVG() {
@@ -1435,7 +1443,7 @@ export function createTextureEngine(canvas) {
         if (swap) out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}"/><use href="#s${shape}" transform="${tf}" style="color:${pal.bg}"/>`);
         else out.push(`<use href="#s${shape}" transform="${tf}" style="color:${ink}"/>`);
       }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${out.join('')}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${symbols.flat(out.join(''), pal.bg)}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: out.length };
   }
 
@@ -1445,7 +1453,8 @@ export function createTextureEngine(canvas) {
     return list.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   }
   function recFrame() {
-    const t = (performance.now() - rec.start) / 1000;
+    if (rec.recorder.busy) return;
+    const t = (recNow(rec.recorder) - rec.start) / 1000;
     if (rec.file) return fileRecFrame();
     if (t >= rec.dur) {
       if (rec.recorder.state !== 'inactive') rec.recorder.stop();
@@ -1534,10 +1543,11 @@ export function createTextureEngine(canvas) {
       comp.width = canvas.width;
       comp.height = canvas.height;
     }
-    const stream = (comp || canvas).captureStream(0);
+    const film = file || sound ? null : steadyRecorder(comp || canvas);
+    const stream = film?.stream || (comp || canvas).captureStream(0);
     if (sound) stream.addTrack(sound);
     const mimeType = pickMime(!!sound);
-    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
+    const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
     const chunks = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
@@ -1553,7 +1563,7 @@ export function createTextureEngine(canvas) {
     };
     lens = [...lensTo];
     const turn = loopSec / opts.speed;
-    rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur: turn, from: time(), comp, first: null };
+    rec = { recorder, track: stream.getVideoTracks()[0], start: recNow(recorder), dur: turn, from: time(), comp, first: null };
     // Revelar começa do nada: o vídeo abre no nascimento e fecha no sumiço
     if (opts.motion && REVEALS[opts.reveal]) rec.from = 0;
     if (file) {

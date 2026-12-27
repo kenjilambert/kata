@@ -1,3 +1,4 @@
+import { steadyRecorder } from '../../core/film.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
@@ -180,7 +181,7 @@ export function createGradientTilesEngine(outputCanvas) {
       if (destroyed) return false;
       stream = outputCanvas.captureStream(30);
       recordedChunks = [];
-      recorder = new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
+      recorder = steadyRecorder(outputCanvas, { live: true }) || new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
@@ -287,11 +288,12 @@ export function createGradientTilesEngine(outputCanvas) {
       };
       // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
       // exatamente no quadro t0, que é onde o fim vai emendar
-      const stream = out.captureStream(0);
+      const film = steadyRecorder(out);
+      const stream = film?.stream || out.captureStream(0);
       const track = stream.getVideoTracks()[0];
       // Firefox antigo tem o requestFrame no stream, não na trilha
       const push = () => (track.requestFrame ? track.requestFrame() : stream.requestFrame());
-      const rec = new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
+      const rec = film || new MediaRecorder(stream, { mimeType: pickMimeType(), videoBitsPerSecond: 16e6 });
       const chunks = [];
       let raf = 0;
       let begin = 0;
@@ -324,12 +326,12 @@ export function createGradientTilesEngine(outputCanvas) {
           const frame = () => {
             raf = 0;
             try {
-              if (!hiddenAt) {
-                const rt = (performance.now() - begin) / 1000;
+              if (!hiddenAt && !rec.busy) {
+                const rt = film ? film.count() : (performance.now() - begin) / 1000;
                 // o quadro de rt = D é igual ao primeiro: não entra (senão repete)
                 if (rt >= seconds) return rec.stop();
                 // ~30 quadros por segundo, com folga pro tick que chega cedo
-                if (rt - last >= 1 / 30 - 0.004) {
+                if (film || rt - last >= 1 / 30 - 0.004) {
                   last = rt;
                   draw(rt);
                   push();
@@ -366,7 +368,7 @@ export function createGradientTilesEngine(outputCanvas) {
     if (recorder) {
       // quem clicou em Parar e trocou de aba ainda recebe o arquivo (onstop)
       if (recorder.state !== 'inactive') recorder.stop();
-      recorder.stream.getTracks().forEach((track) => track.stop());
+      recorder.stream?.getTracks().forEach((track) => track.stop());
     }
     stopWatchingVisibility();
     backend.destroy(); // no modo worker: terminate()

@@ -3,6 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
+import { steadyRecorder, recNow } from '../../core/film.js';
 import { unmatte } from '../../core/psd.js';
 import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
 import { layerAt, animated } from './timeline.js';
@@ -1508,7 +1509,8 @@ export function createPhotoEngine(canvas) {
   }
   const stopRec = () => rec?.recorder && rec.recorder.state !== 'inactive' && rec.recorder.stop();
   function recFrame() {
-    const wall = (performance.now() - rec.start) / 1000;
+    if (rec.recorder.busy) return;
+    const wall = (recNow(rec.recorder) - rec.start) / 1000;
     const at = rec.file ? (rec.file.now ? rec.file.now() : rec.file.el.currentTime) : wall;
     if (at >= rec.dur - 0.01 || rec.file?.el.ended || wall > rec.dur * 2 + 10) return stopRec();
     draw(rec.from + (rec.file ? (rec.span * at) / rec.dur : at));
@@ -1539,10 +1541,11 @@ export function createPhotoEngine(canvas) {
     draw(time());
     const go = (sound) => {
       if (dead) return;
-      const stream = canvas.captureStream(0);
+      const film = file || sound ? null : steadyRecorder(canvas, { bits: 20e6 });
+      const stream = film?.stream || canvas.captureStream(0);
       if (sound) stream.addTrack(sound);
       const mimeType = pickMime(!!sound);
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
+      const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
       const chunks = [];
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onstop = () => {
@@ -1555,7 +1558,7 @@ export function createPhotoEngine(canvas) {
       };
       const turn = loopSec();
       const dur = file ? file.dur : turn;
-      rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
+      rec = { recorder, track: stream.getVideoTracks()[0], start: recNow(recorder), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
       recorder.start();
       if (file) file.roll ? file.roll(recorder) : file.el.play().catch(() => {});
       kick();

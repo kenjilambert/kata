@@ -313,7 +313,6 @@ export const soundTilesModule = {
     }
     let pngBusy = false;
     async function downloadSvg(btn) {
-      if (!engine.hasSource()) return showToast(t('soundSourceHint'));
       try {
         downloadBlob(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-som.svg');
         flashExportSuccess(btn.el);
@@ -324,7 +323,6 @@ export const soundTilesModule = {
     }
     async function downloadPng() {
       if (pngBusy) return;
-      if (!engine.hasSource()) return showToast(t('soundSourceHint'));
       pngBusy = true;
       try {
         await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), 'kata-som-quadro.png');
@@ -391,7 +389,6 @@ export const soundTilesModule = {
         engine.stopRecording();
         return;
       }
-      if (!engine.hasSource()) return showToast(t('soundSourceHint'));
       const eng = engine;
       recBusy = true;
       // enquanto grava, proporção e caixa ficam as de agora
@@ -462,7 +459,6 @@ export const soundTilesModule = {
       }
     }
     function startGif() {
-      if (!engine.hasSource()) return;
       engine.startGifRecording();
       gifButton.el.classList.add('vt-recording');
       gifStartedAt = Date.now();

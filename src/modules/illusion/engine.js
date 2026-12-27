@@ -7,6 +7,7 @@
 // Azulejo nas coordenadas dela (anéis do túnel, braços da espiral...). Cada
 // ladrilho = fundo + uma forma do tema numa rotação sorteada, igual ao
 // Azulejo. As formas vêm de uma imagem (atlas.js). Desligado: listras lisas.
+import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
 import { sizeFor } from '../../core/exportSize.js';
@@ -2072,7 +2073,8 @@ export function createIllusionEngine(canvas) {
     raf = requestAnimationFrame(loop);
     if (rec) {
       // escondida, o relógio do vídeo está parado (ver onRecVisibility)
-      if (!rec.hiddenAt) recFrame(time());
+      if (recorder.busy) return;
+      if (!rec.hiddenAt) recFrame(recorder.steady ? rec.t0 + recorder.count() : time());
     }
     else if (document.visibilityState !== 'hidden') {
       if (lastFrame && now) {
@@ -2191,7 +2193,7 @@ export function createIllusionEngine(canvas) {
   function startRecording() {
     if (isRecording()) return;
     chunks = [];
-    recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
+    recorder = steadyRecorder(canvas, { live: true }) || new MediaRecorder(canvas.captureStream(30), { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.start();
   }
@@ -2207,8 +2209,9 @@ export function createIllusionEngine(canvas) {
     // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
     // exatamente no quadro t0, que é onde o fim vai emendar
     try {
-      const stream = out.captureStream(0);
-      recorder = new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
+      const film = steadyRecorder(out);
+      const stream = film?.stream || out.captureStream(0);
+      recorder = film || new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec = { t0: 0, D: seconds, C: Math.min(1.5, seconds / 3), ctx: out.getContext('2d'), onDone, track: stream.getVideoTracks()[0], on: true, hiddenAt: 0 };
       recorder.start();
