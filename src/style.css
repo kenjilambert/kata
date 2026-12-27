@@ -6752,4 +6752,4 @@ label.acc-label { margin: 16px 0; }
   :where(input, textarea, [contenteditable='true'], .toast, dialog p) { -webkit-user-select: text; user-select: text; }
 }
 /* coluna estreita do Studio: as bolinhas do tema se encostam e o nome cabe */
-@media (min-width: 769px) { .ph-side .theme-row { gap: 6px; } .ph-side .theme-row .icon-select-trigger { padding-inline: 8px; gap: 6px; } }
+@media (min-width: 769px) { .ph-page .theme-row { gap: 6px; } .ph-page .theme-row .icon-select-trigger { padding-inline: 8px; gap: 6px; } }
