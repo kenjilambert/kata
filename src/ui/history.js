@@ -7,6 +7,7 @@ import { track } from '../core/usage.js';
 import { getLang } from '../core/i18n.js';
 import { burst } from './press.js';
 import { createButton } from './controls/button.js';
+import { setPiece } from '../core/desktop.js';
 import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
 import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
@@ -393,6 +394,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
 
 
+  setPiece({ tab: id, capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
   render();
   checkSaved();
   const offGallery = onGalleryChange(checkSaved);

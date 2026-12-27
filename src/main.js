@@ -18,17 +18,18 @@ import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js'
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
+import { isDesktop } from './core/desktop.js';
 import { track, trackTab } from './core/usage.js';
 import { initCookies } from './ui/cookies.js';
 
 const openOpening = () => showOpening(answerGuide);
-if (wantsOpening()) openOpening();
+if (!isDesktop && wantsOpening()) openOpening(); // o programa tem a abertura dele
 
 initCustomCursor();
 initPress();
 initHoldPlace();
 watchGallery();
-initCookies();
+if (!isDesktop) initCookies();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do
 // console, mostra UM aviso genérico na tela pra pessoa saber que algo falhou
@@ -288,8 +289,11 @@ const accountButton = document.getElementById('account-button');
 accountButton.innerHTML = PERSON;
 dressAccountButton(accountButton);
 accountButton.addEventListener('click', openAccount);
-initAccountSheet();
-initAccount();
+if (isDesktop) accountButton.remove();
+else {
+  initAccountSheet();
+  initAccount();
+}
 
 function renderLangSwitcher() {
   const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));
@@ -340,7 +344,7 @@ mountAbout(document.getElementById('mode-panel'), openOpening, () => switcher.cl
 // e o hash do build não é rodado a cada edição. Registrado depois do `load`
 // pra não competir com a carga inicial pela rede.
 const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-if ('serviceWorker' in navigator && !isLocalDev) {
+if ('serviceWorker' in navigator && !isLocalDev && !isDesktop) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
       // falhar aqui não pode derrubar o site — só perde o offline.

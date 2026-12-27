@@ -54,6 +54,7 @@ import {
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot } from './snapshot.js';
 import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
+import { setPiece } from '../../core/desktop.js';
 import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
@@ -3277,6 +3278,7 @@ export const gridIconsModule = {
     root.appendChild(stage);
     container.appendChild(root);
 
+    setPiece({ tab: 'grid-icons', capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');
@@ -3299,14 +3301,14 @@ export const gridIconsModule = {
     };
     let kept = null; // null: ainda lendo o que ficou da outra vez
     let keepTimer = 0;
-    const putWork = () => {
+    const putWork = (must) => {
       clearTimeout(keepTimer);
       if (kept === null) return;
       const now = lean(buildHistoryEntry());
       const key = JSON.stringify([now.snapshot, now.gridOverride, now.motion]);
-      if (key === kept) return;
+      if (key === kept && must !== true) return;
       kept = key;
-      saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
+      return saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
     };
     const soonWork = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(putWork, 900)));
     const hideWork = () => document.visibilityState === 'hidden' && putWork();

@@ -22,7 +22,7 @@ function capture(canvas, seconds, onTime) {
     const type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!type || !canvas?.captureStream) return reject(new Error('sem gravação'));
     const stream = canvas.captureStream(30);
-    const rec = steadyRecorder(canvas, { live: true }) || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
+    const rec = steadyRecorder(canvas, { live: true, web: true }) || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onerror = () => reject(rec.error || new Error('gravação'));

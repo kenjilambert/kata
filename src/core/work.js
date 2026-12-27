@@ -45,8 +45,12 @@ export function trimWork(list, index, size = (e) => (e.snap?.length || 0) + (e.t
   return { list: list.slice(a, b), index: at - a };
 }
 
-export const saveWork = (tab, value) => run('readwrite', (s) => s.put({ tab, at: Date.now(), ...value })).catch(() => {});
+let held = false; // outro projeto já tomou o lugar: a aba que sai não grava por cima
+export const saveWork = (tab, value) => held ? Promise.resolve() : run('readwrite', (s) => s.put({ tab, at: Date.now(), ...value })).catch(() => {});
 export const loadWork = (tab) => run('readonly', (s) => s.get(tab)).catch(() => null);
+/** O trabalho de todas as abas de uma vez: é o que um projeto do programa leva. */
+export const allWork = async () => (await run('readonly', (s) => s.getAll())) || [];
+export const swapWork = (list) => ((held = true), run('readwrite', (s) => (s.clear(), list.forEach((w) => s.put(w)), null)));
 /** Fotos citadas no trabalho guardado: não podem ser apagadas. */
 export const workPhotos = async () => {
   const ids = new Set();

@@ -2,8 +2,10 @@
 // Imagem: o lado maior, em px. Vídeo: o formato escolhido na aba, com o lado
 // menor em 1080 (9:16 dá 1080×1920, 16:9 dá 1920×1080, 1:1 dá 1080×1080),
 // ou o tamanho da prévia, mais leve de gravar.
+import { hooks, isDesktop } from './desktop.js';
+
 const KEY = 'kata.exportSize';
-export const PNG_SIZES = [1080, 2160, 3000, 3840];
+export const PNG_SIZES = [1080, 2160, 3000, 3840, ...(isDesktop ? [6000, 8192] : [])];
 const state = { png: 3000, video: 'hd' };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -43,8 +45,9 @@ const even = (v) => Math.max(2, Math.round(v / 2) * 2); // H.264 exige par
 export function videoSize(ratio) {
   if (state.video !== 'hd') return null;
   const r = ratio > 0 ? ratio : 1;
-  let w = r >= 1 ? 1080 * r : 1080;
-  let h = r >= 1 ? 1080 : 1080 / r;
-  const k = Math.min(1, 1920 / Math.max(w, h));
+  const side = hooks.videoSide || 1080;
+  let w = r >= 1 ? side * r : side;
+  let h = r >= 1 ? side : side / r;
+  const k = Math.min(1, (side * 16) / 9 / Math.max(w, h));
   return [even(w * k), even(h * k)];
 }

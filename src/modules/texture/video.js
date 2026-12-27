@@ -1,6 +1,8 @@
 // Vídeo enviado, como fonte da Textura. O <video> não entra na página: só
 // empresta os quadros. Nada fica aberto sem uso: fechar pausa, solta o
 // arquivo e o som. O arquivo em si (File) é de quem chama guardar.
+import { hooks } from '../../core/desktop.js';
+
 const once = (el, names, ms) =>
   new Promise((resolve) => {
     const end = (e) => {
@@ -16,7 +18,8 @@ export const isVideoFile = (f) => !!f && (/^video\//.test(f.type) || /\.(mp4|m4v
 
 /** Abre um arquivo já tocando, mudo e em volta. Falha se o navegador não abre. */
 export async function openVideo(file) {
-  const url = URL.createObjectURL(file);
+  const lent = typeof file === 'string'; // no programa, direto do disco
+  const url = lent ? file : URL.createObjectURL(file);
   const el = document.createElement('video');
   el.muted = true;
   el.playsInline = true;
@@ -35,7 +38,7 @@ export async function openVideo(file) {
     el.pause();
     el.removeAttribute('src');
     el.load();
-    URL.revokeObjectURL(url);
+    if (!lent) URL.revokeObjectURL(url);
     ctx?.close().catch(() => {});
     ctx = null;
   }
@@ -68,6 +71,9 @@ export async function openVideo(file) {
   // só som, ou vídeo num formato que este navegador não lê: vem sem tamanho
   if (got !== 'loadeddata' || !el.videoWidth) {
     close();
+    // ProRes, MXF…: no programa o ffmpeg traduz e a gente tenta de novo
+    const other = !lent || !file.endsWith('?ok') ? await hooks.translate?.(file) : null;
+    if (other) return openVideo(other + '?ok');
     throw new Error('formato');
   }
   // gravação de tela costuma vir sem duração: ir até o fim faz ela aparecer
@@ -101,6 +107,14 @@ export async function openVideo(file) {
       el.pause();
       el.currentTime = t;
     },
+    // um instante exato do que sai, em segundos: espera o quadro chegar
+    async at(t) {
+      const want = Math.min(cut.a + t * cut.rate, Math.max(cut.a, end() - 0.001));
+      if (Math.abs(el.currentTime - want) < 1e-4) return;
+      el.currentTime = want;
+      await once(el, ['seeked', 'error'], 5000);
+    },
+    part: () => ({ from: cut.a, long: end() - cut.a, rate: cut.rate }),
     isPlaying: () => playing,
     setPlaying(v) {
       playing = v;

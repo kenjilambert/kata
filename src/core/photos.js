@@ -3,7 +3,10 @@
 // então o histórico e a Galeria reabrem com ela sem repetir o arquivo.
 const DB = 'kata-photos';
 const STORE = 'photos';
-export const PHOTO_SIDE = 2400;
+import { isDesktop } from './desktop.js';
+
+// no programa de computador a memória é outra: a foto entra quase inteira
+export const PHOTO_SIDE = isDesktop ? 6000 : 2400;
 let dbp = null;
 
 function open() {

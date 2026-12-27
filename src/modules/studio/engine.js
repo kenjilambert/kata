@@ -4,6 +4,7 @@
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
 import { steadyRecorder, recNow } from '../../core/film.js';
+import { isDesktop } from '../../core/desktop.js';
 import { unmatte } from '../../core/psd.js';
 import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
 import { layerAt, animated } from './timeline.js';
@@ -40,7 +41,7 @@ const ADJ = ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu', 'ex', 'gm', 'vi',
 export function createPhotoEngine(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('sem WebGL2');
-  const maxSide = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
+  const maxSide = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), isDesktop ? 16384 : 8192);
   let onLost = null;
   let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -1364,6 +1365,34 @@ export function createPhotoEngine(canvas) {
   }
 
   /**
+   * n quadros na mão, sem relógio nenhum. at(i) prepara o quadro (ex.: leva o
+   * vídeo até ele) e devolve o instante da volta; put(i, canvas) recebe cada um.
+   */
+  async function exportSteps(W, H, n, at, put, setup) {
+    if (rec) return;
+    const home = [canvas.width, canvas.height];
+    const fit = Math.min(1, maxSide / Math.max(W, H));
+    rec = { recorder: null };
+    try {
+      setup?.();
+      canvas.width = Math.round(W * fit);
+      canvas.height = Math.round(H * fit);
+      rehearse(0);
+      for (let i = 0; i < n && !dead; i++) {
+        draw(await at(i));
+        if ((await put(i, canvas)) === false) break;
+      }
+    } finally {
+      rec = null;
+      if (!dead) {
+        [canvas.width, canvas.height] = home;
+        draw(time());
+        invalidate();
+      }
+    }
+  }
+
+  /**
    * As camadas uma por uma, de baixo pra cima, pro PSD. put recebe cada uma
    * assim que fica pronta, e a última chamada traz a arte inteira em flat.
    */
@@ -1624,7 +1653,7 @@ export function createPhotoEngine(canvas) {
     readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
-    exportPNG, exportFrames, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportFrames, exportSteps, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),
