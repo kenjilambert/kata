@@ -10,6 +10,7 @@
 import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
+import { createFinish } from '../../core/finish.js';
 import { sizeFor } from '../../core/exportSize.js';
 import { buildMaze, mazeDims, MAZE_PERIOD } from './maze.js';
 
@@ -1853,8 +1854,14 @@ export function createIllusionEngine(canvas) {
     return playing ? (performance.now() - t0) / 1000 : tPaused;
   }
 
+  const finish = createFinish(gl);
   function draw(t, taps = 2) {
     if (!opts.palette) return;
+    if (drawArt(t, taps) === false) return;
+    // gravando, uma volta do acabamento por vídeo: o fim emenda no começo
+    finish(opts, rec ? (t - rec.t0) / rec.D : t / 8, !!opts.motion);
+  }
+  function drawArt(t, taps) {
     if (!rec) {
       lookCur[0] += (lookTo[0] - lookCur[0]) * 0.16;
       lookCur[1] += (lookTo[1] - lookCur[1]) * 0.16;

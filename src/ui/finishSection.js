@@ -1,0 +1,46 @@
+// A parte Acabamento do painel: a mesma em Textura, Fontes e Ilusão.
+import { createSlider } from './controls/slider.js';
+import { createSection } from './controls/section.js';
+import { createButton } from './controls/button.js';
+import { getLang } from '../core/i18n.js';
+import { FINISH, FINISH_NEEDS, FINISH_ZERO, finishOn } from '../core/finish.js';
+
+const WORDS = {
+  pt: { title: 'Acabamento', clear: 'Limpar acabamento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
+  en: { title: 'Finishing', clear: 'Clear finishing', svg: 'SVG leaves without the finishing. PNG, GIF and video keep it.' },
+};
+let open = false; // fica como a pessoa deixou
+
+export function createFinishSection({ state, update, rebuild, svg = false }) {
+  const w = WORDS[getLang()] || WORDS.pt;
+  const en = getLang() === 'en' ? 1 : 0;
+  let was = finishOn(state);
+  const rows = {};
+  const shown = () => Object.entries(FINISH_NEEDS).forEach(([k, by]) => (rows[k].hidden = !state[by]));
+  const els = FINISH.map(([k, ...names]) => {
+    const [, , min, max, unit] = names;
+    return (rows[k] = createSlider({
+      label: names[en], min, max, step: 1, soft: max > 200, value: state[k] || 0, def: 0, formatValue: (v) => `${v}${unit}`,
+      onChange: (v) => {
+        state[k] = v;
+        update();
+        shown();
+        // o aviso e o botão de limpar só existem com algo ligado
+        const on = finishOn(state);
+        if (on !== was) ((was = on), (foot.hidden = !on));
+      },
+    }).el);
+  });
+  shown();
+  const foot = document.createElement('div');
+  foot.className = 'ob-stack';
+  foot.hidden = !was;
+  if (svg) {
+    const p = document.createElement('p');
+    p.className = 'control-hint';
+    p.textContent = w.svg;
+    foot.appendChild(p);
+  }
+  foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
+  return createSection(w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
+}

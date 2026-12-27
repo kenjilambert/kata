@@ -26,6 +26,7 @@ import { TAPE } from './effects-tape.js';
 import { MAKE } from './effects-make.js';
 import { CROSS } from './effects-cross.js';
 import { NEON } from './effects-neon.js';
+import { LAB } from './effects-lab.js';
 import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
 import { cleanPath } from './warp.js';
@@ -544,7 +545,7 @@ export const EFFECTS = [
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }));
-EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }));
+EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa

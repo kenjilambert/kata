@@ -13,6 +13,8 @@ import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { FINISH_ZERO, FINISH_RANGES, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
@@ -204,6 +206,7 @@ export const typeState = {
   // cada linha na largura do quadro
   fitWidth: false,
   seed: 1,
+  ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(typeState);
 
@@ -238,6 +241,7 @@ const PRESETS = [
 // ---------- link ----------
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
+  ...FINISH_RANGES,
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
   glow: [0, 300], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 300], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], seed: [1, 996],
 };
@@ -671,6 +675,7 @@ export const typeModule = {
       S.seed = 1 + Math.floor(Math.random() * 996);
       S.letters = {};
       sel = -1;
+      rollFinish(S);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
       loadFont();
@@ -969,6 +974,7 @@ export const typeModule = {
       if (S.bgPat === 'full') bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
       bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
+      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true }));
 
       // letra a letra
       if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));

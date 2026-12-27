@@ -16,6 +16,7 @@ import { outlinePath } from '../../core/trace.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
+import { createFinish2D } from '../../core/finish.js';
 import { relativeLuminance } from '../../core/color.js';
 import { WAY_SEC, pairUp, wordDelay, localProgress, travel, dropPlan, fallLoop, bestWrap, rnd } from './moves.js';
 
@@ -1561,6 +1562,8 @@ export function createTypeEngine(canvas) {
     if (!opts) return false;
     return opts.motion !== 'none' || !!wordTiming() || (opts.repeat && opts.marquee) || (slicing() && opts.sliceMove) || (opts.curveMove && (opts.curve || 'none') !== 'none');
   }
+  const finish = createFinish2D();
+  const finishTo = (c, t) => finish.run(c, opts, t / period(), animating());
   function draw(t = time()) {
     if (!opts) return;
     // o mouse chega de leve
@@ -1571,6 +1574,7 @@ export function createTypeEngine(canvas) {
     while (bursts.length && now - bursts[0].t > 3500) bursts.shift();
     const L = getLayout(canvas.width, canvas.height);
     paint(ctx, L, t, true);
+    finishTo(canvas, t);
   }
   function tick() {
     raf = 0;
@@ -1695,6 +1699,7 @@ export function createTypeEngine(canvas) {
     const g = c.getContext('2d');
     if (!g) throw new Error('Canvas grande demais para gerar PNG');
     paint(g, L, t, false, opaque);
+    finishTo(c, t);
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
@@ -1783,6 +1788,7 @@ export function createTypeEngine(canvas) {
     }
     const v = rec.canvas;
     paint(rec.ctx, getLayout(v.width, v.height, rec.k), rec.from + t, false, true);
+    finishTo(v, rec.from + t);
     rec.track.requestFrame?.();
     // a prévia mostra o que está sendo gravado, inteiro (o formato pode ter
     // mudado no meio)
@@ -1840,6 +1846,7 @@ export function createTypeEngine(canvas) {
 
   function dispose() {
     disposed = true;
+    finish.dispose();
     cancelAnimationFrame(raf);
     raf = 0;
     playing = false;

@@ -7,6 +7,8 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { FINISH_ZERO, FINISH_RANGES, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
@@ -312,6 +314,7 @@ export const illusionState = {
   mixShape: 1,
   mixKind3: 'none',
   mixKind4: 'none',
+  ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
 
@@ -364,6 +367,7 @@ const MIX_N = { invert: 2, halves: 2, checker: 4, shape: 1, turns: 6 };
 // limites dos números, os mesmos do painel: um link mexido não trava a placa
 const PCT = [0, 100];
 const RANGES = {
+  ...FINISH_RANGES,
   density: [6, 64], seed: [1, 997], shapeSize: [40, 100], colorShift: [0, 11], infCells: [2, 10], infTurn: [0, 45],
   tilt: PCT, depth: PCT, arms: [1, 4], mortar: PCT, trail: PCT, diskQ: [3, 10], hidden: [0, 15], slices: PCT, sliceN: [2, 48],
   misreg: [0, 500], steps: [6, 10], warp: [0, 600], avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
@@ -575,6 +579,8 @@ export const illusionModule = {
       engine.setOptions({
         ...S,
         ...(play ? PLAYING : null),
+        // escolhendo a porta do labirinto, o clique tem que cair onde se vê
+        ...(picking ? FINISH_ZERO : null),
         textColor: tcols[Math.min(tcols.length - 1, S.textColor || 0)],
         speed: SPEEDS[S.speed] ?? 1,
         palette: illusionPalette(),
@@ -586,7 +592,7 @@ export const illusionModule = {
       history?.recordSoon();
     }
     // jogar: o labirinto reto, inteiro e sem a resposta (nada disso muda o S)
-    const PLAYING = { mazePath: false, zoom: 100, center: [0, 0], repeat: 1, twist: 0, mixOn: false, margin: 0, cut: 0, slices: 0, misreg: 0, warp: 0, text: '', grid: 0, shapesOn: false };
+    const PLAYING = { ...FINISH_ZERO, mazePath: false, zoom: 100, center: [0, 0], repeat: 1, twist: 0, mixOn: false, margin: 0, cut: 0, slices: 0, misreg: 0, warp: 0, text: '', grid: 0, shapesOn: false };
     let play = null;
     quitPlay = stopPlay;
     function stopPlay() {
@@ -1040,6 +1046,7 @@ export const illusionModule = {
       S.mazePick = false;
       setPicking(0);
       // de vez em quando, uma segunda figura entra junto
+      rollFinish(S, 0.22);
       S.mixOn = Math.random() < 0.18;
       S.mixWay = pick(['invert', 'halves', 'checker', 'shape']);
       S.mixKind = pick(KINDS.filter((x) => x !== S.kind && x !== 'stereo'));
@@ -1387,6 +1394,7 @@ export const illusionModule = {
       fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 600, step: 1, soft: true, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
       fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 500, step: 1, soft: true, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
+      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false }));
 
       // texto: um título por cima, recortado ou com a figura dentro
       const textArea = document.createElement('textarea');
