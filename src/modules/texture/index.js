@@ -215,7 +215,7 @@ const PRESETS = [
 
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
-  scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [50, 250, 5], bright: [-50, 50, 1], amount: [0, 100, 5], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
+  scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
   detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], bands: [3, 24, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
@@ -630,7 +630,7 @@ export const textureModule = {
       }).el;
     }
     const slider = (key, min, max, step, fmt = (v) => `${v}%`) =>
-      createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
+      createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], soft: max > 200, formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
@@ -880,8 +880,8 @@ export const textureModule = {
 
       // ajustes da imagem
       const adjEls = [
-        slider('contrast', 50, 250, 5),
-        createSlider({ label: tl('bright'), min: -50, max: 50, step: 1, value: S.bright, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.bright = v), update()) }).el,
+        slider('contrast', 10, 600, 1),
+        createSlider({ label: tl('bright'), min: -60, max: 60, step: 1, value: S.bright, def: DEFAULT_STATE.bright, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.bright = v), update()) }).el,
         toggle('invert'),
         toggle('posterize', true),
       ];
@@ -892,7 +892,7 @@ export const textureModule = {
 
       // distorção
       const distEls = [seg('dist', ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'], { rebuild: true })];
-      if (S.dist !== 'none') distEls.push(slider('amount', 0, 100, 5));
+      if (S.dist !== 'none') distEls.push(slider('amount', 0, 500, 1));
       distEls.push(toggle('lens'), hint(tl('lensHint')));
       sidebar.appendChild(createSection(tl('dist'), distEls, { id: 'tx-dist' }));
 

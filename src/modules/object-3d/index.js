@@ -1098,9 +1098,10 @@ export const objectModule = {
     }
 
     // --- helpers de controle ---
-    function slider(key, min, max, step, { fmt, structural = true, scale = 1, label } = {}) {
+    function slider(key, min, max, step, { fmt, structural = true, scale = 1, label, soft = false } = {}) {
       const s = createSlider({
         label: label ?? tl(key),
+        soft,
         min,
         max,
         step,
@@ -1646,7 +1647,7 @@ export const objectModule = {
         if (S.cubeH !== S.cubeN) formEls.push(hint(tl('towerHint')));
         formEls.push(toggle('voidCube'));
       }
-      if (isRubik && pzKind !== 'mosaic' && !S.assembled) formEls.push(slider('explode', 0, 150, 1, { fmt: pct, scale: 100 }));
+      if (isRubik && pzKind !== 'mosaic' && !S.assembled) formEls.push(slider('explode', 0, 500, 1, { soft: true, fmt: pct, scale: 100 }));
       if (isObj)
         formEls.push(
           seg('modelUp', [

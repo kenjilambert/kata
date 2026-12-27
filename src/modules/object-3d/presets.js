@@ -407,7 +407,7 @@ const RANGES = {
   meshDensity: [2, 30],
   outlineW: [1, 24],
   flatLineW: [1, 10],
-  explode: [0, 1.5],
+  explode: [0, 5],
   zoom: [0.4, 3],
   fov: [10, 110],
 };
