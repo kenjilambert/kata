@@ -58,7 +58,7 @@ export const MORE = ({ r, n, s, b, d }) => {
     {
       id: 'swapc', g: 'image', n: ['Trocar uma cor', 'Replace a color'],
       p: [r('from', 'Cor de saída', 'From hue', 0, 360, 1, 5, '°'), r('to', 'Vira', 'Becomes', 0, 360, 1, 205, '°'), r('tol', 'Alcance', 'Range', 1, 180, 1, 40, '°', 20, 70), r('soft', 'Maciez', 'Softness', 0, 100, 1, 40, '%', 20, 70), r('sat', 'Saturação', 'Saturation', -100, 200, 1, 0, '%', -20, 60), r('light', 'Luz', 'Light', -100, 100, 1, 0, '%', -20, 20)],
-      glsl: `${HUE} vec4 fx(vec2 uv){ vec3 c=S(uv).rgb,h=toH(c); float e=abs(fract(h.x-uP[0]/360.+.5)-.5)*360.; float m=(1.-smoothstep(uP[2]*(1.-uP[3]*.0099),uP[2]+.5,e))*smoothstep(.04,.16,h.y); vec3 o=turnH(c,radians(uP[1]-uP[0])+uMv*uPh); float l=lum(o); o=mix(vec3(l),o,1.+uP[4]*.01); o=uP[5]>0.?mix(o,vec3(1.),uP[5]*.007):o*(1.+uP[5]*.0085); return vec4(mix(c,clamp(o,0.,1.),m),1.); }`,
+      glsl: `${HUE} vec4 fx(vec2 uv){ vec3 c=S(uv).rgb,h=toH(c); float e=abs(fract(h.x-uP[0]/360.+.5)-.5)*360.; float m=(1.-smoothstep(uP[2]*(1.-uP[3]*.0099),uP[2]+.5,e))*smoothstep(.04,.16,h.y); vec3 o=turnH(c,radians(uP[1]-uP[0])+TURN*uPh); float l=lum(o); o=mix(vec3(l),o,1.+uP[4]*.01); o=uP[5]>0.?mix(o,vec3(1.),uP[5]*.007):o*(1.+uP[5]*.0085); return vec4(mix(c,clamp(o,0.,1.),m),1.); }`,
     },
     {
       id: 'limit', g: 'image', n: ['Só duas cores', 'Threshold'], ramp: 'order',
@@ -75,7 +75,7 @@ export const MORE = ({ r, n, s, b, d }) => {
     {
       id: 'emboss', g: 'focus', n: ['Alto-relevo', 'Emboss'],
       p: [r('amt', 'Força', 'Strength', 0, 300, 1, 100, '%', 50, 180), r('size', 'Grossura', 'Thickness', 1, 24, 1, 3, 'px', 2, 7), r('angle', 'De onde vem a luz', 'Light angle', 0, 360, 1, 135, '°'), r('color', 'Cor da foto', 'Photo color', 0, 100, 1, 60, '%')],
-      glsl: `vec4 fx(vec2 uv){ float a=radians(uP[2])+uMv*uPh; vec2 e=vec2(cos(a),sin(a))*uP[1]*uU*.5/uRes; float k=(lum(S(uv-e).rgb)-lum(S(uv+e).rgb))*uP[0]*.012; vec3 c=S(uv).rgb; return vec4(clamp(mix(vec3(.5),c,uP[3]*.01)+k,0.,1.),1.); }`,
+      glsl: `vec4 fx(vec2 uv){ float a=radians(uP[2])+TURN*uPh; vec2 e=vec2(cos(a),sin(a))*uP[1]*uU*.5/uRes; float k=(lum(S(uv-e).rgb)-lum(S(uv+e).rgb))*uP[0]*.012; vec3 c=S(uv).rgb; return vec4(clamp(mix(vec3(.5),c,uP[3]*.01)+k,0.,1.),1.); }`,
     },
     {
       id: 'displace', g: 'bend', n: ['A foto empurra a foto', 'Photo pushes itself'], mip: true,
@@ -85,7 +85,7 @@ export const MORE = ({ r, n, s, b, d }) => {
     {
       id: 'ripple', g: 'bend', n: ['Pedra na água', 'Ripples'],
       p: [r('amt', 'Força', 'Strength', 0, 400, 1, 50, '%', 20, 110), n('n', 'Quantas ondas', 'How many waves', 1, 60, 1, 9, 4, 18), r('fade', 'Some pra fora', 'Fades outward', 0, 100, 1, 40, '%'), r('shine', 'Brilho', 'Shine', 0, 100, 1, 30, '%', 0, 60)],
-      glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); float r=length(p); float w=r*uP[1]*12.566-uMv*uPh*2.; float k=exp(-r*uP[2]*.06); vec2 d=p/max(r,1e-3); vec3 c=S(iQ(p+d*sin(w)*uP[0]*.0004*k)).rgb; return vec4(clamp(c+cos(w)*k*uP[3]*.003,0.,1.),1.); }`,
+      glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); float r=length(p); float w=r*uP[1]*12.566-TURN*uPh*2.; float k=exp(-r*uP[2]*.06); vec2 d=p/max(r,1e-3); vec3 c=S(iQ(p+d*sin(w)*uP[0]*.0004*k)).rgb; return vec4(clamp(c+cos(w)*k*uP[3]*.003,0.,1.),1.); }`,
     },
     {
       id: 'persp', g: 'bend', n: ['Virar em 3D', 'Tilt in 3D'],

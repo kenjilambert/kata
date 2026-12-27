@@ -35,7 +35,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'droste', g: 'bend', n: ['Foto dentro da foto', 'Photo inside photo'], mip: true,
       p: [r('size', 'Cada cópia encolhe', 'Each copy shrinks', 15, 95, 1, 62, '%', 40, 80), n('arms', 'Voltas da espiral', 'Spiral arms', -6, 6, 1, 1, -2, 2), r('turn', 'Giro', 'Turn', 0, 360, 1, 0, '°'), r('zoom', 'Entrar na foto', 'Go into the photo', 0, 100, 1, 0, '%')],
-      glsl: `vec4 fx(vec2 uv){ vec2 p=rot(radians(uP[2]))*Q(uv); float L=-log(1.-uP[0]*.01); float x=log(length(p)+1e-6), a=atan(p.y,p.x), k=uP[1]*L/6.2831853; vec2 w=vec2(x+k*a,a-k*x); w.x-=(uP[3]*.01+uMv*uPh/6.2831853)*L;
+      glsl: `vec4 fx(vec2 uv){ vec2 p=rot(radians(uP[2]))*Q(uv); float L=-log(1.-uP[0]*.01); float x=log(length(p)+1e-6), a=atan(p.y,p.x), k=uP[1]*L/6.2831853; vec2 w=vec2(x+k*a,a-k*x); w.x-=(uP[3]*.01+TURN*uPh/6.2831853)*L;
         vec2 q=exp(w.x)*vec2(cos(w.y),sin(w.y)); vec2 h=.5*uRes/max(uRes.x,uRes.y); float m=max(abs(q.x)/h.x,abs(q.y)/h.y); float c=floor(log(m)/L)+1.; q*=exp(-c*L); float lod=max(0.,log2(length(q)*sqrt(1.+k*k)/max(1e-4,length(p)))); return SL(q/h*.5+.5,lod); }`,
     },
     {
@@ -69,7 +69,7 @@ export const NEW = ({ r, n, s, b, d }) => {
       id: 'bits', g: 'break', n: ['Bits trocados', 'Swapped bits'],
       p: [s('kind', 'Conta', 'Math', [['Um ou outro', 'One or the other'], ['Os dois juntos', 'Both together'], ['Qualquer um', 'Either one'], ['Vira do avesso', 'Bits reversed']], 3), n('bits', 'Bits que entram', 'Bits used', 1, 8, 1, 3, 1, 5), r('dist', 'Distância', 'Distance', 0, 300, 1, 18, '%', 4, 60), r('angle', 'Direção', 'Direction', 0, 360, 1, 90, '°'), b('gray', 'Mantém as cores', 'Keep the colors', 0)],
       show: { dist: (v) => v.kind < 3, angle: (v) => v.kind < 3 },
-      glsl: `${MIR} ivec3 I(vec3 c){ return ivec3(clamp(c,0.,1.)*255.+.5); } vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; float a=radians(uP[3])+uMv*uPh; vec2 o=vec2(cos(a),sin(a))*uP[2]*.005; vec3 e=MR(iQ(Q(uv)+o),0.).rgb; if(uP[4]>.5){ c=vec3(lum(c)); e=vec3(lum(e)); } int N=int(uP[1]), K=((1<<N)-1)<<(8-N); ivec3 A=I(c),B=I(e),R; int m=int(uP[0]);
+      glsl: `${MIR} ivec3 I(vec3 c){ return ivec3(clamp(c,0.,1.)*255.+.5); } vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; float a=radians(uP[3])+TURN*uPh; vec2 o=vec2(cos(a),sin(a))*uP[2]*.005; vec3 e=MR(iQ(Q(uv)+o),0.).rgb; if(uP[4]>.5){ c=vec3(lum(c)); e=vec3(lum(e)); } int N=int(uP[1]), K=((1<<N)-1)<<(8-N); ivec3 A=I(c),B=I(e),R; int m=int(uP[0]);
         if(m==0) R=A^(B&K); else if(m==1) R=(A&~K)|((A&B)&K); else if(m==2) R=A|(B&K); else { R=ivec3(0); for(int i=0;i<8;i++){ int j=i<N?N-1-i:i; R|=((A>>(7-i))&1)<<(7-j); } }
         vec3 r=vec3(R)/255.; if(uP[4]>.5){ vec3 q=S(uv).rgb; float l=max(.02,lum(q)); r=q*r.r/l; r=mix(vec3(lum(r)),r,.9); } return vec4(clamp(r,0.,1.),1.); }`,
     },
@@ -89,7 +89,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'photos', g: 'kata', n: ['Foto feita de fotos', 'Photo made of photos'], mip: true,
       p: [n('n', 'Fotos na largura', 'Photos across', 2, 80, 1, 5, 4, 14), r('mix', 'Aparece a foto grande', 'Big photo shows', 0, 100, 1, 55, '%', 40, 80), r('con', 'Contraste das pequenas', 'Small photo contrast', 0, 300, 5, 70, '%', 45, 120), s('turn', 'Vizinhas', 'Neighbors', [['Iguais', 'Same'], ['Espelhadas', 'Mirrored'], ['Giradas', 'Turned']], 1)],
-      glsl: `vec4 fx(vec2 uv){ vec2 N=vec2(uP[0],max(1.,floor(uP[0]*uRes.y/uRes.x+.5))); vec2 g=uv*N,id=floor(g),f=fract(g); vec3 A=vec3(0.); float al=max(0.,log2(uRes.x/uP[0])-2.); for(int i=0;i<16;i++) A+=SL((id+(vec2(float(i%4),float(i/4))+.5)*.25)/N,al).rgb; A/=16.; int m=int(uP[3]); if(m==1) f=mix(f,1.-f,mod(id,2.)); if(m==2) f=rot(1.5707963*floor(mod(id.x+id.y*2.+floor(uMv*uPh/6.2831853*4.),4.)+.5))*(f-.5)+.5;
+      glsl: `vec4 fx(vec2 uv){ vec2 N=vec2(uP[0],max(1.,floor(uP[0]*uRes.y/uRes.x+.5))); vec2 g=uv*N,id=floor(g),f=fract(g); vec3 A=vec3(0.); float al=max(0.,log2(uRes.x/uP[0])-2.); for(int i=0;i<16;i++) A+=SL((id+(vec2(float(i%4),float(i/4))+.5)*.25)/N,al).rgb; A/=16.; int m=int(uP[3]); if(m==1) f=mix(f,1.-f,mod(id,2.)); if(m==2) f=rot(1.5707963*floor(mod(id.x+id.y*2.+floor(TURN*uPh/6.2831853*4.),4.)+.5))*(f-.5)+.5;
         vec3 c=SL(clamp(f,.002,.998),max(0.,log2(uP[0])-1.2)).rgb; float M=lum(SL(vec2(.5),20.).rgb); vec3 o=A*(1.+(lum(c)-M)*uP[2]*.022)+(lum(c)-M)*uP[2]*.0016; return vec4(clamp(mix(c,o,uP[1]*.01),0.,1.),1.); }`,
     },
     {
@@ -108,7 +108,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'paths', g: 'kata', n: ['Caminhos', 'Paths'], mip: true, ramp: 'order',
       p: [n('n', 'Curvas na largura', 'Curves across', 3, 120, 1, 26, 12, 48), r('min', 'Mais fino', 'Thinnest', 0, 100, 1, 8, '%', 0, 25), r('max', 'Mais grosso', 'Thickest', 0, 100, 1, 88, '%', 60, 100), s('shape', 'Desenho', 'Drawing', [['Curvas', 'Curves'], ['Retas', 'Straight lines']], 0), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Uma cor', 'One color']], 0), swap, d()],
-      glsl: `${INK} vec4 fx(vec2 uv){ float s=uRes.x/uP[0]; vec2 px=uv*uRes,id=floor(px/s),f=fract(px/s); float t=lum(SL(uv,max(0.,log2(s*.6))).rgb); float h=hash(id+uP[6]*3.3+mod(floor(uMv*uPh/6.2831853*4.+hash(id)),4.)*5.); if(h<.5) f.x=1.-f.x; float e; if(uP[3]<.5) e=min(abs(length(f)-.5),abs(length(f-1.)-.5)); else e=min(abs(f.x+f.y-.5),abs(f.x+f.y-1.5))*.7071; float w=mix(uP[1],uP[2],smoothstep(.04,.9,t))*.0035; float m=smoothstep(w+.75/s,w-.75/s,e);
+      glsl: `${INK} vec4 fx(vec2 uv){ float s=uRes.x/uP[0]; vec2 px=uv*uRes,id=floor(px/s),f=fract(px/s); float t=lum(SL(uv,max(0.,log2(s*.6))).rgb); float h=hash(id+uP[6]*3.3+mod(floor(TURN*uPh/6.2831853*4.+hash(id)),4.)*5.); if(h<.5) f.x=1.-f.x; float e; if(uP[3]<.5) e=min(abs(length(f)-.5),abs(length(f-1.)-.5)); else e=min(abs(f.x+f.y-.5),abs(f.x+f.y-1.5))*.7071; float w=mix(uP[1],uP[2],smoothstep(.04,.9,t))*.0035; float m=smoothstep(w+.75/s,w-.75/s,e);
         vec3 c=SL(uv,max(0.,log2(s))).rgb; int k=int(uP[4]); vec3 q=k==1?c:k==2?uRamp[max(0,uRn-1)]:uRn<2?uRamp[0]:uRamp[1+int(clamp(t*1.2,0.,.999)*float(uRn-1))]; return vec4(mix(uRamp[0],q,m),1.); }`,
     },
     // ---- pontilhar ----
@@ -116,7 +116,7 @@ export const NEW = ({ r, n, s, b, d }) => {
       id: 'finger', g: 'dither', n: ['Impressão digital', 'Fingerprint'], mip: true, ramp: 'order',
       p: [px('size', 'Tamanho das linhas', 'Line size', 3, 90, 11, 7, 24), r('follow', 'Segue a foto', 'Follows the photo', 0, 100, 1, 80, '%', 50, 100), r('tone', 'Contraste', 'Contrast', 0, 200, 1, 100, '%', 70, 140), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Duas cores', 'Two colors']], 0), swap, d()],
       glsl: `${INK} float dirAt(vec2 u){ vec2 e=vec2(uP[0]*uU*2.2)/uRes; float l=log2(uP[0]*uU*2.); vec2 g=vec2(lum(SL(u+vec2(e.x,0.),l).rgb)-lum(SL(u-vec2(e.x,0.),l).rgb),lum(SL(u+vec2(0.,e.y),l).rgb)-lum(SL(u-vec2(0.,e.y),l).rgb)); float a=noise(u*uRes/(uP[0]*uU*26.)+uP[5])*6.2831853; vec2 q=vec2(cos(a),sin(a))*.05; float k=uP[1]*.01; g=g*k*1.4+q*(1.02-k); return atan(g.y,g.x); }
-        vec4 fx(vec2 uv){ float s=uP[0]*uU*1.7; vec2 p=uv*uRes/s, g=floor(p); float v=0.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++) for(int k=0;k<2;k++){ vec2 c=g+vec2(float(i),float(j)); c+=vec2(hash(c+float(k)*19.+uP[5]),hash(c+float(k)*19.+53.+uP[5])); vec2 q=p-c; float w=exp(-dot(q,q)*2.6); if(w<.02) continue; float a=dirAt(c*s/uRes); v+=w*cos(dot(q,vec2(cos(a),sin(a)))*10.7+hash(c+3.)*2.2+uMv*uPh); }
+        vec4 fx(vec2 uv){ float s=uP[0]*uU*1.7; vec2 p=uv*uRes/s, g=floor(p); float v=0.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++) for(int k=0;k<2;k++){ vec2 c=g+vec2(float(i),float(j)); c+=vec2(hash(c+float(k)*19.+uP[5]),hash(c+float(k)*19.+53.+uP[5])); vec2 q=p-c; float w=exp(-dot(q,q)*2.6); if(w<.02) continue; float a=dirAt(c*s/uRes); v+=w*cos(dot(q,vec2(cos(a),sin(a)))*10.7+hash(c+3.)*2.2+TURN*uPh); }
         float t=lum(SL(uv,2.).rgb); float x=v*.62+(t-.46)*uP[2]*.032; float m=smoothstep(-.09,.09,x); int k=int(uP[3]); vec3 c=k==1?SL(uv,3.).rgb*1.15:k==2?uRamp[max(0,uRn-1)]:uRn<2?uRamp[0]:uRamp[1+int(clamp(t*1.15,0.,.999)*float(uRn-1))]; return vec4(clamp(mix(uRamp[0],c,m),0.,1.),1.); }`,
     },
     {
@@ -127,7 +127,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'squig', g: 'dither', n: ['Linha que treme', 'Shaky lines'], mip: true, ramp: 'order',
       p: [n('n', 'Linhas', 'Lines', 6, 200, 1, 58, 30, 90), r('amt', 'Tremor', 'Shake', 0, 300, 1, 100, '%', 60, 160), r('freq', 'Aperto', 'Tightness', 5, 300, 1, 90, '%', 50, 160), r('thick', 'Grossura', 'Thickness', 5, 100, 1, 24, '%', 14, 40), r('angle', 'Ângulo', 'Angle', 0, 180, 1, 0, '°'), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Duas cores', 'Two colors']], 0), swap],
-      glsl: `${INK} vec4 fx(vec2 uv){ mat2 R=rot(radians(uP[4])); vec2 p=R*Q(uv); float N=uP[0], y=p.y*N, best=9., bt=0.; float W=uP[2]*.01*N*2.4; for(int i=-1;i<2;i++){ float j=floor(y)+float(i); vec2 c=iQ(vec2(p.x,(j+.5)/N)*R); float t=lum(SL(c,max(0.,log2(max(uRes.x,uRes.y)/N*.7))).rgb); float A=smoothstep(.05,.95,t)*uP[1]*.0062, x=p.x*W+hash(vec2(j,3.))*6.28+uMv*uPh; float e=abs(y-(j+.5)-sin(x)*A)/sqrt(1.+pow(cos(x)*A*W/N,2.)); if(e<best){ best=e; bt=t; } }
+      glsl: `${INK} vec4 fx(vec2 uv){ mat2 R=rot(radians(uP[4])); vec2 p=R*Q(uv); float N=uP[0], y=p.y*N, best=9., bt=0.; float W=uP[2]*.01*N*2.4; for(int i=-1;i<2;i++){ float j=floor(y)+float(i); vec2 c=iQ(vec2(p.x,(j+.5)/N)*R); float t=lum(SL(c,max(0.,log2(max(uRes.x,uRes.y)/N*.7))).rgb); float A=smoothstep(.05,.95,t)*uP[1]*.0062, x=p.x*W+hash(vec2(j,3.))*6.28+TURN*uPh; float e=abs(y-(j+.5)-sin(x)*A)/sqrt(1.+pow(cos(x)*A*W/N,2.)); if(e<best){ best=e; bt=t; } }
         float w=uP[3]*.005*(.45+.9*bt), a=N/max(uRes.x,uRes.y)*.8; float m=smoothstep(w+a,w-a,best); int k=int(uP[5]); vec3 c=k==1?SL(uv,3.).rgb*1.2:k==2?uRamp[max(0,uRn-1)]:uRn<2?uRamp[0]:uRamp[1+int(clamp(bt*1.2,0.,.999)*float(uRn-1))]; return vec4(clamp(mix(uRamp[0],c,m),0.,1.),1.); }`,
     },
     {
@@ -147,7 +147,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'foil', g: 'light', n: ['Holográfico', 'Holographic foil'], mip: true, ramp: 'order',
       p: [r('amt', 'Força', 'Strength', 0, 100, 1, 75, '%', 45, 95), r('n', 'Faixas de cor', 'Color bands', 5, 600, 1, 90, '%', 40, 200), r('rel', 'Segue o relevo da foto', 'Follows the photo relief', 0, 400, 5, 130, '%', 60, 240), r('angle', 'Ângulo', 'Angle', 0, 360, 1, 35, '°'), r('spark', 'Purpurina', 'Glitter', 0, 100, 5, 30, '%', 0, 60), swap],
-      glsl: `vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; vec2 e=vec2(5.*uU)/uRes; vec2 g=vec2(lum(SL(uv+vec2(e.x,0.),2.5).rgb)-lum(SL(uv-vec2(e.x,0.),2.5).rgb),lum(SL(uv+vec2(0.,e.y),2.5).rgb)-lum(SL(uv-vec2(0.,e.y),2.5).rgb)); float l=lum(SL(uv,3.).rgb),a=radians(uP[3]); vec2 p=Q(uv); float w=dot(p,vec2(cos(a),sin(a)))*uP[1]*.03+(l*1.5+dot(g,vec2(cos(a),sin(a)))*2.5)*uP[2]*.01+noise(p*5.)*.35+uMv*uPh/6.2831853; vec2 q=floor(uv*uRes/(2.*uU)); float h=hash(q); w+=(h-.5)*uP[4]*.004;
+      glsl: `vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; vec2 e=vec2(5.*uU)/uRes; vec2 g=vec2(lum(SL(uv+vec2(e.x,0.),2.5).rgb)-lum(SL(uv-vec2(e.x,0.),2.5).rgb),lum(SL(uv+vec2(0.,e.y),2.5).rgb)-lum(SL(uv-vec2(0.,e.y),2.5).rgb)); float l=lum(SL(uv,3.).rgb),a=radians(uP[3]); vec2 p=Q(uv); float w=dot(p,vec2(cos(a),sin(a)))*uP[1]*.03+(l*1.5+dot(g,vec2(cos(a),sin(a)))*2.5)*uP[2]*.01+noise(p*5.)*.35+TURN*uPh/6.2831853; vec2 q=floor(uv*uRes/(2.*uU)); float h=hash(q); w+=(h-.5)*uP[4]*.004;
         float R=float(max(1,uRn)), x=fract(w)*R; int i=int(x), j=int(mod(float(i)+1.,R)); vec3 k=mix(uRamp[i],uRamp[j],smoothstep(.15,.85,fract(x))); float sp=pow(.5+.5*sin(w*12.566+g.x*9.),6.); vec3 o=k*(.35+lum(c)*1.05)+sp*.22+step(1.-uP[4]*.0006,h)*.5; return vec4(clamp(mix(c,o,uP[0]*.01),0.,1.),1.); }`,
     },
   ];
@@ -159,7 +159,7 @@ export const HANDMADE = ({ r, n, s, b }) => [
     id: 'follow', g: 'bend', n: ['Seguir o caminho', 'Follow a path'], path: true,
     p: [s('kind', 'Jeito', 'Style', [['Puxa', 'Pulls'], ['Onda', 'Wave'], ['Fita', 'Ribbon'], ['Abre', 'Opens'], ['Enrola', 'Curls']], 0), r('amt', 'Força', 'Strength', -400, 400, 1, 190, '%', 40, 220), r('size', 'Largura', 'Width', 1, 120, 1, 42, '%', 12, 60), n('n', 'Repetições', 'Repeats', 1, 60, 1, 8, 3, 16)],
     show: { n: (v) => v.kind === 1 || v.kind === 2 || v.kind === 4, amt: (v) => v.kind !== 2 },
-    glsl: `vec4 fx(vec2 uv){ vec4 k=textureLod(uAux,uv,0.); vec2 asp=vec2(uRes.x/uRes.y,1.); float W=uP[2]*.01, d=k.y, g=max(0.,1.-abs(d)/W); g=g*g*(3.-2.*g); vec2 T=k.zw, N=vec2(-T.y,T.x); g*=smoothstep(-.06,.02,k.x)*smoothstep(1.06,.98,k.x); float A=uP[1]*.01, ph=uMv*uPh; int m=int(uP[0]);
+    glsl: `vec4 fx(vec2 uv){ vec4 k=textureLod(uAux,uv,0.); vec2 asp=vec2(uRes.x/uRes.y,1.); float W=uP[2]*.01, d=k.y, g=max(0.,1.-abs(d)/W); g=g*g*(3.-2.*g); vec2 T=k.zw, N=vec2(-T.y,T.x); g*=smoothstep(-.06,.02,k.x)*smoothstep(1.06,.98,k.x); float A=uP[1]*.01, ph=TURN*uPh; int m=int(uP[0]);
       if(m==0) return S(uv-T*g*A*.24*(1.+.35*uMv*sin(uPh))/asp);
       if(m==1) return S(uv+N*g*A*.1*sin(k.x*uP[3]*6.2831853-ph)/asp);
       if(m==2){ if(abs(d)>W*.5||k.x<0.||k.x>1.) return S(uv); float x=k.x*uP[3]-ph/6.2831853; return S(vec2(1.-abs(mod(x,2.)-1.),clamp(d/W+.5,0.,1.))); }

@@ -384,7 +384,7 @@ export function createPhotoEngine(canvas) {
       tri();
     }
     past.n++;
-    past.at = performance.now();
+    past.at = clock;
     gl.activeTexture(gl.TEXTURE9);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.viewport(0, 0, w, h);
@@ -838,7 +838,7 @@ export function createPhotoEngine(canvas) {
       gl.uniform2f(u.uRes, w, h);
       gl.uniform2f(u.uC, C[0], C[1]);
       gl.uniform1f(u.uU, U);
-      gl.uniform1f(u.uPh, phase);
+      gl.uniform1f(u.uPh, phase); gl.uniform1f(u.uSec, loopSec());
       gl.uniform1f(u.uMv, mv);
       gl.uniform1f(u.uDot, dot);
       gl.uniform3fv(u.uBg, palette.bg);
@@ -1014,7 +1014,7 @@ export function createPhotoEngine(canvas) {
     }
     const wantPast = on.some((f) => FX[f.id].hist);
     const moving = (mv > 0 && playing) || shown.some((l) => media.get(l.src).live && !media.get(l.src).el.paused);
-    if (name === 'main' && wantPast && moving && !sizing && performance.now() - past.at >= 90) {
+    if (name === 'main' && wantPast && moving && !sizing && Math.abs(clock - past.at) >= 90) {
       keepFrame(P, w, h, common);
       if (on.some((f) => FX[f.id].flow)) measureFlow(w, h, common);
     }
@@ -1171,8 +1171,17 @@ export function createPhotoEngine(canvas) {
   }
 
   const phaseAt = (t) => ((t % loopSec()) / loopSec()) * Math.PI * 2;
+  // a memória dos efeitos de tempo anda no relógio do vídeo quando grava
+  let clock = 0;
+  // e já chega cheia no primeiro quadro: passa o fim da volta antes de começar
+  function rehearse(from) {
+    if (!playing || !opts.stack.some((f) => f.on && FX[f.id]?.hist)) return;
+    const back = Math.min(3, loopSec());
+    for (let i = Math.round(back * 30); i > 0; i--) draw(from + loopSec() - i / 30);
+  }
   function draw(t, now = false) {
     if (lost || dead || !canvas.width) return;
+    clock = rec ? t * 1000 : performance.now();
     const w = canvas.width;
     const h = canvas.height;
     // na tela, falta programa: fica o quadro de antes até a placa terminar
@@ -1328,6 +1337,30 @@ export function createPhotoEngine(canvas) {
   function exportPNG(W, H) {
     if (rec) return Promise.resolve(null);
     return atSize(W, H, () => new Promise((r) => canvas.toBlob(r, 'image/png')));
+  }
+
+  /** Uma volta inteira em PNGs, quadro a quadro. put(i, blob) recebe cada um. */
+  async function exportFrames(W, H, n, put) {
+    if (rec) return;
+    const home = [canvas.width, canvas.height];
+    const fit = Math.min(1, maxSide / Math.max(W, H));
+    rec = { recorder: null }; // a tela não desenha no meio
+    try {
+      canvas.width = Math.round(W * fit);
+      canvas.height = Math.round(H * fit);
+      rehearse(0);
+      for (let i = 0; i < n && !dead; i++) {
+        draw((i / n) * loopSec());
+        await put(i, await new Promise((r) => canvas.toBlob(r, 'image/png')));
+      }
+    } finally {
+      rec = null;
+      if (!dead) {
+        [canvas.width, canvas.height] = home;
+        draw(time());
+        invalidate();
+      }
+    }
   }
 
   /**
@@ -1541,9 +1574,10 @@ export function createPhotoEngine(canvas) {
     draw(time());
     const go = (sound) => {
       if (dead) return;
-      const film = file || sound ? null : steadyRecorder(canvas, { bits: 20e6 });
+      if (!file) rehearse(time());
+      const film = steadyRecorder(canvas, { bits: 20e6, pull: !!file || !!sound, sound });
       const stream = film?.stream || canvas.captureStream(0);
-      if (sound) stream.addTrack(sound);
+      if (sound && !film) stream.addTrack(sound);
       const mimeType = pickMime(!!sound);
       const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
       const chunks = [];
@@ -1589,7 +1623,7 @@ export function createPhotoEngine(canvas) {
     readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
-    exportPNG, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportFrames, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),

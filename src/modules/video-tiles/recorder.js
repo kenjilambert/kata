@@ -31,7 +31,7 @@ export function recordCanvas(canvas, audioTrack = null) {
   let discard = false;
   try {
     const mimeType = pickMimeType(Boolean(audioTrack));
-    const rec = (!audioTrack && steadyRecorder(canvas, { live: true })) || new MediaRecorder(new MediaStream(audioTrack ? [picture, audioTrack] : [picture]), {
+    const rec = steadyRecorder(canvas, { live: true, sound: audioTrack }) || new MediaRecorder(new MediaStream(audioTrack ? [picture, audioTrack] : [picture]), {
       ...(mimeType ? { mimeType } : {}),
       videoBitsPerSecond: BITS,
       audioBitsPerSecond: 192_000,

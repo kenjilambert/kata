@@ -7,12 +7,15 @@
 // null se este navegador não monta MP4 (aí quem chama usa o do navegador).
 const CODECS = ['avc1.640034', 'avc1.640033', 'avc1.64002a', 'avc1.4d002a', 'avc1.42e02a'];
 const BOXES = [[1920, 1080], [1080, 1920], [1920, 1920], [2560, 2560]];
+let aac = false; // dá pra gravar som em AAC?
 const ok = []; // [codec, largura, altura] que a máquina aceita
 
 (async () => {
   if (typeof VideoEncoder === 'undefined' || typeof document === 'undefined') return;
   // no Safari o codificador aceita os quadros e empaca: lá grava o do navegador
   if ('GestureEvent' in window) return;
+  const hear = typeof AudioEncoder !== 'undefined' && typeof MediaStreamTrackProcessor !== 'undefined';
+  aac = hear && !!(await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }).catch(() => null))?.supported;
   for (const [width, height] of BOXES) {
     for (const codec of CODECS) {
       const yes = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 16e6, framerate: 60, avc: { format: 'avc' } }).catch(() => null);
@@ -39,8 +42,44 @@ const box = (type, ...parts) => {
 const zeros = (n) => new Array(n).fill(0);
 const UNIT = [...u32(65536), ...zeros(12), ...u32(65536), ...zeros(12), ...u32(1073741824)]; // sem giro nem escala
 
-/** samples: { data, key, at } na ordem em que saíram; at é o lugar do quadro. */
-export function mp4({ width, height, fps, avcC, color, samples }) {
+// a trilha de som: AAC, 1024 amostras por pedaço
+function soundTrak({ rate, channels, asc, samples }, at) {
+  const ticks = samples.length * 1024;
+  const long = Math.round((ticks * 1000) / rate);
+  const tag = (id, ...parts) => {
+    const body = parts.flat();
+    return [id, body.length, ...body];
+  };
+  const esds = box('esds', u32(0), tag(3, u16(2), u8(0), tag(4, u8(0x40), u8(0x15), zeros(3), u32(192000), u32(192000), tag(5, [...asc])), tag(6, u8(2))));
+  return box(
+    'trak',
+    box('tkhd', u32(3), zeros(8), u32(2), zeros(4), u32(long), zeros(12), u16(256), zeros(2), UNIT, zeros(8)),
+    box(
+      'mdia',
+      box('mdhd', zeros(12), u32(rate), u32(ticks), u16(0x55c4), u16(0)),
+      box('hdlr', zeros(8), str('soun'), zeros(12), str('Kata'), u8(0)),
+      box(
+        'minf',
+        box('smhd', zeros(8)),
+        box('dinf', box('dref', u32(0), u32(1), box('url ', u32(1)))),
+        box(
+          'stbl',
+          box('stsd', u32(0), u32(1), box('mp4a', zeros(6), u16(1), zeros(8), u16(channels), u16(16), zeros(4), u16(rate), u16(0), esds)),
+          box('stts', u32(0), u32(1), u32(samples.length), u32(1024)),
+          box('stsc', u32(0), u32(1), u32(1), u32(samples.length), u32(1)),
+          box('stsz', u32(0), u32(0), u32(samples.length), samples.flatMap((s) => u32(s.length))),
+          box('stco', u32(0), u32(1), u32(at))
+        )
+      )
+    )
+  );
+}
+
+/**
+ * samples: { data, key, at } na ordem em que saíram; at é o lugar do quadro.
+ * sound: { rate, channels, asc, samples } ou nada.
+ */
+export function mp4({ width, height, fps, avcC, color, samples, sound = null }) {
   const n = samples.length;
   const tick = 1000; // unidades por quadro
   const scale = fps * tick;
@@ -53,10 +92,12 @@ export function mp4({ width, height, fps, avcC, color, samples }) {
   const nclx = color && MATRIX[color.matrix] !== undefined ? box('colr', str('nclx'), u16(PRIM[color.primaries] || 1), u16(TRANS[color.transfer] || 1), u16(MATRIX[color.matrix]), u8(color.fullRange ? 128 : 0)) : [];
   const avc1 = box('avc1', zeros(6), u16(1), zeros(16), u16(width), u16(height), u32(0x480000), u32(0x480000), u32(0), u16(1), zeros(32), u16(24), u16(65535), box('avcC', [...avcC]), nclx);
   const head = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'));
+  const size = samples.reduce((a, s) => a + s.data.length, 0);
+  const total = size + (sound ? sound.samples.reduce((a, s) => a + s.length, 0) : 0);
   const moov = (at) =>
     box(
       'moov',
-      box('mvhd', zeros(12), u32(1000), u32(long), u32(65536), u16(256), zeros(10), UNIT, zeros(24), u32(2)),
+      box('mvhd', zeros(12), u32(1000), u32(long), u32(65536), u16(256), zeros(10), UNIT, zeros(24), u32(3)),
       box(
         'trak',
         box('tkhd', u32(3), zeros(8), u32(1), zeros(4), u32(long), zeros(16), UNIT, u32(width * 65536), u32(height * 65536)),
@@ -81,31 +122,90 @@ export function mp4({ width, height, fps, avcC, color, samples }) {
             )
           )
         )
-      )
+      ),
+      sound ? soundTrak(sound, at + size) : []
     );
   // o índice vem antes da imagem: o vídeo começa a tocar sem baixar inteiro
   const start = head.length + moov(0).length + 8;
-  const size = samples.reduce((a, s) => a + s.data.length, 0);
-  return new Blob([Uint8Array.from([...head, ...moov(start), ...u32(size + 8), ...str('mdat')]), ...samples.map((s) => s.data)], { type: 'video/mp4' });
+  return new Blob([Uint8Array.from([...head, ...moov(start), ...u32(total + 8), ...str('mdat')]), ...samples.map((s) => s.data), ...(sound?.samples || [])], { type: 'video/mp4' });
 }
+
+// lê a trilha de som e devolve AAC. on(): agora é pra guardar?
+function soundTap(track, on, fail) {
+  const samples = [];
+  let info = null;
+  let asc = null;
+  let at = 0;
+  const enc = new AudioEncoder({
+    output(chunk, meta) {
+      if (meta?.decoderConfig?.description) asc = bytes(meta.decoderConfig.description);
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push(data);
+    },
+    error: fail,
+  });
+  const own = track.clone(); // parar a leitura não pode calar a trilha de quem chamou
+  const reader = new MediaStreamTrackProcessor({ track: own }).readable.getReader();
+  (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      try {
+        if (!on()) continue;
+        if (!info) {
+          info = { rate: value.sampleRate, channels: Math.min(2, value.numberOfChannels) };
+          enc.configure({ codec: 'mp4a.40.2', sampleRate: info.rate, numberOfChannels: value.numberOfChannels, bitrate: 192000 });
+        }
+        // emendado um no outro: a pausa não deixa buraco
+        const n = value.numberOfFrames;
+        const c = value.numberOfChannels;
+        const pcm = new Float32Array(n * c);
+        for (let i = 0; i < c; i++) value.copyTo(pcm.subarray(i * n, (i + 1) * n), { planeIndex: i, format: 'f32-planar' });
+        const next = new AudioData({ format: 'f32-planar', sampleRate: info.rate, numberOfFrames: n, numberOfChannels: c, timestamp: Math.round((at * 1e6) / info.rate), data: pcm });
+        at += n;
+        enc.encode(next);
+        next.close();
+      } finally {
+        value.close();
+      }
+    }
+  })().catch(fail);
+  return {
+    async end() {
+      await reader.cancel().catch(() => {});
+      own.stop();
+      if (enc.state === 'configured') await enc.flush();
+      if (enc.state !== 'closed') enc.close();
+      return info && asc && samples.length ? { ...info, asc, samples } : null;
+    },
+  };
+}
+const bytes = (d) => new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength);
 
 /**
  * live: false → quem chama desenha e pede cada quadro (requestFrame); o
  *   relógio é o do vídeo (now()), então a volta fecha exata mesmo se o
  *   computador engasgar.
  * live: true → filma a tela sozinho, no tempo de verdade, até stop().
+ * pull: true → no tempo de verdade, mas quem chama avisa cada desenho.
+ * sound: a trilha de áudio que vai junto (só com o relógio de verdade).
  */
-export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
+export function steadyRecorder(canvas, { live = false, pull = false, sound = null, bits = 16e6 } = {}) {
+  live ||= pull;
+  if (sound && (!aac || !live)) return null;
   const { width, height } = canvas;
   const fit = ok.find(([, w, h]) => width <= w && height <= h);
   if (!fit || width % 2 || height % 2) return null;
-  const fps = live ? 30 : 60;
+  const fps = live && !pull ? 30 : 60;
+  const voice = sound ? soundTap(sound, () => rec.state === 'recording' && !pausedAt, (err) => giveUp(err)) : null;
   const begin = performance.now();
   const samples = [];
   let next = 0; // o lugar do próximo quadro
   let setup = null;
   let failed = null;
   let raf = 0;
+  let pausedAt = 0;
   let t0 = 0;
   let alive = performance.now(); // a última vez que o codificador andou
   // empacou: desiste, e daqui em diante quem grava é o gravador do navegador
@@ -118,8 +218,10 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
     if (!live) return void rec.stop();
     cancelAnimationFrame(raf);
     try {
-      const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-      spare = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: bits });
+      const type = (sound ? ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/webm'] : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm']).find((m) => MediaRecorder.isTypeSupported(m));
+      const stream = canvas.captureStream(30);
+      if (sound) stream.addTrack(sound);
+      spare = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bits });
       rec.mimeType = spare.mimeType;
       spare.ondataavailable = (e) => rec.ondataavailable?.(e);
       spare.start();
@@ -152,15 +254,17 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
   // ao vivo: preenche os lugares até agora, sem deixar buraco
   const roll = () => {
     if (rec.state === 'inactive' || failed) return;
-    raf = requestAnimationFrame(roll);
+    if (!pull) raf = requestAnimationFrame(roll);
+    if (pausedAt) return;
     if (enc.encodeQueueSize <= fps) alive = performance.now();
     else return void (performance.now() - alive > 5000 && giveUp());
     const due = Math.floor(((performance.now() - t0) * fps) / 1000) + 1;
     // aba escondida ou máquina parada: não enche o arquivo de quadro parado
-    if (due - next > fps) return void (t0 = performance.now() - (next * 1000) / fps);
-    while (next < due) put();
+    // (com som não pula: a imagem sairia do compasso)
+    if (!sound && !pull && due - next > fps) return void (t0 = performance.now() - (next * 1000) / fps);
+    while (next < due && enc.encodeQueueSize <= fps) put();
   };
-  const track = { kind: 'video', requestFrame: () => !live && put(), stop() {} };
+  const track = { kind: 'video', requestFrame: () => (pull ? roll() : !live && put()), stop() {} };
   const rec = {
     state: 'inactive',
     mimeType: 'video/mp4',
@@ -173,18 +277,32 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
     now: () => (live ? performance.now() : begin + (next * 1000) / fps + (next ? 1e-3 : 0)),
     count: () => next / fps,
     get busy() {
+      if (live) return false;
       const full = enc.encodeQueueSize > 12;
       if (!full) alive = performance.now();
       else if (performance.now() - alive > 5000) giveUp();
       return full;
     },
+    // quem espera o gravador acordar: este já começa pronto
+    addEventListener: (name, fn) => name === 'start' && queueMicrotask(fn),
     start() {
       rec.state = 'recording';
       t0 = performance.now();
-      if (live) roll();
+      if (live && !pull) roll();
     },
-    pause() {},
-    resume() {},
+    pause() {
+      if (!live || rec.state !== 'recording') return;
+      pausedAt = performance.now();
+      rec.state = 'paused';
+      if (spare?.state === 'recording') spare.pause();
+    },
+    resume() {
+      if (rec.state !== 'paused') return;
+      t0 += performance.now() - pausedAt;
+      pausedAt = 0;
+      rec.state = 'recording';
+      if (spare?.state === 'paused') spare.resume();
+    },
     async stop() {
       if (rec.state === 'inactive') return;
       rec.state = 'inactive';
@@ -194,7 +312,9 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
         spare.onstop = () => rec.onstop?.();
         return spare.stop();
       }
+      let heard = null;
       try {
+        heard = voice && (await voice.end());
         if (enc.state === 'configured' && !failed) await Promise.race([enc.flush(), new Promise((_, no) => setTimeout(no, 15000, new Error('o codificador de vídeo parou')))]);
       } catch (err) {
         failed = failed || err;
@@ -202,8 +322,8 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
       }
       if (enc.state !== 'closed') enc.close();
       if (!failed && setup && samples.length) {
-        const avcC = new Uint8Array(setup.description.buffer || setup.description, setup.description.byteOffset || 0, setup.description.byteLength);
-        rec.ondataavailable?.({ data: mp4({ width, height, fps, avcC, color: setup.colorSpace, samples }) });
+        const avcC = bytes(setup.description);
+        rec.ondataavailable?.({ data: mp4({ width, height, fps, avcC, color: setup.colorSpace, samples, sound: heard }) });
       } else if (failed) {
         console.error(failed);
         rec.onerror?.({ error: failed });

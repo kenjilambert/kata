@@ -1416,7 +1416,25 @@ export function createTextureEngine(canvas) {
     const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
     const symbols = svgSymbols();
     const k = cs / SZ;
-    const out = [];
+    // um grupo por cor: a casa cheia vira faixa e a cor aparece uma vez só
+    const fills = new Map();
+    const marks = new Map();
+    const add = (map, ink, s) => (map.has(ink) ? map.get(ink).push(s) : map.set(ink, [s]));
+    const n2 = (v) => String(+v.toFixed(2));
+    let count = 0;
+    // casas cheias lado a lado, da mesma cor, saem numa faixa
+    let band = null;
+    const flush = () => {
+      if (band) add(fills, band.ink, `M${n2(band.x * cs)} ${n2(H - (band.y + 1) * cs)}h${n2(band.n * cs)}v${n2(cs)}h${n2(-band.n * cs)}z`);
+      band = null;
+    };
+    const full = (ink, x, y) => {
+      if (band && band.ink === ink && band.y === y && band.x + band.n === x) band.n++;
+      else {
+        flush();
+        band = { ink, x, y, n: 1 };
+      }
+    };
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const o = (y * cols + x) * 4;
@@ -1431,20 +1449,24 @@ export function createTextureEngine(canvas) {
         // a casa y da passada conta de baixo pra cima
         const X = x * cs;
         const Y = H - (y + 1) * cs;
-        if (shape < 0) {
-          out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}" shape-rendering="crispEdges"/>`);
-          continue;
-        }
-        const cx = (X + cs / 2).toFixed(2);
-        const cy = (Y + cs / 2).toFixed(2);
+        count++;
+        if (shape < 0 || swap) full(ink, x, y);
+        if (shape < 0) continue;
         // o shader lê a forma de cabeça pra baixo e gira ao contrário: o
         // mesmo aqui, pro SVG sair igual ao PNG
-        const tf = `translate(${cx} ${cy}) scale(${(k * size).toFixed(4)} ${(-k * size).toFixed(4)}) rotate(${(-ang).toFixed(1)}) translate(-50 -50)`;
-        if (swap) out.push(`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${ink}"/><use href="#s${shape}" transform="${tf}" style="color:${pal.bg}"/>`);
-        else out.push(`<use href="#s${shape}" transform="${tf}" style="color:${ink}"/>`);
+        // mover, espelhar, girar e centrar, numa conta só
+        const a = (-ang * Math.PI) / 180;
+        const g = k * size;
+        const [ma, mb, mc, md] = [g * Math.cos(a), -g * Math.sin(a), -g * Math.sin(a), -g * Math.cos(a)];
+        const tf = `matrix(${[ma, mb, mc, md].map((v) => +v.toFixed(4))} ${n2(X + cs / 2 - 50 * (ma + mc))} ${n2(Y + cs / 2 - 50 * (mb + md))})`;
+        add(marks, swap ? pal.bg : ink, `<use href="#s${shape}" transform="${tf}"/>`);
       }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${symbols.flat(out.join(''), pal.bg)}</svg>`;
-    return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: out.length };
+    flush();
+    const body =
+      [...fills].map(([ink, d]) => `<path fill="${ink}" shape-rendering="crispEdges" d="${d.join('')}"/>`).join('') +
+      [...marks].map(([ink, m]) => `<g fill="${ink}">${symbols.flat(m.join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${body}</svg>`;
+    return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }
 
   // vídeo: uma volta inteira do tempo, então o fim emenda no começo
@@ -1543,9 +1565,9 @@ export function createTextureEngine(canvas) {
       comp.width = canvas.width;
       comp.height = canvas.height;
     }
-    const film = file || sound ? null : steadyRecorder(comp || canvas);
+    const film = steadyRecorder(comp || canvas, { pull: !!file || !!sound, sound });
     const stream = film?.stream || (comp || canvas).captureStream(0);
-    if (sound) stream.addTrack(sound);
+    if (sound && !film) stream.addTrack(sound);
     const mimeType = pickMime(!!sound);
     const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
     const chunks = [];

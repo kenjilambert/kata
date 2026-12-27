@@ -34,7 +34,7 @@ import { createDock } from '../../ui/dock.js';
 import { isVideoFile } from '../texture/video.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
-import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
@@ -2928,6 +2928,26 @@ export const studioModule = {
       }
       downloadBlob(await platesPdf(plates, print.paper, shownRatio), `${fileName()}-tintas-${print.paper}.pdf`);
     }
+    const FPS = [24, 30, 60];
+    const strip = { fps: 24 };
+    // pro After e pro Premiere: sem perda, um PNG por quadro
+    async function saveFrames(tell) {
+      const still = S.motion;
+      if (!eng.moves()) (S.motion = true, update());
+      const files = [];
+      const n = Math.max(2, Math.round(eng.secs() * strip.fps));
+      try {
+        await eng.exportFrames(...videoSize(shownRatio), n, async (i, blob) => {
+          if (!blob) throw new Error('quadro vazio');
+          files.push({ name: `${fileName()}_${String(i).padStart(4, '0')}.png`, blob });
+          if (i % 6 === 5) (tell(i + 1, n), await new Promise((r) => setTimeout(r)));
+        });
+      } finally {
+        if (here() && S.motion !== still) ((S.motion = still), update());
+      }
+      if (!here()) return false;
+      downloadBlob(await zipFiles(files), `${fileName()}-quadros-${strip.fps}fps.zip`);
+    }
     async function savePack(tell) {
       const was = S.format;
       const sizes = [['post', 'portrait', 1350], ['quadrado', 'square', 1080], ['story', 'story', 1920], ['faixa', 'banner', 3000], ['papel-de-parede', 'landscape', 3840]];
@@ -3703,7 +3723,7 @@ export const studioModule = {
     function patternPicker(fx, i) {
       const cur = fx.v[i];
       const wrap = div('control ph-patterns', labelOf(tl('pattern')));
-      const now = thumbCanvas('pat:' + PATTERNS[cur][0], 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: cur, dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
+      const now = thumbCanvas('pat:' + PATTERNS[cur][0], 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: cur, angle: angleFor(cur), dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
       const pickOne = document.createElement('button');
       pickOne.type = 'button';
       pickOne.className = 'ph-pattern-now';
@@ -3718,11 +3738,18 @@ export const studioModule = {
         const grid = div('ph-grid ph-grid-s');
         PATTERNS.forEach(([id, pt, en, group], k) => {
           if (group !== g) return;
-          const cv = thumbCanvas('pat:' + id, 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: k, dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
+          const cv = thumbCanvas('pat:' + id, 96, 72, () => ({ layers: baseLayers(), unit: 0.5, stack: [makeFx('dither', { pat: k, angle: angleFor(k), dot: 2, size: 16, color: 1, order: 3, flat: 0 })] }));
           grid.appendChild(
             tileButton({
               label: nm([pt, en]), canvas: cv, on: k === cur, cls: 'ph-mini',
-              onClick: () => ((fx.v[i] = k), touched(), buildSidebar()),
+              onClick: () => {
+                // quem não mexeu no ângulo ganha o do padrão novo
+                const an = paramIndex('dither', 'angle');
+                if (fx.v[an] === angleFor(cur)) fx.v[an] = angleFor(k);
+                fx.v[i] = k;
+                touched();
+                buildSidebar();
+              },
             })
           );
         });
@@ -4495,6 +4522,14 @@ export const studioModule = {
         outName('forEdit'),
         job(tl('psd'), savePsd),
         hint(tl('psdHint')),
+        ...(clip || ear?.clip
+          ? []
+          : [
+              outName('forMotion'),
+              el(makeSelect({ label: tl('perSec'), value: strip.fps, options: FPS.map((v) => ({ value: v, label: String(v) })), onChange: (v) => (strip.fps = +v) })),
+              job(tl('frames'), saveFrames),
+              hint(tl('framesHint')),
+            ]),
         outName('asVector'),
         createStepper({ label: tl('vecN'), min: 2, max: 32, step: 1, value: vec.n, onChange: (v) => (vec.n = v) }).el,
         createSlider({ label: tl('vecSmooth'), min: 0, max: 10, step: 1, value: vec.smooth, def: 3, onChange: (v) => (vec.smooth = v) }).el,
