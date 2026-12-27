@@ -16,7 +16,7 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
-import { hooks } from '../../core/desktop.js';
+import { hooks, isDesktop } from '../../core/desktop.js';
 import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
 import { workPhotos } from '../../core/work.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
@@ -560,7 +560,8 @@ export const studioModule = {
     const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = fillRatio(stage, previewWrap))) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
     const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
-    const LIVE_PIXELS = 1.6e6;
+    // no programa a prévia sai inteira, até 4K; se a placa não acompanhar, ela encolhe sozinha
+    let livePixels = isDesktop ? 8.3e6 : 1.6e6;
     let shownRatio = 1;
     let relayout = false;
     function layout() {
@@ -579,10 +580,36 @@ export const studioModule = {
       // a medida sem o zoom da tela
       const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       const w = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
-      const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(LIVE_PIXELS / Math.max(1, (w * w) / r))));
+      const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(livePixels / Math.max(1, (w * w) / r))));
       eng.setSize(w * k, (w * k) / r);
       exportSec?.refresh();
       paintBox();
+    }
+
+    if (isDesktop) {
+      let frames = 0;
+      let slow = 0;
+      let from = performance.now();
+      let seen = false;
+      const beat = () => {
+        if (here()) seen = true;
+        else if (seen) return; // saiu do Studio
+        frames++;
+        const gone = performance.now() - from;
+        if (gone > 1000) {
+          const fps = (frames * 1000) / gone;
+          slow = here() && !document.hidden && gone < 3000 && eng.moves() && !eng.isRecording() && fps < 40 ? slow + 1 : 0;
+          if (slow > 1 && livePixels > 1.6e6) {
+            livePixels = Math.max(1.6e6, livePixels * 0.6);
+            slow = 0;
+            layout();
+          }
+          frames = 0;
+          from = performance.now();
+        }
+        requestAnimationFrame(beat);
+      };
+      requestAnimationFrame(beat);
     }
 
     // ---- estado → motor ----
@@ -618,7 +645,7 @@ export const studioModule = {
         const old = drawn.get(l.src);
         if (old?.key === key) continue;
         const put = (r) => (drawn.set(l.src, { key, ...r }), eng.setMedia(l.src, r.canvas));
-        const r = isText(l) ? drawText(T, cssOf(T.font), small ? 480 : MAX_TEX) : isDraw(l) ? drawStrokes(T, small ? 160 : 1800) : drawForm(T, allShapeDefs(), small ? 160 : 1400);
+        const r = isText(l) ? drawText(T, cssOf(T.font), small ? 480 : Math.min(4096, MAX_TEX)) : isDraw(l) ? drawStrokes(T, small ? 160 : 1800) : drawForm(T, allShapeDefs(), small ? 160 : 1400);
         if (r.then) {
           // enquanto a forma nova carrega, a de antes continua na imagem
           drawn.set(l.src, { ...old, key });

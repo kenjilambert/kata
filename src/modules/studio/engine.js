@@ -27,7 +27,7 @@ export { SAMPLES };
 // o mesmo na tela, no PNG de 4K e na tela de outra pessoa.
 const REF = 900;
 const ICON = 256;
-export const MAX_TEX = 2400; // lado maior de uma foto na placa
+export const MAX_TEX = isDesktop ? 8192 : 2400; // lado maior de uma foto na placa
 // estas três misturas entram depois dos efeitos
 export const isXerox = (b) => b >= 11 && b <= 13;
 export const LOOP = 6; // segundos de uma volta, na velocidade normal
@@ -591,8 +591,9 @@ export function createPhotoEngine(canvas) {
     if (!w || !h) return null;
     const m = newMedia(w, h);
     let src = el;
-    if (!live && Math.max(w, h) > MAX_TEX) {
-      const k = MAX_TEX / Math.max(w, h);
+    // no programa toda foto passa pelo canvas: abrir direto travava a janela 1 s
+    if (!live && (isDesktop || Math.max(w, h) > MAX_TEX)) {
+      const k = Math.min(1, MAX_TEX / Math.max(w, h));
       src = document.createElement('canvas');
       src.width = Math.round(w * k);
       src.height = Math.round(h * k);
