@@ -3649,6 +3649,8 @@ body {
   color: var(--text);
 }
 
+/* seis opções curtas: duas fileiras de três */
+.segmented-row.segmented-six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* segmented em ladrilhos: desenho em cima do nome, tudo numa linha */
 .segmented-row.segmented-tiles {
   display: grid;
