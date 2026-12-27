@@ -2,8 +2,8 @@
 // é o que a busca consegue ler. Rodar com `node tools/make-about.mjs`.
 import fs from 'node:fs';
 const SITE = 'https://kata.kenjilambert.com';
-// os instaladores passam do limite do Cloudflare: moram no GitHub, sempre na última versão
-const GET = 'https://github.com/kenjilambert/kata/releases/latest/download/';
+// os instaladores passam do limite do Cloudflare: moram no projeto kata-baixar, e o _redirects leva até lá
+const GET = '/baixar/';
 const T = {
   pt: {
     path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', other: ['/en/', 'English', 'en'],
