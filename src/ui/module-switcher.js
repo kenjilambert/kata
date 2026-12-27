@@ -441,6 +441,30 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     }
   }
 
+  // a placa de vídeo caiu: monta a mesma aba de novo (ver glFail.js)
+  window.addEventListener('kata:remount', async () => {
+    if (!current?.impl) return;
+    if (busy) return void setTimeout(() => window.dispatchEvent(new Event('kata:remount')), 400);
+    busy = true;
+    const mod = current;
+    try {
+      sheet.detach();
+      mod.impl.unmount?.();
+      content.innerHTML = '';
+      sheet.prepare(mod.id);
+      await mod.impl.mount(content);
+      sheet.attach(content, mod.id);
+    } catch (err) {
+      console.error(`Kata: falha ao remontar "${mod.id}"`, err);
+      showToast(t('moduleLoadError'), { kind: 'error' });
+    } finally {
+      busy = false;
+      const next = pending;
+      pending = null;
+      if (next && next !== current) queueMicrotask(() => activate(next));
+    }
+  });
+
   modules.forEach((mod) => {
     if (!mod.aside || !mod.asideButton) return;
     mod.asideButton.addEventListener('click', () => (setOpen(false), activate(mod)));

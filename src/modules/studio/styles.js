@@ -30,11 +30,13 @@ export const STYLES = [
   { id: 'sort', n: ['Escorrido', 'Dripping'], stack: () => [makeFx('sort', { len: 70, gap: 0 }), dither({ pat: P.sand, dot: 2, color: 1, order: 1, flat: 40 })] },
   { id: 'sheet', n: ['Repetição', 'Repeat'], stack: () => [makeFx('grid', { cols: 3, rows: 3, vary: 2, amt: 80 }), dither({ pat: P.dots, dot: 1, size: 9, color: 1, order: 3 })] },
   { id: 'window', n: ['Janelas', 'Windows'], stack: () => [makeFx('window', { count: 2, out: 1 }), at(dither({ pat: P.spiral, dot: 2, size: 11, color: 1, order: 2 }), 0)] },
+  { id: 'litglass', n: ['Vidro com luz', 'Lit glass'], stack: () => [makeFx('litglass', { wire: 35 })] },
+  { id: 'litdots', n: ['Luz pontilhada', 'Dotted light'], stack: () => [makeFx('litglass', { kind: 4, size: 34, amt: 130, glow: 130, spread: 80, blur: 20, dim: 55, how: 1 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
 ];
 
 const pickOf = (a, rnd) => a[Math.floor(rnd() * a.length)];
 const ENDS = ['dither', 'dither', 'dither', 'dither', 'dither', 'inks', 'tiles', 'contour', 'blocks'];
-const STARTS = ['tunnel', 'window', 'relief', 'echo', 'grid', 'wave', 'swirl', 'lens', 'glass', 'melt', 'stretch', 'flow', 'slices', 'shuffle', 'sort', 'scan', 'mirror', 'grad', 'grad', 'grad', 'grad'];
+const STARTS = ['tunnel', 'window', 'relief', 'echo', 'grid', 'wave', 'swirl', 'lens', 'glass', 'melt', 'stretch', 'flow', 'slices', 'shuffle', 'sort', 'scan', 'mirror', 'litglass', 'litglass', 'grad', 'grad', 'grad', 'grad'];
 
 /** Uma receita sorteada: 0 a 2 distorções e um acabamento nas cores do tema. */
 export function recipe(rnd = Math.random) {

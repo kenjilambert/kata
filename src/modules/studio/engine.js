@@ -1333,6 +1333,19 @@ export function createPhotoEngine(canvas) {
    * As camadas uma por uma, de baixo pra cima, pro PSD. put recebe cada uma
    * assim que fica pronta, e a última chamada traz a arte inteira em flat.
    */
+  // o que sobra da camada com sombra quando se tira a própria camada
+  function outside(all, own) {
+    for (let i = 0; i < all.length; i += 4) {
+      const a = all[i + 3] - own[i + 3];
+      if (a <= 0) {
+        all[i + 3] = 0;
+        continue;
+      }
+      for (let k = 0; k < 3; k++) all[i + k] = (all[i + k] * all[i + 3] - own[i + k] * own[i + 3]) / a;
+      all[i + 3] = a;
+    }
+    return all;
+  }
   async function exportLayers(W, H, put) {
     if (rec) return;
     const ph = phaseAt(time());
@@ -1347,8 +1360,15 @@ export function createPhotoEngine(canvas) {
     const own = opts.stack.filter((f) => f.on && f.l && list.some((l) => l.id === f.l));
     const all = opts.stack.filter((f) => f.on && !own.includes(f));
     const steps = [];
-    const one = (l) =>
+    const one = (l) => {
+      // sombra de camada com mistura vai separada: junto, o outro programa a
+      // misturaria também
+      const apart = l.sop > 0 && l.blend && l !== shown[0];
+      const bare = apart ? list.map((x) => (x === l ? { ...x, sop: 0 } : x)) : list;
+      const cut = (layers) => unmatte(shot({ layers, alone: { at: l.at, on: [0, 0, 0] } }), shot({ layers, alone: { at: l.at, on: [1, 1, 1] } }));
+      if (apart) steps.push(() => ({ layer: opts.layers[l.at], shadow: true, data: outside(cut(list), cut(bare)) }));
       steps.push(() => {
+        const list = bare;
         const alone = { at: l.at, on: [0, 0, 0] };
         const black = shot({ layers: list, alone });
         const white = shot({ layers: list, alone: { ...alone, on: [1, 1, 1] } });
@@ -1356,6 +1376,7 @@ export function createPhotoEngine(canvas) {
         const color = mine ? shot({ layers: list, alone: { ...alone, on: pal.bg, all: true } }) : null;
         return { layer: opts.layers[l.at], data: unmatte(black, white, color) };
       });
+    };
     const under = shown.filter((l) => !late(l));
     under.forEach(one);
     const base = list.filter((l) => !shown.includes(l) || !late(l));

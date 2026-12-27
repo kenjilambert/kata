@@ -537,6 +537,7 @@ export function createTextureEngine(canvas) {
   // o laço e avisa quem montou, em vez de deixar a tela em branco
   let onLost = null;
   let lost = false;
+  let raf = 0; // aqui em cima: a placa pode cair já na montagem
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     lost = true;
@@ -548,7 +549,7 @@ export function createTextureEngine(canvas) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'a placa de vídeo caiu na montagem');
     return s;
   };
   const link = (fsrc) => {
@@ -1006,7 +1007,6 @@ export function createTextureEngine(canvas) {
   let lensTo = [0.5, 0.5, 0];
   let cellScale = 1; // no PNG e no vídeo a casa cresce junto com a imagem
   let loopSec = 8;
-  let raf = 0;
   let playing = false;
   let t0 = performance.now();
   let tPaused = 0;

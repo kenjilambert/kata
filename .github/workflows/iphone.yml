@@ -29,7 +29,10 @@ jobs:
           sudo safaridriver --enable
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
       - name: Usa o Kata no Safari do iPhone
-        run: node tools/iphone/safari.mjs
+        # serve esta branch no próprio Mac: dá pra testar antes de publicar
+        run: |
+          python3 -m http.server 5561 --bind 127.0.0.1 >/dev/null 2>&1 &
+          KATA=http://127.0.0.1:5561/ node tools/iphone/safari.mjs
       - name: Guarda o resultado
         if: always()
         run: |
