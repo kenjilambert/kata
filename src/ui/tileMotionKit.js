@@ -2,7 +2,7 @@
 // (core/tileMotion.js), os mesmos ajustes e os mesmos botões de vídeo e GIF.
 import { steadyRecorder } from '../core/film.js';
 import { getLang } from '../core/i18n.js';
-import { createTileMotion, motionState, MOVES, ORDERS } from '../core/tileMotion.js';
+import { createTileMotion, motionState, MOVES, ORDERS, FEEL, REACH } from '../core/tileMotion.js';
 import { downloadBlob } from '../core/export.js';
 import { videoSize, sizeFor } from '../core/exportSize.js';
 import { gifOfLoop } from '../core/gifMaker.js';
@@ -17,12 +17,14 @@ import { showToast } from './toast.js';
 const L = {
   pt: {
     title: 'Movimento', on: 'Em movimento', move: 'O que as peças fazem', order: 'Ordem', seconds: 'Duração da volta', amount: 'Peças que se mexem',
+    laps: 'Voltas por vez', spread: 'Espera entre as peças', snap: 'Arrancada', bounce: 'Passa do ponto e volta', grow: 'Cresce no caminho', mess: 'Bagunça a fila', alternate: 'Metade pro outro lado', reverse: 'Fila ao contrário', calm: 'Movimento de fábrica',
     turn: 'Girar', flip: 'Virar', swap: 'Trocar', pulse: 'Pulsar', slide: 'Deslizar', build: 'Montar',
     diag: 'Em diagonal', center: 'Do centro pra fora', rows: 'De cima pra baixo', random: 'Sorteada', together: 'Todas juntas',
     video: 'Vídeo', gif: 'GIF', recording: 'Gravando {n}%', making: 'Montando…', fail: 'Não deu pra gravar. Tenta de novo.',
   },
   en: {
     title: 'Motion', on: 'Moving', move: 'What the pieces do', order: 'Order', seconds: 'Loop length', amount: 'Pieces that move',
+    laps: 'Turns each time', spread: 'Wait between pieces', snap: 'Kick', bounce: 'Overshoots and returns', grow: 'Grows on the way', mess: 'Mess up the queue', alternate: 'Half go the other way', reverse: 'Reverse the queue', calm: 'Reset motion',
     turn: 'Turn', flip: 'Flip', swap: 'Swap', pulse: 'Pulse', slide: 'Slide', build: 'Build',
     diag: 'Diagonal', center: 'From the center out', rows: 'Top to bottom', random: 'Random', together: 'All at once',
     video: 'Video', gif: 'GIF', recording: 'Recording {n}%', making: 'Building…', fail: "Couldn't record it. Try again.",
@@ -37,8 +39,12 @@ export function restoreMotion(m) {
   motionState.on = m.on === true;
   if (MOVES.includes(m.move)) motionState.move = m.move;
   if (ORDERS.includes(m.order)) motionState.order = m.order;
-  if (m.seconds >= 2 && m.seconds <= 12) motionState.seconds = m.seconds;
-  if (m.amount >= 0.1 && m.amount <= 1) motionState.amount = m.amount;
+  if (m.seconds >= 1 && m.seconds <= 20) motionState.seconds = m.seconds;
+  if (m.amount >= 0.01 && m.amount <= 1) motionState.amount = m.amount;
+  // link ou peça antiga não traz estes: valem os de fábrica
+  for (const [k, [lo, hi]] of Object.entries(REACH)) motionState[k] = Number.isFinite(m[k]) ? Math.max(lo, Math.min(hi, k === 'laps' ? Math.round(m[k]) : m[k])) : FEEL[k];
+  motionState.alternate = m.alternate === true;
+  motionState.reverse = m.reverse === true;
 }
 
 /**
@@ -90,12 +96,23 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
     const items = [createToggleSwitch({ label: tl('on'), value: motionState.on, onChange: (on) => set({ on }, true) }).el];
     if (motionState.on) {
       items.push(
-        createSegmented({ label: tl('move'), options: MOVES.map((v) => ({ value: v, label: tl(v) })), value: motionState.move, onChange: (move) => set({ move }) }).el,
-        createSelect({ label: tl('order'), options: ORDERS.map((v) => ({ value: v, label: tl(v) })), value: motionState.order, onChange: (order) => set({ order }) }).el,
-        createSlider({ label: tl('seconds'), min: 2, max: 12, step: 1, value: motionState.seconds, formatValue: (v) => `${v} s`, onChange: (v) => (motionState.seconds = v, changed(false)) }).el,
-        createSlider({ label: tl('amount'), min: 10, max: 100, step: 5, value: Math.round(motionState.amount * 100), formatValue: (v) => `${v}%`, onChange: (v) => (motionState.amount = v / 100, changed(false)) }).el
+        createSegmented({ label: tl('move'), options: MOVES.map((v) => ({ value: v, label: tl(v) })), value: motionState.move, onChange: (move) => set({ move }, true) }).el,
+        createSelect({ label: tl('order'), options: ORDERS.map((v) => ({ value: v, label: tl(v) })), value: motionState.order, onChange: (order) => set({ order }, true) }).el,
+        createSlider({ label: tl('seconds'), min: 1, max: 20, step: 1, value: motionState.seconds, formatValue: (v) => `${v} s`, onChange: (v) => (motionState.seconds = v, changed(false)) }).el,
+        createSlider({ label: tl('amount'), min: 1, max: 100, step: 1, value: Math.round(motionState.amount * 100), formatValue: (v) => `${v}%`, onChange: (v) => (motionState.amount = v / 100, changed(false)) }).el
       );
       items[1].classList.add('tile-moves');
+      const mv = motionState.move;
+      const pct = (k) => createSlider({ label: tl(k), min: Math.round(REACH[k][0] * 100), max: Math.round(REACH[k][1] * 100), step: 1, value: Math.round(motionState[k] * 100), soft: k === 'bounce', formatValue: (v) => `${k === 'grow' && v > 0 ? '+' : ''}${v}%`, onChange: (v) => (motionState[k] = v / 100, changed(false)) }).el;
+      const flag = (k) => createToggleSwitch({ label: tl(k), value: motionState[k], onChange: (v) => set({ [k]: v }) }).el;
+      if (!['swap', 'build'].includes(mv)) items.push(createSlider({ label: tl('laps'), min: 1, max: 6, step: 1, value: motionState.laps, formatValue: (v) => `${v}`, onChange: (v) => (motionState.laps = v, changed(false)) }).el);
+      if (motionState.order !== 'together') items.push(pct('spread'), pct('mess'));
+      items.push(pct('snap'));
+      if (mv !== 'build') items.push(pct('bounce'));
+      if (!['build', 'pulse', 'slide'].includes(mv)) items.push(pct('grow'));
+      if (mv === 'turn' || mv === 'flip') items.push(flag('alternate'));
+      if (motionState.order !== 'together') items.push(flag('reverse'));
+      items.push(createButton({ label: tl('calm'), onClick: () => set({ ...FEEL }, true) }).el);
     }
     return createSection(tl('title'), items, { ...options, id: 'tile-motion' });
   }

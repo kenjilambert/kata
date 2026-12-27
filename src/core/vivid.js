@@ -43,13 +43,18 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
  * Sorteia até aparecer. roll muda a peça e manda desenhar; canvas devolve o
  * que está na tela. ok() diz se ninguém mexeu em outra coisa no meio.
  */
-export async function rollUntilSeen({ roll, canvas, ok = () => true, tries = 5, least = 0.07 }) {
+export async function rollUntilSeen({ roll, canvas, ok = () => true, tries = 5, least = 0.07, settle = 0 }) {
   for (let i = 0; i < tries; i++) {
     roll();
     if (i === tries - 1 || document.hidden) return;
+    const t0 = performance.now();
     await frame();
     await frame();
     await frame();
+    // aparelho no limite: fica com esta, sortear de novo só pioraria
+    if (performance.now() - t0 > 450) return;
+    // quem desenha fora da página (ou começa entrando em cena) leva um tico
+    if (settle) await new Promise((r) => setTimeout(r, settle));
     if (!ok() || canvasPresence(canvas()) >= least) return;
   }
 }

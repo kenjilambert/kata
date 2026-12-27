@@ -2177,13 +2177,25 @@ export const objectModule = {
       const turn = ++luckyTurn;
       history.pause();
       try {
-        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected });
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected, tries: isTouch() ? 2 : 5 });
       } finally {
         history.resume();
       }
       if (turn !== luckyTurn || !canvas.isConnected) return;
       buildSidebar();
       history.record();
+    }
+    const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+    // a soma do que a Sorte juntou: peças do cubo vezes as cópias. No celular
+    // cabe menos, senão a placa de vídeo cai
+    function lighten() {
+      const room = isTouch() ? 420 : 3000;
+      const inner = (n) => Math.max(0, n - 2);
+      const pieces = (n, h) => n * n * h - inner(n) ** 2 * inner(h);
+      if (S.puzzle === 'mosaic') return void (isTouch() && (S.mosaicN = Math.min(S.mosaicN, 9)));
+      while (S.manyN > 1 && pieces(S.cubeN, S.cubeH) * S.manyN > room) S.manyN--;
+      if (isTouch() && S.cubeN > 8) S.cubeN = S.cubeH = 8;
+      if (isTouch() && S.bgMode === 'cubes' && pieces(S.cubeN, S.cubeH) * S.manyN > 150) S.bgMode = 'field';
     }
     function rollLucky() {
       const rng = createRng(randomSeed());
@@ -2257,6 +2269,7 @@ export const objectModule = {
       // a pirâmide e as outras peças ocupam mais o quadro que o cubo: zoom
       // alto cortava a forma na borda
       if (S.shape !== 'rubik' || (S.puzzle || 'cube') !== 'cube') S.zoom = Math.min(S.zoom, 1.05);
+      lighten();
       update(true);
     }
 

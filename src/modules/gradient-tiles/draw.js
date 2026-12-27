@@ -171,6 +171,38 @@ function warpedPattern(x, y, z, warpAmt, seed) {
 
 const CORNERS = ['tl', 'tr', 'br', 'bl'];
 
+// O desenho do gradiente. 'cloud' é o campo de manchas; os outros são contas
+// por casa, e o campo de manchas vira a mão que entorta (Turbulência).
+export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross'];
+// o que cada ajuste vale de fábrica (peça e link antigos abrem iguais)
+export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0 };
+
+// de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
+export function formAt(form, x, y, o, time, bend) {
+  const a = (o.direction * Math.PI) / 180;
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const along = x * dx + y * dy;
+  const across = y * dx - x * dy;
+  const go = time * 0.35;
+  const n = o.bands;
+  const wave = (v) => 0.5 - 0.5 * Math.cos(Math.PI * v);
+  if (form === 'linear') return wave((along + 0.5 + bend) * n - go);
+  if (form === 'waves') return wave((along + 0.5 + 0.11 * Math.sin(across * 9 + go) + bend) * n - go);
+  if (form === 'cross') return 0.5 + 0.5 * Math.sin((along + bend) * n * Math.PI - go) * Math.sin((across + bend) * n * Math.PI + go * 0.5);
+  const r = Math.hypot(x, y) * 1.42;
+  const th = Math.atan2(y, x) - a;
+  if (form === 'spiral') return 0.5 + 0.5 * Math.cos(Math.PI * ((r + bend) * n * 1.5 - go) + th * Math.max(1, Math.round(n / 2)));
+  if (form === 'flower') return 0.5 + 0.5 * Math.cos(Math.PI * ((r * (1 + 0.32 * Math.cos(th * 6 + go * 0.4)) + bend) * n - go));
+  return 0.5 + 0.5 * Math.cos(Math.PI * ((r + bend) * n - go)); // circle
+}
+// sorteio fixo por casa
+const dice = (i, salt) => {
+  let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+};
+
 // "pintor": guarda os caches que só valem entre quadros (grade de formas
 // por célula, tabela de cores, buffer do campo) e expõe paint(). É um objeto
 // (não uma função solta) justamente por causa desses caches — quem desenha
@@ -268,6 +300,7 @@ export function createGradientPainter() {
   // até o quadro inicial em vez de aparecerem duas, uma por cima da outra.
   function paint(ctx, outW, outH, options, time, blend = null) {
     const { cols, rows } = options;
+    const o = { ...TONE, ...options };
 
     if (!options.clear) {
       ctx.fillStyle = options.background;
@@ -304,6 +337,10 @@ export function createGradientPainter() {
       }
     }
 
+    const cloud = o.form === 'cloud';
+    const small = Math.max(1, Math.min(cols, rows));
+    const contrast = (cloud ? 1.9 : 1) * o.contrast;
+    const steps = Math.round(o.levels);
     for (let r = 0; r < rows; r++) {
       // posição desta linha na grade de amostras + peso da interpolação
       const v = (r / rowSpan) * fh;
@@ -324,12 +361,30 @@ export function createGradientPainter() {
         // concentrado perto de 0.5) — sem isso quase toda célula saía com
         // forma parecida, sem o "respiro" de vazio/cheio que dá o efeito
         // de dithering de verdade.
-        const value = Math.min(1, Math.max(0, 0.5 + (raw - 0.5) * 1.9));
+        const id = r * cols + c;
+        if (o.empty && dice(id, 5) < o.empty) continue;
+        let tone = raw;
+        if (!cloud) {
+          const x = (c + 0.5 - cols * o.cx) / small;
+          const y = (r + 0.5 - rows * o.cy) / small;
+          const bend = (raw - 0.5) * o.turbulence * 0.7;
+          tone = formAt(o.form, x, y, o, time, bend);
+          if (blend) tone += (formAt(o.form, x, y, o, blend.time, bend) - tone) * blend.k;
+        }
+        tone = 0.5 + (tone - 0.5) * contrast + o.balance * 0.5;
+        if (o.jitter) tone += (dice(id, 9) - 0.5) * o.jitter;
+        let value = Math.min(1, Math.max(0, tone));
+        if (steps > 1) value = Math.min(steps - 1, Math.floor(value * steps)) / (steps - 1);
 
-        const color = colorLut[(value * (COLOR_LUT_STEPS - 1)) | 0];
-        const scale = value * options.shapeScale;
+        // as cores podem ir e voltar mais de uma vez do claro ao escuro
+        const lap = value * o.colorLoop;
+        const hue = o.colorLoop > 1 ? 1 - Math.abs(1 - (lap % 2)) : value;
+        const color = colorLut[(hue * (COLOR_LUT_STEPS - 1)) | 0];
+        const size = o.flip ? 1 - value : value;
+        const scale = (o.minSize + (1 - o.minSize) * size) * options.shapeScale;
+        if (scale <= 0.004) continue;
 
-        const { shapeKey, orientation } = cellAssignments[r * cols + c];
+        const { shapeKey, orientation } = cellAssignments[id];
         const cx = offX + c * cellSize + cellSize / 2;
         const cy = offY + r * cellSize + cellSize / 2;
         if (scale >= 1) {
