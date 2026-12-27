@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutBackground } from '../src/core/saveImage.js';
 import { createSvgContext } from '../src/core/svgContext.js';
-import { poseOf, pairUp, MOVES, ORDERS } from '../src/core/tileMotion.js';
+import { poseOf, pairUp, MOVES, ORDERS, FEEL, REACH } from '../src/core/tileMotion.js';
 
 test('fundo transparente: some o fundo, fica a tinta, a borda vira meia tinta', () => {
   const px = new Uint8ClampedArray([10, 10, 10, 255, 240, 70, 50, 255, 125, 40, 30, 255, 90, 200, 90, 255]);
@@ -50,4 +50,22 @@ test('movimento das peças: toda volta termina onde começou', () => {
         assert.ok(turn < 1e-3 && Math.abs(q.sx - a.sx) < 1e-3 && Math.abs(q.sy - a.sy) < 1e-3, `${move} ${order} ${i}`);
         assert.ok(wrap(q.dx - a.dx) < 1e-2 && wrap(q.dy - a.dy) < 1e-2, `${move} ${order} ${i} posição`);
       });
+});
+
+test('movimento: com qualquer ajuste, a volta começa e acaba no mesmo lugar', () => {
+  const cells = Array.from({ length: 16 }, (_, i) => ({ x: (i % 4) * 50, y: Math.floor(i / 4) * 50, s: 50, band: 50 }));
+  pairUp(cells);
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 0.02, `${m}: ${a} e ${b}`);
+  for (const move of MOVES) for (const order of ORDERS) for (const k of [0, 1]) for (const alternate of [false, true]) {
+    const o = { move, order, amount: 1, ...FEEL, alternate, reverse: alternate, ...Object.fromEntries(Object.entries(REACH).map(([n, r]) => [n, r[k]])) };
+    cells.forEach((c, i) => {
+      const a = poseOf(c, i, 0, o, 200, 200);
+      const b = poseOf(c, i, 1 - 1e-9, o, 200, 200);
+      const m = `${move} ${order} ${k} peça ${i}`;
+      const w = (v, W) => ((v / W) % 1 + 1.5) % 1;
+      near(Math.cos(a.a), Math.cos(b.a), m); near(a.sx, b.sx, m); near(a.sy, b.sy, m);
+      if (move === 'slide') { near(w(a.dx, 200), w(b.dx, 200), m); near(w(a.dy, 200), w(b.dy, 200), m); } else { near(a.dx, b.dx, m); near(a.dy, b.dy, m); }
+      for (let q = 0; q < 40; q++) for (const v of Object.values(poseOf(c, i, q / 40, o, 200, 200))) assert.ok(Number.isFinite(v), m);
+    });
+  }
 });

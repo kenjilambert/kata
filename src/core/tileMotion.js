@@ -6,10 +6,15 @@ export const ORDERS = ['diag', 'center', 'rows', 'random', 'together'];
 // quantos passos cada movimento dá até voltar ao começo
 const STEPS = { turn: 4, flip: 2, swap: 2, pulse: 1, slide: 2, build: 1 };
 
-export const motionState = { on: false, move: 'turn', order: 'diag', seconds: 6, amount: 1 };
+// laps: voltas por passo; spread: espera entre as peças; snap: arrancada;
+// bounce: passa do ponto e volta; grow: cresce (ou encolhe) no caminho; mess: bagunça a fila
+export const FEEL = { laps: 1, spread: 0.5, snap: 0.5, bounce: 0, grow: 0, mess: 0, alternate: false, reverse: false };
+export const motionState = { on: false, move: 'turn', order: 'diag', seconds: 6, amount: 1, ...FEEL };
+// até onde cada ajuste vai (a tela e o link usam os mesmos)
+export const REACH = { laps: [1, 6], spread: [0, 1], snap: [0, 1], bounce: [0, 2], grow: [-0.9, 2], mess: [0, 1] };
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeBy = (t, n) => (t < 0.5 ? (2 * t) ** n / 2 : 1 - (2 - 2 * t) ** n / 2);
 const back = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 // sorteio fixo por peça: a mesma peça sempre cai no mesmo lugar da fila
 export const chance = (i, salt) => {
@@ -31,7 +36,19 @@ export function turnOf(cell, i, order, W, H) {
 }
 
 /** Onde a peça está em `p` (0..1 da volta): deslocamento, giro e escala. */
-export function poseOf(cell, i, p, o, W, H) {
+export function poseOf(cell, i, p, opts, W, H) {
+  const o = { ...FEEL, ...opts };
+  // 0: velocidade constante; 0,5: suave; 1: parado, estalo, parado
+  const n0 = o.snap <= 0.5 ? 1 + 4 * o.snap : 3 + 14 * (o.snap - 0.5);
+  const ease = (t) => {
+    const e = easeBy(t, n0);
+    return o.bounce ? e + o.bounce * 0.9 * e * e * Math.sin(Math.PI * e) : e;
+  };
+  const queue = (d, id) => {
+    const m = o.mess ? d + (chance(id, 21) - d) * o.mess : d;
+    return o.reverse ? 1 - m : m;
+  };
+  const swell = (u) => (o.grow ? Math.max(0.02, 1 + o.grow * Math.sin(Math.PI * clamp(u))) : 1);
   const rest = { dx: 0, dy: 0, a: 0, sx: 1, sy: 1 };
   if (o.move === 'slide') {
     // faixas inteiras: primeiro as linhas, depois as colunas
@@ -39,31 +56,39 @@ export function poseOf(cell, i, p, o, W, H) {
     const band = Math.floor(((step ? cell.x : cell.y) + cell.s / 2) / cell.band);
     if (chance(band, 11 + step) >= o.amount) return rest;
     const n = Math.max(1, Math.round((step ? W : H) / cell.band) - 1);
-    const d = o.order === 'together' ? 0 : o.order === 'random' ? chance(band, 5) : o.order === 'center' ? Math.abs((band / n) * 2 - 1) : band / n;
-    const u = ease(clamp((p * 2 - step - d * 0.4) / 0.5)) * (band % 2 ? -1 : 1);
-    return step ? { ...rest, dy: u * H } : { ...rest, dx: u * W };
+    const d = o.order === 'together' ? 0 : queue(o.order === 'random' ? chance(band, 5) : o.order === 'center' ? Math.abs((band / n) * 2 - 1) : band / n, band);
+    const wait = 0.8 * o.spread;
+    const raw = clamp((p * 2 - step - d * wait) / (0.9 - wait));
+    const u = (raw >= 1 ? 0 : (ease(raw) * o.laps) % 1) * (band % 2 ? -1 : 1);
+    const s = swell(raw);
+    return step ? { ...rest, dy: u * H, sx: s, sy: s } : { ...rest, dx: u * W, sx: s, sy: s };
   }
   if (chance(i, 1) >= o.amount) return rest;
-  const d = turnOf(cell, i, o.order, W, H);
+  const d = o.order === 'together' ? 0 : queue(turnOf(cell, i, o.order, W, H), i);
   if (o.move === 'build') {
-    const k = p < 0.6 ? back(clamp((p - d * 0.3) / 0.16)) : 1 - ease(clamp((p - 0.66 - d * 0.18) / 0.14));
-    const s = Math.max(0, p < 0.6 && p <= d * 0.3 ? 0 : k);
+    const inn = d * Math.min(0.44, 0.6 * o.spread);
+    const out = d * Math.min(0.2, 0.36 * o.spread);
+    const k = p < 0.6 ? back(clamp((p - inn) / 0.16)) : 1 - ease(clamp((p - 0.66 - out) / 0.14));
+    const s = Math.max(0, p < 0.6 && p <= inn ? 0 : k);
     return { ...rest, sx: s, sy: s };
   }
   const steps = STEPS[o.move];
   const step = Math.min(steps - 1, Math.floor(p * steps));
-  const len = o.order === 'together' ? 0.6 : 0.42;
-  const u = ease(clamp((p * steps - step - d * (0.9 - len)) / len));
-  if (o.move === 'turn') return { ...rest, a: (step + u) * (Math.PI / 2) };
-  if (o.move === 'flip') return { ...rest, sx: Math.cos(Math.PI * (step + u)) };
+  const len = o.order === 'together' ? 0.6 : Math.max(0.08, 0.9 - 0.96 * o.spread);
+  const raw = clamp((p * steps - step - d * (0.9 - len)) / len);
+  const u = ease(raw);
+  const g = swell(raw);
+  const side = o.alternate && chance(i, 31) < 0.5 ? -1 : 1;
+  if (o.move === 'turn') return { ...rest, a: (step + u) * (Math.PI / 2) * o.laps * side, sx: g, sy: g };
+  if (o.move === 'flip') return { ...rest, [o.alternate && side < 0 ? 'sy' : 'sx']: Math.cos(Math.PI * (step + u) * o.laps) * g, [o.alternate && side < 0 ? 'sx' : 'sy']: g };
   if (o.move === 'pulse') {
-    const s = 0.5 + 0.5 * Math.cos(2 * Math.PI * u);
+    const s = 0.5 + 0.5 * Math.cos(2 * Math.PI * u * o.laps);
     return { ...rest, sx: s, sy: s };
   }
   const to = cell.pair; // swap
   if (!to) return rest;
   const k = step ? 1 - u : u;
-  const s = 1 - 0.3 * Math.sin(Math.PI * u);
+  const s = (1 - 0.3 * Math.sin(Math.PI * raw)) * g;
   return { ...rest, dx: (to.x - cell.x) * k, dy: (to.y - cell.y) * k, sx: s, sy: s };
 }
 
