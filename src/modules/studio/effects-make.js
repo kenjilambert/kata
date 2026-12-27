@@ -52,7 +52,7 @@ export const MAKE = ({ r, n, s, d }) => {
           float n=floor($drops+.5), R=.19*$size*.01; float h=-1., edge=9.;
           for(int i=0;i<56;i++){ if(float(i)>=n) break; float f=n-1.-float(i); vec2 c=vec2(hash(vec2(f,sd))-.5,hash(vec2(f,sd+5.))-.5)*1.5*max(vec2(1.),uRes/min(uRes.x,uRes.y)*.8); c+=.014*vec2(sin(uPh+f*2.4),cos(uPh+f*1.7))*step(1e-4,uMv); float r=R*(.45+hash(vec2(f,sd+2.)));
             vec2 e=p-c; float L=dot(e,e), rr=r*r; if(L<rr){ h=fract(f*.61803+hash(vec2(f,sd+4.))*.2); edge=min(edge,1.-sqrt(L)/r); break; } p=c+e*sqrt(1.-rr/L); edge=min(edge,sqrt(L)/r-1.); }
-          vec3 c=h<0.?tone(.02,u):tone(h,u); float v=$vein*.01; return v>0.?mix(c,uBg,smoothstep(v*.14,v*.05,edge)):c; }
+          h=max(h,.02); if($pull>0.) h=mix(h,clamp((shade(u,18.)-.5)*1.15+.5+(h-.5)*.75,0.,.999),$pull*.01); vec3 c=ink(h); float v=$vein*.01; return v>0.?mix(c,uBg,smoothstep(v*.14,v*.05,edge)):c; }
         vec4 fx(vec2 uv){ float sd=$seed*7.3; vec3 c=vec3(0.); for(int i=0;i<4;i++) c+=bath(uv+(vec2(float(i&1),float(i>>1))-.5)*.5/uRes,sd); return vec4(c*.25,1.); }`,
     },
     {
@@ -166,13 +166,13 @@ export const MAKE = ({ r, n, s, d }) => {
         ...last(),
       ],
       show: { count: (v) => v.kind > 0 },
-      glsl: `vec4 fx(vec2 uv){ float sd=$seed*3.3, m=min(uRes.x,uRes.y); vec2 p=field(uv), at=uv; int K=int($kind+.5); float n=floor($count+.5), id=0., s=1.;
-          float pw=1.; if(K==0){ p.y+=.5*uRes.y/m; s=1.; } else if(K==1){ float a=atan(p.y,p.x)-1.5708, w=6.2831853/n; id=floor(a/w+.5); a=a-id*w; float l=length(p); id=mod(id,n); p=vec2(-sin(a),cos(a))*l; p.y-=.045; s=.56; } else { float w=uRes.x/m/n; float x=p.x/w+.5*n; id=floor(x); p.x=(fract(x)-.5)*w; p.y+=.5*uRes.y/m; s=min(1.,w*1.55); }
+      glsl: `vec4 fx(vec2 uv){ float sd=$seed*3.3, m=min(uRes.x,uRes.y); vec2 p=field(uv), at=uv; int K=int($kind+.5); float n=floor($count+.5), id=0., s=1., row=0.;
+          float pw=1.; if(K==0){ p.y+=.5*uRes.y/m; s=1.; } else if(K==1){ float a=atan(p.y,p.x)-1.5708, w=6.2831853/n; id=floor(a/w+.5); a=a-id*w; float l=length(p); id=mod(id,n); p=vec2(-sin(a),cos(a))*l; p.y-=.045; s=.56; } else { float w=uRes.x/m/n, H=uRes.y/m; s=min(1.,w*1.55); float R=max(1.,floor(H/(.92*s)+.4)), rh=H/R; s=min(s,rh/.93); p.y+=.5*H; row=floor(p.y/rh); p.y-=row*rh; float x=p.x/w+.5*n+.5*mod(row,2.); id=floor(x)+row*17.; p.x=(fract(x)-.5)*w; }
           p/=s; float L=.27, T=.03*$thick*.01, d=9., k=1., lf=9., hue=0.; vec2 q=p; float D=floor($deep+.5); float side=0.;
           for(int i=0;i<11;i++){ float f=float(i); if(f>=D) break; float sw=$wind*.00035*sin(uPh+f*.9+id*1.7)*(1.+f*.6)*step(1e-4,uMv)+$bend*.0022*(hash(vec2(id+f*3.,sd))*.9+.35); q=rot(sw*(1.+.2*f))*q; float h=clamp(q.y/L,0.,1.); float r=T*mix(1.,.74,h); float e=(length(q-vec2(0.,h*L))-r)*k; if(e<d){ d=e; hue=f; }
             q.y-=L; side+=q.x>0.?exp2(f):0.; q.x=abs(q.x); q=rot(radians($open)*(1.+.25*(hash(vec2(f,sd+id))-.5)))*q; float z=$keep*.01; q/=z; k*=z; }
           float px=1./(m*s); if($leaf>0.){ float r=.0125*$leaf*.01/k*mix(1.,.6,D/11.); vec2 v=q-vec2(0.,r*1.05); float l=length(vec2(abs(v.x)+r*.62,v.y))-r*1.18; lf=l*k; }
-          float rn=float(max(2,uRn)); vec3 c=ground(uv); vec3 A=tone((1.01+mod(floor(hash(vec2(sd,1.))*9.),rn-1.))/rn,uv), B=tone((1.01+mod(floor(hash(vec2(sd,1.))*9.)+1.+mod(floor(hash(vec2(side,sd))*7.),max(1.,rn-2.)),rn-1.))/rn,uv);
+          float rn=float(max(2,uRn)); vec3 c=ground(uv); vec3 A=tone((1.01+mod(row+floor(hash(vec2(sd,1.))*9.),rn-1.))/rn,uv), B=tone((1.01+mod(row+floor(hash(vec2(sd,1.))*9.)+1.+mod(floor(hash(vec2(side,sd))*7.),max(1.,rn-2.)),rn-1.))/rn,uv);
           c=mix(c,A,clamp(-d/px+.5,0.,1.)); c=mix(c,B,clamp(-lf/px+.5,0.,1.)); return vec4(c,1.); }`,
     },
   ].map(named);
