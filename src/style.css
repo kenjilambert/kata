@@ -3759,6 +3759,14 @@ body {
 .ob-dock-tail > .ob-dock-row {
   flex: 1 1 auto;
 }
+/* cinco formatos não cabem numa linha: vetor e GIF em cima, PNG e vídeo embaixo */
+.ob-dock-row.is-many {
+  flex-basis: 100%;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.ob-dock-row.is-many > * { grid-column: span 2; padding-inline: 4px; }
+.ob-dock-row.is-many > :nth-child(n + 4) { grid-column: span 3; }
 /* gravando, o texto cresce: só o botão que grava alarga, sem abrir outra linha */
 .ob-dock-tail > .ob-dock-row:has(.is-busy, .vt-recording) {
   display: flex;

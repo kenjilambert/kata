@@ -119,6 +119,9 @@ const matrixOf = (el, root) => {
   return m;
 };
 
+const inside = (x, y, r, W, H) => x > -r && x < W + r && y > -r && y < H + r;
+const bend = (g, m) => g.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+
 async function raster(svg, W, H) {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   try {
@@ -161,6 +164,9 @@ export function createTileMotion({ size, backdrop }) {
     svg.setAttribute('preserveAspectRatio', 'none');
     const cells = [];
     const groups = [0, 1, 2, 3].map(() => new Set());
+    // sem emenda: as repetições da beira saem daqui e voltam no desenho
+    const again = svg.querySelectorAll('.again');
+    again.forEach((el) => el.remove());
     for (const el of svg.querySelectorAll('.cell')) {
       const s = Number(el.dataset.s) || 0;
       if (!s) continue;
@@ -175,7 +181,23 @@ export function createTileMotion({ size, backdrop }) {
       const sheet = (Math.round(x / side) & 1) + 2 * (Math.round(y / side) & 1);
       groups[sheet].add(cells.length);
       el.dataset.i = cells.length;
-      cells.push({ x, y, s: side, sheet });
+      // peça solta: recorta inteira, no lugar, e só depois sai girada
+      const free = el.querySelector(':scope > .loose');
+      let loose = null;
+      if (free) {
+        const own = free.transform.baseVal.consolidate().matrix;
+        const M = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(m);
+        loose = M.multiply(new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f])).multiply(M.inverse());
+        free.removeAttribute('transform');
+      }
+      // o ponto mais longe que ela alcança, a partir do meio da casa
+      let far = 0;
+      if (loose) {
+        const [mx, my] = [x + side / 2, y + side / 2];
+        const at = loose.transformPoint({ x: mx, y: my });
+        far = 0.71 * side * Math.max(Math.hypot(loose.a, loose.b), Math.hypot(loose.c, loose.d)) + Math.hypot(at.x - mx, at.y - my);
+      }
+      cells.push({ x, y, s: side, sheet, loose, far });
     }
     const band = cells.reduce((v, c) => Math.max(v, c.s), 1);
     for (const c of cells) c.band = band;
@@ -190,7 +212,7 @@ export function createTileMotion({ size, backdrop }) {
       return raster(one, W, H);
     });
     const [base, ...atlas] = await Promise.all([raster(bare, W, H), ...sheets]);
-    return { base, atlas, cells, W, H };
+    return { base, atlas, cells, W, H, wrap: again.length > 0 };
   }
 
   // o desenho muda a cada passo de um slider: só o último pedido é montado
@@ -221,7 +243,7 @@ export function createTileMotion({ size, backdrop }) {
 
   function draw(p, g = ctx, w = canvas.width, h = canvas.height) {
     if (!art) return;
-    const { base, atlas, cells, W, H } = art;
+    const { base, atlas, cells, W, H, wrap } = art;
     g.setTransform(w / W, 0, 0, h / H, 0, 0);
     g.clearRect(0, 0, W, H);
     const bg = backdrop?.();
@@ -241,27 +263,48 @@ export function createTileMotion({ size, backdrop }) {
       if (sw < 1 || sh < 1) continue;
       const q = poseOf(c, i, p, motionState, W, H);
       if (Math.abs(q.sx) < 0.004 || Math.abs(q.sy) < 0.004) continue;
+      const mx = c.x + c.s / 2;
+      const my = c.y + c.s / 2;
       if (motionState.move === 'slide') {
         const dx = Math.round(q.dx);
         const dy = Math.round(q.dy);
-        g.drawImage(pic, x, y, sw, sh, x + dx, y + dy, sw, sh);
+        const put = (tx, ty) => {
+          if (!c.loose) return g.drawImage(pic, x, y, sw, sh, x + tx, y + ty, sw, sh);
+          g.save();
+          g.translate(tx, ty);
+          bend(g, c.loose);
+          g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
+          g.restore();
+        };
+        if (wrap) {
+          for (const tx of [0, -W, W]) for (const ty of [0, -H, H]) if (inside(mx + dx + tx, my + dy + ty, c.far, W, H)) put(dx + tx, dy + ty);
+          continue;
+        }
+        put(dx, dy);
         // o que sai por um lado volta pelo outro
-        if (dx) g.drawImage(pic, x, y, sw, sh, x + dx - Math.sign(dx) * W, y, sw, sh);
-        if (dy) g.drawImage(pic, x, y, sw, sh, x, y + dy - Math.sign(dy) * H, sw, sh);
+        if (dx) put(dx - Math.sign(dx) * W, 0);
+        if (dy) put(0, dy - Math.sign(dy) * H);
         continue;
       }
-      if (!q.a && q.sx === 1 && q.sy === 1 && !q.dx && !q.dy) {
+      if (!c.loose && !q.a && q.sx === 1 && q.sy === 1 && !q.dx && !q.dy) {
         g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
         continue;
       }
-      g.save();
-      const mx = c.x + c.s / 2;
-      const my = c.y + c.s / 2;
-      g.translate(mx + q.dx, my + q.dy);
-      if (q.a) g.rotate(q.a);
-      g.scale(q.sx, q.sy);
-      g.drawImage(pic, x, y, sw, sh, x - mx, y - my, sw, sh);
-      g.restore();
+      const reach = c.far * Math.max(Math.abs(q.sx), Math.abs(q.sy));
+      for (const tx of wrap ? [0, -W, W] : [0])
+        for (const ty of wrap ? [0, -H, H] : [0]) {
+          if ((tx || ty) && !inside(mx + q.dx + tx, my + q.dy + ty, reach, W, H)) continue;
+          g.save();
+          g.translate(mx + q.dx + tx, my + q.dy + ty);
+          if (q.a) g.rotate(q.a);
+          g.scale(q.sx, q.sy);
+          if (c.loose) {
+            g.translate(-mx, -my);
+            bend(g, c.loose);
+            g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
+          } else g.drawImage(pic, x, y, sw, sh, x - mx, y - my, sw, sh);
+          g.restore();
+        }
     }
   }
 

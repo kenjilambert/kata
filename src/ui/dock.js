@@ -109,7 +109,7 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
     star.classList.add('dk-star-wide');
     star.append(Object.assign(document.createElement('span'), { className: 'dk-star-name', textContent: star.getAttribute('aria-label') || '' }));
   }
-  tail.append(...[rowOf([star, ...make]), rowOf([...other, png, video])].filter(Boolean));
+  tail.append(...[rowOf([star, ...make]), rowOf([...other, png, video], other.length > 2 ? 'is-many' : '')].filter(Boolean));
   const el = document.createElement('div');
   el.className = 'ob-dock';
   el.append(

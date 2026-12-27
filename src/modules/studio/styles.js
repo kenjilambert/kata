@@ -47,6 +47,14 @@ export const STYLES = [
   { id: 'alive', n: ['Letras vivas', 'Living letters'], stack: () => [makeFx('shimmer', { amt: 110 }), dither({ pat: P.letters, dot: 2, size: 30, color: 0, flat: 10 })] },
   { id: 'lamps', n: ['Pontos acesos', 'Glowing dots'], stack: () => [dither({ pat: P.balls, dot: 1, size: 12, angle: 0, color: 0, flat: 10 }), makeFx('glow', { amt: 90 })] },
   { id: 'fall', n: ['Chuva de formas', 'Falling shapes'], stack: () => [makeFx('fall'), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'hole', n: ['Buraco negro', 'Black hole'], stack: () => [makeFx('hole', { size: 40, spin: 120 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'hyper', n: ['Disco infinito', 'Infinite disc'], stack: () => [makeFx('hyper', { sides: 6, meet: 4, alt: 60 })] },
+  { id: 'band', n: ['Faixa infinita', 'Infinite band'], stack: () => [makeFx('hyper', { form: 1, sides: 4, meet: 6, line: 0, alt: 70 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'julia', n: ['Fractal', 'Fractal'], stack: () => [makeFx('julia', { photo: 95 })] },
+  { id: 'moire', n: ['Moiré', 'Moiré'], stack: () => [makeFx('moire', { n: 52, push: 170 })] },
+  { id: 'magic', n: ['Olho mágico', 'Hidden 3D'], stack: () => [makeFx('magic')] },
+  { id: 'penrose', n: ['Cubos impossíveis', 'Impossible cubes'], stack: () => [makeFx('penrose', { fill: 2, deep: 6, bump: 90 })] },
+  { id: 'pool', n: ['Piscina', 'Pool'], stack: () => [makeFx('pool', { tile: 60, tint: 45 })] },
 ];
 
 const pickOf = (a, rnd) => a[Math.floor(rnd() * a.length)];

@@ -18,6 +18,7 @@
 //     superfície e soltos ao longo da normal.
 // O twist (torção em Y) é aplicado no shader pros dois, então a torre gira
 // "de verdade", com as linhas acompanhando.
+import { createFinish2D } from '../../core/finish.js';
 import { steadyRecorder } from '../../core/film.js';
 import * as THREE from '../../vendor/three/three.module.js';
 import { OBJLoader } from '../../vendor/three/OBJLoader.js';
@@ -2727,6 +2728,8 @@ export function createObjectEngine(outputCanvas) {
     return out;
   }
 
+  const finish = createFinish2D();
+  const finishTo = (c) => params && finish.run(c, params, recLoop ? (time - recLoop.t0) / recLoop.D : time / 8, isAnimated());
   function renderNow() {
     const ctx = outputCanvas.getContext('2d');
     const { w, h } = recDims || size;
@@ -2758,6 +2761,7 @@ export function createObjectEngine(outputCanvas) {
       tileMesh.instanceMatrix.needsUpdate = true;
     }
     composite(ctx, w, h);
+    finishTo(outputCanvas);
     recLoop?.track.requestFrame?.();
   }
 
@@ -3021,6 +3025,7 @@ export function createObjectEngine(outputCanvas) {
       liveComposite = false;
       try {
         composite(out.getContext('2d'), w, h);
+        finishTo(out);
       } finally {
         liveComposite = true;
         dirty = true;
@@ -3112,6 +3117,7 @@ export function createObjectEngine(outputCanvas) {
       // vezes não acumula)
       renderer.forceContextLoss();
       post.dispose();
+      finish.dispose();
       photoTex?.dispose();
       onHand = null;
       atlas.dispose();

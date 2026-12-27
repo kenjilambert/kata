@@ -6,6 +6,7 @@
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
+import { createFinish } from '../../core/finish.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
 
 const MAX_TONES = 8;
@@ -1017,7 +1018,12 @@ export function createTextureEngine(canvas) {
   // a Reação tem relógio próprio: cresce mesmo com o movimento desligado e
   // não acelera quando os controles pedem vários desenhos seguidos
   let lastSim = performance.now();
+  const finish = createFinish(gl);
   function draw(t) {
+    drawArt(t);
+    if (opts.palette) finish(opts, (t * opts.speed) / loopSec, opts.motion && !still);
+  }
+  function drawArt(t) {
     const pal = opts.palette;
     if (!pal) return;
     const reacting = opts.source === 'reaction' && ensureSim();

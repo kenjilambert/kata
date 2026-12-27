@@ -1,6 +1,8 @@
 // Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
@@ -304,6 +306,7 @@ export const objectState = {
   breathe: false,
   format: 'fill',
   seed: 7,
+  ...FINISH_ZERO,
 };
 
 // o estado de quando a aba abre pela primeira vez: o preset "Padrão"
@@ -2152,6 +2155,8 @@ export const objectModule = {
       }
       imgEls.push(toggle('caption', false));
       bgPane.appendChild(createSection(tl('finish2'), imgEls, { id: 'poster' }));
+      // à mão, girar ou aproximar a imagem pronta tiraria a peça de baixo do dedo
+      bgPane.appendChild(createFinishSection({ state: S, update: () => update(false), rebuild: buildSidebar, over: true }));
 
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
@@ -2256,6 +2261,7 @@ export const objectModule = {
       S.manyLayout = pick(['grid', 'ring', 'row']);
       S.camMove = rng() < 0.2 ? pick(['vertigo', 'orbit', 'dive']) : 'none';
       if (rng() < 0.15) S.bgMode = 'cubes';
+      rollFinish(S, 0.2, rng);
       // de vez em quando, a parede inteira de cubos
       if (S.shape === 'rubik' && rng() < 0.12) {
         const iso = rng() < 0.5;

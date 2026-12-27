@@ -8,6 +8,7 @@
 // BUILTIN_PRESETS vêm com a plataforma. Os do usuário ficam no localStorage
 // (STORAGE_KEY), e qualquer um vira link: #object=<base64url do JSON>.
 
+import { FINISH_RANGES } from '../../core/finish.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { decodeState } from '../../core/share.js';
 import { MIN_N, MAX_N, FACE_KEYS } from './rubik.js';
@@ -352,6 +353,7 @@ const SKIP = new Set(['palette', 'handOn']);
 // limites dos números que viram laço por quadro (mesmos do painel): link
 // mexido com 1e9 travaria a aba
 const RANGES = {
+  ...FINISH_RANGES,
   height: [0.1, 4],
   springAmount: [0.1, 1.5],
   echoShift: [0, 1],

@@ -10,6 +10,8 @@ import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
+import { FINISH_ZERO, FINISH_RANGES, rollFinish, finishPoint } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
@@ -179,6 +181,7 @@ export const textureState = {
   inkSlip: 20,
   inkAngle: 30,
   reveal: 'none',
+  ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(textureState);
 // os presets foram feitos em cima do padrão antigo (em movimento, Forma por
@@ -215,6 +218,7 @@ const PRESETS = [
 
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
+  ...FINISH_RANGES,
   scale: [1, 8, 0.5], cell: [3, 40, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
   detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], bands: [3, 24, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
@@ -577,10 +581,10 @@ export const textureModule = {
       if (painting) return paintFrom(e, false);
       if (e.pointerType === 'touch') return;
       const [x, down] = pointAt(e);
-      const y = 1 - down;
       // lente desligada: não acorda o desenho a cada movimento do mouse
-      if (S.lens) engine.setLens(x, y, true);
-      if (S.source === 'reaction') engine.setBrush(x, y, e.buttons === 1);
+      const [u, v] = finishPoint(S, x, 1 - down, canvas.width / canvas.height);
+      if (S.lens) engine.setLens(u, v, true);
+      if (S.source === 'reaction') engine.setBrush(u, v, e.buttons === 1);
     };
     const onLeave = () => (engine.setLens(0.5, 0.5, false), engine.setBrush(0, 0, false));
     const onUp = () => {
@@ -680,6 +684,7 @@ export const textureModule = {
       S.invert = Math.random() < 0.2;
       S.color = S.mode === 'ink' ? S.color : pick(['palette', 'palette', 'two']);
       if (S.mode === 'ink') S.cell = pick([7, 9, 12, 16, 20]);
+      rollFinish(S);
       S.seed = 1 + Math.floor(Math.random() * 996);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
@@ -895,6 +900,7 @@ export const textureModule = {
       if (S.dist !== 'none') distEls.push(slider('amount', 0, 500, 1));
       distEls.push(toggle('lens'), hint(tl('lensHint')));
       sidebar.appendChild(createSection(tl('dist'), distEls, { id: 'tx-dist' }));
+      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true }));
 
       // pincel: pintar por cima, como num pôster
       const paintEls = [toggle('paintOn', true)];

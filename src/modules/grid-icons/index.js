@@ -1,3 +1,5 @@
+import { rollLoose } from '../../core/loose.js';
+import { createLooseSection } from '../../ui/looseSection.js';
 import { PRESETS, clonePreset } from '../../core/palette.js';
 import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio, relativeLuminance } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
@@ -15,7 +17,7 @@ import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage } from '../../core/saveImage.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createDock } from '../../ui/dock.js';
-import { createTileMotionKit, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
+import { createTileMotionKit, packMotion, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
 import { createHistoryRow, confirmIcon } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -234,7 +236,7 @@ export const gridIconsModule = {
       const preset = {
         id: `preset-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         name,
-        snapshot: buildBaseSnapshot(),
+        snapshot: { ...buildBaseSnapshot(), ...packMotion() },
       };
       savedPresets = [preset, ...savedPresets];
       persistSavedPresets(savedPresets);
@@ -255,6 +257,7 @@ export const gridIconsModule = {
           { position: 1, color: '#e0a458' },
         ];
       }
+      if (!('loose' in snapshot)) state.loose = {};
       if (!('grainColor' in snapshot)) state.grainColor = '#000000';
       if ('fillEnabled' in snapshot) return;
       state.fillEnabled = true;
@@ -286,6 +289,7 @@ export const gridIconsModule = {
       state.shapesAllowed = Array.isArray(snapshot.shapesAllowed) ? [...snapshot.shapesAllowed] : state.shapesAllowed;
       state.customShapes = Array.isArray(snapshot.customShapes) ? snapshot.customShapes.map((s) => ({ ...s })) : [];
       normalizeFillStrokeFields(snapshot);
+      restoreMotion(rawSnapshot.motion);
       refreshGridOverrideIfEditing();
       buildSidebar();
       render();
@@ -459,6 +463,7 @@ export const gridIconsModule = {
       randomizeShapesSettings();
       randomizeColorSettings();
       randomizeAppearanceSettings();
+      state.loose = rollLoose();
       keepLineVisible();
       // tudo preto só em fundo claro
       if (relativeLuminance(state.background) < 0.3) state.blackIcon = false;
@@ -629,7 +634,7 @@ export const gridIconsModule = {
     // de novo na mesma peça: tira. Lembra por peça, então voltar no histórico
     // pra uma guardada acende o marcador outra vez.
     const savedPieces = new Map(); // estado -> número na galeria
-    const pieceKey = () => JSON.stringify(buildBaseSnapshot());
+    const pieceKey = () => JSON.stringify({ ...buildBaseSnapshot(), ...packMotion() });
     let savingPiece = false;
     async function handleSaveToGallery() {
       if (savingPiece) return;
@@ -838,6 +843,7 @@ export const gridIconsModule = {
         grainSize: state.grainSize,
         grainColor: state.grainColor,
         rotation: state.rotation,
+        loose: state.loose,
         shapesAllowed: state.shapesAllowed,
         background: state.background,
         colors: state.colors,
@@ -898,7 +904,7 @@ export const gridIconsModule = {
     // o mesmo código de "Copiar código", já dentro de um link: quem abrir vê
     // exatamente este azulejo (ver applySnapshotFromLocationHash, na montagem)
     async function copyLink() {
-      const code = encodeShareCode(buildBaseSnapshot());
+      const code = encodeShareCode({ ...buildBaseSnapshot(), ...packMotion() });
       if (!code) return;
       try {
         await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`);
@@ -1585,6 +1591,7 @@ export const gridIconsModule = {
         resolution: state.resolution,
         fillDensity: state.fillDensity,
         subdivisionChance: state.subdivisionChance,
+        loose: { ...state.loose },
         detailGradient: state.detailGradient,
         fillEnabled: state.fillEnabled,
         strokeEnabled: state.strokeEnabled,
@@ -1638,7 +1645,9 @@ export const gridIconsModule = {
         if (!Array.isArray(snapshot.colors) || !snapshot.colors.length) return null;
         if (!Array.isArray(snapshot.shapesAllowed) || !snapshot.shapesAllowed.length) return null;
         // mesma limpeza do applySnapshot: recusa aqui o que não teria como aplicar
-        return sanitizeSnapshot(snapshot, themeKeys);
+        const clean = sanitizeSnapshot(snapshot, themeKeys);
+        // o movimento confere as próprias faixas (restoreMotion)
+        return clean && { ...clean, motion: snapshot.motion };
       } catch (err) {
         return null;
       }
@@ -3039,6 +3048,8 @@ export const gridIconsModule = {
         )
       );
 
+      sidebar.appendChild(createLooseSection({ changed: render, rebuild: buildSidebar, options: sectionOptions('loose', () => randomizeSection(() => (state.loose = rollLoose(1)))) }));
+
       // --- Aparência ---
       const transparentBgToggle = createToggleSwitch({
         label: t('transparentBgLabel'),
@@ -3145,7 +3156,7 @@ export const gridIconsModule = {
       const copyCodeButton = createButton({
         label: t('copyCodeButton'),
         onClick: async () => {
-          const code = encodeShareCode(buildBaseSnapshot());
+          const code = encodeShareCode({ ...buildBaseSnapshot(), ...packMotion() });
           if (!code) return;
           try {
             await navigator.clipboard.writeText(code);
