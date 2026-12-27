@@ -107,17 +107,35 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
   let failed = null;
   let raf = 0;
   let t0 = 0;
+  let alive = performance.now(); // a última vez que o codificador andou
+  // empacou: desiste, e daqui em diante quem grava é o gravador do navegador
+  let spare = null; // ao vivo, ele assume no meio e a gravação não se perde
+  const giveUp = (err) => {
+    if (failed) return;
+    failed = err || new Error('o codificador de vídeo parou');
+    ok.length = 0;
+    if (rec.state === 'inactive') return;
+    if (!live) return void rec.stop();
+    cancelAnimationFrame(raf);
+    try {
+      const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      spare = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: bits });
+      rec.mimeType = spare.mimeType;
+      spare.ondataavailable = (e) => rec.ondataavailable?.(e);
+      spare.start();
+    } catch {
+      rec.stop();
+    }
+  };
   const enc = new VideoEncoder({
     output(chunk, meta) {
+      alive = performance.now();
       if (meta?.decoderConfig?.description) setup = meta.decoderConfig;
       const data = new Uint8Array(chunk.byteLength);
       chunk.copyTo(data);
       samples.push({ data, key: chunk.type === 'key', at: Math.round((chunk.timestamp * fps) / 1e6) });
     },
-    error(err) {
-      failed = err;
-      if (rec.state !== 'inactive') rec.stop();
-    },
+    error: giveUp,
   });
   try {
     enc.configure({ codec: fit[0], width, height, bitrate: bits, framerate: fps, avc: { format: 'avc' } });
@@ -133,12 +151,13 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
   };
   // ao vivo: preenche os lugares até agora, sem deixar buraco
   const roll = () => {
-    if (rec.state === 'inactive') return;
+    if (rec.state === 'inactive' || failed) return;
     raf = requestAnimationFrame(roll);
+    if (enc.encodeQueueSize <= fps) alive = performance.now();
+    else return void (performance.now() - alive > 5000 && giveUp());
     const due = Math.floor(((performance.now() - t0) * fps) / 1000) + 1;
     // aba escondida ou máquina parada: não enche o arquivo de quadro parado
     if (due - next > fps) return void (t0 = performance.now() - (next * 1000) / fps);
-    if (enc.encodeQueueSize > fps) return;
     while (next < due) put();
   };
   const track = { kind: 'video', requestFrame: () => !live && put(), stop() {} };
@@ -154,7 +173,10 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
     now: () => (live ? performance.now() : begin + (next * 1000) / fps + (next ? 1e-3 : 0)),
     count: () => next / fps,
     get busy() {
-      return enc.encodeQueueSize > 12;
+      const full = enc.encodeQueueSize > 12;
+      if (!full) alive = performance.now();
+      else if (performance.now() - alive > 5000) giveUp();
+      return full;
     },
     start() {
       rec.state = 'recording';
@@ -167,13 +189,19 @@ export function steadyRecorder(canvas, { live = false, bits = 16e6 } = {}) {
       if (rec.state === 'inactive') return;
       rec.state = 'inactive';
       cancelAnimationFrame(raf);
+      if (spare) {
+        if (enc.state !== 'closed') enc.close();
+        spare.onstop = () => rec.onstop?.();
+        return spare.stop();
+      }
       try {
-        if (enc.state === 'configured') await enc.flush();
+        if (enc.state === 'configured' && !failed) await Promise.race([enc.flush(), new Promise((_, no) => setTimeout(no, 15000, new Error('o codificador de vídeo parou')))]);
       } catch (err) {
         failed = failed || err;
+        ok.length = 0;
       }
       if (enc.state !== 'closed') enc.close();
-      if (setup && samples.length) {
+      if (!failed && setup && samples.length) {
         const avcC = new Uint8Array(setup.description.buffer || setup.description, setup.description.byteOffset || 0, setup.description.byteLength);
         rec.ondataavailable?.({ data: mp4({ width, height, fps, avcC, color: setup.colorSpace, samples }) });
       } else if (failed) {
