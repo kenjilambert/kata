@@ -21,7 +21,7 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = '20ea6847999a';
+const ASSET_VERSION = 'b740126ba1ee';
 // "v2": mudou a regra de guardar (confere o hash) — nome novo descarta os
 // caches antigos, que podem ter arquivo velho com versão nova.
 const CACHE_NAME = `kata-v2-${ASSET_VERSION}`;
@@ -32,7 +32,7 @@ const PRECACHE = [
   '/manifest.json',
   '/fonts/space-grotesk-latin.woff2',
   '/fonts/space-grotesk-latin-ext.woff2',
-  '/src/style.css?v=bf85a691',
+  '/src/style.css?v=b37f4a54',
   // assets:precache:end
 ];
 
@@ -137,6 +137,23 @@ async function networkFirstNavigation(request) {
   }
 }
 
+// Os arquivos que rodam fora da página (workers) não levam ?v=. O domínio manda
+// o navegador guardar por 4 horas, e aí, logo depois de uma atualização, a
+// página nova conversava com um worker velho. Aqui confere sempre com o
+// servidor (se não mudou, ele só responde "é o mesmo"); sem internet, usa o guardado.
+async function alwaysCheck(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
+    if (response.ok && !isWrongHtml(new URL(request.url), response)) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -148,9 +165,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request));
     return;
   }
+  if (url.pathname.startsWith('/src/') && url.pathname.endsWith('.js')) {
+    event.respondWith(alwaysCheck(request));
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstNavigation(request));
   }
-  // qualquer outra coisa (manifest, sw.js, ícones, .js sem ?v= num navegador
-  // sem import map) segue direto pro navegador/rede, sem SW no meio.
+  // qualquer outra coisa (manifest, sw.js, ícones) segue direto pro navegador/rede, sem SW no meio.
 });

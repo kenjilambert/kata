@@ -69,3 +69,16 @@ test('movimento: com qualquer ajuste, a volta começa e acaba no mesmo lugar', (
     });
   }
 });
+
+test('gradiente: todo desenho fica entre 0 e 1, sem buraco, em qualquer ajuste', async () => {
+  const { FORMS, TONE, formAt } = await import('../src/modules/gradient-tiles/draw.js');
+  for (const form of FORMS.slice(1)) for (const bands of [1, 7, 40]) for (const bend of [-1, 0, 2]) {
+    let lo = 1, hi = 0;
+    for (let i = 0; i < 400; i++) {
+      const v = formAt(form, (i % 20) / 20 - 0.5, Math.floor(i / 20) / 20 - 0.5, { ...TONE, bands, direction: 135 }, 1.7, bend);
+      assert.ok(v >= -1e-9 && v <= 1 + 1e-9, `${form} ${v}`);
+      lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    assert.ok(hi - lo > 0.4, `${form} ${bands}: quase liso`);
+  }
+});

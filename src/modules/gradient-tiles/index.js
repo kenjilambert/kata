@@ -25,10 +25,21 @@ import { showToast } from '../../ui/toast.js';
 import { getPngSize } from '../../core/exportSize.js';
 import { randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
+import { FORMS, TONE } from './draw.js';
+import { createSegmented } from '../../ui/controls/segmented.js';
+import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 
 const L = {
-  pt: { lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
-  en: { lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
+  pt: {
+    form: 'Desenho', cloud: 'Manchas', linear: 'Reta', circle: 'Círculo', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado',
+    bands: 'Quantas faixas', cx: 'Centro na horizontal', cy: 'Centro na vertical', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
+    levels: 'Degraus', smooth: 'Liso', jitter: 'Granulado', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Casas vazias',
+    lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
+  en: {
+    form: 'Drawing', cloud: 'Blobs', linear: 'Straight', circle: 'Circle', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed',
+    bands: 'How many bands', cx: 'Center, sideways', cy: 'Center, up and down', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
+    levels: 'Steps', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells',
+    lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -92,6 +103,7 @@ const gradientState = {
   turbulence: 0.5,
   direction: 135,
   speed: 1,
+  ...TONE,
   colors: [
     { color: '#150a22', weight: 1 },
     { color: '#2fb6e0', weight: 1 },
@@ -111,8 +123,9 @@ function gradientForLink(snap) {
 function cleanGradientLink(snap, themes) {
   const { g, p = {} } = snap;
   if (!g) return null;
+  // link de antes dos ajustes novos não traz eles: valem os de fábrica
   const num = (k, min, max, whole) => {
-    const v = Math.min(max, Math.max(min, Number.isFinite(g[k]) ? g[k] : gradientState[k]));
+    const v = Math.min(max, Math.max(min, Number.isFinite(g[k]) ? g[k] : (TONE[k] ?? gradientState[k])));
     return whole ? Math.round(v) : v;
   };
   const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
@@ -132,11 +145,23 @@ function cleanGradientLink(snap, themes) {
       resolution: num('resolution', 8, 96, true),
       format: fixed ? g.format : 'full',
       ratio: fixed ? EXPORT_FRAME_RATIOS[g.format] : gradientState.ratio,
-      shapeScale: num('shapeScale', 0.2, 1.4),
-      scale: num('scale', 0.2, 2.2),
-      turbulence: num('turbulence', 0, 1),
+      shapeScale: num('shapeScale', 0.05, 3),
+      scale: num('scale', 0.05, 6),
+      turbulence: num('turbulence', 0, 4),
       direction: num('direction', 0, 359, true),
-      speed: num('speed', 0, 3),
+      speed: num('speed', 0, 6),
+      form: FORMS.includes(g.form) ? g.form : 'cloud',
+      bands: num('bands', 1, 40, true),
+      cx: num('cx', -0.5, 1.5),
+      cy: num('cy', -0.5, 1.5),
+      contrast: num('contrast', 0.1, 6),
+      balance: num('balance', -1, 1),
+      levels: num('levels', 0, 12, true),
+      jitter: num('jitter', 0, 2),
+      minSize: num('minSize', 0, 1),
+      flip: g.flip === true,
+      colorLoop: num('colorLoop', 1, 12, true),
+      empty: num('empty', 0, 0.95),
       colors: palette(g.colors) || gradientState.colors,
     },
     p: {
@@ -390,6 +415,19 @@ export const gradientTilesModule = {
       gradientState.turbulence = step(between(0.2, 1));
       gradientState.direction = 15 * Math.floor(Math.random() * 24);
       gradientState.shapeScale = pick([0.9, 1, 1, 1.1, 1.2, 1.4]);
+      Object.assign(gradientState, TONE, {
+        form: pick(['cloud', 'cloud', ...FORMS.slice(1)]),
+        bands: pick([1, 2, 2, 3, 4, 6, 9]),
+        cx: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
+        cy: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
+        contrast: pick([0.8, 1, 1, 1.3, 2]),
+        levels: Math.random() < 0.25 ? pick([3, 4, 5]) : 0,
+        jitter: Math.random() < 0.3 ? pick([0.2, 0.4, 0.7]) : 0,
+        minSize: Math.random() < 0.2 ? pick([0.2, 0.4]) : 0,
+        flip: Math.random() < 0.15,
+        colorLoop: Math.random() < 0.25 ? pick([2, 3]) : 1,
+      });
+      if (gradientState.form !== 'cloud') gradientState.turbulence = pick([0, 0, 0.1, 0.25, 0.5]);
       const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
       if (themeKeys.length) {
         applyTheme(pick(themeKeys), themes);
@@ -565,9 +603,11 @@ export const gradientTilesModule = {
         resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
-          min: 20,
-          max: 140,
-          step: 5,
+          min: 5,
+          max: 300,
+          step: 1,
+          soft: true,
+          def: 100,
           value: Math.round(gradientState.shapeScale * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -591,12 +631,21 @@ export const gradientTilesModule = {
       });
       sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
 
+      // desenhos com faixas têm quantidade e centro; as manchas têm tamanho
+      const G = gradientState;
+      const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(G[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { G[key] = v / 100; applyOptions(); }, ...more }).el;
+      const whole = (key, min, max, formatValue = String) => createSlider({ label: tl(key), min, max, step: 1, value: G[key], formatValue, onChange: (v) => { G[key] = v; applyOptions(); } }).el;
       const gradientElements = [
+        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; buildSidebar(); applyOptions(); } }).el,
+        ...(G.form === 'cloud' ? [] : [whole('bands', 1, 40)]),
+        ...(['circle', 'spiral', 'flower'].includes(G.form) ? [pct('cx', -50, 150), pct('cy', -50, 150)] : []),
         createSlider({
           label: t('gradientScaleLabel'),
-          min: 20,
-          max: 220,
-          step: 5,
+          min: 5,
+          max: 600,
+          step: 1,
+          soft: true,
+          def: 100,
           value: Math.round(gradientState.scale * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -607,8 +656,10 @@ export const gradientTilesModule = {
         createSlider({
           label: t('gradientTurbulenceLabel'),
           min: 0,
-          max: 100,
-          step: 5,
+          max: 400,
+          step: 1,
+          soft: true,
+          def: 50,
           value: Math.round(gradientState.turbulence * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -631,8 +682,10 @@ export const gradientTilesModule = {
         createSlider({
           label: t('gradientSpeedLabel'),
           min: 0,
-          max: 300,
-          step: 10,
+          max: 600,
+          step: 1,
+          soft: true,
+          def: 100,
           value: Math.round(gradientState.speed * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -642,6 +695,16 @@ export const gradientTilesModule = {
         }).el,
       ];
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
+      sidebar.appendChild(createSection(tl('tone'), [
+        pct('contrast', 10, 600, { soft: true, def: 100 }),
+        pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}` }),
+        whole('levels', 0, 12, (v) => (v < 2 ? tl('smooth') : String(v))),
+        pct('jitter', 0, 200, { soft: true, def: 0 }),
+        pct('minSize', 0, 100),
+        pct('empty', 0, 95),
+        whole('colorLoop', 1, 12),
+        createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el,
+      ], { id: 'gr-tone' }));
 
       // o mesmo bloco de cores das outras abas, só que as cores são o gradiente
       const gradientColorEls = createPatternColors({

@@ -1,3 +1,4 @@
+import { TONE } from './draw.js';
 import { steadyRecorder } from '../../core/film.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { randomSeed } from '../../core/seed.js';
@@ -41,6 +42,7 @@ export function createGradientTilesEngine(outputCanvas) {
     // draw.js), perto de 1 fica bem mais retorcido/líquido.
     turbulence: 0.5,
     direction: 135, // graus — pra onde o gradiente "flui"
+    ...TONE,
     speed: 1, // 0 = parado (congelado no campo do instante), 3 = bem rápido
     colors: [], // paradas do gradiente, EM ORDEM (ver interpolateGradient)
     shapesAllowed: [],

@@ -47,9 +47,12 @@ export async function rollUntilSeen({ roll, canvas, ok = () => true, tries = 5, 
   for (let i = 0; i < tries; i++) {
     roll();
     if (i === tries - 1 || document.hidden) return;
+    const t0 = performance.now();
     await frame();
     await frame();
     await frame();
+    // aparelho no limite: fica com esta, sortear de novo só pioraria
+    if (performance.now() - t0 > 450) return;
     // quem desenha fora da página (ou começa entrando em cena) leva um tico
     if (settle) await new Promise((r) => setTimeout(r, settle));
     if (!ok() || canvasPresence(canvas()) >= least) return;

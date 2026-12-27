@@ -2859,12 +2859,19 @@ export function createObjectEngine(outputCanvas) {
   function pace(ts) {
     if (!moving || recorder || document.hidden) return void (paceN = 0);
     if (!paceN++) return void (paceAt = ts);
+    // muito abaixo do ritmo: não espera os 20 quadros, corta já
+    if (paceN > 5 && paceN <= 20 && (ts - paceAt) / (paceN - 1) > 55 && lean > 0.35) {
+      paceN = 0;
+      calm = 0;
+      lean = Math.max(0.35, lean * 0.6);
+      return;
+    }
     if (paceN <= 20) return;
     const ms = (ts - paceAt) / 20;
     paceN = 0;
     if (ms > 25) {
       calm = 0;
-      lean = Math.max(0.5, lean * 0.8);
+      lean = Math.min(lean, Math.max(0.5, lean * 0.8));
     } else if (ms < 17.5 && lean < 1 && ++calm > 12) {
       calm = 0;
       lean = Math.min(1, lean * 1.12);
