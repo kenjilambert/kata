@@ -10,6 +10,7 @@
 //
 // A Galeria (mod.aside) não é um modo: não entra na grade, abre pelo botão
 // próprio do canto (mod.asideButton, ver main.js).
+import { rememberTab, lastTab } from '../core/work.js';
 import { t, onLangChange } from '../core/i18n.js';
 import { createDitherCover } from './ditherCover.js';
 import { showToast } from './toast.js';
@@ -420,6 +421,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       sheet.prepare(mod.id);
       await impl.mount(content);
       sheet.attach(content, mod.id);
+      rememberTab(mod.id);
       onActivate?.(mod.id);
     } catch (err) {
       // mount() que quebra não pode deixar a troca travada
@@ -492,7 +494,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   } catch {
     /* sem sessionStorage: abre a primeira aba */
   }
-  const fromReload = modules.find((mod) => mod.id === reopenId);
+  const fromReload = modules.find((mod) => mod.id === (reopenId || lastTab()));
   if (modules.length) activate(fromHash || fromReload || modules[0]);
 
   return {

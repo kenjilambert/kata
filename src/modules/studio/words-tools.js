@@ -1,6 +1,7 @@
 // Textos das ferramentas de mão, da linha do tempo e do que a pessoa cria.
 export const TOOL_WORDS = {
   pt: {
+    finBack: 'Voltar ao efeito',
     picOpen: 'Escolher a segunda foto', picOther: 'Trocar a segunda foto', picHint: 'Sem a segunda foto, a imagem derrete nela mesma.',
     clearWhich: 'Cores que somem no PNG transparente', linkOpen: 'Ligar a um arquivo do computador', linkHint: 'Edite no Photoshop e salve: a foto muda aqui sozinha. PNG, JPG ou WebP.', linkOn: 'Ligada a {n}. Salvou lá, muda aqui.', linkOff: 'Desligar do arquivo', linkLost: 'O arquivo ligado não está mais lá.', dragTip: 'Clique pra baixar, ou arraste direto pra outro programa',
     dataOpen: 'Abrir um áudio ou arquivo', dataOther: 'Trocar o arquivo', dataDrop: 'Usar um texto', dataText: 'Ou escreva um texto', dataBig: 'Arquivo grande demais. O limite é 80 MB.', dataBad: 'Não deu pra ler esse arquivo.', dataHint: 'Música, foto, PDF, qualquer arquivo serve. O Kata lê os números de dentro dele. Nada sai do seu aparelho.',
@@ -38,6 +39,7 @@ export const TOOL_WORDS = {
     svgLast: 'O SVG precisa de Pontilhar, Serra, Linha que treme, Pontos soltos, Caminhos ou Bordado como último efeito da lista.', svgWhere: 'Pro SVG, deixe o último efeito valendo na imagem toda, sem mistura.', svgMany: 'São traços demais pra um SVG. Aumente o tamanho ou diminua as linhas.',
   },
   en: {
+    finBack: 'Back to the effect',
     picOpen: 'Choose the second photo', picOther: 'Change the second photo', picHint: 'Without a second photo, the image melts into itself.',
     clearWhich: 'Colors that vanish in the transparent PNG', linkOpen: 'Link to a file on your computer', linkHint: 'Edit it in Photoshop and save: the photo updates here by itself. PNG, JPG or WebP.', linkOn: 'Linked to {n}. Save there, it changes here.', linkOff: 'Unlink the file', linkLost: 'The linked file is no longer there.', dragTip: 'Click to download, or drag it straight into another app',
     dataOpen: 'Open an audio or any file', dataOther: 'Change the file', dataDrop: 'Use text instead', dataText: 'Or write some text', dataBig: 'That file is too big. The limit is 80 MB.', dataBad: 'That file could not be read.', dataHint: 'Music, a photo, a PDF, any file works. Kata reads the numbers inside it. Nothing leaves your device.',

@@ -1,5 +1,5 @@
 import { PRESETS, clonePreset } from '../../core/palette.js';
-import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize } from '../../core/color.js';
+import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio, relativeLuminance } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
   patternState,
@@ -51,6 +51,7 @@ import {
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot } from './snapshot.js';
+import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
 import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
@@ -98,6 +99,8 @@ function persistSavedPresets(list) {
 }
 
 let cleanupPaste = null;
+let cleanupWork = null;
+let workLoaded = false; // o que ficou da outra vez entra uma vez só
 let cleanupLang = null;
 let cleanupThemeDropdown = null;
 let cleanupColorMenu = null;
@@ -244,10 +247,8 @@ export const gridIconsModule = {
     // o valor ATUAL (de antes de aplicar o preset) vazaria por cima.
     function normalizeFillStrokeFields(snapshot) {
       if (!('strokeOutlineWidth' in snapshot)) state.strokeOutlineWidth = 1;
-      // presets/histórico antigos podiam ter espessura de até 6 (faixa antiga
-      // do controle) — o controle atual vai só até 1.5, então recorta pra não
-      // deixar um valor fora do alcance do slider parado no estado.
-      state.strokeOutlineWidth = Math.min(1.5, state.strokeOutlineWidth ?? 1);
+      // nada fora do alcance do controle
+      state.strokeOutlineWidth = Math.min(12, state.strokeOutlineWidth ?? 1);
       if (!('gradientStops' in snapshot)) {
         state.gradientStops = [
           { position: 0, color: '#c1502e' },
@@ -384,6 +385,19 @@ export const gridIconsModule = {
       }
     }
 
+    // só com contorno, a linha é o desenho inteiro: grossa o bastante e na cor
+    // da paleta que mais aparece no fundo
+    function keepLineVisible() {
+      if (state.fillEnabled || !state.strokeEnabled) return;
+      state.strokeOutlineWidth = randomFloat(2.5, 6);
+      state.invertColors = false;
+      state.transparentBg = false;
+      if (contrastRatio(state.strokeColor, state.background) >= 4) return;
+      const all = [...state.colors.map((c) => c.color), '#f2eec0', '#0a0a0a'];
+      const good = all.filter((c) => contrastRatio(c, state.background) >= 4);
+      state.strokeColor = good[0] || all.at(-1);
+    }
+
     function randomizeGradientSettings() {
       if (state.useImageGuide) return;
       state.densityGradient = randomChoice(['none', 'linear', 'linear', 'radial']);
@@ -445,6 +459,9 @@ export const gridIconsModule = {
       randomizeShapesSettings();
       randomizeColorSettings();
       randomizeAppearanceSettings();
+      keepLineVisible();
+      // tudo preto só em fundo claro
+      if (relativeLuminance(state.background) < 0.3) state.blackIcon = false;
       // "Estou com sorte" curado: em vez de UMA seed aleatória, sorteia
       // várias por baixo dos panos e fica com a de melhor composição (ver
       // core/composition.js: equilíbrio de cor, contraste com o fundo,
@@ -2577,7 +2594,7 @@ export const gridIconsModule = {
         const strokeWidthSlider = createSlider({
           label: t('strokeWidthLabel'),
           min: 0.3,
-          max: 1.5,
+          max: 12,
           step: 0.1,
           value: state.strokeOutlineWidth,
           formatValue: (v) => `${v}px`,
@@ -2705,7 +2722,7 @@ export const gridIconsModule = {
         createSection(
           t('fillSectionTitle'),
           fillElements,
-          sectionOptions('fill', () => randomizeSection(randomizeFillSettings))
+          sectionOptions('fill', () => randomizeSection(() => (randomizeFillSettings(), keepLineVisible())))
         )
       );
 
@@ -3251,6 +3268,7 @@ export const gridIconsModule = {
 
     render();
     renderHistory();
+    const arrived = /^#k=/.test(location.hash || '');
     applySnapshotFromLocationHash();
     // veio da Galeria: abre o item guardado
     const fromGallery = takePendingOpen('grid-icons');
@@ -3260,6 +3278,52 @@ export const gridIconsModule = {
       paintSaved();
       showToast(t('galleryOpenedToast'), { kind: 'success', duration: 1800 });
     }
+    // o trabalho em andamento fica neste navegador (ver core/work.js). A
+    // imagem de referência não vai junto.
+    const lean = (e) => ({ svg: e.svg, motion: e.motion, gridOverride: e.gridOverride, gridOverrideSignature: e.gridOverrideSignature, snapshot: leanSnapshot(e.snapshot) });
+    const leanSnapshot = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => !/Image|useSame/.test(k)));
+    const whole = (e) => {
+      const s = e?.snapshot && sanitizeSnapshot(e.snapshot, themeKeys);
+      return s && { ...e, snapshot: { ...e.snapshot, ...s } };
+    };
+    let kept = null; // null: ainda lendo o que ficou da outra vez
+    let keepTimer = 0;
+    const putWork = () => {
+      clearTimeout(keepTimer);
+      if (kept === null) return;
+      const now = lean(buildHistoryEntry());
+      const key = JSON.stringify([now.snapshot, now.gridOverride, now.motion]);
+      if (key === kept) return;
+      kept = key;
+      saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
+    };
+    const soonWork = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(putWork, 900)));
+    const hideWork = () => document.visibilityState === 'hidden' && putWork();
+    const freshKey = () => ((n) => JSON.stringify([n.snapshot, n.gridOverride, n.motion]))(lean(buildHistoryEntry()));
+    if (workLoaded) kept = freshKey();
+    else
+      loadWork('grid-icons').then((w) => {
+        workLoaded = true;
+        if (!root.isConnected) return;
+        const old = (w?.list || []).map(whole).filter(Boolean);
+        kept = freshKey();
+        if (!old.length) return;
+        if (wasReloaded() && !arrived && !fromGallery && !history.length) {
+          history.push(...old.slice(1));
+          restoreHistoryEntry(old[0]);
+          kept = freshKey();
+        } else history.push(...old);
+        trimHistory();
+        renderHistory();
+        paintHistoryRow();
+      });
+    for (const n of ['pointerup', 'keyup', 'change']) window.addEventListener(n, soonWork);
+    document.addEventListener('visibilitychange', hideWork);
+    cleanupWork = () => {
+      putWork();
+      for (const n of ['pointerup', 'keyup', 'change']) window.removeEventListener(n, soonWork);
+      document.removeEventListener('visibilitychange', hideWork);
+    };
 
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleStructureImage(file) });
 
@@ -3338,6 +3402,8 @@ export const gridIconsModule = {
   },
 
   unmount() {
+    cleanupWork?.();
+    cleanupWork = null;
     if (cleanupPaste) {
       cleanupPaste();
       cleanupPaste = null;

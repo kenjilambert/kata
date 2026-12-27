@@ -3,6 +3,8 @@ import { showError } from '../../ui/toast.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
+import { createSegmented } from '../../ui/controls/segmented.js';
+import { createStepper } from '../../ui/controls/stepper.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
@@ -23,7 +25,7 @@ import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { randomSeed } from '../../core/seed.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
-import { buildMosaicSvg } from './generator.js';
+import { buildMosaicSvg, ARRANGES } from './generator.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
@@ -42,6 +44,8 @@ const PATTERN_KEYS = [
 // do mosaicState, só a imagem da máscara (elemento/URL) não entra
 const MOSAIC_SKIP = ['maskImageUrl', 'maskImageEl'];
 
+const MAX_GAP = 120;
+const MAX_CELLS = 8;
 const GRADIENT_SHAPES = ['linear', 'radial', 'reflected'];
 // direção/ângulo faz sentido pra linear e refletido; só o radial usa um
 // centro fixo em vez disso.
@@ -120,6 +124,11 @@ const mosaicState = {
   // escalando o fillDensity do Azulejo pra cima ou pra baixo). O gradiente
   // de densidade (variação por posição) é opt-in via densityMask.enabled.
   uniformDensity: 1,
+  // como os azulejos se repetem, e quanto cabe em cada um (0 = igual ao Azulejo)
+  arrange: 'all',
+  cells: 0,
+  shapeCount: 0,
+  tileColors: 0,
   densityMask: {
     enabled: false,
     source: 'gradient',
@@ -173,8 +182,12 @@ function cleanMosaicLink(snap, themeKeys) {
   option(src, m, 'seamless', [true, false]);
   number(src, m, 'tilesX', MIN_TILES, MAX_TILES, true);
   number(src, m, 'tilesY', MIN_TILES, MAX_TILES, true);
-  number(src, m, 'gap', 0, 24, true);
-  number(src, m, 'gapBeforeSeamless', 0, 24, true);
+  number(src, m, 'gap', 0, MAX_GAP, true);
+  number(src, m, 'gapBeforeSeamless', 0, MAX_GAP, true);
+  option(src, m, 'arrange', ARRANGES);
+  number(src, m, 'cells', 0, MAX_CELLS, true);
+  number(src, m, 'shapeCount', 0, 60, true);
+  number(src, m, 'tileColors', 0, 16, true);
   if (m.seamless) m.gap = 0;
   number(src, m, 'mosaicSeed', 0, 4294967295, true);
   number(src, m, 'uniformDensity', 0, 2);
@@ -293,6 +306,34 @@ export const mosaicModule = {
       rasterThumb().then(() => history.record());
     }
 
+    // Sorte: muda o jeito inteiro, não só os desenhos
+    function lucky() {
+      history.record();
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
+      const r = (a, b) => a + Math.random() * (b - a);
+      if (Math.random() < 0.6) applyTheme(pick(Object.keys(themes).filter((k) => k !== 'blank')), themes);
+      state.mosaicSeed = randomSeed();
+      state.arrange = pick(ARRANGES);
+      state.cells = pick([1, 2, 2, 3, 3, 4, 5]);
+      state.shapeCount = Math.min(pick([0, 1, 2, 2, 3, 4]), Math.max(1, (pattern.shapesAllowed?.length || 1) - 1));
+      state.tileColors = Math.min(pick([0, 0, 1, 2]), Math.max(1, (pattern.colors?.length || 1) - 1));
+      state.uniformDensity = Math.round(r(100, 200)) / 100;
+      if (!state.seamless) state.gap = pick([0, 0, 0, 0, 4, 12, 30]);
+      const mask = state.densityMask;
+      // a máscara de imagem ou desenho é da pessoa: fica
+      if (mask.source === 'gradient' || !state.maskImageEl) {
+        Object.assign(mask, { source: 'gradient', enabled: Math.random() < 0.3, shape: pick(GRADIENT_SHAPES), angleDeg: Math.floor(r(0, 360)), mode: pick(['center-out', 'edge-out']), smoothness: Math.round(r(3, 10)) / 10 });
+        if (state.seamless && mask.enabled) sanitizeDensityMaskForSeamless();
+      }
+      const box = state.format === 'full' ? computeFullBox() : null;
+      const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? 1);
+      Object.assign(state, tilesForFormat(ratio, 1, 1, { minArea: pick(state.cells > 3 ? [6, 12, 24] : [12, 24, 48, 96]) }));
+      rememberFullRatio(ratio);
+      buildSidebar();
+      render();
+      rasterThumb().then(() => history.record());
+    }
+
     // o preview é SVG (não canvas): a miniatura do histórico sai de um
     // canvas pequeno redesenhado a partir do SVG logo depois de cada render
     const thumbCanvas = document.createElement('canvas');
@@ -386,7 +427,7 @@ export const mosaicModule = {
       restore,
       canvas: () => (thumbDrawn ? thumbCanvas : null),
       exportBlob: (long) => pngBlob(long),
-      actions: { lucky: shuffle, png: downloadPng, pause: () => motion.toggle() },
+      actions: { lucky, png: downloadPng, pause: () => motion.toggle() },
       stage: () => previewWrap,
       forLink: mosaicForLink,
       cleanLink: (snap) => cleanMosaicLink(snap, Object.keys(themes)),
@@ -462,6 +503,10 @@ export const mosaicModule = {
         gap: state.gap,
         mosaicSeed: state.mosaicSeed,
         uniformDensity: state.uniformDensity,
+        arrange: state.arrange,
+        cells: state.cells,
+        shapeCount: state.shapeCount,
+        tileColors: state.tileColors,
         densityMask: state.densityMask,
         maskImageEl: state.maskImageEl,
       });
@@ -621,7 +666,29 @@ export const mosaicModule = {
           scheduleRender();
         },
       });
-      const gridElements = [columnsSlider.el, rowsSlider.el];
+      const arrangeEl = createSegmented({
+        label: t('mosaicArrange'),
+        options: ARRANGES.map((value) => ({ value, label: t(`mosaicArrange_${value}`) })),
+        value: state.arrange,
+        onChange: (value) => {
+          state.arrange = value;
+          render();
+        },
+      }).el;
+      const count = (key, label, max, first) =>
+        createStepper({
+          label: t(label),
+          min: 0,
+          max,
+          step: 1,
+          value: Math.min(max, state[key]),
+          formatValue: (v) => (v ? String(v) : t(first)),
+          onChange: (v) => {
+            state[key] = v;
+            scheduleRender();
+          },
+        }).el;
+      const gridElements = [arrangeEl, columnsSlider.el, rowsSlider.el, count('cells', 'mosaicCells', MAX_CELLS, 'mosaicAsTile')];
       if (state.seamless) {
         const gapHint = document.createElement('p');
         gapHint.className = 'control-hint';
@@ -632,9 +699,10 @@ export const mosaicModule = {
           createSlider({
             label: t('mosaicGapLabel'),
             min: 0,
-            max: 24,
+            max: MAX_GAP,
             step: 1,
             value: state.gap,
+            def: 0,
             formatValue: (v) => `${v}px`,
             onChange: (value) => {
               state.gap = value;
@@ -663,7 +731,7 @@ export const mosaicModule = {
           label: t('mosaicUniformDensityLabel'),
           min: 0,
           max: 200,
-          step: 5,
+          step: 1,
           value: Math.round(state.uniformDensity * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -671,6 +739,8 @@ export const mosaicModule = {
             scheduleRender();
           },
         }).el,
+        count('shapeCount', 'mosaicShapeCount', Math.max(1, (pattern.shapesAllowed?.length || 1) - 1), 'mosaicEvery'),
+        count('tileColors', 'mosaicTileColors', Math.max(1, (pattern.colors?.length || 1) - 1), 'mosaicEvery'),
       ];
       sidebar.appendChild(createSection(t('mosaicDensitySection'), densityElements, { id: 'ms-density' }));
 
@@ -935,6 +1005,7 @@ export const mosaicModule = {
           preset: mine.select(),
           savePreset: mine.saveButton(),
           deletePreset: mine.deleteButton(),
+          lucky: createButton({ label: t('luckyButton'), onClick: lucky }),
           make: [createButton({ label: t('mosaicShuffleButton'), onClick: shuffle })],
           other: [exportAiButton, exportSvgButton, motion.gif()],
           png: exportPngButton,

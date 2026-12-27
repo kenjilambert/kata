@@ -103,7 +103,13 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
   // criar e baixar dividem a linha quando cabem; senão, uma embaixo da outra
   const tail = document.createElement('div');
   tail.className = 'ob-dock-tail';
-  tail.append(...[rowOf([iconOnly(lucky, STAR, 'dk-star'), ...make]), rowOf([...other, png, video])].filter(Boolean));
+  const star = iconOnly(lucky, STAR, 'dk-star');
+  // sozinha e com quatro botões embaixo, ela ganha a linha inteira e o nome
+  if (star && !make.length && other.length > 1) {
+    star.classList.add('dk-star-wide');
+    star.append(Object.assign(document.createElement('span'), { className: 'dk-star-name', textContent: star.getAttribute('aria-label') || '' }));
+  }
+  tail.append(...[rowOf([star, ...make]), rowOf([...other, png, video])].filter(Boolean));
   const el = document.createElement('div');
   el.className = 'ob-dock';
   el.append(

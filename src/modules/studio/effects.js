@@ -254,7 +254,7 @@ export const EFFECTS = [
   },
   {
     id: 'tunnel', g: 'kata', n: ['Labirinto da foto', 'Photo maze'], mip: true, icons: true,
-    p: [n('n', 'Camadas', 'Layers', 2, 16, 1, 7, 4, 12), r('step', 'Encolhe', 'Shrinks', 50, 95, 1, 76, '%', 66, 86), r('turn', 'Gira', 'Turns', -45, 45, 1, 9, '°', -25, 25), n('shape', 'Forma', 'Shape', 1, 16, 1, 1, 1, 6), s('odd', 'Uma sim, outra não', 'Every other one', [['Igual', 'Same'], ['Negativo', 'Negative'], ['Tinta', 'Tinted'], ['Espelhada', 'Mirrored']], 2), b('zoom', 'Foto encolhe junto', 'Photo shrinks too', 1)],
+    p: [n('n', 'Camadas', 'Layers', 2, 16, 1, 7, 4, 12), r('step', 'Encolhe', 'Shrinks', 50, 95, 1, 76, '%', 70, 88), r('turn', 'Gira', 'Turns', -45, 45, 1, 9, '°', 7, 30), n('shape', 'Forma', 'Shape', 1, 16, 1, 1, 1, 6), s('odd', 'Uma sim, outra não', 'Every other one', [['Igual', 'Same'], ['Negativo', 'Negative'], ['Tinta', 'Tinted'], ['Espelhada', 'Mirrored']], 2), b('zoom', 'Foto encolhe junto', 'Photo shrinks too', 1)],
     glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int L=int(mod(uP[3]-1.,float(max(1,uIn)))), n=int(uP[0]); float st=uP[1]*.01, sh=uMv*fract(uPh/6.2831853)*2.; vec2 hit=p; float hk=-1.,sc=1.,aa=1.;
       for(int i=0;i<16;i++){ if(i>=n) break; float e=float(i)-sh+(uMv>0.?1.:0.); float z=pow(st,e)*.98; vec2 q=rot(radians(uP[2])*e)*p/z; if(any(greaterThan(abs(q),vec2(.5)))) continue; float v=icon(q+.5,L); if(v<uCov[L]){ hk=float(i); hit=q; sc=z; aa=clamp((uCov[L]-v)*z*max(uRes.x,uRes.y)*.8,0.,1.); } }
       if(hk<0.) return SL(uv,0.); vec2 q=uP[5]>.5?hit*.98:p; float o=mod(hk,2.); int m=int(uP[4]); if(o<.5&&m==3) q.x=-q.x;
@@ -296,7 +296,7 @@ export const EFFECTS = [
   },
   {
     id: 'contour', g: 'kata', n: ['Curvas de nível', 'Contour lines'], mip: true, ramp: 'order',
-    p: [n('n', 'Curvas', 'Lines', 2, 30, 1, 9, 5, 18), r('soft', 'Suavizar', 'Soften', 0, 8, 1, 3, '', 2, 5), s('kind', 'Jeito', 'Style', [['Faixas', 'Bands'], ['Só linhas', 'Lines only'], ['Calor', 'Heat']], 0), r('line', 'Linha', 'Line', 0, 12, 1, 2, 'px', 0, 5), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1)],
+    p: [n('n', 'Curvas', 'Lines', 2, 30, 1, 9, 5, 18), r('soft', 'Suavizar', 'Soften', 0, 8, 1, 3, '', 2, 5), s('kind', 'Jeito', 'Style', [['Faixas', 'Bands'], ['Só linhas', 'Lines only'], ['Calor', 'Heat']], 0), r('line', 'Linha', 'Line', 0, 12, 1, 2, 'px', 1, 5), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1)],
     glsl: `float T(vec2 u,float l){ vec2 e=exp2(l)*.6/uRes; return (lum(SL(u+e,l).rgb)+lum(SL(u-e,l).rgb)+lum(SL(u+vec2(e.x,-e.y),l).rgb)+lum(SL(u+vec2(-e.x,e.y),l).rgb))*.25; }
       vec4 fx(vec2 uv){ float l=uP[1]+log2(max(1.,uU)); float t=T(uv,l), N=uP[0], R=float(max(2,uRn)); int m=int(uP[2]); float sh=TURN*uPh/6.2831853*R;
         float g=length(vec2(T(uv+vec2(1.,0.)/uRes,l)-t,T(uv+vec2(0.,1.)/uRes,l)-t))*N; float x=t*N+sh; float d=abs(fract(x)-.5), e=.5-d; float ln=uP[3]>0.?clamp(uP[3]*uU*.5+.5-e/max(g,1e-4),0.,1.):0.;
@@ -307,7 +307,7 @@ export const EFFECTS = [
   // ---- repetir ----
   {
     id: 'echo', g: 'repeat', n: ['Eco', 'Echo'],
-    p: [n('count', 'Cópias', 'Copies', 2, 8, 1, 4, 3, 6), r('dist', 'Distância', 'Distance', 0, 100, 1, 25, '%', 10, 50), r('angle', 'Direção', 'Direction', 0, 360, 5, 0, '°'), r('spin', 'Giro', 'Spin', -90, 90, 1, 0, '°', -25, 25), r('zoom', 'Cresce', 'Grows', -50, 50, 1, 0, '%', -15, 25), s('mix', 'Mistura', 'Blend', [['Mais escuro', 'Darken'], ['Mais claro', 'Lighten'], ['Média', 'Average'], ['Multiplica', 'Multiply']], 0)],
+    p: [n('count', 'Cópias', 'Copies', 2, 8, 1, 4, 3, 6), r('dist', 'Distância', 'Distance', 0, 100, 1, 25, '%', 10, 50), r('angle', 'Direção', 'Direction', 0, 360, 5, 0, '°'), r('spin', 'Giro', 'Spin', -90, 90, 1, 0, '°', -25, 25), r('zoom', 'Cresce', 'Grows', -50, 50, 1, 0, '%', -15, 25), s('mix', 'Mistura', 'Blend', [['Mais escuro', 'Darken'], ['Mais claro', 'Lighten'], ['Média', 'Average'], ['Multiplica', 'Multiply']], 0, [0, 1, 1, 2, 2])],
     glsl: `vec4 fx(vec2 uv){
       int k=int(uP[0]); float a=radians(uP[2])+TURN*uPh; vec2 dir=vec2(cos(a),sin(a))*uP[1]*.004;
       int mx=int(uP[5]); vec3 o=mx==0?vec3(1.):mx==3?vec3(1.):vec3(0.);
@@ -467,7 +467,7 @@ export const EFFECTS = [
   // ---- luz e papel ----
   {
     id: 'glow', g: 'light', n: ['Brilho', 'Glow'], mip: true,
-    p: [r('amt', 'Força', 'Strength', 0, 200, 5, 80, '%', 40, 150), r('size', 'Tamanho', 'Size', 1, 8, 1, 5, '', 3, 7), r('from', 'A partir do tom', 'From tone', 0, 100, 5, 55, '%', 40, 75), s('col', 'Cor', 'Color', [['Da imagem', 'From image'], ['Cor 1', 'Color 1'], ['Cor 2', 'Color 2'], ['Cor 3', 'Color 3']], 0)],
+    p: [r('amt', 'Força', 'Strength', 0, 200, 5, 80, '%', 90, 240), r('size', 'Tamanho', 'Size', 1, 8, 1, 5, '', 3, 7), r('from', 'A partir do tom', 'From tone', 0, 100, 5, 55, '%', 20, 55), s('col', 'Cor', 'Color', [['Da imagem', 'From image'], ['Cor 1', 'Color 1'], ['Cor 2', 'Color 2'], ['Cor 3', 'Color 3']], 0)],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb, g=vec3(0.); float w=0.; int k=int(uP[1]); float th=uP[2]*.01; for(int i=1;i<9;i++){ if(i>k) break; float l=float(i)*.85+log2(max(1.,uU)); vec2 e=exp2(l)*.5/uRes; vec3 s=(SL(uv+e,l).rgb+SL(uv-e,l).rgb+SL(uv+vec2(e.x,-e.y),l).rgb+SL(uv+vec2(-e.x,e.y),l).rgb)*.25; s*=smoothstep(th*.7,th+.15,lum(s)); g+=s; w+=1.; }
       g/=max(1.,w); int q=int(uP[3]); if(q>0) g=lum(g)*uPal[(q-1)%max(1,uPn)]*1.4; g*=uP[0]*.01*(1.+.35*uMv*sin(uPh)); return vec4(1.-(1.-c)*(1.-clamp(g,0.,1.)),1.); }`,
   },
@@ -491,7 +491,7 @@ export const EFFECTS = [
   },
   {
     id: 'edgeshade', g: 'light', n: ['Borda escura', 'Dark border'],
-    p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 30, 90), r('size', 'Miolo', 'Core', 0, 100, 5, 45, '%', 20, 70), b('light', 'Borda clara', 'Light border', 0)],
+    p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 60, 100), r('size', 'Miolo', 'Core', 0, 100, 5, 45, '%', 5, 45), b('light', 'Borda clara', 'Light border', 0)],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; float l=length((uv-uC)*uRes/length(uRes))*1.6; float k=smoothstep(uP[1]*.01,uP[1]*.01+.6,l)*uP[0]*.01; return vec4(uP[2]>.5?1.-(1.-c)*(1.-k):c*(1.-k),1.); }`,
   },
 
@@ -520,7 +520,7 @@ export const EFFECTS = [
   },
   {
     id: 'edges', g: 'focus', n: ['Contornos', 'Outlines'],
-    p: [r('amt', 'Força', 'Strength', 0, 100, 1, 60, '%', 40, 90), r('size', 'Grossura', 'Thickness', 1, 10, 1, 2, 'px', 1, 5), s('kind', 'Jeito', 'Style', [['Escuro na foto', 'Dark on photo'], ['Claro na foto', 'Light on photo'], ['Só a linha', 'Line only'], ['Linha no preto', 'Line on black']], 0)],
+    p: [r('amt', 'Força', 'Strength', 0, 100, 1, 60, '%', 70, 100), r('size', 'Grossura', 'Thickness', 1, 10, 1, 2, 'px', 1, 5), s('kind', 'Jeito', 'Style', [['Escuro na foto', 'Dark on photo'], ['Claro na foto', 'Light on photo'], ['Só a linha', 'Line only'], ['Linha no preto', 'Line on black']], 0)],
     glsl: `float g(vec2 u,vec2 e){return lum(SL(u+e,0.).rgb);} vec4 fx(vec2 uv){ vec2 e=uP[1]*uU*.7/uRes; float a=g(uv,vec2(-e.x,-e.y)),b=g(uv,vec2(0.,-e.y)),c=g(uv,vec2(e.x,-e.y)),d=g(uv,vec2(-e.x,0.)),f=g(uv,vec2(e.x,0.)),h=g(uv,vec2(-e.x,e.y)),i=g(uv,vec2(0.,e.y)),j=g(uv,vec2(e.x,e.y));
       float k=length(vec2(c+2.*f+j-a-2.*d-h,h+2.*i+j-a-2.*b-c)); k=smoothstep(.75,.95,1.-exp(-k*uP[0]*.06)); vec3 o=SL(uv,0.).rgb; int m=int(uP[2]); return vec4(m==0?o*(1.-k):m==1?mix(o,vec3(1.),k):m==2?vec3(1.-k):vec3(k),1.); }`,
   },
@@ -588,7 +588,21 @@ export const REACH = {
   detail: { amt: [0, 1000] },
   blur: { amt: [0, 600] },
   brush: { size: [2, 80] },
-  edges: { size: [1, 48] },
+  edges: { size: [1, 48], amt: [0, 600] },
+  glow: { amt: [0, 1000] },
+  grade: { as: [0, 400], ms: [0, 400], cs: [0, 400] },
+  emboss: { color: [0, 400] },
+  ripple: { shine: [0, 800] },
+  mirror: { off: [-400, 400] },
+  swirl: { pull: [-400, 400] },
+  displace: { size: [1, 400] },
+  comb: { split: [0, 800] },
+  data: { split: [0, 800] },
+  seams: { split: [0, 800] },
+  dotpush: { split: [0, 800] },
+  levels: { con: [-100, 600], sat: [-100, 600] },
+  negative: { con: [-100, 600] },
+  wash: { con: [-100, 600] },
 };
 enrich(EFFECTS, { r, n });
 for (const e of EFFECTS) for (const [k, [min, max]] of Object.entries(REACH[e.id] || {})) Object.assign(e.p.find((p) => p.k === k), { min, max });

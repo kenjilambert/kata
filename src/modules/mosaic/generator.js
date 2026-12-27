@@ -84,7 +84,39 @@ let globalTileClipCounter = 0;
 // sólida sobreposta por cima: o "100% preenchido" e o "vazio" vêm só de
 // variar a quantidade de ícones/preenchimento de cada tile, igual a receita
 // já configurada no Azulejo, só que numa curva contínua (sem degraus).
-export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1 }) {
+// Como os azulejos se repetem. A chave diz qual desenho cada posição usa;
+// o giro/espelho é aplicado por fora, no <g> do azulejo.
+export const ARRANGES = ['all', 'one', 'fold', 'spin', 'pair', 'bands'];
+const KEY_OF = {
+  all: (r, c) => `${r}-${c}`,
+  one: () => '0-0',
+  fold: () => '0-0',
+  spin: () => '0-0',
+  pair: (r, c) => `0-${(r + c) % 2}`,
+  bands: (r, c) => `0-${(r + c) % 4}`,
+};
+function turnOf(arrange, r, c, s) {
+  if (arrange === 'fold' && (r % 2 || c % 2)) return `translate(${c % 2 ? s : 0} ${r % 2 ? s : 0}) scale(${c % 2 ? -1 : 1} ${r % 2 ? -1 : 1})`;
+  if (arrange === 'spin') {
+    const a = [[0, 90], [270, 180]][r % 2][c % 2];
+    return a ? `rotate(${a} ${s / 2} ${s / 2})` : '';
+  }
+  return '';
+}
+// n itens da lista, sorteados sempre do mesmo jeito pra mesma chave. 0 = todos
+export function pickSome(list, n, key) {
+  if (!(n > 0) || !Array.isArray(list) || n >= list.length) return list;
+  return list
+    .map((item, i) => [hashStringToSeed(`${key}-${i}`), i, item])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    .slice(0, n)
+    .sort((a, b) => a[1] - b[1])
+    .map((x) => x[2]);
+}
+
+export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', cells = 0, tileColors = 0, shapeCount = 0 }) {
+  const keyOf = KEY_OF[arrange] || KEY_OF.all;
+  const shapes = pickSome(pattern.shapesAllowed, shapeCount, `s${mosaicSeed}`);
   const maskGrid = densityMask.enabled ? computeMaskGrid({ tilesX, tilesY, densityMask, maskImageEl }) : null;
   const customShapeDefs = buildCustomShapeDefs(pattern.customShapes);
   const appearance = {
@@ -114,43 +146,49 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
 
       const gradientFactor = maskGrid ? densityCurve(maskGrid[r][c], densityMask.smoothness) : 1;
       const tileFillDensity = clamp01(scaleDensity(pattern.fillDensity, uniformDensity) * gradientFactor);
-      const seed = hashStringToSeed(`${pattern.seed}-${mosaicSeed}-${r}-${c}`);
-      const { grid, size } = buildIconGrid({
-        seed,
-        size: pattern.resolution,
-        symmetry: pattern.symmetry,
-        fillDensity: tileFillDensity,
-        shapesAllowed: pattern.shapesAllowed,
-        background: pattern.background,
-        colors: pattern.colors,
-        subdivisionChance: pattern.subdivisionChance,
-        detailGradient: pattern.detailGradient,
-        appearance,
-        customShapeDefs,
-      });
-      const tileSvg = renderGridToSvg({
-        grid,
-        size,
-        iconSize: tileSize,
-        background: pattern.background,
-        fillEnabled: pattern.fillEnabled,
-        strokeEnabled: pattern.strokeEnabled,
-        strokeColor: pattern.strokeColor,
-        strokeWidth: pattern.strokeWidth,
-        strokeOutlineWidth: pattern.strokeOutlineWidth,
-        gradientFillEnabled: pattern.gradientFillEnabled,
-        gradientFillAngle: pattern.gradientFillAngle,
-        gradientStops: pattern.gradientStops,
-        // grão NÃO entra aqui de propósito — um filtro feTurbulence por tile
-        // (até 100+ tiles num mosaico grande) custaria caro e cada tile teria
-        // um grão independente, com costura visível na fronteira entre eles.
-        // É aplicado uma vez só, por cima do mosaico inteiro, mais abaixo.
-        rotation: pattern.rotation,
-        appearance: tileAppearance,
-        customShapeDefs,
-      });
-
-      tilesMarkup += `<g transform="translate(${x}, ${y})" clip-path="url(#${tileClipId})">${stripSvgWrapper(tileSvg)}</g>\n`;
+      let tileSvg = '';
+      // desenho repetido que saísse vazio deixaria o mosaico inteiro vazio
+      const tries = arrange === 'all' || !(tileFillDensity > 0) ? 1 : 24;
+      for (let again = 0; again < tries && !tileSvg.includes('class="cell"'); again++) {
+        const seed = hashStringToSeed(`${pattern.seed}-${mosaicSeed}-${keyOf(r, c)}${again ? `-${again}` : ''}`);
+        const { grid, size } = buildIconGrid({
+          seed,
+          size: cells || pattern.resolution,
+          symmetry: pattern.symmetry,
+          fillDensity: tileFillDensity,
+          shapesAllowed: shapes,
+          background: pattern.background,
+          colors: pickSome(pattern.colors, tileColors, `c${mosaicSeed}-${r}-${c}`),
+          subdivisionChance: pattern.subdivisionChance,
+          detailGradient: pattern.detailGradient,
+          appearance,
+          customShapeDefs,
+        });
+        tileSvg = renderGridToSvg({
+          grid,
+          size,
+          iconSize: tileSize,
+          background: pattern.background,
+          fillEnabled: pattern.fillEnabled,
+          strokeEnabled: pattern.strokeEnabled,
+          strokeColor: pattern.strokeColor,
+          strokeWidth: pattern.strokeWidth,
+          strokeOutlineWidth: pattern.strokeOutlineWidth,
+          gradientFillEnabled: pattern.gradientFillEnabled,
+          gradientFillAngle: pattern.gradientFillAngle,
+          gradientStops: pattern.gradientStops,
+          // grão NÃO entra aqui de propósito — um filtro feTurbulence por tile
+          // (até 100+ tiles num mosaico grande) custaria caro e cada tile teria
+          // um grão independente, com costura visível na fronteira entre eles.
+          // É aplicado uma vez só, por cima do mosaico inteiro, mais abaixo.
+          rotation: pattern.rotation,
+          appearance: tileAppearance,
+          customShapeDefs,
+        });
+      }
+      const turn = turnOf(arrange, r, c, tileSize);
+      const inner = stripSvgWrapper(tileSvg);
+      tilesMarkup += `<g transform="translate(${x}, ${y})" clip-path="url(#${tileClipId})">${turn ? `<g transform="${turn}">${inner}</g>` : inner}</g>\n`;
     }
   }
 

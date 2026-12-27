@@ -366,7 +366,7 @@ const PCT = [0, 100];
 const RANGES = {
   density: [6, 64], seed: [1, 997], shapeSize: [40, 100], colorShift: [0, 11], infCells: [2, 10], infTurn: [0, 45],
   tilt: PCT, depth: PCT, arms: [1, 4], mortar: PCT, trail: PCT, diskQ: [3, 10], hidden: [0, 15], slices: PCT, sliceN: [2, 48],
-  misreg: PCT, steps: [6, 10], warp: PCT, avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
+  misreg: [0, 500], steps: [6, 10], warp: [0, 600], avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
   cut: [0, 16], cutSize: [40, 130], margin: [0, 20],
   mazeSeed: [1, 997], mixDensity: [6, 64], mixN: [1, 12], mixAngle: [0, 180], mixShape: [1, 16],
 };
@@ -458,7 +458,7 @@ export const illusionModule = {
         if (Array.isArray(d) && !(v.length === 2 && v.every(Number.isFinite))) continue;
         if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
         if (RANGES[k]) clean[k] = Math.round(clampTo(v, ...RANGES[k]));
-        else if (k === 'twist') clean[k] = clampTo(v, 0, 1);
+        else if (k === 'twist') clean[k] = clampTo(v, 0, TWIST_IS_TWIST.has(p.state.kind) ? 4 : 1);
         else if (Array.isArray(d)) clean[k] = v.map((n) => (k === 'look' ? clampTo(n, -1, 1) : k.startsWith('maze') ? clampTo(n, -4, 4) : clampTo(n, -1.5, 1.5)));
         else clean[k] = v;
       }
@@ -1255,7 +1255,7 @@ export const illusionModule = {
       }
       if (['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'moire', 'swirl'].includes(S.kind) && !(S.kind === 'tunnel' && !S.checker && !S.shapesOn))
         drawEls.push(
-          createSlider({ label: tl(S.kind !== 'moire' ? 'twist' : S.moireMix === 'lines' ? 'angle' : 'spread'), min: 0, max: 100, step: 1, value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
+          createSlider({ label: tl(S.kind !== 'moire' ? 'twist' : S.moireMix === 'lines' ? 'angle' : 'spread'), min: 0, max: TWIST_IS_TWIST.has(S.kind) ? 400 : 100, step: 1, soft: true, def: Math.round(twistStart(S.kind) * 100), value: Math.round(S.twist * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((S.twist = v / 100), update()) }).el
         );
       if (S.kind === 'cubes') {
         drawEls.push(seg('cubeFlip', ['wave', 'all', 'checker', 'still'].map((k) => ({ value: k, label: tl('f_' + k) })), { rebuild: true }));
@@ -1384,8 +1384,8 @@ export const illusionModule = {
           createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
           seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
         );
-      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 100, step: 5, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
-      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 100, step: 5, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
+      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 600, step: 1, soft: true, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
+      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 500, step: 1, soft: true, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
 
       // texto: um título por cima, recortado ou com a figura dentro

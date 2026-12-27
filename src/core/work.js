@@ -1,0 +1,79 @@
+// O trabalho em andamento de cada aba, guardado neste navegador: as últimas
+// versões do Histórico. Recarregou a página, volta de onde parou; visita nova
+// abre do jeito de sempre e o Voltar traz o que ficou da outra vez.
+import { photoIdsIn } from './photos.js';
+const DB = 'kata-work';
+const STORE = 'work';
+export const KEEP = 15;
+const MAX = 12e6; // letras por aba: máscara pintada pesa
+let dbp = null;
+
+function open() {
+  dbp ||= new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) return reject(new Error('no indexedDB'));
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'tab' });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }).catch((err) => {
+    dbp = null;
+    throw err;
+  });
+  return dbp;
+}
+const run = (mode, fn) =>
+  open().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        const req = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => resolve(req?.result);
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      })
+  );
+
+/** As versões que cabem, com a de agora sempre dentro. */
+export function trimWork(list, index, size = (e) => (e.snap?.length || 0) + (e.thumb?.length || 0)) {
+  if (!list.length) return { list: [], index: -1 };
+  const at = Math.min(Math.max(index, 0), list.length - 1);
+  let a = at;
+  let b = at + 1;
+  let sum = size(list[at]);
+  // primeiro o caminho pra trás, depois o que foi desfeito
+  while (a > 0 && b - a < KEEP && sum + size(list[a - 1]) <= MAX) sum += size(list[--a]);
+  while (b < list.length && b - a < KEEP && sum + size(list[b]) <= MAX) sum += size(list[b++]);
+  return { list: list.slice(a, b), index: at - a };
+}
+
+export const saveWork = (tab, value) => run('readwrite', (s) => s.put({ tab, at: Date.now(), ...value })).catch(() => {});
+export const loadWork = (tab) => run('readonly', (s) => s.get(tab)).catch(() => null);
+/** Fotos citadas no trabalho guardado: não podem ser apagadas. */
+export const workPhotos = async () => {
+  const ids = new Set();
+  for (const w of (await run('readonly', (s) => s.getAll()).catch(() => [])) || [])
+    for (const e of w.list || []) {
+      let snap = e.snap;
+      if (typeof snap === 'string') snap = JSON.parse(snap);
+      photoIdsIn(snap).forEach((id) => ids.add(id));
+    }
+  return ids;
+};
+
+/** true quando a página foi recarregada, e não aberta de novo. */
+export const wasReloaded = () => {
+  const how = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+  return how === 'reload' || how === 'back_forward' || !!globalThis.document?.wasDiscarded;
+};
+const TAB = 'kata-tab';
+export const rememberTab = (id) => {
+  try {
+    sessionStorage.setItem(TAB, id);
+  } catch {}
+};
+export const lastTab = () => {
+  try {
+    return wasReloaded() ? sessionStorage.getItem(TAB) : null;
+  } catch {
+    return null;
+  }
+};

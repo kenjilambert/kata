@@ -17,6 +17,7 @@ import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes
 import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
+import { workPhotos } from '../../core/work.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -298,7 +299,6 @@ function forLink(p) {
   // num link cabe uma malha de até 5 por 5, e nenhum rastro gravado
   if (p.state.mesh.n > 5) p.state.mesh = meshResize(p.state.mesh, 5);
   p.state.trail.rec = [];
-  p.state.stack = p.state.stack.filter((f) => !f.lu || !FX[f.id].lut);
   p.state.stack.forEach((f) => (delete f.lu, delete f.ln)); // o arquivo não vai no link
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && !isPiece(l) && (l.src = 'sample:' + START));
   // desenho e máscara não cabem num link
@@ -3913,6 +3913,7 @@ export const studioModule = {
     // efeito grande: os controles moram em partes que abrem e fecham
     const partAt = new Map(); // no celular, a parte à vista
     const nowPart = (fx) => partAt.get(fx.id) || 0;
+    const onFinish = (fx) => phone.matches && !FX[fx.id].parts && nowPart(fx) === 1 && FX[fx.id].p.some((p) => p.fin);
     const changedIn = (fx, keys) => {
       const d = makeFx(fx.id).v;
       return keys.filter((k) => k !== 'seed' && ((i) => fx.v[i] !== d[i] || fx.q?.[k])(paramIndex(fx.id, k))).length;
@@ -4183,6 +4184,7 @@ export const studioModule = {
       return [pick, createButton({ label: fx.lu ? fx.ln || tl('lutOther') : tl('lutOpen'), variant: fx.lu ? undefined : 'primary', onClick: () => pick.click() }).el, hint(tl('lutHint'))];
     }
     function fxMain(fx) {
+      if (onFinish(fx)) return fxParams(fx);
       return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...fxParams(fx), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
     }
     function fxParams(fx) {
@@ -4201,7 +4203,7 @@ export const studioModule = {
         ];
       }
       // o Acabamento fica fechado embaixo, no mesmo lugar em todo efeito
-      const own = (p, k) => (p.fin && !phone.matches ? [] : row(p, k));
+      const own = (p, k) => (!!p.fin !== onFinish(fx) ? [] : row(p, k));
       const fin = def.p.filter((p) => p.fin).map((p) => p.k);
       const nFin = fin.length ? changedIn(fx, fin) : 0;
       const ends = phone.matches || !fin.length ? [] : [fold('finish', nm(FINISH_NAME), nFin ? tl(nFin === 1 ? 'ptOne' : 'ptMany').replace('{n}', nFin) : '', opened.has('finish') ? partEls(fx, fin) : [])];
@@ -4271,7 +4273,7 @@ export const studioModule = {
         makeSelect({ label: tl('blend'), options: FX_BLENDS.map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched(), history.record()) }).el,
       ];
       const parts = phone.matches
-        ? def.parts && def.parts[nowPart(fx)] ? [] : [...mix, ...maskControls(fx)]
+        ? onFinish(fx) || (def.parts && def.parts[nowPart(fx)]) ? [] : [...mix, ...maskControls(fx)]
         : [
             fold('where', tl('gMask'), nm(WHERE[fx.w]), maskControls(fx)),
             fold('mix', tl('gMix'), [nm(BLENDS[fx.b || 0]), fx.m < 100 ? `${fx.m}%` : ''].filter(Boolean).join(', '), mix),
@@ -4968,9 +4970,14 @@ export const studioModule = {
       const rest = [...body.children].filter((e) => e !== tools);
       const partsOf = FX[fx.id].parts;
       const inPart = partsOf && nowPart(fx) < partsOf.length;
-      const mods = inPart ? null : modBox(fx);
+      const mods = inPart || onFinish(fx) ? null : modBox(fx);
       if (mods) rest.push(named(tl('modulate'), mods));
-      if (!partsOf) return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest]), pick, 1)];
+      if (!partsOf) {
+        // o Acabamento é uma página à parte: um botão no fim da fila, e outro pra voltar
+        const go = (label, k) => createButton({ label, onClick: () => (partAt.set(fx.id, k), buildSidebar()) }).el;
+        if (onFinish(fx)) return [strip, ...createPager(`fx-${fx.id}-fin`, toItems([go(tl('finBack'), 0), ...rest]), pick, 0)];
+        return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest, ...(FX[fx.id].p.some((p) => p.fin) ? [go(nm(FINISH_NAME), 1)] : [])]), pick, 1)];
+      }
       const tabs = roll('parts-' + fx.id, 'pp-parts');
       [...partsOf, WORDS.pt && [WORDS.pt.ptAll, WORDS.en.ptAll]].forEach((x, k) => {
         const b = document.createElement('button');
@@ -5352,8 +5359,8 @@ export const studioModule = {
     // uma vez por visita: solta fotos que nenhuma peça guardada usa mais
     if (!swept && !bare) {
       swept = true;
-      listGallery()
-        .then((items) => dropUnusedPhotos(new Set([...photoIdsIn(items.map((i) => i.snap)), ...photoIdsIn(S), ...keptLogo()])))
+      Promise.all([listGallery(), workPhotos()])
+        .then(([items, work]) => dropUnusedPhotos(new Set([...work, ...photoIdsIn(items.map((i) => i.snap)), ...photoIdsIn(S), ...keptLogo()])))
         .catch(() => {});
     }
   },

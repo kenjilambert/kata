@@ -277,7 +277,7 @@ export const soundTilesModule = {
       forLink: (snap) => ({ s: snap.s, p: linkPattern(snap.p) }),
       cleanLink: (snap) => {
         if (!snap.s) return null;
-        const ranges = { sensitivity: [0.5, 3], colorResponse: [0.2, 1.5], smoothing: [0, 0.9] };
+        const ranges = { sensitivity: [0.1, 10], colorResponse: [0.2, 1.5], smoothing: [0, 0.9] };
         const lists = {
           colorMode: ['grayscale', 'palette', 'custom', 'gradient'],
           symmetry: ['none', 'mirror-h', 'mirror-full'],
@@ -991,9 +991,11 @@ export const soundTilesModule = {
       const audioElements = [
         createSlider({
           label: t('soundSensitivityLabel'),
-          min: 50,
-          max: 300,
-          step: 5,
+          min: 10,
+          max: 1000,
+          step: 1,
+          soft: true,
+          def: 140,
           value: Math.round(soundState.sensitivity * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {

@@ -2236,7 +2236,7 @@ body {
 }
 /* de 10/10 pra cima o número não cabia no botão */
 .ob-dock .kh-toggle.is-long {
-  font-size: 12px;
+  font-size: 10.5px;
   letter-spacing: -0.03em;
 }
 .kh-number {
@@ -3846,6 +3846,20 @@ body {
 }
 .ob-dock-tail > .ob-dock-row:has(> .dk-star:only-child) {
   flex: 0 0 auto;
+}
+.ob-dock .ob-dock-tail > .ob-dock-row:has(> .dk-star-wide:only-child) {
+  flex: 1 1 100%;
+  grid-template-columns: 1fr;
+}
+.ob-dock .dk-star-wide {
+  width: auto;
+  gap: 8px;
+}
+.dk-star-name {
+  color: var(--text);
+}
+.is-folded .dk-star-name {
+  display: none;
 }
 .ob-dock .kh-gallery.is-saved,
 .gi-toolbar-rail-button.is-saved {

@@ -1,7 +1,8 @@
 // Histórico de qualquer aba: Voltar, Avançar e uma faixa com miniaturas de
 // cada versão. Cada versão guarda TUDO o que a aba precisa pra voltar igual
 // (a aba decide o que é isso em capture/restore). O histórico fica na memória
-// por aba: trocar de aba e voltar não perde nada; recarregar a página perde.
+// por aba, e as últimas versões também neste navegador (core/work.js):
+// recarregar a página volta de onde parou.
 import { track } from '../core/usage.js';
 import { getLang } from '../core/i18n.js';
 import { burst } from './press.js';
@@ -11,6 +12,7 @@ import { showToast } from './toast.js';
 import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
 import { bindShortcuts } from './shortcuts.js';
 import { copyPngToClipboard } from '../core/export.js';
+import { saveWork, loadWork, trimWork, wasReloaded } from '../core/work.js';
 import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
 
 // marcador: guardar na galeria
@@ -178,7 +180,24 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     if (st.list.length > limit) st.list.shift();
     st.index = st.list.length - 1;
     render();
+    keepWork();
   }
+  // guarda no navegador logo depois de cada versão. Só o que a pessoa fez: a
+  // peça sorteada ao abrir sozinha não passa por cima do trabalho guardado
+  let keepTimer = 0;
+  function keepWork(now) {
+    clearTimeout(keepTimer);
+    if (!st.loaded || !(st.touched ||= st.list.length > st.base)) return;
+    const put = () => saveWork(id, trimWork(st.list, st.index));
+    if (now) put();
+    else keepTimer = setTimeout(put, 400);
+  }
+  const leaving = () => {
+    if (document.visibilityState !== 'hidden') return;
+    flush();
+    if (keepTimer) keepWork(true);
+  };
+  document.addEventListener('visibilitychange', leaving);
   let held = false;
   const hold = (e) => (held = e.type === 'pointerdown');
   const HOLD = ['pointerdown', 'pointerup', 'pointercancel'];
@@ -206,6 +225,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     clearTimeout(timer);
     timer = 0;
     st.index = i;
+    keepWork();
     restoring = true;
     try {
       restore(JSON.parse(st.list[i].snap));
@@ -417,6 +437,37 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     }, 150);
   }
 
+  // o trabalho da outra vez entra no começo da lista
+  if (st.loaded === undefined) {
+    st.loaded = false;
+    const again = !incoming && fromLink === undefined && wasReloaded();
+    // espera a aba registrar a peça com que abriu
+    const opened = async () => {
+      for (let i = 0; i < 30 && !st.list.length; i++) await new Promise((r) => setTimeout(r, 60));
+    };
+    loadWork(id).then(async (w) => {
+      await opened();
+      const old = (w?.list || []).filter((e) => typeof e.snap === 'string');
+      const mine = st.list.length;
+      st.list = [...old, ...st.list];
+      while (st.list.length > limit) st.list.shift();
+      const kept = st.list.length - mine;
+      st.index = st.index < 0 ? st.list.length - 1 : st.index + kept;
+      st.base = kept + 1;
+      st.loaded = true;
+      // recarregou e ainda não mexeu em nada: volta pra versão em que estava
+      if (kept && again && mine <= 1 && !timer) {
+        const at = Math.min(kept - 1, Math.max(0, w.index - (old.length - kept)));
+        // a peça sorteada ao abrir não vira versão
+        if (mine) st.list.pop();
+        st.base = kept;
+        st.index = -1;
+        go(at);
+      } else render();
+      if (st.list.length > st.base) keepWork();
+    });
+  }
+
   return {
     el,
     record,
@@ -444,6 +495,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     destroy() {
       offGallery();
       flush();
+      if (keepTimer) keepWork(true);
+      document.removeEventListener('visibilitychange', leaving);
       HOLD.forEach((n) => window.removeEventListener(n, hold, true));
       paused = 0;
     },

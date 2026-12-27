@@ -238,7 +238,7 @@ const PRESETS = [
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
-  glow: [0, 100], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 100], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], seed: [1, 996],
+  glow: [0, 300], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 300], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], seed: [1, 996],
 };
 const ENUMS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
@@ -612,7 +612,7 @@ export const typeModule = {
       }).el;
     }
     const slider = (key, min, max, step, fmt = (v) => `${v}%`, after) =>
-      createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], formatValue: fmt, onChange: (v) => ((S[key] = v), after?.(), update()) }).el;
+      createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], soft: max > 200, formatValue: fmt, onChange: (v) => ((S[key] = v), after?.(), update()) }).el;
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
@@ -939,7 +939,7 @@ export const typeModule = {
           slider('spacing', 70, 250, 10),
           toggle('follow', true)
         );
-      if (m === 'tone') drawEls.push(slider('glow', 0, 100, 5));
+      if (m === 'tone') drawEls.push(slider('glow', 0, 300, 1));
       // com as formas viajando (trocar de palavra, cair) não tem borda exata
       const loose = S.words || S.motion === 'fall';
       if (m === 'fill') drawEls.push(...(loose ? [hint(tl('h_tiles'))] : [toggle('crisp', true), toggle('solid')]));
@@ -975,7 +975,7 @@ export const typeModule = {
 
       // movimento
       const motEls = [seg('motion', motions(), { rebuild: true, prefix: 'mo_', label: 'anim' })];
-      if (S.motion !== 'none' && S.motion !== 'type') motEls.push(slider('amount', 0, 100, 5));
+      if (S.motion !== 'none' && S.motion !== 'type') motEls.push(slider('amount', 0, 300, 1));
       // a velocidade vale também pro letreiro e pra curva andando (mesma regra do motor)
       const falling = S.motion === 'fall'; // a pilha é fixa: curva e fileiras ficam paradas
       const travels = S.words && parseWords(wordText()).length > 1;

@@ -6,9 +6,10 @@
 // densidade permitidas nesse modo (refletido 0°/90°, radial centrado) têm o
 // MESMO valor nas duas bordas opostas (core/gradient.js), enquanto a linear
 // (escondida pela UI nesse modo) salta de 0 pra 1.
+import { parseTransform } from '../src/core/aiPatternExport.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMosaicSvg } from '../src/modules/mosaic/generator.js';
+import { buildMosaicSvg, pickSome } from '../src/modules/mosaic/generator.js';
 import { resolveGradientFactor } from '../src/core/gradient.js';
 import { PRESETS } from '../src/core/palette.js';
 import { loadThemesJson, normalizeSvgIds, analyzeSvg, collectAttr, HEX_RE } from './_helpers.mjs';
@@ -245,4 +246,31 @@ test('contorno e degradê no mosaico: SVG bem formado, toda url(#id) resolve, gr
 
   const noGradient = mosaic({ pattern: { ...pattern, gradientFillEnabled: false } });
   assert.equal((noGradient.match(/<filter /g) ?? []).length, 0, 'grão sem degradê não deve existir');
+});
+
+test('arranjos: iguais, dobrado e girando repetem um desenho; xadrez alterna dois', () => {
+  const kinds = (arrange) => {
+    const svg = mosaic({ arrange, tilesX: 4, tilesY: 4 });
+    assertWellFormed(svg, arrange);
+    return new Set(tileContents(svg).map((s) => s.replace(/^<g transform="(translate|rotate)[^"]*">([\s\S]*)<\/g>(\s*<\/g>\s*)$/, '$2$3').replace(/\s+/g, ' ').trim()));
+  };
+  assert.equal(kinds('one').size, 1);
+  assert.equal(kinds('fold').size, 1);
+  assert.equal(kinds('spin').size, 1);
+  assert.equal(kinds('pair').size, 2);
+  assert.ok(kinds('all').size > 8);
+});
+test('pickSome: 0 devolve tudo, n devolve n e sempre os mesmos', () => {
+  const list = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(pickSome(list, 0, 'x'), list);
+  assert.equal(pickSome(list, 2, 'x').length, 2);
+  assert.deepEqual(pickSome(list, 2, 'x'), pickSome(list, 2, 'x'));
+});
+
+test('desenho repetido nunca sai vazio, nem com pouca densidade', () => {
+  for (let mosaicSeed = 0; mosaicSeed < 40; mosaicSeed++)
+    assert.ok(mosaic({ arrange: 'spin', cells: 1, uniformDensity: 0.4, mosaicSeed }).includes('class="cell"'), `semente ${mosaicSeed}`);
+});
+test('o arquivo do Illustrator entende o azulejo espelhado', () => {
+  assert.deepEqual(parseTransform('translate(80 0) scale(-1 1)').map((v) => v + 0), [-1, 0, 0, 1, 80, 0]);
 });

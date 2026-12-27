@@ -2013,7 +2013,7 @@ export function createIllusionEngine(canvas) {
     gl.uniform1f(U.uSliceN, (opts.slices || 0) > 0 ? Math.max(2, Math.min(48, opts.sliceN || 12)) : 0);
     gl.uniform1f(U.uSliceAmt, Math.max(0, Math.min(1, (opts.slices || 0) / 100)));
     gl.uniform1i(U.uSliceMix, opts.sliceMix === 'mess' ? 1 : 0);
-    gl.uniform1f(U.uMis, Math.max(0, Math.min(1, (opts.misreg || 0) / 100)));
+    gl.uniform1f(U.uMis, Math.max(0, Math.min(5, (opts.misreg || 0) / 100)));
     const stA = Math.max(6, Math.min(10, opts.steps || 7));
     gl.uniform1f(U.uSteps, stA);
     const sb = stairBox(stA);
