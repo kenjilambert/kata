@@ -1,5 +1,6 @@
 // O que Som e Espelho fazem igual com a receita compartilhada: conferir o que
 // veio de um link (texto de fora, nada é confiável) e sortear no botão Sorte.
+import { FINISH_RANGES } from '../../core/finish.js';
 import { EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState } from '../../core/patternState.js';
 import { applyTheme } from '../../core/themes.js';
@@ -26,7 +27,7 @@ function cleanColors(o, key, min = 1) {
  * @param {object} lists  { campo: [opções] } dos seletores
  */
 export function cleanSettings(s, ranges, lists) {
-  const all = { resolution: [8, 96], shapeScale: [0.2, 1.4], trail: [0, 0.95], seed: [0, 4294967295], ...ranges };
+  const all = { resolution: [8, 96], shapeScale: [0.2, 1.4], trail: [0, 0.95], seed: [0, 4294967295], ...FINISH_RANGES, ...ranges };
   for (const [k, [a, b]] of Object.entries(all)) {
     if (!(k in s)) continue;
     if (Number.isFinite(s[k])) s[k] = clamp(s[k], a, b);

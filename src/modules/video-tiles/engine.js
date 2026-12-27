@@ -1,3 +1,4 @@
+import { createFinishLayer, finishOn } from '../../core/finish.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
@@ -91,6 +92,7 @@ const CORNERS = ['tl', 'tr', 'br', 'bl'];
 // (vídeo/stream/loop), o resto (index.js) só chama os métodos.
 export function createVideoTilesEngine(outputCanvas) {
   const ctx = outputCanvas.getContext('2d', { willReadFrequently: false });
+  const layer = createFinishLayer(ctx);
 
   // <video> nunca entra no DOM visível — só serve de fonte de quadros pro
   // canvas (arquivo enviado OU stream da webcam, nunca os dois ao mesmo
@@ -441,8 +443,12 @@ export function createVideoTilesEngine(outputCanvas) {
   // desenha a grade de formas a partir de uma amostra cols×rows já lida.
   // fullClear: redesenho de ajuste com o quadro congelado (sem rastro).
   // target: outro contexto (PNG no tamanho pedido) em vez do canvas da tela.
-  function drawSample(data, fullClear, target = ctx, clear = false) {
-    const ctx = target;
+  function drawSample(data, fullClear, target, clear = false) {
+    if (target) return paintSample(data, fullClear, target, clear);
+    paintSample(data, fullClear, layer.begin(options), clear);
+    layer.end(options, performance.now() / 8000, true);
+  }
+  function paintSample(data, fullClear, ctx, clear) {
     const { cols, rows } = options;
     const outW = ctx.canvas.width;
     const outH = ctx.canvas.height;
@@ -538,6 +544,7 @@ export function createVideoTilesEngine(outputCanvas) {
       outCtx.fillStyle = options.background;
       outCtx.fillRect(0, 0, width, height);
     }
+    layer.still(out, options);
     return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
   }
 
@@ -702,7 +709,7 @@ export function createVideoTilesEngine(outputCanvas) {
     // a grade mudou e a amostra foi relida: as antigas não servem mais
     if (keep.length < 2 || lastSampleSize !== keepSize) return;
     recent = keep;
-    drawRecent(ctx);
+    drawRecent();
   }
 
   // size: [largura, altura] do vídeo, ou null = o tamanho da prévia.
@@ -791,7 +798,7 @@ export function createVideoTilesEngine(outputCanvas) {
     // punhado discreto — trata igual ao modo "cores do vídeo" (escaneia uma
     // amostra dos próprios quadros capturados pra montar a paleta), em vez
     // de tentar adivinhar as cores de antemão.
-    if (options.colorMode === 'source' || options.colorMode === 'gradient') {
+    if (options.colorMode === 'source' || options.colorMode === 'gradient' || finishOn(options)) {
       const buckets = new Map();
       const sampleFrames = [gifFrames[0], gifFrames[Math.floor(gifFrames.length / 2)], gifFrames[gifFrames.length - 1]].filter(Boolean);
       for (const frame of sampleFrames) {
@@ -837,6 +844,7 @@ export function createVideoTilesEngine(outputCanvas) {
   function destroy() {
     destroyed = true;
     stop();
+    layer.dispose();
     job?.stop(); // quem gravava ainda recebe o que já tinha (job.done)
     clearInterval(recordKeepAlive);
     clearSource();

@@ -30,3 +30,8 @@ test('acabamento: o ponto do mouse acompanha giro e zoom', () => {
   near(finishPoint({ fTurn: 180 }, 0.2, 0.3), [0.8, 0.7]);
   near(finishPoint({ fTurn: 90 }, 0.75, 0.5), [0.5, 0.75]);
 });
+test('acabamento: o link de Som e Espelho volta pro limite de cada controle', async () => {
+  const { cleanSettings } = await import('../src/modules/video-tiles/recipe.js');
+  const s = cleanSettings({ fWave: 99999, fTurn: -999, fGrain: 'x', fHue: 40 }, {}, {});
+  assert.deepEqual([s.fWave, s.fTurn, s.fHue, 'fGrain' in s], [1000, -180, 40, false]);
+});

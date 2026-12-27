@@ -1,3 +1,4 @@
+import { createFinish2D } from '../../core/finish.js';
 import { TONE } from './draw.js';
 import { steadyRecorder } from '../../core/film.js';
 import { createSvgContext } from '../../core/svgContext.js';
@@ -251,6 +252,9 @@ export function createGradientTilesEngine(outputCanvas) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas grande demais para gerar PNG');
     createGradientPainter().paintFit(ctx, canvas.width, canvas.height, snap, time);
+    const finish = createFinish2D();
+    finish.run(canvas, snap, time / 8, snap.speed > 0);
+    finish.dispose();
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar PNG'))), 'image/png');
     });
@@ -272,6 +276,7 @@ export function createGradientTilesEngine(outputCanvas) {
   async function recordLoop(seconds) {
     if (loopJob || lock || destroyed) return null;
     const job = (loopJob = { cancel: null });
+    let finish = null;
     try {
       const snap = snapshot();
       const [w, h] = recordSize();
@@ -282,11 +287,14 @@ export function createGradientTilesEngine(outputCanvas) {
       out.height = h;
       const ctx = out.getContext('2d');
       const painter = createGradientPainter();
+      finish = createFinish2D();
       const fade = Math.min(1.5, seconds / 3);
       const draw = (rt) => {
         const x = (rt - (seconds - fade)) / fade;
         const blend = x > 0 ? { time: t0 + (rt - seconds) * snap.speed, k: x * x * (3 - 2 * x) } : null;
         painter.paintFit(ctx, w, h, snap, t0 + rt * snap.speed, blend);
+        // uma volta por vídeo: o acabamento também emenda
+        finish.run(out, snap, rt / seconds, true);
       };
       // quadros na mão (captureStream(0) + requestFrame): o vídeo começa
       // exatamente no quadro t0, que é onde o fim vai emendar
@@ -358,6 +366,7 @@ export function createGradientTilesEngine(outputCanvas) {
         track.stop();
       }
     } finally {
+      finish?.dispose();
       loopJob = null;
     }
   }

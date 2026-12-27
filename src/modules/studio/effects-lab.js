@@ -78,7 +78,7 @@ export const LAB = ({ r, n, s, b, d }) =>
           return vec4(c,1.); }`,
     },
     {
-      id: 'moire', g: 'dither', n: ['Moiré', 'Moiré'], mip: true, ramp: 'order',
+      id: 'moire', g: 'dither', n: ['Moiré de linhas', 'Line moiré'], mip: true, ramp: 'order',
       p: [
         s('kind', 'Desenho', 'Design', [['Linhas', 'Lines'], ['Círculos', 'Circles'], ['Raios', 'Rays'], ['Pontos', 'Dots'], ['Quadrados', 'Squares']], 1), n('n', 'Quantas', 'How many', 2, 240, 1, 46, 24, 90), r('thick', 'Grossura', 'Thickness', 2, 98, 1, 50, '%', 35, 62), r('ang', 'Ângulo', 'Angle', -180, 180, 1, 0, '°', -45, 45),
         r('turn', 'Gira a segunda', 'Turns the second', -180, 180, 1, 6, '°', -14, 14), r('grow', 'Aumenta a segunda', 'Grows the second', -80, 300, 1, 5, '%', -12, 16), r('ox', 'Segunda pro lado', 'Second sideways', -300, 300, 1, 24, '%', -60, 60), r('oy', 'Segunda pra cima', 'Second up', -300, 300, 1, 0, '%', -60, 60),

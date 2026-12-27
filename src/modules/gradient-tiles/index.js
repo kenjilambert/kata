@@ -1,3 +1,5 @@
+import { FINISH_RANGES, FINISH_ZERO, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { activeBrand } from '../../core/brand.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -104,6 +106,7 @@ const gradientState = {
   direction: 135,
   speed: 1,
   ...TONE,
+  ...FINISH_ZERO,
   colors: [
     { color: '#150a22', weight: 1 },
     { color: '#2fb6e0', weight: 1 },
@@ -141,6 +144,7 @@ function cleanGradientLink(snap, themes) {
   const colors = palette(p.colors);
   return {
     g: {
+      ...Object.fromEntries(Object.entries(FINISH_RANGES).map(([k, [min, max]]) => [k, Number.isFinite(g[k]) ? Math.round(Math.min(max, Math.max(min, g[k]))) : 0])),
       seed: num('seed', 0, 4294967295, true),
       resolution: num('resolution', 8, 96, true),
       format: fixed ? g.format : 'full',
@@ -320,7 +324,7 @@ export const gradientTilesModule = {
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas)
     const capture = () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, snap.g);
+      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, snap.g);
       restorePattern(snap?.p);
       buildSidebar();
       applyOptions();
@@ -427,6 +431,7 @@ export const gradientTilesModule = {
         flip: Math.random() < 0.15,
         colorLoop: Math.random() < 0.25 ? pick([2, 3]) : 1,
       });
+      rollFinish(gradientState, 0.25);
       if (gradientState.form !== 'cloud') gradientState.turbulence = pick([0, 0, 0.1, 0.25, 0.5]);
       const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
       if (themeKeys.length) {
@@ -705,6 +710,7 @@ export const gradientTilesModule = {
         whole('colorLoop', 1, 12),
         createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el,
       ], { id: 'gr-tone' }));
+      const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true });
 
       // o mesmo bloco de cores das outras abas, só que as cores são o gradiente
       const gradientColorEls = createPatternColors({
@@ -716,6 +722,7 @@ export const gradientTilesModule = {
       });
       gradientColorEls.push(createPatternBackground({ onChange: applyOptions }));
       sidebar.appendChild(createSection(t('colorsSection'), gradientColorEls, { id: 'colors' }));
+      sidebar.appendChild(finishBox);
 
       freezeButton = createButton({
         label: engine.isPaused() ? t('videoUnfreezeButton') : t('videoFreezeButton'),

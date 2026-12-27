@@ -15,6 +15,7 @@
 // pronto em setOptions), MediaRecorder (captureStream do <canvas> da
 // página) e document.visibilityState (o engine escuta e avisa via
 // setVisible).
+import { createFinish2D } from '../../core/finish.js';
 import { createGifRecorder, scanFramesPalette } from '../../core/gifEncoder.js';
 import { createGradientPainter, GIF_FPS, GIF_MAX_SECONDS, RENDER_MIN_DT } from './draw.js';
 
@@ -38,6 +39,7 @@ const cancelFrame = inWorker ? clearTimeout : cancelAnimationFrame;
 export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {}) {
   const ctx = canvas.getContext('2d', { willReadFrequently: false });
   const painter = createGradientPainter();
+  const finish = createFinish2D();
 
   let options = null; // snapshot vindo do engine (ver setOptions)
   let gifSize = { width: 1, height: 1 };
@@ -69,6 +71,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
   function renderFrame() {
     if (!options) return;
     painter.paintFit(ctx, canvas.width, canvas.height, options, time);
+    finish.run(canvas, options, time / 8, !paused && options.speed > 0);
     present?.(canvas);
   }
 
@@ -150,6 +153,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
   function destroy() {
     stop();
     gif.destroy();
+    finish.dispose();
   }
 
   return {
