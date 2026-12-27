@@ -230,7 +230,14 @@ function parseShown(s) {
   return parseFloat(t);
 }
 
-function createRowSlider({ label, min, max, step = 1, value, def, formatValue = (v) => String(v), onChange }) {
+// passo do arrasto: de 1 em 1 no comecinho, depois 5, 10, 25, 50
+export const softStep = (v, step) => {
+  const a = Math.abs(v);
+  return Math.max(step, a < 20 ? 1 : a < 100 ? 5 : a < 200 ? 10 : a < 500 ? 25 : 50);
+};
+// `soft`: faixa comprida. Metade da barra cuida do primeiro quarto dos valores,
+// então dá pra pôr bem pouquinho e também ir longe.
+function createRowSlider({ label, min, max, step = 1, value, def, soft = false, formatValue = (v) => String(v), onChange }) {
   const el = document.createElement('div');
   el.className = 'control rs';
   el.tabIndex = 0;
@@ -258,7 +265,21 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
 
   const clamp = (v) => Math.min(max, Math.max(min, v));
   const stepify = (v) => Math.round((Math.round((v - min) / step) * step + min) * 1e6) / 1e6;
-  const ratioOf = (v) => (max === min ? 0 : (v - min) / (max - min));
+  const long = soft && max - min >= 150;
+  const mid = min < 0 && max > 0 ? -min / (max - min) : 0; // onde fica o zero
+  const base = min < 0 && max > 0 ? 0 : min;
+  const ratioOf = (v) => {
+    if (max === min) return 0;
+    if (!long) return (v - min) / (max - min);
+    return v >= base ? mid + (1 - mid) * Math.sqrt((v - base) / (max - base)) : mid - mid * Math.sqrt((base - v) / (base - min));
+  };
+  const at = (t, fine) => {
+    if (!long) return min + t * (max - min);
+    const v = t >= mid ? base + (max - base) * ((t - mid) / (1 - mid)) ** 2 : base - (base - min) * ((mid - t) / mid) ** 2;
+    if (fine || t <= 0 || t >= 1) return v;
+    const s = softStep(v, step);
+    return Math.round(v / s) * s;
+  };
   const hasDef = typeof def === 'number' && Number.isFinite(def);
   let cur = clamp(value);
   if (hasDef) el.style.setProperty('--d', String(ratioOf(clamp(def))));
@@ -317,7 +338,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
     }
     if (!onValue && !touch) {
       el.classList.add('dragging');
-      commit(min + Math.min(1, Math.max(0, drag.raw)) * (max - min));
+      commit(at(Math.min(1, Math.max(0, drag.raw))));
     }
   });
   el.addEventListener('pointermove', (e) => {
@@ -333,7 +354,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
         drag.x = e.clientX;
         drag.moved = true;
         el.classList.add('dragging');
-        commit(min + drag.raw * (max - min));
+        commit(at(drag.raw));
         return;
       }
     }
@@ -344,7 +365,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
     el.classList.add('dragging');
     el.classList.toggle('fine', e.shiftKey);
     drag.raw = Math.min(1, Math.max(0, drag.raw + (dx / drag.w) * (e.shiftKey ? 0.1 : 1)));
-    commit(min + drag.raw * (max - min));
+    commit(at(drag.raw, e.shiftKey));
   });
   const end = (e) => {
     if (!drag) return;
@@ -363,7 +384,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, formatValue = 
     }
     if (d.onValue && !d.moved) openInput();
     // toque parado (sem arrasto) num ponto da barra: vai pra lá
-    else if (d.touch && !d.armed && !d.onValue) commit(min + Math.min(1, Math.max(0, d.raw)) * (max - min));
+    else if (d.touch && !d.armed && !d.onValue) commit(at(Math.min(1, Math.max(0, d.raw))));
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);

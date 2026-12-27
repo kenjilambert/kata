@@ -132,6 +132,7 @@ const STRINGS = {
     harmonySectionTitle: 'Gerar paleta a partir de 1 cor',
     harmonyBaseColorLabel: 'Cor base',
     harmonyCountLabel: 'Quantas cores a mais',
+    harmonyKindLabel: 'Como combinam', harmony_mix: 'Bem variadas', harmony_near: 'Vizinhas', harmony_against: 'Opostas', harmony_split: 'Opostas abertas', harmony_trio: 'Três cantos', harmony_four: 'Quatro cantos', harmony_one: 'Uma cor só',
     generateHarmonyButton: 'Gerar cores combinando',
 
     appearanceSection: 'Aparência',
@@ -461,6 +462,7 @@ const STRINGS = {
     harmonySectionTitle: 'Generate palette from 1 color',
     harmonyBaseColorLabel: 'Base color',
     harmonyCountLabel: 'How many extra colors',
+    harmonyKindLabel: 'How they match', harmony_mix: 'Well mixed', harmony_near: 'Neighbors', harmony_against: 'Opposites', harmony_split: 'Split opposites', harmony_trio: 'Three corners', harmony_four: 'Four corners', harmony_one: 'Single color',
     generateHarmonyButton: 'Generate matching colors',
 
     appearanceSection: 'Appearance',

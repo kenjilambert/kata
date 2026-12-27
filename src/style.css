@@ -6669,3 +6669,12 @@ label.acc-label { margin: 16px 0; }
 /* estampa que repete: a prévia três por três */
 .ph-tile-view { display: block; width: 100%; height: auto; }
 .ph-tile-view[hidden], .ph-tile-cut[hidden] { display: none; }
+
+/* as cores que a harmonia vai dar, e as que somem no PNG transparente */
+.harmony-show { display: flex; height: 28px; border-radius: 8px; overflow: hidden; }
+.harmony-show i { flex: 1; }
+.ph-clear { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ph-clear button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: var(--ink); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+.ph-clear button[aria-pressed='true'] { background: repeating-conic-gradient(#f1eec0 0 25%, #0a0a0a 0 50%) 0 0 / 12px 12px; box-shadow: inset 0 0 0 4px var(--ink), inset 0 0 0 5px rgb(255 255 255 / .3); }
+.ph-clear button:focus-visible { outline: 2px solid #3aa1d8; outline-offset: 2px; }
+@media (pointer: coarse) { .ph-clear button { width: 44px; height: 44px; } }

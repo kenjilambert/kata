@@ -50,6 +50,64 @@ export function lightenDarkenHex(hex, amount) {
 // (não aleatória) pra não ficar tudo com o mesmo "peso" visual.
 const GOLDEN_ANGLE = 137.508;
 
+// OKLCH: passos iguais parecem iguais ao olho, o que HSL não garante.
+const toLin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const toGam = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+export function hexToOklch(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => toLin(v / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+export function oklchToHex(L, C, H) {
+  const a = (H * Math.PI) / 180;
+  const rgb = (c) => {
+    const [A, B] = [c * Math.cos(a), c * Math.sin(a)];
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+    const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+    const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  };
+  // cor que a tela não mostra perde saturação até caber, sem trocar de matiz
+  let lo = 0;
+  let hi = C;
+  const fits = (v) => v.every((x) => x > -0.0005 && x < 1.0005);
+  if (fits(rgb(C))) lo = C;
+  else for (let i = 0; i < 18; i++) fits(rgb((lo + hi) / 2)) ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+  return '#' + rgb(lo).map((v) => Math.round(255 * clamp(toGam(Math.max(0, v)), 0, 1)).toString(16).padStart(2, '0')).join('');
+}
+// ângulos na roda de cores, a partir da cor base
+const WHEEL = { near: [0, 28, -28, 56, -56], against: [0, 180], split: [0, 150, 210], trio: [0, 120, 240], four: [0, 90, 180, 270], one: [0] };
+export const HARMONIES = ['mix', ...Object.keys(WHEEL)];
+/** A cor base e mais N que combinam, pelo jeito escolhido. */
+export function harmonize(baseHex, more, kind = 'mix') {
+  const turns = WHEEL[kind];
+  if (!turns) return generateHarmoniousPalette(baseHex, more);
+  const base = hexToOklch(baseHex);
+  const colors = [{ color: baseHex, weight: 1 }];
+  const used = new Set([baseHex.toLowerCase()]);
+  // clara e escura se alternam: sem contraste de luz a arte fica chapada
+  const steps = [0.24, -0.2, 0.36, -0.3, 0.12, -0.1, 0.44, -0.4];
+  for (let i = 1; i <= more; i++) {
+    const at = i % turns.length;
+    const lap = Math.floor(i / turns.length);
+    let l = clamp(base.l + (kind === 'one' ? steps[(i - 1) % 8] : lap || kind === 'near' ? steps[(i - 1) % 8] * 0.9 : 0.08 * (i % 2 ? 1 : -1)), 0.2, 0.95);
+    let hex = '';
+    for (let k = 0; k < 12; k++) {
+      hex = oklchToHex(l, Math.max(kind === 'one' ? base.c * 0.75 : 0.09, base.c * (lap ? 0.8 : 1)), base.h + turns[at]);
+      if (!used.has(hex)) break;
+      l = l > 0.6 ? l - 0.09 : l + 0.09;
+    }
+    used.add(hex);
+    colors.push({ color: hex, weight: 1 });
+  }
+  return colors;
+}
+
 export function generateHarmoniousPalette(baseHex, additionalCount) {
   const { h, s, l } = hexToHsl(baseHex);
   const colors = [{ color: baseHex, weight: 1 }];

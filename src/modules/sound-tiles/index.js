@@ -61,7 +61,7 @@ const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 const isAbort = (err) => err?.name === 'AbortError';
 
 // o que o Som lê da receita compartilhada (o resto é soundState)
-const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount'];
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount', 'harmonyKind'];
 
 // mesmas 4 proporções do Espelho/Gradiente + "Tela cheia" (ver frameOptions
 // em gradient-tiles/index.js) — "full" não tem proporção fixa: o ratio aqui

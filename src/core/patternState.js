@@ -56,6 +56,7 @@ export const patternState = {
   customShapeCounter: 0,
   harmonyBaseColor: '#f2601c',
   harmonyCount: 4,
+  harmonyKind: 'mix',
   densityGradient: 'none',
   gradientDirection: 'left-to-right',
   gradientStrength: 0.9,
