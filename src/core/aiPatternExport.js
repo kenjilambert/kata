@@ -10,8 +10,8 @@ import { downloadBlob } from './export.js';
 // Suporta só o que o Kata realmente desenha (visto direto em shapes.js/
 // generator.js): <rect>/<polygon>/<circle>/<path> com M/L/H/V/C/A/Z,
 // fill OU stroke direto (nunca herdado de um <g> ancestral), fill-rule
-// evenodd, e transform="translate(...)"/"rotate(...)" (nada de scale/skew,
-// que o Kata não emite pros ícones nativos). Formas customizadas (ícone
+// evenodd, e transform="translate(...)"/"rotate(...)"/"scale(...)" (o scale
+// é o azulejo espelhado do Mosaico; skew o Kata não emite). Formas customizadas (ícone
 // colado/enviado pelo usuário, que usa <mask>/<image>) não são suportadas
 // aqui — a célula fica em branco no PDF nesse caso.
 
@@ -58,9 +58,9 @@ function rotateMatrix(deg, cx = 0, cy = 0) {
   return matMul(matMul(translateMatrix(cx, cy), rot), translateMatrix(-cx, -cy));
 }
 
-// só translate()/rotate() — o único subconjunto de `transform` que o Kata
+// translate()/rotate()/scale() — o único subconjunto de `transform` que o Kata
 // emite pros ícones nativos (conferido em shapes.js e generator.js).
-function parseTransform(str) {
+export function parseTransform(str) {
   let m = IDENTITY;
   if (!str) return m;
   const re = /(\w+)\(([^)]*)\)/g;
@@ -75,6 +75,8 @@ function parseTransform(str) {
       m = matMul(m, translateMatrix(args[0] || 0, args[1] || 0));
     } else if (match[1] === 'rotate') {
       m = matMul(m, rotateMatrix(args[0] || 0, args[1] || 0, args[2] || 0));
+    } else if (match[1] === 'scale') {
+      m = matMul(m, [args[0] ?? 1, 0, 0, args[1] ?? args[0] ?? 1, 0, 0]);
     }
   }
   return m;
