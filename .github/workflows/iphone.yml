@@ -1,0 +1,41 @@
+# Abre o Kata no Safari de um iPhone simulado (num Mac do GitHub, de graça em
+# repositório público) e guarda as telas e o relatório na branch iphone-resultado.
+# Roda a cada push na branch "iphone" ou pelo botão em Actions.
+name: iPhone
+on:
+  push:
+    branches: [iphone]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Liga o iPhone
+        run: |
+          xcrun simctl list devices available | grep -E "iOS|iPhone" | head -40
+          ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(k=>/iOS/.test(k)&&d[k].some(x=>/^iPhone/.test(x.name))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).pop();const l=d[k].filter(x=>/^iPhone/.test(x.name));const p=l.find(x=>/iPhone \d+$/.test(x.name))||l[0];console.error(k,p.name);console.log(p.udid)')
+          echo "UDID=$ID" >> $GITHUB_ENV
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+          sudo safaridriver --enable
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+      - name: Usa o Kata no Safari do iPhone
+        run: node tools/iphone/safari.mjs
+      - name: Guarda o resultado
+        if: always()
+        run: |
+          mkdir -p saida && cd saida
+          git init -q -b iphone-resultado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Resultado do iPhone" --allow-empty
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" iphone-resultado
