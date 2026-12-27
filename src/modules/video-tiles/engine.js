@@ -4,6 +4,7 @@ import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { encodeGif } from '../../core/gifEncoder.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { evenSize, recordCanvas } from './recorder.js';
+import { dice, markMotion, TONE, treat } from './tone.js';
 import { drawVideoShape, fitGrid, trailFrames, VIDEO_SHAPES } from './shapes.js';
 
 // tamanho/duração do GIF deliberadamente menores que os do vídeo gravado
@@ -133,6 +134,7 @@ export function createVideoTilesEngine(outputCanvas) {
   // última amostra lida, pra redesenhar o quadro congelado quando um ajuste muda
   let lastSample = null;
   let lastSampleSize = '';
+  const sampleKey = () => `${options.cols}x${options.rows}|${options.zoom}|${options.panX}|${options.panY}`;
   let recent = []; // últimas amostras que o rastro ainda mostra (pro PNG e pro vídeo)
 
   let job = null; // gravação em andamento (ver recorder.js)
@@ -150,6 +152,7 @@ export function createVideoTilesEngine(outputCanvas) {
     ratio: 1, // 1 = quadrado, 16/9 = paisagem, 9/16 = story... (ver EXPORT_FRAME_RATIOS, core/export.js)
     cols: 0,
     rows: 0,
+    ...TONE,
     shapeScale: 1,
     colorMode: 'palette', // 'grayscale' | 'source' | 'palette' | 'custom' | 'gradient'
     inkColor: '#f5efe4',
@@ -223,7 +226,7 @@ export function createVideoTilesEngine(outputCanvas) {
       // congelado não redesenha sozinho (e mudar o tamanho apaga o canvas):
       // aplica o ajuste em cima da última amostra (ou relê o vídeo se a grade
       // mudou de tamanho)
-      if (lastSample && lastSampleSize === `${cols}x${rows}`) {
+      if (lastSample && lastSampleSize === sampleKey()) {
         recent = [lastSample];
         drawSample(lastSample, true);
       } else renderFrame();
@@ -406,8 +409,11 @@ export function createVideoTilesEngine(outputCanvas) {
       cw = vw;
       ch = vw / targetRatio;
     }
-    const sx = (vw - cw) / 2;
-    const sy = (vh - ch) / 2;
+    cw /= options.zoom;
+    ch /= options.zoom;
+    // na câmera a imagem é espelhada: o lado do enquadramento também
+    const sx = (vw - cw) * (webcamStream ? 1 - options.panX : options.panX);
+    const sy = (vh - ch) * options.panY;
     // espelha horizontalmente só a AMOSTRAGEM da webcam (não o arquivo
     // enviado) — sem isso a pessoa vê o próprio reflexo "invertido" (levanta
     // a mão direita, a tela mostra levantando a esquerda), que é
@@ -423,9 +429,10 @@ export function createVideoTilesEngine(outputCanvas) {
     }
 
     const { data } = sampleCtx.getImageData(0, 0, cols, rows);
-    if (lastSampleSize !== `${cols}x${rows}`) recent = [];
+    if (lastSampleSize !== sampleKey()) recent = [];
+    if (options.sees === 'motion') markMotion(data, lastSample);
     lastSample = data;
-    lastSampleSize = `${cols}x${rows}`;
+    lastSampleSize = sampleKey();
     recent.push(data);
     recent = recent.slice(-trailFrames(options.trail));
     drawSample(data, false);
@@ -439,6 +446,8 @@ export function createVideoTilesEngine(outputCanvas) {
     const { cols, rows } = options;
     const outW = ctx.canvas.width;
     const outH = ctx.canvas.height;
+    data = treat(data, cols, rows, options);
+    const { minSize, jitter, empty } = options;
 
     // rastro/eco: em vez de apagar o quadro anterior por completo, cobre com
     // o fundo em opacidade parcial — o que sobrar "por baixo" (o desenho do
@@ -457,6 +466,8 @@ export function createVideoTilesEngine(outputCanvas) {
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        const id = r * cols + c;
+        if (empty && dice(id, 5) < empty) continue;
         const [mr, mc] = remapSampleCoord(r, c, cols, rows, options.symmetry);
         const sr = Math.min(rows - 1, Math.max(0, mr));
         const sc = Math.min(cols - 1, Math.max(0, mc));
@@ -473,12 +484,13 @@ export function createVideoTilesEngine(outputCanvas) {
         // iluminado apagava quase toda célula e o resultado virava um
         // retângulo preto gigante). invert troca pro meio-tom clássico
         // (tinta no escuro, como impressão em papel branco).
-        const base = options.invert ? 1 - luminance : luminance;
+        let base = options.invert ? 1 - luminance : luminance;
+        if (jitter && base > 0.02) base = Math.min(1, Math.max(0, base + (dice(id, 9) - 0.5) * jitter));
         // "Gradiente": a forma NUNCA cresce/encolhe pela luminância (fica
         // sempre do tamanho de "Tamanho das formas") — quem reage à
         // luminância é só a COR, deslizando pelo gradiente. Todo o resto
         // continua sendo o meio-tom de sempre (forma cresce/some).
-        const scale = options.colorMode === 'gradient' ? options.shapeScale : base * options.shapeScale;
+        const scale = options.colorMode === 'gradient' ? options.shapeScale : (minSize + (1 - minSize) * base) * options.shapeScale;
 
         let color;
         if (options.colorMode === 'gradient') {
@@ -493,7 +505,7 @@ export function createVideoTilesEngine(outputCanvas) {
           color = options.inkColor;
         }
 
-        const { shapeKey, orientation } = cellAssignments[r * cols + c];
+        const { shapeKey, orientation } = cellAssignments[id];
         const cx = offX + c * cellSize + cellSize / 2;
         const cy = offY + r * cellSize + cellSize / 2;
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
@@ -509,7 +521,7 @@ export function createVideoTilesEngine(outputCanvas) {
   // PNG do quadro atual REPINTADO em width×height (não esticado)
   function renderStill(width, height, { svg = false, clear = false } = {}) {
     if (svg) {
-      if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
+      if (hasSource() && lastSampleSize !== sampleKey()) renderFrame();
       const pen = createSvgContext(width, height);
       const now = hasSource() ? recent[recent.length - 1] : demoSample;
       if (now) drawSample(now, true, pen);
@@ -519,9 +531,9 @@ export function createVideoTilesEngine(outputCanvas) {
     out.width = width;
     out.height = height;
     const outCtx = out.getContext('2d');
-    if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
+    if (hasSource() && lastSampleSize !== sampleKey()) renderFrame();
     if (!hasSource() && demoSample) drawSample(demoSample, true, outCtx, clear);
-    else if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx, clear);
+    else if (recent.length && lastSampleSize === sampleKey()) drawRecent(outCtx, clear);
     else {
       outCtx.fillStyle = options.background;
       outCtx.fillRect(0, 0, width, height);
@@ -556,6 +568,9 @@ export function createVideoTilesEngine(outputCanvas) {
     };
     g.fillStyle = ink;
     g.fillRect(0, 0, cols, rows);
+    g.save();
+    g.translate(-(cols * options.zoom - cols) * options.panX, -(rows * options.zoom - rows) * options.panY);
+    g.scale(options.zoom, options.zoom);
     g.lineCap = 'round';
     g.lineJoin = 'round';
     // tronco: ombros redondos e o corpo até o pé do quadro
@@ -595,7 +610,10 @@ export function createVideoTilesEngine(outputCanvas) {
     g.arc(0, u * 0.075, u * 0.07, 0.35, Math.PI - 0.35);
     g.stroke();
     g.restore();
+    g.restore();
+    const before = demoSample;
     demoSample = g.getImageData(0, 0, cols, rows).data;
+    if (options.sees === 'motion') markMotion(demoSample, before);
     drawSample(demoSample, force);
   }
 

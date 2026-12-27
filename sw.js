@@ -21,7 +21,7 @@
 // simples de limpar, e o custo é só rebaixar de novo os arquivos que não
 // mudaram na próxima visita depois de um deploy.
 
-const ASSET_VERSION = 'b740126ba1ee';
+const ASSET_VERSION = 'b44865e66389';
 // "v2": mudou a regra de guardar (confere o hash) — nome novo descarta os
 // caches antigos, que podem ter arquivo velho com versão nova.
 const CACHE_NAME = `kata-v2-${ASSET_VERSION}`;

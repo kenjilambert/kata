@@ -22,7 +22,7 @@ import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend } from '../video-tiles/offscreen.js';
 import { evenSize, recordCanvas } from '../video-tiles/recorder.js';
-import { bandCount as bandCountOf, clampOutputDim, computeOutputSize, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
+import { FEEL, bandCount as bandCountOf, clampOutputDim, computeOutputSize, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
 import { createSoundRuntime } from './runtime.js';
 
 export function createSoundTilesEngine(outputCanvas) {
@@ -76,14 +76,14 @@ export function createSoundTilesEngine(outputCanvas) {
   // sobe quase instantâneo (o pico do som já aparece no quadro seguinte),
   // desce devagar (senão a barra "pisca" a cada quadro em vez de balançar
   // suave) — o comportamento clássico de qualquer equalizador/VU-meter.
-  const ATTACK = 0.6;
-  const RELEASE = 0.12;
+  // (rise e fall, nos ajustes)
 
   const options = {
     resolution: 32,
     ratio: 1,
     cols: 0,
     rows: 0,
+    ...FEEL,
     shapeScale: 1,
     colorMode: 'palette', // 'grayscale' | 'palette' | 'custom' | 'gradient'
     inkColor: '#f1eec0',
@@ -303,6 +303,11 @@ export function createSoundTilesEngine(outputCanvas) {
       },
       (err) => {
         if (req !== fileReq || destroyed) throw new DOMException('superseded', 'AbortError');
+        // o arquivo é bom, o navegador só quer um toque antes de fazer som
+        if (err?.name === 'NotAllowedError') {
+          activeSource = 'file';
+          return;
+        }
         clearSource();
         throw err;
       }
@@ -506,10 +511,10 @@ export function createSoundTilesEngine(outputCanvas) {
     });
   }
 
-  // sobe rápido/desce devagar em direção ao valor novo — ver ATTACK/RELEASE.
+  // sobe rápido/desce devagar em direção ao valor novo — ver rise/fall.
   function applyAttackRelease(rawValues) {
     for (let b = 0; b < levels.length; b++) {
-      const rate = rawValues[b] > levels[b] ? ATTACK : RELEASE;
+      const rate = rawValues[b] > levels[b] ? options.rise : options.fall;
       levels[b] += (rawValues[b] - levels[b]) * rate;
     }
   }

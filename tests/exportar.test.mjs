@@ -82,3 +82,33 @@ test('gradiente: todo desenho fica entre 0 e 1, sem buraco, em qualquer ajuste',
     assert.ok(hi - lo > 0.4, `${form} ${bands}: quase liso`);
   }
 });
+
+test('som: todo desenho responde ao som e fica entre 0 e 1', async () => {
+  const { LOOKS, FEEL, lookAt } = await import('../src/modules/sound-tiles/draw.js');
+  const run = (look, lv) => {
+    let sum = 0;
+    for (let i = 0; i < 400; i++) {
+      const c = (i % 20 + 0.5) / 20, r = (Math.floor(i / 20) + 0.5) / 20;
+      const v = lookAt({ ...FEEL, look, colorResponse: 0.6 }, { block: i, b: c, h: 1 - r, x: c * 2 - 1, y: r * 2 - 1 }, () => lv);
+      assert.ok(v >= 0 && v <= 1, `${look} ${v}`);
+      sum += v;
+    }
+    return sum;
+  };
+  for (const look of LOOKS.slice(1)) assert.ok(Math.abs(run(look, 0.9) - run(look, 0.1)) > 5 || look === 'line', look);
+});
+
+test('espelho: sem ajuste a imagem passa igual; contorno, movimento e degraus funcionam', async () => {
+  const { TONE, treat, markMotion } = await import('../src/modules/video-tiles/tone.js');
+  const img = (k) => Uint8ClampedArray.from({ length: 64 * 4 }, (_, i) => (i % 4 === 3 ? 255 : (Math.floor(i / 4) % 8) < k ? 20 : 220));
+  const a = img(4);
+  assert.equal(treat(a, 8, 8, TONE), a);
+  const e = treat(a, 8, 8, { ...TONE, sees: 'edges' });
+  assert.ok(e[4 * 4] > 150 && e[0] === 0, 'contorno só na borda');
+  const b = img(6);
+  markMotion(b, a);
+  const m = treat(b, 8, 8, { ...TONE, sees: 'motion' });
+  assert.ok(m[5 * 4] > 150 && m[0] === 0, 'só o que mexeu');
+  const l = treat(Uint8ClampedArray.from({ length: 256 }, (_, i) => (i % 4 === 3 ? 255 : (i >> 2) * 4)), 8, 8, { ...TONE, levels: 2 });
+  for (let i = 0; i < 64; i++) assert.ok(l[i * 4] === 0 || l[i * 4] >= 254, String(l[i * 4]));
+});
