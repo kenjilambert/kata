@@ -51,17 +51,19 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     // começaria com um quadro vazio)
     if (resized && recent.length) {
       painter.paint(layer.begin(options), canvas.width, canvas.height, { ...options, trail: 0 }, recent[recent.length - 1]);
-      layer.end(options, beat(), true, bass(recent[recent.length - 1]));
+      layer.end(options, beat(), true, heard ?? bass(recent[recent.length - 1]));
       present?.(canvas);
     }
   }
 
-  function paintLevels(levels) {
+  let heard = null; // a batida medida na onda, quando há música de verdade
+  function paintLevels(levels, hear = null) {
     if (!options) return;
+    heard = hear;
     recent.push(Float32Array.from(levels));
     recent = recent.slice(-trailFrames(options.trail));
     painter.paint(layer.begin(options), canvas.width, canvas.height, options, levels);
-    layer.end(options, beat(), true, bass(levels));
+    layer.end(options, beat(), true, hear ?? bass(levels));
     present?.(canvas);
   }
 

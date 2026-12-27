@@ -45,7 +45,7 @@ self.onmessage = (e) => {
       runtime.setOptions(msg.options, msg.size);
       break;
     case 'levels':
-      runtime.paintLevels(msg.levels);
+      runtime.paintLevels(msg.levels, msg.hear);
       break;
     case 'gif-start':
       runtime.startGif();
