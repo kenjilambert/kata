@@ -1,3 +1,4 @@
+import { rollUntilSeen } from '../../core/vivid.js';
 import { activeBrand } from '../../core/brand.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -366,8 +367,19 @@ export const gradientTilesModule = {
         .sort((a, b) => contrastRatio(a.color, bg) - contrastRatio(b.color, bg));
     }
 
-    function lucky() {
+    let luckyTurn = 0;
+    async function lucky() {
       history.record();
+      const turn = ++luckyTurn;
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected, least: 0.16, settle: 160 });
+      } finally {
+        history.resume();
+      }
+      if (turn === luckyTurn && canvas.isConnected) history.record();
+    }
+    function rollLucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       const between = (min, max) => min + Math.random() * (max - min);
       const step = (v) => Math.round(v * 20) / 20; // os sliders andam de 5 em 5%
@@ -392,8 +404,6 @@ export const gradientTilesModule = {
       const hadFocus = document.activeElement === luckyButton.el;
       buildSidebar();
       if (hadFocus) luckyButton.el.focus({ preventScroll: true });
-      // a versão nova entra pelo recordSoon do applyOptions: gravar já pegaria
-      // a miniatura do desenho anterior (o worker ainda não pintou este)
       applyOptions();
     }
 

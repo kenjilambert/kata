@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -616,8 +617,22 @@ export const typeModule = {
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
 
-    function lucky() {
+    // cada toque vale por si: um toque novo no meio encerra o anterior
+    let luckyTurn = 0;
+    async function lucky() {
       history.record();
+      const turn = ++luckyTurn;
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected, least: 0.05, settle: 140 });
+      } finally {
+        history.resume();
+      }
+      if (turn !== luckyTurn || !canvas.isConnected) return;
+      buildSidebar();
+      history.record();
+    }
+    function rollLucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       S.mode = pick(MODES);
       S.cell = pick([8, 10, 12, 14, 18]);
@@ -660,8 +675,6 @@ export const typeModule = {
       presetSel = '';
       loadFont();
       update();
-      buildSidebar();
-      history.record();
     }
 
     async function saveSVG(btn) {
