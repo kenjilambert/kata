@@ -206,6 +206,39 @@ function smoothPath(p, round) {
 }
 
 /**
+ * O contorno do que está pintado (pela transparência), com canto vivo e curva
+ * lisa. k: quantas vezes a imagem é maior que o desenho final.
+ */
+export function outlinePath({ data, w, h }, k = 1) {
+  const W = w + 2;
+  const f = new Float32Array(W * (h + 2));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) f[(y + 1) * W + x + 1] = data[(y * w + x) * 4 + 3] / 255;
+  const n2 = (v) => String(Math.round((v / k) * 100) / 100);
+  let d = '';
+  for (const loop of contours(f, W, h + 2)) {
+    if (Math.abs(areaOf(loop)) < 2) continue;
+    const p = thin(loop, 0.25);
+    const n = p.length / 2;
+    const P = (i) => [p[((i + n) % n) * 2], p[((i + n) % n) * 2 + 1]];
+    let at = 'M';
+    for (let i = 0; i < n; i++) {
+      const [a, b, c] = [P(i - 1), P(i), P(i + 1)];
+      const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+      const [lu, lv] = [Math.hypot(ux, uy) || 1, Math.hypot(vx, vy) || 1];
+      if ((ux * vx + uy * vy) / (lu * lv) < 0.88) d += `${at}${n2(b[0])} ${n2(b[1])}`;
+      else {
+        // a curva só come um pedaço igual dos dois lados: a reta comprida fica reta
+        const r = Math.min(lu, lv) / 2;
+        d += `${at}${n2(b[0] - (ux / lu) * r)} ${n2(b[1] - (uy / lu) * r)}Q${n2(b[0])} ${n2(b[1])} ${n2(b[0] + (vx / lv) * r)} ${n2(b[1] + (vy / lv) * r)}`;
+      }
+      at = 'L';
+    }
+    d += 'Z';
+  }
+  return d;
+}
+
+/**
  * img: { data, w, h }. n: quantas cores. smooth: 0 (pixel certinho) a 10.
  * dirt: manchas menores que isso (em pixels) somem. Devolve { svg, colors, points }.
  */

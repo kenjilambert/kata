@@ -36,6 +36,7 @@ import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
+import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
@@ -2640,6 +2641,28 @@ export const studioModule = {
       }
     }
     const vec = { n: 8, smooth: 3, dirt: 6 };
+    const solid = { mm: 120, rise: 2, soft: 1, dark: false };
+    // a arte pequena, em pontos: a mesma pro relevo e pro texto
+    async function smallArt(w, h) {
+      const big = await createImageBitmap(await eng.exportPNG(...sizeFor(shownRatio, 1200)));
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(big, 0, 0, w, h);
+      big.close();
+      return x.getImageData(0, 0, w, h).data;
+    }
+    async function saveStl() {
+      const [w, h] = sizeFor(shownRatio, 360);
+      const z = heightsOf(await smallArt(w, h), w, h, solid);
+      downloadBlob(reliefStl(z, w, h, { width: solid.mm * Math.min(1, w / h), rise: solid.rise, base: 1.2 }), fileName() + '-relevo.stl');
+    }
+    async function copyText() {
+      const w = Math.min(60, Math.round(60 * shownRatio)); // letra é duas vezes mais alta que larga
+      const h = Math.max(4, Math.round(w / shownRatio / 2));
+      await navigator.clipboard.writeText(blockText(await smallArt(w, h), w, h));
+      showToast(tl('asTextOk'), { kind: 'success' });
+    }
     async function saveVector() {
       const [w, h] = outSize();
       const res = await makeVector(await eng.exportPNG(...sizeFor(w / h, Math.min(2000, Math.max(w, h)))), vec);
@@ -4480,7 +4503,15 @@ export const studioModule = {
         hint(tl('vecHint')),
         outName('asTile'),
         ...tileBox(job),
+        outName('as3d'),
+        createSlider({ label: tl('mmWide'), min: 40, max: 300, step: 5, value: solid.mm, def: 120, formatValue: (v) => `${v} mm`, onChange: (v) => (solid.mm = v) }).el,
+        createSlider({ label: tl('rise'), min: 0.5, max: 15, step: 0.5, value: solid.rise, def: 2, formatValue: (v) => `${v.toLocaleString(getLang() === 'en' ? 'en' : 'pt-BR')} mm`, onChange: (v) => (solid.rise = v) }).el,
+        createSlider({ label: tl('soft3d'), min: 0, max: 8, step: 1, value: solid.soft, def: 1, onChange: (v) => (solid.soft = v) }).el,
+        toggle(solid, 'dark', tl('dark3d'), true),
+        job(tl('stl'), saveStl),
+        hint(tl('stlHint')),
         outName('forUse'),
+        job(tl('asText'), copyText),
         job(tl('pack'), savePack),
         hint(tl('packHint')),
         createButton({ label: tl('site'), onClick: copySite }).el,
