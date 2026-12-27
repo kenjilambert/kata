@@ -3704,11 +3704,12 @@ export const studioModule = {
       const label = nm(p.n);
       // muda o que aparece? então refaz a lista
       const shapesUi = !!FX[fx.id].show && (p.t === 's' || p.k === 'dot' || p.t === 't');
+      const lateUi = !!FX[fx.id].parts && !shapesUi; // no arrasto, a lista só se refaz ao soltar
       const set = (v) => {
-        const before = shapesUi ? FX[fx.id].p.map((q) => visible(fx, q)).join() : '';
+        const before = shapesUi || lateUi ? FX[fx.id].p.map((q) => visible(fx, q)).join() : '';
         fx.v[i] = v;
         touched();
-        if (shapesUi && before !== FX[fx.id].p.map((q) => visible(fx, q)).join()) buildSidebar();
+        if ((shapesUi || lateUi) && before !== FX[fx.id].p.map((q) => visible(fx, q)).join()) shapesUi ? buildSidebar() : whenLoose();
       };
       if (p.k === 'pat') return patternPicker(fx, i);
       if (p.t === 'r') return createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
@@ -3810,6 +3811,54 @@ export const studioModule = {
         grip.addEventListener('lostpointercapture', end);
       });
     }
+    // refaz o painel quando o dedo, o mouse ou a tecla soltar
+    let looseT = 0;
+    function whenLoose() {
+      clearTimeout(looseT);
+      const go = () => here() && buildSidebar();
+      if (root.querySelector('.control-slider:active, [role=slider]:active, input[type=range]:active')) addEventListener('pointerup', () => setTimeout(go, 30), { once: true });
+      else looseT = setTimeout(go, 350);
+    }
+    // efeito grande: os controles moram em partes que abrem e fecham
+    const partAt = new Map(); // no celular, a parte à vista
+    const nowPart = (fx) => partAt.get(fx.id) || 0;
+    const changedIn = (fx, keys) => {
+      const d = makeFx(fx.id).v;
+      return keys.filter((k) => k !== 'seed' && ((i) => fx.v[i] !== d[i] || fx.q?.[k])(paramIndex(fx.id, k))).length;
+    };
+    function startPick(fx) {
+      const def = FX[fx.id];
+      const keep = ['seed'];
+      const vals = def.starts.map(([, , over]) => makeFx(fx.id, { ...over, ...Object.fromEntries(keep.map((k) => [k, fx.v[paramIndex(fx.id, k)]])) }).v);
+      const at = vals.findIndex((v) => v.join() === fx.v.join());
+      return makeSelect({
+        label: tl('ptStart'),
+        options: [...(at < 0 ? [{ value: '-1', label: tl('ptMine') }] : []), ...def.starts.map((x, i) => ({ value: String(i), label: nm(x) }))],
+        value: String(at),
+        onChange: (v) => {
+          if (+v < 0) return;
+          fx.v = [...vals[+v]];
+          touched();
+          buildSidebar();
+          history.record();
+        },
+      }).el;
+    }
+    function partEls(fx, keys) {
+      const back = createButton({
+        label: tl('ptBack'),
+        onClick: () => {
+          const d = makeFx(fx.id).v;
+          fx.q = { ...fx.q };
+          fx.v = fx.v.map((v, i) => (keys.includes(FX[fx.id].p[i].k) ? d[i] : v));
+          keys.forEach((k) => delete fx.q[k]);
+          touched();
+          buildSidebar();
+          history.record();
+        },
+      }).el;
+      return [...keys.map((k) => paramRow(fx, paramIndex(fx.id, k))).filter(Boolean), back];
+    }
     // ---- modular: o controle que se mexe sozinho ou muda pela imagem ----
     let modOpen = ''; // o controle com as opções abertas
     function setMod(fx, k, change) {
@@ -3865,7 +3914,7 @@ export const studioModule = {
       return open ? div('ph-param-box', row, div('ph-mod-body', ...modControls(fx, p))) : row;
     }
     // um grupo que abre e fecha dentro do efeito, com o resumo do que está valendo
-    const opened = new Set();
+    const opened = new Set(EFFECTS.filter((e) => e.parts).map((e) => `part:${e.id}:${e.parts[0][1]}`));
     function fold(id, title, word, els) {
       const open = opened.has(id);
       const b = document.createElement('button');
@@ -4000,6 +4049,16 @@ export const studioModule = {
       if (def.ui === 'curve')
         return [createCurve({ ...curveWords(), label: nm(def.n), values: fx.v, onChange: () => touched(), onDone: () => history.record(), onReset: () => ((fx.v = makeFx(fx.id).v), touched(), buildSidebar(), history.record()) })];
       const row = (p, k) => (p.k === 'mod' && fx.v[k] === 5 ? [paramRow(fx, k), textInput(tl('hidden'), S.hidden, 24, 0, (v) => ((S.hidden = v), touched()))] : [paramRow(fx, k)]);
+      if (def.parts) {
+        if (phone.matches) return def.parts[nowPart(fx)] ? [...(nowPart(fx) ? [] : [startPick(fx)]), ...partEls(fx, def.parts[nowPart(fx)][2])] : [];
+        return [
+          startPick(fx),
+          div('ph-parts', ...def.parts.map((x) => {
+            const n = changedIn(fx, x[2]);
+            return fold(`part:${fx.id}:${x[1]}`, nm(x), n ? (n === 1 ? tl('ptOne') : tl('ptMany').replace('{n}', n)) : '', opened.has(`part:${fx.id}:${x[1]}`) ? partEls(fx, x[2]) : []);
+          })),
+        ];
+      }
       if (!def.pages || phone.matches) return def.p.flatMap(row);
       const { n, names } = def.pages;
       const at = pageAt.get(fx.id) || 0;
@@ -4065,7 +4124,7 @@ export const studioModule = {
         makeSelect({ label: tl('blend'), options: FX_BLENDS.map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched(), history.record()) }).el,
       ];
       const parts = phone.matches
-        ? [...mix, ...maskControls(fx)]
+        ? def.parts && def.parts[nowPart(fx)] ? [] : [...mix, ...maskControls(fx)]
         : [
             fold('where', tl('gMask'), nm(WHERE[fx.w]), maskControls(fx)),
             fold('mix', tl('gMix'), [nm(BLENDS[fx.b || 0]), fx.m < 100 ? `${fx.m}%` : ''].filter(Boolean).join(', '), mix),
@@ -4735,9 +4794,22 @@ export const studioModule = {
       tools.prepend(power, left, right);
       named(tl('acts'), tools);
       const rest = [...body.children].filter((e) => e !== tools);
-      const mods = modBox(fx);
+      const partsOf = FX[fx.id].parts;
+      const inPart = partsOf && nowPart(fx) < partsOf.length;
+      const mods = inPart ? null : modBox(fx);
       if (mods) rest.push(named(tl('modulate'), mods));
-      return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest]), pick, 1)];
+      if (!partsOf) return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest]), pick, 1)];
+      const tabs = roll('parts-' + fx.id, 'pp-parts');
+      [...partsOf, WORDS.pt && [WORDS.pt.ptAll, WORDS.en.ptAll]].forEach((x, k) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pp-part' + (k === nowPart(fx) ? ' is-on' : '');
+        b.textContent = nm(x);
+        b.setAttribute('aria-pressed', String(k === nowPart(fx)));
+        b.addEventListener('click', () => (partAt.set(fx.id, k), buildSidebar()));
+        tabs.append(b);
+      });
+      return [strip, tabs, ...createPager(`fx-${fx.id}-${nowPart(fx)}`, toItems(inPart ? rest : [tools, ...rest]), pick, inPart ? 0 : 1)];
     }
     function phonePanel() {
       const l = S.layers[sel];

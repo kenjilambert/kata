@@ -12,7 +12,7 @@ import { LINE_FX, linesSvg } from './lines.js';
 import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
 import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
-import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
+import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
 import { gridOf, newGrid } from './grid.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
@@ -121,13 +121,15 @@ export function createPhotoEngine(canvas) {
   // sem máscara, mistura nem opacidade, o efeito usa a versão enxuta
   const isPlain = (f) => !f.w && !f.b && (f.m ?? 100) >= 100;
   const glslOf = (f) => (f.id === 'formula' ? formulaGlsl(f.tx) : f.id === 'dither' ? DITHER : FX[f.id].glsl);
+  // efeito com mais de 16 controles pede mais lugares
+  const wide = (f, code) => (FX[f.id].p.length > 16 ? code.replace(/\b(uP|gP|uMd)\[16\]|i<16/g, (m, k) => (k ? `${k}[${FX[f.id].p.length}]` : `i<${FX[f.id].p.length}`)) : code);
   const nameFx = (f) => (f.id === 'formula' ? 'formula' + (f.tx || []).join('|') : f.id);
   const fxProg = (f, stay = false) => {
     const id = nameFx(f);
     if (f.id === 'formula') dropOldFormulas(id);
     const lite = isPlain(f) && !stay && !progs.get(id);
     const cm = f.id === 'dither' && lite ? Math.round(f.v[D.color]) : -1;
-    return program(lite ? `${id}-${cm < 0 ? '' : cm}` : id, () => HEAD + (cm >= 0 ? ditherFor(cm) : glslOf(f)) + (lite ? TAIL_LITE : TAIL));
+    return program(lite ? `${id}-${cm < 0 ? '' : cm}` : id, () => wide(f, HEAD) + (cm >= 0 ? ditherFor(cm) : glslOf(f)) + (lite ? TAIL_LITE : TAIL));
   };
   // com um controle que muda pela imagem, o efeito lê os valores ponto a ponto
   function dropOldFormulas(now) {
@@ -135,7 +137,7 @@ export function createPhotoEngine(canvas) {
     if (old.length < 24) return;
     old.slice(0, 12).forEach((k) => (progs.get(k) && gl.deleteProgram(progs.get(k).p), progs.delete(k)));
   }
-  const fieldProg = (f) => program(nameFx(f) + '~', () => HEAD + FIELD_HEAD + glslOf(f).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
+  const fieldProg = (f) => program(nameFx(f) + '~', () => wide(f, HEAD + FIELD_HEAD) + glslOf(f).replace(/\buP\b/g, 'gP') + TAIL.replace('/*FIELD*/', wide(f, FIELD_MAIN)));
   const layerProg = (l, first) => {
     const lite = !progs.get('#layer') && (first || !l.blend) && !(l.shape > 0) && !l.shp && !l.blu && !l.cla && !l.sk && !l.sop;
     return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
@@ -1075,13 +1077,8 @@ export function createPhotoEngine(canvas) {
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
         if (def.cpu === 'sort') bind(2, sortTex);
       }
-      gl.uniform1fv(u.uP, Float32Array.from({ length: 16 }, (_, i) => f.v[i] ?? 0));
-      if (field) {
-        gl.uniform1fv(u['uMd[0]'], field.amt);
-        gl.uniform1iv(u['uMt[0]'], field.way);
-        gl.uniform1fv(u['uMlo[0]'], field.lo);
-        gl.uniform1fv(u['uMhi[0]'], field.hi);
-      }
+      gl.uniform1fv(u.uP, Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0));
+      if (field) gl.uniform4fv(u['uMd[0]'], field);
       const K = f.k || [0, 50, 90, 0, '#ea4530'];
       gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 || f.w >= CELLS ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
       gl.uniform3fv(u.uWc, hexToRgb(K[4]));

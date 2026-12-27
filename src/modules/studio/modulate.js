@@ -45,6 +45,8 @@ export function pushNow([way, , speed = 1], ph, beat, mouse) {
   if (id === 'my') return mouse?.[1] ?? 0.5;
   return 0;
 }
+/** Quantos lugares o efeito pede no shader. */
+export const slots = (params) => Math.max(16, params.length);
 const spanOf = (p) => (Number.isFinite(p.hi) && p.hi > p.lo ? p.hi - p.lo : p.max - p.min);
 /** Os valores de agora, e o que ainda falta fazer ponto a ponto (field). */
 export function modulated(fx, params, ph, beat, mouse, loop = true) {
@@ -61,11 +63,8 @@ export function modulated(fx, params, ph, beat, mouse, loop = true) {
     if (!q || !canMod(p)) return;
     const add = (q[1] / 100) * spanOf(p);
     if (q[0] >= FIELD) {
-      field ||= { amt: new Float32Array(16), way: new Int32Array(16), lo: new Float32Array(16).fill(-1e6), hi: new Float32Array(16).fill(1e6) };
-      field.amt[i] = add;
-      field.way[i] = q[0] - FIELD;
-      field.lo[i] = p.min;
-      field.hi[i] = p.max;
+      field ||= Float32Array.from({ length: slots(params) * 4 }, (_, j) => [0, 0, -1e6, 1e6][j % 4]);
+      field.set([add, q[0] - FIELD, p.min, p.max], i * 4);
     } else {
       const x = Math.min(p.max, Math.max(p.min, v[i] + add * pushNow(q, ph, beat, mouse)));
       v[i] = p.t === 'n' ? Math.round(x) : x;
@@ -84,9 +83,10 @@ export function cleanMods(q, params) {
   return out;
 }
 
+// uMd: quanto, jeito, mínimo, máximo
 export const FIELD_HEAD = `
-float gP[16]; uniform float uMd[16],uMlo[16],uMhi[16]; uniform int uMt[16];`;
+float gP[16]; uniform vec4 uMd[16];`;
 export const FIELD_MAIN = `
   { float l=lum(SL(vUv,2.).rgb); float F[7]; F[0]=l; F[1]=1.-l; F[2]=vUv.x; F[3]=1.-vUv.y; F[4]=clamp(1.-length((vUv-uC)*uRes)/(.55*max(uRes.x,uRes.y)),0.,1.);
     F[5]=smoothstep(.25,.75,noise(vUv*uRes/(uU*140.)+vec2(cos(uPh),sin(uPh))*.6*step(1e-4,uMv))); F[6]=textureLod(uPaint,vUv,0.).r;
-    for(int i=0;i<16;i++) gP[i]=clamp(uP[i]+uMd[i]*F[uMt[i]],uMlo[i],uMhi[i]); }`;
+    for(int i=0;i<16;i++) gP[i]=clamp(uP[i]+uMd[i].x*F[int(uMd[i].y+.5)],uMd[i].z,uMd[i].w); }`;

@@ -23,6 +23,7 @@ export const WORDS = {
     gMask: 'Onde vale', gMix: 'Mistura', gDraw: 'Modular o desenho', mSoft: 'Beirada macia', mPos: 'Posição', mSize: 'Tamanho', mAng: 'Ângulo', mFlip: 'Ao contrário', mColor: 'Qual cor', mRange: 'Alcance',
     modulate: 'Modular', modWay: 'O que mexe', modOff: 'Nada', modAmt: 'Quanto', modSpeed: 'Vezes por volta', modSound: 'Ligue o microfone ou uma música em Movimento.', modG_time: 'no tempo', modG_image: 'pela imagem',
     find: 'Procurar efeito', all: 'Todos', noFind: 'Nenhum efeito com esse nome.', fxFull: 'Já são 24 efeitos, o limite. Tire um pra somar outro.',
+    ptStart: 'Começar de uma fita', ptMine: 'Do meu jeito', ptOne: '1 mudado', ptMany: '{n} mudados', ptBack: 'Voltar esta parte ao padrão', ptAll: 'Geral',
     vOut: 'Afastar', vIn: 'Aproximar', vFit: 'Ver a folha inteira', vGrid: 'Linhas de terço', vBefore: 'Segurar pra ver sem efeitos', resetFx: 'Voltar ao começo',
   },
   en: {
@@ -47,6 +48,7 @@ export const WORDS = {
     gMask: 'Where it applies', gMix: 'Blending', gDraw: 'Modulate the drawing', mSoft: 'Soft edge', mPos: 'Position', mSize: 'Size', mAng: 'Angle', mFlip: 'Invert', mColor: 'Which color', mRange: 'Range',
     modulate: 'Modulate', modWay: 'Driven by', modOff: 'Nothing', modAmt: 'How much', modSpeed: 'Times per loop', modSound: 'Turn on the microphone or a song in Motion.', modG_time: 'over time', modG_image: 'across the image',
     find: 'Find an effect', all: 'All', noFind: 'No effect with that name.', fxFull: 'That is 24 effects, the limit. Remove one to add another.',
+    ptStart: 'Start from a tape', ptMine: 'My own', ptOne: '1 changed', ptMany: '{n} changed', ptBack: 'Reset this part', ptAll: 'General',
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'See the whole sheet', vGrid: 'Thirds grid', vBefore: 'Hold to see it without effects', resetFx: 'Back to start',
   },
 };

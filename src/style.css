@@ -5343,6 +5343,10 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .pp-roll > * { flex: none; }
   .pp-strip { height: 48px; }
   .pp-chips { height: 38px; gap: 4px; }
+  /* partes de um efeito grande: abas com risco, pra não parecer mais uma fila de fichas */
+  .pp-parts { height: 36px; gap: 18px; padding: 0 16px; }
+  .pp-part { flex: none; height: 36px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 700; }
+  .pp-part.is-on { color: var(--text); border-bottom-color: var(--accent); }
   .pp-chip {
     height: 36px;
     padding: 0 12px;
@@ -5845,6 +5849,8 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .ph-fold:hover small { color: var(--text); }
 .ph-fold:focus-visible, .ph-view-z:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .ph-fold-body { padding: 4px 0 12px; }
+.ph-parts { display: flex; flex-direction: column; }
+.ph-parts .ph-fold[aria-expanded=true] { color: var(--accent-2); }
 .ph-picker, .ph-pick-g { display: flex; flex-direction: column; gap: 10px; }
 .ph-picker { gap: 14px; }
 .ph-effects .ph-card { scroll-margin: 64px 0 190px; }
@@ -5899,6 +5905,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .pp-tools .pp-chip { flex: none; }
   /* a curva precisa de altura pra ser puxada com o dedo */
   .pp-panel:has(.ph-curve) { height: 330px; }
+  .pp-panel:has(.pp-parts) { height: 220px; }
   .pp-host .ph-curve > .control > .control-label { display: none; }
   .pp-host .ph-curve-area { max-width: 156px; margin-block: 8px 12px; }
 }
