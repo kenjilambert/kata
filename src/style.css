@@ -6073,6 +6073,8 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 /* nome na hora, sem esperar o do navegador */
 .ph-tip { position: fixed; z-index: 60; padding: 6px 10px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.2; pointer-events: none; white-space: nowrap; }
 .ph-tip[hidden] { display: none; }
+/* dedo demorado num botão aperta o botão, não seleciona o texto dele */
+button, [role='button'], [role='tab'], [role='radio'], [role='switch'] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ph-tilt { position: absolute; z-index: 5; inset: auto 8px 12px; width: max-content; max-width: calc(100% - 16px); min-height: 44px; margin: 0 auto; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; }
 
 /* Studio: abas da esquerda (escolher, ajustar, movimento) */

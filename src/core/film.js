@@ -11,6 +11,8 @@ const ok = []; // [codec, largura, altura] que a máquina aceita
 
 (async () => {
   if (typeof VideoEncoder === 'undefined' || typeof document === 'undefined') return;
+  // no Safari o codificador aceita os quadros e empaca: lá grava o do navegador
+  if ('GestureEvent' in window) return;
   for (const [width, height] of BOXES) {
     for (const codec of CODECS) {
       const yes = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 16e6, framerate: 60, avc: { format: 'avc' } }).catch(() => null);
