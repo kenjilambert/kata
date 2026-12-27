@@ -31,7 +31,8 @@ const spot = (q) => ev(`const b=${q};if(!b||!b.getClientRects().length)return nu
 const tap = async (q, nome) => { const p = await spot(q); if (!Array.isArray(p)) { say('  sem botão', nome || q); return false; } if (!p[2]) say('  coberto?', nome || q); await ev(`window.__hit=0;const b=${q};b.addEventListener('click',()=>window.__hit=1,{once:true,capture:true})`); await tapAt(p[0], p[1]); if (!(await ev('return window.__hit'))) { say('  toque não virou clique', nome || q); const el = await call('POST', S + '/element', { using: 'css selector', value: 'body' }).catch(() => 0); const id = await call('POST', S + '/execute/sync', { script: `return ${q}`, args: [] }).catch(() => 0); if (id) await call('POST', S + '/element/' + Object.values(id)[0] + '/click', {}).catch((e) => say('  clique', e.message)); await W(300); if (!(await ev('return window.__hit'))) { await ev(`(${q})?.click()`); say('  nem o clique do driver'); } } return true; };
 const btn = (re) => `[...document.querySelectorAll('button,a,label')].find(b=>b.getClientRects().length&&${re}.test(b.textContent.trim()))`;
 const go = async (hash = '') => { await call('POST', S + '/url', { url: URL_ + '?n=' + Date.now() + hash }); await ev(SPY); };
-const step = async (n, f) => { const t = Date.now(); try { const r = await f(); say(n, Date.now() - t + ' ms', r ?? ''); } catch (e) { say(n, 'FALHOU', e.message); await shot('falha_' + n.replace(/\W+/g, '_')); } };
+// SO: roda só os passos com esse nome (teste curto)
+const step = async (n, f) => { if (process.env.SO && !new RegExp(process.env.SO).test(n)) return; const t = Date.now(); try { const r = await f(); say(n, Date.now() - t + ' ms', r ?? ''); } catch (e) { say(n, 'FALHOU', e.message); await shot('falha_' + n.replace(/\W+/g, '_')); } };
 
 await step('abertura', async () => { await go(); await W(4000); await shot('00_abertura'); await device('00_aparelho'); return errs(); });
 // o Safari novo abre com um balão de dica por cima, que engole os toques
@@ -82,10 +83,10 @@ for (const t of ['grid-icons', 'mosaic', 'texture', 'gradient', 'object', 'type'
 });
 
 // gestos: arrastar a foto com o dedo muda a arte e a página não rola junto
-await step('testa com vídeo e guarda', async () => { const o = []; for (const tab of ['texture', 'type', 'sound', 'video']) {
+await step('testa com vídeo e guarda', async () => { const o = []; for (const tab of (process.env.ABAS || 'texture type sound video object illusion gradient').split(' ')) {
   await go(); await W(2500); await ev(`document.getElementById('module-tab-${tab}').click()`); await W(4500); await ev(CATCH);
   await ev(`window.__b=[...document.querySelectorAll('.ob-dock button')].find(b=>/^V.deo$/.test(b.textContent.trim()));__b.click()`);
-  if (/sound|video/.test(tab)) { await W(3500); await ev(`__b.click()`); }
+  await W(4500); await ev(`const b=__b.isConnected?__b:[...document.querySelectorAll('.ob-dock button')].find(b=>/^Parar/.test(b.textContent.trim()));if(/^Parar/.test(b?.textContent.trim()||'')&&/sound|video|object/.test('${tab}'))b.click()`);
   const f = await got(1, 60000); o.push([tab, f]);
   const n = await ev(`const b=(window.__v||[]).at(-1);if(!b)return 0;window.__h=new Uint8Array(await b.arrayBuffer());return __h.length`);
   if (n) { const parts = []; for (let i = 0; i < n; i += 1.5e6) parts.push(Buffer.from(await ev(`const s=__h.subarray(${i},${i}+1500000);let t='';for(let k=0;k<s.length;k+=8192)t+=String.fromCharCode(...s.subarray(k,k+8192));return btoa(t)`), 'base64')); fs.writeFileSync(OUT + '/video_' + tab + '.mp4', Buffer.concat(parts)); }
