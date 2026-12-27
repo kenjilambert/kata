@@ -15,6 +15,8 @@ import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
 import { gridOf, newGrid } from './grid.js';
+import { carve } from './seams.js';
+import { dataKey, DATA_TEXT } from './data.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
@@ -1071,11 +1073,11 @@ export function createPhotoEngine(canvas) {
         bind(2, auxTex);
         if (f.v[D.pat] === PAT.own) gl.uniform1fv(u['uOwn[0]'] ?? u.uOwn, Float32Array.from(cleanDots(o.dots), Number));
       } else {
-        if (def.cpu === 'sort') sorted(P.t[P.i], w, h, f, common);
+        if (def.cpu) sorted(P.t[P.i], w, h, f, common);
         common(pr);
         if (def.icons) useIcons(u, icons);
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
-        if (def.cpu === 'sort') bind(2, sortTex);
+        if (def.cpu) bind(2, sortTex);
       }
       gl.uniform1fv(u.uP, Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0));
       if (field) gl.uniform4fv(u['uMd[0]'], field);
@@ -1087,8 +1089,8 @@ export function createPhotoEngine(canvas) {
       if (f.c) gl.uniform2f(u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
       bind(8, f.mk === 'live' ? brushTex : f.mk ? maskTex(f.mk) : paintTex);
       gl.uniform1i(u.uStayOn, stayOn ? 1 : 0);
-      if (def.lut) {
-        const m = f.lu && media.get(f.lu);
+      if (def.lut || def.data || def.pic) {
+        const m = f.lu ? media.get(f.lu) : def.data && media.get(dataKey(f.dt || DATA_TEXT));
         bind(4, m ? m.tex : white);
         gl.uniform1i(u.uLutOn, m ? 1 : 0);
       }
@@ -1154,14 +1156,15 @@ export function createPhotoEngine(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
   }
   function sorted(from, w, h, f, common) {
-    const k = SORT_SIDE / Math.max(w, h);
+    const seams = FX[f.id].cpu === 'seams';
+    const k = (seams ? 220 : SORT_SIDE) / Math.max(w, h);
     const gw = Math.max(4, Math.round(w * k));
     const gh = Math.max(4, Math.round(h * k));
     const cp = copyProg();
     if (!cp) return;
     const px = shrink(from, gw, gh, () => common(cp));
     const [dir, lo, hi, len, rev, gap = 0, , wide = 1] = f.v;
-    const out = sortOffsets(px, gw, gh, { vertical: dir === 1, lo: Math.min(lo, hi) / 100, hi: Math.max(lo, hi) / 100, len: len / 100, reverse: rev === 1, gap: gap / 100, wide });
+    const out = seams ? carve(px, gw, gh, { mode: f.v[0], tall: f.v[1] === 1, cut: f.v[2] / 100 }) : sortOffsets(px, gw, gh, { vertical: dir === 1, lo: Math.min(lo, hi) / 100, hi: Math.max(lo, hi) / 100, len: len / 100, reverse: rev === 1, gap: gap / 100, wide });
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, sortTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gw, gh, 0, gl.RED, gl.FLOAT, out);
@@ -1429,7 +1432,7 @@ export function createPhotoEngine(canvas) {
    * O PNG por cor. 'clear' tira a cor do fundo; 'inks' devolve um PNG preto
    * por cor, pra serigrafia ou riso. Cada ponto vai pra cor mais próxima.
    */
-  function exportParts(W, H, kind, extra = []) {
+  function exportParts(W, H, kind, extra = [], gone = null) {
     if (rec) return Promise.resolve(null);
     const list = [...new Set([pal.bgHex, ...pal.hex, ...extra].map((c) => c.toLowerCase()))];
     const rgb = list.map((c) => hexToRgb(c).map((v) => v * 255));
@@ -1461,7 +1464,8 @@ export function createPhotoEngine(canvas) {
       for (let i = 0; i < o.length; i++) o[i] = at(i);
       return new Promise((r) => toCanvas(out).toBlob(r, 'image/png'));
     };
-    if (kind === 'clear') return png((i) => (idx[i] ? src[i] : 0));
+    const away = list.map((c, j) => (gone ? gone.includes(c) : j === 0));
+    if (kind === 'clear') return png((i) => (away[idx[i]] ? 0 : src[i]));
     const used = list.map((c, j) => [c, j]).filter(([, j]) => idx.includes(j));
     return Promise.all(used.map(async ([color, j]) => ({ color, blob: await png((i) => (idx[i] === j ? 0xff000000 : 0)) })));
   }

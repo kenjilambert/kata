@@ -6,12 +6,13 @@ import { openBrand } from './brandSheet.js';
 // mostra cores ou formas monta com isto em vez de inventar um controle seu.
 import { t } from '../core/i18n.js';
 import { patternState } from '../core/patternState.js';
-import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../core/color.js';
+import { hexToHsl, hslToHex, harmonize, HARMONIES } from '../core/color.js';
 import { SHAPES } from '../modules/grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../modules/grid-icons/generator.js';
 import { createColorSwatches } from './controls/colorSwatches.js';
 import { createShapeToggleGrid } from './controls/shapeToggleGrid.js';
 import { createButton } from './controls/button.js';
+import { createSelect } from './controls/select.js';
 import { createStepper } from './controls/stepper.js';
 import { createSection } from './controls/section.js';
 import { createIconSelect } from './controls/iconSelect.js';
@@ -203,6 +204,21 @@ export function orderSections(container, { rest = [] } = {}) {
 }
 
 // gerar paleta a partir de uma cor (o mesmo do Azulejo), numa seção fechada
+// as cores que vão sair, antes de aplicar
+export function harmonyParts(state) {
+  const show = document.createElement('div');
+  show.className = 'harmony-show';
+  show.setAttribute('aria-hidden', 'true');
+  const paint = () => show.replaceChildren(...harmonize(state.harmonyBaseColor || '#e8432e', state.harmonyCount || 4, state.harmonyKind).map(({ color }) => Object.assign(document.createElement('i'), { style: `background:${color}` })));
+  paint();
+  const kind = createSelect({
+    label: t('harmonyKindLabel'),
+    options: HARMONIES.map((k) => ({ value: k, label: t(`harmony_${k}`) })),
+    value: HARMONIES.includes(state.harmonyKind) ? state.harmonyKind : 'mix',
+    onChange: (v) => ((state.harmonyKind = v), paint()),
+  });
+  return { show, kind: kind.el || kind, paint };
+}
 export function createPatternHarmonySection({ onChange, onRebuild, custom = markCustom, id = 'harmony' }) {
   const row = document.createElement('div');
   row.className = 'harmony-row';
@@ -211,11 +227,12 @@ export function createPatternHarmonySection({ onChange, onRebuild, custom = mark
   input.title = t('harmonyBaseColorLabel');
   input.setAttribute('aria-label', t('harmonyBaseColorLabel'));
   input.value = patternState.harmonyBaseColor || '#e8432e';
-  input.addEventListener('input', () => (patternState.harmonyBaseColor = input.value));
+  const parts = harmonyParts(patternState);
+  input.addEventListener('input', () => ((patternState.harmonyBaseColor = input.value), parts.paint()));
   const btn = createButton({
     label: t('generateHarmonyButton'),
     onClick: () => {
-      patternState.colors = generateHarmoniousPalette(patternState.harmonyBaseColor || input.value, patternState.harmonyCount || 4);
+      patternState.colors = harmonize(patternState.harmonyBaseColor || input.value, patternState.harmonyCount || 4, patternState.harmonyKind);
       custom();
       onChange?.();
       onRebuild?.();
@@ -227,7 +244,7 @@ export function createPatternHarmonySection({ onChange, onRebuild, custom = mark
     min: 1,
     max: 8,
     value: patternState.harmonyCount || 4,
-    onChange: (v) => (patternState.harmonyCount = v),
+    onChange: (v) => ((patternState.harmonyCount = v), parts.paint()),
   });
-  return createSection(t('harmonySectionTitle'), [row, count.el], { id, collapsed: true });
+  return createSection(t('harmonySectionTitle'), [parts.kind, count.el, parts.show, row], { id, collapsed: true });
 }

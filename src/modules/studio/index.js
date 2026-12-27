@@ -51,6 +51,8 @@ import { LAYOUTS, posterPieces, readable } from './poster.js';
 import { isPiece, isText, PIECE, pieceId, newText as textPiece, newForm, newDraw, isDraw, cleanPiece, drawText, drawForm, drawStrokes, unitOf, MAX_TEXT } from './pieces.js';
 import { WORDS } from './words.js';
 import { PRO, newPage, cleanPage, pagePixels, swapUnit, PAGE_SIZES, edges, alignMoves, spreadMoves, LOOKS, drawHistogram, readCube, cubeCanvas } from './pro.js';
+import { FINISH_NAME } from './controls-more.js';
+import { readData, dataCanvas, textData, dataKey, cleanData, DATA_TEXT, MAX_DATA } from './data.js';
 import { createHands, handState, HAND_TOOLS } from './hands.js';
 import { cleanMesh, cleanTrail, meshMoved, meshResize, HANDS, newTrail } from './warp.js';
 import { cleanTracks, LAYER_PARAMS } from './timeline.js';
@@ -296,7 +298,8 @@ function forLink(p) {
   // num link cabe uma malha de até 5 por 5, e nenhum rastro gravado
   if (p.state.mesh.n > 5) p.state.mesh = meshResize(p.state.mesh, 5);
   p.state.trail.rec = [];
-  p.state.stack = p.state.stack.filter((f) => !f.lu); // o arquivo não vai no link
+  p.state.stack = p.state.stack.filter((f) => !f.lu || !FX[f.id].lut);
+  p.state.stack.forEach((f) => (delete f.lu, delete f.ln)); // o arquivo não vai no link
   p.state.layers.forEach((l) => !l.src.startsWith('sample:') && !isPiece(l) && (l.src = 'sample:' + START));
   // desenho e máscara não cabem num link
   const solid = p.state.layers.filter((l) => !isDraw(l));
@@ -362,6 +365,8 @@ const GROUP_ICON = {
   bend: svg('<path d="M3 7c3-4 6-4 9 0s6 4 9 0M3 12.5c3-4 6-4 9 0s6 4 9 0M3 18c3-4 6-4 9 0s6 4 9 0"/>'),
   break: svg('<path d="M3 4h13v5H3zM8 9.5h13v5H8zM4 15h13v5H4z"/>'),
   repeat: svg('<path d="M3 3h11v11H3zM17 7h1v11H7v-1M20.5 10.500h.5V21H10.500v-.5"/>'),
+  cross: svg('<path d="M3 6h4c5 0 5 12 10 12h4M3 18h4c5 0 5-12 10-12h4M18.500 3l3 3-3 3M18.500 15l3 3-3 3"/>'),
+  make: svg('<path d="M12 21V11M12 14c0-4-3-6-7-6 0 4 3 6 7 6zM12 11c0-4 3-7 7-7 0 4-3 7-7 7zM5 21h14"/>'),
   time: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2.5"/>'),
   kata: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 11V3h8a8 8 0 0 1-8 8zM17 2.500l4.5 4.5-4.5 4.500L12.5 7zM3 21v-8l8 8z"/><circle cx="17" cy="17" r="4"/></svg>',
   dither: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 3h5v5H3zM3 10h5v5H3zM3 17h5v4H3zM10.5 4h3.500v3.500h-3.500zM10.5 11h3.500v3.500h-3.500zM10.5 17.500h3.500V21h-3.500zM17.5 5h2v2h-2zM17.5 12h2v2h-2zM17.5 18.500h2v2h-2z"/></svg>',
@@ -593,6 +598,13 @@ export const studioModule = {
     const drawn = new Map(); // camada → { key, canvas, em }
     let fontTick = 0;
     const fontsNew = () => (fontTick++, eng.fontsChanged());
+    // o texto de cada Arquivo vira distorção já pronto pro motor
+    function syncData() {
+      for (const f of S.stack) {
+        const s = f.dt || DATA_TEXT;
+        if (FX[f.id]?.data && !f.lu && !eng.hasMedia(dataKey(s))) eng.setMedia(dataKey(s), dataCanvas(textData(s)));
+      }
+    }
     function syncPieces(list, small = false) {
       for (const l of list) {
         l.skh = hexOf(l.skc ?? 1);
@@ -989,6 +1001,7 @@ export const studioModule = {
       time?.catchEdits();
       if (S.text.on || S.poster.layout) modernize();
       syncPieces(S.layers);
+      syncData();
       dropPieces();
       if (S.grid.lay && shownRatio && Math.abs(S.grid.asp - shownRatio) > 1e-6 && !eng.isRecording()) relay();
       histoSoon();
@@ -1156,6 +1169,83 @@ export const studioModule = {
         console.error(err);
         if (here()) showToast(tl('badPhoto'), { kind: 'error' });
       }
+    }
+    // ---- foto ligada a um arquivo: salvou no outro programa, muda aqui ----
+    const canLink = typeof window.showOpenFilePicker === 'function';
+    const links = new Map(); // foto da camada → { handle, at, name }
+    async function linkFile(i) {
+      let handle;
+      try {
+        [handle] = await window.showOpenFilePicker({ types: [{ description: 'PNG, JPG, WebP', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp'] } }] });
+      } catch {
+        return; // fechou a janela sem escolher
+      }
+      await readLink({ handle, at: 0, name: handle.name }, i, false);
+    }
+    async function readLink(k, i, keep = true) {
+      const file = await k.handle.getFile();
+      if (file.lastModified === k.at) return;
+      // o outro programa ainda está gravando
+      if (!file.size || !(await createImageBitmap(file).then((b) => (b.close(), true), () => false))) return;
+      const l = S.layers[i];
+      const old = l?.src;
+      keepFrame = keep;
+      await usePhoto(file, i);
+      keepFrame = false;
+      if (!l || l.src === old || !l.src.startsWith('photo:')) return;
+      links.delete(old);
+      links.set(l.src, { ...k, at: file.lastModified });
+      buildSidebar();
+    }
+    let linkBusy = false;
+    const linkTimer = canLink
+      ? setInterval(async () => {
+          if (!links.size || linkBusy || !here() || busyRec()) return;
+          linkBusy = true;
+          try {
+            for (const [src, k] of [...links]) {
+              const i = S.layers.findIndex((l) => l.src === src);
+              if (i >= 0) await readLink(k, i);
+            }
+          } catch (err) {
+            console.warn('Studio: o arquivo ligado sumiu', err);
+            links.clear();
+            showToast(tl('linkLost'), { duration: 5000 });
+          } finally {
+            linkBusy = false;
+          }
+        }, 1200)
+      : 0;
+    function linkEls(l) {
+      if (!canLink || phone.matches) return [];
+      const k = links.get(l.src);
+      if (!k) return [createButton({ label: tl('linkOpen'), onClick: () => linkFile(S.layers.indexOf(l)) }).el, hint(tl('linkHint'))];
+      return [hint(tl('linkOn').replace('{n}', k.name)), createButton({ label: tl('linkOff'), onClick: () => (links.delete(l.src), buildSidebar()) }).el];
+    }
+    // ---- puxar a arte pra outro programa, direto do botão de baixar ----
+    function dragOut(el) {
+      if (!window.chrome || !matchMedia('(pointer: fine)').matches) return;
+      let url = '';
+      let wait = 0;
+      let turn = 0;
+      el.draggable = true;
+      el.title = tl('dragTip');
+      el.addEventListener('pointerenter', () => {
+        clearTimeout(wait);
+        const mine = ++turn;
+        wait = setTimeout(async () => {
+          const blob = !savingPng && (await makePng());
+          if (!blob || mine !== turn) return;
+          if (url) URL.revokeObjectURL(url);
+          url = URL.createObjectURL(blob);
+        }, 160);
+      });
+      el.addEventListener('dragstart', (e) => {
+        if (!url) return e.preventDefault();
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('DownloadURL', `image/png:${fileName()}.png:${url}`);
+        e.dataTransfer.setDragImage(canvas, 40, 40);
+      });
     }
     const pics = () => S.layers.filter((l) => !isPiece(l) && !l.copy);
     // onde entra a próxima: no lugar do exemplo que ninguém mexeu, ou numa camada nova
@@ -3407,6 +3497,7 @@ export const studioModule = {
           ex.appendChild(tileButton({ label: tl('s_' + id), canvas: cv, on: l.src === 'sample:' + id, cls: 'ph-mini', onClick: () => setSource(sel, 'sample:' + id) }));
         });
         main.push(pickOne, pickVid, createButton({ label: tl('swapPhoto'), onClick: () => pickOne.click() }).el);
+        main.push(...linkEls(l));
         // só em foto da pessoa: exemplo não tem ninguém, e vídeo muda a cada quadro
         if (l.src.startsWith('photo:'))
           main.push(l.mk ? createButton({ label: tl('dropMask'), onClick: () => ((l.mk = ''), update(), buildSidebar(), history.record()) }).el : createButton({ label: tl('person'), variant: 'primary', onClick: () => person('cut') }).el, ...(l.mk ? [] : [hint(tl('personHint'))]));
@@ -3712,8 +3803,8 @@ export const studioModule = {
         if ((shapesUi || lateUi) && before !== FX[fx.id].p.map((q) => visible(fx, q)).join()) shapesUi ? buildSidebar() : whenLoose();
       };
       if (p.k === 'pat') return patternPicker(fx, i);
-      if (p.t === 'r') return createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
-      if (p.t === 'n' && p.max - p.min > 30) return createSlider({ label, min: p.min, max: p.max, step: 1, value: fx.v[i], def: p.def, onChange: set }).el;
+      if (p.t === 'r') return createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, soft: p.unit !== '°', formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
+      if (p.t === 'n' && p.max - p.min > 30) return createSlider({ label, min: p.min, max: p.max, step: 1, value: fx.v[i], def: p.def, soft: true, onChange: set }).el;
       if (p.t === 'n') return createStepper({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], onChange: set }).el;
       if (p.t === 't') return createToggleSwitch({ label, value: fx.v[i] === 1, onChange: (v) => set(+v) }).el;
       if (p.t === 'd') return createButton({ label, onClick: () => set(1 + Math.floor(Math.random() * 98)) }).el;
@@ -4018,6 +4109,56 @@ export const studioModule = {
       return [idea, div('pp-box ph-formula', ...rows, bad, hint(tl('fmHint')))];
     }
     // filtro de cor de outro programa: vira uma tira de cores guardada como foto
+    // a segunda foto de um efeito
+    function picEls(fx) {
+      const pick = filePick('image/*', async ([f]) => {
+        try {
+          const small = await showWhile(shrinkPhoto(f), previewWrap, 'dots');
+          const { url, img } = await loadImageAsset(small);
+          const id = await savePhoto(small).catch(() => Array.from({ length: 20 }, () => Math.floor(Math.random() * 16).toString(16)).join(''));
+          if (!here()) return;
+          blobs.set(id, small);
+          eng.setMedia('photo:' + id, img);
+          URL.revokeObjectURL(url);
+          fx.lu = 'photo:' + id;
+          fx.ln = f.name.slice(0, 40);
+          touched();
+          buildSidebar();
+          history.record();
+        } catch (err) {
+          console.error(err);
+          showToast(tl('badPhoto'), { kind: 'error' });
+        }
+      });
+      return [pick, createButton({ label: fx.lu ? fx.ln || tl('picOther') : tl('picOpen'), variant: fx.lu ? undefined : 'primary', onClick: () => pick.click() }).el, ...(fx.lu ? [] : [hint(tl('picHint'))])];
+    }
+    // o arquivo da pessoa, ou um texto digitado, lido como números
+    function dataEls(fx) {
+      const pick = filePick('', async ([f]) => {
+        try {
+          if (f.size > 8e7) return showToast(tl('dataBig'), { kind: 'error', duration: 5000 });
+          const got = await showWhile(readData(f), previewWrap, 'dots');
+          const strip = dataCanvas(got);
+          const blob = await new Promise((r) => strip.toBlob(r, 'image/png'));
+          const id = await savePhoto(blob).catch(() => Array.from({ length: 20 }, () => Math.floor(Math.random() * 16).toString(16)).join(''));
+          if (!here()) return;
+          blobs.set(id, blob);
+          eng.setMedia('photo:' + id, strip);
+          fx.lu = 'photo:' + id;
+          fx.ln = f.name.slice(0, 40);
+          touched();
+          buildSidebar();
+          history.record();
+        } catch (err) {
+          console.error(err);
+          showToast(tl('dataBad'), { kind: 'error', duration: 5000 });
+        }
+      });
+      const els = [pick, createButton({ label: fx.lu ? fx.ln || tl('dataOther') : tl('dataOpen'), variant: fx.lu ? undefined : 'primary', onClick: () => pick.click() }).el];
+      if (fx.lu) els.push(createButton({ label: tl('dataDrop'), onClick: () => (delete fx.lu, delete fx.ln, touched(), buildSidebar(), history.record()) }).el);
+      else els.push(textInput(tl('dataText'), fx.dt || DATA_TEXT, MAX_DATA, 2, (v) => ((fx.dt = cleanData(v)), touched(), history.recordSoon())));
+      return [...els, hint(tl('dataHint'))];
+    }
     function lutEls(fx) {
       const pick = filePick('.cube,text/plain,application/octet-stream', async ([f]) => {
         try {
@@ -4042,7 +4183,7 @@ export const studioModule = {
       return [pick, createButton({ label: fx.lu ? fx.ln || tl('lutOther') : tl('lutOpen'), variant: fx.lu ? undefined : 'primary', onClick: () => pick.click() }).el, hint(tl('lutHint'))];
     }
     function fxMain(fx) {
-      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...fxParams(fx), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
+      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...fxParams(fx), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
     }
     function fxParams(fx) {
       const def = FX[fx.id];
@@ -4059,12 +4200,18 @@ export const studioModule = {
           })),
         ];
       }
-      if (!def.pages || phone.matches) return def.p.flatMap(row);
+      // o Acabamento fica fechado embaixo, no mesmo lugar em todo efeito
+      const own = (p, k) => (p.fin && !phone.matches ? [] : row(p, k));
+      const fin = def.p.filter((p) => p.fin).map((p) => p.k);
+      const nFin = fin.length ? changedIn(fx, fin) : 0;
+      const ends = phone.matches || !fin.length ? [] : [fold('finish', nm(FINISH_NAME), nFin ? tl(nFin === 1 ? 'ptOne' : 'ptMany').replace('{n}', nFin) : '', opened.has('finish') ? partEls(fx, fin) : [])];
+      if (!def.pages || phone.matches) return [...def.p.flatMap(own), ...ends];
       const { n, names } = def.pages;
       const at = pageAt.get(fx.id) || 0;
       return [
         createSegmented({ label: tl('mColor'), options: names.map((x, i) => ({ value: String(i), label: nm(x) })), value: String(at), onChange: (v) => (pageAt.set(fx.id, +v), buildSidebar()) }).el,
-        ...def.p.flatMap((p, k) => (Math.floor(k / n) === at || k >= n * names.length ? row(p, k) : [])),
+        ...def.p.flatMap((p, k) => (Math.floor(k / n) === at || k >= n * names.length ? own(p, k) : [])),
+        ...ends,
       ];
     }
     function fxCard(fx, i) {
@@ -4101,10 +4248,10 @@ export const studioModule = {
       lock.setAttribute('aria-pressed', String(fx.lock));
       const tools = div(
         'ph-tools',
-        iconBtn('shuffle', tl('shuffle'), () => ((fx.v = randomValues(fx.id)), touched(), buildSidebar(), history.record())),
+        iconBtn('shuffle', tl('shuffle'), () => ((fx.v = randomValues(fx.id).map((v, k) => (def.p[k].fin ? fx.v[k] : v))), touched(), buildSidebar(), history.record())),
         iconBtn('turn', tl('resetFx'), () => {
           Object.assign(fx, { v: makeFx(fx.id).v, q: {}, a: {}, m: 100, b: 0, w: 0, k: newMask() });
-          for (const k of ['mk', 'c', 'l', 'pt', 'tx', 'lu', 'ln']) delete fx[k];
+          for (const k of ['mk', 'c', 'l', 'pt', 'tx', 'lu', 'ln', 'dt']) delete fx[k];
           touched();
           buildSidebar();
           history.record();
@@ -4486,6 +4633,30 @@ export const studioModule = {
     const el = (c) => c.el || c;
     const outName = (k) => { const e = labelOf(tl(k)); e.classList.add('ph-out-name'); return e; };
     const extraInks = () => S.layers.filter(isPiece).flatMap((l) => (isDraw(l) ? l.t.st.map((o) => hexOf(o.c)) : [hexOf(l.t.ink)])).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+    // quais cores somem no PNG transparente: de fábrica, só a do fundo
+    let clearPick = null;
+    const inkList = () => [...new Set([palette().bg, ...themeHex(), ...extraInks()].map((c) => c.toLowerCase()))].slice(0, 16);
+    const clearInks = () => new Set(clearPick ? inkList().filter((c) => clearPick.has(c)) : [palette().bg.toLowerCase()]);
+    function clearRow() {
+      const row = div('ph-clear');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', tl('clearWhich'));
+      const on = clearInks();
+      for (const c of inkList()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.setProperty('--ink', c);
+        b.setAttribute('aria-label', c);
+        b.setAttribute('aria-pressed', String(on.has(c)));
+        b.addEventListener('click', () => {
+          on.has(c) ? on.delete(c) : on.add(c);
+          clearPick = new Set(on);
+          b.setAttribute('aria-pressed', String(on.has(c)));
+        });
+        row.append(b);
+      }
+      return div('control', labelOf(tl('clearWhich')), row);
+    }
     function tileBox(job) {
       const view = document.createElement('canvas');
       view.className = 'ph-tile-view';
@@ -4569,8 +4740,9 @@ export const studioModule = {
         }
       }, true);
       const pickRecipe = filePick('.json,application/json', ([f]) => openRecipe(f));
-      const parts = (kind) => eng.exportParts(...outSize(), kind, extraInks());
+      const parts = (kind) => eng.exportParts(...outSize(), kind, extraInks(), kind === 'clear' ? [...clearInks()] : null);
       return [
+        clearRow(),
         job(tl('clear'), async () => downloadBlob(await parts('clear'), fileName() + '-sem-fundo.png')),
         job(tl('inks'), async () => {
           const list = await parts('inks');
@@ -5064,6 +5236,7 @@ export const studioModule = {
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       paintRec();
       pngBtn = createButton({ label: imageName(), variant: 'primary', onClick: savePng });
+      dragOut(pngBtn.el);
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSvg(svgBtn) });
       sidebar.appendChild(
         createDock({
@@ -5123,6 +5296,7 @@ export const studioModule = {
     cleanup = [
       () => ((push = eng.getPush()), (painted = eng.getPaint()), (stayed = eng.getStay())),
       () => (hands.cancel(true), time.stop()),
+      () => clearInterval(linkTimer),
       () => handles.destroy(),
       () => closeVariations?.(true),
       offKeys,

@@ -14,6 +14,7 @@
 // centro dos efeitos (o assunto da foto); uPh é a fase da volta (0 a 2π) e uMv
 // o quanto mexe (0 parado). Tudo que usa uPh fecha o loop.
 
+import { enrich } from './controls-more.js';
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
 import { MORE } from './effects-more.js';
 import { NEW, HANDMADE } from './effects-new.js';
@@ -22,6 +23,10 @@ import { GLASS } from './effects-glass.js';
 import { SHAPE } from './effects-shape.js';
 import { SCREEN } from './effects-screen.js';
 import { TAPE } from './effects-tape.js';
+import { MAKE } from './effects-make.js';
+import { CROSS } from './effects-cross.js';
+import { NEON } from './effects-neon.js';
+import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
 import { cleanPath } from './warp.js';
 import { cleanFormula, formulaTimed } from './formula.js';
@@ -36,9 +41,11 @@ const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', d
 // a distorção é o coração do Studio e vem primeiro; luz e foco fecham a lista
 export const GROUPS = [
   ['bend', 'Distorcer', 'Distort'],
+  ['cross', 'Cruzar', 'Cross'],
   ['break', 'Quebrar', 'Break'],
   ['repeat', 'Repetir', 'Repeat'],
   ['time', 'Tempo', 'Time'],
+  ['make', 'Do zero', 'From scratch'],
   ['kata', 'Do Kata', 'From Kata'],
   ['dither', 'Pontilhar', 'Dither'],
   ['grain', 'Grão vivo', 'Live grain'],
@@ -537,7 +544,7 @@ export const EFFECTS = [
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }));
-EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }));
+EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
@@ -583,6 +590,7 @@ export const REACH = {
   brush: { size: [2, 80] },
   edges: { size: [1, 48] },
 };
+enrich(EFFECTS, { r, n });
 for (const e of EFFECTS) for (const [k, [min, max]] of Object.entries(REACH[e.id] || {})) Object.assign(e.p.find((p) => p.k === k), { min, max });
 
 export const FX = Object.fromEntries(EFFECTS.map((e) => [e.id, e]));
@@ -609,16 +617,17 @@ function ownOf(f) {
   if (typeof f.l === 'string' && /^[a-z0-9]{1,12}$/.test(f.l)) out.l = f.l;
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);
   if (FX[f.id].formula) out.tx = cleanFormula(f.tx);
-  if (FX[f.id].lut && typeof f.lu === 'string' && /^photo:[0-9a-f]{20}$/.test(f.lu)) {
+  if (FX[f.id].data && cleanData(f.dt)) out.dt = cleanData(f.dt);
+  if ((FX[f.id].lut || FX[f.id].data || FX[f.id].pic) && typeof f.lu === 'string' && /^photo:[0-9a-f]{20}$/.test(f.lu)) {
     out.lu = f.lu;
     out.ln = String(f.ln ?? '').slice(0, 40);
   }
   return out;
 }
 /** Este efeito se mexe sozinho, sem o Movimento ligado? */
-export const selfMoving = (f) => f.on && (animated(f.a) || (f.id === 'melt2' && f.v[paramIndex('melt2', 'self')] > 0) || (f.id === 'formula' && formulaTimed(f.tx)));
+export const selfMoving = (f) => f.on && (animated(f.a) || (FX[f.id].feed && f.v[paramIndex(f.id, 'self')] > 0) || (f.id === 'formula' && formulaTimed(f.tx)));
 // efeitos que mudam o lugar das coisas: congelar segura, e a silhueta vai junto
-export const isWarp = (f) => ['bend', 'break', 'repeat'].includes(FX[f.id].g);
+export const isWarp = (f) => ['bend', 'break', 'repeat', 'cross'].includes(FX[f.id].g);
 /** Os que têm um centro. */
 export const hasCenter = (id) => id !== 'dither' && /uC\b|\bi?Q\(/.test(FX[id].glsl);
 export function cleanStack(list) {

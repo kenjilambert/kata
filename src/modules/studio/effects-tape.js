@@ -96,7 +96,7 @@ export const TAPE = ({ r, n, s, d }) => [
       ['Fita alugada', 'Rental tape', {}],
       ['Fita nova', 'Fresh tape', { wear: 18, wave: 30, top: 35, bob: 30, grain: 60, stain: 60, speed: 0, soft: 80, bleed: 65, late: 45, down: 40, jit: 22, track: 0, drop: 8, foot: 45, fade: 8, sharp: 80, black: 60 }],
       ['Gravada da TV', 'Taped off TV', { wear: 75, speed: 2, ghost: 22, ghostx: 4.5, ring: 70, crawl: 90, rain: 190, snow: 0.6, track: 25, sat: 125, hue: -7 }],
-      ['Cópia da cópia', 'Copy of a copy', { gen: 5, wear: 95, speed: 2, sharp: 190, ring: 90, con: 135, white: 150, sat: 112, phase: 45, late: 190, down: 220, jit: 110, drop: 110 }],
+      ['Cópia da cópia', 'Copy of a copy', { gen: 4, wear: 60, speed: 2, sharp: 150, ring: 60, con: 112, white: 118, sat: 86, phase: 18, late: 150, down: 170, stain: 45, jit: 80, drop: 60 }],
       ['Mofada', 'Moldy', { wear: 150, drop: 520, dropw: 170, droph: 4, dropd: 35, loss: 22, stain: 230, stainw: 190, track: 95, bandh: 180, fade: 62, jit: 120, foot: 150 }],
       ['Pausada', 'Paused', { play: 1, wear: 85, bandy: 24, bandh: 90, track: 60, jit: 95, bob: 420, comb: 45, osd: 1 }],
       ['Avançando', 'Fast forward', { play: 2, wear: 80, bandn: 5, bandh: 60, track: 90, bandw: 60, jit: 120, osd: 1 }],

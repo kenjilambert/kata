@@ -37,7 +37,7 @@ const PATTERN_KEYS = [
   'gradientFillEnabled', 'gradientFillAngle', 'gradientStops',
   'grainEnabled', 'grainIntensity', 'grainSize', 'grainColor',
   'rotation', 'symmetry', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter',
-  'harmonyBaseColor', 'harmonyCount', 'transparentBg', 'blackIcon', 'invertColors',
+  'harmonyBaseColor', 'harmonyCount', 'harmonyKind', 'transparentBg', 'blackIcon', 'invertColors',
 ];
 // do mosaicState, só a imagem da máscara (elemento/URL) não entra
 const MOSAIC_SKIP = ['maskImageUrl', 'maskImageEl'];

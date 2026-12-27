@@ -1,7 +1,7 @@
 // (8) color.js — ida e volta hex↔hsl, contraste (se existir)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hexToHsl, hslToHex, lightenDarkenHex, generateHarmoniousPalette } from '../src/core/color.js';
+import { hexToHsl, hslToHex, lightenDarkenHex, generateHarmoniousPalette, harmonize, HARMONIES, hexToOklch, oklchToHex } from '../src/core/color.js';
 import { PRESETS } from '../src/core/palette.js';
 import { HEX_RE } from './_helpers.mjs';
 
@@ -95,4 +95,17 @@ test('contrastRatio (se existir): #000/#fff = 21, simétrico, mesma cor = 1', as
     assert.ok(r >= 1 && r <= 21, `${a}/${b} = ${r}`);
     assert.ok(Math.abs(r - fn(b, a)) < 1e-9);
   }
+});
+
+test('harmonize: cores válidas e diferentes em todos os jeitos', () => {
+  for (const base of ['#f2601c', '#0a0a0a', '#ffffff', '#3aa1d8', '#f1eec0']) for (const k of HARMONIES) for (let n = 1; n <= 8; n++) {
+    const p = harmonize(base, n, k).map((c) => c.color);
+    assert.equal(p.length, n + 1);
+    assert.equal(p[0], base);
+    assert.ok(p.every((c) => /^#[0-9a-f]{6}$/.test(c)), k);
+    assert.equal(new Set(p).size, n + 1, `${base} ${k} ${n} ${p}`);
+  }
+});
+test('OKLCH vai e volta', () => {
+  for (const c of ['#ea4530', '#3aa1d8', '#f1eec0', '#123456']) { const { l, c: q, h } = hexToOklch(c); assert.equal(oklchToHex(l, q, h), c); }
 });

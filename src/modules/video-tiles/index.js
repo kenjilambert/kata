@@ -32,7 +32,7 @@ import { between, cleanPattern, cleanSettings, linkPattern, luckyTheme, pick, th
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 
 // o que o Espelho lê da receita compartilhada (o resto é videoState)
-const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount'];
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount', 'harmonyKind'];
 
 // mesmas 4 opções do seletor "Formato" do Azulejo (ver frameTileOptions em
 // grid-icons/index.js) — reaproveitadas ao pé da letra (mesmo componente

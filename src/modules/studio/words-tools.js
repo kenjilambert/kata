@@ -1,6 +1,9 @@
 // Textos das ferramentas de mão, da linha do tempo e do que a pessoa cria.
 export const TOOL_WORDS = {
   pt: {
+    picOpen: 'Escolher a segunda foto', picOther: 'Trocar a segunda foto', picHint: 'Sem a segunda foto, a imagem derrete nela mesma.',
+    clearWhich: 'Cores que somem no PNG transparente', linkOpen: 'Ligar a um arquivo do computador', linkHint: 'Edite no Photoshop e salve: a foto muda aqui sozinha. PNG, JPG ou WebP.', linkOn: 'Ligada a {n}. Salvou lá, muda aqui.', linkOff: 'Desligar do arquivo', linkLost: 'O arquivo ligado não está mais lá.', dragTip: 'Clique pra baixar, ou arraste direto pra outro programa',
+    dataOpen: 'Abrir um áudio ou arquivo', dataOther: 'Trocar o arquivo', dataDrop: 'Usar um texto', dataText: 'Ou escreva um texto', dataBig: 'Arquivo grande demais. O limite é 80 MB.', dataBad: 'Não deu pra ler esse arquivo.', dataHint: 'Música, foto, PDF, qualquer arquivo serve. O Kata lê os números de dentro dele. Nada sai do seu aparelho.',
     pg_add: 'Adicionar', pg_fx: 'Efeitos', pg_colors: 'Cores', pg_motion: 'Mexer', pg_presets: 'Prontos', pg_format: 'Formato', pg_export: 'Baixar', pg_tune: 'Ajustar', pg_layer: 'Camadas',
     sd_fx: 'Efeitos', sd_layer: 'Camada', sd_tool: 'Ferramenta', addNew: '+ Adicionar', stage: 'Modo palco', stageHint: 'Tela inteira, sem menu, trocando de cena na batida da música.', yours: 'Sua arte', myLogo: 'Meu logo', noLogo: 'O logo não está mais neste navegador. Envie de novo em Minha marca.',
     as3d: 'Relevo pra imprimir em 3D', mmWide: 'Lado maior', rise: 'Altura do relevo', soft3d: 'Alisar', dark3d: 'O escuro fica alto', stl: 'Baixar o relevo (.stl)', stlHint: 'A luz vira altura. Abre na impressora 3D e no Blender.',
@@ -35,6 +38,9 @@ export const TOOL_WORDS = {
     svgLast: 'O SVG precisa de Pontilhar, Serra, Linha que treme, Pontos soltos, Caminhos ou Bordado como último efeito da lista.', svgWhere: 'Pro SVG, deixe o último efeito valendo na imagem toda, sem mistura.', svgMany: 'São traços demais pra um SVG. Aumente o tamanho ou diminua as linhas.',
   },
   en: {
+    picOpen: 'Choose the second photo', picOther: 'Change the second photo', picHint: 'Without a second photo, the image melts into itself.',
+    clearWhich: 'Colors that vanish in the transparent PNG', linkOpen: 'Link to a file on your computer', linkHint: 'Edit it in Photoshop and save: the photo updates here by itself. PNG, JPG or WebP.', linkOn: 'Linked to {n}. Save there, it changes here.', linkOff: 'Unlink the file', linkLost: 'The linked file is no longer there.', dragTip: 'Click to download, or drag it straight into another app',
+    dataOpen: 'Open an audio or any file', dataOther: 'Change the file', dataDrop: 'Use text instead', dataText: 'Or write some text', dataBig: 'That file is too big. The limit is 80 MB.', dataBad: 'That file could not be read.', dataHint: 'Music, a photo, a PDF, any file works. Kata reads the numbers inside it. Nothing leaves your device.',
     pg_add: 'Add', pg_fx: 'Effects', pg_colors: 'Colors', pg_motion: 'Motion', pg_presets: 'Presets', pg_format: 'Format', pg_export: 'Export', pg_tune: 'Adjust', pg_layer: 'Layers',
     sd_fx: 'Effects', sd_layer: 'Layer', sd_tool: 'Tool', addNew: '+ Add', stage: 'Stage mode', stageHint: 'Full screen, no menu, changing scenes on the beat.', yours: 'Your art', myLogo: 'My logo', noLogo: 'The logo is no longer in this browser. Upload it again in My brand.',
     as3d: 'Relief for 3D printing', mmWide: 'Longest side', rise: 'Relief height', soft3d: 'Smooth', dark3d: 'Dark areas stand tall', stl: 'Download the relief (.stl)', stlHint: 'Light becomes height. Opens in 3D printers and in Blender.',

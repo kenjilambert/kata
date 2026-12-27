@@ -1,5 +1,5 @@
 import { PRESETS, clonePreset } from '../../core/palette.js';
-import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../../core/color.js';
+import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
   patternState,
@@ -38,7 +38,7 @@ import { ghostOut } from '../../ui/motion.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
 import { scoreComposition } from '../../core/composition.js';
-import { brandButton } from '../../ui/patternEditors.js';
+import { brandButton, harmonyParts } from '../../ui/patternEditors.js';
 import { SHAPES } from './shapes.js';
 import {
   generateIcon,
@@ -2970,6 +2970,7 @@ export const gridIconsModule = {
       );
 
       // --- Gerar paleta a partir de 1 cor ---
+      const harmony = harmonyParts(state);
       const harmonyRow = document.createElement('div');
       harmonyRow.className = 'harmony-row';
 
@@ -2980,6 +2981,7 @@ export const gridIconsModule = {
       harmonyColorInput.value = state.harmonyBaseColor;
       harmonyColorInput.addEventListener('input', () => {
         state.harmonyBaseColor = harmonyColorInput.value;
+        harmony.paint();
       });
 
       const harmonyCountSlider = createSlider({
@@ -2991,6 +2993,7 @@ export const gridIconsModule = {
         formatValue: (v) => `${v}`,
         onChange: (value) => {
           state.harmonyCount = value;
+          harmony.paint();
         },
       });
 
@@ -2998,7 +3001,7 @@ export const gridIconsModule = {
         label: t('generateHarmonyButton'),
         onClick: () => {
           pushToHistory();
-          state.colors = generateHarmoniousPalette(state.harmonyBaseColor, state.harmonyCount);
+          state.colors = harmonize(state.harmonyBaseColor, state.harmonyCount, state.harmonyKind);
           state.themeKey = 'custom';
           // mesma razão do applyTheme/applyPaletteOnly — ver comentário lá.
           state.invertColors = false;
@@ -3014,7 +3017,7 @@ export const gridIconsModule = {
       sidebar.appendChild(
         createSection(
           t('harmonySectionTitle'),
-          [harmonyRow, harmonyCountSlider.el],
+          [harmony.kind, harmonyCountSlider.el, harmony.show, harmonyRow],
           sectionOptions('harmony')
         )
       );
