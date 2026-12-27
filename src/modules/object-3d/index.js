@@ -1,6 +1,7 @@
 // Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -2168,8 +2169,22 @@ export const objectModule = {
 
     // "Estou com sorte": sorteia uma composição de pôster dentro de faixas
     // que costumam funcionar (nada de câmera dentro do objeto etc.)
-    function lucky() {
+    // cada toque vale por si: um toque novo no meio encerra o anterior
+    let luckyTurn = 0;
+    async function lucky() {
       history.record();
+      const turn = ++luckyTurn;
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected });
+      } finally {
+        history.resume();
+      }
+      if (turn !== luckyTurn || !canvas.isConnected) return;
+      buildSidebar();
+      history.record();
+    }
+    function rollLucky() {
       const rng = createRng(randomSeed());
       const pick = (arr) => arr[Math.floor(rng() * arr.length)];
       const r = (a, b) => a + rng() * (b - a);
@@ -2242,8 +2257,6 @@ export const objectModule = {
       // alto cortava a forma na borda
       if (S.shape !== 'rubik' || (S.puzzle || 'cube') !== 'cube') S.zoom = Math.min(S.zoom, 1.05);
       update(true);
-      buildSidebar();
-      history.record();
     }
 
     async function loadObjFile(file) {

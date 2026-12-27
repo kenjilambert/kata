@@ -1,6 +1,7 @@
 // Aba Textura: as formas do Kata bem pequenas, como pixel, redesenhando uma
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
+import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -635,8 +636,22 @@ export const textureModule = {
 
     // fonte que é da pessoa: Sorte e preset não trocam
     const own = () => S.source === 'image' || S.source === 'video' || S.source === 'camera';
-    function lucky() {
+    // cada toque vale por si: um toque novo no meio encerra o anterior
+    let luckyTurn = 0;
+    async function lucky() {
       history.record();
+      const turn = ++luckyTurn;
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected });
+      } finally {
+        history.resume();
+      }
+      if (turn !== luckyTurn || !canvas.isConnected) return;
+      buildSidebar();
+      history.record();
+    }
+    function rollLucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       if (!own()) S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
       S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
@@ -669,8 +684,6 @@ export const textureModule = {
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
       update();
-      buildSidebar();
-      history.record();
     }
 
     // PNG com esse lado maior, na proporção que está na tela
