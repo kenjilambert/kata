@@ -6592,7 +6592,8 @@ body.is-embed #app > * { visibility: hidden; }
 .acc-dialog h2 { overflow-wrap: anywhere; }
 .acc-hint { margin: -4px 0 20px; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .acc-small { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
-.acc-nets { display: grid; gap: 8px; margin-bottom: 8px; }
+.acc-nets { display: grid; gap: 8px; }
+.acc-key + .acc-nets { margin-top: 10px; }
 .acc-net { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.16s var(--ease-smooth); }
 .acc-net:active { transform: scale(0.98); }
 .acc-net i, .acc-way i { display: flex; flex: none; width: 20px; height: 20px; }
@@ -6622,6 +6623,7 @@ label.acc-label { margin: 16px 0; }
 .acc-dialog .acc-erase { margin-top: 20px; min-height: 44px; border: 0; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 3px; }
 .acc-dialog .acc-erase.is-sure { background: var(--accent); text-decoration: none; }
 .acc-foot { display: grid; justify-items: center; margin-top: 4px; }
+.acc-key + .acc-key, .acc-code + .acc-key, .acc-nets + .acc-key { margin-top: 10px; }
 .acc-key + .acc-foot { margin-top: 12px; }
 .acc-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--bg); color: var(--text); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
 .acc-dialog h2 { padding-right: 48px; }

@@ -289,11 +289,8 @@ const accountButton = document.getElementById('account-button');
 accountButton.innerHTML = PERSON;
 dressAccountButton(accountButton);
 accountButton.addEventListener('click', openAccount);
-if (isDesktop) accountButton.remove();
-else {
-  initAccountSheet();
-  initAccount();
-}
+initAccountSheet();
+initAccount();
 
 function renderLangSwitcher() {
   const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));

@@ -157,6 +157,25 @@ const POST = {
     if (!(await env.CONTAS.prepare('SELECT 1 FROM conta WHERE id = ?').bind(p.conta).first())) throw bad;
     return json({ ok: true }, 200, { 'Set-Cookie': await openSession(env.CONTAS, p.conta) });
   },
+  // o programa de computador: ele abre o site com o resumo de um segredo só dele;
+  // quem está no site confirma, e o programa troca o segredo por uma sessão
+  async autorizar({ request, env }) {
+    const me = await mustBe(env.CONTAS, request);
+    const { marca } = await body(request);
+    if (!/^[\w-]{43}$/.test(marca)) throw new Stop(400, 'corpo');
+    await putChallenge(env.CONTAS, 'programa:' + marca, { conta: me.id });
+    return json({ ok: true });
+  },
+  async ligar({ request, env }) {
+    const { segredo } = await body(request);
+    if (!/^[\w-]{43}$/.test(segredo)) throw new Stop(400, 'corpo');
+    const p = await takeChallenge(env.CONTAS, 'programa:' + b64u(await sha256(segredo))).catch((err) => {
+      if (err instanceof Stop) return null;
+      throw err;
+    });
+    if (!p || !(await env.CONTAS.prepare('SELECT 1 FROM conta WHERE id = ?').bind(p.conta).first())) return json({ ok: false });
+    return json({ ok: true }, 200, { 'Set-Cookie': await openSession(env.CONTAS, p.conta) });
+  },
   async nome({ request, env }) {
     const me = await mustBe(env.CONTAS, request);
     const name = cleanName((await body(request)).nome);
