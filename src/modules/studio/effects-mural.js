@@ -13,7 +13,7 @@ export const MURAL = ({ r, n, s, d }) => [
     glsl: `${TONE} float pat(int m,vec2 f,float k){ vec2 q=abs(f-.5), h=abs(fract(f*k)-.5);
         if(m==0) return abs(fract((f.x+f.y)*k*.5)*2.-1.); if(m==1) return abs(fract(length(q)*k)*2.-1.); if(m==2) return length(h)*1.38;
         if(m==3) return abs(fract(max(q.x,q.y)*k)*2.-1.); if(m==4) return abs(fract(f.y*k*.6+sin(f.x*6.2831853)*.32)*2.-1.); if(m==5) return h.x+h.y; return abs(fract(length(f)*k*.6)*2.-1.); }
-      vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0]; vec2 g=Q(uv)*z, id=floor(g), f=g-id; float t=uMv>0.?floor(uPh/6.2831853*4.+hash(id+3.)):0.; float h=hash(id*1.3+uP[4]+t*7.);
+      vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0]; vec2 g=Q(uv)*z, id=floor(g), f=g-id; float t=uMv>0.?mod(floor(uPh/6.2831853*4.+hash(id+3.)),4.):0.; float h=hash(id*1.3+uP[4]+t*7.);
         vec3 a=SL(iQ((id+.5)/z),log2(M/z)).rgb; float A=lum(a), l=lum(SL(uv,max(0.,log2(M/z/uP[1])-1.)).rgb); l=clamp((l-.5)*uP[2]*.01+.5,.03,.97);
         if(h<.5) f.x=1.-f.x; float T=pat(int(fract(h*13.7)*7.),f,uP[1]); float e=uP[1]*z/M*1.5; float w=smoothstep(-e,e,l-T); float j=fract(h*5.3);
         vec3 lo=int(uP[3])==1?a*.4:toneR(A*.3+j*.3), hi=int(uP[3])==1?mix(a,vec3(1.),.3)*1.1:toneR(.62+A*.2+j*.3-.1); return vec4(clamp(mix(lo,hi,w),0.,1.),1.); }`,

@@ -101,7 +101,7 @@ export const MAKE = ({ r, n, s, d }) => {
       id: 'tissue', n: ['Células', 'Cells'],
       p: [
         r('size', 'Tamanho da célula', 'Cell size', 20, 500, 1, 100, '%', 55, 200),
-        r('gap', 'Espaço entre elas', 'Gap between them', 0, 100, 1, 24, '%', 8, 50),
+        r('gap', 'Espaço entre elas', 'Gap between them', 0, 100, 1, 24, '%', 8, 34),
         r('round', 'Cantos redondos', 'Round corners', 0, 100, 1, 65, '%', 20, 95),
         r('mess', 'Bagunça', 'Messiness', 0, 100, 1, 85, '%', 50, 100),
         r('wall', 'Parede', 'Wall', 0, 100, 1, 22, '%', 0, 50),

@@ -74,7 +74,7 @@ export const MORE = ({ r, n, s, b, d }) => {
     },
     {
       id: 'emboss', g: 'focus', n: ['Alto-relevo', 'Emboss'],
-      p: [r('amt', 'Força', 'Strength', 0, 300, 1, 100, '%', 50, 180), r('size', 'Grossura', 'Thickness', 1, 24, 1, 3, 'px', 2, 7), r('angle', 'De onde vem a luz', 'Light angle', 0, 360, 1, 135, '°'), r('color', 'Cor da foto', 'Photo color', 0, 100, 1, 60, '%')],
+      p: [r('amt', 'Força', 'Strength', 0, 300, 1, 100, '%', 150, 300), r('size', 'Grossura', 'Thickness', 1, 24, 1, 3, 'px', 2, 7), r('angle', 'De onde vem a luz', 'Light angle', 0, 360, 1, 135, '°'), r('color', 'Cor da foto', 'Photo color', 0, 100, 1, 60, '%')],
       glsl: `vec4 fx(vec2 uv){ float a=radians(uP[2])+TURN*uPh; vec2 e=vec2(cos(a),sin(a))*uP[1]*uU*.5/uRes; float k=(lum(S(uv-e).rgb)-lum(S(uv+e).rgb))*uP[0]*.012; vec3 c=S(uv).rgb; return vec4(clamp(mix(vec3(.5),c,uP[3]*.01)+k,0.,1.),1.); }`,
     },
     {

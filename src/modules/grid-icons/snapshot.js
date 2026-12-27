@@ -44,7 +44,7 @@ const SNAPSHOT_NUMBERS = {
   fillDensity: [0.05, 1, false],
   subdivisionChance: [0, 1, false],
   strokeWidth: [0.05, 0.6, false],
-  strokeOutlineWidth: [0.1, 2, false], // 2 é o valor de fábrica, acima do slider
+  strokeOutlineWidth: [0.1, 12, false],
   gradientFillAngle: [0, 360, false],
   grainIntensity: [0, 1, false],
   grainSize: [0, 1, false],

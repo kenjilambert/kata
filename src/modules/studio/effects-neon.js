@@ -9,7 +9,7 @@ export const NEON = ({ r, n, s, b, d }) =>
       p: [
         r('echo', 'Eco', 'Echo', 0, 100, 1, 34, '%', 0, 80), r('late', 'Atraso do eco', 'Echo delay', 0, 400, 1, 60, '%', 10, 200), n('reps', 'Repetições', 'Repeats', 1, 8, 1, 3, 1, 6),
         r('skip', 'Pedaços pulados', 'Skipped chunks', 0, 100, 1, 30, '%', 10, 70), r('slip', 'Bytes trocados', 'Swapped bytes', 0, 100, 1, 14, '%', 0, 70), r('loud', 'Volume estourado', 'Blown volume', 0, 400, 1, 0, '%', 0, 160),
-        r('bits', 'Menos bits', 'Fewer bits', 0, 100, 1, 0, '%', 0, 60), r('wah', 'Vai e vem', 'Wobble', 0, 300, 1, 20, '%', 0, 120), r('back', 'Toca ao contrário', 'Plays backwards', 0, 100, 1, 10, '%', 0, 40), r('grain', 'Tamanho do pedaço', 'Chunk size', 1, 400, 1, 100, '%', 40, 220), d(),
+        r('bits', 'Menos bits', 'Fewer bits', 0, 100, 1, 0, '%', 0, 60), r('wah', 'Vai e vem', 'Wobble', 0, 300, 1, 20, '%', 0, 120), r('back', 'Toca ao contrário', 'Plays backwards', 0, 100, 1, 10, '%', 0, 40), r('grain', 'Tamanho do pedaço', 'Chunk size', 1, 400, 1, 100, '%', 40, 220), r('hold', 'Segura as cores da foto', 'Holds the photo colors', 0, 100, 1, 55, '%', 35, 90), r('drop', 'Chiado', 'Hiss', 0, 400, 1, 0, '%', 0, 60), r('down', 'Desce a fita', 'Slides the tape down', 0, 300, 1, 0, '%', 0, 60), d(),
       ],
       show: { late: (v) => v.echo > 0, reps: (v) => v.echo > 0 },
       // a imagem vira uma fita só, linha depois de linha: mexer na fita anda pela linha e desce
@@ -19,10 +19,10 @@ export const NEON = ({ r, n, s, b, d }) =>
           float bend=0.; if(h<$skip*.01) bend+=(hash(vec2(slot,sd+3.))-.5)*1.3; bend+=sin(y*line/uRes.y*46./g+uPh+sin(y*line/uRes.y*9.)*2.)*$wah*.0009*(.4+noise(vec2(y*.03/g,sd+8.)));
           if(hash(vec2(slot,sd+11.))<$back*.01) x=1.-x; x+=bend; float yy=uv.y;
           // três bytes por ponto: um byte a menos e as cores trocam de lugar
-          vec3 c=tape(x,yy); float q=hash(vec2(slot,sd+21.)); if(q<$slip*.01){ float o=.33/uRes.x*8.; int k=int(hash(vec2(slot,sd+5.))*3.); c=k==0?vec3(c.g,c.b,tape(x+o,yy).r):k==1?vec3(c.b,tape(x+o,yy).r,tape(x+o,yy).g):vec3(c.r,tape(x+.25,yy).g,tape(x-.25,yy).b); }
+          if($down>0.) yy=1.-abs(mod(yy+(hash(vec2(slot,sd+41.))-.5)*$down*.004,2.)-1.); vec3 c=tape(x,yy), c0=c; float q=hash(vec2(slot,sd+21.)); if(q<$slip*.01){ float o=.33/uRes.x*8.; int k=int(hash(vec2(slot,sd+5.))*3.); c=k==0?vec3(c.g,c.b,tape(x+o,yy).r):k==1?vec3(c.b,tape(x+o,yy).r,tape(x+o,yy).g):vec3(c.r,tape(x+.25,yy).g,tape(x-.25,yy).b); }
           if($echo>0.){ float a=1.; vec3 e=c; for(int i=1;i<=8;i++){ if(float(i)>$reps) break; a*=$echo*.0085; e+=(tape(x-float(i)*$late*.0031*(1.+.3*h),yy)-.45)*a; } c=e; }
           float v=$loud*.01; if(v>0.){ vec3 w=(c-.5)*(1.+v*1.4)+.5; c=mix(w,1.-abs(mod(w,2.)-1.),step(.25,noise(vec2(y*.05/g,sd+31.)))); }
-          if($bits>0.){ float N=exp2(mix(6.,1.,$bits*.01)); c=floor(c*N+.5)/N; } return vec4(clamp(c,0.,1.),1.); }`,
+          if($bits>0.){ float N=exp2(mix(6.,1.,$bits*.01)); c=floor(c*N+.5)/N; } c=mix(c,lum(c)+c0-lum(c0),$hold*.01); if($drop>0.) c+=(hash(vec2(floor(uv.x*uRes.x/line),y)+t)-.5)*$drop*.008; return vec4(clamp(c,0.,1.),1.); }`,
     },
     {
       id: 'implant', n: ['Falha no implante', 'Implant failure'], icons: true, ramp: 'order', points: true,
