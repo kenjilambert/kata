@@ -12,6 +12,7 @@
 //   encher      — cada linha cresce até a largura do quadro (pôster de letra)
 //   trocar      — as formas de uma palavra viajam e montam a próxima (moves.js)
 //   cair        — as formas caem, empilham no chão e voltam (moves.js)
+import { outlinePath } from '../../core/trace.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
@@ -38,7 +39,6 @@ const smooth = (a, b, x) => {
 };
 const fontString = (weight, px, family) => `${weight} ${px}px ${familyCss(family)}`;
 const familyCss = (family) => (/[,"']/.test(family) || /^(serif|sans-serif|monospace|system-ui|ui-\w+)$/.test(family) ? family : `"${family}"`);
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export function createTypeEngine(canvas) {
   const ctx = canvas.getContext('2d');
@@ -1700,7 +1700,26 @@ export function createTypeEngine(canvas) {
 
   // SVG: as mesmas casas, cada uma com o desenho vetorial da forma. Na
   // Preenchida, o recorte é a letra de verdade (texto com a fonte embutida)
-  async function exportSVG({ fontData = null } = {}) {
+  // as letras viram contorno: o arquivo abre igual em qualquer programa, tendo
+  // ou não a fonte
+  function lettersPath(M, W, H) {
+    const k = Math.min(4, 5000 / Math.max(W, H));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(W * k), height: Math.round(H * k) });
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.textBaseline = 'alphabetic';
+    for (const p of M.placed) {
+      x.setTransform(k, 0, 0, k * (p.k || 1), 0, p.y * k);
+      x.font = fontString(opts.weight, p.px || M.px, opts.font);
+      let pre = '';
+      [...p.text].forEach((ch, i) => {
+        x.fillText(ch, p.x + x.measureText(pre + ch).width - x.measureText(ch).width + i * (p.track ?? M.track), 0);
+        pre += ch;
+      });
+    }
+    return outlinePath({ data: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }, k);
+  }
+
+  async function exportSVG() {
     await ensureAtlas();
     const W = canvas.width;
     const H = canvas.height;
@@ -1728,22 +1747,16 @@ export function createTypeEngine(canvas) {
     const bgSvg = svgOps(C.bgOps);
     if (C.crisp) {
       const M = L.mask;
-      const fam = fontData ? 'KataSvgFont' : opts.font;
-      if (fontData) extraDefs += `<style>@font-face{font-family:"KataSvgFont";src:url(${fontData});font-weight:100 900;}</style>`;
-      const attrs = `font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" xml:space="preserve"`;
-      // enchendo a largura cada linha tem tamanho e esticada próprios: um
-      // <text> por linha. O clipPath só aceita texto direto (ou um <use>)
-      const each = (extra) => M.placed.map((p) => `<text ${attrs} ${extra} font-size="${r(p.px)}" letter-spacing="${r(p.track)}" transform="translate(${r(p.x)} ${r(p.y)}) scale(1 ${Math.round(p.k * 1e4) / 1e4})">${esc(p.text)}</text>`).join('');
-      const letter = (extra = '') => (opts.fit ? each(extra) : `<use xlink:href="#kt-text" href="#kt-text" ${extra}/>`);
-      const tspans = M.placed.map((p) => `<tspan x="${r(p.x)}" y="${r(p.y)}">${esc(p.text)}</tspan>`).join('');
-      if (!opts.fit) extraDefs += `<text id="kt-text" font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" font-size="${r(M.px)}" letter-spacing="${r(M.track)}" xml:space="preserve">${tspans}</text>`;
+      const shape = lettersPath(M, W, H);
+      const letter = (extra = '') => `<path d="${shape}" fill-rule="evenodd" ${extra}/>`;
       if (C.knock) {
         extraDefs += `<mask id="kt-knock"><rect width="${W}" height="${H}" fill="#fff"/>${letter('fill="#000"')}</mask>`;
         body = `<g mask="url(#kt-knock)">${bgSvg}</g>`;
       } else {
-        extraDefs += `<clipPath id="kt-clip">${letter()}</clipPath>`;
+        // máscara, e não clipPath: o Illustrator ignora um recorte feito de texto
+        extraDefs += `<mask id="kt-clip" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${letter('fill="#fff"')}</mask>`;
         const solid = opts.solid ? letter(`fill="${solidColor()}"`) : '';
-        body = `${solid}${bgSvg}<g clip-path="url(#kt-clip)">${svgOps(C.txtOps)}</g>`;
+        body = `${solid}${bgSvg}<g mask="url(#kt-clip)">${svgOps(C.txtOps)}</g>`;
       }
     } else body = bgSvg + svgOps(C.txtOps);
     const maskDefs = [...masks]

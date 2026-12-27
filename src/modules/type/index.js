@@ -323,7 +323,6 @@ let engine = null;
 let cleanup = [];
 // fontes da pessoa (ficam entre trocas de aba, somem ao fechar a página)
 const userFonts = []; // { value, label, data (pro SVG) }
-let kataFontData = null; // Space Grotesk embutida no SVG
 let motionOpen = false; // a seção Movimento começa fechada
 let localFonts = null; // nomes das famílias do computador
 let localSel = null; // a lista do computador pronta (centenas de itens: não refaz a cada painel)
@@ -666,14 +665,7 @@ export const typeModule = {
     }
 
     async function saveSVG(btn) {
-      let fontData = userFonts.find((f) => f.value === S.font)?.data || null;
-      if (!fontData && S.font === 'Space Grotesk' && S.mode === 'fill' && S.crisp && !S.words && S.motion !== 'fall') {
-        try {
-          kataFontData ||= await toDataUrl(await (await fetch(new URL('../../../fonts/space-grotesk-latin.woff2', import.meta.url))).blob());
-          fontData = kataFontData;
-        } catch {}
-      }
-      const blob = await engine.exportSVG({ fontData });
+      const blob = await engine.exportSVG();
       if (blob) {
         downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`);
         flashExportSuccess(btn.el);
