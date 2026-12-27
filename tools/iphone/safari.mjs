@@ -61,7 +61,7 @@ await step('fita VHS no painel', async () => { await ev(`const m=await import([.
 
 // baixar: no iPhone o Kata abre a folha de compartilhar; aqui ela é trocada por
 // uma que só anota o arquivo, e o link de baixar também
-const CATCH = `window.__f=[];const note=async(b,n)=>{const o={n,t:b.type,k:Math.round(b.size/1024)};try{if(/image/.test(b.type)&&!/svg|photoshop/.test(b.type)){const m=await createImageBitmap(b);o.px=[m.width,m.height];const c=new OffscreenCanvas(32,32).getContext('2d');c.drawImage(m,0,0,32,32);const d=c.getImageData(0,0,32,32).data;o.cores=new Set(Array.from({length:1024},(_,i)=>d[i*4]+','+d[i*4+1]+','+d[i*4+2])).size}if(/video/.test(b.type)){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(b);await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(new Error('vídeo não abre'));setTimeout(()=>j(new Error('vídeo demorou')),9000)});o.px=[v.videoWidth,v.videoHeight];o.s=v.duration}}catch(e){o.ruim=String(e)}__f.push(o)};
+const CATCH = `window.__f=[];const note=async(b,n)=>{const o={n,t:b.type,k:Math.round(b.size/1024)};try{if(/image/.test(b.type)&&!/svg|photoshop/.test(b.type)){const m=await createImageBitmap(b);o.px=[m.width,m.height];const c=new OffscreenCanvas(32,32).getContext('2d');c.drawImage(m,0,0,32,32);const d=c.getImageData(0,0,32,32).data;o.cores=new Set(Array.from({length:1024},(_,i)=>d[i*4]+','+d[i*4+1]+','+d[i*4+2])).size}if(/video/.test(b.type)){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(b);(window.__v=window.__v||[]).push(b);v.style.cssText='position:fixed;top:0;width:90px';document.body.append(v);v.play().catch(e=>{o.play=String(e)});await new Promise((r,j)=>{v.ontimeupdate=()=>v.currentTime>.3&&r();v.onerror=()=>j(new Error('vídeo não abre'));setTimeout(()=>j(new Error('vídeo demorou')),9000)});o.px=[v.videoWidth,v.videoHeight];o.s=v.duration;o.tocou=v.currentTime;v.remove()}}catch(e){o.ruim=String(e)}__f.push(o)};
 navigator.canShare=()=>true;navigator.share=async(d)=>{for(const f of d.files||[])await note(f,f.name)};
 const U=URL.createObjectURL,M=new Map();URL.createObjectURL=(b)=>{const u=U.call(URL,b);M.set(u,b);return u};
 const C=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download!==''||this.hasAttribute('download')){const b=M.get(this.href);if(b){note(b,this.download);return}}return C.call(this)}`;
@@ -82,6 +82,14 @@ for (const t of ['grid-icons', 'mosaic', 'texture', 'gradient', 'object', 'type'
 });
 
 // gestos: arrastar a foto com o dedo muda a arte e a página não rola junto
+await step('testa com vídeo e guarda', async () => { const o = []; for (const tab of ['texture', 'type', 'sound', 'video']) {
+  await go(); await W(2500); await ev(`document.getElementById('module-tab-${tab}').click()`); await W(4500); await ev(CATCH);
+  await ev(`window.__b=[...document.querySelectorAll('.ob-dock button')].find(b=>/^V.deo$/.test(b.textContent.trim()));__b.click()`);
+  if (/sound|video/.test(tab)) { await W(3500); await ev(`__b.click()`); }
+  const f = await got(1, 60000); o.push([tab, f]);
+  const n = await ev(`const b=(window.__v||[]).at(-1);if(!b)return 0;window.__h=new Uint8Array(await b.arrayBuffer());return __h.length`);
+  if (n) { const parts = []; for (let i = 0; i < n; i += 1.5e6) parts.push(Buffer.from(await ev(`const s=__h.subarray(${i},${i}+1500000);let t='';for(let k=0;k<s.length;k+=8192)t+=String.fromCharCode(...s.subarray(k,k+8192));return btoa(t)`), 'base64')); fs.writeFileSync(OUT + '/video_' + tab + '.mp4', Buffer.concat(parts)); }
+} return o; });
 await step('arrastar no Studio', async () => {
   await go(); await W(2000); await ev(`document.getElementById('module-tab-studio').click()`); await W(4000);
   const r = await ev(`const r=document.querySelector('.ph-stage canvas, canvas').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,innerHeight]`);
