@@ -300,6 +300,11 @@ def main() -> int:
         html, r'(<script type="module" src=")\.?(/src/main\.js)(?:\?v=[0-9a-f]+)?(")',
         '/src/main.js', '<script type="module"> do main.js',
     )
+    # a rede de segurança da abertura fica fora do grafo de módulos
+    html = set_version_attr(
+        html, r'(<script async src=")(/src/start\.js)(?:\?v=[0-9a-f]+)?(")',
+        '/src/start.js', '<script async> do start.js',
+    )
     write_if_changed(INDEX_HTML, html, changed)
 
     # 4a. páginas de apresentação (tools/make-about.mjs): o mesmo mapa, pra

@@ -1394,7 +1394,7 @@ export const illusionModule = {
       fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 600, step: 1, soft: true, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
       fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 500, step: 1, soft: true, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
-      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false }));
+      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, moves: () => S.motion }));
 
       // texto: um título por cima, recortado ou com a figura dentro
       const textArea = document.createElement('textarea');

@@ -2156,7 +2156,7 @@ export const objectModule = {
       imgEls.push(toggle('caption', false));
       bgPane.appendChild(createSection(tl('finish2'), imgEls, { id: 'poster' }));
       // à mão, girar ou aproximar a imagem pronta tiraria a peça de baixo do dedo
-      bgPane.appendChild(createFinishSection({ state: S, update: () => update(false), rebuild: buildSidebar, over: true }));
+      bgPane.appendChild(createFinishSection({ state: S, update: () => update(false), rebuild: buildSidebar, over: true, moves: () => engine.isMoving() }));
 
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });

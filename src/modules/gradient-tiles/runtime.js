@@ -71,7 +71,7 @@ export function createGradientRuntime(canvas, { onGifCaptureEnd, present } = {})
   function renderFrame() {
     if (!options) return;
     painter.paintFit(ctx, canvas.width, canvas.height, options, time);
-    finish.run(canvas, options, time / 8, !paused && options.speed > 0);
+    finish.run(canvas, options, time / 8, options.speed > 0);
     present?.(canvas);
   }
 

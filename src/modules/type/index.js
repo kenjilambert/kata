@@ -974,7 +974,7 @@ export const typeModule = {
       if (S.bgPat === 'full') bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
       bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
-      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true }));
+      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion !== 'none' || S.marquee || S.curveMove || S.sliceMove }));
 
       // letra a letra
       if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));

@@ -21,6 +21,17 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
   const painter = createSoundPainter();
   const layer = createFinishLayer(ctx);
   const beat = () => performance.now() / 8000;
+  // a força do grave agora, comparada com o pico recente: bate igual com a
+  // música baixa ou alta
+  let top = 0.2;
+  const bass = (l) => {
+    const n = Math.max(1, Math.round(l.length / 4));
+    let v = 0;
+    for (let i = 0; i < n; i++) v += l[i] || 0;
+    v /= n;
+    top = Math.max(0.12, v, top * 0.995);
+    return (v / top) ** 2 * 1.15;
+  };
 
   let options = null; // snapshot vindo do engine (ver setOptions)
   let gifSize = { width: 1, height: 1 };
@@ -29,7 +40,9 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
   // o engine já calculou cols/rows e o tamanho do canvas — aqui só aplica
   // (o canvas de trabalho é NOSSO, seja o da página ou o offscreen).
   function setOptions(next, size) {
-    options = next;
+    // as barras moram num canto da tela: a dobra parte de onde elas estão
+    const flat = next.barsAxis === 'horizontal';
+    options = { ...next, foldAt: next.look === 'bars' && next.symmetry !== 'mirror-full' ? (flat ? 136 : -135) : ['middle', 'line'].includes(next.look) ? (flat ? 45 : -45) : 0 };
     const resized = canvas.width !== size.width || canvas.height !== size.height;
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
@@ -38,7 +51,7 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     // começaria com um quadro vazio)
     if (resized && recent.length) {
       painter.paint(layer.begin(options), canvas.width, canvas.height, { ...options, trail: 0 }, recent[recent.length - 1]);
-      layer.end(options, beat(), true);
+      layer.end(options, beat(), true, bass(recent[recent.length - 1]));
       present?.(canvas);
     }
   }
@@ -48,7 +61,7 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     recent.push(Float32Array.from(levels));
     recent = recent.slice(-trailFrames(options.trail));
     painter.paint(layer.begin(options), canvas.width, canvas.height, options, levels);
-    layer.end(options, beat(), true);
+    layer.end(options, beat(), true, bass(levels));
     present?.(canvas);
   }
 

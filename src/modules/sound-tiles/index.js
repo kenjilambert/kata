@@ -406,6 +406,7 @@ export const soundTilesModule = {
       });
       if (gradient) soundState.gradientColors = themeGradient();
       rollFinish(soundState, 0.25);
+      if (Math.random() < 0.6) soundState.fHear = 100;
       buildSidebar();
       applyOptionsAndMaybePalette();
     }
@@ -1123,7 +1124,7 @@ export const soundTilesModule = {
       audioElements.splice(3, 0, pct('rise', 2, 100), pct('fall', 1, 100), pct('floor', 0, 100));
       sidebar.appendChild(createSection(t('soundAudioSection'), audioElements, { id: 'audio' }));
       sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
-      const finishBox = createFinishSection({ state: soundState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
+      const finishBox = createFinishSection({ state: soundState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true, hears: true });
 
       // o mesmo seletor de tema de todas as abas
       const themeSelect = createPatternTheme({

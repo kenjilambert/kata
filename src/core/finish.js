@@ -19,10 +19,32 @@ export const FINISH = [
   ['fSat', 'Cor final', 'Final color', -100, 300, '%'],
   ['fHue', 'Matiz final', 'Final hue', -180, 180, '°'],
 ];
-export const FINISH_ZERO = Object.fromEntries(FINISH.map(([k]) => [k, 0]));
-export const FINISH_RANGES = Object.fromEntries(FINISH.map(([k, , , min, max]) => [k, [min, max, 1]]));
+// o acabamento em movimento: tudo que está ligado sobe e desce junto
+export const FINISH_LIVE = [
+  ['fPulse', 'Vai e volta', 'Comes and goes', 0, 100, '%'],
+  ['fTimes', 'Quantas vezes', 'How many times', 1, 24, ''],
+  ['fKick', 'Em pancadas', 'In beats', 0, 100, '%'],
+  ['fHear', 'Bate com a música', 'Hits with the music', 0, 100, '%'],
+];
+export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1 };
+export const FINISH_RANGES = Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k, , , min, max]) => [k, [min, max, 1]]));
+// quanto do acabamento aparece agora (0 a 1, e um pouco mais numa pancada forte
+// da música). phase conta voltas inteiras: o loop emenda. hear: 0..1 ou nada
+export function finishPulse(o, phase, hear = null) {
+  let g = 1;
+  if (o.fPulse > 0) {
+    const n = Math.max(1, Math.round(o.fTimes || 1));
+    const f = (((phase * n) % 1) + 1) % 1;
+    const smooth = 0.5 - 0.5 * Math.cos(f * Math.PI * 2);
+    const beat = Math.min(1, f / 0.04) * Math.exp(-5 * f);
+    const k = (o.fKick || 0) / 100;
+    g = 1 - (o.fPulse / 100) * (1 - (smooth + (beat - smooth) * k));
+  }
+  if (o.fHear > 0 && hear != null) g *= 1 + (o.fHear / 100) * (Math.min(1.3, hear) - 1);
+  return g;
+}
 // só existem com o vizinho ligado
-export const FINISH_NEEDS = { fFrom: 'fFold' };
+export const FINISH_NEEDS = { fFrom: 'fFold', fTimes: 'fPulse', fKick: 'fPulse' };
 export const finishOn = (o) => !!o && FINISH.some(([k]) => o[k] && (!FINISH_NEEDS[k] || o[FINISH_NEEDS[k]]));
 // desenhando com o dedo, a imagem não sai do lugar: o traço cai onde se toca
 const PLACE = ['fZoom', 'fTurn', 'fFold', 'fWave', 'fShake', 'fPix'];
@@ -36,6 +58,8 @@ export function rollFinish(S, chance = 0.3, rnd = Math.random) {
     const [k, , , , , , [lo, hi]] = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
     S[k] = Math.round(lo + rnd() * (hi - lo));
   }
+  // às vezes respira junto com a arte
+  if (rnd() < 0.35) Object.assign(S, { fPulse: Math.round(40 + rnd() * 60), fTimes: 1 + Math.floor(rnd() * 4), fKick: rnd() < 0.4 ? 100 : 0 });
 }
 
 // onde, no desenho de antes, está o ponto que se vê (0..1, y pra cima): a
@@ -110,8 +134,11 @@ export function createFinish(gl) {
     tex = gl.createTexture();
   };
   // from: de onde vem a imagem (um canvas), ou nada = o que acabou de ser desenhado aqui
-  return function apply(opts, phase = 0, moving = false, from = null) {
+  return function apply(opts, phase = 0, moving = false, from = null, hear = null) {
     if (failed || !finishOn(opts)) return false;
+    const live = moving ? finishPulse(opts, phase, hear) : 1;
+    // foldAt: de que lado sai a fatia que se dobra (onde há desenho)
+    const val = (k) => (k === 'fFrom' ? (opts.fFrom || 0) + (opts.foldAt || 0) : (opts[k] || 0) * (k === 'fFold' ? 1 : live));
     if (!P) make();
     if (failed) return false;
     const c = gl.canvas;
@@ -136,7 +163,7 @@ export function createFinish(gl) {
     gl.viewport(0, 0, c.width, c.height);
     gl.uniform1i(P.u.T, 15);
     gl.uniform2f(P.u.R, c.width, c.height);
-    gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && PLACE.includes(k) ? 0 : opts[k] || 0)));
+    gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && PLACE.includes(k) ? 0 : val(k))));
     gl.uniform1f(P.u.ph, (((phase % 1) + 1) % 1) * Math.PI * 2);
     gl.uniform1f(P.u.mv, moving ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -154,7 +181,7 @@ export function createFinish2D() {
   let apply = null;
   let lost = false;
   return {
-    run(target, opts, phase, moving) {
+    run(target, opts, phase, moving, hear) {
       if (lost || !finishOn(opts)) return;
       if (!cv) {
         cv = newCanvas(target.width, target.height);
@@ -165,7 +192,7 @@ export function createFinish2D() {
       }
       if (cv.width !== target.width) cv.width = target.width;
       if (cv.height !== target.height) cv.height = target.height;
-      if (!apply(opts, phase, moving, target)) return;
+      if (!apply(opts, phase, moving, target, hear)) return;
       const g = target.getContext('2d');
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -211,11 +238,11 @@ export function createFinishLayer(ctx) {
       if (!on) raw = null;
       return on ? raw : ctx;
     },
-    end(opts, phase, moving) {
-      last = [phase, moving];
+    end(opts, phase, moving, hear) {
+      last = [phase, moving, hear];
       if (!on) return;
       copy(ctx, raw.canvas);
-      finish.run(canvas, opts, phase, moving);
+      finish.run(canvas, opts, phase, moving, hear);
     },
     // a imagem parada, noutro tamanho, igual à da tela
     still: (target, opts) => finish.run(target, opts, ...last),

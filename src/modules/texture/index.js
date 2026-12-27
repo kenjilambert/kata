@@ -900,7 +900,7 @@ export const textureModule = {
       if (S.dist !== 'none') distEls.push(slider('amount', 0, 500, 1));
       distEls.push(toggle('lens'), hint(tl('lensHint')));
       sidebar.appendChild(createSection(tl('dist'), distEls, { id: 'tx-dist' }));
-      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true }));
+      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion }));
 
       // pincel: pintar por cima, como num pôster
       const paintEls = [toggle('paintOn', true)];

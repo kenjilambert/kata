@@ -144,7 +144,7 @@ function cleanGradientLink(snap, themes) {
   const colors = palette(p.colors);
   return {
     g: {
-      ...Object.fromEntries(Object.entries(FINISH_RANGES).map(([k, [min, max]]) => [k, Number.isFinite(g[k]) ? Math.round(Math.min(max, Math.max(min, g[k]))) : 0])),
+      ...Object.fromEntries(Object.entries(FINISH_RANGES).map(([k, [min, max]]) => [k, Number.isFinite(g[k]) ? Math.round(Math.min(max, Math.max(min, g[k]))) : FINISH_ZERO[k]])),
       seed: num('seed', 0, 4294967295, true),
       resolution: num('resolution', 8, 96, true),
       format: fixed ? g.format : 'full',
@@ -710,7 +710,7 @@ export const gradientTilesModule = {
         whole('colorLoop', 1, 12),
         createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el,
       ], { id: 'gr-tone' }));
-      const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true });
+      const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true, moves: () => G.speed > 0 });
 
       // o mesmo bloco de cores das outras abas, só que as cores são o gradiente
       const gradientColorEls = createPatternColors({
