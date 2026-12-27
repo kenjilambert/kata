@@ -52,12 +52,13 @@ export function createMyPresets({ id, capture, restore, before, rebuild }) {
   }
   return {
     options: () => list.map((p, i) => ({ value: `m:${i}`, label: p.name })),
+    clear: () => (sel = ''), // Sorte, Voltar: já não é o preset escolhido
     apply, // false: não é um dos meus
     get value() {
       return at(sel) ? sel : '';
     },
     // tab sem presets de fábrica: o menu só aparece quando há o que escolher
-    select: () => (list.length ? createSelect({ label: tl('pick'), options: [{ value: '', label: tl('none') }, ...list.map((p, i) => ({ value: `m:${i}`, label: p.name }))], value: at(sel) ? sel : '', onChange: (v) => apply(v) }) : null),
+    select: () => (list.length ? createSelect({ label: tl('pick'), options: [{ value: '', label: tl('none') }, ...list.map((p, i) => ({ value: `m:${i}`, label: p.name }))], value: at(sel) ? sel : '', onChange: (v) => apply(v) || rebuild() }) : null),
     saveButton: (alone = true) =>
       createButton({
         label: tl(alone && !list.length ? 'first' : 'save'),

@@ -171,7 +171,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
   const row = document.createElement('div');
   row.className = 'theme-row';
   combo.replaceWith(row);
-  sel.el.append(brandButton((on) => (applyTheme(on ? 'brand' : 'kata', themes), onChange?.(patternState.themeKey))));
+  sel.el.append(brandButton((on) => ((on || patternState.themeKey === 'brand') && applyTheme(on ? 'brand' : 'kata', themes), onChange?.(patternState.themeKey))));
   row.append(arrow(-1), combo, arrow(1));
   return sel;
 }

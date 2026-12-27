@@ -148,7 +148,7 @@ const L = {
     mh_invert: 'Onde a segunda figura é clara, a primeira troca as cores.', mh_halves: 'As duas lado a lado, em metades ou em mais faixas.', mh_checker: 'Uma casa mostra uma figura, a vizinha mostra a outra.', mh_shape: 'A segunda figura só aparece dentro de uma forma do Kata.', mh_turns: 'Uma figura dá lugar à outra em losangos que crescem, e no fim volta a primeira.',
     mixDensity: 'Casas da segunda', mn_halves: 'Quantas faixas', mn_checker: 'Casas por lado', mn_shape: 'Formas por lado', mn_turns: 'Losangos por lado', mixAngle: 'Ângulo', mixShape: 'Qual forma', mixKind3: 'Terceira figura', mixKind4: 'Quarta figura', mixNone: 'Nenhuma',
     close: 'Fechar',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
+    presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
   en: {
     themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Figure', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
@@ -220,7 +220,7 @@ const L = {
     mh_invert: 'Where the second figure is light, the first one swaps its colors.', mh_halves: 'Both side by side, in halves or in more bands.', mh_checker: 'One tile shows one figure, the next shows the other.', mh_shape: 'The second figure only shows inside a Kata shape.', mh_turns: 'One figure gives way to the other in growing diamonds, and the first one returns at the end.',
     mixDensity: 'Tiles in the second', mn_halves: 'How many bands', mn_checker: 'Tiles per side', mn_shape: 'Shapes per side', mn_turns: 'Diamonds per side', mixAngle: 'Angle', mixShape: 'Which shape', mixKind3: 'Third figure', mixKind4: 'Fourth figure', mixNone: 'None',
     close: 'Close',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
+    presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
   },
 };
 forTouch(L, {
@@ -432,6 +432,7 @@ function figIcon(k) {
   return span;
 }
 
+let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let quitPlay = null;
 let cleanup = [];
@@ -449,7 +450,6 @@ export const illusionModule = {
     }
     const S = illusionState;
     let destroyers = [];
-    let presetSel = 'default';
     let mine = loadMine();
     const snap = () => ({
       state: structuredClone(S),
@@ -1505,11 +1505,14 @@ export const illusionModule = {
         ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })),
         ...mine.map((p, i) => ({ value: 's:' + i, label: tl('presetMine') + ' · ' + p.name })),
       ];
+      const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
+      if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
+        value: shownPreset,
         onChange: (v) => {
+          if (!v) return;
           history.record();
           presetSel = v;
           const keepFormat = S.format;
@@ -1536,6 +1539,7 @@ export const illusionModule = {
           if (!S.motion) {
             S.motion = true;
             update();
+            buildSidebar();
           }
           engine.recordLoop(
             loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }),

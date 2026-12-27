@@ -58,7 +58,7 @@ const L = {
     holes: 'Deixar buraco', color: 'Cor', palette: 'Paleta', gradPos: 'Posição da transição', gradWidth: 'Largura da transição',
     dither: 'Dither', blocks: 'Cor em blocos', mix: 'Quadrados trocados', invert: 'Inverter', light: 'Luz', ramp: 'Rampa do objeto',
     bgTop: 'Fundo em cima', bgBottom: 'Fundo embaixo', ink: 'Tinta (linhas)', poster: 'Pôster', bgSplit: 'Corte do fundo',
-    bgSoft: 'Suavidade do fundo', glow: 'Brilho atrás', mirror: 'Espelhar o fundo', presetDefault: 'Padrão', presetEdited: 'editado', mNone: 'Sem', mH: 'Horizontal', mV: 'Vertical',
+    bgSoft: 'Suavidade do fundo', glow: 'Brilho atrás', mirror: 'Espelhar o fundo', presetDefault: 'Padrão', presetCustom: 'Personalizado', presetEdited: 'editado', mNone: 'Sem', mH: 'Horizontal', mV: 'Vertical',
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', framing: 'Enquadramento', az: 'Câmera em volta', el: 'Câmera de cima',
     fov: 'Lente', zoom: 'Zoom', roll: 'Inclinar', offX: 'Mover pro lado', offY: 'Mover pra cima', yaw: 'Virar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Respirar', export: 'Exportar',
@@ -92,7 +92,7 @@ const L = {
     holes: 'Leave holes', color: 'Color', palette: 'Palette', gradPos: 'Transition position', gradWidth: 'Transition width',
     dither: 'Dither', blocks: 'Blocky color', mix: 'Swapped squares', invert: 'Invert', light: 'Light', ramp: 'Object ramp',
     bgTop: 'Background top', bgBottom: 'Background bottom', ink: 'Ink (lines)', poster: 'Poster', bgSplit: 'Background split',
-    bgSoft: 'Background softness', glow: 'Glow', mirror: 'Mirror the background', presetDefault: 'Default', presetEdited: 'edited', mNone: 'None', mH: 'Horizontal', mV: 'Vertical',
+    bgSoft: 'Background softness', glow: 'Glow', mirror: 'Mirror the background', presetDefault: 'Default', presetCustom: 'Custom', presetEdited: 'edited', mNone: 'None', mH: 'Horizontal', mV: 'Vertical',
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Camera around', el: 'Camera from above',
     fov: 'Lens', zoom: 'Zoom', roll: 'Tilt', offX: 'Move sideways', offY: 'Move up', yaw: 'Turn the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Breathe', export: 'Export',
@@ -316,6 +316,7 @@ export const objectState = {
 // o estado de quando a aba abre pela primeira vez: o preset "Padrão"
 const DEFAULT_STATE = structuredClone(objectState);
 
+let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let cleanupLang = null;
 let cleanupResize = null;
@@ -376,6 +377,7 @@ export const objectModule = {
       id: 'object',
       capture: () => snapshot(S, patternState),
       restore: (p) => {
+        presetSel = '';
         const keepObj = S.shape === 'obj';
         // voltar versão não desliga o mexer à mão (ele não vai nas versões)
         const keepHand = S.handOn;
@@ -486,7 +488,6 @@ export const objectModule = {
     // abre: sem ele, volta pro cubo (senão o palco ficava vazio)
     if (S.shape === 'obj' && !engine.hasObj()) S.shape = 'rubik';
     let savedPresets = loadSaved();
-    let presetSel = 'default';
     let panelTab = 'object';
     // link com #object=…: abre esse resultado (uma vez; depois limpa o
     // endereço pra um recarregar não desfazer o que a pessoa mexeu)
@@ -919,6 +920,7 @@ export const objectModule = {
     // ícone "armado" pelo toque (toca no ícone, depois no lado) — sobrevive
     // ao rebuild da barra
     let armedIcon = null;
+    let spinBefore = null; // o giro de antes de uma peça que fica parada
     let bgBeforeWall = null; // o fundo de antes de escolher a Parede
 
     // arrastar com o dedo ou o mouse (pointer events: funciona no celular).
@@ -1294,12 +1296,15 @@ export const objectModule = {
         ...BUILTIN_PRESETS.map((p) => ({ value: 'b:' + p.id, label: p.name[lang] || p.name.pt })),
         ...savedPresets.map((p, i) => ({ value: 's:' + i, label: tl('presetMine') + ' · ' + p.name })),
       ];
+      const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
+      if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetEls = [
         createSelect({
           label: tl('presetPick'),
           options: presetOpts,
-          value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
+          value: shownPreset,
           onChange: (v) => {
+            if (!v) return;
             presetSel = v;
             if (v === 'default') {
               resetToDefault();
@@ -1485,6 +1490,10 @@ export const objectModule = {
             onChange: (v) => {
               const from = S.puzzle || 'cube';
               S.puzzle = v;
+              // a impossível e a parede param o giro; saindo delas, ele volta
+              const calm = ['impossible', 'mosaic'];
+              if (!calm.includes(from)) spinBefore = { motion: S.motion, speed: S.speed };
+              else if (!calm.includes(v)) Object.assign(S, spinBefore || { motion: true, speed: S.speed || DEFAULT_STATE.speed });
               if (!PUZZLE_SILS[v].includes(S.silhouette) && PUZZLE_SILS[v].length) S.silhouette = 'cube';
               // a figura impossível é de olhar com calma: começa parada
               if (v === 'impossible') {
@@ -1652,7 +1661,7 @@ export const objectModule = {
           }).el
         );
         if (S.cubeH !== S.cubeN) formEls.push(hint(tl('towerHint')));
-        formEls.push(toggle('voidCube'));
+        formEls.push(toggle('voidCube', true, () => buildSidebar()));
       }
       if (isRubik && pzKind !== 'mosaic' && !S.assembled) formEls.push(slider('explode', 0, 500, 1, { soft: true, fmt: pct, scale: 100 }));
       if (isObj)
@@ -1843,7 +1852,7 @@ export const objectModule = {
         objPane.appendChild(createSection(tl('stickers'), [toggle('xray', false, () => buildSidebar()), ...(S.xray ? [hint(tl('xrayHint'))] : [])], { id: 'grid' }));
       }
       if (isRubik && pzKind !== 'mosaic') {
-        const stEls = [toggle('gapOn')];
+        const stEls = [toggle('gapOn', true, () => buildSidebar())];
         // (a figura impossível não gira: sem a seção de giros)
         if (S.gapOn) {
           const g = document.createElement('div');
@@ -1851,7 +1860,7 @@ export const objectModule = {
           g.append(slider('gap', 2, 50, 1, { fmt: pct, scale: 100 }), slider('depth', 2, 150, 1, { fmt: pct, scale: 100 }));
           stEls.push(g);
         }
-        stEls.push(toggle('showLines', false));
+        stEls.push(toggle('showLines', false, () => buildSidebar()));
         if (S.showLines) {
           const g = document.createElement('div');
           g.className = 'ob-sub';
@@ -2207,6 +2216,10 @@ export const objectModule = {
       if (isTouch() && S.bgMode === 'cubes' && pieces(S.cubeN, S.cubeH) * S.manyN > 150) S.bgMode = 'field';
     }
     function rollLucky() {
+      presetSel = '';
+      // o que a peça impossível e a parede desligam não sobra pro próximo
+      S.motion = true;
+      if (!S.speed) S.speed = DEFAULT_STATE.speed;
       const rng = createRng(randomSeed());
       const pick = (arr) => arr[Math.floor(rng() * arr.length)];
       const r = (a, b) => a + rng() * (b - a);

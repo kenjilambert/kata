@@ -398,20 +398,21 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     input.focus();
     input.select();
     let done = false;
-    const close = (apply) => {
+    const close = (apply, back = true) => {
       if (done) return;
       done = true;
       const n = parseShown(input.value);
       input.remove();
       if (apply && Number.isFinite(n)) commit(fromTyped(n));
-      el.focus({ preventScroll: true });
+      // saiu clicando em outro campo: o foco é dele
+      if (back) el.focus({ preventScroll: true });
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') close(true);
       else if (e.key === 'Escape') close(false);
     });
-    input.addEventListener('blur', () => close(true));
+    input.addEventListener('blur', () => close(true, false));
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
     input.addEventListener('dblclick', (e) => e.stopPropagation());
   }

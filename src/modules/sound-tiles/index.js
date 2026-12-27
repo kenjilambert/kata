@@ -275,6 +275,7 @@ export const soundTilesModule = {
     // Guarda só os ajustes — a fonte (áudio/microfone) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(soundState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
+      mine.clear();
       if (snap?.s && typeof snap.s === 'object') Object.assign(soundState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
       buildSidebar();
@@ -368,6 +369,7 @@ export const soundTilesModule = {
     // sensibilidade e a suavização são de quem está ouvindo: ficam.
     let luckyTurn = 0;
     async function lucky() {
+      mine.clear();
       const turn = ++luckyTurn;
       history.record(); // cliques rápidos: a versão atual não se perde
       history.pause();
@@ -1059,7 +1061,8 @@ export const soundTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
-        createSlider({
+        ['bars', 'middle', 'circle'].includes(look) &&
+          createSlider({
           label: t('soundColorResponseLabel'),
           min: 20,
           max: 150,
@@ -1111,7 +1114,8 @@ export const soundTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
-        createSelect({
+        striped &&
+          createSelect({
           label: t('symmetryTypeLabel'),
           options: ['none', 'mirror-h', 'mirror-full'].map((value) => ({ value, label: t(`symmetry_${value}`) })),
           value: soundState.symmetry,
@@ -1122,8 +1126,8 @@ export const soundTilesModule = {
         }).el,
       ];
       audioElements.splice(3, 0, pct('rise', 2, 100), pct('fall', 1, 100), pct('floor', 0, 100));
-      sidebar.appendChild(createSection(t('soundAudioSection'), audioElements, { id: 'audio' }));
-      sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
+      sidebar.appendChild(createSection(t('soundAudioSection'), audioElements.filter(Boolean), { id: 'audio' }));
+      sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), ...(soundState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
       const finishBox = createFinishSection({ state: soundState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true, hears: true });
 
       // o mesmo seletor de tema de todas as abas

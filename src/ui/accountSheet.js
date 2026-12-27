@@ -67,7 +67,15 @@ const MAILS = { email: 'e_mail', espera: 'e_wait', cartas: 'e_many', envio: 'e_s
 let open = null;
 // pedido do programa de computador; sobrevive à ida e volta de uma rede
 const LINK = 'kata-programa';
-const linkMark = () => (/^[\w-]{43}$/.test(sessionStorage.getItem(LINK)) ? sessionStorage.getItem(LINK) : '');
+// com os dados do site bloqueados, só tocar no sessionStorage já dá erro
+const keep = (v) => {
+  try {
+    if (v === undefined) return sessionStorage.getItem(LINK) || '';
+    v ? sessionStorage.setItem(LINK, v) : sessionStorage.removeItem(LINK);
+  } catch {}
+  return '';
+};
+const linkMark = () => (/^[\w-]{43}$/.test(keep()) ? keep() : '');
 export function openAccount() {
   if (open) return;
   const d = (open = make('dialog', 'keys-dialog acc-dialog'));
@@ -136,8 +144,8 @@ export function openAccount() {
     const big = make('p', 'acc-code', step === 'web' ? link.sign : linkSign(linkMark()));
     if (step === 'web')
       return [make('h2', '', tl('webWait')), make('p', 'acc-hint', tl('webSame')), big, make('div', 'acc-key acc-step', button(tl('webAgain'), () => link.open()), button(tl('back'), () => (link.stop(), goTo(''))))];
-    const drop = () => (sessionStorage.removeItem(LINK), goTo(''));
-    const yes = button(tl('linkYes'), tryIt(async () => (await approveLink(linkMark()), sessionStorage.removeItem(LINK), d.close(), showToast(tl('linked'), { duration: 6000 }))), true);
+    const drop = () => (keep(''), goTo(''));
+    const yes = button(tl('linkYes'), tryIt(async () => (await approveLink(linkMark()), keep(''), d.close(), showToast(tl('linked'), { duration: 6000 }))), true);
     return [make('h2', '', tl('linkAsk')), make('p', 'acc-hint', tl('linkHow')), big, make('div', 'acc-key acc-step', yes, button(tl('later'), drop))];
   }
   const goWeb = async () => {
@@ -338,7 +346,7 @@ export function initAccountSheet() {
   if (mark && !isDesktop) {
     url.searchParams.delete('programa');
     history.replaceState(history.state, '', url);
-    sessionStorage.setItem(LINK, mark);
+    keep(mark);
   }
   if (!isDesktop && linkMark()) openAccount();
   onEnter((how) => {

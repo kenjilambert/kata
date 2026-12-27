@@ -24,6 +24,7 @@ import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { showToast } from '../../ui/toast.js';
+import { savePhoto, loadPhoto, shrinkPhoto, PHOTO_ID } from '../../core/photos.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
@@ -78,8 +79,8 @@ const L = {
     revealHint: 'A imagem nasce, fica um tempo inteira e se desfaz, sem parar. O PNG guarda o momento da tela.',
     svgMix: 'O SVG não junta Camadas de tinta com outro jeito pintado: use o PNG.',
     motion: 'Em movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando…',
-    waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
+    presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando…',
+    waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', imgFail: 'Não deu pra abrir essa imagem', photoGone: 'A foto dessa peça não está neste navegador', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
   en: {
     source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_video: 'Video', s_reaction: 'Reaction',
@@ -120,8 +121,8 @@ const L = {
     revealHint: 'The picture is born, stays whole for a while and falls apart, on repeat. The PNG keeps what is on screen.',
     svgMix: "SVG can't mix Ink layers with another painted style: use PNG.",
     motion: 'In motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording…',
-    waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", pngFail: "Couldn't make the PNG: try a smaller size",
+    presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording…',
+    waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", imgFail: "Couldn't open that image", photoGone: "This piece's photo isn't in this browser", pngFail: "Couldn't make the PNG: try a smaller size",
   },
 };
 forTouch(L, {
@@ -185,6 +186,7 @@ export const textureState = {
   inkSlip: 20,
   inkAngle: 30,
   reveal: 'none',
+  photo: '', // número da foto guardada (core/photos.js)
   ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(textureState);
@@ -269,11 +271,13 @@ function cleanLink(p, themes) {
   };
 }
 
+let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let cleanup = [];
 let camStream = null;
 let camReq = 0; // cada pedido de câmera ganha um número; parar a câmera invalida o pendente
 let srcImage = null; // imagem enviada (fica entre trocas de aba)
+let srcPhoto = ''; // o número com que ela foi guardada
 let srcUrl = null; // blob: da imagem enviada, solto quando ela é trocada
 let srcVideo = null; // arquivo de vídeo enviado: só a ficha dele; aberto apenas enquanto é a fonte
 const REC_MAX = 30; // segundos de vídeo enviado numa gravação
@@ -291,7 +295,6 @@ export const textureModule = {
     }
     const S = textureState;
     let destroyers = [];
-    let presetSel = 'default';
     let exportSec = null;
     let recBtn = null;
     let pngBtn = null;
@@ -361,7 +364,7 @@ export const textureModule = {
     function update() {
       if (!engine) return;
       // pintando, o dedo desenha em vez de rolar a página
-      previewWrap.style.touchAction = S.paintOn ? 'none' : '';
+      previewWrap.style.touchAction = S.paintOn || S.lens || S.source === 'reaction' ? 'none' : '';
       engine.setOptions({
         ...S,
         cell: S.cell * scaleK,
@@ -387,7 +390,11 @@ export const textureModule = {
         const cam = S.source === 'camera';
         Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
         if (S.source === 'camera' && !cam) S.source = 'noise';
-        if ((S.source === 'image' && !srcImage) || (S.source === 'video' && !srcVideo)) S.source = 'noise';
+        if (!PHOTO_ID.test(String(S.photo).replace(/^photo:/, ''))) S.photo = '';
+        const lost = S.source === 'image' && S.photo && S.photo !== srcPhoto;
+        if (lost) bringPhoto(S.photo);
+        else if (S.source === 'image' && !S.photo && srcPhoto) S.photo = srcPhoto;
+        if ((S.source === 'image' && !srcImage && !lost) || (S.source === 'video' && !srcVideo)) S.source = 'noise';
         if (S.source === 'reaction' && !engine.canReact()) S.source = 'noise';
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
@@ -399,6 +406,7 @@ export const textureModule = {
         engine.setPaint(p.paint || '');
         engine.setMaskText(S.maskText);
         presetSel = '';
+      mine.clear();
         syncSource();
         layout();
         update();
@@ -518,7 +526,25 @@ export const textureModule = {
       engine.kick();
       buildSidebar();
     }
-    async function useImage(blob) {
+    // a peça guardada volta com a foto dela
+    async function bringPhoto(key) {
+      const eng = engine;
+      try {
+        const blob = await loadPhoto(key.slice(6));
+        if (engine !== eng || S.photo !== key || S.source !== 'image') return;
+        if (blob) return await useImage(blob, key);
+      } catch (err) {
+        console.error(err);
+      }
+      if (engine !== eng || S.photo !== key) return;
+      showToast(tl('photoGone'), { kind: 'error' });
+      if (srcImage) S.photo = srcPhoto;
+      else Object.assign(S, { source: 'noise', photo: '' });
+      syncSource();
+      update();
+      buildSidebar();
+    }
+    async function useImage(blob, known = '') {
       if (clipBusy()) return;
       const eng = engine;
       try {
@@ -529,6 +555,16 @@ export const textureModule = {
         if (srcUrl) URL.revokeObjectURL(srcUrl);
         srcUrl = url;
         srcImage = img;
+        S.photo = srcPhoto = known;
+        if (!known)
+          shrinkPhoto(blob)
+            .then(savePhoto)
+            .then((id) => {
+              if (srcImage !== img) return;
+              srcPhoto = 'photo:' + id;
+              if (S.source === 'image') (S.photo = srcPhoto), history?.recordSoon();
+            })
+            .catch((err) => console.error(err)); // sem espaço: vale só agora
         stopCamera();
         closeClip();
         S.source = 'image';
@@ -537,6 +573,7 @@ export const textureModule = {
         buildSidebar();
       } catch (err) {
         console.error(err);
+        showToast(tl('imgFail'), { kind: 'error' });
       }
     }
     function syncSource() {
@@ -549,7 +586,7 @@ export const textureModule = {
         useVideo(srcVideo);
       } else if (S.source !== 'camera') engine.setSource(null);
     }
-    const offPaste = listenForPaste(window, { onImage: useImage });
+    const offPaste = listenForPaste(window, { onImage: (blob) => useImage(blob) });
     // vídeo copiado no computador e colado aqui, e arquivo solto na imagem
     const onPasteVideo = (e) => {
       const f = [...(e.clipboardData?.files || [])].find(isVideoFile);
@@ -583,7 +620,7 @@ export const textureModule = {
     };
     const onMove = (e) => {
       if (painting) return paintFrom(e, false);
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' && !S.lens && S.source !== 'reaction') return;
       const [x, down] = pointAt(e);
       // lente desligada: não acorda o desenho a cada movimento do mouse
       const [u, v] = finishPoint(S, x, 1 - down, canvas.width / canvas.height);
@@ -591,8 +628,9 @@ export const textureModule = {
       if (S.source === 'reaction') engine.setBrush(u, v, e.buttons === 1);
     };
     const onLeave = () => (engine.setLens(0.5, 0.5, false), engine.setBrush(0, 0, false));
-    const onUp = () => {
+    const onUp = (e) => {
       engine.setBrush(0, 0, false);
+      if (e?.pointerType === 'touch') onLeave(); // sem dedo, sem lente
       if (painting) {
         painting = false;
         engine.endPaint();
@@ -609,6 +647,7 @@ export const textureModule = {
         } catch {}
         return paintFrom(e, true);
       }
+      if (e.pointerType === 'touch' && S.lens) onMove(e);
       if (S.source !== 'reaction') return;
       const [x, down] = pointAt(e);
       engine.setBrush(x, 1 - down, true);
@@ -692,6 +731,7 @@ export const textureModule = {
       S.seed = 1 + Math.floor(Math.random() * 996);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
+      mine.clear();
       update();
     }
 
@@ -735,6 +775,7 @@ export const textureModule = {
       if (!S.motion && !file) {
         S.motion = true;
         update();
+        buildSidebar();
       }
       const name = `kata-textura-${S.mode}`;
       engine.recordLoop(videoSize(shownRatio), (res) => {
@@ -983,15 +1024,17 @@ export const textureModule = {
       // dock
       const lang = getLang();
       const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })), ...mine.options()];
+      const shownPreset = mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
+      if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default'),
+        value: shownPreset,
         onChange: (v) => {
-          if (mine.apply(v)) return;
+          if (!v || mine.apply(v)) return;
           history.record();
           presetSel = v;
-          const keep = { format: S.format, source: S.source };
+          const keep = { format: S.format, source: S.source, photo: S.photo };
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
           if (p) {

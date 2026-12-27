@@ -34,7 +34,7 @@ const GET = {
     if (!Object.hasOwn(NETS, via) || !ready(env).includes(via)) throw new Stop(404, 'rede');
     const p = { via, state: random(), nonce: random(), back: `${new URL(request.url).origin}/api/conta/volta/${via}` };
     p.de = (await whoIs(env.CONTAS, request))?.id || ''; // já entrou: soma a rede à conta
-    await putChallenge(env.CONTAS, 'rede:' + p.state, p);
+    await putChallenge(env.CONTAS, 'rede:' + p.state, p, request);
     return go(NETS[via].go(env, p), cookie('ida', p.state, 600));
   },
   async volta(ctx, via) {
@@ -109,7 +109,7 @@ const POST = {
   // o começo dos dois caminhos da chave de acesso
   async desafio({ request, env }) {
     const id = random();
-    await putChallenge(env.CONTAS, 'chave:' + id, {});
+    await putChallenge(env.CONTAS, 'chave:' + id, {}, request);
     return json({ desafio: id, site: new URL(request.url).hostname, algs: ALGS });
   },
   async criar({ request, env }) {
@@ -144,7 +144,7 @@ const POST = {
   async codigo({ request, env }) {
     const me = await mustBe(env.CONTAS, request);
     const code = shortCode();
-    await putChallenge(env.CONTAS, 'codigo:' + b64u(await sha256(code)), { conta: me.id });
+    await putChallenge(env.CONTAS, 'codigo:' + b64u(await sha256(code)), { conta: me.id }, request);
     return json({ codigo: code });
   },
   async usar({ request, env }) {
@@ -163,7 +163,7 @@ const POST = {
     const me = await mustBe(env.CONTAS, request);
     const { marca } = await body(request);
     if (!/^[\w-]{43}$/.test(marca)) throw new Stop(400, 'corpo');
-    await putChallenge(env.CONTAS, 'programa:' + marca, { conta: me.id });
+    await putChallenge(env.CONTAS, 'programa:' + marca, { conta: me.id }, request);
     return json({ ok: true });
   },
   async ligar({ request, env }) {

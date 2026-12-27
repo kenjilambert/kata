@@ -1510,46 +1510,6 @@ body {
   transform: scale(1.08);
 }
 
-.theme-combo {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-
-.theme-combo-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.theme-combo-trigger:hover {
-  border-color: var(--accent-2);
-}
-
-.theme-combo-label {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.theme-combo-chevron {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 .theme-combo-preview {
   flex-shrink: 0;
   display: flex;
@@ -1563,62 +1523,6 @@ body {
   /* --radius-md (10px) num quadrado de 12px vira quase um círculo mole —
      --radius-sm mantém a bolinha reconhecível como indicador de cor. */
   border-radius: var(--radius-sm);
-}
-
-.theme-combo-panel {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 10;
-  max-height: 320px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  /* semitransparente + blur, igual ao painel de ajustes mobile e ao
-     dropdown de select (.control-select-panel). */
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-  transform-origin: top center;
-  animation: dropdown-in var(--dur-fast) var(--ease-smooth);
-}
-
-.theme-combo-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: none;
-  border-bottom: 1px solid var(--track-off);
-  /* transparente (era --panel sólido) — o painel já é semitransparente +
-     blur (ver .theme-combo-panel); um fundo opaco por linha escondia
-     esse efeito atrás do texto de cada opção. */
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-  text-align: left;
-  animation: control-select-option-in var(--dur-quick) var(--ease-smooth) both;
-}
-
-.theme-combo-row:last-child {
-  border-bottom: none;
-}
-
-.theme-combo-row:hover {
-  /* --track-off (0.14 opacity) sozinho é sutil demais pra sinalizar hover
-     num dropdown — mais visível aqui sem mudar a variável compartilhada
-     (ela também é usada como cor de borda em outros lugares). */
-  background: rgba(241, 238, 192, 0.22);
-}
-
-.theme-combo-row.active {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 /* dropdown customizado (ver ui/controls/select.js) — mesmo visual do
@@ -2945,6 +2849,7 @@ body {
   transform-origin: top center;
   animation: dropdown-in var(--dur-fast) var(--ease-smooth);
 }
+.icon-select-panel.is-up { transform-origin: bottom center; box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.5); }
 
 .icon-select-row {
   width: 100%;
@@ -3198,7 +3103,6 @@ body {
     margin-bottom: 12px;
   }
 
-  .theme-combo-panel,
   .icon-select-panel {
     max-height: 45vh;
   }
@@ -4841,8 +4745,6 @@ body {
     transition: none;
   }
 
-  .theme-combo-panel,
-  .theme-combo-row,
   .control-select.open .control-select-panel,
   .control-select-option,
   .icon-select-panel,

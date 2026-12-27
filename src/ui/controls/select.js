@@ -1,4 +1,5 @@
 import { ghostOut } from '../motion.js';
+import { anchorPanel } from './popover.js';
 
 // dropdown customizado (era um <select> nativo) — o popup de opções de um
 // select nativo é desenhado pelo sistema operacional, então não dava pra
@@ -39,33 +40,7 @@ export function createSelect({ label, options, value, onChange }) {
 
   let currentValue = value;
   let isOpen = false;
-  let outsideClickHandler = null;
-  let scrollHandler = null;
-
-  // o painel de ajustes rola por dentro (.gi-controls tem overflow-y:auto)
-  // — um painel position:absolute comum fica CORTADO quando o dropdown
-  // abre perto do fim do que já rolou (o ancestral com overflow corta
-  // filho absoluto também, mesmo ele "escapando" do fluxo normal).
-  // position:fixed com coordenada calculada na hora escapa desse corte —
-  // sem isso, dropdown mais embaixo na sidebar (Rotação, Detalhe, etc.)
-  // aparecia com o painel cortado pela metade, sem cantos nem opções de
-  // baixo visíveis.
-  function positionPanel() {
-    const rect = trigger.getBoundingClientRect();
-    panel.style.position = 'fixed';
-    // abre pra cima quando embaixo não cabe (a barra azul fica no pé da
-    // tela) e usa no máximo o espaço que existe
-    const below = window.innerHeight - rect.bottom - 8;
-    const above = rect.top - 8;
-    const up = below < Math.min(280, panel.scrollHeight) && above > below;
-    wrap.classList.toggle('opens-up', up);
-    panel.style.maxHeight = `${Math.max(80, Math.min(up ? 420 : 280, up ? above : below))}px`;
-    panel.style.top = up ? 'auto' : `${rect.bottom}px`;
-    panel.style.bottom = up ? `${window.innerHeight - rect.top}px` : 'auto';
-    panel.style.left = `${rect.left}px`;
-    panel.style.right = 'auto';
-    panel.style.width = `${rect.width}px`;
-  }
+  let release = null;
 
   function findOption(v) {
     return options.find((opt) => String(opt.value) === String(v));
@@ -103,29 +78,16 @@ export function createSelect({ label, options, value, onChange }) {
     });
   }
 
-  function close() {
+  function close(focus = panel.contains(document.activeElement)) {
     if (!isOpen) return;
     isOpen = false;
+    release?.();
+    release = null;
     // foco numa opção que vai sumir: devolve pro gatilho
-    if (panel.contains(document.activeElement)) trigger.focus();
+    if (focus || panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
     ghostOut(panel);
     wrap.classList.remove('open');
     trigger.setAttribute('aria-expanded', 'false');
-    if (outsideClickHandler) {
-      document.removeEventListener('click', outsideClickHandler);
-      document.removeEventListener('keydown', handleEscape);
-      outsideClickHandler = null;
-    }
-    if (scrollHandler) {
-      // captura:true pra pegar o scroll de dentro de .gi-controls também
-      // (scroll não borbulha até o document sem capture).
-      document.removeEventListener('scroll', scrollHandler, true);
-      scrollHandler = null;
-    }
-  }
-
-  function handleEscape(e) {
-    if (e.key === 'Escape') close();
   }
 
   function open() {
@@ -133,30 +95,10 @@ export function createSelect({ label, options, value, onChange }) {
     isOpen = true;
     wrap.classList.add('open');
     trigger.setAttribute('aria-expanded', 'true');
-    positionPanel();
-    // adicionado DEPOIS do clique que abriu (mesmo ciclo de eventos, mas
-    // o handler confere wrap.contains antes de fechar — o próprio clique
-    // que abriu nunca fecha de novo na hora).
-    outsideClickHandler = (e) => {
-      if (!wrap.contains(e.target)) close();
-    };
-    document.addEventListener('click', outsideClickHandler);
-    document.addEventListener('keydown', handleEscape);
-    // fecha ao rolar em vez de tentar seguir grudado (painel fixo não se
-    // move sozinho com o scroll do pai) — mais simples e previsível do
-    // que reposicionar em todo scroll.
-    scrollHandler = (e) => {
-      if (e.target === panel) return;
-      close();
-    };
-    document.addEventListener('scroll', scrollHandler, true);
+    release = anchorPanel({ trigger, panel, wrap, onSide: (up) => wrap.classList.toggle('opens-up', up), close });
   }
 
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (isOpen) close();
-    else open();
-  });
+  trigger.addEventListener('click', () => (isOpen ? close() : open()));
 
   updateTriggerLabel();
   renderOptions();

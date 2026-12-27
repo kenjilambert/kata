@@ -39,7 +39,7 @@ export function createHands(K) {
     const ok = (l) => l && !K.isPiece(l) && l.src !== 'video' && l.src !== 'camera';
     const l = ok(K.layer()) ? K.layer() : S.layers.findLast((o) => ok(o) && o.on);
     if (!l) return showToast(tl('needPhoto')), null;
-    if (l.lock) return showToast(tl('unlock')), null;
+    if (l.lock) return showToast(tl('lockedNow')), null;
     return l;
   }
   function openEdit(l) {

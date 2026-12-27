@@ -240,7 +240,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
 }
 
 // Quem chega por um link vê a arte, não o guia
-const linked = /^#[\w-]+=|^#studio-dia/.test(location.hash);
+let linked = /^#[\w-]+=|^#studio-dia/.test(location.hash);
 
 /** Chamado sempre que uma aba termina de abrir. */
 export function tabOpened(id) {
@@ -265,6 +265,7 @@ export function answerGuide(answer, tab) {
     write(KEY, '1');
     write(KEY_TABS, 'off');
   } else if (answer === 'first') {
+    linked = false; // pediu o guia: vale mesmo pra quem chegou por um link
     write(KEY, '');
     write(KEY_TABS, '');
   }

@@ -602,6 +602,7 @@ export function createPhotoEngine(canvas) {
       x.drawImage(el, 0, 0, src.width, src.height);
     }
     upload(m, src);
+    if (!live) [m.tw, m.th] = [src.naturalWidth || src.width || w, src.naturalHeight || src.height || h];
     measure(m, (x, a, b) => x.drawImage(src, 0, 0, a, b));
     m.live = live;
     m.el = live ? el : null;
@@ -669,7 +670,28 @@ export function createPhotoEngine(canvas) {
     return flip(readBack(w, h), w, h);
   }
   // a foto inteira de volta, pra retocar
-  const readFull = (key) => (media.has(key) ? toCanvas(readMedia(media.get(key), Math.max(media.get(key).w, media.get(key).h))) : null);
+  // direto da textura, com o transparente (a cor lá dentro já vem multiplicada)
+  function readFull(key) {
+    const m = media.get(key);
+    if (!m) return null;
+    const [w, h] = [m.tw || m.w, m.th || m.h];
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, m.tex, 0);
+    const fine = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    const px = fine ? readBack(w, h) : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    if (!px) return toCanvas(readMedia(m, Math.max(m.w, m.h)));
+    const out = new ImageData(w, h);
+    const d = out.data;
+    for (let y = 0; y < h; y++) d.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    for (let i = 3; i < d.length; i += 4) {
+      const a = d[i];
+      if (a && a < 255) for (let j = i - 3; j < i; j++) d[j] = Math.round((d[j] * 255) / a);
+    }
+    return toCanvas(out);
+  }
   function retouch(key, el) {
     const m = media.get(key);
     if (!m) return;

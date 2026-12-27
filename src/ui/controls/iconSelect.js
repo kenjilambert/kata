@@ -1,13 +1,13 @@
 import { ghostOut } from '../motion.js';
+import { anchorPanel } from './popover.js';
 
 // Select com prévia visual em cada opção do dropdown — mesmo espírito do
 // combo de temas do Azulejo (bolinhas de cor por opção), só que genérico:
 // cada option manda seu próprio `renderIcon()` (qualquer elemento DOM).
 // Diferente de um <select> nativo (que não deixa customizar o conteúdo de
-// cada <option>), este é um combo próprio (trigger + painel), então também
-// cuida do próprio listener de "clicar fora fecha" — por isso devolve
-// `destroy()`, que quem usar precisa chamar antes de recriar o controle
-// (cada rebuild de sidebar) e no unmount do módulo, senão o listener vaza.
+// cada <option>), este é um combo próprio (trigger + painel), então ele
+// devolve `destroy()`: fecha o painel se estiver aberto (fechado, não deixa
+// nenhum ouvinte no documento).
 export function createIconSelect({ label, options, value, onChange }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-icon-select';
@@ -23,6 +23,7 @@ export function createIconSelect({ label, options, value, onChange }) {
 
   let currentValue = value;
   let isOpen = false;
+  let release = null;
 
   function optionFor(v) {
     return options.find((o) => o.value === v) || options[0];
@@ -42,11 +43,12 @@ export function createIconSelect({ label, options, value, onChange }) {
   combo.appendChild(trigger);
 
   // fecha devolvendo o foco ao gatilho se ele estava dentro do combo
-  function closeKeepFocus() {
-    const hadFocus = wrap.contains(document.activeElement);
+  function close(focus = combo.contains(document.activeElement)) {
+    if (!isOpen) return;
+    const back = focus || !!combo.querySelector('.icon-select-panel')?.contains(document.activeElement);
     isOpen = false;
     renderCombo();
-    if (hadFocus) trigger.focus();
+    if (back) trigger.focus({ preventScroll: true });
   }
 
   function renderCombo() {
@@ -59,6 +61,8 @@ export function createIconSelect({ label, options, value, onChange }) {
     chevron.textContent = '▾';
     trigger.replaceChildren(opt.renderIcon(), triggerLabel, chevron);
     trigger.setAttribute('aria-expanded', String(isOpen));
+    release?.();
+    release = null;
     const oldPanel = combo.querySelector('.icon-select-panel');
     if (!isOpen) ghostOut(oldPanel);
     oldPanel?.remove();
@@ -66,10 +70,13 @@ export function createIconSelect({ label, options, value, onChange }) {
     if (isOpen) {
       const panel = document.createElement('div');
       panel.className = 'icon-select-panel';
+      panel.setAttribute('role', 'listbox');
       options.forEach((o, index) => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'icon-select-row';
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', String(o.value === currentValue));
         row.classList.toggle('active', o.value === currentValue);
         // cascata rápida ao abrir, mesma mecânica do outro dropdown (ver
         // .control-select-option-in em style.css).
@@ -80,44 +87,16 @@ export function createIconSelect({ label, options, value, onChange }) {
         row.appendChild(rowLabel);
         row.addEventListener('click', () => {
           currentValue = o.value;
-          closeKeepFocus();
+          close();
           onChange(o.value);
         });
         panel.appendChild(row);
       });
       combo.appendChild(panel);
-      // escapa do corte de overflow:hidden da seção que contém esse
-      // controle (.control-section-body-inner — precisa disso pro
-      // colapso animado das seções funcionar, ver style.css) — sem isso,
-      // um position:absolute comum ficava invisível (existia no DOM, mas
-      // era pintado por baixo do resto da sidebar). Só dá pra medir a
-      // posição real do gatilho DEPOIS dele estar no DOM, por isso aqui,
-      // não antes. Mesma solução do combo de tema e do select
-      // customizado (ver grid-icons/index.js e ui/controls/select.js).
-      const rect = trigger.getBoundingClientRect();
-      panel.style.position = 'fixed';
-      panel.style.top = `${rect.bottom + 4}px`;
-      panel.style.left = `${rect.left}px`;
-      panel.style.right = 'auto';
-      panel.style.width = `${rect.width}px`;
+      // wrap é o combo: no Tema as setas ‹ › ficam fora dele
+      release = anchorPanel({ trigger, panel, wrap: combo, gap: 4, onSide: (up) => panel.classList.toggle('is-up', up), close });
     }
   }
-
-  function handleOutsideClick(e) {
-    if (!isOpen) return;
-    if (!wrap.contains(e.target)) {
-      isOpen = false;
-      renderCombo();
-    }
-  }
-  document.addEventListener('pointerdown', handleOutsideClick, true);
-
-  // Esc fecha o painel aberto — sem isso só dava pra fechar clicando fora,
-  // sem atalho nenhum pra quem navega só de teclado.
-  function handleKeydown(e) {
-    if (e.key === 'Escape' && isOpen) closeKeepFocus();
-  }
-  document.addEventListener('keydown', handleKeydown);
 
   renderCombo();
 
@@ -135,8 +114,8 @@ export function createIconSelect({ label, options, value, onChange }) {
       return currentValue;
     },
     destroy: () => {
-      document.removeEventListener('pointerdown', handleOutsideClick, true);
-      document.removeEventListener('keydown', handleKeydown);
+      release?.();
+      release = null;
     },
   };
 }

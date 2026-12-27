@@ -89,10 +89,20 @@ export async function mustBe(db, request) {
 }
 
 // ---- desafios: valem uma vez só, por dez minutos ----
-export async function putChallenge(db, id, data) {
+/** Freio: conta pedidos de um mesmo lugar numa janela de tempo, e some com ela. */
+export async function brake(db, kind, request, most, secs) {
   const t = now();
-  const { n } = await db.prepare('SELECT count(*) n FROM desafio WHERE ate > ?').bind(t).first();
-  if (n > 5000) throw new Stop(429, 'cheio');
+  const slot = Math.floor(t / secs);
+  // embaralhado com a janela: não sobra o endereço, e o número muda toda vez
+  const who = request ? b64u(await sha256(['freio', kind, slot, request.headers.get('CF-Connecting-IP') || ''].join('\n'))) : 'todos';
+  const row = await db.prepare("INSERT INTO desafio (id, dados, ate) VALUES (?, '1', ?) ON CONFLICT (id) DO UPDATE SET dados = CAST(dados AS INTEGER) + 1 RETURNING CAST(dados AS INTEGER) n").bind(`freio:${kind}:${slot}:${who}`, (slot + 1) * secs).first();
+  if (row.n > most) throw new Stop(429, 'cheio');
+}
+export async function putChallenge(db, id, data, request) {
+  const t = now();
+  if (request) await brake(db, 'desafio', request, 60, 600);
+  const { n } = await db.prepare("SELECT count(*) n FROM desafio WHERE ate > ? AND id NOT LIKE 'freio:%'").bind(t).first();
+  if (n > 20000) throw new Stop(429, 'cheio');
   await db.batch([db.prepare('DELETE FROM desafio WHERE ate <= ?').bind(t), db.prepare('INSERT INTO desafio (id, dados, ate) VALUES (?, ?, ?)').bind(id, JSON.stringify(data), t + 600)]);
 }
 export async function takeChallenge(db, id) {

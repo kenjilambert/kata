@@ -207,6 +207,7 @@ function cleanMosaicLink(snap, themeKeys) {
   return { m, p, t: snap.t };
 }
 
+let mountedOnce = false;
 let cleanupPaste = null;
 let cleanupLang = null;
 let cleanupGradientShapeSelect = null;
@@ -238,12 +239,13 @@ export const mosaicModule = {
     const pattern = patternState;
     const state = mosaicState;
 
-    // toda vez que entra na aba (não só na primeira vez) volta pro mínimo —
-    // evita abrir o Mosaico já com uma grade grande/densa de uma sessão
-    // anterior, sem querer.
-    state.tilesX = MIN_TILES;
-    state.tilesY = MIN_TILES;
-    state.uniformDensity = 0.5;
+    // só na primeira vez que abre: trocar de aba e voltar não pode desmanchar
+    if (!mountedOnce) {
+      state.tilesX = MIN_TILES;
+      state.tilesY = MIN_TILES;
+      state.uniformDensity = 0.5;
+    }
+    mountedOnce = true;
 
     const root = document.createElement('div');
     root.className = 'mo-layout';
@@ -312,6 +314,7 @@ export const mosaicModule = {
 
     // Sorte: muda o jeito inteiro, não só os desenhos
     function lucky() {
+      mine.clear();
       history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       const r = (a, b) => a + Math.random() * (b - a);
@@ -414,6 +417,7 @@ export const mosaicModule = {
         return { m, p: pickPattern(PATTERN_KEYS), t: pickMotion() };
     };
     const restore = (snap) => {
+      mine.clear();
         const m = snap?.m && typeof snap.m === 'object' ? snap.m : {};
         for (const [k, v] of Object.entries(m)) {
           if (MOSAIC_SKIP.includes(k) || !(k in state)) continue;

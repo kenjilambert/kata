@@ -371,6 +371,7 @@ export const videoTilesModule = {
     // Guarda só os ajustes — a fonte (câmera/vídeo) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
+      mine.clear();
       if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
       buildSidebar();
@@ -461,6 +462,7 @@ export const videoTilesModule = {
     // câmera e o vídeo ficam como estão.
     let luckyTurn = 0;
     async function lucky() {
+      mine.clear();
       const turn = ++luckyTurn;
       history.record(); // cliques rápidos: a versão atual não se perde
       history.pause();
@@ -809,7 +811,7 @@ export const videoTilesModule = {
         }).el,
       ];
       sidebar.appendChild(createSection(t('videoEffectsSection'), effectsElements, { id: 'effects' }));
-      sidebar.appendChild(createSection(tl('detail'), [pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'vid-detail' }));
+      sidebar.appendChild(createSection(tl('detail'), [...(videoState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'vid-detail' }));
       const finishBox = createFinishSection({ state: videoState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
 
       // "Tema" — mesmo dicionário/lógica do Azulejo (core/themes.js):
