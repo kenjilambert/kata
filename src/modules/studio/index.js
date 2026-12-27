@@ -3,7 +3,7 @@
 import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -117,6 +117,10 @@ const L = {
   },
 };
 for (const k of ['pt', 'en']) Object.assign(L[k], WORDS[k], PRO[k], FILES[k]);
+forTouch(L, {
+  pt: { presetsHint: 'Exemplos prontos. Um toque troca os efeitos.', trailHint: 'Passe o dedo: a imagem distorce atrás dele. O rastro também sai no vídeo.', d_trail: 'Rastro do dedo', cloneHint: 'Pinte onde a cópia entra.', layHint: 'Só muda o lugar e o tamanho das suas camadas.', handHint: 'Arraste pra andar.', dragHint: 'Toque numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois toques num texto pra escrever.' },
+  en: { presetsHint: 'Ready-made examples. One tap swaps the effects.', trailHint: 'Move your finger: the image distorts behind it. The trail also goes into the video.', d_trail: 'Finger trail', cloneHint: 'Paint where the copy goes.', layHint: 'Only the place and size of your layers change.', handHint: 'Drag to pan.', dragHint: 'Tap a photo, text or shape in the image to move, scale and rotate it. Double tap a text to write.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 const nm = (pair) => pair[getLang() === 'en' ? 1 : 0];
 

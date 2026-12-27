@@ -2,7 +2,7 @@
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -223,6 +223,16 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
   },
 };
+forTouch(L, {
+  pt: { zoomHint: '', centerHint: 'Segure um instante e arraste na imagem pra mudar o centro.', av_mouse: 'Dedo', avMouseHint: 'Passe o dedo: os anéis saem de onde ele está.', lookOn: 'Seguir o dedo',
+    h_bend: 'Listras retas dobradas por ondas largas. Passe o dedo: onde ele está, uma lente afasta as linhas.',
+    h_magnet: 'A grade é puxada pra onde o dedo está e torce em volta dele. Sem o dedo, o ímã passeia sozinho.',
+    lookHint: 'Passe o dedo na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde ele para, a imagem fica, e é assim que sai no PNG e no vídeo.' },
+  en: { zoomHint: '', centerHint: 'Hold for a moment, then drag on the picture to move the center.', av_mouse: 'Finger', avMouseHint: 'Move your finger: the rings come out of where it is.', lookOn: 'Follow your finger',
+    h_bend: 'Straight stripes bent by wide waves. Move your finger: where it is, a lens pushes the lines apart.',
+    h_magnet: 'The grid is pulled toward your finger and twists around it. Without it, the magnet wanders on its own.',
+    lookHint: 'Move your finger over the picture: it tilts toward it and the back moves more than the front. Where it stops, the picture stays, and that is what goes into the PNG and video.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 
 const FORMATS = [
@@ -390,7 +400,7 @@ function cleanColors(list) {
 
 // desenho pequeno de cada figura (pro seletor)
 const FIG_ICONS = {
-  tunnel: '<circle cx="9" cy="9" r="7.5"/><circle cx="9" cy="9" r="4.6" fill="var(--panel,#141414)"/><circle cx="9" cy="9" r="2.2"/>',
+  tunnel: '<path d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15Zm0 2.9a4.6 4.6 0 1 0 0 9.2a4.6 4.6 0 1 0 0-9.2Z" fill-rule="evenodd"/><circle cx="9" cy="9" r="2.2"/>',
   spiral: '<path d="M9 9m0-7.5a7.5 7.5 0 0 1 7.5 7.5h-3a4.5 4.5 0 0 0-4.5-4.5ZM9 16.5a7.5 7.5 0 0 1-7.5-7.5h3a4.5 4.5 0 0 0 4.5 4.5Z"/>',
   wave: '<path d="M1.5 5q3.75-3 7.5 0t7.5 0v3q-3.75 3-7.5 0t-7.5 0Zm0 7q3.75-3 7.5 0t7.5 0v3q-3.75 3-7.5 0t-7.5 0Z"/>',
   squares: '<path d="M2 2h14v14H2Zm3.2 3.8 9-1-1 9-9 1Z" fill-rule="evenodd"/><path d="M7 7h4v4H7Z"/>',
@@ -1102,14 +1112,11 @@ export const illusionModule = {
       pane.appendChild(quick);
 
       // figura
-      // as figuras em linhas (13 numa linha não cabe): cada linha é um
-      // seletor, e o valor marcado só aparece na linha dele
-      // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
+      // em três grupos, pelo que a figura faz: uma caixa por grupo
       const GROUPS = [
-        ['', ['maze']],
-        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo', 'magnet']],
-        ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
-        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs', 'avesso']],
+        ['g_trick', ['maze', 'stairs', 'avesso', 'cubes', 'cafe', 'bulge', 'shimmer', 'moire', 'bend', 'fraser']],
+        ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl', 'stereo', 'magnet']],
+        ['g_move', ['wave', 'swell', 'pulse', 'kaleido', 'drift', 'truchet']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {

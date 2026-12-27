@@ -2,14 +2,15 @@
 // linha de baixo; no celular fica no pé do menu de modos.
 import { getLang, onLangChange } from '../core/i18n.js';
 import { installButton } from './install.js';
+import { isDesktop } from '../core/desktop.js';
 import { usesCookies, askCookies } from './cookies.js';
 import { askGuide, guideLabel } from './guide.js';
 import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
 const L = {
-  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', what: 'O que é o Kata', priv: 'Privacidade', privPage: '/privacidade/', page: '/sobre/', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
-  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', what: 'What is Kata', priv: 'Privacy', privPage: '/en/privacy/', page: '/en/', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
+  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', what: 'O que é o Kata', priv: 'Privacidade', privPage: '/privacidade/', page: '/sobre/', app: 'Baixar pra Windows e Mac', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
+  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', what: 'What is Kata', priv: 'Privacy', privPage: '/en/privacy/', page: '/en/', app: 'Download for Windows and Mac', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
@@ -61,8 +62,13 @@ function build(cls, onOpening, onCookies, onGuide) {
   opening.type = 'button';
   opening.addEventListener('click', onOpening);
   const what = document.createElement('a');
+  const app = document.createElement('a');
+  app.className = 'foot-app';
+  app.hidden = isDesktop; // quem está no programa já baixou
   const priv = document.createElement('a');
   const by = document.createElement('a');
+  by.className = 'foot-by';
+  opening.className = 'foot-opening';
   by.href = 'https://kenjilambert.com';
   by.target = '_blank';
   by.rel = 'noopener';
@@ -76,6 +82,8 @@ function build(cls, onOpening, onCookies, onGuide) {
     opening.textContent = tl('opening');
     what.textContent = tl('what');
     what.href = tl('page');
+    app.textContent = tl('app');
+    app.href = `${tl('page')}#baixar`;
     priv.textContent = tl('priv');
     priv.href = tl('privPage');
     by.textContent = tl('by');
@@ -100,7 +108,9 @@ function build(cls, onOpening, onCookies, onGuide) {
     );
     return box;
   }
-  box.append(version, last, when, install, opening, use, what, priv, by, mail);
+  // no computador o convite é o programa; em tablet, o atalho na tela de início
+  const touch = matchMedia('(pointer: coarse)').matches;
+  box.append(version, last, when, ...(touch ? [install] : []), opening, app, use, what, priv, by, mail);
   return box;
 }
 

@@ -7,7 +7,7 @@
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -125,6 +125,10 @@ const L = {
     shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
 };
+forTouch(L, {
+  pt: { hover: 'Dedo', local: 'Fontes do aparelho', localPick: 'Do aparelho', uploadHint: 'TTF, OTF, WOFF ou WOFF2. Fica só nesta visita, não sai do seu aparelho.' },
+  en: { hover: 'Finger', local: 'Fonts on this device', localPick: 'On this device', uploadHint: 'TTF, OTF, WOFF or WOFF2. Kept only for this visit; it never leaves your device.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
 
 const FORMATS = [

@@ -2,6 +2,8 @@
 // embaixo e um ajuste por vez, como nos apps de foto. Aqui só moram as peças
 // (faixa, fichas, folha); os controles são os mesmos do computador.
 
+import { getLang } from '../core/i18n.js';
+
 export const PHONE = '(max-width: 768px)';
 
 const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -79,8 +81,55 @@ export function restoreScroll(root) {
 export const roll = (id, cls, ...kids) => {
   const e = make('div', 'pp-roll ' + cls, ...kids);
   e.dataset.roll = id;
+  // a ponta que tem mais esmaece, em vez de cortar um nome no meio
+  const edges = () => {
+    e.classList.toggle('more-l', e.scrollLeft > 6);
+    e.classList.toggle('more-r', e.scrollWidth - e.clientWidth - e.scrollLeft > 6);
+  };
+  e.addEventListener('scroll', edges, { passive: true });
+  new ResizeObserver(edges).observe(e);
   return e;
 };
+
+const NEXT = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+const MORE = { pt: ['Mais ajustes', 'Voltar aos primeiros'], en: ['More adjustments', 'Back to the first ones'] };
+/** A faixa de abas mostra só abas inteiras; a seta passa pras outras e, no fim, volta.
+ *  right: quanto já está ocupado à direita (o botão do Studio). */
+export function pageTabs(bar, right = 0) {
+  const b = make('button', 'pp-more');
+  b.innerHTML = NEXT;
+  const end = () => bar.scrollWidth - bar.clientWidth - bar.scrollLeft < 8;
+  const paint = () => {
+    const at = !b.hidden && end();
+    b.classList.toggle('is-end', at);
+    b.setAttribute('aria-label', (MORE[getLang()] || MORE.pt)[+at]);
+  };
+  const fit = () => {
+    if (!bar.isConnected) return;
+    if (b.previousElementSibling !== bar) bar.after(b);
+    const n = bar.children.length;
+    const all = window.innerWidth - right;
+    b.hidden = n * 64 <= all;
+    const room = all - (b.hidden ? 0 : 28);
+    const shown = b.hidden ? n : Math.max(2, Math.floor(room / 66));
+    bar.style.setProperty('--bar-r', right + (b.hidden ? 0 : 28) + 'px');
+    bar.style.setProperty('--tab-w', Math.min(110, room / shown) + 'px');
+    paint();
+  };
+  b.addEventListener('click', () => bar.scrollTo({ left: end() ? 0 : bar.scrollLeft + bar.clientWidth - (parseFloat(bar.style.getPropertyValue('--bar-r')) || 0), behavior: 'smooth' }));
+  bar.addEventListener('scroll', paint, { passive: true });
+  const ro = new ResizeObserver(fit);
+  ro.observe(bar);
+  queueMicrotask(fit);
+  // a aba aberta fica sempre à vista, mesmo quando quem abriu foi outro botão
+  const reveal = (tab) => {
+    if (!tab || b.hidden) return;
+    const room = bar.clientWidth - (parseFloat(bar.style.getPropertyValue('--bar-r')) || 0);
+    const x = tab.offsetLeft - bar.offsetLeft;
+    if (x < bar.scrollLeft - 1 || x + tab.offsetWidth > bar.scrollLeft + room + 1) bar.scrollLeft = x;
+  };
+  return { fit, reveal, off: () => (ro.disconnect(), b.remove()) };
+}
 
 /**
  * Fichas em cima, um controle embaixo. pick guarda a escolha de cada painel.
@@ -146,6 +195,8 @@ export function createTabBar(tabs, open, onPick) {
     b.addEventListener('click', () => onPick(id));
     bar.append(b);
   }
+  const pages = pageTabs(bar);
+  requestAnimationFrame(() => pages.reveal(bar.querySelector('.is-on')));
   return bar;
 }
 
