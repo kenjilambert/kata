@@ -12,6 +12,9 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
+import { createSegmented } from '../../ui/controls/segmented.js';
+import { FEEL, LOOKS } from './draw.js';
+import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { hexToHsl, hslToHex } from '../../core/color.js';
@@ -33,6 +36,10 @@ import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 // textos só desta aba (pt/en)
 const L = {
   pt: {
+    look: 'Desenho', bars: 'Barras', middle: 'Do meio', line: 'Linha', circle: 'Círculo', rings: 'Anéis', scatter: 'Sorteado',
+    rise: 'Rapidez pra subir', fall: 'Rapidez pra descer', floor: 'Altura mínima', gap: 'Vão entre as barras', thick: 'Grossura da linha', hole: 'Buraco no meio', spin: 'Girar o círculo', block: 'Tamanho do bloco',
+    detail: 'Acabamento', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias', contrast: 'Contraste', none: 'Sem vão', every: '1 a cada {n}',
+    tapPlay: 'Áudio pronto. Aperte o play.',
     fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).',
     lucky: 'Sorte',
     remix: 'Outra mistura',
@@ -44,6 +51,10 @@ const L = {
     pngFail: 'Não deu pra gerar a imagem. Tente um tamanho menor.',
   },
   en: {
+    look: 'Drawing', bars: 'Bars', middle: 'Middle', line: 'Line', circle: 'Circle', rings: 'Rings', scatter: 'Scattered',
+    rise: 'Rise speed', fall: 'Fall speed', floor: 'Lowest height', gap: 'Gap between bars', thick: 'Line thickness', hole: 'Hole in the middle', spin: 'Turn the circle', block: 'Block size',
+    detail: 'Finish', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells', contrast: 'Contrast', none: 'No gap', every: '1 in every {n}',
+    tapPlay: 'Audio ready. Press play.',
     fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG).",
     lucky: 'Lucky',
     remix: 'Another mix',
@@ -110,6 +121,7 @@ const soundState = {
   sensitivity: 1.4,
   smoothing: 0.75,
   colorResponse: 0.6,
+  ...FEEL,
 };
 
 let cleanupLang = null;
@@ -277,11 +289,12 @@ export const soundTilesModule = {
       forLink: (snap) => ({ s: snap.s, p: linkPattern(snap.p) }),
       cleanLink: (snap) => {
         if (!snap.s) return null;
-        const ranges = { sensitivity: [0.1, 10], colorResponse: [0.2, 1.5], smoothing: [0, 0.9] };
+        const ranges = { sensitivity: [0.1, 10], colorResponse: [0.2, 1.5], smoothing: [0, 0.95], shapeScale: [0.05, 3], rise: [0.02, 1], fall: [0.005, 1], floor: [0, 1], gap: [0, 8], thick: [0.01, 1], hole: [0, 1], spin: [0, 360], block: [1, 16], minSize: [0, 1], jitter: [0, 2], empty: [0, 0.95], contrast: [0.1, 6] };
         const lists = {
           colorMode: ['grayscale', 'palette', 'custom', 'gradient'],
           symmetry: ['none', 'mirror-h', 'mirror-full'],
           barsAxis: ['vertical', 'horizontal'],
+          look: LOOKS,
         };
         return { s: cleanSettings(snap.s, ranges, lists), p: cleanPattern(snap.p, themes) };
       },
@@ -350,8 +363,19 @@ export const soundTilesModule = {
 
     // Sorte: só o visual, em faixas que funcionam. A fonte, o volume, a
     // sensibilidade e a suavização são de quem está ouvindo: ficam.
-    function lucky() {
+    let luckyTurn = 0;
+    async function lucky() {
+      const turn = ++luckyTurn;
       history.record(); // cliques rápidos: a versão atual não se perde
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected, least: 0.15, settle: 160 });
+      } finally {
+        history.resume();
+      }
+      if (turn === luckyTurn && canvas.isConnected) history.record();
+    }
+    function rollLucky() {
       luckyTheme(themes);
       const gradient = Math.random() < 0.35;
       Object.assign(soundState, {
@@ -364,6 +388,18 @@ export const soundTilesModule = {
         barsAxis: pick(['vertical', 'vertical', 'horizontal']),
         colorMode: gradient ? 'gradient' : 'palette',
         invert: false,
+        // subida, descida e altura mínima são de quem está ouvindo
+        ...FEEL,
+        rise: soundState.rise,
+        fall: soundState.fall,
+        floor: soundState.floor,
+        look: pick(['bars', 'bars', 'middle', 'line', 'circle', 'circle', 'rings', 'scatter']),
+        gap: Math.random() < 0.3 ? pick([1, 2, 3]) : 0,
+        thick: pick([0.1, 0.18, 0.3]),
+        hole: pick([0, 0.18, 0.3, 0.5]),
+        block: pick([2, 3, 4, 5]),
+        minSize: Math.random() < 0.25 ? pick([0.2, 0.4]) : 0,
+        jitter: Math.random() < 0.25 ? pick([0.2, 0.5]) : 0,
       });
       if (gradient) soundState.gradientColors = themeGradient();
       buildSidebar();
@@ -580,8 +616,10 @@ export const soundTilesModule = {
         }
         updateSourceHint();
         refreshMicSelect();
-        playButton.el.setAttribute('aria-label', t('soundPauseButton'));
-        playButton.el.querySelector('.control-button-icon').innerHTML = PAUSE_ICON;
+        const playing = engine.isFilePlaying();
+        if (!playing) showToast(tl('tapPlay'));
+        playButton.el.setAttribute('aria-label', playing ? t('soundPauseButton') : t('soundPlayButton'));
+        playButton.el.querySelector('.control-button-icon').innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
         playerBlock.hidden = false;
         fileNameEl.textContent = engine.getFileName();
         updatePlayerProgress();
@@ -951,9 +989,11 @@ export const soundTilesModule = {
         resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
-          min: 20,
-          max: 140,
-          step: 5,
+          min: 5,
+          max: 300,
+          step: 1,
+          soft: true,
+          def: 100,
           value: Math.round(soundState.shapeScale * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -988,6 +1028,17 @@ export const soundTilesModule = {
       // ver comentário grandão em engine.js sobre colorResponse), suavização
       // (repassada direto pro AnalyserNode.smoothingTimeConstant — sem isso
       // o padrão "treme" quadro a quadro) e o eixo das barras.
+      const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(soundState[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { soundState[key] = v / 100; applyOptionsAndMaybePalette(); }, ...more }).el;
+      const look = soundState.look;
+      const striped = ['bars', 'middle', 'line'].includes(look);
+      const lookElements = [
+        createSegmented({ label: tl('look'), options: LOOKS.map((v) => ({ value: v, label: tl(v) })), value: look, onChange: (v) => { history.record(); soundState.look = v; buildSidebar(); applyOptionsAndMaybePalette(); } }).el,
+        ...(striped ? [createSlider({ label: tl('gap'), min: 0, max: 8, step: 1, value: soundState.gap, formatValue: (v) => (v ? tl('every').replace('{n}', v + 1) : tl('none')), onChange: (v) => { soundState.gap = v; applyOptionsAndMaybePalette(); } }).el] : []),
+        ...(look === 'scatter' ? [createSlider({ label: tl('block'), min: 1, max: 16, step: 1, value: soundState.block, onChange: (v) => { soundState.block = v; applyOptionsAndMaybePalette(); } }).el] : []),
+        ...(look === 'line' ? [pct('thick', 1, 100)] : []),
+        ...(look === 'circle' ? [pct('hole', 0, 100), createSlider({ label: tl('spin'), min: 0, max: 360, step: 1, value: soundState.spin, formatValue: (v) => `${v}°`, onChange: (v) => { soundState.spin = v; applyOptionsAndMaybePalette(); } }).el] : []),
+      ];
+      sidebar.appendChild(createSection(tl('look'), lookElements, { id: 'snd-look' }));
       const audioElements = [
         createSlider({
           label: t('soundSensitivityLabel'),
@@ -1007,7 +1058,7 @@ export const soundTilesModule = {
           label: t('soundColorResponseLabel'),
           min: 20,
           max: 150,
-          step: 5,
+          step: 1,
           // quanto do gradiente base→ponta a barra percorre — MENOR = fica
           // mais perto da cor da base o tempo todo (pouca variação),
           // MAIOR = a ponta da barra chega mais longe no gradiente, mesmo
@@ -1022,8 +1073,8 @@ export const soundTilesModule = {
         createSlider({
           label: t('soundSmoothingLabel'),
           min: 0,
-          max: 90,
-          step: 5,
+          max: 95,
+          step: 1,
           value: Math.round(soundState.smoothing * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -1047,7 +1098,7 @@ export const soundTilesModule = {
           label: t('videoTrailLabel'),
           min: 0,
           max: 95,
-          step: 5,
+          step: 1,
           value: Math.round(soundState.trail * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -1065,7 +1116,9 @@ export const soundTilesModule = {
           },
         }).el,
       ];
+      audioElements.splice(3, 0, pct('rise', 2, 100), pct('fall', 1, 100), pct('floor', 0, 100));
       sidebar.appendChild(createSection(t('soundAudioSection'), audioElements, { id: 'audio' }));
+      sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
 
       // o mesmo seletor de tema de todas as abas
       const themeSelect = createPatternTheme({

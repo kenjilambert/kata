@@ -113,6 +113,32 @@ export function heightCount(options) {
   return heightAxisMirrored(options) ? Math.ceil(n / 2) : n;
 }
 
+// Como o som vira desenho. 'bars' é o equalizador de sempre.
+export const LOOKS = ['bars', 'middle', 'line', 'circle', 'rings', 'scatter'];
+export const FEEL = { look: 'bars', rise: 0.6, fall: 0.12, floor: 0, gap: 0, thick: 0.18, hole: 0.18, spin: 0, block: 3, minSize: 0, jitter: 0, empty: 0, contrast: 1 };
+const dice = (i, salt) => {
+  let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+};
+// separa mais o que toca do que está quieto
+const punch = (v, cut) => Math.min(1, Math.max(0, (v - cut) / (0.72 - cut)));
+// o quanto a casa acende, de 0 a 1. `at` é onde ela está: b = que barra (0..1),
+// h = altura nela (0..1), x e y a partir do centro em meios lados
+export function lookAt(o, at, level) {
+  const inside = (h, lv) => (h < lv ? Math.max(0, 1 - (h / Math.max(lv, 1e-6)) * o.colorResponse) : 0);
+  if (o.look === 'middle') return inside(Math.abs(at.h - 0.5) * 2, level(at.b));
+  if (o.look === 'line') return Math.max(0, 1 - Math.abs(at.h - level(at.b) * 0.96) / Math.max(0.01, o.thick));
+  // sorteado: blocos de casas, cada um preso num pedaço do som
+  if (o.look === 'scatter') return punch(level(dice(at.block, 17)), 0.12);
+  const r = Math.hypot(at.x, at.y);
+  if (o.look === 'rings') return punch(level(Math.min(0.999, r / 1.35)), 0.1);
+  // círculo: as barras saem do meio, os dois lados iguais
+  if (r < o.hole) return 0;
+  const a = Math.abs((((Math.atan2(at.x, -at.y) / Math.PI + (o.spin / 180) + 1) % 2) + 2) % 2 - 1);
+  return inside((r - o.hole) / Math.max(0.05, 1.12 - o.hole), level(Math.min(0.999, a)));
+}
+
 // "pintor": guarda o cache de formas por célula e expõe paint(). É um
 // objeto (não uma função solta) por causa desse cache — quem desenha
 // (runtime.js) cria UM pintor e chama paint() a cada quadro.
@@ -153,6 +179,11 @@ export function createSoundPainter() {
     const vertical = options.barsAxis === 'vertical';
     const heightMirrored = heightAxisMirrored(options);
     rebuildCellShapesIfNeeded(options);
+    const o = { ...FEEL, ...options };
+    const half = Math.max(1, Math.min(cols, rows) / 2);
+    const size = Math.max(1, Math.round(o.block)); // lado do bloco, em casas
+    const lift = (v) => o.floor + (1 - o.floor) * v;
+    const level01 = (b) => lift(levels[Math.min(levels.length - 1, Math.floor(b * levels.length))] || 0);
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -168,7 +199,9 @@ export function createSoundPainter() {
         // Com a altura dobrada, a coordenada dobrada já é a distância até a
         // borda mais perto: a barra cresce das 2 bordas pro meio.
         const heightIndex = vertical ? (heightMirrored ? sr : rows - 1 - sr) : sc;
-        const level = levels[band] || 0; // 0-1, já suavizado
+        const id = r * cols + c;
+        if (o.empty && dice(id, 5) < o.empty) continue;
+        const level = lift(levels[band] || 0); // 0-1, já suavizado
 
         // célula "acesa" (dentro da altura ATUAL da barra) ou não. A cor
         // segue um gradiente da base (1) até a ponta da barra, normalizado
@@ -182,10 +215,19 @@ export function createSoundPainter() {
         // slider "Resposta das cores".
         const barHeight = Math.max(1, Math.round(level * hCount));
         const filled = heightIndex < barHeight;
-        const value = filled ? Math.max(0, 1 - (heightIndex / barHeight) * options.colorResponse) : 0;
+        let value = filled ? Math.max(0, 1 - (heightIndex / barHeight) * options.colorResponse) : 0;
+        if (o.look !== 'bars') {
+          const at = { block: Math.floor(r / size) * 4099 + Math.floor(c / size), b: (band + 0.5) / Math.max(1, levels.length), h: vertical ? (rows - 0.5 - r) / rows : (c + 0.5) / cols, x: (c + 0.5 - cols / 2) / half, y: (r + 0.5 - rows / 2) / half };
+          value = Math.min(1, lookAt(o, at, level01));
+        }
+        // vão entre as barras: uma casa vazia a cada tantas
+        if (o.gap && ['bars', 'middle', 'line'].includes(o.look) && band % (o.gap + 1) === o.gap) value = 0;
+        if (value > 0 && o.jitter) value = Math.min(1, Math.max(0, value + (dice(id, 9) - 0.5) * o.jitter));
+        if (value > 0 && o.contrast !== 1) value = Math.min(1, Math.max(0, 0.5 + (value - 0.5) * o.contrast));
 
         const base = options.invert ? 1 - value : value;
-        const scale = options.colorMode === 'gradient' ? options.shapeScale : base * options.shapeScale;
+        const scale = options.colorMode === 'gradient' ? options.shapeScale : (value > 0 || options.invert ? o.minSize + (1 - o.minSize) * base : o.minSize * 0.35) * options.shapeScale;
+        if (scale <= 0.004) continue;
 
         let color;
         if (options.colorMode === 'gradient') {
@@ -198,7 +240,7 @@ export function createSoundPainter() {
           color = options.inkColor;
         }
 
-        const { shapeKey, orientation } = cellAssignments[r * cols + c];
+        const { shapeKey, orientation } = cellAssignments[id];
         const cx = offX + c * cellSize + cellSize / 2;
         const cy = offY + r * cellSize + cellSize / 2;
         drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);

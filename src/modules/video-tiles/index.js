@@ -12,6 +12,9 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
+import { createSegmented } from '../../ui/controls/segmented.js';
+import { SEES, TONE } from './tone.js';
+import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
@@ -97,6 +100,7 @@ const videoState = {
   invert: false,
   trail: 0,
   symmetry: 'none',
+  ...TONE,
 };
 
 let cleanupLang = null;
@@ -117,6 +121,10 @@ let cleanupResize = null;
 // nome técnico do erro (NotAllowedError...) em inglês
 const L = {
   pt: {
+    picture: 'Imagem', sees: 'O que vira forma', light: 'Luz', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
+    bright: 'Brilho', contrast: 'Contraste', cut: 'Apagar o escuro', levels: 'Degraus de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Sem degraus',
+    zoom: 'Aproximar', panX: 'Enquadrar pro lado', panY: 'Enquadrar na altura',
+    detail: 'Acabamento', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias',
     camDenied: 'A câmera foi bloqueada. Libere o acesso nas permissões do navegador.',
     camNotFound: 'Nenhuma câmera encontrada.',
     camBusy: 'A câmera está em uso por outro app.',
@@ -130,6 +138,10 @@ const L = {
     pngFail: 'Não deu pra gerar a imagem. Tente um tamanho menor.',
   },
   en: {
+    picture: 'Picture', sees: 'What becomes shapes', light: 'Light', edges: 'Outline', motion: 'Movement', gain: 'Strength',
+    bright: 'Brightness', contrast: 'Contrast', cut: 'Clear the dark', levels: 'Light steps', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'No steps',
+    zoom: 'Zoom in', panX: 'Frame sideways', panY: 'Frame up and down',
+    detail: 'Finish', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
     camDenied: 'Camera blocked. Allow access in the browser permissions.',
     camNotFound: 'No camera found.',
     camBusy: 'The camera is in use by another app.',
@@ -376,8 +388,9 @@ export const videoTilesModule = {
         const lists = {
           colorMode: ['grayscale', 'source', 'palette', 'custom', 'gradient'],
           symmetry: SYMMETRY_VALUES,
+          sees: SEES,
         };
-        return { s: cleanSettings(snap.s, {}, lists), p: cleanPattern(snap.p, themes) };
+        return { s: cleanSettings(snap.s, { shapeScale: [0.05, 3], gain: [0.1, 8], bright: [-1, 1], contrast: [0.1, 6], cut: [0, 1], levels: [0, 12], vivid: [0, 5], sharp: [0, 5], minSize: [0, 1], jitter: [0, 2], empty: [0, 0.95], zoom: [1, 8], panX: [0, 1], panY: [0, 1] }, lists), p: cleanPattern(snap.p, themes) };
       },
     });
     const offHistoryKeys = history.listenKeys();
@@ -443,8 +456,19 @@ export const videoTilesModule = {
 
     // Sorte: só o visual, em faixas em que a imagem ainda se reconhece. A
     // câmera e o vídeo ficam como estão.
-    function lucky() {
+    let luckyTurn = 0;
+    async function lucky() {
+      const turn = ++luckyTurn;
       history.record(); // cliques rápidos: a versão atual não se perde
+      history.pause();
+      try {
+        await rollUntilSeen({ roll: rollLucky, canvas: () => canvas, ok: () => turn === luckyTurn && canvas.isConnected, least: 0.17, settle: 120 });
+      } finally {
+        history.resume();
+      }
+      if (turn === luckyTurn && canvas.isConnected) history.record();
+    }
+    function rollLucky() {
       luckyTheme(themes);
       const mode = pick(['palette', 'palette', 'gradient', 'source']);
       Object.assign(videoState, {
@@ -455,6 +479,15 @@ export const videoTilesModule = {
         symmetry: pick(['none', 'none', 'none', 'mirror-h', 'mirror-full']),
         colorMode: mode,
         invert: false,
+        // o enquadramento é da pessoa: fica
+        ...Object.fromEntries(Object.entries(TONE).filter(([k]) => !['zoom', 'panX', 'panY'].includes(k))),
+        sees: pick(['light', 'light', 'light', 'edges']),
+        gain: 1.6,
+        contrast: pick([1, 1, 1.3, 1.8]),
+        levels: Math.random() < 0.25 ? pick([3, 4, 5]) : 0,
+        vivid: pick([1, 1, 1.5, 2]),
+        minSize: Math.random() < 0.3 ? pick([0.15, 0.3]) : 0,
+        jitter: Math.random() < 0.25 ? pick([0.2, 0.5]) : 0,
       });
       if (mode === 'gradient') videoState.gradientColors = themeGradient();
       buildSidebar();
@@ -692,9 +725,11 @@ export const videoTilesModule = {
         resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
-          min: 20,
-          max: 140,
-          step: 5,
+          min: 5,
+          max: 300,
+          step: 1,
+          soft: true,
+          def: 100,
           value: Math.round(videoState.shapeScale * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -731,12 +766,27 @@ export const videoTilesModule = {
       });
       sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
 
+      const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(videoState[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { videoState[key] = v / 100; applyOptionsAndMaybePalette(); }, ...more }).el;
+      const pictureElements = [
+        createSegmented({ label: tl('sees'), options: SEES.map((v) => ({ value: v, label: tl(v) })), value: videoState.sees, onChange: (v) => { history.record(); videoState.sees = v; buildSidebar(); applyOptionsAndMaybePalette(); } }).el,
+        ...(videoState.sees !== 'light' ? [pct('gain', 10, 800, { soft: true, def: 100 })] : []),
+        pct('bright', -100, 100),
+        pct('contrast', 10, 600, { soft: true, def: 100 }),
+        pct('cut', 0, 100),
+        createSlider({ label: tl('levels'), min: 1, max: 12, step: 1, value: videoState.levels || 1, formatValue: (v) => (v > 1 ? String(v) : tl('smooth')), onChange: (v) => { videoState.levels = v > 1 ? v : 0; applyOptionsAndMaybePalette(); } }).el,
+        pct('vivid', 0, 500, { soft: true, def: 100 }),
+        pct('sharp', 0, 500, { soft: true, def: 0 }),
+        pct('zoom', 100, 800, { soft: true, def: 100 }),
+        pct('panX', 0, 100),
+        pct('panY', 0, 100),
+      ];
+      sidebar.appendChild(createSection(tl('picture'), pictureElements, { id: 'vid-picture' }));
       const effectsElements = [
         createSlider({
           label: t('videoTrailLabel'),
           min: 0,
           max: 95,
-          step: 5,
+          step: 1,
           value: Math.round(videoState.trail * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
@@ -755,6 +805,7 @@ export const videoTilesModule = {
         }).el,
       ];
       sidebar.appendChild(createSection(t('videoEffectsSection'), effectsElements, { id: 'effects' }));
+      sidebar.appendChild(createSection(tl('detail'), [pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'vid-detail' }));
 
       // "Tema" — mesmo dicionário/lógica do Azulejo (core/themes.js):
       // aplica direto no patternState compartilhado, então troca de tema
