@@ -2400,7 +2400,9 @@ export function createObjectEngine(outputCanvas) {
     // Limite por área: na prévia ~6 Mpx (tela HiDPI travava a placa), na
     // exportação ~16 Mpx; e nunca mais de 4096 de lado
     const budget = liveComposite ? 6e6 : 16e6;
-    const ss = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h), Math.sqrt(budget / (w * h)))) : 1;
+    const sharp = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h), Math.sqrt(budget / (w * h)))) : 1;
+    // aparelho que não acompanha: menos pontos só enquanto se mexe
+    const ss = liveComposite && !recorder && !recDims ? Math.max(Math.min(sharp, 0.5), sharp * lean) : sharp;
     const gw = Math.round(w * ss);
     const gh = Math.round(h * ss);
     if (glCanvas.width !== gw || glCanvas.height !== gh) renderer.setSize(gw, gh, false);
@@ -2832,11 +2834,41 @@ export function createObjectEngine(outputCanvas) {
       recLoop = null;
       end?.();
     }
-    if (dirty || isAnimated()) {
+    const busy = isAnimated() || dirty;
+    if (busy) {
       dirty = false;
+      pace(ts);
       renderNow();
+    } else if (lean < 1 && moving) {
+      // parou: a imagem parada sai inteira
+      const was = lean;
+      lean = 1;
+      renderNow();
+      lean = was;
     }
+    moving = busy;
     rafId = requestAnimationFrame(loop);
+  }
+  // mede o ritmo a cada 20 quadros seguidos: abaixo de ~40 por segundo tira
+  // pontos do 3D, sobrando fôlego devolve. A troca é rara, pra não piscar
+  let lean = 1;
+  let moving = false;
+  let paceAt = 0;
+  let paceN = 0;
+  let calm = 0;
+  function pace(ts) {
+    if (!moving || recorder || document.hidden) return void (paceN = 0);
+    if (!paceN++) return void (paceAt = ts);
+    if (paceN <= 20) return;
+    const ms = (ts - paceAt) / 20;
+    paceN = 0;
+    if (ms > 25) {
+      calm = 0;
+      lean = Math.max(0.5, lean * 0.8);
+    } else if (ms < 17.5 && lean < 1 && ++calm > 12) {
+      calm = 0;
+      lean = Math.min(1, lean * 1.12);
+    }
   }
 
   return {

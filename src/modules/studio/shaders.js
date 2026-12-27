@@ -16,6 +16,8 @@ uniform sampler2D uT,uIcons,uAux,uNoise,uPaint; uniform float uOwn[64];
 uniform vec2 uRes,uC; uniform float uP[16]; uniform float uPh,uMv,uU,uDot; uniform float uCov[16];
 uniform vec3 uPal[8],uRamp[8],uBg; uniform int uPn,uRn,uIn,uW;
 #define SL(u,l) textureLod(uT,u,l)
+// voltas inteiras: o que gira ou corre só emenda no fim se der volta completa
+#define TURN (uMv>0.?max(1.,floor(uMv+.5)):0.)
 #define S(u) textureLod(uT,u,0.)
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -108,8 +110,39 @@ float tri(float x){return abs(fract(x)*2.-1.);}
 // espaço em que distância entre números parece distância pro olho
 vec3 lab(vec3 s){ vec3 c=mix(s/12.92,pow((s+.055)/1.055,vec3(2.4)),step(.04045,s)); vec3 m=pow(max(vec3(0.),vec3(dot(c,vec3(.4122215,.5363325,.0514460)),dot(c,vec3(.2119035,.6806995,.1073970)),dot(c,vec3(.0883025,.2817188,.6299787)))),vec3(1./3.)); return vec3(dot(m,vec3(.2104543,.7936178,-.0040720)),dot(m,vec3(1.9779985,-2.4285922,.4505937)),dot(m,vec3(.0259040,.7827718,-.8086758))); }
 float bayer(vec2 p,int n){ float r=0.,k=1.; for(int i=0;i<n;i++){ vec2 b=mod(floor(p/exp2(float(n-1-i))),2.); r+=k*(b.x==b.y?b.x*1.:2.+b.y)*1.; k*=4.; } return (r+.5)/k; }
+// os desenhos novos: um número de 0 a 1 por ponto, cada tom com a sua parte
+vec2 cel(vec2 p,float ph){ vec2 i=floor(p); float a=9.,b=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=i+vec2(x,y); vec2 o=vec2(hash(g),hash(g+17.3)); o=.5+.38*sin(6.2831853*(o+ph)); float d=length(g+o-p); if(d<a){b=a;a=d;} else b=min(b,d); } return vec2(a,b); }
+float more(int P,vec2 q,vec2 r,float s,vec2 C,float ph){
+  if(P==37) return bayer(q,4);
+  vec2 k=r/s, z=q/s; vec2 f=fract(k)-.5, g=fract(z)-.5, id=floor(z);
+  if(P==38){ float d=abs(f.x)+abs(f.y); return fract(d*.999+0.)*1.; }
+  if(P==39){ float w=floor(k.y/.866); vec2 h=vec2(fract(k.x+mod(w,2.)*.5)-.5,k.y-(w+.5)*.866); float d=length(h)/.62; return clamp(d*d*.95,0.,1.); }
+  if(P==40){ float d=max(abs(f.x),abs(f.y))*2.; return d*d; }
+  if(P==41){ float d=min(abs(f.x),abs(f.y))*2., e=max(abs(f.x),abs(f.y))*2.; return clamp(d*.85+e*e*.3,0.,1.); }
+  if(P==42){ vec2 t=vec2(k.x-k.y*.57735,k.y*1.1547); vec2 u=fract(t); if(u.x+u.y>1.) u=1.-u; float m=min(min(u.x,u.y),1.-u.x-u.y)*3.; float up=step(1.,fract(t.x)+fract(t.y)); return up>.5?.5+.5*(1.-m):.5*m; }
+  if(P==43){ float w=floor(k.y*2.); vec2 b=vec2(fract(k.x+mod(w,2.)*.5)-.5,fract(k.y*2.)-.5); float d=min((.5-abs(b.x))*2.,.5-abs(b.y))*2.; float h=hash(vec2(floor(k.x+mod(w,2.)*.5),w)); return clamp(d<.16?.02+d:.2+.78*fract(h+d*.35-ph),0.,1.); }
+  if(P==44){ vec2 h=vec2(1.,1.7320508); vec2 a=mod(z,h)-h*.5, b=mod(z-h*.5,h)-h*.5; vec2 e=dot(a,a)<dot(b,b)?a:b; e=abs(e); float d=max(dot(e,vec2(.5,.8660254)),e.x)*2.; return fract(d*.999-ph*(uMv>0.?1.:0.)); }
+  if(P==45) return tri(k.y+tri(k.x*.5)*1.-ph);
+  if(P==46){ float w=floor(k.x); float e=mod(w,2.)<.5?1.:-1.; return tri((k.y+e*(fract(k.x)-.5))*1.5-ph); }
+  if(P==47){ float a=mod(id.x+id.y,2.); vec2 i2=floor(z*2.); float b=mod(i2.x+i2.y,2.); vec2 i3=floor(z*4.); float c=mod(i3.x+i3.y,2.); return clamp((a*4.+b*2.+c+bayer(q,1))/8.,0.,1.); }
+  if(P==48) return tri(length(g)*2.6-ph+hash(id)*.0);
+  if(P==49){ vec2 d=q-C; float n=max(4.,floor(720./s)); return tri(atan(d.y,d.x)/6.2831853*n+ph*(uMv>0.?1.:0.)); }
+  if(P==50){ if(hash(id+2.3)>.5) g.x=-g.x; float d=min(abs(length(g-.5)-.5),abs(length(g+.5)-.5)); return clamp(d*2.6,0.,1.); }
+  if(P==51){ vec2 b=floor(z*.5); vec2 u=mod(b.x+b.y,2.)<.5?z:z.yx; return tri(u.x*1.5-ph)*.72+.28*tri(u.y*.5); }
+  if(P==52){ float a=atan(g.y,g.x)+hash(id)*6.28*0.; float m=abs(fract(a/6.2831853*4.+.5)-.5)*2.; float d=length(g)*(1.+(1.-m)*0.+m*2.2); return clamp(d*1.05,0.,1.); }
+  if(P==53){ float h=hash(vec2(q.x,3.)); float l=s*(1.5+3.*hash(vec2(q.x,9.))); return pow(fract(q.y/l+h-ph*(1.+floor(h*2.99))),.8); }
+  if(P==54){ float n=noise(vec2(k.x*.22,k.y*.5))*3.2+noise(vec2(k.x*.7,k.y*1.6)+9.)*.5; return tri(k.y*.8+n-ph); }
+  if(P==55){ float d=cel(z,ph).x; return clamp(d*d*1.5,0.,1.); }
+  if(P==56){ vec2 d=cel(z,ph); return clamp((d.y-d.x)*1.5,0.,1.); }
+  if(P==57){ float h=hash(id+5.1); vec2 a=abs(g); float d=h<.34?a.y:h<.68?a.x:h<.86?min(a.x,a.y):length(g)*1.0; float n=h>.86?abs(length(g)-.26):d; return clamp(n*2.1,0.,1.); }
+  if(P==58){ float y=mod(q.y,4.); return (y<1.?.05:y<2.?.55:y<3.?.3:.8)+.18*mod(q.x+floor(q.y*.5),2.); }
+  if(P==59){ float y=q.y, l=max(2.,floor(s*.7)); float o=floor(hash(vec2(y,1.))*l); return hash(vec2(floor((q.x+o)/l)+floor(ph*12.)*7.,y)); }
+  if(P==60){ vec2 d=q-C; float o=s*(3.+2.*sin(ph*6.2831853)); return clamp(.5+.25*(sin(length(d-vec2(o,0.))/s*6.2831853)+sin(length(d+vec2(o,0.))/s*6.2831853)),0.,1.); }
+  if(P==61){ float t=ph*6.2831853; float v=sin(z.x*1.3+t)+sin(z.y*1.1-t)+sin((z.x+z.y)*.8+t)+sin(length(z-C/s)*1.7-t); return clamp(.5+v*.18,0.,1.); }
+  return clamp(min(tri(k.x-ph),tri(k.y+ph))*1.7,0.,1.);
+}
 float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
-  int P=int(uP[0]); float ph=uMv*uPh/6.2831853; float a=radians(uP[7]);
+  int P=int(uP[0]); float ph=TURN*uPh/6.2831853; float a=radians(uP[7]);
   if(P<2){
     vec2 id=floor(q/s), f=(q+.5)/s-id; int L;
     if(P==1) L=int(mod(id.x+id.y*3.,float(max(1,uIn))));
@@ -129,14 +162,15 @@ float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
   if(P==12){ vec2 k=r/s*6.2831853; return .5-.25*(cos(k.x)+cos(k.y)); }
   if(P==13) return tri(r.y/s-ph);
   if(P==23){ ivec2 k=ivec2(mod(q+floor(vec2(ph*8.,0.)),8.)); return (uOwn[k.y*8+k.x]+.5+(bayer(q,1)-.5)*.02)/8.; }
+  if(P>36) return more(P,q,r,s,C,ph);
   return min(tri(r.y/s-ph),.45+.55*tri(r.x/s+ph));
 }
 vec4 fx(vec2 uv){
   vec2 P=vec2(uv.x,1.-uv.y)*uRes; vec2 C=vec2(uC.x,1.-uC.y)*uRes; float D=uDot; int gr=int(uP[10]); int pat=int(uP[0]);
-  if(gr>0&&(pat<15||pat==23)){ float M=gr<3?16.:8.; vec2 b=(floor(P/(D*M))+.5)*D*M; float k=gr==1?b.x/uRes.x:gr==2?b.y/uRes.y:gr==3?length(b-C)/(.6*max(uRes.x,uRes.y)):lum(SL(vec2(b.x,uRes.y-b.y)/uRes,log2(D*M)).rgb); D*=exp2(floor(clamp(k,0.,.999)*(log2(M)+1.))); }
+  if(gr>0&&(pat<15||pat==23||pat>36)){ float M=gr<3?16.:8.; vec2 b=(floor(P/(D*M))+.5)*D*M; float k=gr==1?b.x/uRes.x:gr==2?b.y/uRes.y:gr==3?length(b-C)/(.6*max(uRes.x,uRes.y)):lum(SL(vec2(b.x,uRes.y-b.y)/uRes,log2(D*M)).rgb); D*=exp2(floor(clamp(k,0.,.999)*(log2(M)+1.))); }
   vec2 q=floor(P/D), c=(q+.5)*D; float M_=modAt(vec2(c.x,uRes.y-c.y))*uMa; vec2 qm=(pat>1&&pat<7)||pat==13||pat==14?q+vec2(0.,M_*max(2.,uP[2])*1.1)*rot(radians(uP[7])):q; vec3 col=SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,D))).rgb; float mt=qm==q?M_*.55:0.; if(uP[3]==2.||uP[3]==4.) col+=mt*.45;
   int cm=int(uP[3]); vec3 o=col, under=uBg; int ix=0; int n=max(1,uRn);
-  if(pat>=15&&pat<23){
+  if((pat>=15&&pat<23)||(pat>23&&pat<37)){
     ivec2 sz=textureSize(uAux,0); o=texelFetch(uAux,ivec2(int(q.x),sz.y-1-int(q.y)),0).rgb;
     float bd=9.; for(int i=0;i<8;i++){ if(i>=n) break; float d=distance(o,uRamp[i]); if(d<bd){bd=d;ix=i;} }
   } else {

@@ -32,11 +32,26 @@ export const STYLES = [
   { id: 'window', n: ['Janelas', 'Windows'], stack: () => [makeFx('window', { count: 2, out: 1 }), at(dither({ pat: P.spiral, dot: 2, size: 11, color: 1, order: 2 }), 0)] },
   { id: 'litglass', n: ['Vidro com luz', 'Lit glass'], stack: () => [makeFx('litglass', { wire: 35 })] },
   { id: 'litdots', n: ['Luz pontilhada', 'Dotted light'], stack: () => [makeFx('litglass', { kind: 4, size: 34, amt: 130, glow: 130, spread: 80, blur: 20, dim: 55, how: 1 }), dither({ pat: P.sand, dot: 2, color: 2 })] },
+  { id: 'quads', n: ['Mosaico vivo', 'Living mosaic'], stack: () => [makeFx('quads')] },
+  { id: 'vitral', n: ['Vitral', 'Stained glass'], stack: () => [makeFx('vitral')] },
+  { id: 'swell', n: ['Xadrez inchado', 'Swollen checks'], stack: () => [makeFx('swell')] },
+  { id: 'chrome', n: ['Metal líquido', 'Liquid metal'], stack: () => [makeFx('chrome')] },
+  { id: 'crt', n: ['Tela de tubo', 'CRT screen'], stack: () => [makeFx('crt')] },
+  { id: 'crtold', n: ['TV velha', 'Old TV'], stack: () => [makeFx('vhs', { osd: 1 }), makeFx('crt', { size: 4, kind: 1, curve: 34, roll: 25, glow: 80, disp: 0, gain: 165, con: 105 })] },
+  { id: 'vhs', n: ['Fita VHS', 'VHS tape'], stack: () => [makeFx('vhs')] },
+  { id: 'vhsrec', n: ['Filmadora', 'Camcorder'], stack: () => [makeFx('vhs', { osd: 2, wear: 45, track: 15, foot: 60, fade: 15, sharp: 150 })] },
+  { id: 'bands', n: ['Forma por tom', 'Shape by tone'], stack: () => [makeFx('bands')] },
+  { id: 'gouge', n: ['Xilogravura', 'Woodcut'], stack: () => [makeFx('gouge')] },
+  { id: 'papers', n: ['Papel recortado', 'Cut paper'], stack: () => [makeFx('papers')] },
+  { id: 'bloom', n: ['Flor pontilhada', 'Dotted flower'], stack: () => [makeFx('petals', { sh: 130 }), dither({ pat: P.grid4, dot: 3, color: 2 })] },
+  { id: 'alive', n: ['Letras vivas', 'Living letters'], stack: () => [makeFx('shimmer', { amt: 110 }), dither({ pat: P.letters, dot: 2, size: 30, color: 0, flat: 10 })] },
+  { id: 'lamps', n: ['Pontos acesos', 'Glowing dots'], stack: () => [dither({ pat: P.balls, dot: 1, size: 12, angle: 0, color: 0, flat: 10 }), makeFx('glow', { amt: 90 })] },
+  { id: 'fall', n: ['Chuva de formas', 'Falling shapes'], stack: () => [makeFx('fall'), dither({ pat: P.sand, dot: 2, color: 2 })] },
 ];
 
 const pickOf = (a, rnd) => a[Math.floor(rnd() * a.length)];
-const ENDS = ['dither', 'dither', 'dither', 'dither', 'dither', 'inks', 'tiles', 'contour', 'blocks'];
-const STARTS = ['tunnel', 'window', 'relief', 'echo', 'grid', 'wave', 'swirl', 'lens', 'glass', 'melt', 'stretch', 'flow', 'slices', 'shuffle', 'sort', 'scan', 'mirror', 'litglass', 'litglass', 'grad', 'grad', 'grad', 'grad'];
+const ENDS = ['dither', 'dither', 'dither', 'dither', 'dither', 'dither', 'inks', 'tiles', 'contour', 'blocks', 'bands', 'gouge', 'papers', 'crt', 'vhs'];
+const STARTS = ['tunnel', 'window', 'relief', 'echo', 'grid', 'wave', 'swirl', 'lens', 'glass', 'melt', 'stretch', 'flow', 'slices', 'shuffle', 'sort', 'scan', 'mirror', 'litglass', 'petals', 'fall', 'shimmer', 'grad', 'grad', 'grad', 'grad'];
 
 /** Uma receita sorteada: 0 a 2 distorções e um acabamento nas cores do tema. */
 export function recipe(rnd = Math.random) {

@@ -22,14 +22,14 @@ export const MURAL = ({ r, n, s, d }) => [
     id: 'plates', g: 'kata', n: ['Placas que viram', 'Flipping plates'], ramp: 'order',
     p: [n('n', 'Placas', 'Plates', 2, 80, 1, 10, 5, 20), r('amt', 'Quantas viram', 'How many flip', 0, 100, 1, 55, '%', 25, 80), r('open', 'Virada', 'Flip', 0, 200, 1, 100, '%', 50, 170), s('dir', 'Direção', 'Direction', [['Lado', 'Sideways'], ['Altura', 'Upright'], ['As duas', 'Both']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 10, 70), d()],
     glsl: `${TONE} vec4 fx(vec2 uv){ float z=uP[0]; vec2 g=Q(uv)*z, id=floor(g), f=g-id-.5; float h=hash(id+uP[5]), h2=hash(id*1.7+uP[5]+9.); if(h>uP[1]*.01) return S(uv);
-        float a=h2*uP[2]*.0314159+uMv*(uPh+(id.x+id.y)*.35); float c=cos(a), k=max(.001,abs(c)); int D=int(uP[3]); bool up=D==1||(D==2&&h2>.5); vec2 q=f; if(up) q.y/=k; else q.x/=k; if(max(abs(q.x),abs(q.y))>.5) return vec4(uBg,1.);
+        float a=h2*uP[2]*.0314159+TURN*(uPh+(id.x+id.y)*.35); float c=cos(a), k=max(.001,abs(c)); int D=int(uP[3]); bool up=D==1||(D==2&&h2>.5); vec2 q=f; if(up) q.y/=k; else q.x/=k; if(max(abs(q.x),abs(q.y))>.5) return vec4(uBg,1.);
         float sh=1.-uP[4]*.01*(1.-k)*.9; if(c>=0.) return vec4(S(iQ((id+.5+q)/z)).rgb*sh,1.);
         float R=float(max(1,uRn)), i=floor(fract(h*17.3)*R), o=mod(i+1.+floor(fract(h*31.7)*max(1.,R-1.)),R); int m=int(fract(h*7.9)*4.); vec2 b=abs(q); bool ink=m==0?length(q)<.5:m==1?b.x+b.y<.5:m==2?length(q+.5)<1.:q.x>q.y; return vec4(uRamp[int(ink?i:o)]*sh,1.); }`,
   },
   {
     id: 'spiral', g: 'dither', n: ['Espiral', 'Spiral'], mip: true, ramp: 'order',
     p: [n('n', 'Voltas', 'Turns', 5, 200, 1, 48, 28, 80), r('w', 'Grossura', 'Weight', 10, 200, 1, 100, '%', 70, 130), r('con', 'Contraste', 'Contrast', 20, 400, 5, 140, '%', 100, 220), n('arms', 'Linhas', 'Lines', 1, 12, 1, 1, 1, 4), s('col', ...COLORS)],
-    glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float M=max(uRes.x,uRes.y), N=uP[0]*1.4142; float x=length(p)*N-atan(p.y,p.x)/6.2831853*uP[3]-uMv*uPh/6.2831853; vec3 c=SL(uv,max(0.,log2(M/N)-.6)).rgb; float l=clamp((lum(c)-.5)*uP[2]*.01+.5,0.,1.);
+    glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float M=max(uRes.x,uRes.y), N=uP[0]*1.4142; float x=length(p)*N-atan(p.y,p.x)/6.2831853*uP[3]-TURN*uPh/6.2831853; vec3 c=SL(uv,max(0.,log2(M/N)-.6)).rgb; float l=clamp((lum(c)-.5)*uP[2]*.01+.5,0.,1.);
         float f=abs(fract(x)-.5)*2., e=N/M*2.; float k=smoothstep(-e,e,(.06+l*.9)*uP[1]*.01-(1.-f)); vec3 ink=int(uP[4])==1?c/max(.25,max(c.r,max(c.g,c.b))):toneR(.34+l*.64); return vec4(mix(uBg,ink,k),1.); }`,
   },
   {

@@ -65,6 +65,19 @@ export const SPREAD = {
   stucki: [[1, 0, 8], [2, 0, 4], [-2, 1, 2], [-1, 1, 4], [0, 1, 8], [1, 1, 4], [2, 1, 2], [-2, 2, 1], [-1, 2, 2], [0, 2, 4], [1, 2, 2], [2, 2, 1]].map(([x, y, w]) => [x, y, w / 42]),
   burkes: [[1, 0, 8], [2, 0, 4], [-2, 1, 2], [-1, 1, 4], [0, 1, 8], [1, 1, 4], [2, 1, 2]].map(([x, y, w]) => [x, y, w / 32]),
   sierra: [[1, 0, 5], [2, 0, 3], [-2, 1, 2], [-1, 1, 4], [0, 1, 5], [1, 1, 4], [2, 1, 2], [-1, 2, 2], [0, 2, 3], [1, 2, 2]].map(([x, y, w]) => [x, y, w / 32]),
+  falsefloyd: [[1, 0, 3 / 8], [0, 1, 3 / 8], [1, 1, 2 / 8]],
+  fan: [[1, 0, 7 / 16], [-2, 1, 1 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16]],
+  shiau: [[1, 0, 4 / 8], [-2, 1, 1 / 8], [-1, 1, 1 / 8], [0, 1, 2 / 8]],
+  shiau2: [[1, 0, 8 / 16], [-3, 1, 1 / 16], [-2, 1, 1 / 16], [-1, 1, 2 / 16], [0, 1, 4 / 16]],
+  sierra2: [[1, 0, 4], [2, 0, 3], [-2, 1, 1], [-1, 1, 2], [0, 1, 3], [1, 1, 2], [2, 1, 1]].map(([x, y, w]) => [x, y, w / 16]),
+  sierralite: [[1, 0, 2 / 4], [-1, 1, 1 / 4], [0, 1, 1 / 4]],
+  stevenson: [[2, 0, 32], [-3, 1, 12], [-1, 1, 26], [1, 1, 30], [3, 1, 16], [-2, 2, 12], [0, 2, 26], [2, 2, 12], [-3, 3, 5], [-1, 3, 12], [1, 3, 12], [3, 3, 5]].map(([x, y, w]) => [x, y, w / 200]),
+  // os do Kata: o erro vai pra onde não devia e o defeito vira desenho
+  drip: [[0, 1, 0.5], [0, 2, 0.28], [0, 4, 0.12], [1, 0, 0.06]],
+  sweep: [[1, 0, 0.62], [2, 0, 0.2], [4, 0, 0.1], [0, 1, 0.06]],
+  stairs: [[1, 1, 0.7], [1, 0, 0.12], [2, 2, 0.14]],
+  comb: [[4, 0, 0.3], [0, 4, 0.36], [4, 4, 0.12], [-4, 4, 0.16]],
+  skip: [[2, 0, 0.44], [0, 2, 0.3], [-2, 2, 0.2], [3, 1, 0.04]],
   // Fios: o erro quase todo desce e vira risquinhos em pé
   threads: [[0, 1, 0.72], [1, 0, 0.1], [0, 2, 0.16]],
 };
@@ -125,6 +138,7 @@ export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard =
       out[i * 4 + 2] = Math.round(col[2] * 255);
       out[i * 4 + 3] = 255;
   };
+  if (kernel === 'knuth') return (knuth(w, h, buf, C, err, pick, hard), out);
   if (kernel === 'curl') return (curl(w, h, buf, C, err, pick, hard), out);
   // de cima pra baixo na tela, indo e voltando: não deixa rastro pra um lado
   for (let row = 0; row < h; row++) {
@@ -142,6 +156,34 @@ export function spreadError(px, w, h, { kernel, ramp, mode = 0, flat = 0, hard =
     }
   }
   return out;
+}
+
+// Knuth: cada ponto tem uma vez de 0 a 63 e só dá erro pra quem ainda vem
+const TURN8 = [34, 48, 40, 32, 29, 15, 23, 31, 42, 58, 56, 53, 21, 5, 7, 10, 50, 62, 61, 45, 13, 1, 2, 18, 38, 46, 54, 37, 25, 17, 9, 26, 28, 14, 22, 30, 35, 49, 41, 33, 20, 4, 6, 11, 43, 59, 57, 52, 12, 0, 3, 19, 51, 63, 60, 44, 24, 16, 8, 27, 39, 47, 55, 36];
+function knuth(w, h, buf, C, err, pick, hard) {
+  const at = [];
+  TURN8.forEach((t, i) => (at[t] = [i % 8, i >> 3]));
+  for (let t = 0; t < 64; t++) {
+    for (let y = at[t][1]; y < h; y += 8) {
+      for (let x = at[t][0]; x < w; x += 8) {
+        pick(y * w + x);
+        let sum = 0;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const X = x + dx;
+              const Y = y + dy;
+              if ((!dx && !dy) || X < 0 || Y < 0 || X >= w || Y >= h || TURN8[(Y % 8) * 8 + (X % 8)] <= t) continue;
+              const k = dx && dy ? 1 : 2;
+              if (!pass) sum += k;
+              else for (let c = 0; c < C; c++) buf[(Y * w + X) * C + c] += (err[c] * hard * k) / sum;
+            }
+          }
+          if (!sum) break;
+        }
+      }
+    }
+  }
 }
 
 /** Cor em OKLab: distância entre números parece distância pro olho. */

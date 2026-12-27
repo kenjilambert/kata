@@ -12,7 +12,7 @@ import { LINE_FX, linesSvg } from './lines.js';
 import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
 import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
-import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed } from './modulate.js';
+import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
 import { gridOf, newGrid } from './grid.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
@@ -121,13 +121,15 @@ export function createPhotoEngine(canvas) {
   // sem máscara, mistura nem opacidade, o efeito usa a versão enxuta
   const isPlain = (f) => !f.w && !f.b && (f.m ?? 100) >= 100;
   const glslOf = (f) => (f.id === 'formula' ? formulaGlsl(f.tx) : f.id === 'dither' ? DITHER : FX[f.id].glsl);
+  // efeito com mais de 16 controles pede mais lugares
+  const wide = (f, code) => (FX[f.id].p.length > 16 ? code.replace(/\b(uP|gP|uMd)\[16\]|i<16/g, (m, k) => (k ? `${k}[${FX[f.id].p.length}]` : `i<${FX[f.id].p.length}`)) : code);
   const nameFx = (f) => (f.id === 'formula' ? 'formula' + (f.tx || []).join('|') : f.id);
   const fxProg = (f, stay = false) => {
     const id = nameFx(f);
     if (f.id === 'formula') dropOldFormulas(id);
     const lite = isPlain(f) && !stay && !progs.get(id);
     const cm = f.id === 'dither' && lite ? Math.round(f.v[D.color]) : -1;
-    return program(lite ? `${id}-${cm < 0 ? '' : cm}` : id, () => HEAD + (cm >= 0 ? ditherFor(cm) : glslOf(f)) + (lite ? TAIL_LITE : TAIL));
+    return program(lite ? `${id}-${cm < 0 ? '' : cm}` : id, () => wide(f, HEAD) + (cm >= 0 ? ditherFor(cm) : glslOf(f)) + (lite ? TAIL_LITE : TAIL));
   };
   // com um controle que muda pela imagem, o efeito lê os valores ponto a ponto
   function dropOldFormulas(now) {
@@ -135,7 +137,7 @@ export function createPhotoEngine(canvas) {
     if (old.length < 24) return;
     old.slice(0, 12).forEach((k) => (progs.get(k) && gl.deleteProgram(progs.get(k).p), progs.delete(k)));
   }
-  const fieldProg = (f) => program(nameFx(f) + '~', () => HEAD + FIELD_HEAD + glslOf(f).replace(/\buP\b/g, "gP") + TAIL.replace('/*FIELD*/', FIELD_MAIN));
+  const fieldProg = (f) => program(nameFx(f) + '~', () => wide(f, HEAD + FIELD_HEAD) + glslOf(f).replace(/\buP\b/g, 'gP') + TAIL.replace('/*FIELD*/', wide(f, FIELD_MAIN)));
   const layerProg = (l, first) => {
     const lite = !progs.get('#layer') && (first || !l.blend) && !(l.shape > 0) && !l.shp && !l.blu && !l.cla && !l.sk && !l.sop;
     return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
@@ -384,7 +386,7 @@ export function createPhotoEngine(canvas) {
       tri();
     }
     past.n++;
-    past.at = performance.now();
+    past.at = clock;
     gl.activeTexture(gl.TEXTURE9);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.viewport(0, 0, w, h);
@@ -838,7 +840,7 @@ export function createPhotoEngine(canvas) {
       gl.uniform2f(u.uRes, w, h);
       gl.uniform2f(u.uC, C[0], C[1]);
       gl.uniform1f(u.uU, U);
-      gl.uniform1f(u.uPh, phase);
+      gl.uniform1f(u.uPh, phase); gl.uniform1f(u.uSec, loopSec());
       gl.uniform1f(u.uMv, mv);
       gl.uniform1f(u.uDot, dot);
       gl.uniform3fv(u.uBg, palette.bg);
@@ -1014,7 +1016,7 @@ export function createPhotoEngine(canvas) {
     }
     const wantPast = on.some((f) => FX[f.id].hist);
     const moving = (mv > 0 && playing) || shown.some((l) => media.get(l.src).live && !media.get(l.src).el.paused);
-    if (name === 'main' && wantPast && moving && !sizing && performance.now() - past.at >= 90) {
+    if (name === 'main' && wantPast && moving && !sizing && Math.abs(clock - past.at) >= 90) {
       keepFrame(P, w, h, common);
       if (on.some((f) => FX[f.id].flow)) measureFlow(w, h, common);
     }
@@ -1075,13 +1077,8 @@ export function createPhotoEngine(canvas) {
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
         if (def.cpu === 'sort') bind(2, sortTex);
       }
-      gl.uniform1fv(u.uP, Float32Array.from({ length: 16 }, (_, i) => f.v[i] ?? 0));
-      if (field) {
-        gl.uniform1fv(u['uMd[0]'], field.amt);
-        gl.uniform1iv(u['uMt[0]'], field.way);
-        gl.uniform1fv(u['uMlo[0]'], field.lo);
-        gl.uniform1fv(u['uMhi[0]'], field.hi);
-      }
+      gl.uniform1fv(u.uP, Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0));
+      if (field) gl.uniform4fv(u['uMd[0]'], field);
       const K = f.k || [0, 50, 90, 0, '#ea4530'];
       gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 || f.w >= CELLS ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
       gl.uniform3fv(u.uWc, hexToRgb(K[4]));
@@ -1171,8 +1168,17 @@ export function createPhotoEngine(canvas) {
   }
 
   const phaseAt = (t) => ((t % loopSec()) / loopSec()) * Math.PI * 2;
+  // a memória dos efeitos de tempo anda no relógio do vídeo quando grava
+  let clock = 0;
+  // e já chega cheia no primeiro quadro: passa o fim da volta antes de começar
+  function rehearse(from) {
+    if (!playing || !opts.stack.some((f) => f.on && FX[f.id]?.hist)) return;
+    const back = Math.min(3, loopSec());
+    for (let i = Math.round(back * 30); i > 0; i--) draw(from + loopSec() - i / 30);
+  }
   function draw(t, now = false) {
     if (lost || dead || !canvas.width) return;
+    clock = rec ? t * 1000 : performance.now();
     const w = canvas.width;
     const h = canvas.height;
     // na tela, falta programa: fica o quadro de antes até a placa terminar
@@ -1328,6 +1334,30 @@ export function createPhotoEngine(canvas) {
   function exportPNG(W, H) {
     if (rec) return Promise.resolve(null);
     return atSize(W, H, () => new Promise((r) => canvas.toBlob(r, 'image/png')));
+  }
+
+  /** Uma volta inteira em PNGs, quadro a quadro. put(i, blob) recebe cada um. */
+  async function exportFrames(W, H, n, put) {
+    if (rec) return;
+    const home = [canvas.width, canvas.height];
+    const fit = Math.min(1, maxSide / Math.max(W, H));
+    rec = { recorder: null }; // a tela não desenha no meio
+    try {
+      canvas.width = Math.round(W * fit);
+      canvas.height = Math.round(H * fit);
+      rehearse(0);
+      for (let i = 0; i < n && !dead; i++) {
+        draw((i / n) * loopSec());
+        await put(i, await new Promise((r) => canvas.toBlob(r, 'image/png')));
+      }
+    } finally {
+      rec = null;
+      if (!dead) {
+        [canvas.width, canvas.height] = home;
+        draw(time());
+        invalidate();
+      }
+    }
   }
 
   /**
@@ -1541,9 +1571,10 @@ export function createPhotoEngine(canvas) {
     draw(time());
     const go = (sound) => {
       if (dead) return;
-      const film = file || sound ? null : steadyRecorder(canvas, { bits: 20e6 });
+      if (!file) rehearse(time());
+      const film = steadyRecorder(canvas, { bits: 20e6, pull: !!file || !!sound, sound });
       const stream = film?.stream || canvas.captureStream(0);
-      if (sound) stream.addTrack(sound);
+      if (sound && !film) stream.addTrack(sound);
       const mimeType = pickMime(!!sound);
       const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
       const chunks = [];
@@ -1589,7 +1620,7 @@ export function createPhotoEngine(canvas) {
     readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
-    exportPNG, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportFrames, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),

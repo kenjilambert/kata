@@ -89,7 +89,7 @@ export function snapPull(f, hx, hy, lines, { keep, mid, near = 0.014 }) {
 // Devolve (coluna, linha, de lado 0 a 1, de cima 0 a 1); coluna -1 = fora dos módulos
 export const CELL_GLSL = `
 uniform vec4 uGr;
-float edgeAt(float k,float n,float s,float un){ return k+(k>.5&&k<n-.5?un*.42*sin(k*12.9+s*4.7+uMv*uPh):0.); }
+float edgeAt(float k,float n,float s,float un){ return k+(k>.5&&k<n-.5?un*.42*sin(k*12.9+s*4.7+TURN*uPh):0.); }
 vec2 cell1(float q,float n,float g,float s,float un){ float i=clamp(floor(q),0.,n-1.); if(q<edgeAt(i,n,s,un)) i-=1.; else if(q>=edgeAt(i+1.,n,s,un)) i+=1.; if(i<0.||i>n-1.) return vec2(-1.); float a=edgeAt(i,n,s,un),b=edgeAt(i+1.,n,s,un)-g; float f=(q-a)/max(1e-4,b-a); return f<0.||f>1.?vec2(-1.):vec2(i,f); }
 vec2 cellSize(){ return (vec2(uRes.x/uRes.y,1.)-2.*uGr.z-(uGr.xy-1.)*uGr.w)/uGr.xy; }
 vec4 cellAt(vec2 uv,float s,float un){ vec2 z=cellSize(), st=z+uGr.w, q=(vec2(uv.x*uRes.x/uRes.y,1.-uv.y)-uGr.z)/st; vec2 a=cell1(q.x,uGr.x,uGr.w/st.x,s,un), b=cell1(q.y,uGr.y,uGr.w/st.y,s+3.,un); return a.x<0.||b.x<0.?vec4(-1.):vec4(a.x,b.x,a.y,b.y); }

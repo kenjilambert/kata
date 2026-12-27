@@ -2213,6 +2213,15 @@ export function createIllusionEngine(canvas) {
       const stream = film?.stream || out.captureStream(0);
       recorder = film || new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: 16e6 });
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      // o codificador parou no meio: devolve a prévia e avisa
+      recorder.onerror = () => {
+        if (!rec) return;
+        rec = null;
+        document.removeEventListener('visibilitychange', onRecVisibility);
+        if (!opts.motion) stop();
+        restoreView();
+        onDone?.(null);
+      };
       rec = { t0: 0, D: seconds, C: Math.min(1.5, seconds / 3), ctx: out.getContext('2d'), onDone, track: stream.getVideoTracks()[0], on: true, hiddenAt: 0 };
       recorder.start();
     } catch (err) {
