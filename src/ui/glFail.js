@@ -17,7 +17,15 @@ const L = {
   },
 };
 
+// no celular a placa cai quando o sistema aperta: quase sempre a segunda vez
+// funciona. Remonta a aba uma vez, sozinho; o aviso só vem se cair de novo
+let triedAt = -Infinity;
 export function showGlFail(wrap, kind = 'fail') {
+  if (performance.now() - triedAt > 60000) {
+    triedAt = performance.now();
+    setTimeout(() => wrap.isConnected && window.dispatchEvent(new Event('kata:remount')), 500);
+    return;
+  }
   const tl = (k) => (L[getLang()] || L.pt)[k];
   wrap.classList.add('gl-fail');
   wrap.textContent = '';

@@ -567,10 +567,10 @@ export function createSoundTilesEngine(outputCanvas) {
   }
 
   // size: [largura, altura] do vídeo, ou null = o tamanho da prévia.
-  // whole: a música do começo ao fim, parando sozinha.
+  // Sem fonte grava o exemplo, sem som. whole: a música do começo ao fim, parando sozinha.
   // Devolve { done, stop } ou null se não deu pra começar.
   async function startRecording(size, { whole = false } = {}) {
-    if (job || recStarting || !hasSource() || (whole && activeSource !== 'file')) return null;
+    if (job || recStarting || (whole && activeSource !== 'file')) return null;
     recStarting = true;
     recSize = size || evenSize(outputCanvas);
     try {
@@ -583,8 +583,8 @@ export function createSoundTilesEngine(outputCanvas) {
       await backend.sync();
       if (destroyed) return null;
       // a fonte pode ter saído nesse meio-tempo
-      if (hasSource() && (!whole || activeSource === 'file')) {
-        const rec = recordCanvas(outputCanvas, recordDest.stream.getAudioTracks()[0]);
+      if (!whole || activeSource === 'file') {
+        const rec = recordCanvas(outputCanvas, hasSource() ? recordDest?.stream.getAudioTracks()[0] : null);
         job = { whole, stop: rec.stop };
         job.done = rec.done.then((blob) => {
           endRecording();

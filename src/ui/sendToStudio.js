@@ -1,6 +1,7 @@
 // "Levar pro Studio": o botão que toda aba tem na barra azul. Parado manda a
 // imagem; Animado grava uma volta do que está na tela e manda como vídeo. A
 // peça voa do quadro até o botão do Studio no topo, e a aba abre.
+import { steadyRecorder } from '../core/film.js';
 import { getLang } from '../core/i18n.js';
 import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
@@ -21,7 +22,7 @@ function capture(canvas, seconds, onTime) {
     const type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!type || !canvas?.captureStream) return reject(new Error('sem gravação'));
     const stream = canvas.captureStream(30);
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
+    const rec = steadyRecorder(canvas, { live: true }) || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onerror = () => reject(rec.error || new Error('gravação'));

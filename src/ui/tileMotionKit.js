@@ -1,5 +1,6 @@
 // A seção Movimento do Azulejo e do Mosaico: as duas dividem o mesmo motor
 // (core/tileMotion.js), os mesmos ajustes e os mesmos botões de vídeo e GIF.
+import { steadyRecorder } from '../core/film.js';
 import { getLang } from '../core/i18n.js';
 import { createTileMotion, motionState, MOVES, ORDERS } from '../core/tileMotion.js';
 import { downloadBlob } from '../core/export.js';
@@ -112,25 +113,28 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
   };
 
   async function record(onTime) {
-    const type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
+    let type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!type) throw new Error('sem gravação');
     const m = await stage((r) => videoSize(r) || sizeFor(r, 900).map((v) => v & ~1));
-    const stream = m.canvas.captureStream(0);
+    const film = steadyRecorder(m.canvas);
+    if (film) type = film.mimeType;
+    const stream = film?.stream || m.canvas.captureStream(0);
     const track = stream.getVideoTracks()[0];
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16e6 });
+    const rec = film || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16e6 });
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const ended = new Promise((res, rej) => ((rec.onstop = res), (rec.onerror = () => rej(rec.error))));
     rec.start();
     const total = motionState.seconds;
-    const n = Math.round(total * 30);
+    const n = Math.round(total * (film ? 60 : 30));
     const t0 = performance.now();
     for (let i = 0; i < n && host.isConnected; i++) {
       m.draw(i / n);
       track.requestFrame();
       onTime(i / n);
-      const wait = t0 + ((i + 1) * 1000) / 30 - performance.now();
-      await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+      const wait = film ? 0 : t0 + ((i + 1) * 1000) / 30 - performance.now();
+      do await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+      while (film?.busy);
     }
     rec.stop();
     await ended;

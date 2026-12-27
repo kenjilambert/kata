@@ -26,7 +26,7 @@ export function psdSize([w, h], layers) {
   return [Math.round(w * k), Math.round(h * k)];
 }
 
-/** names: { bg, mix, layer(l), fx(f) }. tell(feito, total). */
+/** names: { bg, mix, layer(l), shadow(l), fx(f) }. tell(feito, total). */
 export async function makePsd(eng, size, { bg, dpi, names, tell }) {
   let psd = null;
   let blob = null;
@@ -38,14 +38,15 @@ export async function makePsd(eng, size, { bg, dpi, names, tell }) {
     used.set(s, n);
     return n > 1 ? `${s} ${n}` : s;
   };
-  await eng.exportLayers(...size, ({ layer: l, fx, mix, flat, data }, [w, h], i, all) => {
+  await eng.exportLayers(...size, ({ layer: l, shadow, fx, mix, flat, data }, [w, h], i, all) => {
     if (!psd) {
       psd = createPsd(w, h, dpi || 72);
       const fill = new Uint32Array(w * h).fill((0xff000000 | (parseInt(bg.slice(5, 7), 16) << 16) | (parseInt(bg.slice(3, 5), 16) << 8) | parseInt(bg.slice(1, 3), 16)) >>> 0);
       psd.add({ name: label(names.bg), data: new Uint8ClampedArray(fill.buffer) });
     }
     if (flat) return void (blob = psd.finish(data));
-    if (l) psd.add({ name: label(names.layer(l)), data, opacity: l.op, blend: (!first && BLEND_KEY[l.blend]) || 'norm', clip: !!l.clip && !first });
+    if (shadow) psd.add({ name: label(names.shadow(l)), data, opacity: l.op });
+    else if (l) psd.add({ name: label(names.layer(l)), data, opacity: l.op, blend: (!first && BLEND_KEY[l.blend]) || 'norm', clip: !!l.clip && !first });
     else psd.add({ name: label(fx ? names.fx(fx) : names.mix), data });
     first = false;
     tell?.(Math.min(i + 1, all), all);

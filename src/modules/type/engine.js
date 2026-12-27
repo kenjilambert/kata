@@ -12,6 +12,7 @@
 //   encher      — cada linha cresce até a largura do quadro (pôster de letra)
 //   trocar      — as formas de uma palavra viajam e montam a próxima (moves.js)
 //   cair        — as formas caem, empilham no chão e voltam (moves.js)
+import { steadyRecorder, recNow } from '../../core/film.js';
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
 import { relativeLuminance } from '../../core/color.js';
@@ -1733,7 +1734,7 @@ export function createTypeEngine(canvas) {
       // enchendo a largura cada linha tem tamanho e esticada próprios: um
       // <text> por linha. O clipPath só aceita texto direto (ou um <use>)
       const each = (extra) => M.placed.map((p) => `<text ${attrs} ${extra} font-size="${r(p.px)}" letter-spacing="${r(p.track)}" transform="translate(${r(p.x)} ${r(p.y)}) scale(1 ${Math.round(p.k * 1e4) / 1e4})">${esc(p.text)}</text>`).join('');
-      const letter = (extra = '') => (opts.fit ? each(extra) : `<use href="#kt-text" ${extra}/>`);
+      const letter = (extra = '') => (opts.fit ? each(extra) : `<use xlink:href="#kt-text" href="#kt-text" ${extra}/>`);
       const tspans = M.placed.map((p) => `<tspan x="${r(p.x)}" y="${r(p.y)}">${esc(p.text)}</tspan>`).join('');
       if (!opts.fit) extraDefs += `<text id="kt-text" font-family="${esc(familyCss(fam))}" font-weight="${opts.weight}" font-size="${r(M.px)}" letter-spacing="${r(M.track)}" xml:space="preserve">${tspans}</text>`;
       if (C.knock) {
@@ -1761,7 +1762,8 @@ export function createTypeEngine(canvas) {
     return list.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   }
   function recFrame() {
-    const t = (performance.now() - rec.start) / 1000;
+    if (rec.recorder.busy) return;
+    const t = (recNow(rec.recorder) - rec.start) / 1000;
     if (t >= rec.dur) {
       if (rec.recorder.state !== 'inactive') rec.recorder.stop();
       return;
@@ -1784,9 +1786,10 @@ export function createTypeEngine(canvas) {
     const recCanvas = document.createElement('canvas');
     [recCanvas.width, recCanvas.height] = size || [canvas.width, canvas.height].map((v) => Math.max(2, Math.round(v / 2) * 2)); // H.264 exige par
     const recCtx = recCanvas.getContext('2d');
-    const stream = recCanvas.captureStream(0);
+    const film = steadyRecorder(recCanvas);
+    const stream = film?.stream || recCanvas.captureStream(0);
     const mimeType = pickMime();
-    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6 } : undefined);
+    const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 16e6 } : undefined);
     const chunks = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
@@ -1816,7 +1819,7 @@ export function createTypeEngine(canvas) {
       rec = recLayout = null;
       return onDone?.(null);
     }
-    rec.start = performance.now();
+    rec.start = recNow(recorder);
     recFrame();
     if (!playing) start();
     kick();

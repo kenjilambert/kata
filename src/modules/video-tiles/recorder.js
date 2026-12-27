@@ -1,6 +1,8 @@
 // Gravação de um canvas em arquivo de vídeo, com ou sem som: a mesma no Som e
 // no Espelho. Tenta MP4 (abre em qualquer lugar) e cai pra WebM no navegador
 // que não grava MP4. O tipo do arquivo é o que o gravador REALMENTE usou.
+import { steadyRecorder } from '../../core/film.js';
+
 const BITS = 10_000_000; // o padrão do navegador (~2,5 Mb/s) borra as bordas das formas em 1080p
 
 // H.264 do maior nível pro menor: 1080p pede o 4.0 (28); 1E é o último recurso
@@ -29,7 +31,7 @@ export function recordCanvas(canvas, audioTrack = null) {
   let discard = false;
   try {
     const mimeType = pickMimeType(Boolean(audioTrack));
-    const rec = new MediaRecorder(new MediaStream(audioTrack ? [picture, audioTrack] : [picture]), {
+    const rec = (!audioTrack && steadyRecorder(canvas, { live: true })) || new MediaRecorder(new MediaStream(audioTrack ? [picture, audioTrack] : [picture]), {
       ...(mimeType ? { mimeType } : {}),
       videoBitsPerSecond: BITS,
       audioBitsPerSecond: 192_000,

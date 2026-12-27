@@ -361,7 +361,7 @@ export const objectModule = {
       showGlFail(previewWrap, 'fail');
       return;
     }
-    const offGlLoss = watchGlLoss(canvas, previewWrap);
+    const offGlLoss = watchGlLoss(engine.glCanvas, previewWrap);
     // Voltar / Avançar e a faixa de versões: cada versão é o preset inteiro
     // (o mesmo do link), então volta tudo, tema e formas incluídos
     const history = createHistory({

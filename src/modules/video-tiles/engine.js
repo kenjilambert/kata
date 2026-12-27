@@ -124,6 +124,7 @@ export function createVideoTilesEngine(outputCanvas) {
   // em vez de ficar com a câmera ligada sem ninguém pra desligar.
   let webcamReq = 0;
   let destroyed = false;
+  let demoSample = null; // o desenho do exemplo, pra ele também poder ser baixado
   let demoAt = 0; // último quadro do exemplo (ver renderDemo)
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   // aviso pra UI quando a fonte some sozinha (câmera desplugada, arquivo que
@@ -510,7 +511,8 @@ export function createVideoTilesEngine(outputCanvas) {
     if (svg) {
       if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
       const pen = createSvgContext(width, height);
-      if (recent.length) drawSample(recent[recent.length - 1], true, pen);
+      const now = hasSource() ? recent[recent.length - 1] : demoSample;
+      if (now) drawSample(now, true, pen);
       return Promise.resolve(pen.toBlob(clear ? options.background : null));
     }
     const out = document.createElement('canvas');
@@ -518,7 +520,8 @@ export function createVideoTilesEngine(outputCanvas) {
     out.height = height;
     const outCtx = out.getContext('2d');
     if (hasSource() && lastSampleSize !== `${options.cols}x${options.rows}`) renderFrame();
-    if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx, clear);
+    if (!hasSource() && demoSample) drawSample(demoSample, true, outCtx, clear);
+    else if (recent.length && lastSampleSize === `${options.cols}x${options.rows}`) drawRecent(outCtx, clear);
     else {
       outCtx.fillStyle = options.background;
       outCtx.fillRect(0, 0, width, height);
@@ -592,7 +595,8 @@ export function createVideoTilesEngine(outputCanvas) {
     g.arc(0, u * 0.075, u * 0.07, 0.35, Math.PI - 0.35);
     g.stroke();
     g.restore();
-    drawSample(g.getImageData(0, 0, cols, rows).data, force);
+    demoSample = g.getImageData(0, 0, cols, rows).data;
+    drawSample(demoSample, force);
   }
 
   function loop() {
@@ -686,11 +690,11 @@ export function createVideoTilesEngine(outputCanvas) {
   // size: [largura, altura] do vídeo, ou null = o tamanho da prévia.
   // Devolve { done, stop } ou null se não deu pra começar.
   function startRecording(size) {
-    if (job || !hasSource()) return null;
+    if (job) return null;
     resizeForRecording(size || evenSize(outputCanvas));
     let rec;
     try {
-      const track = soundTrack();
+      const track = hasSource() ? soundTrack() : null; // o exemplo é mudo
       rec = recordCanvas(outputCanvas, track);
       job = { sound: Boolean(track), stop: rec.stop };
     } catch (err) {

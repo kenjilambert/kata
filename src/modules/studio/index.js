@@ -35,6 +35,7 @@ import { isVideoFile } from '../texture/video.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { createTilt } from './tilt.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
@@ -972,6 +973,11 @@ export const studioModule = {
       return sec('Blueprint', els, 'ph-plan', true);
     }
     const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
+    let lampAt = () => {};
+    let tiltCheck = () => {};
+    let cleanupTilt = () => {};
+    let hasLamp = () => false;
+    const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const mouse = [0.5, 0.5]; // onde o mouse está, pros controles que o seguem
     let held = false; // pausado na tecla P
     let hands = null;
@@ -1739,6 +1745,9 @@ export const studioModule = {
       fingers.set(e.pointerId, p);
       two = null;
       hold = null;
+      // no celular, na página dos efeitos, o dedo mexe na luz do vidro; a foto
+      // anda na página das camadas
+      if (e.pointerType === 'touch' && phone.matches && tab === 'fx' && S.drag === 'photo' && fingers.size === 1 && hasLamp()) return;
       stage.classList.add('ph-live');
       if (S.drag === 'photo' && fingers.size === 1) {
         if (e.shiftKey) {
@@ -2544,6 +2553,36 @@ export const studioModule = {
       eng.invalidate();
     };
     stage.addEventListener('pointermove', onMouse);
+    // a luz do vidro vem atrás do mouse, com um atraso de quem tem peso
+    const lampTo = [0.5, 0.5];
+    let lampRaf = 0;
+    const lamps = () => S.stack.filter((f) => f.on && FX[f.id].light && f.v[paramIndex(f.id, FX[f.id].light[2])]);
+    hasLamp = () => lamps().length > 0;
+    const lampStep = () => {
+      lampRaf = 0;
+      let far = 0;
+      for (const f of lamps())
+        FX[f.id].light.slice(0, 2).forEach((k, i) => {
+          const at = paramIndex(f.id, k);
+          const d = lampTo[i] * 100 - f.v[at];
+          far = Math.max(far, Math.abs(d));
+          f.v[at] = Math.abs(d) < 0.15 ? Math.round(lampTo[i] * 1000) / 10 : f.v[at] + d * (stillMotion.matches ? 1 : 0.14);
+        });
+      eng.invalidate();
+      if (far > 0.15) lampRaf = requestAnimationFrame(lampStep);
+    };
+    lampAt = (x, y) => {
+      lampTo[0] = Math.min(1, Math.max(0, x));
+      lampTo[1] = Math.min(1, Math.max(0, y));
+      if (!lampRaf && lamps().length) lampRaf = requestAnimationFrame(lampStep);
+    };
+    const onLamp = (e) => !eng.isRecording() && lampAt(...pointAt(e));
+    stage.addEventListener('pointermove', onLamp);
+    stage.addEventListener('pointerdown', onLamp);
+    const tilt = createTilt({ stage: previewWrap, wanted: () => lamps().length > 0, move: (x, y) => !eng.isRecording() && !fingers.size && lampAt(x, y) });
+    tiltCheck = tilt.check;
+    tilt.check();
+    cleanupTilt = tilt.stop;
     stage.addEventListener('dblclick', () => !phone.matches && S.drag === 'photo' && isText(S.layers[sel]) && (sideTab !== 'layer' && ((sideTab = 'layer'), buildSidebar()), focusText()));
     previewWrap.style.touchAction = 'none';
     previewWrap.addEventListener('pointerdown', onDown);
@@ -2634,7 +2673,7 @@ export const studioModule = {
       const blob = await makePsd(eng, size, {
         bg: palette().bg,
         dpi: S.format === OWN ? pagePixels(S.page).dpi : 72,
-        names: { bg: tl('psdBg'), mix: tl('psdMix'), layer: nameOf, fx: (f) => nm(FX[f.id].n) },
+        names: { bg: tl('psdBg'), mix: tl('psdMix'), layer: nameOf, shadow: (l) => `${tl('sop')}: ${nameOf(l)}`, fx: (f) => nm(FX[f.id].n) },
         tell,
       });
       if (!blob) throw new Error('PSD vazio');
@@ -2766,7 +2805,7 @@ export const studioModule = {
         host: previewWrap,
         scenes,
         levels,
-        point: (x, y) => ((mouse[0] = x), (mouse[1] = y)),
+        point: (x, y) => ((mouse[0] = x), (mouse[1] = y), lampAt(x, y)),
         // com som, os efeitos passam a seguir o grave e o agudo
         listen: async (src) => (await listen(src), here() && stageOn && shown()),
         hush: () => (stopSound(), shown()),
@@ -4830,6 +4869,7 @@ export const studioModule = {
 
     function buildSidebar() {
       if (!here()) return;
+      tiltCheck();
       root.classList.toggle('is-phone', phone.matches);
       document.body.classList.toggle('studio-phone', phone.matches);
       keepScroll(sidebar);
@@ -4971,7 +5011,7 @@ export const studioModule = {
       () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),
-      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), clearTimeout(planTimer), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
+      () => (cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf), cancelAnimationFrame(thumbRaf), cancelAnimationFrame(lampRaf), cleanupTilt(), clearTimeout(planTimer), clearTimeout(thumbTimer), clearTimeout(wheelTimer)),
     ];
     // no site de outra pessoa: a foto dela entra no lugar da de exemplo
     async function lendPhoto(blob) {
@@ -4982,7 +5022,7 @@ export const studioModule = {
       S.layers.forEach((l) => l.src === 'sample:' + START && (l.src = 'photo:lote'));
       update();
     }
-    const point = (x, y) => ((mouse[0] = x), (mouse[1] = y), eng.invalidate());
+    const point = (x, y) => ((mouse[0] = x), (mouse[1] = y), lampAt(x, y), eng.invalidate());
     window.__kataStudio = { point, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip };
     loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto

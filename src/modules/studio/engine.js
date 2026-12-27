@@ -3,6 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
+import { steadyRecorder, recNow } from '../../core/film.js';
 import { unmatte } from '../../core/psd.js';
 import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
 import { layerAt, animated } from './timeline.js';
@@ -1333,6 +1334,19 @@ export function createPhotoEngine(canvas) {
    * As camadas uma por uma, de baixo pra cima, pro PSD. put recebe cada uma
    * assim que fica pronta, e a última chamada traz a arte inteira em flat.
    */
+  // o que sobra da camada com sombra quando se tira a própria camada
+  function outside(all, own) {
+    for (let i = 0; i < all.length; i += 4) {
+      const a = all[i + 3] - own[i + 3];
+      if (a <= 0) {
+        all[i + 3] = 0;
+        continue;
+      }
+      for (let k = 0; k < 3; k++) all[i + k] = (all[i + k] * all[i + 3] - own[i + k] * own[i + 3]) / a;
+      all[i + 3] = a;
+    }
+    return all;
+  }
   async function exportLayers(W, H, put) {
     if (rec) return;
     const ph = phaseAt(time());
@@ -1347,8 +1361,15 @@ export function createPhotoEngine(canvas) {
     const own = opts.stack.filter((f) => f.on && f.l && list.some((l) => l.id === f.l));
     const all = opts.stack.filter((f) => f.on && !own.includes(f));
     const steps = [];
-    const one = (l) =>
+    const one = (l) => {
+      // sombra de camada com mistura vai separada: junto, o outro programa a
+      // misturaria também
+      const apart = l.sop > 0 && l.blend && l !== shown[0];
+      const bare = apart ? list.map((x) => (x === l ? { ...x, sop: 0 } : x)) : list;
+      const cut = (layers) => unmatte(shot({ layers, alone: { at: l.at, on: [0, 0, 0] } }), shot({ layers, alone: { at: l.at, on: [1, 1, 1] } }));
+      if (apart) steps.push(() => ({ layer: opts.layers[l.at], shadow: true, data: outside(cut(list), cut(bare)) }));
       steps.push(() => {
+        const list = bare;
         const alone = { at: l.at, on: [0, 0, 0] };
         const black = shot({ layers: list, alone });
         const white = shot({ layers: list, alone: { ...alone, on: [1, 1, 1] } });
@@ -1356,6 +1377,7 @@ export function createPhotoEngine(canvas) {
         const color = mine ? shot({ layers: list, alone: { ...alone, on: pal.bg, all: true } }) : null;
         return { layer: opts.layers[l.at], data: unmatte(black, white, color) };
       });
+    };
     const under = shown.filter((l) => !late(l));
     under.forEach(one);
     const base = list.filter((l) => !shown.includes(l) || !late(l));
@@ -1487,7 +1509,8 @@ export function createPhotoEngine(canvas) {
   }
   const stopRec = () => rec?.recorder && rec.recorder.state !== 'inactive' && rec.recorder.stop();
   function recFrame() {
-    const wall = (performance.now() - rec.start) / 1000;
+    if (rec.recorder.busy) return;
+    const wall = (recNow(rec.recorder) - rec.start) / 1000;
     const at = rec.file ? (rec.file.now ? rec.file.now() : rec.file.el.currentTime) : wall;
     if (at >= rec.dur - 0.01 || rec.file?.el.ended || wall > rec.dur * 2 + 10) return stopRec();
     draw(rec.from + (rec.file ? (rec.span * at) / rec.dur : at));
@@ -1518,10 +1541,11 @@ export function createPhotoEngine(canvas) {
     draw(time());
     const go = (sound) => {
       if (dead) return;
-      const stream = canvas.captureStream(0);
+      const film = file || sound ? null : steadyRecorder(canvas, { bits: 20e6 });
+      const stream = film?.stream || canvas.captureStream(0);
       if (sound) stream.addTrack(sound);
       const mimeType = pickMime(!!sound);
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
+      const recorder = film || new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 20e6, ...(sound ? { audioBitsPerSecond: 192e3 } : {}) } : undefined);
       const chunks = [];
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onstop = () => {
@@ -1534,7 +1558,7 @@ export function createPhotoEngine(canvas) {
       };
       const turn = loopSec();
       const dur = file ? file.dur : turn;
-      rec = { recorder, track: stream.getVideoTracks()[0], start: performance.now(), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
+      rec = { recorder, track: stream.getVideoTracks()[0], start: recNow(recorder), dur, from: time(), file, span: playing ? Math.max(1, Math.round(dur / turn)) * turn : 0 };
       recorder.start();
       if (file) file.roll ? file.roll(recorder) : file.el.play().catch(() => {});
       kick();
