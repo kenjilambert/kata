@@ -115,7 +115,7 @@ export function createFinish(gl) {
     if (!P) make();
     if (failed) return false;
     const c = gl.canvas;
-    const held = opts.paintOn || opts.editLetters;
+    const held = opts.paintOn || opts.editLetters || opts.handOn || opts.push;
     const was = gl.getParameter(gl.CURRENT_PROGRAM);
     gl.activeTexture(gl.TEXTURE0 + 15);
     gl.bindTexture(gl.TEXTURE_2D, tex);

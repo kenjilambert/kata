@@ -1,3 +1,4 @@
+import { looseOn, looseReach } from '../../core/loose.js';
 import { buildIconGrid, renderGridToSvg, buildCustomShapeDefs, invertedSilhouetteInk } from '../grid-icons/generator.js';
 import { hashStringToSeed } from '../../core/seed.js';
 import { resolveGradientFactor } from '../../core/gradient.js';
@@ -103,6 +104,15 @@ function turnOf(arrange, r, c, s) {
   }
   return '';
 }
+// onde um ponto do azulejo cai no mosaico inteiro (0..1), já girado ou espelhado
+const placeOf = (arrange, r, c, s, x, y, W, H) => (px, py) => {
+  if (arrange === 'fold') [px, py] = [c % 2 ? s - px : px, r % 2 ? s - py : py];
+  if (arrange === 'spin') {
+    const a = [[0, 90], [270, 180]][r % 2][c % 2];
+    [px, py] = a === 90 ? [s - py, px] : a === 180 ? [s - px, s - py] : a === 270 ? [py, s - px] : [px, py];
+  }
+  return [(x + px) / W, (y + py) / H];
+};
 // n itens da lista, sorteados sempre do mesmo jeito pra mesma chave. 0 = todos
 export function pickSome(list, n, key) {
   if (!(n > 0) || !Array.isArray(list) || n >= list.length) return list;
@@ -114,7 +124,7 @@ export function pickSome(list, n, key) {
     .map((x) => x[2]);
 }
 
-export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', cells = 0, tileColors = 0, shapeCount = 0 }) {
+export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', cells = 0, tileColors = 0, shapeCount = 0 }) {
   const keyOf = KEY_OF[arrange] || KEY_OF.all;
   const shapes = pickSome(pattern.shapesAllowed, shapeCount, `s${mosaicSeed}`);
   const maskGrid = densityMask.enabled ? computeMaskGrid({ tilesX, tilesY, densityMask, maskImageEl }) : null;
@@ -138,6 +148,15 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
   const tileClipId = `mosaic-tile-clip-${globalTileClipCounter++}`;
   const tileClipDefs = `<clipPath id="${tileClipId}"><rect x="0" y="0" width="${tileSize}" height="${tileSize}" /></clipPath>`;
 
+  const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap;
+  const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap;
+  // peça solta passa por cima do azulejo do lado
+  const free = looseOn(pattern.loose);
+  // sem emenda, a que sai por um lado entra pelo outro: os azulejos da beira
+  // aparecem de novo do lado de fora (class "again"), cortados pela tela
+  const ring = free && wrap ? Math.ceil(looseReach(pattern.loose) / (cells || pattern.resolution)) : 0;
+  const sides = (i, n) => [0, ...(i < ring ? [n] : []), ...(i >= n - ring ? [-n] : [])];
+  const clip = free ? '' : ` clip-path="url(#${tileClipId})"`;
   let tilesMarkup = '';
   for (let r = 0; r < tilesY; r++) {
     for (let c = 0; c < tilesX; c++) {
@@ -184,16 +203,19 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
           rotation: pattern.rotation,
           appearance: tileAppearance,
           customShapeDefs,
+          loose: pattern.loose,
+          looseAt: { id: hashStringToSeed(`l-${keyOf(r, c)}`), wrap, place: placeOf(arrange, r, c, tileSize, x, y, width, height) },
         });
       }
       const turn = turnOf(arrange, r, c, tileSize);
       const inner = stripSvgWrapper(tileSvg);
-      tilesMarkup += `<g transform="translate(${x}, ${y})" clip-path="url(#${tileClipId})">${turn ? `<g transform="${turn}">${inner}</g>` : inner}</g>\n`;
+      const body = turn ? `<g transform="${turn}">${inner}</g>` : inner;
+      for (const dy of sides(r, tilesY))
+        for (const dx of sides(c, tilesX))
+          tilesMarkup += `<g${dx || dy ? ' class="again"' : ''} transform="translate(${x + dx * tileSize}, ${y + dy * tileSize})"${clip}>${body}</g>\n`;
     }
   }
 
-  const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap;
-  const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap;
   // mesma regra do Azulejo: silhueta preta sai sem fundo (em tema escuro ela
   // sumia); a invertida, desenhada na cor do tema, vai em cima da "tinta"
   const noBackground = pattern.transparentBg || (pattern.blackIcon && !pattern.invertColors);
@@ -214,7 +236,10 @@ export function buildMosaicSvg({ pattern, tilesX, tilesY, tileSize, gap, mosaicS
     : '';
   const grainAttr = grainFilterId ? ` filter="url(#${grainFilterId})"` : '';
 
+  const frameId = `${tileClipId}-all`;
+  const frameDefs = ring ? `<clipPath id="${frameId}"><rect width="${width}" height="${height}" /></clipPath>` : '';
+  const tiles = ring ? `<g clip-path="url(#${frameId})">${tilesMarkup}</g>` : tilesMarkup;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-<defs>${tileClipDefs}${grainDefs}</defs>
-${bgRect}<g${grainAttr}>${tilesMarkup}</g></svg>`;
+<defs>${tileClipDefs}${frameDefs}${grainDefs}</defs>
+${bgRect}<g${grainAttr}>${tiles}</g></svg>`;
 }

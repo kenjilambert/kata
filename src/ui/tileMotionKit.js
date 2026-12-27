@@ -34,6 +34,8 @@ const tl = (k) => (L[getLang()] || L.pt)[k];
 const MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
 
 export const pickMotion = () => ({ ...motionState });
+// pra guardar numa peça ou num link: só quando está ligado
+export const packMotion = () => (motionState.on ? { motion: pickMotion() } : {});
 export function restoreMotion(m) {
   if (!m || typeof m !== 'object') return;
   motionState.on = m.on === true;

@@ -1,3 +1,4 @@
+import { looseOn, looseTransform } from '../../core/loose.js';
 import { createRng } from '../../core/seed.js';
 import { pickWeighted } from '../../core/palette.js';
 import { generateSymmetricGrid } from '../../core/symmetry.js';
@@ -461,6 +462,10 @@ export function renderGridToSvg({
   rotation = 0,
   appearance = DEFAULT_APPEARANCE,
   customShapeDefs = {},
+  // peças soltas (core/loose.js); looseAt: onde este desenho fica num maior
+  loose = null,
+  looseAt = null,
+  seed = 0,
 }) {
   // cellSize sempre vem do par (size, iconSize) — a referência "quadrada"
   // de sempre (ex.: 420/resolução) — mesmo quando a grade de verdade
@@ -535,13 +540,16 @@ export function renderGridToSvg({
   // o que deixava metade do traço mais fina bem onde a aresta reta encosta na
   // borda da célula e cheia no resto da curva; unificar os dois casos corrige
   // essa espessura inconsistente.
-  function drawCell(cell, x, y, cellBoxSize, neighbors = null) {
+  const free = looseOn(loose);
+  const place = looseAt?.place || ((x, y) => [x / iconWidth, y / iconHeight]);
+  let pieceId = (looseAt?.id ?? seed) >>> 4;
+  function drawCell(cell, x, y, cellBoxSize, neighbors = null, ox = 0, oy = 0) {
     if (cell.shape === 'blank') return '';
     if (cell.shape === 'subdivided') {
       const half = cellBoxSize / 2;
       const positions = { tl: [0, 0], tr: [half, 0], bl: [0, half], br: [half, half] };
       const inner = Object.entries(cell.subCells)
-        .map(([corner, subCell]) => drawCell(subCell, positions[corner][0], positions[corner][1], half, null))
+        .map(([corner, subCell]) => drawCell(subCell, positions[corner][0], positions[corner][1], half, null, ox + x, oy + y))
         .join('');
       return wrapCellGroup(inner, x, y, cellBoxSize, cell.manualRotation);
     }
@@ -649,6 +657,12 @@ export function renderGridToSvg({
     } else {
       inner = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, paintStyle);
     }
+    if (free) {
+      const [px, py] = place(ox + x + cellBoxSize / 2, oy + y + cellBoxSize / 2);
+      const move = looseTransform(loose, { x: px, y: py, id: pieceId++, s: cellBoxSize, wrap: looseAt?.wrap });
+      if (!move) return '';
+      inner = `<g class="loose" transform="${move}">${inner}</g>`;
+    }
     const wrapped = `<g class="cell" data-shape="${cell.shape}" data-s="${cellBoxSize}">${inner}</g>`;
     return wrapCellGroup(wrapped, x, y, cellBoxSize, cell.manualRotation);
   }
@@ -663,7 +677,8 @@ export function renderGridToSvg({
   let cellsMarkup = '';
   for (let r = 0; r < gridRows; r++) {
     for (let c = 0; c < gridCols; c++) {
-      const neighbors = style.strokeEnabled
+      // solta, a peça precisa do contorno inteiro
+      const neighbors = style.strokeEnabled && !free
         ? {
             top: neighborInfo(r - 1, c),
             left: neighborInfo(r, c - 1),

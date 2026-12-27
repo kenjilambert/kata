@@ -47,6 +47,8 @@ export const patternState = {
   grainSize: 0.5,
   grainColor: '#000000',
   rotation: 0,
+  // peças soltas (core/loose.js): só o que saiu do padrão
+  loose: {},
   symmetry: 'rotational',
   symmetryBeforeImageGuide: 'rotational',
   background: '',

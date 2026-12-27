@@ -1,3 +1,5 @@
+import { LOOSE, rollLoose } from '../../core/loose.js';
+import { createLooseSection } from '../../ui/looseSection.js';
 import { t, onLangChange } from '../../core/i18n.js';
 import { showError } from '../../ui/toast.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
@@ -38,10 +40,11 @@ const PATTERN_KEYS = [
   'fillEnabled', 'strokeEnabled', 'strokeColor', 'strokeWidth', 'strokeOutlineWidth',
   'gradientFillEnabled', 'gradientFillAngle', 'gradientStops',
   'grainEnabled', 'grainIntensity', 'grainSize', 'grainColor',
-  'rotation', 'symmetry', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter',
+  'rotation', 'loose', 'symmetry', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter',
   'harmonyBaseColor', 'harmonyCount', 'harmonyKind', 'transparentBg', 'blackIcon', 'invertColors',
 ];
 // do mosaicState, só a imagem da máscara (elemento/URL) não entra
+let looseOpen = true; // fica como a pessoa deixou
 const MOSAIC_SKIP = ['maskImageUrl', 'maskImageEl'];
 
 const MAX_GAP = 120;
@@ -200,7 +203,8 @@ function cleanMosaicLink(snap, themeKeys) {
   number(mask, m.densityMask, 'centerX', 0, 1);
   number(mask, m.densityMask, 'centerY', 0, 1);
   number(mask, m.densityMask, 'smoothness', 0, 1);
-  return { m, p };
+  // o movimento confere as próprias faixas (restoreMotion)
+  return { m, p, t: snap.t };
 }
 
 let cleanupPaste = null;
@@ -319,6 +323,7 @@ export const mosaicModule = {
       state.tileColors = Math.min(pick([0, 0, 1, 2]), Math.max(1, (pattern.colors?.length || 1) - 1));
       state.uniformDensity = Math.round(r(100, 200)) / 100;
       if (!state.seamless) state.gap = pick([0, 0, 0, 0, 4, 12, 30]);
+      patternState.loose = rollLoose();
       const mask = state.densityMask;
       // a máscara de imagem ou desenho é da pessoa: fica
       if (mask.source === 'gradient' || !state.maskImageEl) {
@@ -430,6 +435,8 @@ export const mosaicModule = {
       actions: { lucky, png: downloadPng, pause: () => motion.toggle() },
       stage: () => previewWrap,
       forLink: mosaicForLink,
+      // só o que saiu do padrão mora em loose: o link pode trazer qualquer um
+      linkShape: (snap) => ((snap.p.loose = { ...Object.fromEntries(LOOSE.map((l) => [l[0], 0])), mix: 0 }), snap),
       cleanLink: (snap) => cleanMosaicLink(snap, Object.keys(themes)),
     });
     const offHistoryKeys = history.listenKeys();
@@ -496,6 +503,7 @@ export const mosaicModule = {
         renderRaf = null;
       }
       const svg = buildMosaicSvg({
+        wrap: state.seamless,
         pattern,
         tilesX: state.tilesX,
         tilesY: state.tilesY,
@@ -964,6 +972,7 @@ export const mosaicModule = {
       sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: scheduleRender })], { id: 'shapes' }));
       sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: scheduleRender, onRebuild: buildSidebar }), { id: 'colors' }));
       sidebar.appendChild(createPatternHarmonySection({ onChange: scheduleRender, onRebuild: buildSidebar }));
+      sidebar.appendChild(createLooseSection({ changed: scheduleRender, rebuild: buildSidebar, options: { collapsed: !looseOpen, onToggleCollapse: (v) => (looseOpen = !v) } }));
       sidebar.appendChild(motion.section());
       exportSection = createExportSection({
         ratio: () => (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap),

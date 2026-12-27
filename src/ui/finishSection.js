@@ -6,12 +6,12 @@ import { getLang } from '../core/i18n.js';
 import { FINISH, FINISH_NEEDS, FINISH_ZERO, finishOn } from '../core/finish.js';
 
 const WORDS = {
-  pt: { title: 'Acabamento', clear: 'Limpar acabamento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
-  en: { title: 'Finishing', clear: 'Clear finishing', svg: 'SVG leaves without the finishing. PNG, GIF and video keep it.' },
+  pt: { title: 'Acabamento', over: 'Por cima de tudo', clear: 'Limpar acabamento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
+  en: { title: 'Finishing', over: 'Over everything', clear: 'Clear finishing', svg: 'SVG leaves without the finishing. PNG, GIF and video keep it.' },
 };
 let open = false; // fica como a pessoa deixou
 
-export function createFinishSection({ state, update, rebuild, svg = false }) {
+export function createFinishSection({ state, update, rebuild, svg = false, over = false }) {
   const w = WORDS[getLang()] || WORDS.pt;
   const en = getLang() === 'en' ? 1 : 0;
   let was = finishOn(state);
@@ -42,5 +42,5 @@ export function createFinishSection({ state, update, rebuild, svg = false }) {
     foot.appendChild(p);
   }
   foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
-  return createSection(w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
+  return createSection(over ? w.over : w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
 }
