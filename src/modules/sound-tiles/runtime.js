@@ -10,6 +10,7 @@
 // roda em worker) — a cada quadro ele lê o espectro, suaviza (attack/
 // release) e chama paintLevels(levels) com um Float32Array pequeno (uma
 // entrada por barra). O desenho pesado (cols×rows formas) é o que fica aqui.
+import { createFinishLayer } from '../../core/finish.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { createGifRecorder, scanFramesPalette } from '../../core/gifEncoder.js';
 import { trailFrames } from '../video-tiles/shapes.js';
@@ -18,6 +19,8 @@ import { buildSoundGifPalette, createSoundPainter, GIF_FPS, GIF_MAX_SECONDS } fr
 export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
   const ctx = canvas.getContext('2d', { willReadFrequently: false });
   const painter = createSoundPainter();
+  const layer = createFinishLayer(ctx);
+  const beat = () => performance.now() / 8000;
 
   let options = null; // snapshot vindo do engine (ver setOptions)
   let gifSize = { width: 1, height: 1 };
@@ -34,7 +37,8 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     // mudar o tamanho apaga o canvas: repinta já, senão pisca (e o vídeo
     // começaria com um quadro vazio)
     if (resized && recent.length) {
-      painter.paint(ctx, canvas.width, canvas.height, { ...options, trail: 0 }, recent[recent.length - 1]);
+      painter.paint(layer.begin(options), canvas.width, canvas.height, { ...options, trail: 0 }, recent[recent.length - 1]);
+      layer.end(options, beat(), true);
       present?.(canvas);
     }
   }
@@ -43,7 +47,8 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     if (!options) return;
     recent.push(Float32Array.from(levels));
     recent = recent.slice(-trailFrames(options.trail));
-    painter.paint(ctx, canvas.width, canvas.height, options, levels);
+    painter.paint(layer.begin(options), canvas.width, canvas.height, options, levels);
+    layer.end(options, beat(), true);
     present?.(canvas);
   }
 
@@ -61,6 +66,7 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     (recent.length ? recent : [[]]).forEach((levels, i) => {
       painter.paint(outCtx, width, height, { ...options, clear, ...(i ? {} : { trail: 0 }) }, levels);
     });
+    layer.still(out, options);
     return out.convertToBlob ? out.convertToBlob({ type: 'image/png' }) : new Promise((done) => out.toBlob(done, 'image/png'));
   }
 
@@ -79,7 +85,10 @@ export function createSoundRuntime(canvas, { onGifCaptureEnd, present } = {}) {
     renderStill, // Promise<Blob>
     startGif: gif.start,
     stopGif: gif.stop, // síncrono: Blob | null
-    destroy: gif.destroy,
+    destroy() {
+      gif.destroy();
+      layer.dispose();
+    },
   };
 }
 

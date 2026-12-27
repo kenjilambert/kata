@@ -1,3 +1,5 @@
+import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
@@ -38,7 +40,7 @@ const L = {
   pt: {
     look: 'Desenho', bars: 'Barras', middle: 'Do meio', line: 'Linha', circle: 'Círculo', rings: 'Anéis', scatter: 'Sorteado',
     rise: 'Rapidez pra subir', fall: 'Rapidez pra descer', floor: 'Altura mínima', gap: 'Vão entre as barras', thick: 'Grossura da linha', hole: 'Buraco no meio', spin: 'Girar o círculo', block: 'Tamanho do bloco',
-    detail: 'Acabamento', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias', contrast: 'Contraste', none: 'Sem vão', every: '1 a cada {n}',
+    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias', contrast: 'Contraste', none: 'Sem vão', every: '1 a cada {n}',
     tapPlay: 'Áudio pronto. Aperte o play.',
     fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).',
     lucky: 'Sorte',
@@ -53,7 +55,7 @@ const L = {
   en: {
     look: 'Drawing', bars: 'Bars', middle: 'Middle', line: 'Line', circle: 'Circle', rings: 'Rings', scatter: 'Scattered',
     rise: 'Rise speed', fall: 'Fall speed', floor: 'Lowest height', gap: 'Gap between bars', thick: 'Line thickness', hole: 'Hole in the middle', spin: 'Turn the circle', block: 'Block size',
-    detail: 'Finish', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells', contrast: 'Contrast', none: 'No gap', every: '1 in every {n}',
+    detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells', contrast: 'Contrast', none: 'No gap', every: '1 in every {n}',
     tapPlay: 'Audio ready. Press play.',
     fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG).",
     lucky: 'Lucky',
@@ -122,6 +124,7 @@ const soundState = {
   smoothing: 0.75,
   colorResponse: 0.6,
   ...FEEL,
+  ...FINISH_ZERO,
 };
 
 let cleanupLang = null;
@@ -272,7 +275,7 @@ export const soundTilesModule = {
     // Guarda só os ajustes — a fonte (áudio/microfone) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(soundState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      if (snap?.s && typeof snap.s === 'object') Object.assign(soundState, snap.s);
+      if (snap?.s && typeof snap.s === 'object') Object.assign(soundState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
       buildSidebar();
       applyOptionsAndMaybePalette();
@@ -402,6 +405,7 @@ export const soundTilesModule = {
         jitter: Math.random() < 0.25 ? pick([0.2, 0.5]) : 0,
       });
       if (gradient) soundState.gradientColors = themeGradient();
+      rollFinish(soundState, 0.25);
       buildSidebar();
       applyOptionsAndMaybePalette();
     }
@@ -1119,6 +1123,7 @@ export const soundTilesModule = {
       audioElements.splice(3, 0, pct('rise', 2, 100), pct('fall', 1, 100), pct('floor', 0, 100));
       sidebar.appendChild(createSection(t('soundAudioSection'), audioElements, { id: 'audio' }));
       sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
+      const finishBox = createFinishSection({ state: soundState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
 
       // o mesmo seletor de tema de todas as abas
       const themeSelect = createPatternTheme({
@@ -1194,6 +1199,7 @@ export const soundTilesModule = {
       }
       colorElements.push(createPatternBackground({ onChange: applyOptionsAndMaybePalette }));
       sidebar.appendChild(createSection(t('videoColorSection'), colorElements, { id: 'colors' }));
+      sidebar.appendChild(finishBox);
       // gerar paleta a partir de 1 cor: só faz sentido com a paleta do tema
       if (soundState.colorMode === 'palette') sidebar.appendChild(createPatternHarmonySection({ onChange: applyOptionsAndMaybePalette, onRebuild: buildSidebar }));
 

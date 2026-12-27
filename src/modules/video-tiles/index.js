@@ -1,3 +1,5 @@
+import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
+import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
@@ -101,6 +103,7 @@ const videoState = {
   trail: 0,
   symmetry: 'none',
   ...TONE,
+  ...FINISH_ZERO,
 };
 
 let cleanupLang = null;
@@ -124,7 +127,7 @@ const L = {
     picture: 'Imagem', sees: 'O que vira forma', light: 'Luz', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
     bright: 'Brilho', contrast: 'Contraste', cut: 'Apagar o escuro', levels: 'Degraus de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Sem degraus',
     zoom: 'Aproximar', panX: 'Enquadrar pro lado', panY: 'Enquadrar na altura',
-    detail: 'Acabamento', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias',
+    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias',
     camDenied: 'A câmera foi bloqueada. Libere o acesso nas permissões do navegador.',
     camNotFound: 'Nenhuma câmera encontrada.',
     camBusy: 'A câmera está em uso por outro app.',
@@ -141,7 +144,7 @@ const L = {
     picture: 'Picture', sees: 'What becomes shapes', light: 'Light', edges: 'Outline', motion: 'Movement', gain: 'Strength',
     bright: 'Brightness', contrast: 'Contrast', cut: 'Clear the dark', levels: 'Light steps', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'No steps',
     zoom: 'Zoom in', panX: 'Frame sideways', panY: 'Frame up and down',
-    detail: 'Finish', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
+    detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
     camDenied: 'Camera blocked. Allow access in the browser permissions.',
     camNotFound: 'No camera found.',
     camBusy: 'The camera is in use by another app.',
@@ -368,7 +371,7 @@ export const videoTilesModule = {
     // Guarda só os ajustes — a fonte (câmera/vídeo) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, snap.s);
+      if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
       buildSidebar();
       applyOptionsAndMaybePalette();
@@ -490,6 +493,7 @@ export const videoTilesModule = {
         jitter: Math.random() < 0.25 ? pick([0.2, 0.5]) : 0,
       });
       if (mode === 'gradient') videoState.gradientColors = themeGradient();
+      rollFinish(videoState, 0.25);
       buildSidebar();
       applyOptionsAndMaybePalette();
     }
@@ -806,6 +810,7 @@ export const videoTilesModule = {
       ];
       sidebar.appendChild(createSection(t('videoEffectsSection'), effectsElements, { id: 'effects' }));
       sidebar.appendChild(createSection(tl('detail'), [pct('minSize', 0, 100), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'vid-detail' }));
+      const finishBox = createFinishSection({ state: videoState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
 
       // "Tema" — mesmo dicionário/lógica do Azulejo (core/themes.js):
       // aplica direto no patternState compartilhado, então troca de tema
@@ -900,6 +905,7 @@ export const videoTilesModule = {
       }
       colorElements.push(createPatternBackground({ onChange: applyOptionsAndMaybePalette }));
       sidebar.appendChild(createSection(t('videoColorSection'), colorElements, { id: 'colors' }));
+      sidebar.appendChild(finishBox);
       // gerar paleta a partir de 1 cor: só faz sentido com a paleta do tema
       if (videoState.colorMode === 'palette') sidebar.appendChild(createPatternHarmonySection({ onChange: applyOptionsAndMaybePalette, onRebuild: buildSidebar }));
 

@@ -148,6 +148,7 @@ export function createFinish(gl) {
 }
 
 // pra quem desenha em 2D: a placa trata a imagem num canvas à parte e devolve
+const newCanvas = (w, h) => (typeof document === 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
 export function createFinish2D() {
   let cv = null;
   let apply = null;
@@ -156,7 +157,7 @@ export function createFinish2D() {
     run(target, opts, phase, moving) {
       if (lost || !finishOn(opts)) return;
       if (!cv) {
-        cv = document.createElement('canvas');
+        cv = newCanvas(target.width, target.height);
         const gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
         if (!gl) return void (lost = true);
         cv.addEventListener('webglcontextlost', () => (lost = true));
@@ -177,6 +178,50 @@ export function createFinish2D() {
       cv?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
       cv = apply = null;
       lost = true;
+    },
+  };
+}
+
+// pra quem pinta por cima do quadro anterior (rastro): com o acabamento ligado,
+// o desenho cru fica num canvas escondido e a tela recebe a cópia tratada
+export function createFinishLayer(ctx) {
+  const finish = createFinish2D();
+  const canvas = ctx.canvas;
+  let raw = null;
+  let on = false;
+  let last = [0, false];
+  const copy = (to, from) => {
+    to.save();
+    to.setTransform(1, 0, 0, 1, 0, 0);
+    to.globalAlpha = 1;
+    to.globalCompositeOperation = 'copy';
+    to.drawImage(from, 0, 0);
+    to.restore();
+  };
+  return {
+    // onde pintar este quadro
+    begin(opts) {
+      const now = finishOn(opts);
+      if (now) {
+        const fresh = !raw || raw.canvas.width !== canvas.width || raw.canvas.height !== canvas.height;
+        if (fresh) raw = newCanvas(canvas.width, canvas.height).getContext('2d');
+        if (fresh || !on) copy(raw, canvas);
+      } else if (on && raw && raw.canvas.width === canvas.width && raw.canvas.height === canvas.height) copy(ctx, raw.canvas);
+      on = now;
+      if (!on) raw = null;
+      return on ? raw : ctx;
+    },
+    end(opts, phase, moving) {
+      last = [phase, moving];
+      if (!on) return;
+      copy(ctx, raw.canvas);
+      finish.run(canvas, opts, phase, moving);
+    },
+    // a imagem parada, noutro tamanho, igual à da tela
+    still: (target, opts) => finish.run(target, opts, ...last),
+    dispose() {
+      finish.dispose();
+      raw = null;
     },
   };
 }

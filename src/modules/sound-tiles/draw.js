@@ -15,6 +15,7 @@
 // frequência tem uma posição FIXA na grade (uma "barra"), e só a ALTURA
 // dessa barra reage ao som agora, subindo/descendo no lugar — igual a
 // qualquer visualizador de áudio clássico.
+import { finishOn } from '../../core/finish.js';
 import { createRng } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { drawVideoShape, fitGrid, VIDEO_SHAPES } from '../video-tiles/shapes.js';
@@ -257,7 +258,7 @@ export function createSoundPainter() {
 // Só o modo "gradiente" (faixa contínua) precisa escanear os quadros —
 // quem chama passa `scanFrames` (ver scanFramesPalette em gifEncoder.js).
 export function buildSoundGifPalette(options, frames, scanFrames) {
-  if (options.colorMode === 'gradient') return scanFrames(frames, options.background);
+  if (options.colorMode === 'gradient' || finishOn(options)) return scanFrames(frames, options.background);
   if (options.colorMode === 'palette' && options.paletteColors.length) {
     return [options.background, ...options.paletteColors.map((c) => c.color)];
   }

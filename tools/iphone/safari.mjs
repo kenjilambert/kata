@@ -13,7 +13,12 @@ await W(2500);
 const B = 'http://127.0.0.1:4445';
 const call = async (m, p, b) => { const r = await (await fetch(B + p, { method: m, body: b ? JSON.stringify(b) : undefined, headers: { 'content-type': 'application/json' } })).json(); if (r.value?.error) throw new Error(r.value.error + ': ' + String(r.value.message).slice(0, 300)); return r.value; };
 let s;
-for (let i = 0; i < 4 && !s; i++) try { s = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID } } }); } catch (e) { say('sessão', e.message); await W(8000); }
+// o Safari do simulador às vezes não acorda: abre antes e reinicia entre tentativas
+const sim = (...x) => { try { execFileSync('xcrun', ['simctl', ...x], { stdio: 'ignore', timeout: 90000 }); } catch (e) { say('simctl', x[0], e.message.slice(0, 120)); } };
+sim('openurl', process.env.UDID, 'http://127.0.0.1:5561/sobre/'); await W(15000);
+for (let i = 0; i < 6 && !s; i++) try {
+  if (i) { sim('terminate', process.env.UDID, 'com.apple.mobilesafari'); if (i === 3) { sim('shutdown', process.env.UDID); sim('boot', process.env.UDID); sim('bootstatus', process.env.UDID, '-b'); } await W(4000); sim('launch', process.env.UDID, 'com.apple.mobilesafari'); await W(12000); }
+  s = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID } } }); } catch (e) { say('sessão', e.message); await W(8000); }
 if (!s) process.exit(1);
 say('aparelho', s.capabilities);
 const S = '/session/' + s.sessionId;
@@ -52,6 +57,14 @@ for (const [i, t] of TABS.entries()) await step('aba ' + t, async () => {
   const r = await ev(`let f=0;await new Promise(d=>{const a=performance.now();const g=()=>{f++;performance.now()-a<1500?requestAnimationFrame(g):d()};requestAnimationFrame(g)});const v=[...document.querySelectorAll('canvas')].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>150)[0];return {fps:Math.round(f/1.5),sobra:document.documentElement.scrollWidth-innerWidth,tela:v?[v.width,v.height]:0}`);
   return { ...r, aviso: await ev(`return document.querySelector('.gl-fail')?.textContent||''`), erros: await ev('return window.__e.splice(0)') };
 });
+
+await step('acabamento e peças soltas', async () => { const o = [];
+  for (const [t, id, ns] of [['grid-icons', 'loose', [2, 4]], ['mosaic', 'loose', [2, 4]], ['object', 'finish', [4, 7]], ['gradient', 'finish', [4, 7, 9]], ['sound', 'finish', [4, 7, 9]], ['video', 'finish', [4, 7, 9]]]) {
+    await ev(`document.getElementById('module-tab-${t}').click()`); await W(3500);
+    const n = await ev(`const q=()=>[...document.querySelectorAll('[data-section-id=${id}] [role=slider]')];for(const n of ${JSON.stringify(ns)})for(let i=0;i<8;i++)q()[n]?.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true}));return q().filter(r=>+r.getAttribute('aria-valuenow')).length`);
+    await W(1500); await shot('15_novo_' + t);
+    o.push([t, n, await ev(`let f=0;await new Promise(d=>{const a=performance.now();const g=()=>{f++;performance.now()-a<1500?requestAnimationFrame(g):d()};requestAnimationFrame(g)});return Math.round(f/1.5)`), await ev('return window.__e.splice(0)')]);
+  } return o; });
 
 await step('efeitos no Safari', async () => { await ev(`document.getElementById('module-tab-studio').click()`); await W(3500); await ev('window.__e.splice(0)');
   const r = []; for (let a = 0; a < 200; a += 8) r.push(await ev(`const m=await import([...performance.getEntriesByType('resource')].map(r=>r.name).find(n=>/studio\\/effects\\.js/.test(n)));const k=window.__kataStudio;const out=[];for(const e of m.EFFECTS.slice(${a},${a + 8})){const x=k.engine.mini(90,112,{stack:[m.makeFx(e.id)]});let y=1;if(['vhs','crt','bands'].includes(e.id)){const f=m.makeFx(e.id),q=e.p.filter(q=>q.t==='r').pop();f.q={[q.k]:[10,70,1]};y=k.engine.mini(90,112,{stack:[f]})}if(!x||!y)out.push(e.id)}return out`));
