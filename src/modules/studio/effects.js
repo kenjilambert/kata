@@ -27,6 +27,7 @@ import { MAKE } from './effects-make.js';
 import { CROSS } from './effects-cross.js';
 import { NEON } from './effects-neon.js';
 import { LAB } from './effects-lab.js';
+// Mapa e Juntar, os dois que só fazem sentido nos Nós
 import { NODES } from './effects-nodes.js';
 import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
