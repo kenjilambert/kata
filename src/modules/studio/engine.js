@@ -4,6 +4,7 @@
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
 import { steadyRecorder, recNow } from '../../core/film.js';
+import { isDesktop } from '../../core/desktop.js';
 import { unmatte } from '../../core/psd.js';
 import { newField, FIELD, liquify, packField, openField, wholeField, recordedTrail, stayMap, pathTexture, PATH_DEFAULT } from './warp.js';
 import { layerAt, animated } from './timeline.js';
@@ -26,7 +27,7 @@ export { SAMPLES };
 // o mesmo na tela, no PNG de 4K e na tela de outra pessoa.
 const REF = 900;
 const ICON = 256;
-export const MAX_TEX = 2400; // lado maior de uma foto na placa
+export const MAX_TEX = isDesktop ? 8192 : 2400; // lado maior de uma foto na placa
 // estas três misturas entram depois dos efeitos
 export const isXerox = (b) => b >= 11 && b <= 13;
 export const LOOP = 6; // segundos de uma volta, na velocidade normal
@@ -40,7 +41,7 @@ const ADJ = ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu', 'ex', 'gm', 'vi',
 export function createPhotoEngine(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('sem WebGL2');
-  const maxSide = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
+  const maxSide = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), isDesktop ? 16384 : 8192);
   let onLost = null;
   let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -590,8 +591,9 @@ export function createPhotoEngine(canvas) {
     if (!w || !h) return null;
     const m = newMedia(w, h);
     let src = el;
-    if (!live && Math.max(w, h) > MAX_TEX) {
-      const k = MAX_TEX / Math.max(w, h);
+    // no programa toda foto passa pelo canvas: abrir direto travava a janela 1 s
+    if (!live && (isDesktop || Math.max(w, h) > MAX_TEX)) {
+      const k = Math.min(1, MAX_TEX / Math.max(w, h));
       src = document.createElement('canvas');
       src.width = Math.round(w * k);
       src.height = Math.round(h * k);
@@ -600,6 +602,7 @@ export function createPhotoEngine(canvas) {
       x.drawImage(el, 0, 0, src.width, src.height);
     }
     upload(m, src);
+    if (!live) [m.tw, m.th] = [src.naturalWidth || src.width || w, src.naturalHeight || src.height || h];
     measure(m, (x, a, b) => x.drawImage(src, 0, 0, a, b));
     m.live = live;
     m.el = live ? el : null;
@@ -667,7 +670,28 @@ export function createPhotoEngine(canvas) {
     return flip(readBack(w, h), w, h);
   }
   // a foto inteira de volta, pra retocar
-  const readFull = (key) => (media.has(key) ? toCanvas(readMedia(media.get(key), Math.max(media.get(key).w, media.get(key).h))) : null);
+  // direto da textura, com o transparente (a cor lá dentro já vem multiplicada)
+  function readFull(key) {
+    const m = media.get(key);
+    if (!m) return null;
+    const [w, h] = [m.tw || m.w, m.th || m.h];
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, m.tex, 0);
+    const fine = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    const px = fine ? readBack(w, h) : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    if (!px) return toCanvas(readMedia(m, Math.max(m.w, m.h)));
+    const out = new ImageData(w, h);
+    const d = out.data;
+    for (let y = 0; y < h; y++) d.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    for (let i = 3; i < d.length; i += 4) {
+      const a = d[i];
+      if (a && a < 255) for (let j = i - 3; j < i; j++) d[j] = Math.round((d[j] * 255) / a);
+    }
+    return toCanvas(out);
+  }
   function retouch(key, el) {
     const m = media.get(key);
     if (!m) return;
@@ -1364,6 +1388,34 @@ export function createPhotoEngine(canvas) {
   }
 
   /**
+   * n quadros na mão, sem relógio nenhum. at(i) prepara o quadro (ex.: leva o
+   * vídeo até ele) e devolve o instante da volta; put(i, canvas) recebe cada um.
+   */
+  async function exportSteps(W, H, n, at, put, setup) {
+    if (rec) return;
+    const home = [canvas.width, canvas.height];
+    const fit = Math.min(1, maxSide / Math.max(W, H));
+    rec = { recorder: null };
+    try {
+      setup?.();
+      canvas.width = Math.round(W * fit);
+      canvas.height = Math.round(H * fit);
+      rehearse(0);
+      for (let i = 0; i < n && !dead; i++) {
+        draw(await at(i));
+        if ((await put(i, canvas)) === false) break;
+      }
+    } finally {
+      rec = null;
+      if (!dead) {
+        [canvas.width, canvas.height] = home;
+        draw(time());
+        invalidate();
+      }
+    }
+  }
+
+  /**
    * As camadas uma por uma, de baixo pra cima, pro PSD. put recebe cada uma
    * assim que fica pronta, e a última chamada traz a arte inteira em flat.
    */
@@ -1624,7 +1676,7 @@ export function createPhotoEngine(canvas) {
     readFull, retouch,
     paintAt, getPaint, setPaint, hasPaint: () => painted, markArea, markShape, markLike, markFlip, colorAt,
     paintMap: () => paintMap, paintEdges: () => maskEdges(paintMap), moves: () => playing,
-    exportPNG, exportFrames, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
+    exportPNG, exportFrames, exportSteps, exportParts, exportLayers, exportSVG, recordLoop, isRecording: () => !!rec,
     iconCount: () => icons.n,
     onContextLost: (fn) => (onLost = fn),
     onReady: (fn) => (onReady = fn),

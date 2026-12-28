@@ -1,27 +1,39 @@
 import { slidePill } from '../motion.js';
 
-// Quando os nomes não cabem numa linha só, ninguém fica sozinho embaixo:
-// as opções se dividem por igual entre as linhas (5 vira 3 e 2, 7 vira 3, 2 e 2).
-function balance(row) {
-  const opts = [...row.children];
-  for (const b of opts) b.style.flex = '';
-  if (opts.length < 3 || !row.clientWidth || getComputedStyle(row).display !== 'flex') return;
-  const lines = () => {
-    const m = new Map();
-    for (const b of opts) m.set(b.offsetTop, (m.get(b.offsetTop) || 0) + 1);
-    return [...m.values()];
-  };
-  const now = lines();
-  if (now.length < 2 || now.at(-1) > 1) return;
-  const per = Math.floor(opts.length / now.length);
-  let extra = opts.length % now.length;
-  let i = 0;
-  for (let l = 0; l < now.length; l++) {
-    const n = per + (extra-- > 0 ? 1 : 0);
-    for (let k = 0; k < n; k++) opts[i++].style.flex = `1 1 calc(${100 / (n + 1)}% + 1px)`; // larga o bastante pra não caber mais uma
+// Cabe tudo numa linha: fica numa linha. Não cabe: vira grade de colunas iguais,
+// com o menor buraco possível no fim e nunca com um sozinho embaixo (0 = não dá).
+export function columnsFor(count, fit) {
+  const max = Math.max(1, Math.min(count, fit));
+  const rows = Math.ceil(count / max);
+  let best = 0;
+  for (let c = max; c > 1; c--) {
+    const r = Math.ceil(count / c);
+    const hole = c * r - count;
+    if (count % c === 1 || (r > rows && hole)) continue;
+    if (!best || hole < best * Math.ceil(count / best) - count) best = c;
+    if (!hole) break;
   }
-  // não coube assim: volta ao que era
-  if (lines().length > now.length) for (const b of opts) b.style.flex = '';
+  return best;
+}
+function balance(row) {
+  const n = row.children.length;
+  row.classList.remove('is-grid', 'has-lone');
+  if (n < 3 || !row.clientWidth || getComputedStyle(row).display !== 'flex') return;
+  const kids = [...row.children];
+  if (kids.at(-1).offsetTop === kids[0].offsetTop) return;
+  const css = getComputedStyle(row);
+  const gap = parseFloat(css.columnGap) || 0;
+  const inner = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  // o texto mais largo e 4px de cada lado
+  const wide = kids.map((b) => [...b.children].reduce((w, c) => w + c.offsetWidth + 6, 2));
+  const fit = (list) => Math.floor((inner + gap) / (Math.max(...list) + gap));
+  let cols = columnsFor(n, fit(wide));
+  // sobraria um: a primeira opção (quase sempre "Nada") ganha uma linha inteira
+  const lone = !cols;
+  if (lone) cols = columnsFor(n - 1, fit(wide.slice(1))) || 1;
+  row.style.setProperty('--cols', cols);
+  row.classList.add('is-grid');
+  row.classList.toggle('has-lone', lone);
 }
 const fitting = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((list) => {
   for (const { target } of list) {
@@ -47,7 +59,8 @@ export function createSegmented({ label, options, value, onChange, tiles = false
   const row = document.createElement('div');
   row.className = 'segmented-row' + (tiles ? ' segmented-tiles' : '');
   // 5 ou 6 nomes compridos não cabem lado a lado: viram duas linhas
-  if (tiles && options.length > 4 && options.some((o) => o.label.length > 6)) row.classList.add(`tiles-${options.length}`);
+  if (tiles && options.length > 6) row.classList.add('tiles-many', ...(options.length % 3 === 1 ? ['is-ten'] : []));
+  else if (tiles && options.length > 4 && options.some((o) => o.label.length > 6)) row.classList.add(`tiles-${options.length}`);
   // seis nomes curtos: duas fileiras de três, sem sobrar um sozinho embaixo
   if (!tiles && options.length === 6 && options.every((o) => o.label.length <= 9)) row.classList.add('segmented-six');
   row.setAttribute('role', 'radiogroup');

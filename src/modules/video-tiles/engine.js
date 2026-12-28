@@ -631,8 +631,9 @@ export function createVideoTilesEngine(outputCanvas) {
     // <video>/webcam em si (senão descongelar teria que re-buffar o stream).
     // try/finally: um erro num quadro não pode parar o laço pra sempre
     try {
-      if (!hasSource()) renderDemo(performance.now());
-      else if (!paused) renderFrame();
+      if (paused) return;
+      if (hasSource()) renderFrame();
+      else renderDemo(performance.now());
     } finally {
       scheduleNext();
     }

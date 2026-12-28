@@ -144,7 +144,7 @@ function cleanGradientLink(snap, themes) {
   const colors = palette(p.colors);
   return {
     g: {
-      ...Object.fromEntries(Object.entries(FINISH_RANGES).map(([k, [min, max]]) => [k, Number.isFinite(g[k]) ? Math.round(Math.min(max, Math.max(min, g[k]))) : 0])),
+      ...Object.fromEntries(Object.entries(FINISH_RANGES).map(([k, [min, max]]) => [k, Number.isFinite(g[k]) ? Math.round(Math.min(max, Math.max(min, g[k]))) : FINISH_ZERO[k]])),
       seed: num('seed', 0, 4294967295, true),
       resolution: num('resolution', 8, 96, true),
       format: fixed ? g.format : 'full',
@@ -324,6 +324,7 @@ export const gradientTilesModule = {
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas)
     const capture = () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
+      mine.clear();
       if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, snap.g);
       restorePattern(snap?.p);
       buildSidebar();
@@ -398,6 +399,7 @@ export const gradientTilesModule = {
 
     let luckyTurn = 0;
     async function lucky() {
+      mine.clear();
       history.record();
       const turn = ++luckyTurn;
       history.pause();
@@ -640,11 +642,14 @@ export const gradientTilesModule = {
       const G = gradientState;
       const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(G[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { G[key] = v / 100; applyOptions(); }, ...more }).el;
       const whole = (key, min, max, formatValue = String) => createSlider({ label: tl(key), min, max, step: 1, value: G[key], formatValue, onChange: (v) => { G[key] = v; applyOptions(); } }).el;
+      // fora das manchas, o tamanho delas só conta quando elas entortam a forma
+      let scaleRow = null;
+      const showScale = () => (scaleRow.hidden = G.form !== 'cloud' && !G.turbulence);
       const gradientElements = [
         createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; buildSidebar(); applyOptions(); } }).el,
         ...(G.form === 'cloud' ? [] : [whole('bands', 1, 40)]),
         ...(['circle', 'spiral', 'flower'].includes(G.form) ? [pct('cx', -50, 150), pct('cy', -50, 150)] : []),
-        createSlider({
+        (scaleRow = createSlider({
           label: t('gradientScaleLabel'),
           min: 5,
           max: 600,
@@ -657,7 +662,7 @@ export const gradientTilesModule = {
             gradientState.scale = value / 100;
             applyOptions();
           },
-        }).el,
+        }).el),
         createSlider({
           label: t('gradientTurbulenceLabel'),
           min: 0,
@@ -669,10 +674,12 @@ export const gradientTilesModule = {
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
             gradientState.turbulence = value / 100;
+            showScale();
             applyOptions();
           },
         }).el,
-        createSlider({
+        // no círculo não há lado: girar não muda nada
+        ...(G.form === 'circle' ? [] : [createSlider({
           label: t('gradientDirectionLabel'),
           min: 0,
           max: 359,
@@ -683,7 +690,7 @@ export const gradientTilesModule = {
             gradientState.direction = value;
             applyOptions();
           },
-        }).el,
+        }).el]),
         createSlider({
           label: t('gradientSpeedLabel'),
           min: 0,
@@ -699,6 +706,7 @@ export const gradientTilesModule = {
           },
         }).el,
       ];
+      showScale();
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
       sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
@@ -710,7 +718,7 @@ export const gradientTilesModule = {
         whole('colorLoop', 1, 12),
         createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el,
       ], { id: 'gr-tone' }));
-      const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true });
+      const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true, moves: () => G.speed > 0 });
 
       // o mesmo bloco de cores das outras abas, só que as cores são o gradiente
       const gradientColorEls = createPatternColors({
@@ -830,7 +838,14 @@ export const gradientTilesModule = {
       gifTimerId = null;
     }
     if (engine) {
-      engine.destroy();
+      // gravando ainda: o vídeo até aqui baixa antes de fechar
+      const eng = engine;
+      if (eng.isRecording()) {
+        eng.stopRecording()
+          .then((r) => r?.blob?.size && downloadBlob(r.blob, `kata-gradiente.${extensionForMimeType(r.mimeType)}`))
+          .catch((err) => console.error(err))
+          .finally(() => eng.destroy());
+      } else eng.destroy();
       engine = null;
     }
     if (cleanupResize) {

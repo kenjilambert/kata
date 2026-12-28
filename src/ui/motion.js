@@ -66,6 +66,7 @@ export function ghostOut(panel) {
   const ghost = panel.cloneNode(true);
   ghost.classList.add('motion-ghost');
   ghost.removeAttribute('id');
+  ghost.removeAttribute('popover');
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, right: 'auto', bottom: 'auto', width: `${r.width}px`, height: `${r.height}px`, margin: '0' });

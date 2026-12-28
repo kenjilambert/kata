@@ -97,6 +97,31 @@ function sanitizeCustomShape(raw) {
   return shape;
 }
 
+const TURNS = ['tl', 'tr', 'br', 'bl'];
+const packCell = (c) =>
+  !c || c.shape === 'blank' ? '' : c.shape === 'subdivided' ? [...TURNS.map((k) => packCell(c.subCells[k])), c.manualRotation || 0] : [c.shape, c.orientation || '', c.color, c.manualRotation || 0].join(',');
+/** Blocos arrumados à mão, em pouco texto (vai em preset, Galeria e link). */
+export const packBlocks = (grid) => grid.map((row) => row.map(packCell));
+
+/** O caminho de volta; null se algo ali não é um bloco de verdade. */
+export function readBlocks(raw, size, shapes) {
+  const cell = (v, deep) => {
+    if (v === '') return { shape: 'blank' };
+    if (Array.isArray(v)) {
+      if (deep || v.length !== 5) return null;
+      const subs = v.slice(0, 4).map((s) => cell(s, true));
+      return subs.every(Boolean) ? { shape: 'subdivided', subCells: Object.fromEntries(TURNS.map((k, i) => [k, subs[i]])), manualRotation: clampNumber(v[4], 0, 360, false) ?? 0 } : null;
+    }
+    if (typeof v !== 'string') return null;
+    const [shape, orientation, color, turn] = v.split(',');
+    if (!shapes(shape) || !isHexColor(color)) return null;
+    return { shape, orientation: TURNS.includes(orientation) ? orientation : undefined, color, manualRotation: clampNumber(turn, 0, 360, false) ?? 0 };
+  };
+  if (!Array.isArray(raw) || raw.length !== size) return null;
+  const grid = raw.map((row) => (Array.isArray(row) && row.length === size ? row.map((v) => cell(v)) : [null]));
+  return grid.every((row) => row.every(Boolean)) ? grid : null;
+}
+
 // devolve um snapshot NOVO só com campos válidos, ou null se faltar o
 // essencial (cores). Campos inválidos somem — o state fica com o valor atual.
 export function sanitizeSnapshot(raw, themeKeys = []) {
@@ -163,6 +188,9 @@ export function sanitizeSnapshot(raw, themeKeys = []) {
     ? [...new Set(raw.shapesAllowed.filter((k) => typeof k === 'string' && (Object.hasOwn(SHAPES, k) || seenCustom.has(k))))]
     : [];
   out.shapesAllowed = shapesAllowed.length ? shapesAllowed : ['square'];
+
+  const grid = raw.blocks && readBlocks(raw.blocks, out.resolution, (k) => Object.hasOwn(SHAPES, k) || seenCustom.has(k));
+  if (grid) out.blocks = packBlocks(grid);
 
   // os dois desligados = ícone vazio; a UI nunca deixa chegar nisso
   if (out.fillEnabled === false && out.strokeEnabled === false) out.fillEnabled = true;

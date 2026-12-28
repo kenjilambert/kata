@@ -3,3 +3,6 @@
 /sobre/saiba-mais/* /sobre/ 301
 /en/about /en/ 301
 /en/about/* /en/ 301
+# os instaladores do programa de computador
+/baixar/* https://kata-baixar.pages.dev/:splat 302
+/baixar /sobre/#baixar 302

@@ -1,6 +1,7 @@
 // Guia da primeira visita, e um menor na primeira vez em cada aba
 // (guideTabs.js): paradas curtas apontando pros botões de verdade. Não trava a página (dá pra mexer com ele aberto), pula a qualquer
 // hora e aparece uma vez só; quem pula não vê mais nenhum sozinho. Fica anotado no navegador da pessoa, sem cookie.
+import { isDesktop } from '../core/desktop.js';
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { TAB_STOPS, ART } from './guideTabs.js';
@@ -239,14 +240,14 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
 }
 
 // Quem chega por um link vê a arte, não o guia
-const linked = /^#[\w-]+=|^#studio-dia/.test(location.hash);
+let linked = /^#[\w-]+=|^#studio-dia/.test(location.hash);
 
 /** Chamado sempre que uma aba termina de abrir. */
 export function tabOpened(id) {
   if (id === current) return;
   current = id;
   if (close?.tab) close();
-  if (linked || close || document.querySelector('.opening:not(.is-leaving)')) return; // a abertura responde antes
+  if (isDesktop || linked || close || document.querySelector('.opening:not(.is-leaving)')) return; // a abertura responde antes
   const first = !read(KEY);
   if (!first && (read(KEY_TABS) === 'off' || read(KEY_TABS).split(',').includes(id))) return;
   // espera a aba assentar; se a pessoa já mudou de aba, deixa pra próxima
@@ -264,6 +265,7 @@ export function answerGuide(answer, tab) {
     write(KEY, '1');
     write(KEY_TABS, 'off');
   } else if (answer === 'first') {
+    linked = false; // pediu o guia: vale mesmo pra quem chegou por um link
     write(KEY, '');
     write(KEY_TABS, '');
   }

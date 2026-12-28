@@ -51,9 +51,10 @@ async function handle({ request, env, params }) {
         d = JSON.parse(raw);
       } catch {}
       if (!d || typeof d.snap !== 'object' || `${d.tab}.${d.createdAt}` !== key) throw new Stop(400, 'corpo');
-      const { n } = await db.prepare('SELECT count(*) n FROM peca WHERE conta = ?').bind(me.id).first();
-      if (n >= PIECES) throw new Stop(507, 'cheia');
-      await room(db, me.id, size);
+      // as apagadas não contam, e mandar de novo (trocar o nome) só soma a diferença
+      const { n, tem, era } = await db.prepare('SELECT coalesce(sum(apagada = 0), 0) n, coalesce(sum(uid = ?2), 0) tem, coalesce(sum(CASE WHEN uid = ?2 THEN tamanho END), 0) era FROM peca WHERE conta = ?1').bind(me.id, key).first();
+      if (!tem && n >= PIECES) throw new Stop(507, 'cheia');
+      if (size > era) await room(db, me.id, size - era);
       // mandar de novo é trocar o nome; apagada em outro aparelho não volta
       await db.prepare('INSERT INTO peca (conta, uid, dados, tamanho, mudou, fotos) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (conta, uid) DO UPDATE SET dados = excluded.dados, tamanho = excluded.tamanho, mudou = excluded.mudou, fotos = excluded.fotos WHERE peca.apagada = 0').bind(me.id, key, raw, size, now(), [...new Set([...raw.matchAll(/"photo:([0-9a-f]{20})"/g)].map((m) => m[1]))].join(' ')).run();
       return json({ ok: true });

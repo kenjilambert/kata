@@ -9,8 +9,8 @@ import { canMove } from './motion.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 
 const L = {
-  pt: { still: 'Levar pro Studio', moving: 'Animado', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
-  en: { still: 'Send to Studio', moving: 'Animated', movingFull: 'Send to Studio animated', at: '{a} of {b} s', busy: 'Sending…', fail: "Couldn't send it to Studio." },
+  pt: { still: 'Levar pro Studio', moving: 'Levar animado', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
+  en: { still: 'Send to Studio', moving: 'Send moving', movingFull: 'Send to Studio animated', at: '{a} of {b} s', busy: 'Sending…', fail: "Couldn't send it to Studio." },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const SIDE = 1500;
@@ -22,7 +22,7 @@ function capture(canvas, seconds, onTime) {
     const type = MIMES.find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!type || !canvas?.captureStream) return reject(new Error('sem gravação'));
     const stream = canvas.captureStream(30);
-    const rec = steadyRecorder(canvas, { live: true }) || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
+    const rec = steadyRecorder(canvas, { live: true, web: true }) || new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 14e6 });
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onerror = () => reject(rec.error || new Error('gravação'));

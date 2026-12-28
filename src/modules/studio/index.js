@@ -3,7 +3,7 @@
 import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -16,6 +16,7 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
+import { hooks, isDesktop } from '../../core/desktop.js';
 import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
 import { workPhotos } from '../../core/work.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
@@ -116,6 +117,10 @@ const L = {
   },
 };
 for (const k of ['pt', 'en']) Object.assign(L[k], WORDS[k], PRO[k], FILES[k]);
+forTouch(L, {
+  pt: { presetsHint: 'Exemplos prontos. Um toque troca os efeitos.', trailHint: 'Passe o dedo: a imagem distorce atrás dele. O rastro também sai no vídeo.', d_trail: 'Rastro do dedo', cloneHint: 'Pinte onde a cópia entra.', layHint: 'Só muda o lugar e o tamanho das suas camadas.', handHint: 'Arraste pra andar.', dragHint: 'Toque numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois toques num texto pra escrever.' },
+  en: { presetsHint: 'Ready-made examples. One tap swaps the effects.', trailHint: 'Move your finger: the image distorts behind it. The trail also goes into the video.', d_trail: 'Finger trail', cloneHint: 'Paint where the copy goes.', layHint: 'Only the place and size of your layers change.', handHint: 'Drag to pan.', dragHint: 'Tap a photo, text or shape in the image to move, scale and rotate it. Double tap a text to write.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 const nm = (pair) => pair[getLang() === 'en' ? 1 : 0];
 
@@ -532,6 +537,7 @@ export const studioModule = {
     const named = (name, el) => ((el.dataset.name = name), el);
     const makeSelect = (o) => (phone.matches ? createOptionStrip(o) : createSelect(o));
     let tab = 'fx'; // ferramenta aberta no celular
+    if (phone.matches) S.drag = 'photo'; // lá a ferramenta só vale na página Pincel
     let folded_ = false; // painel recolhido
     let typing = false; // teclado aberto
     let fxGroup = 'bend';
@@ -559,7 +565,8 @@ export const studioModule = {
     const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = fillRatio(stage, previewWrap))) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
     const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
-    const LIVE_PIXELS = 1.6e6;
+    // no programa a prévia sai inteira, até 4K; se a placa não acompanhar, ela encolhe sozinha
+    let livePixels = isDesktop ? 8.3e6 : 1.6e6;
     let shownRatio = 1;
     let relayout = false;
     function layout() {
@@ -578,10 +585,36 @@ export const studioModule = {
       // a medida sem o zoom da tela
       const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       const w = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
-      const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(LIVE_PIXELS / Math.max(1, (w * w) / r))));
+      const k = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(livePixels / Math.max(1, (w * w) / r))));
       eng.setSize(w * k, (w * k) / r);
       exportSec?.refresh();
       paintBox();
+    }
+
+    if (isDesktop) {
+      let frames = 0;
+      let slow = 0;
+      let from = performance.now();
+      let seen = false;
+      const beat = () => {
+        if (here()) seen = true;
+        else if (seen) return; // saiu do Studio
+        frames++;
+        const gone = performance.now() - from;
+        if (gone > 1000) {
+          const fps = (frames * 1000) / gone;
+          slow = here() && !document.hidden && gone < 3000 && eng.moves() && !eng.isRecording() && fps < 40 ? slow + 1 : 0;
+          if (slow > 1 && livePixels > 1.6e6) {
+            livePixels = Math.max(1.6e6, livePixels * 0.6);
+            slow = 0;
+            layout();
+          }
+          frames = 0;
+          from = performance.now();
+        }
+        requestAnimationFrame(beat);
+      };
+      requestAnimationFrame(beat);
     }
 
     // ---- estado → motor ----
@@ -617,7 +650,7 @@ export const studioModule = {
         const old = drawn.get(l.src);
         if (old?.key === key) continue;
         const put = (r) => (drawn.set(l.src, { key, ...r }), eng.setMedia(l.src, r.canvas));
-        const r = isText(l) ? drawText(T, cssOf(T.font), small ? 480 : MAX_TEX) : isDraw(l) ? drawStrokes(T, small ? 160 : 1800) : drawForm(T, allShapeDefs(), small ? 160 : 1400);
+        const r = isText(l) ? drawText(T, cssOf(T.font), small ? 480 : Math.min(4096, MAX_TEX)) : isDraw(l) ? drawStrokes(T, small ? 160 : 1800) : drawForm(T, allShapeDefs(), small ? 160 : 1400);
         if (r.then) {
           // enquanto a forma nova carrega, a de antes continua na imagem
           drawn.set(l.src, { ...old, key });
@@ -1146,8 +1179,12 @@ export const studioModule = {
       buildSidebar();
       history.record();
     }
+    // devolve true quando a foto entrou. A camada é guardada antes de carregar:
+    // se a ordem mudar no caminho, a foto vai pra camada certa
     async function usePhoto(blob, i = sel) {
-      if (busyRec()) return;
+      if (busyRec()) return false;
+      const goal = S.layers[Math.min(i, S.layers.length - 1)];
+      let ok = false;
       try {
         const small = await showWhile(shrinkPhoto(blob), previewWrap, 'dots');
         const { url, img } = await loadImageAsset(small);
@@ -1162,13 +1199,15 @@ export const studioModule = {
         if (here()) {
           blobs.set(id, small);
           eng.setMedia('photo:' + id, img);
-          setSource(Math.min(i, S.layers.length - 1), 'photo:' + id);
+          const at = S.layers.indexOf(goal);
+          if (at >= 0) (setSource(at, 'photo:' + id), (ok = true));
         }
         URL.revokeObjectURL(url);
       } catch (err) {
         console.error(err);
         if (here()) showToast(tl('badPhoto'), { kind: 'error' });
       }
+      return ok;
     }
     // ---- foto ligada a um arquivo: salvou no outro programa, muda aqui ----
     const canLink = typeof window.showOpenFilePicker === 'function';
@@ -1262,11 +1301,20 @@ export const studioModule = {
       const v = files.find(isVideoFile);
       if (v) return useVideo(v, into);
       for (const file of files.filter((x) => x.type.startsWith('image/')).slice(0, MAX_LAYERS)) {
+        if (busyRec()) return;
+        const before = S.layers.length;
         const i = into >= 0 ? into : slot();
         if (i < 0) return;
         into = -1;
         sel = i;
-        await usePhoto(file, i);
+        const made = S.layers.length > before ? S.layers[i] : null;
+        // não abriu: a camada feita pra ela sai, senão fica uma cópia da outra foto
+        if (!(await usePhoto(file, i)) && made && here() && S.layers.includes(made)) {
+          S.layers = S.layers.filter((l) => l !== made);
+          sel = Math.min(sel, S.layers.length - 1);
+          update();
+          buildSidebar();
+        }
       }
     }
     // ---- câmera: ao vivo numa camada, com os efeitos por cima ----
@@ -1307,6 +1355,12 @@ export const studioModule = {
         // fechou sem tirar: volta o que estava antes
         const at = camAt();
         if (at < 0) return;
+        // a câmera tinha feito a camada dela: some junto
+        if (!camWas && S.layers.length > 1) {
+          onlyOne();
+          sel = at;
+          return removeLayer(at);
+        }
         if (camWas) {
           Object.assign(S.layers[at], camWas.frame);
           keepFrame = true;
@@ -1374,10 +1428,15 @@ export const studioModule = {
     }
     async function useVideo(file, into = -1) {
       if (busyRec()) return;
+      const goal = into >= 0 ? S.layers[into] : null;
       try {
         if (!(await showWhile(openClip(file), previewWrap, 'dots'))) return;
-        const at = into >= 0 ? into : slot();
+        // só toca um vídeo por vez: o novo entra no lugar do que já estava
+        const old = S.layers.findIndex((l) => l.src === 'video');
+        if (old >= 0 && S.layers[old] !== goal) showToast(tl('oneVideo'), { duration: 4500 });
+        const at = goal ? S.layers.indexOf(goal) : old >= 0 ? old : slot();
         if (at >= 0) setSource((sel = at), 'video');
+        else if (old < 0) closeClip();
       } catch (err) {
         console.warn('Foto: vídeo', err);
         if (here()) showToast(tl('badVideo'), { kind: 'error', duration: 5000 });
@@ -1484,7 +1543,8 @@ export const studioModule = {
     function overLayers(over) {
       const rest = S.layers.filter((l) => !l.copy);
       const own = pics();
-      if (!over || !own.length) return rest;
+      if (!own.length) return S.layers;
+      if (!over) return rest;
       if (own.length > 1) return rest.map((l) => (l === own[1] ? { ...l, blend: over.blend, tint: over.tint || 0, neg: !!over.neg } : l));
       return rest.flatMap((l) => (l === own[0] ? [l, newLayer(l.src, { x: l.x, y: l.y, ...over, copy: true })] : [l]));
     }
@@ -1723,8 +1783,12 @@ export const studioModule = {
     }
 
     // ---- histórico, link e Galeria ----
+    // a ferramenta na mão não é a peça: trocar de ferramenta não conta como passo
+    // do Voltar, e voltar não troca a ferramenta
+    const HELD = ['drag', 'brush', 'how', 'tol', 'near'];
+    const heldNow = () => Object.fromEntries(HELD.map((k) => [k, S[k]]));
     const snap = () => ({
-      state: structuredClone(S),
+      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(rest))(S),
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
       push: here() ? eng.getPush() : push,
@@ -1736,7 +1800,7 @@ export const studioModule = {
         if (!p || typeof p.state !== 'object') return;
         const openAt = S.stack.indexOf(openFx);
         const { format } = S;
-        Object.assign(S, cleanState(p.state));
+        Object.assign(S, cleanState(p.state), heldNow());
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
           patternState.themeKey = p.theme || 'custom';
@@ -1754,6 +1818,9 @@ export const studioModule = {
         pieceRatio = 0;
         layout();
         if (S.layers.every((l) => isPiece(l) || eng.hasMedia(l.src))) {
+          const used = S.layers.map((l) => l.src);
+          if (!used.includes('camera')) stopCamera();
+          if (!used.includes('video')) closeClip();
           update();
           buildSidebar();
         } else ensureAll();
@@ -1819,6 +1886,8 @@ export const studioModule = {
       setBox({ ...f, w: f.w * k, h: f.h * k, cx: x - (x - f.cx) * k, cy: y - (y - f.cy) * k }, 'scale');
     }
     let pan = null; // de onde a tela está sendo arrastada
+    let first = null; // no toque, o que o dedo vai fazer se não vier o segundo
+    let pinched = false; // já foi pinça: o dedo que sobra não desenha
     let trail = null; // o laço, a forma ou o traço em andamento
     const onDown = (e) => {
       if (e.button === 1 || (e.button === 0 && S.drag === 'hand' && e.pointerType !== 'touch')) {
@@ -1850,17 +1919,21 @@ export const studioModule = {
         handles.focus();
       }
       trail = null;
-      if (fingers.size > 1) hands.cancel();
+      if (fingers.size > 1) (hands.cancel(), (first = null), (pinched = true));
       else if (HAND_TOOLS.includes(S.drag)) return hands.down(p, e);
-      if (fingers.size === 1) {
+      if (fingers.size > 1) return;
+      pinched = false;
+      const start = () => {
         const how = e.shiftKey ? 'add' : e.altKey ? 'sub' : S.how;
         if (['rect', 'oval', 'lasso'].includes(S.drag)) trail = { how, pts: [p] };
         if (S.drag === 'cell') ((trail = { how, a: p, pts: cellPts(p, p) }), paintArea());
         if (S.drag === 'wand') (eng.markLike(p, S.tol, S.near, how), (moved = true));
         if (S.drag === 'draw') startStroke(p);
         if (S.drag === 'pick') pickColor(p);
-      }
-      if (painting() && fingers.size === 1) paintTo(p, p);
+        if (painting()) paintTo(p, p);
+      };
+      if (e.pointerType === 'touch' && S.drag !== 'photo') first = { p, start };
+      else start();
       if (S.drag === 'center' && fingers.size === 1) onMove(e);
     };
     const onMove = (e) => {
@@ -1889,6 +1962,13 @@ export const studioModule = {
         setBox({ cx: at.mid[0] + o[0] / shownRatio, cy: at.mid[1] + o[1], w: f.w * k, h: f.h * k, rot: Math.round(rot * 10) / 10 }, 'scale');
         moved = true;
         return;
+      }
+      if (pinched && S.drag !== 'photo') return;
+      if (first) {
+        if (Math.hypot((now[0] - first.p[0]) * shownRatio, now[1] - first.p[1]) < 0.008) return;
+        const go = first.start;
+        first = null;
+        go();
       }
       if (HAND_TOOLS.includes(S.drag)) return hands.move(was, now, e);
       if (S.drag === 'center') centerOf().splice(0, 2, r1(Math.min(100, Math.max(-100, (now[0] - 0.5) * 200))), r1(Math.min(100, Math.max(-100, (now[1] - 0.5) * 200))));
@@ -1920,6 +2000,11 @@ export const studioModule = {
       if (pan) return void (pan = null);
       if (!fingers.delete(e.pointerId)) return;
       two = null;
+      if (first) {
+        const go = first.start;
+        first = null;
+        if (e.type !== 'pointercancel') go();
+      }
       if (HAND_TOOLS.includes(S.drag)) return void (fingers.size || (moved ? ((moved = false), history.record()) : hands.up()));
       // dois toques num texto: escrever (o iPhone nem sempre manda dblclick)
       if (e.pointerType === 'touch' && !moved && !fingers.size && S.drag === 'photo') {
@@ -2107,11 +2192,11 @@ export const studioModule = {
         if (!m) return;
         if (what === 'copy') {
           if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
-          l = { ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: '', copy: false, lock: false, name: `${nameOf(l)} (${tl('cutName')})`.slice(0, 40) };
+          l = { ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: twinFx(l), copy: false, lock: false, name: `${nameOf(l)} (${tl('cutName')})`.slice(0, 40) };
           S.layers.splice(sel + 1, 0, l);
           sel++;
         }
-        if (l.lock) return showToast(tl('unlock'));
+        if (l.lock) return showToast(tl('lockedNow'));
         l.mk = maskForLayer(eng.paintMap(), l, shownRatio, m.aspect, what !== 'out');
       }
       update();
@@ -2124,7 +2209,7 @@ export const studioModule = {
       const l = S.layers[sel];
       const m = eng.media(l.src);
       if (seeking || !m) return;
-      if (what === 'cut' && l.lock) return showToast(tl('unlock'));
+      if (what === 'cut' && l.lock) return showToast(tl('lockedNow'));
       seeking = true;
       try {
         const { findPerson, maskToFrame, SIDE } = await import('./person.js');
@@ -2285,11 +2370,17 @@ export const studioModule = {
     }
     function removeLayer(i) {
       if (S.layers.length < 2) return;
-      const all = i === sel ? chosen() : [S.layers[i]];
+      const all = (i === sel ? chosen() : [S.layers[i]]).filter((l) => !l.lock);
+      if (!all.length) return showToast(tl('lockedNow'));
       const go = all.length === S.layers.length ? all.slice(1) : all; // sempre sobra uma camada
       const now = S.layers[sel];
       many.clear();
       S.layers = S.layers.filter((l) => !go.includes(l));
+      // saiu a foto de baixo: a cópia que o estilo fez vira a foto
+      if (!pics().length) {
+        const heir = S.layers.find((l) => l.copy);
+        if (heir) heir.copy = false;
+      }
       // o efeito que era só dela vai junto
       S.stack = S.stack.filter((f) => !go.some((l) => l.id && l.id === f.l));
       tidyGroups();
@@ -2303,13 +2394,21 @@ export const studioModule = {
       buildSidebar();
       history.record();
     }
+    // a cópia leva os efeitos que eram só da original
+    function twinFx(l) {
+      const mine = l.id ? S.stack.filter((x) => x.l === l.id) : [];
+      if (!mine.length) return '';
+      const id = freshId();
+      for (const x of mine) if (S.stack.length < MAX_STACK) S.stack.splice(S.stack.indexOf(x) + 1, 0, { ...structuredClone(x), l: id });
+      return id;
+    }
     function doubleLayer(i) {
       stage.classList.add('ph-live');
       const all = chosen();
       if (i === sel && all.length > 1) {
         if (S.layers.length + all.length > MAX_LAYERS) return showToast(tl('layersFull'));
         const g = all.every((l) => l.g && l.g === all[0].g) ? freshId() : '';
-        const twins = all.map((l) => ({ ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: '', g, copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) }));
+        const twins = all.map((l) => ({ ...structuredClone(l), ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: twinFx(l), g, copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) }));
         S.layers.splice(S.layers.indexOf(all.at(-1)) + 1, 0, ...twins);
         S.layers = byLevel(S.layers);
         many = new Set(twins);
@@ -2321,7 +2420,7 @@ export const studioModule = {
       }
       if (S.layers.length >= MAX_LAYERS) return showToast(tl('layersFull'));
       const l = structuredClone(S.layers[i]);
-      S.layers.splice(i + 1, 0, { ...l, ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: '', copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
+      S.layers.splice(i + 1, 0, { ...l, ...(isPiece(l) ? { src: pieceId(l.src.slice(0, 4)) } : {}), id: twinFx(l), copy: false, set: false, lock: false, x: lim(l.x + 4, -200, 200), y: lim(l.y + 4, -200, 200) });
       sel = i + 1;
       update();
       buildSidebar();
@@ -2825,6 +2924,8 @@ export const studioModule = {
         buildSidebar();
       }
       const name = fileName();
+      // no programa, vídeo da pessoa sai quadro a quadro, sem depender do relógio
+      if (film && file === film && hooks.clip?.({ eng, clip: film, size: videoSize(shownRatio), name })) return;
       eng.recordLoop(
         videoSize(shownRatio),
         (res) => {
@@ -5342,7 +5443,7 @@ export const studioModule = {
       update();
     }
     const point = (x, y) => ((mouse[0] = x), (mouse[1] = y), lampAt(x, y), eng.invalidate());
-    window.__kataStudio = { point, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip };
+    window.__kataStudio = { point, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip, hear: () => ear?.clip, mainLayer: () => S.layers.find((l) => !isPiece(l) && !l.copy), place, center: () => S.center, outSize, fileName, clearList: () => ({ all: [palette().bg, ...themeHex(), ...extraInks()], gone: [...clearInks()] }), busy: busyRec };
     loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');

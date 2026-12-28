@@ -270,3 +270,21 @@ test('juntar galerias: nada se perde, apagada não volta, e a de outra pessoa n�
   const p = planSync({ here: ['a', 'b', 'c', 'z'], there: ['b', 'd', 'e'], dead: ['c'], joined: ['b', 'c'], foreign: ['z'], toDelete: ['e'] });
   assert.deepEqual([p.up, p.down, p.drop, p.kill], [['a'], ['d'], ['c'], ['e']]);
 });
+
+test('programa de computador: só entra depois do sim no site, uma vez, com o segredo certo', async () => {
+  const env = { CONTAS: d1() };
+  const { p } = await signUp(env);
+  const app = person(env);
+  const secret = randomBytes(32).toString('base64url');
+  const marca = createHash('sha256').update(secret).digest('base64url');
+  const tryIt = async (who, segredo = secret) => (await (await who.conta('ligar', post({ segredo }))).json()).ok;
+  assert.equal(await tryIt(app), false, 'antes do sim');
+  assert.equal((await app.conta('autorizar', post({ marca }))).status, 401, 'sem conta não confirma');
+  assert.equal((await p.conta('autorizar', { ...post({ marca }), origin: 'https://mau.test' })).status, 403);
+  assert.equal((await p.conta('autorizar', post({ marca }))).status, 200);
+  assert.equal(await tryIt(person(env), marca), false, 'quem só viu o endereço não entra');
+  assert.equal(await tryIt(app), true);
+  const me = (await (await p.conta('')).json()).conta.id;
+  assert.equal((await (await app.conta('')).json()).conta.id, me);
+  assert.equal(await tryIt(person(env)), false, 'vale uma vez');
+});

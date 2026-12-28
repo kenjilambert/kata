@@ -6,6 +6,7 @@ import { listGallery, mergeGallery, onGalleryChange, onGalleryRemove, onGalleryR
 import { cleanItems } from './galleryBackup.js';
 import { loadPhoto, keepPhoto, dropPhotos, photoIdsIn } from './photos.js';
 import { track } from './usage.js';
+import { isDesktop } from './desktop.js';
 
 const KEY = 'kata-conta'; // { id, nome, juntas: [peças que já estão na conta], apagar: [] }
 const TOP = 1.8e6; // o servidor aceita até 1,9 MB por foto
@@ -78,7 +79,7 @@ function forget() {
 }
 
 // ---- chave de acesso: digital, rosto ou PIN ----
-export const canPasskey = () => !!(window.PublicKeyCredential && navigator.credentials?.create && window.AuthenticatorAttestationResponse?.prototype.getPublicKey);
+export const canPasskey = () => !isDesktop && !!(window.PublicKeyCredential && navigator.credentials?.create && window.AuthenticatorAttestationResponse?.prototype.getPublicKey);
 const b64u = (buf) => btoa(Array.from(new Uint8Array(buf), (c) => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const bytes = (s) => new TextEncoder().encode(s);
 // o desafio volta escrito em base64url dentro do que o aparelho assina
@@ -115,6 +116,31 @@ export const makeCode = async () => (await ask('conta/codigo', 'POST')).codigo;
 export async function useCode(codigo) {
   await ask('conta/usar', 'POST', { codigo });
   await entered('entrou');
+}
+
+// ---- o programa de computador entra pelo navegador da pessoa ----
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** Quatro letras iguais no programa e no site: a pessoa vê que é o mesmo pedido. */
+export const linkSign = (mark) => [0, 1, 2, 3].map((i) => LETTERS[unb64u(mark)[i] % 31]).join('');
+export const approveLink = (marca) => ask('conta/autorizar', 'POST', { marca });
+export async function startLink() {
+  const secret = b64u(crypto.getRandomValues(new Uint8Array(32)));
+  const mark = b64u(await crypto.subtle.digest('SHA-256', bytes(secret)));
+  let on = true;
+  const open = () => window.open(`https://kata.kenjilambert.com/?programa=${mark}`);
+  const done = (async () => {
+    for (const end = Date.now() + 6e5; on && Date.now() < end; ) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (!on) break;
+      const d = await ask('conta/ligar', 'POST', { segredo: secret }).catch((err) => {
+        if (err instanceof TypeError) return {}; // sem internet por um instante: segue tentando
+        throw err;
+      });
+      if (d.ok) return await entered('entrou'), true;
+    }
+    return false;
+  })();
+  return { sign: linkSign(mark), open, done, stop: () => (on = false) };
 }
 
 // ---- código por email ----

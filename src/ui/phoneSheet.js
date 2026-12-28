@@ -4,7 +4,7 @@
 // As abas refazem o painel inteiro a cada escolha: aqui nada sai do lugar, só
 // se marca o que está à mostra, e um observador remarca depois de cada volta.
 import { getLang, onLangChange } from '../core/i18n.js';
-import { PHONE, PHONE_ICON, iconOnly } from './phone.js';
+import { PHONE, PHONE_ICON, iconOnly, pageTabs } from './phone.js';
 
 const mq = window.matchMedia(PHONE);
 const BAR = 60; // a faixa de baixo, sem a área do gesto do iPhone (ver .ps-bar)
@@ -13,11 +13,11 @@ const OWN = ['studio', 'gallery'];
 const L = {
   pt: {
     undo: 'Voltar', redo: 'Avançar', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
-    reference: 'Imagem', harmony: 'Harmonia', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grade', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
+    loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grade', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
   },
   en: {
     undo: 'Back', redo: 'Forward', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
-    reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
+    loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
@@ -64,8 +64,8 @@ const SAVE = ['export', 'share'];
 const LAST = ['format'];
 // sem som ou vídeo não há nada na tela: já abre onde se escolhe
 const START = { sound: 'source', video: 'source' };
-// a folha passa um pouco por cima do pé da imagem, que aparece borrado atrás
-const OVER = 18;
+// vão entre a imagem inteira e a folha
+const AIR = 10;
 
 const make = (tag, cls, ...kids) => {
   const e = document.createElement(tag);
@@ -129,6 +129,7 @@ function mountSheet(panel, id) {
   panel.classList.add('ps-panel');
   sheet.inert = true;
   document.body.append(bar);
+  const pages = pageTabs(bar, 74);
 
   // ---- o topo: voltar, avançar, sorte, salvar ----
   const top = make('div', 'pp-bar');
@@ -163,17 +164,18 @@ function mountSheet(panel, id) {
           b.dataset.tab = k;
           b.addEventListener('click', () => {
             show(open === k ? null : k);
-            b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
           });
           return b;
         })
       );
       bar.scrollLeft = at;
+      pages.fit();
     }
     for (const b of bar.children) {
       const on = b.dataset.tab === open;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-expanded', String(on));
+      if (on) pages.reveal(b);
     }
     saveBtn.classList.toggle('is-on', open === 'save');
     saveBtn.setAttribute('aria-expanded', String(open === 'save'));
@@ -206,6 +208,7 @@ function mountSheet(panel, id) {
     undo.disabled = !!panel.querySelector('.kh-back')?.disabled;
     redo.disabled = !!panel.querySelector('.kh-forward')?.disabled;
     panel.scrollTop = tops.get(open) || 0;
+    more();
   }
 
   function show(next) {
@@ -231,7 +234,7 @@ function mountSheet(panel, id) {
     let k = 1;
     if (open) {
       const y = image.getBoundingClientRect().top;
-      const room = window.innerHeight - bar.offsetHeight - sheet.offsetHeight - y + (open === 'save' ? -10 : OVER);
+      const room = window.innerHeight - bar.offsetHeight - sheet.offsetHeight - y - AIR;
       k = Math.max(0.3, Math.min(1, room / Math.max(1, image.offsetHeight)));
     }
     image.style.setProperty('--ps-fit', k.toFixed(4));
@@ -287,7 +290,8 @@ function mountSheet(panel, id) {
   window.addEventListener('pointerup', endTune, true);
   window.addEventListener('pointercancel', endTune, true);
 
-  const onScroll = () => open && tops.set(open, panel.scrollTop);
+  const more = () => sheet.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 8);
+  const onScroll = () => (more(), open && tops.set(open, panel.scrollTop));
   panel.addEventListener('scroll', onScroll);
   const onKey = (e) => {
     if (e.key !== 'Escape' || !open || e.defaultPrevented || document.querySelector('[role=dialog][aria-modal=true], .mode-panel:not([hidden])')) return;
@@ -302,7 +306,7 @@ function mountSheet(panel, id) {
   apply();
   const mo = new MutationObserver(apply);
   mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
-  const ro = new ResizeObserver(fit);
+  const ro = new ResizeObserver(() => (fit(), more()));
   ro.observe(sheet);
   if (image) ro.observe(image);
   const offLang = onLangChange(() => (buildTop(), (sig = ''), apply()));
@@ -323,6 +327,7 @@ function mountSheet(panel, id) {
     panel.querySelectorAll('.ps-on').forEach((e) => e.classList.remove('ps-on'));
     image?.style.removeProperty('--ps-fit');
     if (sheet.isConnected) sheet.replaceWith(panel);
+    pages.off();
     bar.remove();
     top.remove();
   };

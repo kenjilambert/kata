@@ -2,7 +2,7 @@
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -148,7 +148,7 @@ const L = {
     mh_invert: 'Onde a segunda figura é clara, a primeira troca as cores.', mh_halves: 'As duas lado a lado, em metades ou em mais faixas.', mh_checker: 'Uma casa mostra uma figura, a vizinha mostra a outra.', mh_shape: 'A segunda figura só aparece dentro de uma forma do Kata.', mh_turns: 'Uma figura dá lugar à outra em losangos que crescem, e no fim volta a primeira.',
     mixDensity: 'Casas da segunda', mn_halves: 'Quantas faixas', mn_checker: 'Casas por lado', mn_shape: 'Formas por lado', mn_turns: 'Losangos por lado', mixAngle: 'Ângulo', mixShape: 'Qual forma', mixKind3: 'Terceira figura', mixKind4: 'Quarta figura', mixNone: 'Nenhuma',
     close: 'Fechar',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
+    presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
   en: {
     themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Figure', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
@@ -220,9 +220,19 @@ const L = {
     mh_invert: 'Where the second figure is light, the first one swaps its colors.', mh_halves: 'Both side by side, in halves or in more bands.', mh_checker: 'One tile shows one figure, the next shows the other.', mh_shape: 'The second figure only shows inside a Kata shape.', mh_turns: 'One figure gives way to the other in growing diamonds, and the first one returns at the end.',
     mixDensity: 'Tiles in the second', mn_halves: 'How many bands', mn_checker: 'Tiles per side', mn_shape: 'Shapes per side', mn_turns: 'Diamonds per side', mixAngle: 'Angle', mixShape: 'Which shape', mixKind3: 'Third figure', mixKind4: 'Fourth figure', mixNone: 'None',
     close: 'Close',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
+    presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', record: 'Video', stop: 'Stop and download', recLoop: 'Recording…',
   },
 };
+forTouch(L, {
+  pt: { zoomHint: '', centerHint: 'Segure um instante e arraste na imagem pra mudar o centro.', av_mouse: 'Dedo', avMouseHint: 'Passe o dedo: os anéis saem de onde ele está.', lookOn: 'Seguir o dedo',
+    h_bend: 'Listras retas dobradas por ondas largas. Passe o dedo: onde ele está, uma lente afasta as linhas.',
+    h_magnet: 'A grade é puxada pra onde o dedo está e torce em volta dele. Sem o dedo, o ímã passeia sozinho.',
+    lookHint: 'Passe o dedo na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde ele para, a imagem fica, e é assim que sai no PNG e no vídeo.' },
+  en: { zoomHint: '', centerHint: 'Hold for a moment, then drag on the picture to move the center.', av_mouse: 'Finger', avMouseHint: 'Move your finger: the rings come out of where it is.', lookOn: 'Follow your finger',
+    h_bend: 'Straight stripes bent by wide waves. Move your finger: where it is, a lens pushes the lines apart.',
+    h_magnet: 'The grid is pulled toward your finger and twists around it. Without it, the magnet wanders on its own.',
+    lookHint: 'Move your finger over the picture: it tilts toward it and the back moves more than the front. Where it stops, the picture stays, and that is what goes into the PNG and video.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
 
 const FORMATS = [
@@ -390,7 +400,7 @@ function cleanColors(list) {
 
 // desenho pequeno de cada figura (pro seletor)
 const FIG_ICONS = {
-  tunnel: '<circle cx="9" cy="9" r="7.5"/><circle cx="9" cy="9" r="4.6" fill="var(--panel,#141414)"/><circle cx="9" cy="9" r="2.2"/>',
+  tunnel: '<path d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15Zm0 2.9a4.6 4.6 0 1 0 0 9.2a4.6 4.6 0 1 0 0-9.2Z" fill-rule="evenodd"/><circle cx="9" cy="9" r="2.2"/>',
   spiral: '<path d="M9 9m0-7.5a7.5 7.5 0 0 1 7.5 7.5h-3a4.5 4.5 0 0 0-4.5-4.5ZM9 16.5a7.5 7.5 0 0 1-7.5-7.5h3a4.5 4.5 0 0 0 4.5 4.5Z"/>',
   wave: '<path d="M1.5 5q3.75-3 7.5 0t7.5 0v3q-3.75 3-7.5 0t-7.5 0Zm0 7q3.75-3 7.5 0t7.5 0v3q-3.75 3-7.5 0t-7.5 0Z"/>',
   squares: '<path d="M2 2h14v14H2Zm3.2 3.8 9-1-1 9-9 1Z" fill-rule="evenodd"/><path d="M7 7h4v4H7Z"/>',
@@ -422,6 +432,7 @@ function figIcon(k) {
   return span;
 }
 
+let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let quitPlay = null;
 let cleanup = [];
@@ -439,7 +450,6 @@ export const illusionModule = {
     }
     const S = illusionState;
     let destroyers = [];
-    let presetSel = 'default';
     let mine = loadMine();
     const snap = () => ({
       state: structuredClone(S),
@@ -1102,14 +1112,11 @@ export const illusionModule = {
       pane.appendChild(quick);
 
       // figura
-      // as figuras em linhas (13 numa linha não cabe): cada linha é um
-      // seletor, e o valor marcado só aparece na linha dele
-      // em três grupos, pelo que a figura faz; cada grupo em linhas de até 3
+      // em três grupos, pelo que a figura faz: uma caixa por grupo
       const GROUPS = [
-        ['', ['maze']],
-        ['g_depth', ['tunnel', 'spiral', 'squares'], ['infinite', 'droste', 'disk'], ['swirl', 'stereo', 'magnet']],
-        ['g_move', ['wave', 'swell', 'pulse'], ['kaleido', 'drift', 'truchet']],
-        ['g_trick', ['cubes', 'cafe', 'bulge'], ['shimmer', 'moire', 'bend'], ['fraser', 'stairs', 'avesso']],
+        ['g_trick', ['maze', 'stairs', 'avesso', 'cubes', 'cafe', 'bulge', 'shimmer', 'moire', 'bend', 'fraser']],
+        ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl', 'stereo', 'magnet']],
+        ['g_move', ['wave', 'swell', 'pulse', 'kaleido', 'drift', 'truchet']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {
@@ -1394,7 +1401,7 @@ export const illusionModule = {
       fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 600, step: 1, soft: true, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
       fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 500, step: 1, soft: true, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
-      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false }));
+      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, moves: () => S.motion }));
 
       // texto: um título por cima, recortado ou com a figura dentro
       const textArea = document.createElement('textarea');
@@ -1498,11 +1505,14 @@ export const illusionModule = {
         ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })),
         ...mine.map((p, i) => ({ value: 's:' + i, label: tl('presetMine') + ' · ' + p.name })),
       ];
+      const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
+      if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default',
+        value: shownPreset,
         onChange: (v) => {
+          if (!v) return;
           history.record();
           presetSel = v;
           const keepFormat = S.format;
@@ -1529,6 +1539,7 @@ export const illusionModule = {
           if (!S.motion) {
             S.motion = true;
             update();
+            buildSidebar();
           }
           engine.recordLoop(
             loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }),

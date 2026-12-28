@@ -18,6 +18,7 @@
 //     ou com localStorage.KATA_FORCE_MAIN_THREAD = '1' (depuração).
 // Os dois caminhos usam o MESMO runtime.js/draw.js; a API pública deste
 // objeto é idêntica nos dois.
+import { createBeat } from './beat.js';
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
 import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend } from '../video-tiles/offscreen.js';
@@ -150,14 +151,14 @@ export function createSoundTilesEngine(outputCanvas) {
         if (outputCanvas.height !== size.height) outputCanvas.height = size.height;
         link.post({ type: 'options', options: snapshot, size });
       },
-      drawFrame: (current) => {
+      drawFrame: (current, hear) => {
         const now = performance.now();
         // 1s de tolerância: se o worker engasgar de verdade, não fica
         // travado pra sempre esperando um 'frame' que não vem
         if (inFlightSince && now - inFlightSince < 1000) return false;
         inFlightSince = now;
         const copy = new Float32Array(current); // `levels` continua vivo aqui; vai uma cópia, transferida
-        link.post({ type: 'levels', levels: copy }, [copy.buffer]);
+        link.post({ type: 'levels', levels: copy, hear }, [copy.buffer]);
         return true;
       },
       startGif: () => link.post({ type: 'gif-start' }),
@@ -172,8 +173,8 @@ export function createSoundTilesEngine(outputCanvas) {
     const runtime = createSoundRuntime(outputCanvas, { onGifCaptureEnd });
     return {
       setOptions: runtime.setOptions,
-      drawFrame: (current) => {
-        runtime.paintLevels(current);
+      drawFrame: (current, hear) => {
+        runtime.paintLevels(current, hear);
         return true;
       },
       startGif: runtime.startGif,
@@ -467,6 +468,18 @@ export function createSoundTilesEngine(outputCanvas) {
   // o padrão inteiro reagindo só numa pontinha da grade. Log espalha oitavas
   // de forma mais parecida com como o ouvido percebe frequência.
   let freqData = null;
+  // a batida do grave (Acabamento, "Bate com a música"); sem música de
+  // verdade fica vazia e o desenho usa as barras do exemplo
+  let hear = null;
+  let wave = null;
+  let beat = null;
+  function hearBeat() {
+    if (!analyser) return null;
+    if (!wave) wave = new Float32Array(analyser.fftSize);
+    if (!beat) beat = createBeat(audioCtx.sampleRate);
+    analyser.getFloatTimeDomainData(wave);
+    return beat(wave, performance.now() / 1000);
+  }
   function sampleBands(bands) {
     const n = analyser.frequencyBinCount;
     if (!freqData || freqData.length !== n) freqData = new Uint8Array(n);
@@ -531,7 +544,7 @@ export function createSoundTilesEngine(outputCanvas) {
     // gravação continua recebendo quadros)
     if (paused) {
       lastRenderAt = timestamp || 0;
-      repaintFrozen = backend.drawFrame(levels) !== true;
+      repaintFrozen = backend.drawFrame(levels, hear) !== true;
       return;
     }
     const source = hasSource();
@@ -541,7 +554,8 @@ export function createSoundTilesEngine(outputCanvas) {
     lastRenderAt = timestamp || 0;
     // sem fonte, uma música de mentira mostra o que a aba faz
     applyAttackRelease(source ? sampleBands(bandCount()) : demoBands(levels.length, calm ? 1.3 : (timestamp || 0) / 1000));
-    backend.drawFrame(levels);
+    hear = source && options.fHear > 0 ? hearBeat() : null;
+    backend.drawFrame(levels, hear);
     let peak = 0;
     for (let b = 0; b < levels.length; b++) peak = Math.max(peak, levels[b]);
     idleFrames = idle && (peak < 1e-3 || !source) ? idleFrames + 1 : 0;

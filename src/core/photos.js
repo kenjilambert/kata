@@ -3,7 +3,10 @@
 // então o histórico e a Galeria reabrem com ela sem repetir o arquivo.
 const DB = 'kata-photos';
 const STORE = 'photos';
-export const PHOTO_SIDE = 2400;
+import { isDesktop } from './desktop.js';
+
+// no programa de computador a memória é outra: a foto entra quase inteira
+export const PHOTO_SIDE = isDesktop ? 8192 : 2400;
 let dbp = null;
 
 function open() {
@@ -49,7 +52,7 @@ export async function shrinkPhoto(blob) {
   const img = await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => null);
   if (!img) return blob;
   const k = Math.min(1, PHOTO_SIDE / Math.max(img.width, img.height));
-  if (k === 1 && blob.size < 1.5e6 && /^image\/(png|jpeg|webp)$/.test(blob.type)) return img.close(), blob;
+  if (k === 1 && blob.size < (isDesktop ? 6e7 : 1.5e6) && /^image\/(png|jpeg|webp)$/.test(blob.type)) return img.close(), blob;
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k));
   c.height = Math.max(1, Math.round(img.height * k));

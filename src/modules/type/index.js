@@ -7,7 +7,7 @@
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -42,7 +42,7 @@ const L = {
     uploadHint: 'TTF, OTF, WOFF ou WOFF2. Fica só nesta visita, não sai do seu computador.',
     noLocal: 'Seu navegador não deixa ver as fontes do computador. Use “Enviar fonte”.',
     localDenied: 'Sem permissão pras fontes do computador.', fontFail: 'Não deu pra abrir essa fonte.',
-    fontAdded: 'Fonte pronta', localFound: 'fontes encontradas',
+    fontAdded: 'Fonte pronta', fontGone: 'Envie de novo a sua fonte: ela não fica guardada', localFound: 'fontes encontradas',
     f_kata: 'Kata (Space Grotesk)', f_sans: 'Sem serifa do sistema', f_serif: 'Serifada', f_mono: 'Mono',
     iconsNoFont: 'Só ícones não usa fonte: as letras são desenhadas numa grade de formas.',
     layout: 'Composição', size: 'Tamanho do texto', tracking: 'Entre letras', leading: 'Entre linhas',
@@ -62,7 +62,7 @@ const L = {
     motion: 'Movimento', anim: 'Animação', mo_none: 'Parado', mo_wave: 'Onda', mo_spin: 'Girar', mo_assemble: 'Montar', mo_type: 'Escrever', mo_breathe: 'Respirar',
     amount: 'Força', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     hover: 'Mouse', h_off: 'Nada', h_push: 'Empurra', h_grow: 'Cresce', h_spin: 'Gira', h_explode: 'Explode',
-    presetPick: 'Preset', presetDefault: 'Padrão', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando…',
+    presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando…',
     defaultText: 'KA\nTA',
     curve: 'Curva', cv_none: 'Reta', cv_arc: 'Arco', cv_circle: 'Roda', cv_wave: 'Onda', cv_bulge: 'Inchar', cv_skew: 'Inclinar', bend: 'Quanto',
     repeat: 'Repetir em fileiras', rows: 'Fileiras', offset: 'Deslocar', rowAlt: 'Alternar', ra_none: 'Nada', ra_mirror: 'Espelho', ra_colors: 'Cores',
@@ -86,7 +86,7 @@ const L = {
     uploadHint: 'TTF, OTF, WOFF or WOFF2. Kept only for this visit; it never leaves your computer.',
     noLocal: "Your browser can't list this computer's fonts. Use “Upload font”.",
     localDenied: 'No permission for the computer fonts.', fontFail: "Couldn't open that font.",
-    fontAdded: 'Font ready', localFound: 'fonts found',
+    fontAdded: 'Font ready', fontGone: "Add your font again: it isn't kept", localFound: 'fonts found',
     f_kata: 'Kata (Space Grotesk)', f_sans: 'System sans', f_serif: 'Serif', f_mono: 'Mono',
     iconsNoFont: 'Icons only uses no font: the letters are drawn on a grid of shapes.',
     layout: 'Layout', size: 'Text size', tracking: 'Letter spacing', leading: 'Line spacing',
@@ -106,7 +106,7 @@ const L = {
     motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Breathe',
     amount: 'Strength', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     hover: 'Mouse', h_off: 'Nothing', h_push: 'Push', h_grow: 'Grow', h_spin: 'Spin', h_explode: 'Explode',
-    presetPick: 'Preset', presetDefault: 'Default', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording…',
+    presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording…',
     defaultText: 'KA\nTA',
     curve: 'Curve', cv_none: 'Straight', cv_arc: 'Arc', cv_circle: 'Wheel', cv_wave: 'Wave', cv_bulge: 'Bulge', cv_skew: 'Slant', bend: 'How much',
     repeat: 'Repeat in rows', rows: 'Rows', offset: 'Shift', rowAlt: 'Alternate', ra_none: 'None', ra_mirror: 'Mirror', ra_colors: 'Colors',
@@ -125,6 +125,10 @@ const L = {
     shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
 };
+forTouch(L, {
+  pt: { hover: 'Dedo', local: 'Fontes do aparelho', localPick: 'Do aparelho', uploadHint: 'TTF, OTF, WOFF ou WOFF2. Fica só nesta visita, não sai do seu aparelho.' },
+  en: { hover: 'Finger', local: 'Fonts on this device', localPick: 'On this device', uploadHint: 'TTF, OTF, WOFF or WOFF2. Kept only for this visit; it never leaves your device.' },
+});
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
 
 const FORMATS = [
@@ -219,8 +223,8 @@ const PRESETS = [
   { id: 'tile', name: { pt: 'Ladrilho', en: 'Tile' }, state: { mode: 'fill', cell: 18, mix: true, crisp: true, solid: true, colorBy: 'cell' } },
   { id: 'cutout', name: { pt: 'Vazado', en: 'Cutout' }, state: { mode: 'fill', cell: 22, mix: true, crisp: true, bgPat: 'full', knock: true } },
   { id: 'letters', name: { pt: 'Uma cor por letra', en: 'One color per letter' }, state: { mode: 'fill', cell: 12, crisp: true, colorBy: 'letter' } },
-  { id: 'arch', name: { pt: 'Arco', en: 'Arch' }, state: { text: 'KATA', mode: 'pixel', cell: 8, size: 100, curve: 'arc', bend: 60, colorBy: 'letter' } },
-  { id: 'wheel', name: { pt: 'Roda', en: 'Wheel' }, state: { text: 'KATA KATA', mode: 'pixel', cell: 7, curve: 'circle', bend: 100, mix: true, turn: 'rhythm', colorBy: 'letter' } },
+  { id: 'arch', name: { pt: 'Arco', en: 'Arch' }, text: { pt: 'KATA', en: 'KATA' }, state: { mode: 'pixel', cell: 8, size: 100, curve: 'arc', bend: 60, colorBy: 'letter' } },
+  { id: 'wheel', name: { pt: 'Roda', en: 'Wheel' }, text: { pt: 'KATA KATA', en: 'KATA KATA' }, state: { mode: 'pixel', cell: 7, curve: 'circle', bend: 100, mix: true, turn: 'rhythm', colorBy: 'letter' } },
   { id: 'wall', name: { pt: 'Parede', en: 'Wall' }, state: { mode: 'pixel', cell: 8, repeat: true, rows: 6, offset: 30, rowAlt: 'colors', corners: true } },
   { id: 'sliced', name: { pt: 'Fatiado', en: 'Sliced' }, state: { mode: 'pixel', cell: 12, corners: false, fitWidth: true, slice: 12, sliceN: 10, colorBy: 'line' } },
   { id: 'echo', name: { pt: 'Eco', en: 'Echo' }, state: { mode: 'pixel', cell: 10, corners: true, scale: 90, colorBy: 'line', echo: 4, echoGap: 28, echoAngle: 40 } },
@@ -324,6 +328,7 @@ function cleanLink(p, themes) {
   return { state: s, theme: typeof p.theme === 'string' && Object.hasOwn(themes, p.theme) ? p.theme : null, pattern };
 }
 
+let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let cleanup = [];
 // fontes da pessoa (ficam entre trocas de aba, somem ao fechar a página)
@@ -355,7 +360,6 @@ export const typeModule = {
     }
     const S = typeState;
     let destroyers = [];
-    let presetSel = 'default';
     let sampleText = null; // texto de exemplo que um preset pôs
     let fontRev = 0;
     let sel = -1; // a letra escolhida pra editar
@@ -459,6 +463,7 @@ export const typeModule = {
     const restore = (p) => {
       applySnap(p);
       presetSel = '';
+      mine.clear();
       sel = -1;
       layout();
       loadFont();
@@ -513,6 +518,11 @@ export const typeModule = {
 
     // a fonte pode chegar depois: quando carregar, refaz a máscara
     function loadFont() {
+      // fonte enviada numa visita anterior: o arquivo não fica guardado
+      if (S.font?.startsWith('kata-up-') && !userFonts.some((u) => u.value === S.font)) {
+        S.font = DEFAULT_STATE.font;
+        showToast(tl('fontGone'));
+      }
       if (S.mode === 'icons') return;
       const fam = /[,"]/.test(S.font) ? S.font : `"${S.font}"`;
       document.fonts
@@ -678,6 +688,7 @@ export const typeModule = {
       rollFinish(S);
       if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
       presetSel = '';
+      mine.clear();
       loadFont();
       update();
     }
@@ -704,6 +715,7 @@ export const typeModule = {
       if (Object.keys(cur).length) S.letters[sel] = cur;
       else delete S.letters[sel];
       presetSel = '';
+      mine.clear();
       update();
     }
     function letterEls() {
@@ -974,7 +986,7 @@ export const typeModule = {
       if (S.bgPat === 'full') bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
       bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
-      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true }));
+      sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion !== 'none' || S.marquee || S.curveMove || S.sliceMove }));
 
       // letra a letra
       if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));
@@ -1013,12 +1025,14 @@ export const typeModule = {
       // dock
       const lang = getLang();
       const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...PRESETS.map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt })), ...mine.options()];
+      const shownPreset = mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
+      if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
         label: tl('presetPick'),
         options: presetOpts,
-        value: mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : 'default'),
+        value: shownPreset,
         onChange: (v) => {
-          if (mine.apply(v)) return;
+          if (!v || mine.apply(v)) return;
           history.record();
           presetSel = v;
           // o texto, a fonte e o "Sem fundo" são da pessoa: o preset não mexe

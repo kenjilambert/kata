@@ -7,6 +7,7 @@ import { track } from '../core/usage.js';
 import { getLang } from '../core/i18n.js';
 import { burst } from './press.js';
 import { createButton } from './controls/button.js';
+import { setPiece } from '../core/desktop.js';
 import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
 import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
@@ -17,6 +18,7 @@ import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/sha
 
 // marcador: guardar na galeria
 // marcador: só contorno; cheio e vermelho quando a versão da tela está guardada
+const CLOCK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/></svg>';
 const SAVE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.5 4h11v15.5L12 15l-5.5 4.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ARROW = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -113,7 +115,9 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     const number = document.createElement('span');
     number.className = 'kh-number';
     number.textContent = `${at}/${count}`;
-    listBtn.querySelector('.control-button-label').replaceChildren(word, number);
+    const label = listBtn.querySelector('.control-button-label');
+    label.innerHTML = CLOCK;
+    label.append(word, number);
     listBtn.classList.toggle('is-long', count > 9);
     if (shownAt && at !== shownAt) swapIn(number, at > shownAt ? 1 : -1);
     shownAt = at;
@@ -393,6 +397,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
 
 
+  setPiece({ tab: id, capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
   render();
   checkSaved();
   const offGallery = onGalleryChange(checkSaved);

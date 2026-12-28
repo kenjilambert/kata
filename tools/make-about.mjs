@@ -2,6 +2,8 @@
 // é o que a busca consegue ler. Rodar com `node tools/make-about.mjs`.
 import fs from 'node:fs';
 const SITE = 'https://kata.kenjilambert.com';
+// os instaladores passam do limite do Cloudflare: moram no projeto kata-baixar, e o _redirects leva até lá
+const GET = '/baixar/';
 const T = {
   pt: {
     path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', other: ['/en/', 'English', 'en'],
@@ -34,10 +36,16 @@ const T = {
     },
     faq: [
       ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro. A conta é opcional.'],
-      ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular.'],
+      ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular. Se preferir, tem um programa pra Windows e Mac nesta página.'],
       ['Minhas fotos vão pra algum servidor?', 'Só se você entrar numa conta e guardar a peça na galeria. Sem conta, nada sai do seu aparelho.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
     ],
+    app: {
+      nav: 'Baixar pra computador', h: 'O Kata no seu computador', lead: 'O mesmo Kata, em janela própria. Abre sem internet, salva projeto e usa a placa de vídeo pra fazer vídeo mais rápido. É grátis.',
+      why: 'O Windows e o Mac avisam que não conhecem o Kata, porque ele não paga o selo deles. É só liberar uma vez.',
+      win: ['Windows', 'Windows 10 ou 11, 140 MB', 'Baixar pra Windows', ['Abra o arquivo que baixou.', 'Se aparecer uma tela azul, clique em <b>Mais informações</b>.', 'Clique em <b>Executar assim mesmo</b>.']],
+      mac: ['Mac', 'Pra saber o chip, abra o menu da maçã e clique em Sobre Este Mac.', ['Chip Apple', 'Chip Intel'], ['Abra o arquivo e arraste o Kata pra pasta <b>Aplicativos</b>.', 'Abra o Kata e feche o aviso que aparecer.', 'Em <b>Ajustes do Sistema</b>, entre em <b>Privacidade e Segurança</b> e clique em <b>Abrir Mesmo Assim</b>.']],
+    },
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
     f: { name: 'Nome', mail: 'Seu email', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
@@ -73,10 +81,16 @@ const T = {
     },
     faq: [
       ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up. An account is optional.'],
-      ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone.'],
+      ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.'],
       ['Are my photos uploaded to a server?', 'Only if you sign in and save the piece to your gallery. Without an account, nothing leaves your device.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
     ],
+    app: {
+      nav: 'Download for your computer', h: 'Kata on your computer', lead: 'The same Kata in its own window. It opens offline, saves projects and uses your graphics card to make videos faster. It’s free.',
+      why: 'Windows and Mac warn you that they don’t know Kata, because it doesn’t pay for their seal. You only have to allow it once.',
+      win: ['Windows', 'Windows 10 or 11, 140 MB', 'Download for Windows', ['Open the file you downloaded.', 'If a blue screen shows up, click <b>More info</b>.', 'Click <b>Run anyway</b>.']],
+      mac: ['Mac', 'To check your chip, open the Apple menu and click About This Mac.', ['Apple chip', 'Intel chip'], ['Open the file and drag Kata to the <b>Applications</b> folder.', 'Open Kata and close the warning.', 'In <b>System Settings</b>, go to <b>Privacy & Security</b> and click <b>Open Anyway</b>.']],
+    },
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
@@ -158,6 +172,17 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:1.8vw;background:var(--c);color:#0a0a0a}
 .faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
 .faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
+.app{display:grid;grid-template-columns:1fr 1fr;margin-top:min(8vw,110px);background:#ea4530;color:#0a0a0a;scroll-margin-top:0}
+.app-t{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:20px;padding:4cqw 2.4cqw}
+.app-t h2{padding:0}
+.app-t p,.app-why{max-width:46ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.3}
+.app>div[style]{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:3cqw 2.4cqw 4cqw;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.app h3{font-size:clamp(44px,8cqw,150px);line-height:.95;letter-spacing:-.05em}
+.app nav{display:flex;flex-wrap:wrap;gap:8px}
+.app ol{display:grid;gap:14px;margin:auto 0 0;padding:1cqw 0 0;list-style:none;counter-reset:n;font-size:clamp(17px,1.35cqw,23px);line-height:1.3}
+.app li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;counter-increment:n}
+.app li::before{content:counter(n);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0a0a0a;color:var(--c);font-weight:700}
+.app-why{grid-column:1/-1;padding:2.4cqw}
 .talk{display:grid;grid-template-columns:1fr 1fr}
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
@@ -213,7 +238,8 @@ footer{padding:16px 20px 24px}}
 @media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
 .intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
 .word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
-.keep div{grid-template-columns:1fr;padding:20px}}
+.keep div{grid-template-columns:1fr;padding:20px}
+.app,.app-t{grid-template-columns:1fr}.app-t{padding:48px 20px 32px}.app>div[style]{gap:16px;padding:32px 20px 40px}.app nav{width:100%}.app .btn{flex:1;justify-content:center;white-space:nowrap}.app ol{padding-top:16px}.app-why{padding:24px 20px 32px}}
 `;
 // os dois jeitos de escrever kata, riscados com barras, quadrados e arcos: a
 // parte da esquerda é a mesma nos dois; a cor marca o que muda
@@ -276,7 +302,7 @@ const foot = (t) => `</main>
 const page = (t) => `${head(t)}<body>
 <div class="wrap">
 <header class="intro">
-<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/">${t.open}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
+<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/">${t.open}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -296,6 +322,12 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 <ul class="modes">
 ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
 </ul>
+<section class="app" id="baixar">
+<div class="app-t"><h2>${t.app.h}</h2><p>${t.app.lead}</p></div>
+<div style="--c:#3aa1d8"><h3>${t.app.win[0]}</h3><p>${t.app.win[1]}</p><nav><a class="btn" href="${GET}Kata-Windows.exe">${t.app.win[2]}</a></nav><ol>${t.app.win[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
+<div style="--c:#f1eec0"><h3>${t.app.mac[0]}</h3><p>${t.app.mac[1]}</p><nav><a class="btn" href="${GET}Kata-Mac-Apple.dmg">${t.app.mac[2][0]}</a><a class="btn" href="${GET}Kata-Mac-Intel.dmg">${t.app.mac[2][1]}</a></nav><ol>${t.app.mac[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
+<p class="app-why">${t.app.why}</p>
+</section>
 <h2>${t.more.keep}</h2>
 <dl class="keep">
 ${t.more.k.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}

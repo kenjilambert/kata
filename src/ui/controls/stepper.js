@@ -81,10 +81,23 @@ export function createStepper({ label, min, max, step = 1, value, formatValue = 
       window.addEventListener('pointerup', stop);
       window.addEventListener('pointercancel', stop);
       window.addEventListener('blur', stop);
-      set(current + dir * step);
+      // no toque espera soltar: rolar a página com o dedo no botão não muda nada
+      let waits = e.pointerType !== 'mouse';
+      if (waits) {
+        const up = () => {
+          window.removeEventListener('pointerup', up, true);
+          window.removeEventListener('pointercancel', no, true);
+          if (waits) set(current + dir * step);
+          waits = false;
+        };
+        const no = () => ((waits = false), up());
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', no, true);
+      } else set(current + dir * step);
       const repeat = (delay) => {
         timer = setTimeout(() => {
           if (!btn.isConnected) return stop();
+          waits = false;
           set(current + dir * step);
           repeat(Math.max(40, delay * 0.8));
         }, delay);

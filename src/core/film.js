@@ -5,6 +5,8 @@
 //
 // steadyRecorder(canvas) devolve algo com a mesma cara do MediaRecorder, ou
 // null se este navegador não monta MP4 (aí quem chama usa o do navegador).
+import { hooks } from './desktop.js';
+
 const CODECS = ['avc1.640034', 'avc1.640033', 'avc1.64002a', 'avc1.4d002a', 'avc1.42e02a'];
 const BOXES = [[1920, 1080], [1080, 1920], [1920, 1920], [2560, 2560]];
 let aac = false; // dá pra gravar som em AAC?
@@ -191,8 +193,10 @@ const bytes = (d) => new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLeng
  * pull: true → no tempo de verdade, mas quem chama avisa cada desenho.
  * sound: a trilha de áudio que vai junto (só com o relógio de verdade).
  */
-export function steadyRecorder(canvas, { live = false, pull = false, sound = null, bits = 16e6 } = {}) {
+export function steadyRecorder(canvas, { live = false, pull = false, sound = null, bits = 16e6, web = false } = {}) {
   live ||= pull;
+  const own = !web && hooks.film?.(canvas, { live, pull, sound });
+  if (own) return own;
   if (sound && (!aac || !live)) return null;
   const { width, height } = canvas;
   const fit = ok.find(([, w, h]) => width <= w && height <= h);

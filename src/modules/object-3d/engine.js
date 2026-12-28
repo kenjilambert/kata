@@ -2729,7 +2729,7 @@ export function createObjectEngine(outputCanvas) {
   }
 
   const finish = createFinish2D();
-  const finishTo = (c) => params && finish.run(c, params, recLoop ? (time - recLoop.t0) / recLoop.D : time / 8, isAnimated());
+  const finishTo = (c) => params && finish.run(c, params, recLoop ? (time - recLoop.t0) / recLoop.D : time / 8, otherMotion() || params.speed !== 0 || camOn());
   function renderNow() {
     const ctx = outputCanvas.getContext('2d');
     const { w, h } = recDims || size;
@@ -2903,6 +2903,7 @@ export function createObjectEngine(outputCanvas) {
       burstT0 = performance.now();
       dirty = true;
     },
+    isMoving: () => !!params && (otherMotion() || params.speed !== 0 || camOn()),
     setPaused(v) {
       paused = !!v;
       lastTs = null;

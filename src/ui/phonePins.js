@@ -3,7 +3,6 @@
 // ficam a Galeria e o idioma, que se usam bem menos.
 import { getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
-import { askGuide, guideLabel } from './guide.js';
 import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
 
@@ -52,8 +51,7 @@ export function dressModePanel(panel, logo, close) {
   head.append(studioButton('mode-big', logo, close));
   const foot = document.createElement('div');
   foot.className = 'mode-foot';
-  const gallery = make('mode-small', SAVED, () => (close(), openTab('gallery')));
-  const guide = make('mode-small is-guide', '', () => (close(), askGuide()));
+  const gallery = make('mode-small is-gallery', SAVED, () => (close(), openTab('gallery')));
   const conta = make('mode-small is-account', PERSON, () => (close(), openAccount()));
   dressAccountButton(conta, true);
   // a busca divide a primeira fileira com o Studio
@@ -73,12 +71,11 @@ export function dressModePanel(panel, logo, close) {
   const paint = () => {
     gallery.lastChild.textContent = tl('gallery');
     find.lastChild.textContent = findLabel();
-    guide.lastChild.textContent = guideLabel();
     for (const b of langs.children) b.setAttribute('aria-pressed', String(b.dataset.lang === (getLang() === 'en' ? 'en' : 'pt')));
   };
   paint();
   onLangChange(paint);
-  foot.append(gallery, conta, guide, langs);
+  foot.append(gallery, conta, langs);
   panel.prepend(head);
   panel.append(foot);
 }

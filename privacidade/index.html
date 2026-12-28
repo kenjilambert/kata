@@ -59,6 +59,17 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:1.8vw;background:var(--c);color:#0a0a0a}
 .faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
 .faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
+.app{display:grid;grid-template-columns:1fr 1fr;margin-top:min(8vw,110px);background:#ea4530;color:#0a0a0a;scroll-margin-top:0}
+.app-t{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:20px;padding:4cqw 2.4cqw}
+.app-t h2{padding:0}
+.app-t p,.app-why{max-width:46ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.3}
+.app>div[style]{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:3cqw 2.4cqw 4cqw;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.app h3{font-size:clamp(44px,8cqw,150px);line-height:.95;letter-spacing:-.05em}
+.app nav{display:flex;flex-wrap:wrap;gap:8px}
+.app ol{display:grid;gap:14px;margin:auto 0 0;padding:1cqw 0 0;list-style:none;counter-reset:n;font-size:clamp(17px,1.35cqw,23px);line-height:1.3}
+.app li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;counter-increment:n}
+.app li::before{content:counter(n);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0a0a0a;color:var(--c);font-weight:700}
+.app-why{grid-column:1/-1;padding:2.4cqw}
 .talk{display:grid;grid-template-columns:1fr 1fr}
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
@@ -118,7 +129,8 @@ footer{padding:16px 20px 24px}}
 @media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
 .intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
 .word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
-.keep div{grid-template-columns:1fr;padding:20px}}
+.keep div{grid-template-columns:1fr;padding:20px}
+.app,.app-t{grid-template-columns:1fr}.app-t{padding:48px 20px 32px}.app>div[style]{gap:16px;padding:32px 20px 40px}.app nav{width:100%}.app .btn{flex:1;justify-content:center;white-space:nowrap}.app ol{padding-top:16px}.app-why{padding:24px 20px 32px}}
 </style>
 </head>
 <body>
@@ -136,7 +148,7 @@ footer{padding:16px 20px 24px}}
 <div><dt>Suas peças</dt><dd>Com conta, as peças da galeria e as fotos usadas nelas ficam em servidores da Cloudflare, até 60 MB. No Kata, só a sua conta abre elas.</dd></div>
 <div><dt>Cookies</dt><dd>Um cookie lembra que você entrou, e só existe se você entrar. Os do Google Analytics só entram se você aceitar.</dd></div>
 <div><dt>Visitas</dt><dd>Contam quais modos e efeitos são usados, por quanto tempo e o que deu erro, sem dizer quem é você.</dd></div>
-<div><dt>Mensagens</dt><dd>O nome, o email e o texto do formulário de contato ficam guardados pra eu poder responder.</dd></div>
+<div><dt>Mensagens</dt><dd>O nome, o email e o texto do formulário de contato ficam guardados pra eu poder responder. Pra barrar robô, aqui também seu endereço de internet vira um número embaralhado, que é apagado depois.</dd></div>
 </dl>
 <section class="path" id="apagar"><h2>Apagar tudo</h2><div style="display:grid;gap:20px;max-width:760px;padding:0 max(20px,2.4cqw);font-size:clamp(18px,1.6cqw,26px)"><p>Abra o Kata, entre em Conta e aperte Apagar minha conta. A conta, as peças e as fotos saem do servidor na hora, e as cópias de segurança automáticas somem em até 30 dias. O que está no seu aparelho continua com você.</p><p>Não consegue entrar? Escreva pra mim: <a href="mailto:kenjilambert@gmail.com">kenjilambert@gmail.com</a></p></div></section>
 </main>

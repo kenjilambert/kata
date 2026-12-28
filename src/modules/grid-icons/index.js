@@ -36,7 +36,6 @@ import { createPressButton } from '../../ui/controls/pressButton.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
-import { ghostOut } from '../../ui/motion.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
 import { scoreComposition } from '../../core/composition.js';
@@ -52,13 +51,14 @@ import {
   invertedSilhouetteInk,
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
-import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot } from './snapshot.js';
+import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot, packBlocks, readBlocks } from './snapshot.js';
 import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
+import { setPiece } from '../../core/desktop.js';
 import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
-  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem' },
-  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image" },
+  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem' },
+  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image" },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -102,6 +102,7 @@ function persistSavedPresets(list) {
 
 let cleanupPaste = null;
 let cleanupWork = null;
+let cleanupSteps = null;
 let workLoaded = false; // o que ficou da outra vez entra uma vez só
 let cleanupLang = null;
 let cleanupThemeDropdown = null;
@@ -166,7 +167,6 @@ export const gridIconsModule = {
       share: false,
     };
     let savedPresets = loadSavedPresets();
-    let themeDropdownOpen = false;
     let selectedGradientStopIndex = 0;
     // formato de exportação do PNG (o SVG sempre sai quadrado) — só
     // interessa na hora de exportar, não faz parte da "receita" do ícone,
@@ -202,26 +202,6 @@ export const gridIconsModule = {
     // que os botões de exportar (SVG/PNG) usam de verdade.
     let currentFramedIconSvg = '';
 
-    function handleDocumentClickForThemeDropdown(e) {
-      if (!themeDropdownOpen) return;
-      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
-      const insideCombo = path.some((node) => node instanceof Element && node.classList?.contains('theme-combo'));
-      if (!insideCombo) {
-        themeDropdownOpen = false;
-        buildSidebar();
-      }
-    }
-
-    // Esc fecha o dropdown de tema aberto — sem isso, um usuário de
-    // teclado só conseguia fechar clicando fora (o clique fora já é
-    // tratado acima), sem atalho nenhum pra quem não usa mouse.
-    function handleDocumentKeydownForThemeDropdown(e) {
-      if (e.key === 'Escape' && themeDropdownOpen) {
-        themeDropdownOpen = false;
-        buildSidebar();
-      }
-    }
-
     function suggestedPresetName() {
       const theme = state.themeKey === 'custom' ? t('customThemeLabel') : t(`theme_${state.themeKey}`);
       const base = `${theme} ${state.resolution}×${state.resolution} · ${Math.round(state.fillDensity * 100)}%`;
@@ -236,7 +216,7 @@ export const gridIconsModule = {
       const preset = {
         id: `preset-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         name,
-        snapshot: { ...buildBaseSnapshot(), ...packMotion() },
+        snapshot: wholePiece(),
       };
       savedPresets = [preset, ...savedPresets];
       persistSavedPresets(savedPresets);
@@ -276,7 +256,11 @@ export const gridIconsModule = {
       const snapshot = sanitizeSnapshot(rawSnapshot, themeKeys);
       if (!snapshot) return false;
       pushToHistory();
+      const { blocks } = snapshot;
+      delete snapshot.blocks;
       Object.assign(state, snapshot);
+      // a peça guardada não depende da imagem que está aberta agora
+      state.useImageGuide = false;
       // cópia própria: o editor de degradê muta a lista no lugar, e sem isso
       // mexer num stop alterava o preset salvo (e o localStorage) junto
       if (Array.isArray(snapshot.gradientStops)) state.gradientStops = snapshot.gradientStops.map((s) => ({ ...s }));
@@ -290,7 +274,11 @@ export const gridIconsModule = {
       state.customShapes = Array.isArray(snapshot.customShapes) ? snapshot.customShapes.map((s) => ({ ...s })) : [];
       normalizeFillStrokeFields(snapshot);
       restoreMotion(rawSnapshot.motion);
-      refreshGridOverrideIfEditing();
+      const placed = blocks && readBlocks(blocks, state.resolution, () => true);
+      if (placed) {
+        state.gridOverride = placed;
+        state.gridOverrideSignature = generationSignature();
+      } else refreshGridOverrideIfEditing();
       buildSidebar();
       render();
       return true;
@@ -634,7 +622,7 @@ export const gridIconsModule = {
     // de novo na mesma peça: tira. Lembra por peça, então voltar no histórico
     // pra uma guardada acende o marcador outra vez.
     const savedPieces = new Map(); // estado -> número na galeria
-    const pieceKey = () => JSON.stringify({ ...buildBaseSnapshot(), ...packMotion() });
+    const pieceKey = () => JSON.stringify(wholePiece());
     let savingPiece = false;
     async function handleSaveToGallery() {
       if (savingPiece) return;
@@ -904,7 +892,7 @@ export const gridIconsModule = {
     // o mesmo código de "Copiar código", já dentro de um link: quem abrir vê
     // exatamente este azulejo (ver applySnapshotFromLocationHash, na montagem)
     async function copyLink() {
-      const code = encodeShareCode({ ...buildBaseSnapshot(), ...packMotion() });
+      const code = encodeShareCode(wholePiece());
       if (!code) return;
       try {
         await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`);
@@ -1537,6 +1525,7 @@ export const gridIconsModule = {
 
     function onFrameChange(value) {
       exportFrame = value;
+      if (value !== 'square' && wholePiece().blocks && state.gridOverride) showToast(tl('squareOnly'));
       // troca de formato com cross-fade rápido (ver ui/viewTransition.js)
       // em vez de o preview pular direto pro tamanho/proporção novos —
       // escopado só à CAIXA do preview, não à página inteira.
@@ -1584,6 +1573,16 @@ export const gridIconsModule = {
     // campos que dá pra guardar em JSON (localStorage) — exclui imagem de
     // referência (Blob/Image não serializam) e é reaproveitado pelo histórico
     // (que ainda guarda a imagem, em memória) e pelos presets salvos.
+    // a peça inteira pra preset, Galeria e link: a receita mais os blocos
+    // arrumados à mão (e o desenho que veio da imagem de referência, que a
+    // receita sozinha não refaz)
+    function wholePiece() {
+      const fresh = buildIconGrid(iconParams(state.seed, ICON_SIZE)).grid;
+      const made = packBlocks(state.gridOverride || fresh);
+      const hand = state.useImageGuide || (state.gridOverride && JSON.stringify(made) !== JSON.stringify(packBlocks(fresh)));
+      return { ...buildBaseSnapshot(), ...packMotion(), ...(hand ? { blocks: made } : {}) };
+    }
+
     function buildBaseSnapshot() {
       return {
         themeKey: state.themeKey,
@@ -1727,8 +1726,43 @@ export const gridIconsModule = {
       return { svg, snapshot, motion: pickMotion(), gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
     }
 
-    function pushToHistory(keepEntry = null) {
-      history.unshift(buildHistoryEntry());
+    // Todo controle do painel entra no Voltar: guarda como estava no começo de
+    // cada gesto e, se o gesto mudou a peça, essa versão vai pro histórico. Quem
+    // já guarda sozinho (botões, tema, blocos) avisa por `logged`.
+    let before = null;
+    let logged = false;
+    let lastKey = null;
+    const entryKey = (e) => JSON.stringify([e.snapshot, e.gridOverride, e.motion], (k, v) => (/Image(El|Blob)$/.test(k) ? undefined : v));
+    const armStep = (e) => {
+      if (e.type === 'keydown') {
+        // setas seguidas no mesmo controle: um passo só
+        if (e.repeat || (lastKey && lastKey.el === e.target && e.timeStamp - lastKey.at < 1200)) return void (lastKey && (lastKey.at = e.timeStamp));
+        lastKey = { el: e.target, at: e.timeStamp };
+      } else lastKey = null;
+      logged = false;
+      before = buildHistoryEntry();
+    };
+    const closeStep = () => {
+      if (!before || logged || !root.isConnected) return;
+      if (entryKey(before) === entryKey(buildHistoryEntry())) return;
+      const entry = before;
+      before = null;
+      pushToHistory(null, entry);
+    };
+    let stepTimer = 0;
+    const soonStep = () => (clearTimeout(stepTimer), (stepTimer = setTimeout(closeStep, 0)));
+    const STEP_ON = ['pointerup', 'click', 'keyup', 'change'];
+    for (const n of ['pointerdown', 'keydown']) window.addEventListener(n, armStep, true);
+    for (const n of STEP_ON) window.addEventListener(n, soonStep);
+    cleanupSteps = () => {
+      clearTimeout(stepTimer);
+      for (const n of ['pointerdown', 'keydown']) window.removeEventListener(n, armStep, true);
+      for (const n of STEP_ON) window.removeEventListener(n, soonStep);
+    };
+
+    function pushToHistory(keepEntry = null, entry = buildHistoryEntry()) {
+      logged = true;
+      history.unshift(entry);
       const dropped = trimHistory();
       const droppedRedo = redoStack;
       redoStack = [];
@@ -1768,6 +1802,7 @@ export const gridIconsModule = {
     }
 
     function restoreHistoryEntry(entry) {
+      logged = true;
       restoreMotion(entry.motion);
       Object.assign(state, entry.snapshot);
       state.colors = entry.snapshot.colors.map((c) => ({ ...c }));
@@ -2162,10 +2197,6 @@ export const gridIconsModule = {
 
       sidebar.scrollTop = prevScroll.sidebar;
       if (scrollColumn) scrollColumn.scrollTop = prevScroll.column;
-      // o Formato entra em cima do Tema no fim do rebuild (e a rolagem acabou de
-      // voltar): o menu medido lá dentro ficava em cima do próprio botão
-      const themePanel = sidebar.querySelector('.theme-combo-panel');
-      if (themePanel) themePanel.style.top = `${sidebar.querySelector('.theme-combo-trigger').getBoundingClientRect().bottom + 4}px`;
       sectionScroll.forEach((top, id) => {
         const el = sidebar.querySelector(`[data-section-id="${id}"]`);
         if (el) el.scrollTop = top;
@@ -2187,7 +2218,6 @@ export const gridIconsModule = {
     }
 
     function buildSidebarInner() {
-      if (!themeDropdownOpen) ghostOut(sidebar.querySelector('.theme-combo-panel'));
       sidebar.innerHTML = '';
       // refeitos abaixo só se o layout atual for o mobile
 
@@ -2237,62 +2267,22 @@ export const gridIconsModule = {
       themeNextButton.dataset.themeStep = '1';
       themeNextButton.addEventListener('click', () => cycleTheme(1));
 
-      const themeCombo = document.createElement('div');
-      themeCombo.className = 'theme-combo';
-
-      const themeTrigger = document.createElement('button');
-      themeTrigger.type = 'button';
-      themeTrigger.className = 'theme-combo-trigger';
-      themeTrigger.appendChild(buildPreviewDots(themePreviewColorsFor(state.themeKey)));
-      const themeTriggerLabel = document.createElement('span');
-      themeTriggerLabel.className = 'theme-combo-label';
-      themeTriggerLabel.textContent = themeDisplayLabel(state.themeKey);
-      themeTrigger.appendChild(themeTriggerLabel);
-      const themeTriggerChevron = document.createElement('span');
-      themeTriggerChevron.className = 'theme-combo-chevron';
-      themeTriggerChevron.textContent = '▾';
-      themeTrigger.appendChild(themeTriggerChevron);
-      themeTrigger.addEventListener('click', () => {
-        themeDropdownOpen = !themeDropdownOpen;
-        buildSidebar();
-      });
-      themeCombo.appendChild(themeTrigger);
-
-      if (themeDropdownOpen) {
-        const panelOptions =
-          state.themeKey === 'custom' ? [{ value: 'custom' }, ...themeKeys.map((k) => ({ value: k }))] : themeKeys.map((k) => ({ value: k }));
-
-        const panel = document.createElement('div');
-        panel.className = 'theme-combo-panel';
-
-        panelOptions.forEach((opt, index) => {
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'theme-combo-row';
-          row.classList.toggle('active', opt.value === state.themeKey);
-          // mesma cascata rápida do outro dropdown (ver .control-select-
-          // option-in em style.css) — tema tem muito mais opções, por
-          // isso o passo é menor (12ms) pra não demorar segundos até a
-          // última aparecer.
-          row.style.animationDelay = `${Math.min(index * 12, 160)}ms`;
-          row.appendChild(buildPreviewDots(themePreviewColorsFor(opt.value)));
-          const rowLabel = document.createElement('span');
-          rowLabel.textContent = themeDisplayLabel(opt.value);
-          row.appendChild(rowLabel);
-          row.addEventListener('click', () => {
-            themeDropdownOpen = false;
-            if (opt.value !== 'custom') {
-              pushToHistory();
-              applyTheme(opt.value);
-            }
-            buildSidebar();
-            render();
-          });
-          panel.appendChild(row);
-        });
-
-        themeCombo.appendChild(panel);
-      }
+      const themeCombo = createIconSelect({
+        label: t('themeLabel'),
+        options: [...(state.themeKey === 'custom' ? ['custom'] : []), ...themeKeys].map((key) => ({
+          value: key,
+          label: themeDisplayLabel(key),
+          renderIcon: () => buildPreviewDots(themePreviewColorsFor(key)),
+        })),
+        value: state.themeKey,
+        onChange: (key) => {
+          if (key === 'custom') return;
+          pushToHistory();
+          applyTheme(key);
+          buildSidebar();
+          render();
+        },
+      }).el.querySelector('.icon-select-combo');
 
       const themeRow = document.createElement('div');
       themeRow.className = 'theme-row';
@@ -2302,48 +2292,16 @@ export const gridIconsModule = {
       const themeBrand = brandButton((on) => {
         // a marca entra ou sai da lista de temas que já estava montada
         themeKeys.splice(0, themeKeys.length, ...Object.keys(themes));
-        pushToHistory();
-        applyTheme(on ? 'brand' : 'kata');
+        // desligar a marca só mexe na peça que está usando ela
+        if (on || state.themeKey === 'brand') {
+          pushToHistory();
+          applyTheme(on ? 'brand' : 'kata');
+        }
         buildSidebar();
         render();
       });
 
       sidebar.appendChild(createSection(t('themeSectionTitle'), [themeRow, themeBrand], sectionOptions('theme')));
-
-      // o painel de opções de tema precisa escapar do corte da seção que
-      // o contém — .control-section-body-inner tem overflow:hidden (é o
-      // que faz o colapso/expansão animado funcionar, ver style.css), e
-      // isso corta qualquer position:absolute normal que tente estourar
-      // pra fora dela, mesmo com z-index alto (o corte acontece na hora
-      // de PINTAR, não é uma questão de ordem de empilhamento). position:
-      // fixed com coordenada calculada na hora (só dá pra medir a posição
-      // real do gatilho DEPOIS dele estar de fato no DOM, por isso aqui
-      // embaixo, não junto da criação do combo lá em cima) escapa desse
-      // corte — mesma solução já usada no dropdown de select (ver
-      // ui/controls/select.js).
-      if (themeDropdownOpen) {
-        const openPanel = themeCombo.querySelector('.theme-combo-panel');
-        if (openPanel) {
-          const triggerRect = themeTrigger.getBoundingClientRect();
-          openPanel.style.position = 'fixed';
-          openPanel.style.top = `${triggerRect.bottom + 4}px`;
-          openPanel.style.left = `${triggerRect.left}px`;
-          openPanel.style.right = 'auto';
-          openPanel.style.width = `${triggerRect.width}px`;
-          // abre já mostrando o tema marcado, não sempre do topo da
-          // lista (seria "Limpo") — sem isso, um tema lá pelo meio/fim
-          // da lista (a maioria) só aparecia depois de rolar a esmo.
-          // "instant" (não smooth) — o painel acabou de aparecer nesse
-          // exato frame, uma rolagem animada por cima da entrada dele já
-          // ia parecer estranho/duplicado.
-          // "auto" (não "instant" — nem todo navegador aceita esse valor
-          // pro scrollIntoView, e se recusar o objeto inteiro o comando
-          // pode ser ignorado por completo) já pula direto sem animação
-          // (só anima se algum ancestral tiver scroll-behavior:smooth,
-          // que não é o caso aqui).
-          openPanel.querySelector('.theme-combo-row.active')?.scrollIntoView({ block: 'center', behavior: 'auto' });
-        }
-      }
 
       // --- Referência de imagem (estrutura) ---
       const structureWrap = document.createElement('div');
@@ -3156,7 +3114,7 @@ export const gridIconsModule = {
       const copyCodeButton = createButton({
         label: t('copyCodeButton'),
         onClick: async () => {
-          const code = encodeShareCode({ ...buildBaseSnapshot(), ...packMotion() });
+          const code = encodeShareCode(wholePiece());
           if (!code) return;
           try {
             await navigator.clipboard.writeText(code);
@@ -3277,6 +3235,7 @@ export const gridIconsModule = {
     root.appendChild(stage);
     container.appendChild(root);
 
+    setPiece({ tab: 'grid-icons', capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');
@@ -3299,14 +3258,14 @@ export const gridIconsModule = {
     };
     let kept = null; // null: ainda lendo o que ficou da outra vez
     let keepTimer = 0;
-    const putWork = () => {
+    const putWork = (must) => {
       clearTimeout(keepTimer);
       if (kept === null) return;
       const now = lean(buildHistoryEntry());
       const key = JSON.stringify([now.snapshot, now.gridOverride, now.motion]);
-      if (key === kept) return;
+      if (key === kept && must !== true) return;
       kept = key;
-      saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
+      return saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
     };
     const soonWork = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(putWork, 900)));
     const hideWork = () => document.visibilityState === 'hidden' && putWork();
@@ -3389,11 +3348,7 @@ export const gridIconsModule = {
       frameSizeObserver.disconnect();
     };
 
-    document.addEventListener('click', handleDocumentClickForThemeDropdown);
-    document.addEventListener('keydown', handleDocumentKeydownForThemeDropdown);
     cleanupThemeDropdown = () => {
-      document.removeEventListener('click', handleDocumentClickForThemeDropdown);
-      document.removeEventListener('keydown', handleDocumentKeydownForThemeDropdown);
     };
     cleanupLang = onLangChange(() => {
       // "Formato" mora dentro da sidebar (primeira seção) — buildSidebar()
@@ -3414,6 +3369,7 @@ export const gridIconsModule = {
 
   unmount() {
     cleanupWork?.();
+    cleanupSteps?.();
     cleanupWork = null;
     if (cleanupPaste) {
       cleanupPaste();

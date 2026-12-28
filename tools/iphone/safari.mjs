@@ -47,8 +47,29 @@ await step('placa de vídeo', () => ev(`const g=document.createElement('canvas')
 await go(); await W(7000);
 await step('recusa cookies', () => tap(btn('/^(Recusar|Decline|Reject)$/'), 'recusar cookies'));
 
+
+await step('menus da gaveta', async () => {
+  let n = 0; const ruins = [];
+  for (const t of ['type', 'grid-icons', 'texture', 'video']) {
+    await ev(`document.getElementById('module-tab-${t}').click()`); await W(3000);
+    const pgs = await ev("return [...document.querySelectorAll('.pp-tabs .pp-tab,.ps-bar .pp-tab')].map(b=>b.dataset.tab).filter((v,i,a)=>v&&v!=='add'&&v!=='cam'&&a.indexOf(v)===i)");
+    for (const pg of pgs) {
+      await ev(`const b=document.querySelector('[data-tab="${pg}"]');if(b.getAttribute('aria-expanded')!=='true')b.click()`); await W(800);
+      const V = "[...document.querySelectorAll('.ps-sheet .control-select-trigger,.ps-sheet .icon-select-trigger')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden')";
+      const c = await ev(`return ${V}.length`);
+      for (let i = 0; i < c; i++) {
+        await W(900); await tap(`${V}[${i}]`, 'menu'); await W(700);
+        const r = await ev(`const P=[...document.querySelectorAll('.control-select.open .control-select-panel,.icon-select-panel:not(.motion-ghost)')].find(q=>q.getClientRects().length);if(!P)return 'nao abriu';const b=P.getBoundingClientRect();const os=[...P.querySelectorAll('button')].filter(o=>{const r=o.getBoundingClientRect(),y=r.y+r.height/2;return y>b.top&&y<b.bottom});return {top:Math.round(b.top),h:Math.round(b.height),op:os.length,cobertas:os.filter(o=>{const r=o.getBoundingClientRect();return !o.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}).length,cima:P.matches(':popover-open')}`);
+        n++; await device('m_' + t + '_' + pg + '_' + i); if (typeof r === 'string' || r.cobertas || r.top < 0) ruins.push([t, pg, i, r]); else say('  ok', t, pg, i, r);
+        await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+      }
+    }
+  }
+  return { n, ruins, erros: await errs() };
+});
 const TABS = ['grid-icons', 'mosaic', 'texture', 'object', 'gradient', 'illusion', 'type', 'sound', 'video', 'studio'];
 const LUCKY = `[...document.querySelectorAll('.pp-star,.dk-star')].find(b=>b.getClientRects().length)`;
+if (process.env.SO) { await call('DELETE', S); drv.kill(); process.exit(0); }
 for (const [i, t] of TABS.entries()) await step('aba ' + t, async () => {
   await ev(`document.getElementById('module-tab-${t}').click()`); await W(3500);
   await shot(`${String(i + 1).padStart(2, '0')}_${t}`);

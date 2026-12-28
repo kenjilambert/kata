@@ -124,7 +124,7 @@ const STRINGS = {
     rotateColorsButton: 'Girar cores',
     pastePalette: 'Colar paleta',
     copyPalette: 'Copiar cores',
-    savePalette: 'Baixar pra Adobe (.ase)',
+    savePalette: 'Baixar .ase',
     copiedPalette: 'Cores copiadas',
     pasteHint: 'Link do Coolors ou códigos de cor',
     pasteNone: 'Não achei nenhuma cor nesse texto.',
@@ -356,7 +356,7 @@ const STRINGS = {
     uploadImage: 'Upload image',
     changeImage: 'Change image',
     removeImageButton: 'Remove',
-    pasteHintStructure: 'or paste (Ctrl+V) — uses the image to build the icon',
+    pasteHintStructure: 'Or paste with Ctrl+V. The image becomes the icon.',
     useImageGuide: 'Use image to guide the shape',
     drawButton: 'Draw',
     drawModalTitle: 'Draw a shape',
@@ -466,7 +466,7 @@ const STRINGS = {
     rotateColorsButton: 'Rotate colors',
     pastePalette: 'Paste palette',
     copyPalette: 'Copy colors',
-    savePalette: 'Download for Adobe (.ase)',
+    savePalette: 'Download .ase',
     copiedPalette: 'Colors copied',
     pasteHint: 'Coolors link or color codes',
     pasteNone: 'No colors found in that text.',
@@ -699,6 +699,17 @@ function syncDocumentLang(lang) {
   if (typeof document !== 'undefined') document.documentElement.lang = HTML_LANG[lang] ?? lang;
 }
 syncDocumentLang(currentLang);
+
+// no celular não há mouse nem teclado: cada aba troca aqui os textos que falam deles
+export function forTouch(L, words) {
+  if (typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse), (max-width: 768px)').matches) return;
+  for (const [lang, w] of Object.entries(words)) Object.assign(L[lang], w);
+}
+
+forTouch(STRINGS, {
+  pt: { pasteHintStructure: 'A imagem vira o ícone.' },
+  en: { pasteHintStructure: 'The image becomes the icon.' },
+});
 
 export function t(key) {
   return STRINGS[currentLang]?.[key] ?? STRINGS.pt[key] ?? key;

@@ -212,14 +212,13 @@ function createTrackSlider({
 }
 
 // ---------------------------------------------------------------------------
-// Slider "em linha" (o padrão do site): a própria linha é o controle. Nome à
-// esquerda, valor à direita, a linha enche de azul até o valor e o texto
-// inverte onde o azul passa. A linha inteira é área de arraste.
+// O slider padrão do site: nome à esquerda e valor à direita em cima, trilho na
+// largura toda embaixo. O bloco inteiro é área de arraste.
 //   - Shift ao arrastar (ou nas setas): ajuste fino / passo ×10 nas setas
 //   - clicar no número: digitar o valor exato (Enter confirma, Esc cancela)
 //   - arrastar pelo número: ajusta a partir do valor atual, sem pular
 //   - dois cliques (ou Delete): volta ao padrão `def`, quando a aba informa
-//     um; o tracinho no pé da linha mostra onde ele fica
+//     um; o pontinho no trilho mostra onde ele fica
 // O trilho antigo (createTrackSlider acima) continua só pros usos sem
 // rótulo ou em pé (player da aba Som).
 function parseShown(s) {
@@ -237,6 +236,7 @@ export const softStep = (v, step) => {
 };
 // `soft`: faixa comprida. Metade da barra cuida do primeiro quarto dos valores,
 // então dá pra pôr bem pouquinho e também ir longe.
+const KNOB = 18;
 function createRowSlider({ label, min, max, step = 1, value, def, soft = false, formatValue = (v) => String(v), onChange }) {
   const el = document.createElement('div');
   el.className = 'control rs';
@@ -246,21 +246,13 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
   el.setAttribute('aria-valuemin', String(min));
   el.setAttribute('aria-valuemax', String(max));
 
-  const layer = (on) => {
-    const l = document.createElement('div');
-    l.className = on ? 'rs-layer rs-on' : 'rs-layer';
-    if (on) l.setAttribute('aria-hidden', 'true');
-    const n = document.createElement('span');
-    n.className = 'rs-name';
-    n.textContent = label;
-    const v = document.createElement('span');
-    v.className = 'rs-val';
-    l.append(n, v);
-    return l;
-  };
-  const edge = document.createElement('i');
-  edge.className = 'rs-edge';
-  el.append(layer(false), layer(true), edge);
+  // nome e valor em cima, trilho embaixo: nada passa por cima do texto
+  const make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  const head = make('div', 'rs-layer');
+  head.append(make('span', 'rs-name', label), make('span', 'rs-val'));
+  const track = make('div', 'rs-track');
+  track.append(make('i', 'rs-fill'), make('i', 'rs-def'), make('i', 'rs-edge'));
+  el.append(head, track);
   const vals = el.querySelectorAll('.rs-val');
 
   const clamp = (v) => Math.min(max, Math.max(min, v));
@@ -326,11 +318,13 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     if (e.button !== 0 || el.querySelector('.rs-input')) return;
     const onValue = Boolean(e.target.classList?.contains('rs-val'));
     const r = el.getBoundingClientRect();
-    const w = r.width || 1;
+    // o pegador (18px) anda por dentro do trilho: o centro dele é o valor
+    const w = Math.max(1, r.width - KNOB);
+    const left = r.left + KNOB / 2;
     // dedo/caneta: o painel rola na vertical (touch-action: pan-y), então o
     // toque só vale quando vira arrasto de lado ou toque parado (no pointerup)
     const touch = e.pointerType !== 'mouse';
-    drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, left: r.left, w, raw: onValue ? ratioOf(cur) : (e.clientX - r.left) / w, moved: false, onValue, touch, armed: !touch, startVal: cur };
+    drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, left, w, raw: onValue ? ratioOf(cur) : (e.clientX - left) / w, moved: false, onValue, touch, armed: !touch, startVal: cur };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -404,20 +398,21 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     input.focus();
     input.select();
     let done = false;
-    const close = (apply) => {
+    const close = (apply, back = true) => {
       if (done) return;
       done = true;
       const n = parseShown(input.value);
       input.remove();
       if (apply && Number.isFinite(n)) commit(fromTyped(n));
-      el.focus({ preventScroll: true });
+      // saiu clicando em outro campo: o foco é dele
+      if (back) el.focus({ preventScroll: true });
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') close(true);
       else if (e.key === 'Escape') close(false);
     });
-    input.addEventListener('blur', () => close(true));
+    input.addEventListener('blur', () => close(true, false));
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
     input.addEventListener('dblclick', (e) => e.stopPropagation());
   }

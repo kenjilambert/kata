@@ -3,7 +3,7 @@ import { createSlider } from './controls/slider.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
 import { getLang } from '../core/i18n.js';
-import { FINISH, FINISH_NEEDS, FINISH_ZERO, finishOn } from '../core/finish.js';
+import { FINISH, FINISH_LIVE, FINISH_NEEDS, FINISH_ZERO, finishOn } from '../core/finish.js';
 
 const WORDS = {
   pt: { title: 'Acabamento', over: 'Por cima de tudo', clear: 'Limpar acabamento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
@@ -11,16 +11,21 @@ const WORDS = {
 };
 let open = false; // fica como a pessoa deixou
 
-export function createFinishSection({ state, update, rebuild, svg = false, over = false }) {
+export function createFinishSection({ state, update, rebuild, svg = false, over = false, moves = () => true, hears = false }) {
   const w = WORDS[getLang()] || WORDS.pt;
   const en = getLang() === 'en' ? 1 : 0;
   let was = finishOn(state);
   const rows = {};
-  const shown = () => Object.entries(FINISH_NEEDS).forEach(([k, by]) => (rows[k].hidden = !state[by]));
-  const els = FINISH.map(([k, ...names]) => {
+  const LIVE = FINISH_LIVE.map(([k]) => k);
+  // o que se mexe só aparece com algo ligado e a arte em movimento
+  const shown = () => {
+    const live = finishOn(state) && moves();
+    for (const k in rows) rows[k].hidden = (LIVE.includes(k) && !live) || (!!FINISH_NEEDS[k] && !state[FINISH_NEEDS[k]]);
+  };
+  const els = [...FINISH, ...FINISH_LIVE.filter(([k]) => hears || k !== 'fHear')].map(([k, ...names]) => {
     const [, , min, max, unit] = names;
     return (rows[k] = createSlider({
-      label: names[en], min, max, step: 1, soft: max > 200, value: state[k] || 0, def: 0, formatValue: (v) => `${v}${unit}`,
+      label: names[en], min, max, step: 1, soft: max > 200, value: state[k] ?? FINISH_ZERO[k], def: FINISH_ZERO[k], formatValue: (v) => `${v}${unit}`,
       onChange: (v) => {
         state[k] = v;
         update();
@@ -42,5 +47,8 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     foot.appendChild(p);
   }
   foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
-  return createSection(over ? w.over : w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
+  const box = createSection(over ? w.over : w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
+  // o movimento pode ter sido ligado noutra parte do painel
+  for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, shown);
+  return box;
 }
