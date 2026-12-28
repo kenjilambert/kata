@@ -106,8 +106,11 @@ for (const cv of document.querySelectorAll('.mural')) {
 }
 
 // de uma forma a uma estampa: os quatro quadrados mostram o mesmo azulejo, que
-// troca de tempos em tempos (ou com um clique)
+// troca de tempos em tempos (ou com um clique). A seção inteira troca de cor
+// junto, em corte seco, com o texto em creme no preto e em preto no resto
 const steps = [...document.querySelectorAll('.steps canvas')];
+const path = document.querySelector('.path');
+let floor = '';
 let extra = 0;
 for (const [n, cv] of steps.entries()) {
   cv.addEventListener('click', () => {
@@ -117,6 +120,10 @@ for (const [n, cv] of steps.entries()) {
   const o = scene(cv, (g, w, h, t) => {
     const turn = (calm ? 0 : Math.floor(t / 3)) + extra;
     const [bg, inks] = INKS[(turn * 5) % INKS.length];
+    if (bg !== floor) {
+      floor = path.style.backgroundColor = bg;
+      path.style.color = bg === K ? C : K;
+    }
     const part = (i, x, y, s, k = 1) => {
       g.fillStyle = inks[(hash(i, turn, 1) * 3) | 0];
       shape(g, [1, 2, 3, 4, 5, 6][(hash(i, turn, 2) * 6) | 0], x, y, s, k);
@@ -131,7 +138,7 @@ for (const [n, cv] of steps.entries()) {
         const k = n < 3 ? 1 : Math.max(0.08, Math.min(1, 1.25 - Math.hypot(i / cells - 0.5 - 0.2 * Math.sin(t * 0.8), j / cells - 0.5 - 0.2 * Math.cos(t)) * 1.9));
         part((i % 2) + 2 * (j % 2), i * s, j * s, s, k);
       }
-  });
+  }, path);
   addEventListener('kata-passo', () => o.draw(2));
 }
 
