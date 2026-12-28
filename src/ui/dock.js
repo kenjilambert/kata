@@ -34,7 +34,8 @@ const FOLD = 'kata-dock-folded';
 const CHEVRON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let folded = false;
 try {
-  folded = localStorage.getItem(FOLD) === '1';
+  // tela baixa de notebook: abre dobrada, com PNG e Vídeo à mão. Quem já escolheu, manda
+  folded = (localStorage.getItem(FOLD) ?? (innerHeight < 800 && innerWidth > 768 ? '1' : '0')) === '1';
 } catch {}
 function foldButton(dock) {
   const en = getLang() === 'en';

@@ -10,6 +10,8 @@
 import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
+// tamanho de cada forma na imagem: grande, pra curva seguir lisa bem de perto
+const ATLAS_PX = globalThis.matchMedia?.('(max-width: 768px)').matches ? 256 : 512;
 import { createFinish } from '../../core/finish.js';
 import { sizeFor } from '../../core/exportSize.js';
 import { buildMaze, mazeDims, MAZE_PERIOD } from './maze.js';
@@ -125,21 +127,54 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed * 17.13) * 43758.5453);
 }
 
+// quanto a casa anda por pixel na tela: J.xy pra direita, J.zw pra cima. Zero
+// = estica igual pros dois lados, e aí basta o f. jp: o mesmo, do Ondular
+vec4 J;
+vec4 jp;
+const float ATLAS = ${ATLAS_PX}.0;
+float shapeAt(vec2 cell, vec2 c, vec2 dx, vec2 dy) {
+  return textureGrad(uAtlas, (cell + clamp(c, 0.004, 0.996)) * 0.25, dx * 0.25, dy * 0.25).a;
+}
+// a partir do centro: dr é o que a casa anda pra fora, dt em volta
+void polar(vec2 p, vec2 dr, vec2 dt) {
+  vec2 u = normalize(p + vec2(1e-9, 0.0)) * ps;
+  J = vec4(dr * u.x - dt * u.y, dr * u.y + dt * u.x);
+}
+
 // máscara da forma do ladrilho: l em [0,1], id do ladrilho, f = tamanho do
 // pixel em ladrilhos (pra escolher a nitidez da imagem das formas)
 float maskK(vec2 l, float k, float rq, float f) {
   vec2 c = (l - 0.5) / uShapeSize;
   if (cheb(c) > 0.5) return 0.0;
-  if (rq == 1.0) c = vec2(-c.y, c.x);
+  vec2 jx = J.xy * jp.x + J.zw * jp.y;
+  vec2 jy = J.xy * jp.z + J.zw * jp.w;
+  if (rq == 1.0) { c = vec2(-c.y, c.x); jx = vec2(-jx.y, jx.x); jy = vec2(-jy.y, jy.x); }
   else if (rq == 2.0) c = -c;
-  else if (rq == 3.0) c = vec2(c.y, -c.x);
+  else if (rq == 3.0) { c = vec2(c.y, -c.x); jx = vec2(jx.y, -jx.x); jy = vec2(jy.y, -jy.x); }
   c = clamp(c + 0.5, 0.004, 0.996);
   vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
+  if (dot(J, J) > 0.0) {
+    // a casa estica mais pra um lado que pro outro: a borda segue a curva da
+    // distorção. n é pra onde a borda aponta; w, quanto da casa cabe num
+    // pixel andando pra lá; W, a largura da rampa que a imagem devolve
+    jx /= uShapeSize;
+    jy /= uShapeSize;
+    float a = shapeAt(cell, c, jx, jy);
+    if (a > 0.002 && a < 0.998) {
+      float W = max(1.0 / ATLAS, max(length(jx), length(jy)));
+      vec2 e = vec2(W * 0.5, 0.0);
+      vec2 n = vec2(shapeAt(cell, c + e.xy, jx, jy) - shapeAt(cell, c - e.xy, jx, jy), shapeAt(cell, c + e.yx, jx, jy) - shapeAt(cell, c - e.yx, jx, jy));
+      n /= max(length(n), 1e-4);
+      float w = length(vec2(dot(n, jx), dot(n, jy)));
+      a = clamp((a - 0.5) * W / max(w, W * 0.04) + 0.5, 0.0, 1.0);
+    }
+    return a;
+  }
   float g = f * 0.25;
   float a = textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
-  // casa maior que os 128 px da imagem: a borda viraria uma rampa borrada;
+  // casa maior que a imagem da forma: a borda viraria uma rampa borrada;
   // aperta pra ~1 pixel (igual a antes quando não está ampliada)
-  float tpp = f * 128.0 / uShapeSize; // forma menor que a casa: mais texels por pixel
+  float tpp = f * ATLAS / uShapeSize; // forma menor que a casa: mais texels por pixel
   if (tpp < 1.0) a = clamp((a - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
   return a;
 }
@@ -201,6 +236,8 @@ vec3 tunnel(vec2 p) {
   if (uShapes == 1) {
     vec2 g = vec2(a / TAU * n, -log(r) * n / TAU + tm * 0.6);
     g.x += g.y * uTwist * 0.5;
+    float nr = n / (TAU * r);
+    polar(p, vec2(-uTwist * 0.5, -1.0) * nr, vec2(nr, 0.0));
     return tileAt(g, n, ps * n / (TAU * r));
   }
   float z = 0.32 / r;
@@ -223,6 +260,8 @@ vec3 spiral(vec2 p) {
     float m = snapTile(max(6.0, floor(uDensity * 0.5)));
     vec2 L = vec2(a / TAU * m, log(r) * m / TAU);
     vec2 g = vec2(L.x + L.y * (0.15 + uTwist * 0.8) - tm * 0.5, L.y - tm * 0.3);
+    float mr = m / (TAU * r);
+    polar(p, vec2(0.15 + uTwist * 0.8, 1.0) * mr, vec2(mr, 0.0));
     return tileAt(g, m, ps * m / (TAU * r));
   }
   float ph = a / TAU * n + log(r) * uTwist * 3.5 - tm;
@@ -242,6 +281,9 @@ vec3 wave(vec2 p) {
     // menos casas e onda mais curta: com forma em cada casa, mais que isso vira chiado
     float m = snapTile(2.0 * max(4.0, floor(uDensity * 0.3)));
     vec2 g = vec2(a / TAU * m + w * 0.14, log(r) * m / TAU - tm * 0.25);
+    float mr = m / (TAU * r);
+    float dw = uWave == 1 ? (fract(x) < 0.5 ? -4.0 : 4.0) : cos(x * TAU) * TAU;
+    polar(p, vec2(dw * 0.14 * (1.5 + uTwist * 3.0) / r, mr), vec2(mr, 0.0));
     return tileAt(g, m, ps * m / (TAU * r));
   }
   float ph = a / TAU * n + w * 0.45;
@@ -274,10 +316,13 @@ vec3 bulge(vec2 q, vec2 p) {
     if (uShapes == 1) {
       float lat = asin(clamp(p.y / R, -1.0, 1.0));
       float cz = sqrt(max(1.0 - d2 / (R * R), 0.02));
+      float rz = sqrt(max(rr * rr - p.x * p.x, 0.0004));
+      J = vec4(R * k / rz, 0.0, R * k * p.x * p.y / (rr * rr * rz), R * k / rr) * ps;
       return tileAt(vec2(lon * R * k + tm * 0.6, lat * R * k), 0.0, ps * k / cz);
     }
     return seq(floor(lon * R * k + tm));
   }
+  J = vec4(0.0);
   if (uShapes == 1) return tileAt(q * k + vec2(0.5, 0.0), 0.0, ps * k);
   return seq(floor(q.x * k));
 }
@@ -290,6 +335,7 @@ vec3 shimmer(vec2 q, vec2 p) {
   vec2 g = inside ? vec2(q.y * k, q.x * k * 4.0) : vec2(q.x * k + tm * 0.04, q.y * k * 4.0);
   // casas maiores (as finas viravam chiado), mas ainda deitadas 2:1: é a
   // diferença de direção dentro/fora que faz o disco tremer
+  J = (inside ? vec4(0.0, 1.0, 0.5, 0.0) : vec4(0.5, 0.0, 0.0, 1.0)) * ps * k;
   if (uShapes == 1) return tileAt(vec2(g.x * 0.5, g.y * 0.25), 0.0, ps * k);
   float idx = floor(g.x) + floor(g.y);
   return idx - 2.0 * floor(idx * 0.5) < 0.5 ? seq(0.0) : seq(1.0);
@@ -339,7 +385,11 @@ vec3 swell(vec2 p) {
   float x = length(v) / R;
   float m = x < 1.0 ? mix(0.38, 1.0, x * x) : 1.0;
   vec2 g = (c + v * m) * k + 0.5;
-  return tileAt(g, 0.0, ps * k * m);
+  // no meio da lente a casa cresce por igual; perto da borda, só em volta
+  vec2 u = normalize(v + vec2(1e-9, 0.0));
+  float dm = x < 1.0 ? m + 1.24 * x * x : 1.0;
+  J = vec4(m + (dm - m) * u.x * u.x, (dm - m) * u.x * u.y, (dm - m) * u.x * u.y, m + (dm - m) * u.y * u.y) * ps * k;
+  return tileAt(g, 0.0, ps * k * max(m, dm));
 }
 
 // Infinito: zoom sem fim. Cada nível é o de fora, uInfR vezes menor e
@@ -546,12 +596,19 @@ vec3 disk(vec2 p) {
 vec3 bend(vec2 p) {
   float k = uDensity * 0.45;
   float amp = 0.35 + uTwist;
-  float w = sin(p.x * 2.1 + tm * 0.55) * 0.09 + sin(p.x * 1.05 - tm * 0.33 + p.y * 1.4) * 0.07;
+  float w1 = p.x * 2.1 + tm * 0.55;
+  float w2 = p.x * 1.05 - tm * 0.33 + p.y * 1.4;
+  float w = sin(w1) * 0.09 + sin(w2) * 0.07;
   vec2 L = uLook * vec2(uRes.x, uRes.y) / min(uRes.x, uRes.y) - uCenter;
   float lens = exp(-dot(p - L, p - L) * 3.5);
   float y = p.y + w * amp - (p.y - L.y) * lens * (0.5 + uTwist * 0.8);
   float ph = y * k;
   float f = ps * k * (1.0 + lens);
+  // a inclinação e a altura da casa neste ponto
+  float q = 0.5 + uTwist * 0.8;
+  float yx = (cos(w1) * 0.189 + cos(w2) * 0.0735) * amp + (p.y - L.y) * lens * q * 7.0 * (p.x - L.x);
+  float yy = 1.0 + cos(w2) * 0.098 * amp - lens * q * (1.0 - 7.0 * (p.y - L.y) * (p.y - L.y));
+  if (uShapes == 1) { J = vec4(0.5, yx, 0.0, yy) * ps * k; f = ps * k * max(0.5, length(vec2(yx, yy))); }
   if (uShapes == 1) return tileAt(vec2(p.x * k * 0.5 + tm * 0.1, ph), 0.0, f);
   float th = 0.5 + 0.38 * sin(p.x * 1.6 - tm * 0.4 + floor(ph) * 0.7);
   float n = floor(ph);
@@ -631,6 +688,10 @@ vec3 magnet(vec2 p) {
   float sw = s * 1.4 * e * sin(tm * 0.4);
   vec2 v = L + rot(sw) * (d / r) * rs;
   float k = uDensity * 0.2;
+  float dr = 1.0 + s * e * (1.0 - 2.4 * r);
+  vec2 tq = rot(sw) * (d / r);
+  vec2 tn = vec2(-tq.y, tq.x);
+  polar(d, (tq * dr + tn * 2.4 * sw * rs) * k, tn * (rs / r) * k);
   return tileAt(v * k + 0.5, 0.0, ps * k * (1.0 + s * e * 1.5));
 }
 
@@ -648,6 +709,7 @@ vec3 fraser(vec2 p) {
   vec3 A, B;
   tileColors(vec2(0.0, ring), A, B);
   vec3 bg;
+  polar(p, vec2(0.0, k), vec2(n / (TAU * max(r, 0.02)), 0.0));
   if (uShapes == 1) bg = tileAt(vec2(th, u), n, ps * max(n / (TAU * max(r, 0.02)), k));
   else bg = mod(floor(th) + ring, 2.0) < 1.0 ? A : B;
   float w = 0.17;
@@ -781,6 +843,9 @@ vec3 swirl(vec2 p) {
   float th = (0.6 + uTwist * 2.0) * exp(-r * 1.6) * sin(tm * 0.5) * 2.0;
   vec2 v = rot(th) * p;
   float k = uDensity * 0.2;
+  vec2 tq = v / max(r, 1e-6);
+  vec2 tn = vec2(-tq.y, tq.x);
+  polar(p, (tq + tn * 1.6 * th * r) * k, tn * k);
   return tileAt(v * k + 0.5, 0.0, ps * k * (1.0 + abs(th) * 0.4));
 }
 
@@ -1059,6 +1124,9 @@ vec3 shade(vec2 frag) {
     ps *= R;
   }
   vec2 p = q - uCenter;
+  J = vec4(0.0);
+  jp = vec4(1.0, 0.0, 0.0, 1.0);
+  if (uWarp > 0.001) { vec2 wv = uWarp * vec2(0.49 * cos(p.y * 7.0 + tm * 1.5707963), 0.42 * cos(p.x * 6.0 - tm * 1.5707963)); jp = vec4(1.0, wv.y, wv.x, 1.0); }
   // ondular: o desenho todo balança em ondas (volta igual a cada 4 s de tempo)
   if (uWarp > 0.001) p += uWarp * 0.07 * vec2(sin(p.y * 7.0 + tm * 1.5707963), sin(p.x * 6.0 - tm * 1.5707963));
   // o fundo (o centro, que é o longe) anda mais que a borda
@@ -1182,7 +1250,7 @@ void main() {
       vec2 cell = vec2(mod(uCutK, 4.0), floor(uCutK / 4.0));
       inside = textureLod(uAtlas, (cell + clamp(vec2(lc.x, 1.0 - lc.y), 0.004, 0.996)) * 0.25, 0.0).a;
       // a forma ampliada muitas vezes: borda de ~1 pixel, não uma rampa
-      float tpp = 128.0 / (uCutS * mn);
+      float tpp = ${ATLAS_PX}.0 / (uCutS * mn);
       if (tpp < 1.0) inside = clamp((inside - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
     }
     if (uCutInv == 1) inside = 1.0 - inside;
@@ -1279,7 +1347,7 @@ void main() {
     if (c.x > 0.0 && c.y > 0.0 && c.x < 1.0 && c.y < 1.0) {
       vec2 cell = vec2(mod(uMixK, 4.0), floor(uMixK / 4.0));
       m = textureLod(uAtlas, (cell + clamp(vec2(c.x, 1.0 - c.y), 0.004, 0.996)) * 0.25, 0.0).a;
-      float tpp = 128.0 * uMixN / mnR;
+      float tpp = ${ATLAS_PX}.0 * uMixN / mnR;
       if (tpp < 1.0) m = clamp((m - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
     }
     res = mix(a, texelFetch(uB, at, 0).rgb, m);
@@ -1720,7 +1788,7 @@ export function createIllusionEngine(canvas) {
     if (key === atlasKey) return;
     atlasKey = key;
     const job = ++atlasJob;
-    buildAtlas(keys, defs || undefined)
+    buildAtlas(keys, defs || undefined, ATLAS_PX)
       .then((img) => {
         if (job !== atlasJob || !gl) return;
         gl.bindTexture(gl.TEXTURE_2D, tex);

@@ -42,9 +42,12 @@ const read = () => {
   }
 };
 
-export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone, busy, rebuild }) {
+export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone, busy, count, simple, rebuild }) {
   let P = read();
+  // tela baixa e ninguém arrumou os painéis ainda: com uma camada só, a lista fica dobrada
+  let auto = !localStorage.getItem(KEY) && innerHeight < 800;
   const save = () => {
+    auto = false;
     try {
       localStorage.setItem(KEY, JSON.stringify(P));
     } catch {}
@@ -152,6 +155,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
 
   function apply() {
     const off = alone(); // celular
+    if (auto && P.layers !== 'low') P.fold = count() < 2;
     root.classList.toggle('is-docked', !off);
     const single = side.hidden;
     stage.dataset.tools = off || busy() ? 'left' : P.tools;
@@ -360,6 +364,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
         createButton({ label: tl(hidden ? 'spShow' : 'spHide'), onClick: () => (all(), menu && fillMenu()) }).el,
         createButton({ label: tl('spReset'), onClick: () => ((P = cleanPanels()), save(), rebuild(), menu && fillMenu()) }).el
       ),
+      createButton({ label: tl('goSimple'), onClick: () => (shut(), simple()) }).el,
       Object.assign(document.createElement('p'), { className: 'control-hint', textContent: tl('spHint') })
     );
   }
