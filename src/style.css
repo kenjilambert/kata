@@ -1583,6 +1583,8 @@ body {
   transform: rotate(180deg);
 }
 
+/* aberto na gaveta do celular ele é popover: sem as medidas do navegador */
+:where(.control-select-panel, .icon-select-panel) { margin: 0; padding: 0; color: var(--text); }
 .control-select-panel {
   display: none;
   position: absolute;

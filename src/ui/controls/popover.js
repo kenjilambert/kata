@@ -23,11 +23,24 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
   // no celular a barra das ferramentas cobre o pé da tela
   const barTop = () => (trigger.closest('.ps-sheet') ? document.querySelector('.ps-bar')?.getBoundingClientRect().top : 0);
   const floor = () => barTop() || window.innerHeight;
+  // na gaveta do celular o iPhone corta até o que é fixed: o menu sobe pra
+  // camada de cima da página. Sem isso (iOS velho), cabe dentro da gaveta.
+  const sheet = trigger.closest('.ps-sheet');
+  const lifted = !!sheet && !!panel.showPopover;
+  if (lifted) {
+    panel.setAttribute('popover', 'manual');
+    panel.showPopover();
+  }
+  const scroller = () => {
+    for (let p = trigger.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+    return null;
+  };
+  const roof = () => (sheet && !lifted ? Math.max(0, scroller()?.getBoundingClientRect().top || 0) : 0);
   let base = null; // onde o fixed começa: um pai com blur ou transform muda isso
   function place() {
     const r = still(trigger);
     const below = floor() - r.bottom - gap - 8;
-    const above = r.top - gap - 8;
+    const above = r.top - roof() - gap - 8;
     const want = Math.min(320, panel.scrollHeight + 2);
     const up = below < want && above > below;
     onSide?.(up);
@@ -79,6 +92,7 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
     (go || list[(to + list.length) % list.length])?.focus();
   };
   function off() {
+    if (lifted) panel.removeAttribute('popover');
     document.removeEventListener('scroll', follow, true);
     window.removeEventListener('resize', follow);
     document.removeEventListener('pointerdown', outside, true);

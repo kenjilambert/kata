@@ -61,10 +61,10 @@ export function createIconSelect({ label, options, value, onChange }) {
     chevron.textContent = '▾';
     trigger.replaceChildren(opt.renderIcon(), triggerLabel, chevron);
     trigger.setAttribute('aria-expanded', String(isOpen));
-    release?.();
-    release = null;
     const oldPanel = combo.querySelector('.icon-select-panel');
     if (!isOpen) ghostOut(oldPanel);
+    release?.();
+    release = null;
     oldPanel?.remove();
 
     if (isOpen) {

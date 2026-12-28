@@ -81,11 +81,11 @@ export function createSelect({ label, options, value, onChange }) {
   function close(focus = panel.contains(document.activeElement)) {
     if (!isOpen) return;
     isOpen = false;
-    release?.();
-    release = null;
     // foco numa opção que vai sumir: devolve pro gatilho
     if (focus || panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
     ghostOut(panel);
+    release?.();
+    release = null;
     wrap.classList.remove('open');
     trigger.setAttribute('aria-expanded', 'false');
   }
