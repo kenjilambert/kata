@@ -374,6 +374,7 @@ const sec = (title, els, id, closed = false) => createSection(title, els, { id, 
 const svg = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 // um desenho por categoria de efeito: mostra o que ela faz com a imagem
 const GROUP_ICON = {
+  field: svg('<path d="M3 3h18v18H3zM3 15c4-6 7 3 11-3 3-4 5-3 7-2M7 21v-4M12 21v-6M17 21v-9"/>'),
   node: svg('<path d="M9 3.500h6v6H9zM3 14.500h6v6H3zM15 14.500h6v6h-6zM10.500 9.500 7 14.500M13.500 9.500l3.500 5"/>'),
   bend: svg('<path d="M3 7c3-4 6-4 9 0s6 4 9 0M3 12.5c3-4 6-4 9 0s6 4 9 0M3 18c3-4 6-4 9 0s6 4 9 0"/>'),
   break: svg('<path d="M3 4h13v5H3zM8 9.5h13v5H8zM4 15h13v5H4z"/>'),
@@ -1918,7 +1919,7 @@ export const studioModule = {
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
       linkShape: (p) => {
         p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
-        p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, mm: Object.fromEntries(['', ...EFFECTS.flatMap((e) => e.p.map((x) => x.k))].map((k) => [k, ''])), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
+        p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, nk: '', fr: [''], mm: Object.fromEntries(['', ...EFFECTS.flatMap((e) => e.p.map((x) => x.k))].map((k) => [k, ''])), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
         p.state.pen = { ...p.state.pen, ink: null };
         return p;
       },
@@ -2812,6 +2813,9 @@ export const studioModule = {
       splitter,
       cut: (all) => (all.forEach(cutFx), touched(), buildSidebar(), history.record()),
       close: () => openNodes(false),
+      listMine, saveMine,
+      // o nó Tempo só faz sentido andando
+      animate: () => (S.motion ||= true),
       more: () => ((picking = true), buildSidebar()),
     });
     // o tamanho do pincel segue o mouse
@@ -4560,7 +4564,7 @@ export const studioModule = {
       const list = rowOf(S.stack, S.layers);
       if (nodesOpen || branched(list)) {
         const now = nodesOpen ? nodes.picked() : list[outOf(list)] || IN;
-        const born = FX[id].g === 'make';
+        const born = FX[id].g === 'make' || FX[id].born === true;
         nodes.pickIn(false);
         wire(list, () => {
           // um desenho do zero já nasce mandando no efeito escolhido

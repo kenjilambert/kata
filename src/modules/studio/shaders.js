@@ -87,7 +87,7 @@ void main(){/*FIELD*/
   }
   // o que está congelado não sai do lugar
   if(uStayOn==1) b=mix(b,textureLod(uUnder,vUv,0.),smoothstep(.25,.75,textureLod(uStay,vUv,0.).r));
-  outC=vec4(b.rgb,1.);
+  outC=vec4(clamp(b.rgb,0.,1.),1.);
 }`;
 
 // a saída sem máscara, mistura nem opacidade: compila em um décimo do tempo

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeFx, cleanStack } from '../src/modules/studio/effects.js';
 import { modulated } from '../src/modules/studio/modulate.js';
 import { FX, paramIndex } from '../src/modules/studio/effects.js';
-import { IN, IDEAS, MASK, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, secondOf, mapsOf, canLink, startOf } from '../src/modules/studio/links.js';
+import { IN, IDEAS, MASK, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, secondOf, mapsOf, canLink, startOf, take, put, free, linked, openPort } from '../src/modules/studio/links.js';
 import { mixLocked } from '../src/modules/studio/styles.js';
 import { WORDS } from '../src/modules/studio/words.js';
 
@@ -119,4 +119,41 @@ test('os fios passam pelo link de compartilhar', async () => {
   const r = cleanStack(IDEAS[2][1]());
   const ref = { ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, mm: { amt: '', len: '' } };
   assert.deepEqual(steps(cleanStack(matchShape(r, [ref]))), steps(r));
+});
+test('ponto de passagem não gasta passo nem muda o caminho', () => {
+  const r = freeze(row('wave', 'pass', 'dither'));
+  assert.deepEqual(steps(r), [['wave', -1, null], ['dither', 0, null]]);
+  assert.equal(planOf(row('wave', 'pass')).plain, true);
+});
+test('copiar leva os fios de dentro e larga os de fora', () => {
+  const r = freeze(row('wave', 'swirl', 'dither'));
+  const m = makeFx('map');
+  grow(r, m, IN);
+  link(r, r[1], 'm:amt', m);
+  const own = take(r, [r[1], r[2]]);
+  assert.deepEqual(own.map((f) => [f.id, f.i === IN, !!f.mm, !!f.o]), [['swirl', true, false, false], ['dither', false, false, true]]);
+  const back = cleanStack(JSON.parse(JSON.stringify(own)));
+  const list = freeze(row('wave'));
+  put(list, back, list[0]);
+  assert.deepEqual(steps(Object.assign(tidy(list.map((f) => ({ ...f, o: f === back[1] || undefined }))), {})).map((s) => s[0]), ['wave', 'swirl', 'dither']);
+  assert.equal(new Set(list.map((f) => f.n)).size, 3);
+});
+test('soltar do caminho emenda os vizinhos e devolve a saída', () => {
+  const r = freeze(row('wave', 'swirl', 'dither'));
+  free(r, r[1]);
+  assert.deepEqual(steps(r), [['wave', -1, null], ['dither', 0, null]]);
+  free(r, r[2]);
+  assert.deepEqual(steps(r), [['wave', -1, null]]);
+});
+test('entrada livre e quem está ligado', () => {
+  const r = freeze(row('wave', 'blend'));
+  assert.equal(openPort(r[1]), 'j');
+  assert.equal(openPort(makeFx('noise')), 'm:' + startOf(makeFx('noise')));
+  const alone = makeFx('noise');
+  grow(r, alone, IN);
+  assert.deepEqual(linked(r, r[0]).map((f) => f.id), ['wave', 'blend']);
+});
+test('apelido e moldura voltam do link, e só os válidos', () => {
+  const [f, g] = cleanStack([{ ...makeFx('wave'), nk: ' Mar ', fr: ['ab1', 'Fundo', 9] }, { ...makeFx('wave'), nk: 7, fr: ['<x>'] }]);
+  assert.deepEqual([f.nk, f.fr, g.nk, g.fr], ['Mar', ['ab1', 'Fundo', 3], undefined, undefined]);
 });

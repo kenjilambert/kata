@@ -29,6 +29,7 @@ import { NEON } from './effects-neon.js';
 import { LAB } from './effects-lab.js';
 // Mapa e Juntar, os dois que só fazem sentido nos Nós
 import { NODES } from './effects-nodes.js';
+import { FIELD_NODES } from './effects-field.js';
 import { MIX } from './effects-mix.js';
 import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
@@ -46,6 +47,7 @@ const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', d
 export const GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
   ['node', 'Juntar e contas', 'Mix and math'],
+  ['field', 'Mapas e medidas', 'Maps and measures'],
   ['dither', 'Pontilhar', 'Dither'],
   ['bend', 'Distorcer', 'Distort'],
   ['cross', 'Cruzar', 'Cross'],
@@ -548,7 +550,7 @@ export const EFFECTS = [
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
-EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }));
+EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }), ...FIELD_NODES({ r, n, s, b, d }));
 EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }));
 
 export const REACH = {
@@ -620,7 +622,7 @@ export const paramIndex = (id, k) => FX[id].p.findIndex((p) => p.k === k);
 export const visible = (fx, p) => !FX[fx.id].show?.[p.k] || FX[fx.id].show[p.k](valuesOf(fx));
 
 // o que veio de fora (link, arquivo): só efeito que existe, com valor no limite
-export const MAX_STACK = 24;
+export const MAX_STACK = 48;
 const pct = (x, max, def) => (Number.isFinite(x) ? Math.min(max, Math.max(0, Math.round(x))) : def);
 function cleanMask(k, w) {
   const d = newMask(w);
@@ -647,6 +649,9 @@ function ownOf(f) {
     if (ok.length) out.mm = Object.fromEntries(ok);
   }
   if (f.cl === 1 || f.cl === 2) out.cl = f.cl;
+  // apelido da caixa, e a moldura em volta: nome curto, título e cor
+  if (typeof f.nk === 'string' && f.nk.trim()) out.nk = f.nk.trim().slice(0, 40);
+  if (Array.isArray(f.fr) && /^[a-z0-9]{1,8}$/.test(f.fr[0])) out.fr = [f.fr[0], String(f.fr[1] ?? '').slice(0, 40), pct(f.fr[2], 3, 0)];
   if (f.o === true) out.o = true;
   if (Array.isArray(f.xy) && f.xy.length === 2 && f.xy.every(Number.isFinite)) out.xy = f.xy.map((v) => Math.round(Math.min(9000, Math.max(-9000, v))));
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);

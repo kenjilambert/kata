@@ -64,6 +64,7 @@ export function createPhotoEngine(canvas) {
   // A placa compila em segundo plano: quem só mostra (tela e miniaturas) espera
   // o próximo quadro com o que já está lá; quem salva um arquivo espera na hora.
   const PAR = gl.getExtension('KHR_parallel_shader_compile');
+  const DEEP = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   const baking = new Map(); // nome → { p, fs }
   let lazy = false;
   let missing = 0;
@@ -172,7 +173,7 @@ export function createPhotoEngine(canvas) {
 
   // pares de texturas do tamanho do quadro: um pra peça, um pras miniaturas
   const pools = {};
-  function pool(name, w, h) {
+  function pool(name, w, h, deep = false) {
     let P = pools[name];
     if (P && P.w === w && P.h === h) return P;
     P?.t.forEach((x) => (gl.deleteTexture(x.tex), gl.deleteFramebuffer(x.fb)));
@@ -181,7 +182,8 @@ export function createPhotoEngine(canvas) {
       gl.activeTexture(gl.TEXTURE7);
       // espelhado: distorção que sai do quadro continua a imagem em vez de borrar a borda
       const tex = mkTex(gl.LINEAR, gl.MIRRORED_REPEAT);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      if (deep) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const fb = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -1170,6 +1172,15 @@ export function createPhotoEngine(canvas) {
     }
     // Nós: guarda só o que alguém ainda vai usar, e devolve o lugar depois
     function runWired(steps) {
+      // entre um nó e outro a conta tem casas a mais: com 256 tons, um mapa de
+      // coordenadas viraria degrau. Imagem enorme só gasta isso se precisar.
+      const deep = DEEP && (w * h <= 9e6 || steps.some((s) => s.f.id === 'lookup'));
+      const flat = P;
+      if (deep) {
+        P = pool(name + ':deep', w, h, true);
+        P.i = 0;
+        blit(flat.t[flat.i], P.t[0], w, h);
+      }
       const slots = [];
       const kept = new Map();
       const last = new Map();
@@ -1184,7 +1195,7 @@ export function createPhotoEngine(canvas) {
         let k = slots.indexOf(null);
         if (k < 0) k = slots.length;
         slots[k] = id;
-        const to = pool(name + ':n' + (k >> 1), w, h).t[k & 1];
+        const to = pool(name + (deep ? ':d' : ':n') + (k >> 1), w, h, deep).t[k & 1];
         blit(P.t[P.i], to, w, h);
         kept.set(id, to);
       };
@@ -1208,6 +1219,7 @@ export function createPhotoEngine(canvas) {
         for (const [id, end] of last) if (end === k && kept.has(id)) (kept.delete(id), (slots[slots.indexOf(id)] = null));
         keep(s.i);
       });
+      if (deep) (blit(P.t[P.i], flat.t[flat.i], w, h), (P = flat));
     }
     const wires = planOf(o.stack.filter((f) => !tied.includes(f)));
     if (wires.plain) for (const f of on) runFx(f, null, true);

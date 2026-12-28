@@ -42,7 +42,8 @@ export const outOf = (row) => {
 };
 /** O que o motor tem que fazer, na ordem. a, b e m dizem de que passo ler. */
 export function planOf(row) {
-  const real = (i) => (i === null ? null : i < 0 ? -1 : row[i].on ? i : real(inputOf(row, i)));
+  const live = (f) => f.on && !FX[f.id].pass;
+  const real = (i) => (i === null ? null : i < 0 ? -1 : live(row[i]) ? i : real(inputOf(row, i)));
   const need = new Set();
   const visit = (i) => {
     if (i === null || i < 0 || need.has(i)) return;
@@ -53,7 +54,7 @@ export function planOf(row) {
   };
   visit(real(row.length ? outOf(row) : -1));
   const steps = [...need].sort((a, b) => a - b).map((i) => ({ i, f: row[i], a: real(inputOf(row, i)), b: real(secondOf(row, i)), m: Object.fromEntries(Object.entries(mapsOf(row, i)).map(([k, v]) => [k, real(v)])) }));
-  const plain = steps.length === row.filter((f) => f.on).length && steps.every((s, k) => s.b === null && !Object.keys(s.m).length && s.a === (k ? steps[k - 1].i : -1));
+  const plain = steps.length === row.filter(live).length && steps.every((s, k) => s.b === null && !Object.keys(s.m).length && s.a === (k ? steps[k - 1].i : -1));
   return { steps, plain };
 }
 export const branched = (row) => row.some((f) => f.i || f.j || f.mm || f.o);
@@ -173,6 +174,62 @@ export function splice(row, f, to) {
   to.i = f.n;
   return true;
 }
+/** Tudo que está ligado a f, pra trás e pra frente. */
+export function linked(row, f) {
+  const got = new Set([f]);
+  for (let n = -1; n !== got.size; ) {
+    n = got.size;
+    for (const a of row) for (const b of row) if (sources(b).includes(a.n) && (got.has(a) || got.has(b))) (got.add(a), got.add(b));
+  }
+  return row.filter((x) => got.has(x));
+}
+/** Solta f do caminho: quem vinha antes emenda em quem vinha depois. */
+export function free(row, f) {
+  for (const g of row) if (g !== f && g.i === f.n) g.i = f.i;
+  if (f.o) {
+    const back = row.find((g) => g.n === f.i);
+    if (back) (delete f.o, (back.o = true));
+  }
+  f.i = IN;
+}
+/** A primeira entrada livre de to: imagem, segunda imagem, ou o mapa de sempre. */
+export const openPort = (to) => (!isBorn(to) && to.i === IN ? 'i' : isSecond(to) && (!to.j || to.j === IN) ? 'j' : 'm:' + startOf(to));
+/** Cópia solta das caixas: os fios entre elas ficam, os de fora saem. */
+export function take(row, all) {
+  const own = freeze(structuredClone(row)).filter((_, k) => all.includes(row[k]));
+  const has = (id) => own.some((f) => f.n === id);
+  const end = own.findLast((f) => !own.some((g) => sources(g).includes(f.n))) || own.at(-1);
+  for (const f of own) {
+    if (!has(f.i)) f.i = IN;
+    if (f.j && !has(f.j)) delete f.j;
+    for (const k of Object.keys(f.mm || {})) if (!has(f.mm[k])) unlink(f, 'm:' + k);
+    delete f.o;
+    delete f.l;
+  }
+  if (end) end.o = true;
+  return own;
+}
+/** Põe na lista caixas vindas de take, com nomes novos. from alimenta as pontas. */
+export function put(row, own, from = IN) {
+  const names = new Map();
+  own.forEach((f) => {
+    const n = newId([...row, ...own]);
+    names.set(f.n, n);
+    f.n = n;
+  });
+  const name = (id) => (id === IN ? (from === IN ? IN : from.n) : names.get(id));
+  const frames = new Map();
+  for (const f of own) {
+    f.i = name(f.i) ?? IN;
+    if (f.j) f.j = name(f.j);
+    if (!f.j) delete f.j;
+    if (f.mm) f.mm = Object.fromEntries(Object.entries(f.mm).map(([k, v]) => [k, name(v)]).filter(([, v]) => v));
+    if (f.fr) (frames.has(f.fr[0]) || frames.set(f.fr[0], newId(row)), (f.fr = [frames.get(f.fr[0]), ...f.fr.slice(1)]));
+    delete f.o;
+  }
+  row.push(...own);
+  return own;
+}
 export const dupe = (f) => {
   const c = structuredClone(f);
   delete c.o;
@@ -211,5 +268,9 @@ export const IDEAS = [
   [['Dois pontilhados na mesma foto', 'Two dithers in one photo'], () => [g('dither', { pat: 7, dot: 2 }, { n: 'a', i: IN }), g('dither', { pat: 4, dot: 4 }, { n: 'b', i: IN }), g('join', { how: 1, size: 220, mix: 60 }, { n: 'c', i: 'a', j: 'b', o: true })]],
   [['Derrete só na nuvem', 'Melts only in the cloud'], () => [g('map', { kind: 0, size: 420, con: 260 }, { n: 'm', i: IN }), g('melt', { amt: 260 }, { n: 'a', i: IN, mm: { amt: 'm' } }), g('dither', { dot: 3 }, { n: 'b', i: 'a', o: true })]],
   [['Mármore empurra a foto', 'Marble pushes the photo'], () => [g('marble', {}, { n: 'm', i: IN }), g('displace', { amt: 160, size: 12 }, { n: 'a', i: IN, j: 'm', o: true })]],
+  [['Blocos sorteados giram a foto', 'Random blocks turn the photo'], () => [g('rand', { size: 190, slip: 50 }, { n: 'c', i: IN }), g('lookup', { how: 2, amt: 30 }, { n: 'a', i: IN, j: 'c', o: true })]],
+  [['Vidro de ruído com cores soltas', 'Noise glass with loose colors'], () => [g('noise', { kind: 3, size: 420, rgb: 1 }, { n: 'n', i: IN }), g('lookup', { how: 0, amt: 70, split: 60 }, { n: 'a', i: IN, j: 'n', o: true })]],
+  [['Foto gravada em relevo', 'Photo carved in relief'], () => [g('noise', { kind: 5, size: 200, con: 160 }, { n: 'n', i: IN }), g('shade', { amt: 420, spec: 90, dark: 40 }, { n: 'a', i: IN, j: 'n', o: true })]],
+  [['Ondas saindo da forma', 'Waves leaving the shape'], () => [g('dist', { rep: 9, reach: 40, side: 2, run: 1 }, { n: 'd', i: IN }), g('blend', { how: 16, mix: 100 }, { n: 'a', i: IN, j: 'd', o: true })]],
   [['Azulejo só nos anéis', 'Tiles only in the rings'], () => [g('map', { kind: 4, size: 260, con: 400 }, { n: 'm', i: IN }), g('tiles', {}, { n: 'a', i: IN, mm: { [MASK]: 'm' }, o: true })]],
 ];

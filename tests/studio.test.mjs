@@ -46,7 +46,7 @@ test('Studio: sorteio, variação e trava ficam nos limites', () => {
 });
 test('Studio: pilha de fora é conferida', () => {
   assert.deepEqual(cleanStack('x'), []);
-  const c = cleanStack([{ id: 'dither', v: [999, 'a', -5] }, { id: 'constructor' }, { id: '__proto__' }, null, ...Array(30).fill({ id: 'wave' })]);
+  const c = cleanStack([{ id: 'dither', v: [999, 'a', -5] }, { id: 'constructor' }, { id: '__proto__' }, null, ...Array(60).fill({ id: 'wave' })]);
   assert.equal(c.length, MAX_STACK);
   assert.ok(c.every(inside));
 });

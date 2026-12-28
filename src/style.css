@@ -5945,6 +5945,19 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .nd-wire.is-map { stroke: #ea4530; }
 .nd-wire.is-hot { stroke: #3aa1d8; stroke-width: 6; }
 .nd-wire.is-loose { stroke: #3aa1d8; stroke-dasharray: 6 5; }
+.nd-wire.is-knife { stroke: #f1eec0; stroke-dasharray: 3 4; }
+.nd-wire.is-gone { opacity: 0.25; }
+.nd-frame { position: absolute; border-radius: 8px; background: #34352d; box-shadow: inset 0 0 0 2px var(--tone); }
+.nd-frame-name { display: block; width: 100%; height: 30px; padding: 0 12px; border: 0; border-radius: 8px 8px 0 0; background: var(--tone); color: #0a0a0a; font: inherit; font-size: 13px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; touch-action: none; }
+.nd-box.is-pass .nd-name { padding: 0; border-radius: 6px; font-size: 0; }
+.nd-box.is-pass { background: none; }
+.nd-opt kbd { margin-left: auto; padding-left: 12px; font: inherit; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.nd-pop.is-acts { width: 290px; }
+.nd-pop.is-acts .nd-tip { padding: 8px 10px 4px; }
+.nd-pop.is-name, .nd-pop.is-keep, .nd-pop.is-frame { gap: 12px; padding: 14px; }
+.nd-tones { display: flex; gap: 8px; }
+.nd-dot { flex: 1; height: 32px; border: 0; border-radius: 6px; background: var(--tone); cursor: pointer; }
+.nd-dot.is-on { outline: 3px solid var(--text); outline-offset: 2px; }
 .nd-lasso { position: absolute; border: 2px solid #3aa1d8; pointer-events: none; }
 .nd-box { position: absolute; background: #22231e; border-radius: 6px; color: #f1eec0; font-size: 12px; }
 .nd-box.is-on { outline: 3px solid #3aa1d8; }
@@ -5955,7 +5968,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .nd-box.is-in .nd-name { background: #f1eec0; }
 /* conta e mistura de uma cor, desenho de outra: a caixa se acha de longe */
 .nd-box.is-node .nd-name { background: #ea4530; }
-.nd-box.is-make .nd-name { background: #f1eec0; }
+.nd-box.is-make .nd-name, .nd-box.is-field .nd-name { background: #f1eec0; }
 .nd-fold { position: absolute; top: 0; right: 10px; width: 24px; height: var(--head); padding: 0; border: 0; background: none; cursor: pointer; }
 .nd-fold::before { content: ''; display: block; width: 7px; height: 7px; margin: -3px auto 0; border: solid #0a0a0a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .nd-fold[aria-expanded=false]::before { margin-top: 0; transform: rotate(-45deg); }
