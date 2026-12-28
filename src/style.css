@@ -5946,6 +5946,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .nd-wire.is-hot { stroke: #3aa1d8; stroke-width: 6; }
 .nd-wire.is-loose { stroke: #3aa1d8; stroke-dasharray: 6 5; }
 .nd-wire.is-knife { stroke: #f1eec0; stroke-dasharray: 3 4; }
+.nd-box.is-aim { outline: 3px solid #f1eec0; outline-offset: 3px; }
 .nd-wire.is-gone { opacity: 0.25; }
 .nd-frame { position: absolute; border-radius: 8px; background: #34352d; box-shadow: inset 0 0 0 2px var(--tone); }
 .nd-frame-name { display: block; width: 100%; height: 30px; padding: 0 12px; border: 0; border-radius: 8px 8px 0 0; background: var(--tone); color: #0a0a0a; font: inherit; font-size: 13px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; touch-action: none; }

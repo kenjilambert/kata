@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeFx, cleanStack } from '../src/modules/studio/effects.js';
 import { modulated } from '../src/modules/studio/modulate.js';
 import { FX, paramIndex } from '../src/modules/studio/effects.js';
-import { IN, IDEAS, MASK, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, secondOf, mapsOf, canLink, startOf, take, put, free, linked, openPort } from '../src/modules/studio/links.js';
+import { IN, IDEAS, MASK, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, secondOf, mapsOf, canLink, startOf, take, put, free, linked, openPort, bestPort, unused, beside, after, detach, become, dress } from '../src/modules/studio/links.js';
 import { mixLocked } from '../src/modules/studio/styles.js';
 import { WORDS } from '../src/modules/studio/words.js';
 
@@ -156,4 +156,56 @@ test('entrada livre e quem está ligado', () => {
 test('apelido e moldura voltam do link, e só os válidos', () => {
   const [f, g] = cleanStack([{ ...makeFx('wave'), nk: ' Mar ', fr: ['ab1', 'Fundo', 9] }, { ...makeFx('wave'), nk: 7, fr: ['<x>'] }]);
   assert.deepEqual([f.nk, f.fr, g.nk, g.fr], ['Mar', ['ab1', 'Fundo', 3], undefined, undefined]);
+});
+test('trocar o efeito guarda lugar, fios e o que combina', () => {
+  const r = freeze(row('wave', 'swirl', 'dither'));
+  const m = makeFx('noise');
+  grow(r, m, IN);
+  link(r, r[1], 'm:amt', m);
+  r[1].v[paramIndex('swirl', 'amt')] = 41;
+  const g = become(r[1], 'wave');
+  assert.deepEqual([g.n, g.i, g.mm, g.v[paramIndex('wave', 'amt')]], [r[1].n, r[1].i, r[1].mm, 41]);
+  assert.equal(become(r[1], 'pass').mm, undefined);
+});
+test('passar ajustes não mexe em fio, nome nem lugar', () => {
+  const r = freeze(row('wave', 'wave', 'swirl'));
+  r[0].v[1] = 77;
+  r[1].nk = 'Mar';
+  const was = [r[1].n, r[1].i, r[1].nk];
+  dress(r[0], r[1]);
+  assert.deepEqual([r[1].n, r[1].i, r[1].nk, r[1].v[1]], [...was, 77]);
+  dress(r[0], r[2]);
+  assert.equal(r[2].v[paramIndex('swirl', 'amt')], 77);
+  assert.equal(r[2].id, 'swirl');
+});
+test('sem uso, vizinhos, ponto de passagem e corte das saídas', () => {
+  const r = freeze(row('wave', 'swirl', 'dither'));
+  const n = makeFx('noise');
+  grow(r, n, IN);
+  assert.deepEqual(unused(r), [n]);
+  assert.deepEqual(beside(r, [r[1]], -1), [r[0]]);
+  assert.deepEqual(beside(r, [r[1]], 1), [r[2]]);
+  const p = { ...makeFx('pass'), n: 'pp' };
+  after(r, r[2], p);
+  r.push(p);
+  assert.equal(p.o && !r[2].o, true);
+  assert.deepEqual(steps(r).map((s) => s[0]), ['wave', 'swirl', 'dither']);
+  detach(r, r[0]);
+  assert.equal(r[1].i, IN);
+});
+test('fio solto entre duas caixas cai na entrada certa', () => {
+  const r = freeze(row('wave', 'swirl'));
+  assert.equal(bestPort(makeFx('noise'), r[1]), 'm:amt');
+  assert.equal(bestPort(makeFx('dither'), r[1]), 'i');
+  assert.equal(bestPort(makeFx('noise'), { ...makeFx('wave'), i: IN }), 'm:amt');
+  assert.equal(bestPort(makeFx('noise'), { ...makeFx('ramp'), i: IN }), 'i');
+  assert.equal(bestPort(makeFx('dither'), { ...makeFx('blend'), i: 'x' }), 'j');
+});
+test('nenhuma palavra do Studio escrita duas vezes no mesmo idioma', async () => {
+  const fs = await import('node:fs');
+  const text = fs.readFileSync(new URL('../src/modules/studio/words-tools.js', import.meta.url), 'utf8');
+  for (const part of text.split(/\n\s*en: \{/)) {
+    const keys = [...part.matchAll(/[{,]\s*([a-zA-Z]\w*): ['"]/g)].map((m) => m[1]);
+    assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+  }
 });

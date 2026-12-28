@@ -194,6 +194,78 @@ export function free(row, f) {
 }
 /** A primeira entrada livre de to: imagem, segunda imagem, ou o mapa de sempre. */
 export const openPort = (to) => (!isBorn(to) && to.i === IN ? 'i' : isSecond(to) && (!to.j || to.j === IN) ? 'j' : 'm:' + startOf(to));
+/** Quem só faz sentido como mapa: não mexe na imagem que entra. */
+export const isMap = (f) => isBorn(f) || ['mask', 'value', 'coords', 'dist'].includes(f.id);
+/** Onde um fio de a cai em b, quando a pessoa só aponta as duas caixas. */
+export function bestPort(a, b) {
+  const free = openPort(b);
+  // ruído puxado até uma distorção quer mandar na força, não virar a imagem dela
+  if (a !== IN && isMap(a) && !isSecond(b) && startOf(b) !== MASK) return 'm:' + startOf(b);
+  return free[0] !== 'm' || a === IN || isMap(a) || isBorn(b) ? free : 'i';
+}
+/** Quem não chega na saída. */
+export function unused(row) {
+  const got = new Set();
+  const visit = (f) => {
+    if (!f || got.has(f)) return;
+    got.add(f);
+    sources(f).forEach((id) => visit(row.find((g) => g.n === id)));
+  };
+  visit(row[outOf(row)]);
+  return row.filter((f) => !got.has(f));
+}
+/** Corta todos os fios que saem de f. */
+export function detach(row, f) {
+  for (const g of row) {
+    if (g.i === f.n) g.i = IN;
+    if (g.j === f.n) delete g.j;
+    for (const k of Object.keys(g.mm || {})) if (g.mm[k] === f.n) unlink(g, 'm:' + k);
+  }
+}
+/** Quem vem logo antes (d = -1) ou logo depois (d = 1) dos escolhidos. */
+export const beside = (row, all, d) => row.filter((f) => all.some((g) => sources(d < 0 ? g : f).includes((d < 0 ? f : g).n)));
+/** Põe p logo depois de f: tudo que saía de f passa a sair de p. */
+export function after(row, f, p) {
+  for (const g of row) {
+    if (g.i === f.n) g.i = p.n;
+    if (g.j === f.n) g.j = p.n;
+    for (const k of Object.keys(g.mm || {})) if (g.mm[k] === f.n) g.mm[k] = p.n;
+  }
+  p.i = f.n;
+  if (f.o) (delete f.o, (p.o = true));
+}
+/** Troca o efeito de uma caixa e fica com o lugar, os fios e o que combinar. */
+export function become(f, id) {
+  const g = makeFx(id);
+  const P = FX[id].p;
+  FX[f.id].p.forEach((p, i) => {
+    const k = P.findIndex((q) => q.k === p.k && q.t === p.t);
+    if (k >= 0 && p.t !== 's') g.v[k] = Math.min(P[k].max, Math.max(P[k].min, f.v[i]));
+  });
+  for (const k of ['on', 'w', 'm', 'b', 'lock', 'l', 'n', 'i', 'o', 'xy', 'cl', 'fr']) if (f[k] !== undefined) g[k] = f[k];
+  if (FX[id].second && f.j) g.j = f.j;
+  if (f.mm) {
+    const mm = Object.fromEntries(Object.entries(f.mm).filter(([k]) => k === MASK || P.some((p) => p.k === k && canLink(g, p))));
+    if (Object.keys(mm).length) g.mm = mm;
+  }
+  return g;
+}
+/** Passa os ajustes de a pra b. Efeito diferente recebe só o que tem igual. */
+export function dress(a, b) {
+  if (a.id === b.id) {
+    const own = Object.fromEntries(['n', 'i', 'j', 'mm', 'o', 'xy', 'fr', 'nk', 'l', 'cl'].filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
+    for (const k of Object.keys(b)) delete b[k];
+    const { n, i, j, mm, o, xy, fr, nk, l, cl, ...rest } = structuredClone(a);
+    return Object.assign(b, rest, own);
+  }
+  const P = FX[b.id].p;
+  FX[a.id].p.forEach((p, i) => {
+    const k = P.findIndex((q) => q.k === p.k && q.t === p.t);
+    if (k >= 0 && p.t !== 's') b.v[k] = Math.min(P[k].max, Math.max(P[k].min, a.v[i]));
+  });
+  b.m = a.m;
+  return b;
+}
 /** Cópia solta das caixas: os fios entre elas ficam, os de fora saem. */
 export function take(row, all) {
   const own = freeze(structuredClone(row)).filter((_, k) => all.includes(row[k]));
