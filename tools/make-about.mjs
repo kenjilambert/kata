@@ -27,7 +27,7 @@ const T = {
     ask: 'Perguntas',
     more: {
       h: 'O que é o Kata', lead: 'Um lugar pra criar arte com quadrados, círculos e triângulos. Monte um padrão, use uma foto, a câmera ou uma música, e baixe o que fizer.',
-      name: 'Kata vem do japonês. Tem mais de dois jeitos de escrever e vários significados. Dois deles:',
+      name: 'Kata <span class="kana">“<span lang="ja">かた</span>”</span> é uma palavra que vem do japonês e tem diversos significados. O que usamos aqui são dois:',
       ja: [['Forma', 'É o desenho de uma coisa, o contorno que você vê. No Kata, são os quadrados, círculos e triângulos.'], ['Molde', 'É o modelo que se usa pra repetir. No Kata, suas formas viram um azulejo, e o azulejo vira estampa.']],
       steps: 'De uma forma a um dither',
       s: [['Uma forma', 'Tudo começa com um círculo, um triângulo ou um losango.'], ['Um azulejo', 'As formas se juntam numa grade pequena.'], ['Uma estampa', 'O azulejo se repete até cobrir tudo.'], ['Um dither', 'As mesmas formas crescem e encolhem pra desenhar luz e sombra.']],
@@ -72,7 +72,7 @@ const T = {
     ask: 'Questions',
     more: {
       h: 'What is Kata', lead: 'A place to make art with squares, circles and triangles. Build a pattern, use a photo, your camera or a song, and download what you make.',
-      name: 'Kata comes from Japanese. It has more than two spellings and many meanings. Two of them:',
+      name: 'Kata <span class="kana">“<span lang="ja">かた</span>”</span> is a word that comes from Japanese and has many meanings. Here we use two:',
       ja: [['Shape', 'It’s the outline of a thing, the form you see. In Kata, that’s the squares, circles and triangles.'], ['Mold', 'It’s the model you use to repeat something. In Kata, your shapes become a tile, and the tile becomes a pattern.']],
       steps: 'From one shape to a dither',
       s: [['A shape', 'It all starts with a circle, a triangle or a diamond.'], ['A tile', 'Shapes come together on a small grid.'], ['A pattern', 'The tile repeats until it covers everything.'], ['A dither', 'The same shapes grow and shrink to draw light and shadow.']],
@@ -197,7 +197,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .intro h1{margin:0 0 32px;font-size:11cqw;line-height:1.02;text-wrap:balance}
 .intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
 .intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
-.word{padding:6cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,5.6cqw,116px);font-weight:700;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
+.kana{white-space:nowrap}.kana [lang]{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif;font-weight:700;letter-spacing:-.02em}.word{padding:6cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,5.6cqw,116px);font-weight:700;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
 .ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
 .ja>div{display:grid;align-content:start;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
