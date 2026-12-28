@@ -15,6 +15,7 @@ import { bindShortcuts } from './shortcuts.js';
 import { copyPngToClipboard } from '../core/export.js';
 import { saveWork, loadWork, trimWork, wasReloaded } from '../core/work.js';
 import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
+import { macKeys } from '../core/keys.js';
 
 // marcador: guardar na galeria
 // marcador: só contorno; cheio e vermelho quando a versão da tela está guardada
@@ -101,7 +102,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   function paint(index, count, open) {
     for (const [b, k, key] of [[backBtn, 'back', ' (Ctrl+Z)'], [fwdBtn, 'forward', ' (Ctrl+Shift+Z)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
       if (!b) continue;
-      b.title = tl(k) + key;
+      b.title = tl(k) + macKeys(key);
       b.setAttribute('aria-label', tl(k));
     }
     setSaved(saved);

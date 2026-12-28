@@ -22,6 +22,7 @@ import { slidePill } from './ui/motion.js';
 import { isDesktop } from './core/desktop.js';
 import { track, trackTab } from './core/usage.js';
 import { initCookies } from './ui/cookies.js';
+import { macKeys } from './core/keys.js';
 
 const openOpening = () => showOpening(answerGuide);
 if (!isDesktop && wantsOpening()) openOpening(); // o programa tem a abertura dele
@@ -284,7 +285,7 @@ listenHelpKey();
 const findButton = document.getElementById('find-button');
 findButton.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5 5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></svg>';
 const labelFindButton = () => {
-  findButton.title = `${findLabel()} (Ctrl+K)`;
+  findButton.title = macKeys(`${findLabel()} (Ctrl+K)`);
   findButton.setAttribute('aria-label', findLabel());
 };
 labelFindButton();

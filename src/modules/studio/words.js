@@ -1,6 +1,7 @@
 // Textos do Studio que chegaram com as ferramentas de edição.
 import { TOOL_WORDS } from './words-tools.js';
 import { CANVAS_WORDS } from './words-canvas.js';
+import { macWords } from '../../core/keys.js';
 export const WORDS = {
   pt: {
     tab_layer: 'Camada', layersT: 'Camadas', newPhoto: 'Adicionar foto', newText: 'Adicionar texto', newForm: 'Adicionar forma', newFill: 'Cor ou gradiente', newDraw: 'Desenhar', newCam: 'Abrir câmera',
@@ -54,3 +55,4 @@ export const WORDS = {
   },
 };
 for (const k of ['pt', 'en']) Object.assign(WORDS[k], TOOL_WORDS[k], CANVAS_WORDS[k]);
+macWords(WORDS);

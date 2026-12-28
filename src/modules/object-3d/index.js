@@ -41,6 +41,7 @@ import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeS
 
 // textos só desta aba (pt/en) — ficam aqui pra não inchar o i18n global
 import { presetsIn } from '../../ui/presetGroups.js';
+import { macWords } from '../../core/keys.js';
 // categorias da lista de presets
 const PRESET_GROUPS = [
   { pt: 'Objetos', en: 'Objects', ids: 'totem egg column staircase many-ring cube-sign' },
@@ -118,6 +119,7 @@ const L = {
     finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: 'Icons (up to 6, one per side)', netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
 };
+macWords(L);
 forTouch(L, {
   pt: { handHint: 'Arraste uma camada pra girar.', push: 'Empurrar com o dedo', pushHint: 'Arraste o dedo no objeto: as peças perto dele saem e voltam como mola.' },
   en: { handHint: 'Drag a layer to turn it.', push: 'Push with your finger', pushHint: 'Drag your finger over the object: the pieces near it pop out and spring back.' },

@@ -80,6 +80,7 @@ import { openPrefs, createGuidesMenu } from './prefsPanel.js';
 import { createRulers } from './rulers.js';
 import { createGhost } from './ghost.js';
 import { createMidi } from './midi.js';
+import { macWords, macKeys } from '../../core/keys.js';
 import { openShortcuts } from '../../ui/shortcuts.js';
 import { newGrid, GRID_RANGES, gridOf, gridLines, gridPath } from './grid.js';
 import { LAYS, LAY, arrange, keepPlace } from './layouts.js';
@@ -133,6 +134,7 @@ const L = {
   },
 };
 for (const k of ['pt', 'en']) Object.assign(L[k], WORDS[k], PRO[k], FILES[k]);
+macWords(L);
 forTouch(L, {
   pt: { presetsHint: 'Exemplos prontos. Um toque troca os efeitos.', trailHint: 'Passe o dedo: a imagem distorce atrás dele. O rastro também sai no vídeo.', d_trail: 'Rastro do dedo', cloneHint: 'Pinte onde a cópia entra.', layHint: 'Só muda o lugar e o tamanho das suas camadas.', handHint: 'Arraste pra andar.', dragHint: 'Toque numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois toques num texto pra escrever.' },
   en: { presetsHint: 'Ready-made examples. One tap swaps the effects.', trailHint: 'Move your finger: the image distorts behind it. The trail also goes into the video.', d_trail: 'Finger trail', cloneHint: 'Paint where the copy goes.', layHint: 'Only the place and size of your layers change.', handHint: 'Drag to pan.', dragHint: 'Tap a photo, text or shape in the image to move, scale and rotate it. Double tap a text to write.' },
@@ -4169,7 +4171,7 @@ export const studioModule = {
       clip.disabled = sel === 0;
       const del = iconBtn('trash', tl('del'), () => removeLayer(sel));
       del.disabled = S.layers.length < 2;
-      const foot = div('ph-acts', iconBtn('copy', tl('double') + ' (Ctrl+D)', () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), join, clip, manyBtn(), del);
+      const foot = div('ph-acts', iconBtn('copy', tl('double') + macKeys(' (Ctrl+D)'), () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), join, clip, manyBtn(), del);
       const wipe = createButton({ label: tl('clearAll'), onClick: clearAll }).el;
       const add = createButton({ label: tl('addNew'), variant: 'primary', onClick: () => (panels.show('main'), toPage('add')) }).el;
       const head = narrow.matches ? div('ph-top-head', labelOf(tl('layersT')), add) : div('ph-top-head', div('ph-top-t', panels.grip('layers', 'spMoveLayers'), labelOf(tl('layersT')), panels.foldBtn('fold')), add);

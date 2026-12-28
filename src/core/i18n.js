@@ -1,3 +1,4 @@
+import { macWords } from './keys.js';
 const STORAGE_KEY = 'gpg-lang';
 
 const STRINGS = {
@@ -691,6 +692,7 @@ const STRINGS = {
     gradientSpeedLabel: 'Speed',
   },
 };
+macWords(STRINGS);
 
 export function readStoredLang() {
   try {

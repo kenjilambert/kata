@@ -6,6 +6,7 @@ import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
 import { EFFECT_WORDS } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
+import { macKeys } from '../core/keys.js';
 
 const L = {
   pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
@@ -22,7 +23,7 @@ const make = (tag, cls, text) => {
 };
 const keysOf = (list) => {
   const box = make('span', 'cm-keys');
-  box.append(...list.map((k) => make('kbd', '', k)));
+  box.append(...list.map((k) => make('kbd', '', macKeys(k))));
   return box;
 };
 
@@ -33,7 +34,7 @@ function doable() {
   const send = document.querySelector('#app .dk-studio');
   const theme = document.querySelector('#app [data-theme-step="1"]');
   return [
-    a.lucky && { name: actionName('lucky'), keys: [actionName('space')], run: a.lucky },
+    a.lucky && { name: actionName('lucky'), keys: a.handSpace ? ['Shift', 'L'] : [actionName('space')], run: a.lucky },
     a.copy && { name: actionName('copy'), keys: ['Ctrl', 'C'], run: a.copy },
     a.png && { name: actionName('png'), keys: ['E'], run: a.png },
     a.save && { name: actionName('save'), keys: ['S'], run: a.save },

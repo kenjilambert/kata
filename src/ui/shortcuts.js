@@ -3,6 +3,7 @@
 import { getLang } from '../core/i18n.js';
 import { leave } from './motion.js';
 import { askGuide } from './guide.js';
+import { macKeys } from '../core/keys.js';
 
 const L = {
   pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial' },
@@ -99,7 +100,7 @@ export function openShortcuts() {
     const dt = document.createElement('dt');
     keys.forEach((k) => {
       const el = document.createElement('kbd');
-      el.textContent = k;
+      el.textContent = macKeys(k);
       dt.appendChild(el);
     });
     const dd = document.createElement('dd');

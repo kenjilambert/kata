@@ -78,3 +78,8 @@ test('mensagem de MIDI', () => {
 test('palavras do canvas nas duas línguas', () => {
   assert.deepEqual(Object.keys(CANVAS_WORDS.pt).sort(), Object.keys(CANVAS_WORDS.en).sort());
 });
+test('no Mac as teclas trocam de nome', async () => {
+  const { macWords, macKeys } = await import('../src/core/keys.js');
+  assert.equal(macKeys('Cole (Ctrl+V) com Alt. Altura', true), 'Cole (Cmd+V) com Option. Altura');
+  assert.deepEqual(macWords({ a: { b: 'Ctrl+D' }, f: () => 1 }, true).a, { b: 'Cmd+D' });
+});

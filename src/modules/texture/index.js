@@ -40,6 +40,7 @@ import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { showWhile } from '../../ui/loader.js';
 
 import { presetsIn } from '../../ui/presetGroups.js';
+import { macWords } from '../../core/keys.js';
 // categorias da lista de presets
 const PRESET_GROUPS = [
   { pt: 'Impressão', en: 'Print', ids: 'riso misprint news engrave poster' },
@@ -133,6 +134,7 @@ const L = {
     waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", imgFail: "Couldn't open that image", photoGone: "This piece's photo isn't in this browser", pngFail: "Couldn't make the PNG: try a smaller size",
   },
 };
+macWords(L);
 forTouch(L, {
   pt: { reactHint: 'Um desenho que cresce sozinho. Arraste o dedo na imagem pra semear.', pasteHint: '', noImage: 'Envie ou desenhe uma imagem.', lens: 'Lente no dedo', lensHint: 'Passe o dedo na imagem: as formas embaixo dele crescem.' },
   en: { reactHint: 'A drawing that grows by itself. Drag your finger on the picture to seed it.', pasteHint: '', noImage: 'Upload or draw an image.', lens: 'Lens under your finger', lensHint: 'Move your finger over the picture: the shapes under it grow.' },
