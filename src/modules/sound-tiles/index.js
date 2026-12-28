@@ -1,3 +1,4 @@
+import { withWhy } from '../../core/whyFailed.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -549,7 +550,7 @@ export const soundTilesModule = {
             await engine.enableMic(deviceId);
           } catch (err) {
             if (isAbort(err)) return;
-            errorMsg.textContent = `${t('soundMicError')} (${err?.name || err?.message || err})`;
+            errorMsg.textContent = withWhy(t('soundMicError'), err, getLang());
             errorMsg.hidden = false;
           }
         },
@@ -617,7 +618,7 @@ export const soundTilesModule = {
           playerBlock.hidden = true;
           updateSourceHint();
           refreshMicSelect();
-          errorMsg.textContent = `${tl('fileError')} (${err?.name || err?.message || err})`;
+          errorMsg.textContent = withWhy(tl('fileError'), err, getLang());
           errorMsg.hidden = false;
           return;
         }
@@ -699,7 +700,7 @@ export const soundTilesModule = {
             refreshMicSelect();
           } catch (err) {
             if (isAbort(err)) return;
-            errorMsg.textContent = `${t('soundMicError')} (${err?.name || err?.message || err})`;
+            errorMsg.textContent = withWhy(t('soundMicError'), err, getLang());
             errorMsg.hidden = false;
           } finally {
             micButton.el.disabled = false;

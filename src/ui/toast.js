@@ -1,4 +1,5 @@
-import { t } from '../core/i18n.js';
+import { t, getLang } from '../core/i18n.js';
+import { withWhy } from '../core/whyFailed.js';
 import { flipChildren } from './motion.js';
 
 // Aviso curto no canto da tela ("toast") — pra falhas que antes só
@@ -64,10 +65,9 @@ export function showToast(message, { kind = 'info', duration = 4200 } = {}) {
   arm();
 }
 
-// atalho pros erros — mensagem amigável (chave i18n) + detalhe técnico
-// curto entre parênteses, quando houver (err.name costuma dizer mais que a
-// mensagem: NotAllowedError, SecurityError...).
+// atalho pros erros: mensagem amigável (chave i18n) e o motivo entre
+// parênteses, quando ele ajuda. O erro cru vai pro console.
 export function showError(i18nKey, err) {
-  const detail = err?.name && err.name !== 'Error' ? err.name : err?.message;
-  showToast(detail ? `${t(i18nKey)} (${String(detail).slice(0, 60)})` : t(i18nKey), { kind: 'error', duration: 6000 });
+  if (err) console.warn(i18nKey, err);
+  showToast(withWhy(t(i18nKey), err, getLang()), { kind: 'error', duration: 6000 });
 }

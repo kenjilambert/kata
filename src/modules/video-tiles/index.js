@@ -1,3 +1,4 @@
+import { withWhy } from '../../core/whyFailed.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -166,7 +167,7 @@ function webcamErrorText(err) {
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return tl('camNotFound');
   if (name === 'NotReadableError' || name === 'AbortError') return tl('camBusy');
   if (name === 'SecurityError' || !navigator.mediaDevices) return tl('camInsecure');
-  return `${t('videoWebcamError')} (${name || err?.message || err})`;
+  return withWhy(t('videoWebcamError'), err, getLang());
 }
 
 function formatSeconds(totalMs) {

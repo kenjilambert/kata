@@ -4,11 +4,11 @@
   "sha256": "3e5a7c4530ea6f36b6b647b35c93c81a6f7228538a9f76727813b5f8d31f8358"
  },
  "Kata-Mac-Apple.dmg": {
-  "version": "0.2.6",
-  "sha256": "b143bb6af6374b44d2a8ca0374d9859eebed36400c859828f8be42b004b23907"
+  "version": "0.3.1",
+  "sha256": "3508e97d713156fc641805d6f26b4a6c20d4bbf1994458a0a6b8fac704d72ccf"
  },
  "Kata-Mac-Intel.dmg": {
-  "version": "0.3.0",
-  "sha256": "2ddd00ba978f6740a08ea135e07c0806fd79fc0815d6ec077ef500b2816e8610"
+  "version": "0.3.1",
+  "sha256": "a4ffda9a59aa0421ef4260c0c920f23cb6c65ca3afeceb8902e5131dd9e7173a"
  }
 }
