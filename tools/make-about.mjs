@@ -53,7 +53,7 @@ const T = {
   },
   en: {
     path: '/en/', html: 'en', locale: 'en_US', other: ['/sobre/', 'Português', 'pt-BR'],
-    title: 'Kata: free pattern generator, dither tool and geometric art maker',
+    title: 'Kata: free pattern generator, dither tool and art maker',
     desc: 'Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.',
     open: 'Open Kata', go: 'Open', modes: 'Ten ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
     m: {

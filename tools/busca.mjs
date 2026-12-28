@@ -5,7 +5,7 @@ export const TOPICS = [
     kind: 'dither', ids: ['texture', 'studio', 'gradient', 'video'], bg: '#ea4530',
     pt: {
       path: '/dither/', h: 'Dither online',
-      title: 'Dither online grátis: transforme foto e vídeo em pontos | Kata',
+      title: 'Dither online grátis: foto e vídeo em pontos | Kata',
       desc: 'Aplique dither em foto ou vídeo direto no navegador, com pontos, linhas e formas geométricas. Escolha as cores e baixe em PNG, SVG ou vídeo. Grátis.',
       lead: 'Abra uma foto ou um vídeo e refaça tudo com poucas cores, em pontos, linhas ou formas.',
       tool: ['Teste com sua foto', 'Quer repetir a arte até virar estampa? Use o', 'gerador de padrões geométricos'],
@@ -20,7 +20,7 @@ export const TOPICS = [
       ],
     },
     en: {
-      path: '/en/dither/', h: 'Dither online',
+      path: '/en/dither/', h: 'Online dither tool',
       title: 'Dither tool online, free for photos and video | Kata',
       desc: 'Dither a photo or video in your browser with dots, lines and geometric shapes. Pick the colors and download PNG, SVG or video. Free, no sign-up.',
       lead: 'Open a photo or a video and redraw it in a few colors, with dots, lines or shapes.',

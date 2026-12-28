@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /cdn-cgi/l/
 
 Sitemap: https://kata.kenjilambert.com/sitemap.xml
