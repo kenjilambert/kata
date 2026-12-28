@@ -92,7 +92,7 @@ export function recipe(rnd = Math.random) {
 export function mixLocked(old, fresh) {
   const kept = old.filter((f) => f.lock);
   // o resto da pilha é outro: os fios dele não valem mais
-  kept.forEach((f) => ['n', 'i', 'j', 's', 'o', 'xy'].forEach((k) => delete f[k]));
+  kept.forEach((f) => ['n', 'i', 'j', 'mm', 'o', 'xy'].forEach((k) => delete f[k]));
   if (!kept.length) return fresh;
   const out = fresh.filter((f) => !kept.some((k) => k.id === f.id));
   old.forEach((f, i) => f.lock && out.splice(Math.min(i, out.length), 0, f));

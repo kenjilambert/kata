@@ -103,6 +103,7 @@ export const DOWN = `void main(){ outC=vec4(SL(vUv,uDot).rgb,1.); }`;
 export const ONLY = `uniform sampler2D uUnder,uStay; void main(){ outC=vec4(mix(textureLod(uUnder,vUv,0.).rgb,S(vUv).rgb,textureLod(uStay,vUv,0.).r),1.); }`;
 // Nós: o mapa diz onde o efeito aparece
 export const BYMAP = `uniform sampler2D uUnder; void main(){ outC=vec4(mix(textureLod(uUnder,vUv,0.).rgb,S(vUv).rgb,clamp(lum(textureLod(uJ,vUv,0.).rgb),0.,1.)),1.); }`;
+export const PACK = `void main(){ outC=vec4(lum(textureLod(uJ,vUv,0.).rgb)); }`;
 export const COPY = `void main(){ outC=vec4(S(vUv).rgb,1.); }`;
 
 // ordem dos controles em effects.js: pat, dot, size, color, order, flat, hard,

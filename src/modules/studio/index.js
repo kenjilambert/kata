@@ -41,7 +41,7 @@ import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
 import { openingLayers, openingStack } from './opening.js';
-import { scoreResult, hexToRgb, toneRamp } from './dither.js';
+import { scoreResult, hexToRgb, toneRamp, swapRamp } from './dither.js';
 import { openSound } from './sound.js';
 import { openStage } from './stage.js';
 import { plateOf, platesPdf, placeArt } from './print.js';
@@ -61,7 +61,7 @@ import { cleanMesh, cleanTrail, meshMoved, meshResize, HANDS, newTrail } from '.
 import { cleanTracks, LAYER_PARAMS } from './timeline.js';
 import { createTimeline } from './timeline-ui.js';
 import { createNodes } from './nodes.js';
-import { rowOf, freeze, tidy, drop, grow, dupe, branched, outOf, isSecond, link, IN } from './links.js';
+import { rowOf, freeze, tidy, drop, grow, dupe, branched, outOf, startOf, link, IN } from './links.js';
 import { readFormula, FORMULA_DEFAULT, FORMULA_IDEAS, FORMULA_MAX } from './formula.js';
 import { DOT_IDEAS, dotBoard } from './dots.js';
 import { listMine, saveMine, dropMine } from './mine.js';
@@ -373,6 +373,7 @@ const sec = (title, els, id, closed = false) => createSection(title, els, { id, 
 const svg = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 // um desenho por categoria de efeito: mostra o que ela faz com a imagem
 const GROUP_ICON = {
+  node: svg('<path d="M9 3.500h6v6H9zM3 14.500h6v6H3zM15 14.500h6v6h-6zM10.500 9.500 7 14.500M13.500 9.500l3.500 5"/>'),
   bend: svg('<path d="M3 7c3-4 6-4 9 0s6 4 9 0M3 12.5c3-4 6-4 9 0s6 4 9 0M3 18c3-4 6-4 9 0s6 4 9 0"/>'),
   break: svg('<path d="M3 4h13v5H3zM8 9.5h13v5H8zM4 15h13v5H4z"/>'),
   repeat: svg('<path d="M3 3h11v11H3zM17 7h1v11H7v-1M20.5 10.500h.5V21H10.500v-.5"/>'),
@@ -468,6 +469,8 @@ const ICON = {
   t_push: svg('<path d="M3 8c5 0 5 8 10 8h7M16 12l4 4-4 4"/>', 20),
   t_paint: svg('<path d="M20 3L10 13M9 14c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/>', 20),
   t_erase: svg('<path d="M8 19L3.500 14.500 14 4l6 6-9 9zM8 19h12M9 9l6 6"/>', 20),
+  undo: svg('<path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/>'),
+  redo: svg('<path d="M20 9H9a5 5 0 0 0 0 10h7M16 5l4 4-4 4"/>'),
   nodes: svg('<path d="M3 4h7v6H3zM3 15h7v5H3zM15 9h6v7h-6zM10 7h2.500v4H15M10 17.500h2.500V14H15"/>'),
   fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
@@ -587,6 +590,7 @@ export const studioModule = {
       canvas.style.objectFit = isFull() ? 'contain' : '';
       relayout = eng.isRecording();
       if (relayout) return;
+      roomNodes();
       const r = (shownRatio = ratio());
       fitPieces(r);
       fitPreview(stage, previewWrap, r);
@@ -1912,7 +1916,7 @@ export const studioModule = {
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
       linkShape: (p) => {
         p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
-        p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', s: true, o: true, xy: [0], c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
+        p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, mm: Object.fromEntries(['', ...EFFECTS.flatMap((e) => e.p.map((x) => x.k))].map((k) => [k, ''])), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
         p.state.pen = { ...p.state.pen, ink: null };
         return p;
       },
@@ -2146,6 +2150,31 @@ export const studioModule = {
       if (on) (timeOpen = false, picking = false, nodes.refit(), track('nos', 'abrir'));
       buildSidebar();
       layout();
+    }
+    const nodeRoom = [0.62, 0.58]; // quanto da tela é do quadro: ao lado, ou embaixo
+    function roomNodes() {
+      if (!nodesOpen || phone.matches) return;
+      stage.classList.toggle('nd-side', innerWidth >= 1000);
+      stage.style.setProperty('--ndw', Math.round(stage.clientWidth * nodeRoom[0]) + 'px');
+      stage.style.setProperty('--ndh', Math.round(stage.clientHeight * nodeRoom[1]) + 'px');
+    }
+    // a divisa entre a imagem e o quadro dos nós, de arrastar
+    function splitter() {
+      const bar = div('nd-split');
+      bar.title = tl('ndSplit');
+      bar.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        e.preventDefault();
+        bar.setPointerCapture(e.pointerId);
+        const r = stage.getBoundingClientRect();
+        const side = stage.classList.contains('nd-side');
+        bar.onpointermove = (v) => {
+          nodeRoom[side ? 0 : 1] = Math.min(0.78, Math.max(0.3, side ? (r.right - v.clientX) / r.width : (r.bottom - v.clientY) / r.height));
+          layout();
+        };
+        bar.onpointerup = bar.onpointercancel = () => ((bar.onpointermove = null), nodes.refit(), buildSidebar());
+      });
+      return bar;
     }
     function clockBtn() {
       const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
@@ -2767,8 +2796,19 @@ export const studioModule = {
       phone: () => phone.matches,
       rebuild: () => buildSidebar(),
       done: () => (touched(), buildSidebar(), history.record()),
-      add: (id) => addFx(id),
-      cut: (f) => (cutFx(f), touched(), buildSidebar(), history.record()),
+      isOpen: () => nodesOpen && here(),
+      touched, whenLoose, blends: BLENDS, patterns: PATTERNS,
+      record: () => history.record(),
+      undo: () => history.back(),
+      redo: () => history.forward(),
+      track: (id) => track('efeito', id),
+      tones: (f) => swapRamp(toneRamp(themeHex(), palette().bg), f.v[paramIndex(f.id, 'order')] || 1),
+      modEls: modControls,
+      whereEls: (f) => [...mixEls(f), ...maskControls(f)],
+      extraEls: (f) => [...fxOwn(f), ...(FX[f.id].ui === 'curve' ? fxParams(f) : [])],
+      patEls: (f) => patternPicker(f, paramIndex(f.id, 'pat')),
+      splitter,
+      cut: (all) => (all.forEach(cutFx), touched(), buildSidebar(), history.record()),
       close: () => openNodes(false),
       more: () => ((picking = true), buildSidebar()),
     });
@@ -4145,7 +4185,7 @@ export const studioModule = {
       const els = [
         makeSelect({
           label: tl('modWay'),
-          options: [{ value: '', label: tl('modOff') }, ...MOD_WAYS.map((w, i) => ({ value: String(i), label: nm(w.n), id: w.id })).filter((w) => w.id !== 'map' || (fx.j && !isSecond(fx)))],
+          options: [{ value: '', label: tl('modOff') }, ...MOD_WAYS.map((w, i) => ({ value: String(i), label: nm(w.n), id: w.id }))].filter((o) => !MOD_WAYS[o.value]?.old),
           value: q ? String(q[0]) : '',
           onChange: (v) => {
             if (v === '') {
@@ -4363,9 +4403,10 @@ export const studioModule = {
       });
       return [pick, createButton({ label: fx.lu ? fx.ln || tl('lutOther') : tl('lutOpen'), variant: fx.lu ? undefined : 'primary', onClick: () => pick.click() }).el, hint(tl('lutHint'))];
     }
-    function fxMain(fx) {
-      if (onFinish(fx)) return fxParams(fx);
-      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...fxParams(fx), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
+    const fxOwn = (fx) => fxMain(fx, true);
+    function fxMain(fx, only = false) {
+      if (!only && onFinish(fx)) return fxParams(fx);
+      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...(only ? [] : fxParams(fx)), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
     }
     function fxParams(fx) {
       const def = FX[fx.id];
@@ -4396,6 +4437,10 @@ export const studioModule = {
         ...ends,
       ];
     }
+    const mixEls = (fx) => [
+      slider(fx, 'm', tl('fxMix'), 0, 100, 1, '%', 100, touched),
+      makeSelect({ label: tl('blend'), options: FX_BLENDS.map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched(), history.record()) }).el,
+    ];
     function fxCard(fx, i) {
       const def = FX[fx.id];
       const open = fx === openFx;
@@ -4449,10 +4494,7 @@ export const studioModule = {
           history.record();
         })
       );
-      const mix = [
-        slider(fx, 'm', tl('fxMix'), 0, 100, 1, '%', 100, touched),
-        makeSelect({ label: tl('blend'), options: FX_BLENDS.map((k) => ({ value: String(k), label: nm(BLENDS[k]) })), value: String(fx.b || 0), onChange: (v) => ((fx.b = +v), touched(), history.record()) }).el,
-      ];
+      const mix = mixEls(fx);
       const parts = phone.matches
         ? onFinish(fx) || (def.parts && def.parts[nowPart(fx)]) ? [] : [...mix, ...maskControls(fx)]
         : [
@@ -4520,11 +4562,11 @@ export const studioModule = {
         nodes.pickIn(false);
         wire(list, () => {
           // um desenho do zero já nasce mandando no efeito escolhido
-          if (nodesOpen && born && now !== IN && !now.j && !(isSecond(now) && FX[now.id].needs)) {
+          if (nodesOpen && born && now !== IN && !now.mm) {
             const end = list.find((f) => f.o);
             grow(list, fx, IN);
             if (end) (list.forEach((f) => delete f.o), (end.o = true));
-            link(list, now, 'j', fx);
+            link(list, now, 'm:' + startOf(now), fx);
           } else grow(list, fx, now);
         });
         return (openFx = fx);
@@ -4547,10 +4589,10 @@ export const studioModule = {
         freeze(fresh);
         const tag = Math.random().toString(36).slice(2, 5);
         const name = (s) => (s && s !== IN ? tag + s.slice(-5) : s);
-        fresh.forEach((f) => ((f.n = name(f.n)), (f.i = name(f.i)), f.j && (f.j = name(f.j)), delete f.xy));
+        fresh.forEach((f) => ((f.n = name(f.n)), (f.i = name(f.i)), f.j && (f.j = name(f.j)), f.mm && (f.mm = Object.fromEntries(Object.entries(f.mm).map(([k, v]) => [k, name(v)]))), delete f.xy));
         wire(list, () => {
           const end = list.find((f) => f.o);
-          if (end) (delete end.o, fresh.forEach((f) => (f.i === IN && (f.i = end.n), f.j === IN && (f.j = end.n))));
+          if (end) (delete end.o, fresh.forEach((f) => (f.i === IN && (f.i = end.n), f.j === IN && (f.j = end.n), Object.keys(f.mm || {}).forEach((k) => f.mm[k] === IN && (f.mm[k] = end.n)))));
           list.push(...fresh);
         });
         openFx = S.stack.find((f) => f.o) || S.stack.at(-1);
@@ -5448,7 +5490,10 @@ export const studioModule = {
       paintBox();
       hands.paint();
       stage.classList.toggle('has-time', timeOpen && !phone.matches);
+      root.classList.toggle('is-noding', nodesOpen && !phone.matches);
       stage.classList.toggle('has-nodes', nodesOpen && !phone.matches);
+      if (!nodesOpen) stage.classList.remove('nd-side');
+      roomNodes();
       if (phone.matches) return (time.el.remove(), nodes.el.remove(), buildPhone());
       if (timeOpen) stage.append(time.build());
       else time.el.remove();
@@ -5570,6 +5615,7 @@ export const studioModule = {
       closeClip,
       clearThumbs,
       () => destroyers.forEach((d) => d()),
+      () => nodes.destroy(),
       () => document.removeEventListener('keydown', onDelete),
       () => document.removeEventListener('keydown', onTool),
       () => document.removeEventListener('pointerdown', onAway),

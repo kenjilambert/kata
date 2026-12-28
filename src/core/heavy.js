@@ -1,4 +1,4 @@
-/** Manda uma imagem pra conta pesada. kind: 'trace' ou 'seamless'. */
+/** Manda uma imagem pra conta pesada. kind: 'trace', 'seamless' ou 'material'. */
 export function heavy(kind, img, opts) {
   return new Promise((ok, no) => {
     const w = new Worker(new URL('./heavy.worker.js', import.meta.url), { type: 'module' });

@@ -2,10 +2,17 @@
 // onde vem a imagem dele (i), de onde vem o mapa dele (j) e se é ele quem sai
 // (o). Sem nada disso a pilha é a lista de sempre: cada um recebe o de cima.
 import { FX, isWarp, makeFx } from './effects.js';
-import { MOD_WAYS, canMod } from './modulate.js';
+import { canMod } from './modulate.js';
 
 export const IN = 'in'; // a imagem, antes de qualquer efeito
-export const MAP_WAY = MOD_WAYS.findIndex((w) => w.id === 'map');
+/** Quantos mapas diferentes mandam nos controles de uma caixa ao mesmo tempo. */
+export const MAX_MAPS = 4;
+/** A chave do mapa que diz onde o efeito aparece. As outras são de controles. */
+export const MASK = '';
+// lidos uma vez por quadro, não ponto a ponto
+const WHOLE = ['modAmt', 'modSize', 'clean', 'self'];
+/** Este controle aceita um fio? O que é contado fora da placa de vídeo, não. */
+export const canLink = (f, p) => canMod(p) && !FX[f.id].cpu && p.k !== FX[f.id].ramp && !WHOLE.includes(p.k) && !(f.id === 'dither' && ['dot', 'order'].includes(p.k));
 /** Desenho puro: não olha pra imagem que entra. */
 export const isBorn = (f) => FX[f.id].born === true;
 export const isSecond = (f) => FX[f.id].second === true;
@@ -18,13 +25,22 @@ const at = (row, id, i) => {
 };
 /** De qual efeito vem a imagem do efeito i: -1 é a imagem de entrada. */
 export const inputOf = (row, i) => (row[i].i === IN ? -1 : (at(row, row[i].i, i) ?? i - 1));
-/** De qual vem o mapa (ou a segunda imagem). null: nenhum. */
-export const mapOf = (row, i) => (row[i].j === IN ? -1 : (at(row, row[i].j, i) ?? (isSecond(row[i]) && FX[row[i].id].needs ? -1 : null)));
+/** De qual vem a segunda imagem. null: nenhum. */
+export const secondOf = (row, i) => (!isSecond(row[i]) ? null : row[i].j === IN ? -1 : (at(row, row[i].j, i) ?? (FX[row[i].id].needs ? -1 : null)));
+/** De qual vem o mapa de cada controle. */
+export const mapsOf = (row, i) => {
+  const out = {};
+  for (const [k, id] of Object.entries(row[i].mm || {})) {
+    const a = id === IN ? -1 : at(row, id, i);
+    if (a !== null) out[k] = a;
+  }
+  return out;
+};
 export const outOf = (row) => {
   const k = row.findIndex((f) => f.o);
   return k < 0 ? row.length - 1 : k;
 };
-/** O que o motor tem que fazer, na ordem. a e b dizem de que passo ler. */
+/** O que o motor tem que fazer, na ordem. a, b e m dizem de que passo ler. */
 export function planOf(row) {
   const real = (i) => (i === null ? null : i < 0 ? -1 : row[i].on ? i : real(inputOf(row, i)));
   const need = new Set();
@@ -32,14 +48,15 @@ export function planOf(row) {
     if (i === null || i < 0 || need.has(i)) return;
     need.add(i);
     visit(real(inputOf(row, i)));
-    visit(real(mapOf(row, i)));
+    visit(real(secondOf(row, i)));
+    Object.values(mapsOf(row, i)).forEach((k) => visit(real(k)));
   };
   visit(real(row.length ? outOf(row) : -1));
-  const steps = [...need].sort((a, b) => a - b).map((i) => ({ i, f: row[i], a: real(inputOf(row, i)), b: real(mapOf(row, i)) }));
-  const plain = steps.length === row.filter((f) => f.on).length && steps.every((s, k) => s.b === null && s.a === (k ? steps[k - 1].i : -1));
+  const steps = [...need].sort((a, b) => a - b).map((i) => ({ i, f: row[i], a: real(inputOf(row, i)), b: real(secondOf(row, i)), m: Object.fromEntries(Object.entries(mapsOf(row, i)).map(([k, v]) => [k, real(v)])) }));
+  const plain = steps.length === row.filter((f) => f.on).length && steps.every((s, k) => s.b === null && !Object.keys(s.m).length && s.a === (k ? steps[k - 1].i : -1));
   return { steps, plain };
 }
-export const branched = (row) => row.some((f) => f.i || f.j || f.o);
+export const branched = (row) => row.some((f) => f.i || f.j || f.mm || f.o);
 
 const newId = (row) => {
   let id;
@@ -50,69 +67,76 @@ const newId = (row) => {
 /** Escreve por extenso o que estava só subentendido. */
 export function freeze(row) {
   const a = row.map((_, i) => inputOf(row, i));
-  const b = row.map((_, i) => mapOf(row, i));
+  const b = row.map((_, i) => secondOf(row, i));
+  const m = row.map((_, i) => mapsOf(row, i));
   const out = outOf(row);
   row.forEach((f) => (f.n ||= newId(row)));
+  const name = (k) => (k < 0 ? IN : row[k].n);
   row.forEach((f, i) => {
-    f.i = a[i] < 0 ? IN : row[a[i]].n;
+    f.i = name(a[i]);
     if (b[i] === null) delete f.j;
-    else f.j = b[i] < 0 ? IN : row[b[i]].n;
+    else f.j = name(b[i]);
+    f.mm = Object.fromEntries(Object.entries(m[i]).map(([k, v]) => [k, name(v)]));
+    if (!Object.keys(f.mm).length) delete f.mm;
     if (i === out) f.o = true;
     else delete f.o;
   });
   return row;
 }
-const noMap = (f) => {
-  delete f.j;
-  delete f.s;
-  f.q = Object.fromEntries(Object.entries(f.q || {}).filter(([, q]) => q[0] !== MAP_WAY));
-};
+const sources = (f) => [f.i, f.j, ...Object.values(f.mm || {})].filter(Boolean);
 /** Põe cada um depois de quem ele usa. Se sobrou uma fila só, volta a ser lista. */
 export function tidy(row) {
   const left = [...row];
   const out = [];
-  const ready = (id) => !id || id === IN || out.some((f) => f.n === id) || !row.some((f) => f.n === id);
+  const ready = (id) => id === IN || out.some((f) => f.n === id) || !row.some((f) => f.n === id);
   while (left.length) {
-    const k = Math.max(0, left.findIndex((f) => ready(f.i) && ready(f.j)));
+    const k = Math.max(0, left.findIndex((f) => sources(f).every(ready)));
     out.push(...left.splice(k, 1));
   }
-  const one = out.every((f, i) => inputOf(out, i) === i - 1 && (!f.j || (FX[f.id].needs && f.j === IN))) && outOf(out) === out.length - 1;
-  if (one) out.forEach((f) => ['n', 'i', 'j', 's', 'o'].forEach((k) => delete f[k]));
+  const one = out.every((f, i) => inputOf(out, i) === i - 1 && !f.mm && (!f.j || (FX[f.id].needs && f.j === IN))) && outOf(out) === out.length - 1;
+  if (one) out.forEach((f) => ['n', 'i', 'j', 'mm', 'o'].forEach((k) => delete f[k]));
   return out;
 }
 const uses = (row, f, id) => {
   if (!f || f === IN) return false;
   if (f.n === id) return true;
-  return [f.i, f.j].some((x) => x && x !== IN && uses(row, row.find((g) => g.n === x), id));
+  return sources(f).some((x) => x !== IN && uses(row, row.find((g) => g.n === x), id));
 };
-/** Liga: de quem (efeito ou IN) pra qual entrada ('i' imagem, 'j' mapa). false se daria a volta. */
+export const loops = (row, to, from) => from !== IN && uses(row, from, to.n);
+/** Liga. port: 'i' imagem, 'j' segunda imagem, 'm:chave' um controle ('m:' é
+ *  onde o efeito aparece). false se daria a volta, 'many' se passou dos mapas. */
 export function link(row, to, port, from) {
-  if (from !== IN && uses(row, from, to.n)) return false;
-  if (port === 'i') to.i = from === IN ? IN : from.n;
+  if (loops(row, to, from)) return false;
+  const id = from === IN ? IN : from.n;
+  if (port === 'i' || port === 'j') to[port] = id;
   else {
-    const fresh = !to.j;
-    to.j = from === IN ? IN : from.n;
-    if (fresh && !isSecond(to)) control(to, startOf(to));
+    const mm = { ...to.mm, [port.slice(2)]: id };
+    if (new Set(Object.entries(mm).filter(([k]) => k).map(([, v]) => v)).size > MAX_MAPS) return 'many';
+    to.mm = mm;
   }
   return true;
 }
-export const unlink = (to, port) => (port === 'i' ? (to.i = IN) : noMap(to));
-/** O controle que o mapa pega primeiro: distorção é pela força, o resto é onde aparece. */
-const startOf = (f) => (!FX[f.id].cpu && (isWarp(f) || FX[f.id].g === 'focus') && FX[f.id].p.some((p) => p.k === 'amt' && canMod(p)) ? 'amt' : '');
-/** O que o mapa controla: '' é onde o efeito aparece; senão, a chave de um controle. */
-export function control(f, k) {
-  const j = f.j;
-  noMap(f);
-  f.j = j;
-  if (k) f.q[k] = [MAP_WAY, 100, 1];
-  else f.s = true;
+export function unlink(to, port) {
+  if (port === 'i') to.i = IN;
+  else if (port === 'j') delete to.j;
+  else {
+    delete to.mm?.[port.slice(2)];
+    if (to.mm && !Object.keys(to.mm).length) delete to.mm;
+  }
 }
-export const controlled = (f) => (f.s ? '' : Object.keys(f.q || {}).find((k) => f.q[k][0] === MAP_WAY) ?? null);
+/** O controle que um mapa pega quando a pessoa não disse qual: distorção é pela
+ *  força, mistura é pelo quanto, o resto é onde aparece. */
+export const startOf = (f) => {
+  const has = (k) => FX[f.id].p.some((p) => p.k === k && canLink(f, p));
+  if (isSecond(f) && has('mix')) return 'mix';
+  return (isWarp(f) || FX[f.id].g === 'focus') && has('amt') ? 'amt' : MASK;
+};
 /** Tira um efeito e emenda o fio que passava por ele. */
 export function drop(row, f) {
   for (const g of row) {
     if (g.i === f.n) g.i = f.i;
-    if (g.j === f.n) noMap(g);
+    if (g.j === f.n) delete g.j;
+    for (const k of Object.keys(g.mm || {})) if (g.mm[k] === f.n) unlink(g, 'm:' + k);
   }
   const rest = row.filter((g) => g !== f);
   if (f.o) (rest.find((g) => g.n === f.i) || rest.at(-1) || {}).o = true;
@@ -153,6 +177,7 @@ export const dupe = (f) => {
   const c = structuredClone(f);
   delete c.o;
   delete c.n;
+  delete c.xy;
   return c;
 };
 /** Coluna e linha de cada um, pra quem ainda não foi posto à mão. */
@@ -165,8 +190,8 @@ export function places(row) {
   for (let i = row.length ? outOf(row) : -1; i >= 0; i = inputOf(row, i)) main.add(i);
   row.forEach((f, i) => {
     const a = inputOf(row, i);
-    const b = mapOf(row, i);
-    col[i] = Math.max(a < 0 ? 0 : col[a], b === null || b < 0 ? 0 : col[b]) + 1;
+    const all = [a, secondOf(row, i) ?? -1, ...Object.values(mapsOf(row, i))];
+    col[i] = Math.max(...all.map((k) => (k < 0 ? 0 : col[k]))) + 1;
     let y = main.has(i) ? 0 : Math.max(1, a < 0 ? 1 : line[a]);
     while (used.has(`${col[i]}:${y}`)) y++;
     used.add(`${col[i]}:${y}`);
@@ -176,12 +201,15 @@ export function places(row) {
 }
 
 /** Pontos de partida: cada um mostra uma coisa que a lista não faz. */
-const g = (id, over, link = {}) => ({ ...makeFx(id, over), ...link });
-const byMap = (k) => ({ j: 'm', ...(k ? { q: { [k]: [MAP_WAY, 100, 1] } } : { s: true }) });
+const g = (id, over, wires = {}) => ({ ...makeFx(id, over), ...wires });
 export const IDEAS = [
-  [['Formas que torcem a foto', 'Shapes that twist the photo'], () => [g('map', { kind: 1, size: 260 }, { n: 'm', i: IN }), g('wave', { amt: 260 }, { n: 'a', i: IN, ...byMap('amt'), o: true })]],
+  [['Nuvem multiplicada na foto', 'Cloud multiplied into the photo'], () => [g('map', { kind: 0, size: 420, con: 240 }, { n: 'm', i: IN }), g('ramp', { n: 4 }, { n: 'r', i: 'm' }), g('blend', { how: 2, mix: 100 }, { n: 'b', i: IN, j: 'r', o: true })]],
+  [['Máscara: pontilha só o claro', 'Mask: dither only the lights'], () => [g('mask', { kind: 0, from: 45, soft: 6 }, { n: 'm', i: IN }), g('dither', { dot: 4 }, { n: 'a', i: IN, mm: { [MASK]: 'm' }, o: true })]],
+  [['Dois mapas na mesma onda', 'Two maps in one wave'], () => [g('map', { kind: 3, size: 420 }, { n: 'a', i: IN }), g('map', { kind: 5, size: 300 }, { n: 'b', i: IN }), g('wave', { amt: 320, len: 60 }, { n: 'w', i: IN, mm: { amt: 'a', len: 'b' }, o: true })]],
+  [['Formas que torcem a foto', 'Shapes that twist the photo'], () => [g('map', { kind: 1, size: 260 }, { n: 'm', i: IN }), g('wave', { amt: 260 }, { n: 'a', i: IN, mm: { amt: 'm' }, o: true })]],
+  [['Conta com dois desenhos', 'Math with two drawings'], () => [g('map', { kind: 4, size: 300 }, { n: 'a', i: IN }), g('map', { kind: 5, size: 90, angle: 30 }, { n: 'b', i: IN }), g('math', { how: 7 }, { n: 'c', i: 'a', j: 'b' }), g('ramp', { n: 4, how: 2 }, { n: 'r', i: 'c' }), g('blend', { how: 9, mix: 100 }, { n: 'd', i: IN, j: 'r', o: true })]],
   [['Dois pontilhados na mesma foto', 'Two dithers in one photo'], () => [g('dither', { pat: 7, dot: 2 }, { n: 'a', i: IN }), g('dither', { pat: 4, dot: 4 }, { n: 'b', i: IN }), g('join', { how: 1, size: 220, mix: 60 }, { n: 'c', i: 'a', j: 'b', o: true })]],
-  [['Derrete só na nuvem', 'Melts only in the cloud'], () => [g('map', { kind: 0, size: 420, con: 260 }, { n: 'm', i: IN }), g('melt', { amt: 260 }, { n: 'a', i: IN, ...byMap('amt') }), g('dither', { dot: 3 }, { n: 'b', i: 'a', o: true })]],
+  [['Derrete só na nuvem', 'Melts only in the cloud'], () => [g('map', { kind: 0, size: 420, con: 260 }, { n: 'm', i: IN }), g('melt', { amt: 260 }, { n: 'a', i: IN, mm: { amt: 'm' } }), g('dither', { dot: 3 }, { n: 'b', i: 'a', o: true })]],
   [['Mármore empurra a foto', 'Marble pushes the photo'], () => [g('marble', {}, { n: 'm', i: IN }), g('displace', { amt: 160, size: 12 }, { n: 'a', i: IN, j: 'm', o: true })]],
-  [['Azulejo só nos anéis', 'Tiles only in the rings'], () => [g('map', { kind: 4, size: 260, con: 400 }, { n: 'm', i: IN }), g('tiles', {}, { n: 'a', i: IN, ...byMap(''), o: true })]],
+  [['Azulejo só nos anéis', 'Tiles only in the rings'], () => [g('map', { kind: 4, size: 260, con: 400 }, { n: 'm', i: IN }), g('tiles', {}, { n: 'a', i: IN, mm: { [MASK]: 'm' }, o: true })]],
 ];

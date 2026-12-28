@@ -29,11 +29,12 @@ import { NEON } from './effects-neon.js';
 import { LAB } from './effects-lab.js';
 // Mapa e Juntar, os dois que só fazem sentido nos Nós
 import { NODES } from './effects-nodes.js';
+import { MIX } from './effects-mix.js';
 import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
 import { cleanPath } from './warp.js';
 import { cleanFormula, formulaTimed } from './formula.js';
-import { cleanMods } from './modulate.js';
+import { cleanMods, canMod, MOD_WAYS } from './modulate.js';
 
 const r = (k, pt, en, min, max, step, def, unit = '%', lo = min, hi = max) => ({ k, n: [pt, en], t: 'r', min, max, step, def, unit, lo, hi });
 const n = (k, pt, en, min, max, step, def, lo = min, hi = max) => ({ k, n: [pt, en], t: 'n', min, max, step, def, lo, hi });
@@ -44,6 +45,7 @@ const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', d
 // o que só o Kata faz vem primeiro; depois a distorção, e luz e foco fecham a lista
 export const GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
+  ['node', 'Juntar e contas', 'Mix and math'],
   ['dither', 'Pontilhar', 'Dither'],
   ['bend', 'Distorcer', 'Distort'],
   ['cross', 'Cruzar', 'Cross'],
@@ -546,7 +548,7 @@ export const EFFECTS = [
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
-EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }));
+EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }));
 EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }));
 
 export const REACH = {
@@ -632,9 +634,19 @@ function ownOf(f) {
   if (isMask(f.mk)) out.mk = f.mk;
   if (Array.isArray(f.c) && f.c.length === 2 && f.c.every(Number.isFinite)) out.c = f.c.map((v) => Math.round(Math.min(100, Math.max(-100, v)) * 10) / 10);
   if (typeof f.l === 'string' && /^[a-z0-9]{1,12}$/.test(f.l)) out.l = f.l;
-  // os fios dos Nós: nome, de onde vem a imagem, de onde vem o mapa, saída e lugar
+  // os fios dos Nós: nome, de onde vêm as imagens e os mapas, saída, lugar e caixa aberta ou fechada
   for (const k of ['n', 'i', 'j']) if (typeof f[k] === 'string' && /^[a-z0-9]{1,8}$/.test(f[k])) out[k] = f[k];
-  if (f.s === true) out.s = true;
+  // antes havia um mapa só por efeito, no lugar da segunda imagem
+  let mm = f.mm;
+  if (out.j && !FX[f.id].second) {
+    if (!mm) mm = { [f.s === true ? '' : (Object.keys(f.q || {}).find((k) => MOD_WAYS[f.q[k]?.[0]]?.old) ?? '')]: out.j };
+    delete out.j;
+  }
+  if (mm && typeof mm === 'object') {
+    const ok = Object.entries(mm).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,8}$/.test(v) && (k === '' || FX[f.id].p.some((p) => p.k === k && canMod(p))));
+    if (ok.length) out.mm = Object.fromEntries(ok);
+  }
+  if (f.cl === 1 || f.cl === 2) out.cl = f.cl;
   if (f.o === true) out.o = true;
   if (Array.isArray(f.xy) && f.xy.length === 2 && f.xy.every(Number.isFinite)) out.xy = f.xy.map((v) => Math.round(Math.min(9000, Math.max(-9000, v))));
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);

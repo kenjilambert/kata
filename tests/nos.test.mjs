@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { makeFx, cleanStack } from '../src/modules/studio/effects.js';
 import { modulated } from '../src/modules/studio/modulate.js';
 import { FX, paramIndex } from '../src/modules/studio/effects.js';
-import { IN, IDEAS, MAP_WAY, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, mapOf, control } from '../src/modules/studio/links.js';
+import { IN, IDEAS, MASK, planOf, freeze, tidy, link, unlink, drop, grow, splice, places, branched, secondOf, mapsOf, canLink, startOf } from '../src/modules/studio/links.js';
 import { mixLocked } from '../src/modules/studio/styles.js';
 import { WORDS } from '../src/modules/studio/words.js';
 
 const row = (...ids) => ids.map((id) => makeFx(id));
-const steps = (r) => planOf(r).steps.map((s) => [s.f.id, s.a, s.b]);
+const steps = (r) => planOf(r).steps.map((s) => [s.f.id, s.a, s.b, ...Object.entries(s.m).flat()]);
 
 test('sem fio nenhum, a pilha continua sendo a lista', () => {
   const r = row('wave', 'swirl', 'dither');
@@ -26,16 +26,16 @@ test('ramo, mapa e efeito desligado', () => {
   let r = freeze(row('wave', 'dither'));
   const m = makeFx('map');
   grow(r, m, IN);
-  assert.equal(link(r, r[0], 'j', m), true);
-  assert.deepEqual(r[0].q.amt, [MAP_WAY, 100, 1]);
+  assert.equal(link(r, r[0], 'm:' + startOf(r[0]), m), true);
+  assert.deepEqual(Object.keys(r[0].mm), ['amt']);
   r = tidy(r);
   assert.ok(r.indexOf(m) < r.findIndex((f) => f.id === 'wave'));
-  assert.equal(link(r, m, 'j', r.find((f) => f.id === 'wave')), false, 'não deixa dar a volta');
+  assert.equal(link(r, m, 'm:size', r.find((f) => f.id === 'wave')), false, 'não deixa dar a volta');
   assert.equal(planOf(r).plain, false);
   const back = cleanStack(JSON.parse(JSON.stringify(r)));
   assert.deepEqual(steps(back), steps(r));
-  unlink(r.find((f) => f.id === 'wave'), 'j');
-  assert.equal(Object.keys(r.find((f) => f.id === 'wave').q).length, 0);
+  unlink(r.find((f) => f.id === 'wave'), 'm:amt');
+  assert.equal(r.find((f) => f.id === 'wave').mm, undefined);
 });
 test('tirar do meio emenda, tirar o fim passa a saída pra trás', () => {
   const r = freeze(row('wave', 'swirl', 'dither'));
@@ -54,18 +54,44 @@ test('encaixar no fio', () => {
 });
 test('Juntar sem segunda imagem usa a foto original', () => {
   const r = row('dither', 'join');
-  assert.equal(mapOf(r, 1), -1);
+  assert.equal(secondOf(r, 1), -1);
   assert.deepEqual(steps(r), [['dither', -1, null], ['join', 0, -1]]);
 });
 test('no mapa, branco vale o controle inteiro e preto vale zero', () => {
   const f = makeFx('wave', { amt: 200 });
-  f.j = IN;
-  control(f, 'amt');
-  const i = paramIndex('wave', 'amt');
-  const on = modulated(f, FX.wave.p, 0, null, null);
+  const [i, j] = ['amt', 'len'].map((k) => paramIndex('wave', k));
+  const on = modulated(f, FX.wave.p, 0, null, null, true, { amt: 0, len: 2 });
   assert.equal(on.v[i], 0);
   assert.equal(on.field[i * 4], 200);
-  assert.equal(modulated(f, FX.wave.p, 0, null, null, true, false).v[i], 200, 'sem fio, vale o que está no slider');
+  assert.notEqual(on.field[i * 4 + 1], on.field[j * 4 + 1], 'cada controle lê o próprio mapa');
+  assert.equal(modulated(f, FX.wave.p, 0, null, null).v[i], 200, 'sem fio, vale o que está no slider');
+  // mexer sozinho e mapa juntos: o fio multiplica o valor de agora
+  f.q = { amt: [0, 50, 1] };
+  assert.ok(modulated(f, FX.wave.p, Math.PI, null, null, true, { amt: 0 }).field[i * 4] > 200);
+});
+test('vários mapas na mesma caixa, até quatro diferentes', () => {
+  const r = freeze(row('wave', 'dither'));
+  const maps = Array.from({ length: 5 }, () => makeFx('map'));
+  maps.forEach((m) => grow(r, m, IN));
+  const keys = FX.wave.p.filter((p) => canLink(r[0], p)).map((p) => p.k);
+  maps.slice(0, 4).forEach((m, i) => assert.equal(link(r, r[0], 'm:' + keys[i], m), true));
+  assert.equal(link(r, r[0], 'm:' + keys[4], maps[4]), 'many');
+  assert.equal(link(r, r[0], 'm:' + keys[4], maps[0]), true, 'o mesmo mapa pode ir em mais um controle');
+  assert.equal(link(r, r[0], 'm:' + MASK, maps[4]), true, 'a máscara não conta');
+  const t = tidy(r);
+  const at = t.findIndex((f) => f.id === 'wave');
+  assert.equal(Object.keys(mapsOf(t, at)).length, 6);
+  assert.deepEqual(steps(cleanStack(JSON.parse(JSON.stringify(t)))), steps(t));
+});
+test('peça guardada com o mapa único de antes abre igual', () => {
+  const old = [{ ...makeFx('map'), n: 'm', i: 'in' }, { ...makeFx('wave'), n: 'a', i: 'in', j: 'm', q: { amt: [15, 100, 1] } }, { ...makeFx('tiles'), n: 'b', i: 'a', j: 'm', s: true, o: true }];
+  const [, a, b] = cleanStack(JSON.parse(JSON.stringify(old)));
+  assert.deepEqual([a.mm, a.j, a.q], [{ amt: 'm' }, undefined, {}]);
+  assert.deepEqual([b.mm, b.j], [{ [MASK]: 'm' }, undefined]);
+});
+test('misturar e conta: valem na lista e com fio', () => {
+  assert.deepEqual(steps(row('dither', 'blend')), [['dither', -1, null], ['blend', 0, -1]]);
+  assert.deepEqual(steps(row('dither', 'math')), [['dither', -1, null], ['math', 0, null]]);
 });
 test('exemplos inteiros, sem caixa em cima de caixa', () => {
   for (const [n, make] of IDEAS) {
@@ -89,8 +115,8 @@ test('os fios passam pelo link de compartilhar', async () => {
   const { matchShape } = await import('../src/core/share.js');
   const { readFileSync } = await import('node:fs');
   const line = readFileSync(new URL('../src/modules/studio/index.js', import.meta.url), 'utf8').split('\n').find((l) => l.includes("p.state.stack = [{ ...makeFx('dither')"));
-  for (const k of ["n: ''", "i: ''", "j: ''", 's: true', 'o: true', 'xy: [0]']) assert.ok(line.includes(k), k);
-  const r = cleanStack(IDEAS[4][1]());
-  const ref = { ...makeFx('dither'), n: '', i: '', j: '', s: true, o: true, xy: [0] };
+  for (const k of ["n: ''", "i: ''", "j: ''", 'mm: Object', 'cl: 1', 'o: true', 'xy: [0]']) assert.ok(line.includes(k), k);
+  const r = cleanStack(IDEAS[2][1]());
+  const ref = { ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, mm: { amt: '', len: '' } };
   assert.deepEqual(steps(cleanStack(matchShape(r, [ref]))), steps(r));
 });

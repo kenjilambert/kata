@@ -1,6 +1,7 @@
 // Mais controle em todo efeito, sempre na mesma ordem: primeiro os do efeito,
 // depois os daqui de cima, e por último o Acabamento, igual em todos.
 // Todo valor de fábrica é neutro: peça guardada antes disto continua igual.
+import { MIX_IDS } from './effects-mix.js';
 const MORE = (r, n) => {
   const pc = (k, pt, en, max, def = 0, lo = 0, hi = max * 0.4) => r(k, pt, en, 0, max, 1, def, '%', lo, hi);
   const pm = (k, pt, en, m, hi = m * 0.4) => r(k, pt, en, -m, m, 1, 0, '%', -hi, hi);
@@ -117,7 +118,7 @@ vec4 fx(vec2 uv){ vec2 u=uv;
   if($zLite!=0.) c.rgb+=$zLite*.008;
   return vec4(clamp(c.rgb,0.,1.),c.a); }`;
 // ajuste de cor já é acabamento, e estes têm conta própria
-const PLAIN = ['dither', 'curve', 'lut', 'hsl', 'tune', 'grade', 'mixer', 'swapc', 'formula'];
+const PLAIN = ['dither', 'curve', 'lut', 'hsl', 'tune', 'grade', 'mixer', 'swapc', 'formula', ...MIX_IDS];
 
 export function enrich(EFFECTS, { r, n }) {
   const more = MORE(r, n);
