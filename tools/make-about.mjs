@@ -26,7 +26,7 @@ const T = {
     dit: ['O que é dither?', 'É um truque pra poucas cores parecerem muitas. Os pontos crescem onde tem luz e encolhem onde tem sombra. De longe, seu olho mistura tudo e vê um degradê. No Kata, cada ponto é uma forma.', 'Passe o mouse ou o dedo na arte.', 'Dá pra testar com uma foto sua no <a href="/dither/">dither online</a>.'],
     ask: 'Perguntas',
     more: {
-      h: 'O que é o Kata', lead: 'Um lugar pra criar arte com quadrados, círculos e triângulos. Monte um padrão, use uma foto, a câmera ou uma música, e baixe o que fizer.',
+      h: 'O que é o Kata', lead: 'O Kata é um gerador procedural de texturas, padrões e dither, com um editor pra distorcer suas fotos e vídeos. É grátis e foi feito por Kenji Lambert, designer brasileiro.',
       name: 'Kata <span class="kana">“<span lang="ja">かた</span>”</span> é uma palavra que vem do japonês e tem diversos significados. O que usamos aqui são dois:',
       ja: [['Forma', 'É o desenho de uma coisa, o contorno que você vê. No Kata, são os quadrados, círculos e triângulos.'], ['Molde', 'É o modelo que se usa pra repetir. No Kata, suas formas viram um azulejo, e o azulejo vira estampa.']],
       steps: 'De uma forma a um dither',
@@ -54,7 +54,7 @@ const T = {
   en: {
     path: '/en/', html: 'en', locale: 'en_US', other: ['/sobre/', 'Português', 'pt-BR'],
     title: 'Kata: free pattern generator, dither tool and art maker',
-    desc: 'Ten modes to make geometric patterns, dithered images, type and art from photos, sound and camera, right in your browser. Free, no sign-up.',
+    desc: 'Free procedural generator of textures, patterns and dithering, with an editor to distort photos and video. No sign-up. Made by a Brazilian designer.',
     open: 'Open Kata', go: 'Open', modes: 'Ten ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
     m: {
       'grid-icons': ['Tile', 'Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.'],
@@ -71,7 +71,7 @@ const T = {
     dit: ['What is dithering?', 'It’s a trick that makes a few colors look like many. Dots grow where there’s light and shrink where there’s shadow. From far away, your eye blends them into a gradient. In Kata, every dot is a shape.', 'Move your mouse or finger over the art.', 'Try it with your own photo in the <a href="/en/dither/">online dither tool</a>.'],
     ask: 'Questions',
     more: {
-      h: 'What is Kata', lead: 'A place to make art with squares, circles and triangles. Build a pattern, use a photo, your camera or a song, and download what you make.',
+      h: 'What is Kata', lead: 'Kata is a procedural generator of textures, patterns and dithering, with an editor to distort your photos and videos. It’s free and made by Kenji Lambert, a Brazilian designer.',
       name: 'Kata <span class="kana">“<span lang="ja">かた</span>”</span> is a word that comes from Japanese and has many meanings. Here we use two:',
       ja: [['Shape', 'It’s the outline of a thing, the form you see. In Kata, that’s the squares, circles and triangles.'], ['Mold', 'It’s the model you use to repeat something. In Kata, your shapes become a tile, and the tile becomes a pattern.']],
       steps: 'From one shape to a dither',
@@ -284,11 +284,16 @@ const JA = [
   ['型', '#f1eec0', 'M4 10H58M0 31H62M46 10V56M20 10V31Q20 48 5 55M73 10V40M93 4V56', 'M50 60V95M16 73H84M0 95H100'],
 ];
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
+// o que o Kata faz, em nomes que as pessoas procuram (só o que existe mesmo)
+const FEATURES = {
+  pt: ['Gerador procedural de texturas', 'Gerador de padrões geométricos sem emenda', 'Dither em fotos, vídeos e câmera', 'Editor pra distorcer fotos e vídeos, com camadas', 'Efeitos de glitch, databending, datamosh e VHS', 'Gradientes animados', 'Tipografia feita de formas', 'Arte que reage ao som', 'Exporta PNG, SVG e vídeo'],
+  en: ['Procedural texture generator', 'Seamless geometric pattern generator', 'Dithering for photos, video and camera', 'Layered editor to distort photos and video', 'Glitch, databending, datamosh and VHS effects', 'Animated gradients', 'Type made of shapes', 'Sound-reactive art', 'Exports PNG, SVG and video'],
+};
 // o que a busca lê: o nome do site, quem fez e o que é cada página
 const ld = (t) => {
-  const me = { '@type': 'Person', '@id': 'https://kenjilambert.com/#kenji', name: 'Kenji Lambert', url: 'https://kenjilambert.com', sameAs: ['https://www.linkedin.com/in/kenjilambert/', 'https://www.instagram.com/kenjilambert/', 'https://www.behance.net/kenjilambert'] };
+  const me = { '@type': 'Person', '@id': 'https://kenjilambert.com/#kenji', name: 'Kenji Lambert', jobTitle: 'Designer', nationality: { '@type': 'Country', name: t.html === 'en' ? 'Brazil' : 'Brasil' }, url: 'https://kenjilambert.com', sameAs: ['https://www.linkedin.com/in/kenjilambert/', 'https://www.instagram.com/kenjilambert/', 'https://www.behance.net/kenjilambert'] };
   const site = { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Kata', alternateName: ['Kata by Kenji Lambert', 'kata.kenjilambert.com'], url: SITE + '/', inLanguage: ['pt-BR', 'en'], publisher: { '@id': me['@id'] } };
-  const app = { '@type': 'WebApplication', '@id': SITE + '/#app', name: 'Kata', url: SITE + '/', description: T[t.html === 'en' ? 'en' : 'pt'].desc, image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web, Windows, macOS', inLanguage: ['pt-BR', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@id': me['@id'] }, creator: { '@id': me['@id'] } };
+  const app = { '@type': 'WebApplication', '@id': SITE + '/#app', name: 'Kata', url: SITE + '/', description: T[t.html === 'en' ? 'en' : 'pt'].more.lead, featureList: FEATURES[t.html === 'en' ? 'en' : 'pt'], image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web, Windows, macOS', inLanguage: ['pt-BR', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@id': me['@id'] }, creator: { '@id': me['@id'] } };
   const here = { '@type': 'WebPage', '@id': SITE + t.path + '#page', url: SITE + t.path, name: t.title, description: t.desc, inLanguage: t.html, isPartOf: { '@id': site['@id'] }, about: { '@id': app['@id'] }, author: { '@id': me['@id'] } };
   return { '@context': 'https://schema.org', '@graph': t.path === '/' ? [site, app, me] : [site, app, me, here] };
 };
