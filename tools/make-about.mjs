@@ -49,6 +49,7 @@ const T = {
     },
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
     f: { name: 'Nome', mail: 'Seu email', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
+    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["28 de dezembro de 2026","Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
   },
   en: {
@@ -94,6 +95,7 @@ const T = {
     },
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
+    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 28, 2026","Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
   },
 };
@@ -130,6 +132,7 @@ const P = {
     when: 'In effect since December 24, 2026. Kenji Lambert is responsible for Kata.',
   },
 };
+const SUMS = JSON.parse(fs.readFileSync(new URL('./instaladores.json', import.meta.url)));
 const MAIL = (t) => `mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}`;
 const COOKIES = `.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-index:9;display:flex;align-items:center;gap:24px;max-width:760px;margin-left:auto;padding:16px 16px 16px 20px;border-radius:16px;background:#f1eec0;color:#0a0a0a;box-shadow:0 0 0 4px #0a0a0a;font-size:15px;line-height:1.4}
 .cookie-card p{flex:1}.cookie-card div{display:flex;gap:8px}
@@ -184,7 +187,7 @@ h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;
 .app li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;counter-increment:n}
 .app li::before{content:counter(n);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0a0a0a;color:var(--c);font-weight:700}
 .app li>span{padding-top:max(0px,calc((36px - 1.3em)/2))}
-.app-why{grid-column:1/-1;padding:2.4cqw}
+.app-why{grid-column:1/-1;padding:2.4cqw;max-width:none}.app-why p{max-width:46ch;margin:0}.app-why details{margin-top:20px;font-size:16px}.app-why summary{cursor:pointer;min-height:32px}.sums{display:grid;gap:12px;margin-top:12px}.app-why .sums p{max-width:none;font-size:16px}.app-why code{overflow-wrap:anywhere;font-size:14px}.keep .day{font-size:clamp(22px,2.2vw,38px)}.talk .bio{margin-top:auto;max-width:40ch;font-size:18px;line-height:1.35}
 .talk{display:grid;grid-template-columns:1fr 1fr}
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
 .talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
@@ -259,6 +262,7 @@ footer{padding:16px 20px 24px}}
 .sl input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#0a0a0a,#0a0a0a) center/100% 4px no-repeat;cursor:grab}
 .sl input::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
 .sl input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
+.wd{display:grid;gap:8px}.wd span{font-size:17px;font-weight:700}.wd input{width:100%;min-height:56px;padding:0 16px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:26px;font-weight:700}.wd input:focus-visible{outline:3px solid #f1eec0;outline-offset:3px}
 .seg label{position:relative;flex:1}
 .seg input,.ink input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .seg span{display:grid;place-items:center;min-height:48px;border:2px solid #0a0a0a;border-radius:10px;font-size:17px;font-weight:700}
@@ -327,7 +331,7 @@ const head = (t) => `<!doctype html>
 </head>
 `;
 const talk = (t) => `<section class="talk" id="contato">
-<div><h2>${t.talk}</h2><div class="bug-home"></div><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a></div>
+<div><h2>${t.talk}</h2><div class="bug-home"></div><p>${t.talkSay}</p><a class="mail" href="${MAIL(t)}">kenjilambert@gmail.com</a><p class="bio">${t.bio} <a href="https://kenjilambert.com">kenjilambert.com</a></p></div>
 <form class="write" novalidate hidden data-wait="${t.f.wait}" data-done="${t.f.done}" data-fail="${t.f.fail}" data-empty="${t.f.empty}" data-mail="${t.f.bad}">
 <label>${t.f.name}<input name="name" maxlength="80" autocomplete="name"></label>
 <label>${t.f.mail}<input name="mail" type="email" maxlength="160" autocomplete="email"></label>
@@ -376,7 +380,7 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 <div class="app-t"><h2>${t.app.h}</h2><p>${t.app.lead}</p></div>
 <div style="--c:#3aa1d8"><h3>${t.app.win[0]}</h3><p>${t.app.win[1]}</p><nav><a class="btn" href="${GET}Kata-Windows.exe">${t.app.win[2]}</a></nav><ol>${t.app.win[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
 <div style="--c:#f1eec0"><h3>${t.app.mac[0]}</h3><p>${t.app.mac[1]}</p><nav><a class="btn" href="${GET}Kata-Mac-Apple.dmg">${t.app.mac[2][0]}</a><a class="btn" href="${GET}Kata-Mac-Intel.dmg">${t.app.mac[2][1]}</a></nav><ol>${t.app.mac[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
-<p class="app-why">${t.app.why}</p>
+<div class="app-why"><p>${t.app.why}</p><details><summary>${t.sum}</summary><div class="sums">${Object.entries(SUMS).map(([n, x]) => `<p><b>${n}</b> ${x.version}<br><code>${x.sha256}</code></p>`).join('')}</div></details></div>
 </section>
 <h2 id="direitos">${t.more.keep}</h2>
 <dl class="keep">
@@ -386,6 +390,10 @@ ${t.more.k.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
 <div class="faq">
 ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#f1eec0'][i]}"><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
 </div>
+<h2 id="novidades">${t.newsH}</h2>
+<dl class="keep">
+${t.news.map(([a, b]) => `<div><dt class="day">${a}</dt><dd>${b}</dd></div>`).join('\n')}
+</dl>
 ${talk(t)}${foot(t)}`;
 const out = (path, html) => {
   const url = new URL(`..${path}`, import.meta.url);
@@ -397,12 +405,12 @@ for (const t of Object.values(T)) {
 }
 // a ferramenta que funciona dentro de cada página de busca (sobre/ferramenta.js)
 const TRY = {
-  pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas', 'Losangos'], optics: ['Esfera', 'Ondas', 'Moiré'], angle: 'Ângulo', cut: 'Cortes', split: 'Cores separadas', melt: 'Derretido', sort: 'Pixels em ordem', count: 'Quantidade', force: 'Força', grid: 'Grade', times: 'Repetições', spin: 'Giro', wild: 'Bagunça', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tone: 'A foto fica no seu aparelho.', glitch: 'A foto fica no seu aparelho.', optic: '', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
-  en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes', 'Diamonds'], optics: ['Sphere', 'Waves', 'Moiré'], angle: 'Angle', cut: 'Slices', split: 'Color split', melt: 'Melt', sort: 'Sorted pixels', count: 'Amount', force: 'Strength', grid: 'Grid', times: 'Repeats', spin: 'Turn', wild: 'Mess', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tone: 'Your photo stays on your device.', glitch: 'Your photo stays on your device.', optic: '', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
+  pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas', 'Losangos'], optics: ['Esfera', 'Ondas', 'Moiré'], angle: 'Ângulo', cut: 'Cortes', split: 'Cores separadas', melt: 'Derretido', sort: 'Pixels em ordem', count: 'Quantidade', force: 'Força', grid: 'Grade', times: 'Repetições', spin: 'Giro', wild: 'Bagunça', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', song: 'Escolher música', play: 'Tocar', stop: 'Pausar', word: 'Sua palavra', first: 'KATA', bleed: 'Cor borrada', shake: 'Tremida', wear: 'Fita gasta', scan: 'Linhas da TV', kinds: ['Misturadas', 'Redondas', 'Retas'], views: ['Barras', 'Roda', 'Azulejos'], react: 'Reação', gap: 'Espaço', badSong: 'Não consegui abrir esse arquivo. Tente MP3, WAV ou M4A.', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tone: 'A foto fica no seu aparelho.', glitch: 'A foto fica no seu aparelho.', vhs: 'A foto fica no seu aparelho.', sound: 'A música fica no seu aparelho.', type: '', optic: '', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
+  en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes', 'Diamonds'], optics: ['Sphere', 'Waves', 'Moiré'], angle: 'Angle', cut: 'Slices', split: 'Color split', melt: 'Melt', sort: 'Sorted pixels', count: 'Amount', force: 'Strength', grid: 'Grid', times: 'Repeats', spin: 'Turn', wild: 'Mess', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', song: 'Choose song', play: 'Play', stop: 'Pause', word: 'Your word', first: 'KATA', bleed: 'Color bleed', shake: 'Shake', wear: 'Tape wear', scan: 'TV lines', kinds: ['Mixed', 'Round', 'Straight'], views: ['Bars', 'Wheel', 'Tiles'], react: 'Reaction', gap: 'Space', badSong: 'I couldn’t open that file. Try MP3, WAV or M4A.', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tone: 'Your photo stays on your device.', glitch: 'Your photo stays on your device.', vhs: 'Your photo stays on your device.', sound: 'Your song stays on your device.', type: '', optic: '', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
 };
 const tryIt = (x, lang) => {
   const w = TRY[lang];
-  const next = TOPICS[(TOPICS.indexOf(x) + 1) % TOPICS.length][lang];
+  const next = (x.next ? TOPICS.find((y) => y.kind === x.next) : TOPICS[TOPICS.indexOf(x) + 1])[lang];
   const slide = (name, min, max, value, step = 1) => `<label class="sl"><span>${w[name]}</span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
   const pick = (name, list, on) => `<fieldset class="seg"><legend>${w[name]}</legend><div>${list.map(([v, say]) => `<label><input type="radio" name="${name}" value="${v}"${v === on ? ' checked' : ''}><span>${say}</span></label>`).join('')}</div></fieldset>`;
   const ink = `<fieldset class="ink"><legend>${w.ink}</legend><div>${['#0a0a0a', '#f1eec0', '#ea4530', '#3aa1d8'].map((c, i) => `<label style="--i:${c}"><input type="radio" name="ink" value="${i}" aria-label="${w.inks[i]}"${i === (x.ink || 0) ? ' checked' : ''}></label>`).join('')}</div></fieldset>`;
@@ -412,17 +420,21 @@ const tryIt = (x, lang) => {
     tone: pick('look', [['dot', w.looks[0]], ['line', w.looks[1]], ['gem', w.looks[3]]], 'dot') + slide('size', 0, 100, 62) + slide('angle', 0, 90, 45, 5) + slide('hard', 0, 100, 20),
     glitch: slide('cut', 0, 100, 55) + slide('split', 0, 100, 35) + slide('melt', 0, 100, 30) + slide('sort', 0, 100, 45),
     optic: pick('look', [['ball', w.optics[0]], ['wave', w.optics[1]], ['moire', w.optics[2]]], 'ball') + slide('count', 8, 40, 20) + slide('force', 0, 100, 70) + slide('spin', 0, 90, 0, 5),
+    vhs: slide('bleed', 0, 100, 55) + slide('shake', 0, 100, 30) + slide('wear', 0, 100, 40) + slide('scan', 0, 100, 35),
+    type: `<label class="wd"><span>${w.word}</span><input type="text" name="word" maxlength="24" value="${w.first}" autocomplete="off" spellcheck="false"></label>` + pick('look', [['mix', w.kinds[0]], ['round', w.kinds[1]], ['flat', w.kinds[2]]], 'mix') + slide('gap', 0, 60, 0) + slide('wild', 0, 100, 0),
+    sound: pick('look', [['bars', w.views[0]], ['wheel', w.views[1]], ['tiles', w.views[2]]], 'bars') + slide('count', 8, 48, 20) + slide('react', 20, 200, 100),
     rules: slide('grid', 3, 30, 12) + slide('spin', 0, 90, 45, 5) + slide('wild', 0, 100, 10) + slide('grow', 0, 100, 60),
   }[x.kind];
-  const photo = ['dither', 'tone', 'glitch'].includes(x.kind);
-  const [a, b] = photo ? ['pick', 'png'] : ['mix', 'svg'];
-  const c = x.kind === 'glitch' ? 'mix' : photo ? 'svg' : 'png'; // glitch é feito de pixel: não tem SVG
+  const photo = ['dither', 'tone', 'glitch', 'vhs'].includes(x.kind);
+  const pixel = ['glitch', 'vhs'].includes(x.kind); // feito de pixel: não tem SVG nem cor de fundo
+  const [a, b] = x.kind === 'sound' ? ['song', 'play'] : photo ? ['pick', 'png'] : ['mix', 'svg'];
+  const list = [a, b, ...(x.kind === 'sound' ? ['png', 'svg'] : [pixel ? 'mix' : photo ? 'svg' : 'png'])];
   return `<section class="try" data-tool="${x.kind}" data-file="${x[lang].path.split('/').at(-2)}" style="--c:${x.bg === '#3aa1d8' ? '#ea4530' : '#3aa1d8'}">
 <canvas role="img" aria-label="${w.art}"></canvas>
 <div><h2>${x[lang].tool[0]}</h2>
-${set}${x.kind === 'glitch' ? '' : ink}
-<div class="do"><button class="btn" type="button" data-do="${a}">${w[a]}</button><button class="btn" type="button" data-do="${b}">${w[b]}</button><button class="btn" type="button" data-do="${c}">${w[c]}</button></div>
-${photo ? `<input type="file" accept="image/*" hidden><p class="note" role="status" data-bad="${w.bad}"></p>` : ''}
+${set}${pixel ? '' : ink}
+<div class="do">${list.map((k) => `<button class="btn" type="button" data-do="${k}"${k === 'play' ? ` data-stop="${w.stop}"` : ''}>${w[k]}</button>`).join('')}</div>
+${photo || x.kind === 'sound' ? `<input type="file" accept="${photo ? 'image' : 'audio'}/*" hidden><p class="note" role="status" data-bad="${photo ? w.bad : w.badSong}"></p>` : ''}
 <p>${w.tip[x.kind]} ${x[lang].tool[1]} <a href="${next.path}">${x[lang].tool[2]}</a>.</p></div>
 </section>`;
 };

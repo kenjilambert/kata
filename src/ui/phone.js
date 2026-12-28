@@ -14,6 +14,7 @@ export const PHONE_ICON = {
   layers: svg('<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>'),
   light: svg('<path d="M5 3v8M5 15v6M12 3v3M12 10v11M19 3v11M19 18v3M2.5 13h5M9.5 8h5M16.5 16h5"/>'),
   presets: svg('<path d="M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z"/>'),
+  nodes: svg('<circle cx="6" cy="6" r="3.500" fill="currentColor" stroke="none"/><path d="M14 14.500h7.500V22H14z" fill="currentColor" stroke="none"/><path d="M6 6h5.500a6.250 6.250 0 0 1 6.250 6.250V16" stroke-width="2.6"/>'),
   brush: svg('<path d="M20 4L10 14M10 14c-3 0-3 5-7 6 5 2 10 0 10-3z"/>'),
   colors: svg('<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>'),
   format: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),

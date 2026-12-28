@@ -1,41 +1,31 @@
-// A peça que abre o Studio: tudo o que ele faz, numa composição só. As ondas
-// viradas em ícones, um render limpo na janela, módulos do Azulejo e a palavra.
-// Tudo anda na mesma grade, e a grade se refaz em qualquer proporção.
-import { makeFx, P } from './effects.js';
+// A peça que abre o Studio explica o que ele faz numa olhada: a mesma foto,
+// metade como veio e metade com efeito, e a palavra. Um assunto só, um efeito só.
+// A folha se refaz em qualquer proporção.
+import { makeFx, valuesOf, P } from './effects.js';
 import { newForm, newText, unitOf } from './pieces.js';
 import { fillBox } from './layouts.js';
 
-export const OPEN_PHOTO = 'waves';
-const WINDOW = 'blocks';
 const WORD = 'KATA';
-export const openingStack = () => [makeFx('tune', { con: 15, sat: 20 }), makeFx('dither', { pat: P.icons, dot: 1, size: 14, color: 2, flat: 0, pick: 1, turn: 1 })];
-
-// o fundo do módulo, a forma e o giro. Cores do tema: 0 é o fundo, 1 a 3 as três
-// primeiras. Vizinhos nunca repetem a cor do fundo.
-const TILES = [
-  [2, 'quarterCircle', 0, 0],
-  [3, 'disc', 1, 0],
-  [0, 'quarterCircle', 3, 180],
-  [3, 'triangle', 0, 0],
-  [2, 'diamond', 3, 0],
-];
+export const OPEN_PHOTO = 'lens';
+const FOCUS = [0.47, 0.51];
+export const openingStack = () => [makeFx('gouge', { gap: 16, kind: 3, col: 2 })];
+/** A abertura de antes, guardada no navegador de quem já usou: troca pela nova. */
+export const oldOpening = (stack) => stack.length === 2 && stack[0].id === 'tune' && stack[1].id === 'dither' && valuesOf(stack[1]).size === 14 && valuesOf(stack[1]).pat === P.icons;
 
 /** Onde cada coisa vai. r: largura sobre altura. aspect: a da palavra. */
 export function openingPlan(r, aspect) {
-  const C = r < 1.15 ? 4 : Math.max(5, Math.round(r * 4));
-  const R = r < 1.15 ? Math.max(4, Math.round(4 / r)) : 4;
-  const cell = (i, j, w = 1, h = 1) => ({ l: (i * r) / C, r: ((i + w) * r) / C, t: j / R, b: (j + h) / R });
-  const wide = C > 4;
-  const band = wide ? cell(0, 2, C - 2, 2) : cell(0, R - 2, 4, 2);
-  const free = R - 2; // linhas acima da faixa
-  const spots = wide
-    ? [cell(0, 0), cell(C - 2, 2), cell(C - 1, 2), cell(C - 2, 3), cell(C - 1, 3)]
-    : [cell(0, 0), ...(free > 2 ? [cell(3, 2), cell(2, 2)] : [cell(1, 1)]), ...(free > 3 ? [cell(0, free - 1), cell(1, free - 1)] : [])];
-  const pad = r / C / 6;
-  const [bw, bh] = [band.r - band.l - pad * 2, band.b - band.t - pad * 2];
-  const h = Math.min(bh, bw / aspect);
+  const wide = r >= 1.15;
+  // em pé, a palavra mora embaixo; deitada, ao lado
+  const side = wide ? Math.max(r - 1.12, r * 0.4) : 0;
+  const gap = (wide ? Math.min(side, 1) : r) * 0.055;
+  // a palavra ocupa a faixa de ponta a ponta
+  const low = wide ? 0 : Math.min(0.5, (r - gap * 2) / aspect + gap * 2);
+  const art = { l: side, r, t: 0, b: 1 - low };
+  const band = wide ? { l: 0, r: side, t: 0, b: 1 } : { l: 0, r, t: 1 - low, b: 1 };
+  const pad = gap;
+  const h = Math.min(band.b - band.t - pad * 2, (band.r - band.l - pad * 2) / aspect);
   const word = { l: band.l + pad, r: band.l + pad + h * aspect, t: band.b - pad - h, b: band.b - pad };
-  return { window: wide ? cell(C - 2, 0, 2, 2) : cell(2, 0, 2, 2), band, word, spots };
+  return { art, band, word };
 }
 
 const put = (box, r, aspect = 1) => {
@@ -48,16 +38,12 @@ const put = (box, r, aspect = 1) => {
 export function openingLayers(make, r, aspect) {
   const p = openingPlan(r, aspect);
   const over = { top: true, auto: false, set: true };
-  let n = 0;
-  const form = (box, t, more) => make(`form:open-${n++}`, { ...over, t: newForm(t), ...put(box, r), ...more });
+  const photo = fillBox({ asp: r }, p.art, 1, FOCUS);
   return [
-    make('sample:' + OPEN_PHOTO),
-    make('sample:' + WINDOW, { ...over, ...fillBox({ asp: r }, p.window, 1, [0.5, 0.52]) }),
-    ...p.spots.flatMap((box, i) => {
-      const [bg, shape, ink, rot] = TILES[i];
-      return [form(box, { form: 'rect', ink: bg }), form(box, { form: shape, ink }, { rot })];
-    }),
-    form(p.band, { form: 'rect', ink: 1 }),
+    make('sample:' + OPEN_PHOTO, { ...photo, auto: false, set: true }),
+    // a mesma foto no mesmo lugar, sem efeito, só até o meio
+    make('sample:' + OPEN_PHOTO, { ...over, ...photo, cr: 100 - (photo.cl + (100 - photo.cl - photo.cr) / 2) }),
+    make('form:open-band', { ...over, t: newForm({ form: 'rect', ink: 1 }), ...put(p.band, r) }),
     make('text:open-word', { ...over, t: newText({ s: WORD, ink: 0 }), ...put(p.word, r, aspect) }),
   ];
 }

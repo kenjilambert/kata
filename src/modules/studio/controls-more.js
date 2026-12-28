@@ -145,7 +145,7 @@ export function enrich(EFFECTS, { r, n }) {
     if (PLAIN.includes(e.id)) continue;
     if (e.glsl.split('vec4 fx(vec2 uv)').length !== 2) throw new Error(`${e.id}: sem entrada`);
     const fin = finish(r, n);
-    e.p.push(...fin);
+    e.p.push(...fin, ...(e.late || []));
     if (e.parts) e.parts.push([...NAMES, fin.map((p) => p.k)]);
     e.glsl = keys(e.glsl.replace('vec4 fx(vec2 uv)', 'vec4 fxOwn(vec2 uv)') + FINISH_GLSL);
   }

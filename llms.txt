@@ -12,6 +12,9 @@
 - [Halftone effect](https://kata.kenjilambert.com/en/halftone/): The dots of old newspapers and posters, made from your photo. Pick the dot, the angle and the color.
 - [Glitch effect](https://kata.kenjilambert.com/en/glitch/): Slice your photo, split its colors and melt it. Every shuffle breaks the image in a new way.
 - [Op art and moiré](https://kata.kenjilambert.com/en/op-art/): Simple still shapes that seem to swell, wave and vibrate.
+- [VHS effect](https://kata.kenjilambert.com/en/vhs-effect/): Your photo as if it had been taped and watched too many times.
+- [Lettering made of shapes](https://kata.kenjilambert.com/en/shape-lettering/): Type a word. Each letter is built from circles, squares and triangles.
+- [Music visualizer](https://kata.kenjilambert.com/en/music-visualizer/): Open a song and watch the shapes grow with it, from bass to treble.
 - [Privacy](https://kata.kenjilambert.com/en/privacy/): what is stored and how to delete it
 
 ## Modes
@@ -43,3 +46,6 @@
 - [Efeito meio-tom](https://kata.kenjilambert.com/meio-tom/): A retícula do jornal e do pôster antigo, feita com a sua foto. Escolha o ponto, o ângulo e a cor.
 - [Efeito glitch](https://kata.kenjilambert.com/glitch/): Corte, separe as cores e derreta a sua foto. Cada sorteio quebra a imagem de um jeito.
 - [Op art e moiré](https://kata.kenjilambert.com/op-art/): Formas simples e paradas que parecem inchar, ondular e vibrar.
+- [Efeito VHS](https://kata.kenjilambert.com/efeito-vhs/): Sua foto como se tivesse sido gravada numa fita e assistida vezes demais.
+- [Letras com formas](https://kata.kenjilambert.com/letras-com-formas/): Escreva uma palavra. Cada letra é montada com círculos, quadrados e triângulos.
+- [Visualizador de som](https://kata.kenjilambert.com/visualizador-de-som/): Abra uma música e veja as formas crescerem com ela, do grave ao agudo.

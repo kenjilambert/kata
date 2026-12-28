@@ -542,7 +542,7 @@ function buildPatternContentStream(svgDoc, tileH) {
   return ops.join('\n');
 }
 
-function buildPdf(contentStream, tileW, tileH) {
+export function buildPdf(contentStream, tileW, tileH) {
   const W = num(tileW);
   const H = num(tileH);
   const pageContentStream = `q\n/Pattern cs /P0 scn\n0 0 ${W} ${H} re\nf\nQ`;
@@ -585,14 +585,17 @@ function buildPdf(contentStream, tileW, tileH) {
   return pdf;
 }
 
-export function exportSeamlessPatternAsAi(svgString, filename = 'padrao.ai') {
+/** cm: largura real de uma repetição (0 = o tamanho do desenho) */
+export function exportSeamlessPatternAsAi(svgString, filename = 'padrao.ai', cm = 0) {
   const doc = new DOMParser().parseFromString(svgString, 'image/svg+xml');
   const root = doc.documentElement;
   const tileW = parseFloat(root.getAttribute('width'));
   const tileH = parseFloat(root.getAttribute('height'));
 
   const contentStream = buildPatternContentStream(doc, tileH);
-  const pdfText = buildPdf(contentStream, tileW, tileH);
+  // um ponto do PDF é 1/72 de polegada
+  const k = cm > 0 ? ((cm / 2.54) * 72) / tileW : 1;
+  const pdfText = buildPdf(k === 1 ? contentStream : `q\n${k.toFixed(6)} 0 0 ${k.toFixed(6)} 0 0 cm\n${contentStream}\nQ`, tileW * k, tileH * k);
 
   const blob = new Blob([pdfText], { type: 'application/pdf' });
   downloadBlob(blob, filename);

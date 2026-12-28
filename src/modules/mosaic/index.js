@@ -1,3 +1,4 @@
+import { showToast } from '../../ui/toast.js';
 import { LOOSE, rollLoose } from '../../core/loose.js';
 import { createLooseSection } from '../../ui/looseSection.js';
 import { t, onLangChange, getLang } from '../../core/i18n.js';
@@ -16,6 +17,8 @@ import { exportSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../c
 import { getPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage } from '../../core/saveImage.js';
+import { print, setPrint, printPixels, svgInCm, PRINT_CM, PRINT_DPI } from '../../core/printSize.js';
+import { createScene, SCENES } from './scene.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { createTileMotionKit, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
@@ -215,6 +218,7 @@ let cleanupLang = null;
 let cleanupGradientShapeSelect = null;
 let cleanupResize = null;
 let cleanupHistory = null;
+let cleanupScene = null;
 // o que é do mount e não tem outro dono: listeners de document do combo de
 // Tema e o blob URL da prévia de repetição
 let cleanupMount = null;
@@ -398,14 +402,35 @@ export const mosaicModule = {
 
     // refeitos a cada buildSidebar
     let exportSection = null;
+    let cmSlider = null;
     let pngButtonEl = null;
     let exportingPng = false;
+    function sheetRatio() {
+      return (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap);
+    }
+    function sayCm(v) {
+      return String(Math.round(v * 10) / 10).replace('.', getLang() === 'en' ? '.' : ',');
+    }
+    /** quantos centímetros tem uma repetição, pra PNG, SVG e padrão do Illustrator */
+    function printControls() {
+      const on = createToggleSwitch({ label: t('mosaicPrint'), value: print.on, onChange: (v) => (setPrint({ on: v }), buildSidebar()) }).el;
+      if (!print.on) return [on];
+      const wide = (cmSlider = createSlider({ label: t('mosaicPrintWide'), min: PRINT_CM[0], max: PRINT_CM[1], step: 0.5, value: print.cm, formatValue: (v) => `${sayCm(v)} cm`, onChange: (v) => (setPrint({ cm: v }), exportSection?.refresh(), (wornSize.value = v), wornScene?.size(v)) }));
+      const dpi = createSegmented({ label: t('mosaicPrintDpi'), options: PRINT_DPI.map((v) => ({ value: String(v), label: String(v) })), value: String(print.dpi), onChange: (v) => (setPrint({ dpi: +v }), exportSection?.refresh()) });
+      return [on, wide.el, dpi.el];
+    }
+    function printNote() {
+      if (!print.on) return false;
+      const p = printPixels(print, sheetRatio());
+      return [p.size, t(p.cut ? 'mosaicPrintCut' : 'mosaicPrintNote').replace('{a}', sayCm(print.cm)).replace('{b}', sayCm(p.high)).replace('{d}', Math.round(p.dpi))];
+    }
     async function downloadPng() {
       if (exportingPng) return;
       exportingPng = true;
       try {
         flushRender();
-        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: getPngSize() }), getLang() === 'en' ? 'kata-mosaic.png' : 'kata-mosaico.png');
+        const paper = print.on ? printPixels(print, sheetRatio()) : null;
+        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: paper ? Math.max(...paper.size) : getPngSize() }), getLang() === 'en' ? 'kata-mosaic.png' : 'kata-mosaico.png', { dpi: paper?.dpi || 0 });
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         showError('exportPngErrorToast', err);
@@ -461,9 +486,6 @@ export const mosaicModule = {
     // claro que aquilo ali é a mesma arte se repetindo.
     const repeatPreviewWrap = document.createElement('div');
     repeatPreviewWrap.className = 'mo-repeat-preview-wrap';
-    const repeatPreviewTitle = document.createElement('div');
-    repeatPreviewTitle.className = 'mo-repeat-preview-title';
-    repeatPreviewTitle.textContent = t('mosaicRepeatPreviewTitle');
     const repeatPreview = document.createElement('div');
     repeatPreview.className = 'mo-repeat-preview';
     Array.from({ length: 9 }, (_, i) => {
@@ -476,8 +498,44 @@ export const mosaicModule = {
       repeatPreview.appendChild(cell);
       return cell;
     });
-    repeatPreviewWrap.appendChild(repeatPreviewTitle);
-    repeatPreviewWrap.appendChild(repeatPreview);
+    // a mesma estampa em tecido, papel e parede, na medida em cm
+    let worn = '';
+    let wornScene = null;
+    const wornSize = createSlider({ label: t('mosaicPrintWide'), min: PRINT_CM[0], max: PRINT_CM[1], step: 0.5, value: print.cm, formatValue: (v) => `${sayCm(v)} cm`, onChange: (v) => (setPrint({ cm: v }), wornScene?.size(v), cmSlider && (cmSlider.value = v), exportSection?.refresh()) });
+    const wornBox = document.createElement('div');
+    wornBox.className = 'mo-worn';
+    const wornPick = createSegmented({
+      label: t('mosaicWorn'),
+      options: ['', ...SCENES].map((v) => ({ value: v, label: t('mosaicWorn_' + (v || 'flat')) })),
+      value: '',
+      onChange: (v) => {
+        worn = v;
+        if (v && !wornScene) {
+          wornScene = createScene();
+          wornBox.append(wornScene.el, wornSize.el);
+        }
+        paintWorn();
+        if (v && !wornScene.show(v)) {
+          showToast(t('mosaicWornFail'), { kind: 'error' });
+          worn = '';
+          paintWorn();
+        }
+      },
+    });
+    function paintWorn() {
+      repeatPreview.hidden = !!worn;
+      wornBox.hidden = !worn;
+      if (!worn || !wornScene || !lastSvg) return;
+      const colors = pattern.colors.map((c) => c.color);
+      const light = [...colors, pattern.background].reduce((a, b) => (parseInt(b.slice(3, 5), 16) > parseInt(a.slice(3, 5), 16) ? b : a));
+      const inks = colors.filter((c) => c !== light && c !== pattern.background);
+      wornSize.value = print.cm;
+      wornScene.size(print.cm);
+      wornScene.art(lastSvg, sheetRatio(), [inks[0] || light, inks[1] || light, inks[2] || inks[0] || light, light]);
+    }
+    cleanupScene = () => wornScene?.destroy();
+    wornBox.hidden = true;
+    repeatPreviewWrap.append(wornPick.el, repeatPreview, wornBox);
 
     // blob URL (não data URI) da prévia de repetição: um só por render,
     // revogado no seguinte e no unmount
@@ -553,6 +611,7 @@ export const mosaicModule = {
         repeatPreview.style.aspectRatio = `${state.tilesX} / ${state.tilesY}`;
         repeatPreview.style.setProperty('--mo-tile', `url("${url}")`);
         setRepeatUrl(url);
+        paintWorn();
       } else if (repeatUrl) {
         repeatPreview.style.removeProperty('--mo-tile');
         setRepeatUrl(null);
@@ -1002,7 +1061,9 @@ export const mosaicModule = {
       sidebar.appendChild(createLooseSection({ changed: scheduleRender, rebuild: buildSidebar, options: { collapsed: !looseOpen, onToggleCollapse: (v) => (looseOpen = !v) } }));
       sidebar.appendChild(motion.section());
       exportSection = createExportSection({
-        ratio: () => (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap),
+        ratio: sheetRatio,
+        fixed: printNote,
+        extra: printControls(),
         video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
@@ -1014,7 +1075,7 @@ export const mosaicModule = {
         label: t('exportSvgButton'),
         onClick: () => {
           flushRender();
-          exportSvgString(preview.innerHTML, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
+          exportSvgString(print.on ? svgInCm(preview.innerHTML, print.cm) : preview.innerHTML, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
           flashExportSuccess(exportSvgButton.el);
         },
       });
@@ -1030,7 +1091,7 @@ export const mosaicModule = {
           label: t('mosaicExportAiButton'),
           onClick: () => {
             flushRender();
-            exportSeamlessPatternAsAi(preview.innerHTML, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai');
+            exportSeamlessPatternAsAi(preview.innerHTML, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai', print.on ? print.cm : 0);
             flashExportSuccess(exportAiButton.el);
           },
         });
@@ -1130,12 +1191,13 @@ export const mosaicModule = {
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleMaskImage(file) });
     cleanupLang = onLangChange(() => {
       resultTitle.textContent = t('mosaicResultTitle');
-      repeatPreviewTitle.textContent = t('mosaicRepeatPreviewTitle');
       buildSidebar();
     });
   },
 
   unmount() {
+    cleanupScene?.();
+    cleanupScene = null;
     if (cleanupHistory) {
       cleanupHistory();
       cleanupHistory = null;

@@ -105,13 +105,19 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     const name = document.createElement('span');
     name.className = 'mode-tile-name';
     name.textContent = resolveLabel(mod);
-    b.append(iconSpan(mod), name);
+    const line = document.createElement('span');
+    line.className = 'mode-tile-line';
+    line.textContent = t('line_' + mod.id);
+    const words = document.createElement('span');
+    words.className = 'mode-tile-words';
+    words.append(name, line);
+    b.append(iconSpan(mod), words);
     b.addEventListener('click', () => choose(mod));
     b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
     b.addEventListener('pointerleave', () => link(mod.id, false));
     b.addEventListener('focus', () => prefetch(mod));
     panel.appendChild(b);
-    return { mod, b, name };
+    return { mod, b, name, line };
   });
 
   const sideIcons = new Map(); // id -> button
@@ -475,7 +481,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   });
 
   onLangChange(() => {
-    tiles.forEach(({ mod, name }) => (name.textContent = resolveLabel(mod)));
+    tiles.forEach(({ mod, name, line }) => {
+      name.textContent = resolveLabel(mod);
+      line.textContent = t('line_' + mod.id);
+    });
     sideIcons.forEach((b, id) => {
       const name = resolveLabel(modes.find((m) => m.id === id));
       b.setAttribute('aria-label', name);

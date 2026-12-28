@@ -1,7 +1,7 @@
 // Studio sempre à vista no celular: um botão fixo no canto de baixo, ao alcance
 // do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
 // ficam a Galeria e o idioma, que se usam bem menos.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { t, getLang, onLangChange } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
@@ -30,7 +30,13 @@ const make = (cls, icon, onClick) => {
 
 function studioButton(cls, logo, done) {
   const b = make(`${cls} is-studio`, logo, () => (done?.(), openTab('studio')));
-  const name = () => (b.lastChild.textContent = tl('studio'));
+  const line = document.createElement('span');
+  line.className = 'mode-tile-line';
+  const name = () => {
+    b.lastChild.textContent = tl('studio');
+    line.textContent = t('line_studio');
+    if (cls === 'mode-big') b.lastChild.append(line);
+  };
   name();
   onLangChange(name);
   return b;

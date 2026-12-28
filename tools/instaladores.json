@@ -1,0 +1,14 @@
+{
+ "Kata-Windows.exe": {
+  "version": "0.2.6",
+  "sha256": "255c21d841462d8fe10d894c1bb62d4e659b3c56883aa31c312a8698bd3b5eaf"
+ },
+ "Kata-Mac-Apple.dmg": {
+  "version": "0.2.6",
+  "sha256": "b143bb6af6374b44d2a8ca0374d9859eebed36400c859828f8be42b004b23907"
+ },
+ "Kata-Mac-Intel.dmg": {
+  "version": "0.2.6",
+  "sha256": "9230f40a330f1547320c22b2c936af3dd70be2d764f1fae627fde732dde9eb90"
+ }
+}

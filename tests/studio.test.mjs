@@ -13,7 +13,7 @@ test('Studio: catálogo sem nome repetido e controles que cabem no shader', () =
   assert.equal(new Set(EFFECTS.map((e) => e.id)).size, EFFECTS.length);
   for (const e of EFFECTS) {
     // efeito sem partes no painel fica em 16; com partes, até o que um celular aguenta
-    assert.ok(e.p.length <= (e.parts ? 72 : 27), e.id);
+    assert.ok(e.p.length <= (e.parts ? 72 : 28), e.id);
     if (e.parts) {
       const keys = e.parts.flatMap((x) => x[2]);
       assert.deepEqual([...keys].sort(), e.p.map((p) => p.k).sort(), e.id);

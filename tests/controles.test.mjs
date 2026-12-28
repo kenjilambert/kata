@@ -10,8 +10,9 @@ test('Acabamento: os mesmos nove, na mesma ordem, no fim de cada efeito, e neutr
   const has = EFFECTS.filter((e) => e.p.some((p) => p.fin));
   assert.ok(has.length > 100);
   for (const e of has) {
-    assert.deepEqual(e.p.slice(-9).map((p) => p.k), want, e.id);
-    assert.ok(e.p.slice(-9).every((p) => p.def === 0), e.id);
+    const fin = e.p.slice(0, e.p.length - (e.late || []).length).slice(-9);
+    assert.deepEqual(fin.map((p) => p.k), want, e.id);
+    assert.ok(fin.every((p) => p.def === 0), e.id);
   }
 });
 test('nenhum efeito repete nome de controle', () => {

@@ -249,6 +249,7 @@ const paintStudioIcon = () => (studioButton.firstElementChild.innerHTML = render
 function labelStudioButton() {
   studioButton.lastElementChild.textContent = t('tabStudio');
   studioButton.setAttribute('aria-label', t('tabStudio'));
+  studioButton.title = t('line_studio');
 }
 paintStudioIcon();
 labelStudioButton();
