@@ -1,0 +1,39 @@
+aparelho {"safari:deviceName":"iPhone 17","safari:platformVersion":"26.5","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"26.5","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:deviceUDID":"2842ADE0-EA39-4B18-B79F-3874B9EB5ECE","safari:useSimulator":true,"safari:platformBuildVersion":"23F77","setWindowRect":false,"safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+abertura 28730 ms []
+dispensa o balão 14819 ms ["pointerdown","touchstart","pointerdown","touchstart","pointerdown","touchstart","pointerdown","touchstart"]
+  toque não virou clique recusar cookies
+  nem o clique do driver
+recusa cookies 1363 ms true
+  toque não virou clique menu
+  ok type theme 0 {"op":12,"top":119,"cima":true,"h":420,"cobertas":0}
+  toque não virou clique menu
+  ok type source 0 {"op":4,"top":390,"cima":true,"h":136,"cobertas":0}
+  toque não virou clique menu
+  nem o clique do driver
+  ok type harmony 0 {"op":7,"top":225,"cima":true,"h":238,"cobertas":0}
+  toque não virou clique menu
+  ok grid-icons theme 0 {"op":12,"top":106,"cima":true,"h":420,"cobertas":0}
+  toque não virou clique menu
+  ok grid-icons grid 0 {"op":4,"top":416,"cima":true,"h":136,"cobertas":0}
+  toque não virou clique menu
+  ok grid-icons detail 0 {"op":3,"top":499,"cima":true,"h":102,"cobertas":0}
+  toque não virou clique menu
+  nem o clique do driver
+  ok grid-icons gradient 0 {"op":3,"top":499,"cima":true,"h":102,"cobertas":0}
+  toque não virou clique menu
+  ok grid-icons colors 0 {"op":12,"top":49,"cima":true,"h":420,"cobertas":0}
+  toque não virou clique menu
+  ok grid-icons harmony 0 {"op":7,"top":225,"cima":true,"h":238,"cobertas":0}
+  toque não virou clique menu
+  ok texture theme 0 {"op":12,"top":119,"cima":true,"h":420,"cobertas":0}
+  toque não virou clique menu
+  ok texture harmony 0 {"op":7,"top":225,"cima":true,"h":238,"cobertas":0}
+  toque não virou clique menu
+  ok video theme 0 {"op":12,"top":119,"cima":true,"h":420,"cobertas":0}
+  toque não virou clique menu
+  ok video effects 0 {"op":4,"top":465,"cima":true,"h":136,"cobertas":0}
+  toque não virou clique menu
+  ok video colors 0 {"op":4,"top":500,"cima":true,"h":136,"cobertas":0}
+  toque não virou clique menu
+  ok video harmony 0 {"op":7,"top":225,"cima":true,"h":238,"cobertas":0}
+menus da gaveta 257000 ms {"n":15,"ruins":[],"erros":["ERRO ResizeObserver loop completed with undelivered notifications. http://127.0.0.1:5561/?n=1798420391550:"]}
