@@ -1,6 +1,7 @@
 // Gera sobre/index.html e en/index.html: a apresentação do Kata em texto, que
 // é o que a busca consegue ler. Rodar com `node tools/make-about.mjs`.
 import fs from 'node:fs';
+import { TOPICS } from './busca.mjs';
 const SITE = 'https://kata.kenjilambert.com';
 // os instaladores passam do limite do Cloudflare: moram no projeto kata-baixar, e o _redirects leva até lá
 const GET = '/baixar/';
@@ -169,10 +170,10 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .play p+p{margin-top:auto;font-weight:700}
 .play canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:crosshair}
 .faq{display:grid;grid-template-columns:repeat(4,1fr)}
-.faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:2.4vw;background:var(--c);color:#0a0a0a}
 .faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
 .faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
-.app{display:grid;grid-template-columns:1fr 1fr;margin-top:min(8vw,110px);background:#ea4530;color:#0a0a0a;scroll-margin-top:0}
+.app{display:grid;grid-template-columns:1fr 1fr;background:#ea4530;color:#0a0a0a;scroll-margin-top:0}
 .app-t{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:20px;padding:4cqw 2.4cqw}
 .app-t h2{padding:0}
 .app-t p,.app-why{max-width:46ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.3}
@@ -182,6 +183,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .app ol{display:grid;gap:14px;margin:auto 0 0;padding:1cqw 0 0;list-style:none;counter-reset:n;font-size:clamp(17px,1.35cqw,23px);line-height:1.3}
 .app li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;counter-increment:n}
 .app li::before{content:counter(n);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0a0a0a;color:var(--c);font-weight:700}
+.app li>span{padding-top:max(0px,calc((36px - 1.3em)/2))}
 .app-why{grid-column:1/-1;padding:2.4cqw}
 .talk{display:grid;grid-template-columns:1fr 1fr}
 .talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
@@ -197,7 +199,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
 .word{padding:7cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,6.4cqw,130px);font-weight:700;line-height:1;letter-spacing:-.04em;text-wrap:balance}
 .ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
-.ja>div{display:grid;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.ja>div{display:grid;align-content:start;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
 .ja h3{margin:0;padding:0;font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
 .ja p{padding:0;margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
@@ -227,19 +229,29 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
 footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
 ${COOKIES}
-@media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:36cqw;padding:20px}}
+.faq section:nth-child(4){--c:#ea4530!important}
+@media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:30cqw}}
+@media(min-width:768px) and (max-width:1100px){.faq section:nth-child(3){--c:#f1eec0!important}.faq section:nth-child(4){--c:#3aa1d8!important}}
 @media(max-width:767px){
 .modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
 .modes img{aspect-ratio:auto;min-height:50vw}
 .modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
 h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
-.faq{grid-template-columns:1fr}.faq section{min-height:0}.faq h3{font-size:28px}
+.faq{grid-template-columns:1fr}.faq section{min-height:0;padding:20px}.faq h3{font-size:28px}
 footer{padding:16px 20px 24px}}
 @media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
 .intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
 .word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
 .keep div{grid-template-columns:1fr;padding:20px}
 .app,.app-t{grid-template-columns:1fr}.app-t{padding:48px 20px 32px}.app>div[style]{gap:16px;padding:32px 20px 40px}.app nav{width:100%}.app .btn{flex:1;justify-content:center;white-space:nowrap}.app ol{padding-top:16px}.app-why{padding:24px 20px 32px}}
+.how{display:grid;grid-template-columns:1fr 1fr;background:#f1eec0;color:#0a0a0a}
+.how h2{padding:4cqw 2.4cqw;text-wrap:balance}
+.how ol{display:grid;gap:clamp(20px,2.4cqw,40px);align-content:center;margin:0;padding:4cqw 2.4cqw;list-style:none;counter-reset:n;font-size:clamp(20px,2cqw,34px);line-height:1.25;letter-spacing:-.01em}
+.how li{display:grid;grid-template-columns:1.6em 1fr;gap:.7em;counter-increment:n}
+.how li::before{content:counter(n);display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:#0a0a0a;color:#f1eec0;font-weight:700}
+.how li>span{padding-top:.175em;text-wrap:pretty}
+.topic .intro h1{font-size:clamp(44px,7.4cqw,150px);line-height:.98;letter-spacing:-.045em}
+@media(max-width:767px){.how{grid-template-columns:1fr}.how h2{padding:48px 20px 8px}.how ol{padding:20px 20px 48px}.topic .intro h1{font-size:15cqw}}
 `;
 // os dois jeitos de escrever kata, riscados com barras, quadrados e arcos: a
 // parte da esquerda é a mesma nos dois; a cor marca o que muda
@@ -248,6 +260,14 @@ const JA = [
   ['型', '#f1eec0', 'M4 10H58M0 31H62M46 10V56M20 10V31Q20 48 5 55M73 10V40M93 4V56', 'M50 60V95M16 73H84M0 95H100'],
 ];
 const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
+// o que a busca lê: o nome do site, quem fez e o que é cada página
+const ld = (t) => {
+  const me = { '@type': 'Person', '@id': 'https://kenjilambert.com/#kenji', name: 'Kenji Lambert', url: 'https://kenjilambert.com', sameAs: ['https://www.linkedin.com/in/kenjilambert/', 'https://www.instagram.com/kenjilambert/', 'https://www.behance.net/kenjilambert'] };
+  const site = { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Kata', alternateName: ['Kata by Kenji Lambert', 'kata.kenjilambert.com'], url: SITE + '/', inLanguage: ['pt-BR', 'en'], publisher: { '@id': me['@id'] } };
+  const app = { '@type': 'WebApplication', '@id': SITE + '/#app', name: 'Kata', url: SITE + '/', description: T[t.html === 'en' ? 'en' : 'pt'].desc, image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web, Windows, macOS', inLanguage: ['pt-BR', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@id': me['@id'] }, creator: { '@id': me['@id'] } };
+  const here = { '@type': 'WebPage', '@id': SITE + t.path + '#page', url: SITE + t.path, name: t.title, description: t.desc, inLanguage: t.html, isPartOf: { '@id': site['@id'] }, about: { '@id': app['@id'] }, author: { '@id': me['@id'] } };
+  return { '@context': 'https://schema.org', '@graph': t.path === '/' ? [site, app, me] : [site, app, me, here] };
+};
 const head = (t) => `<!doctype html>
 <html lang="${t.html}">
 <head>
@@ -272,7 +292,7 @@ const head = (t) => `<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Kata', url: SITE + '/', description: t.desc, image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web', inLanguage: ['pt-BR', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@type': 'Person', name: 'Kenji Lambert', url: 'https://kenjilambert.com' } })}</script>
+<script type="application/ld+json">${JSON.stringify(ld(t))}</script>
 <style>${CSS}</style>
 <!-- assets:importmap:start --><!-- assets:importmap:end -->
 </head>
@@ -288,9 +308,10 @@ const talk = (t) => `<section class="talk" id="contato">
 </form>
 </section>
 `;
+const topics = (lang, but) => TOPICS.filter((x) => x !== but).map((x) => `<a href="${x[lang].path}">${x[lang].h}</a>`).join('');
 const foot = (t) => `</main>
 <canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
-<footer><a href="https://kenjilambert.com">${t.by}</a><a href="${P[t.html === 'en' ? 'en' : 'pt'].path}">${P[t.html === 'en' ? 'en' : 'pt'].h}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+<footer><a href="https://kenjilambert.com">${t.by}</a>${topics(t.html === 'en' ? 'en' : 'pt')}<a href="${P[t.html === 'en' ? 'en' : 'pt'].path}">${P[t.html === 'en' ? 'en' : 'pt'].h}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
 <canvas class="bug" aria-hidden="true"></canvas>
 </div>
 <script type="module" src="/sobre/pagina.js"></script>
@@ -345,6 +366,43 @@ const out = (path, html) => {
 for (const t of Object.values(T)) {
   out(t.path, page({ ...t, pt: T.pt.path, en: T.en.path }));
 }
+// uma página por assunto que a pessoa procura (tools/busca.mjs)
+for (const x of TOPICS)
+  for (const lang of ['pt', 'en']) {
+    const b = T[lang];
+    const o = lang === 'pt' ? 'en' : 'pt';
+    const t = { ...b, ...x[lang], pt: x.pt.path, en: x.en.path };
+    out(t.path, `${head(t)}<body class="topic">
+<div class="wrap">
+<header class="intro" style="background:${x.bg}">
+<div><h1>${t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a><a class="lang" href="${x[o].path}" hreflang="${T[o].html}" lang="${T[o].html}">${b.other[1]}</a></nav></div>
+<canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
+</header>
+<main>
+<section class="how"><h2>${t.how}</h2><ol>${t.steps.map((s) => `<li><span>${s}</span></li>`).join('')}</ol></section>
+<h2>${t.modes}</h2>
+<ul class="modes">
+${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/#${id}" aria-label="${b.go} ${b.m[id][0]}">${b.go}</a></div></li>`).join('\n')}
+</ul>
+<h2>${b.ask}</h2>
+<div class="faq">
+${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#f1eec0'][i]}"><h3>${q}</h3><p>${a}</p></section>`).join('\n')}
+</div>
+</main>
+<canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
+<footer><a href="https://kenjilambert.com">${b.by}</a>${topics(lang, x)}<a href="${P[lang].path}">${P[lang].h}</a></footer>
+</div>
+<script type="module" src="/sobre/pagina.js"></script>
+</body>
+</html>
+`);
+  }
+// a página inicial leva os mesmos dados
+{
+  const home = new URL('../index.html', import.meta.url);
+  const was = fs.readFileSync(home, 'utf8');
+  fs.writeFileSync(home, was.replace(/<script type="application\/ld\+json">.*?<\/script>/s, () => `<script type="application/ld+json">${JSON.stringify(ld({ ...T.pt, path: '/' }))}</script>`));
+}
 // sem script: só texto e um azulejo do Kata
 const TILE = `<svg class="mural" viewBox="0 0 6 6" aria-hidden="true"><path fill="#0a0a0a" d="M0 0h6v6H0z"/><path fill="#f1eec0" d="M0 0h2v2a2 2 0 0 1-2-2zM4 2l2 2H4zM2 6a2 2 0 0 1 2-2v2z"/><path fill="#3aa1d8" d="M2 0h2v2zM0 4a2 2 0 0 1 2-2v2zM4 4h2a2 2 0 0 1-2 2z"/><path fill="#ea4530" d="M4 0h2L4 2zM3 2l1 1-1 1-1-1zM0 4l2 2H0z"/></svg>`;
 for (const [lang, p] of Object.entries(P)) {
@@ -374,6 +432,7 @@ fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0
   <url><loc>${SITE}/</loc></url>
   <url><loc>${SITE}/sobre/</loc>${alt}</url>
   <url><loc>${SITE}/en/</loc>${alt}</url>
+${TOPICS.flatMap((x) => [x.pt, x.en].map((p) => `  <url><loc>${SITE}${p.path}</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}${x.pt.path}"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}${x.en.path}"/></url>`)).join('\n')}
   <url><loc>${SITE}/privacidade/</loc></url>
   <url><loc>${SITE}/en/privacy/</loc></url>
 </urlset>

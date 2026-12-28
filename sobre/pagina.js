@@ -4,7 +4,8 @@ import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 
-trackTab(location.pathname.startsWith('/en') ? 'apresentacao-en' : 'apresentacao');
+const PAGE = location.pathname.replace(/^\/|\/$/g, '').replace(/\//g, '-');
+trackTab({ en: 'apresentacao-en', sobre: 'apresentacao' }[PAGE] || PAGE);
 initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,6 +58,28 @@ function wake() {
   if (!raf && !calm && !document.hidden && scenes.some((s) => s.on)) raf = requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', wake);
+
+// o mural do topo fecha na altura do texto ao lado: escolhe quantos quadrados
+// inteiros cabem, sem cortar, esticar nem sobrar fundo embaixo
+{
+  const cv = document.querySelector('.intro .mural');
+  const box = cv.parentElement;
+  let was = 0;
+  const fit = () => {
+    if (box.clientWidth === was) return;
+    was = box.clientWidth;
+    if (getComputedStyle(box).gridTemplateColumns.split(' ').length < 2) return void ((cv.style.aspectRatio = ''), (cv.dataset.cols = 3));
+    cv.style.display = 'none';
+    const need = box.offsetHeight;
+    cv.style.display = '';
+    const w = cv.offsetWidth;
+    const best = [3, 4, 5].map((cols) => [cols, Math.max(cols, Math.ceil((need * cols) / w - 0.01))]).sort((x, y) => x[1] / x[0] - y[1] / y[0] || x[0] - y[0])[0];
+    cv.dataset.cols = best[0];
+    cv.style.aspectRatio = best.join('/');
+  };
+  new ResizeObserver(fit).observe(box);
+  document.fonts?.ready.then(() => ((was = 0), fit()));
+}
 
 // mural: cada quadrado troca de arte em corte seco, numa onda na diagonal
 for (const cv of document.querySelectorAll('.mural')) {

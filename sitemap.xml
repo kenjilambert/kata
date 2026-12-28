@@ -3,6 +3,12 @@
   <url><loc>https://kata.kenjilambert.com/</loc></url>
   <url><loc>https://kata.kenjilambert.com/sobre/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/"/></url>
   <url><loc>https://kata.kenjilambert.com/en/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/"/></url>
+  <url><loc>https://kata.kenjilambert.com/dither/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/dither/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/dither/"/></url>
+  <url><loc>https://kata.kenjilambert.com/en/dither/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/dither/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/dither/"/></url>
+  <url><loc>https://kata.kenjilambert.com/padroes-geometricos/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/padroes-geometricos/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/pattern-generator/"/></url>
+  <url><loc>https://kata.kenjilambert.com/en/pattern-generator/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/padroes-geometricos/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/pattern-generator/"/></url>
+  <url><loc>https://kata.kenjilambert.com/design-procedural/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/design-procedural/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/procedural-design/"/></url>
+  <url><loc>https://kata.kenjilambert.com/en/procedural-design/</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/design-procedural/"/><xhtml:link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/procedural-design/"/></url>
   <url><loc>https://kata.kenjilambert.com/privacidade/</loc></url>
   <url><loc>https://kata.kenjilambert.com/en/privacy/</loc></url>
 </urlset>

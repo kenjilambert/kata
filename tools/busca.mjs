@@ -1,0 +1,103 @@
+// Páginas pra quem chega pela busca: um assunto cada, com o passo a passo, os
+// modos que resolvem aquilo e perguntas. Montadas por tools/make-about.mjs.
+export const TOPICS = [
+  {
+    ids: ['texture', 'studio', 'gradient', 'video'], bg: '#ea4530',
+    pt: {
+      path: '/dither/', h: 'Dither online',
+      title: 'Dither online grátis: transforme foto e vídeo em pontos | Kata',
+      desc: 'Aplique dither em foto ou vídeo direto no navegador, com pontos, linhas e formas geométricas. Escolha as cores e baixe em PNG, SVG ou vídeo. Grátis.',
+      lead: 'Abra uma foto ou um vídeo e refaça tudo com poucas cores, em pontos, linhas ou formas.',
+      how: 'Como fazer dither numa foto',
+      steps: ['Abra a Textura e escolha uma foto ou um vídeo.', 'Escolha o padrão: pontos, linhas ou as formas do Kata.', 'Ajuste o tamanho da forma e o contraste até a imagem ler bem.', 'Troque as cores pelo tema e baixe.'],
+      modes: 'Modos que usam dither',
+      faq: [
+        ['O que é dither?', 'É um jeito de mostrar luz e sombra com poucas cores. Os pontos crescem onde tem luz e encolhem onde tem sombra, e de longe o olho mistura tudo.'],
+        ['Funciona com vídeo?', 'Sim. A Textura, o Espelho e o Studio abrem vídeo e baixam o resultado em vídeo.'],
+        ['Preciso subir minha foto?', 'Não. O dither é feito no seu aparelho. A foto só vai pro servidor se você entrar numa conta e guardar a peça na galeria.'],
+        ['É grátis?', 'Sim, sem cadastro e sem marca d’água. Você pode usar pelo navegador ou baixar o programa pra Windows e Mac.'],
+      ],
+    },
+    en: {
+      path: '/en/dither/', h: 'Dither online',
+      title: 'Free online dither tool for photos and video | Kata',
+      desc: 'Dither a photo or video in your browser with dots, lines and geometric shapes. Pick the colors and download PNG, SVG or video. Free, no sign-up.',
+      lead: 'Open a photo or a video and redraw it in a few colors, with dots, lines or shapes.',
+      how: 'How to dither a photo',
+      steps: ['Open Texture and choose a photo or a video.', 'Pick the pattern: dots, lines or Kata’s own shapes.', 'Adjust shape size and contrast until the image reads well.', 'Change the colors with a theme, then download.'],
+      modes: 'Modes that dither',
+      faq: [
+        ['What is dithering?', 'It’s a way to show light and shadow with a few colors. Dots grow in the light and shrink in the shadow, and from far away your eye blends them.'],
+        ['Does it work with video?', 'Yes. Texture, Mirror and Studio open video and export the result as video.'],
+        ['Do I have to upload my photo?', 'No. Dithering happens on your device. A photo only goes to the server if you sign in and save the piece to your gallery.'],
+        ['Is it free?', 'Yes, with no sign-up and no watermark. Use it in the browser or get the app for Windows and Mac.'],
+      ],
+    },
+  },
+  {
+    ids: ['grid-icons', 'mosaic', 'illusion', 'type'], bg: '#3aa1d8',
+    pt: {
+      path: '/padroes-geometricos/', h: 'Gerador de padrões geométricos',
+      title: 'Gerador de padrões geométricos grátis, sem emenda | Kata',
+      desc: 'Crie padrões geométricos sem emenda com quadrados, círculos e triângulos. Escolha a grade e as cores e baixe em SVG ou PNG. Grátis, no navegador.',
+      lead: 'Monte um azulejo com formas simples e repita até virar uma estampa sem emenda.',
+      how: 'Como criar um padrão',
+      steps: ['Abra o Azulejo e escolha o tamanho da grade.', 'Monte o desenho ou sorteie até gostar.', 'Leve pro Mosaico pra repetir o azulejo.', 'Escolha o tema de cores e baixe em SVG ou PNG.'],
+      modes: 'Modos pra fazer padrões',
+      faq: [
+        ['O padrão repete sem emenda?', 'Sim. O Mosaico repete o azulejo certinho, pra usar em estampa, papel de parede e fundo de site.'],
+        ['Abre no Illustrator?', 'Sim. O Azulejo e o Mosaico baixam SVG, e o Mosaico também pode sair como padrão pronto pro Illustrator.'],
+        ['Posso usar as minhas cores?', 'Sim. Troque cada cor, cole uma paleta ou crie um tema com as cores da sua marca.'],
+        ['É grátis?', 'Sim, sem cadastro e sem marca d’água. Você pode usar pelo navegador ou baixar o programa pra Windows e Mac.'],
+      ],
+    },
+    en: {
+      path: '/en/pattern-generator/', h: 'Geometric pattern generator',
+      title: 'Free geometric pattern generator, seamless SVG | Kata',
+      desc: 'Make seamless geometric patterns from squares, circles and triangles. Pick the grid and colors, then download SVG or PNG. Free, in your browser.',
+      lead: 'Build a tile from simple shapes and repeat it into a seamless pattern.',
+      how: 'How to make a pattern',
+      steps: ['Open Tile and choose the grid size.', 'Build the design, or shuffle until you like it.', 'Take it to Mosaic to repeat the tile.', 'Pick a color theme and download SVG or PNG.'],
+      modes: 'Modes for making patterns',
+      faq: [
+        ['Does the pattern repeat seamlessly?', 'Yes. Mosaic repeats the tile exactly, ready for prints, wallpaper and website backgrounds.'],
+        ['Does it open in Illustrator?', 'Yes. Tile and Mosaic export SVG, and Mosaic can also export a ready-made Illustrator pattern.'],
+        ['Can I use my own colors?', 'Yes. Change each color, paste a palette or make a theme with your brand colors.'],
+        ['Is it free?', 'Yes, with no sign-up and no watermark. Use it in the browser or get the app for Windows and Mac.'],
+      ],
+    },
+  },
+  {
+    ids: ['illusion', 'object', 'sound', 'gradient'], bg: '#ea4530',
+    pt: {
+      path: '/design-procedural/', h: 'Design procedural',
+      title: 'Design procedural e arte generativa no navegador | Kata',
+      desc: 'Ferramenta grátis de design procedural: você escolhe as regras e o Kata desenha padrões, 3D, tipografia e arte que se mexe com o som. Sem código.',
+      lead: 'Você escolhe as regras, e o Kata desenha. Mexa num controle e a arte inteira muda na hora, sem escrever código.',
+      how: 'Como funciona',
+      steps: ['Escolha um modo, como Labirinto, Objeto ou Som.', 'Sorteie um começo ou abra um pronto.', 'Mexa nos controles e veja a arte mudar na hora.', 'Guarde na galeria ou baixe em imagem ou vídeo.'],
+      modes: 'Modos pra começar',
+      faq: [
+        ['O que é design procedural?', 'É criar com regras em vez de desenhar cada parte. Você define formas, cores, repetição e movimento, e o programa monta o resultado.'],
+        ['Preciso saber programar?', 'Não. Tudo é feito com controles e botões, e dá pra voltar atrás a qualquer momento.'],
+        ['A arte pode se mexer?', 'Sim. Vários modos têm movimento, e o Som faz a arte reagir a uma música ou ao microfone. Dá pra baixar em vídeo.'],
+        ['É grátis?', 'Sim, sem cadastro e sem marca d’água. Você pode usar pelo navegador ou baixar o programa pra Windows e Mac.'],
+      ],
+    },
+    en: {
+      path: '/en/procedural-design/', h: 'Procedural design',
+      title: 'Procedural design and generative art tool, no code | Kata',
+      desc: 'A free procedural design tool: you set the rules and Kata draws patterns, 3D, type and art that moves with sound. In your browser, no code.',
+      lead: 'You set the rules, and Kata draws. Move one control and the whole piece changes right away, without writing code.',
+      how: 'How it works',
+      steps: ['Pick a mode, like Maze, Object or Sound.', 'Shuffle a starting point or open a preset.', 'Move the controls and watch the art change.', 'Save it to your gallery, or download an image or video.'],
+      modes: 'Modes to start with',
+      faq: [
+        ['What is procedural design?', 'It’s designing with rules instead of drawing every part. You set shapes, colors, repetition and motion, and the software builds the result.'],
+        ['Do I need to code?', 'No. Everything is done with controls and buttons, and you can undo at any time.'],
+        ['Can the art move?', 'Yes. Several modes have motion, and Sound makes the art react to a song or your mic. You can download it as video.'],
+        ['Is it free?', 'Yes, with no sign-up and no watermark. Use it in the browser or get the app for Windows and Mac.'],
+      ],
+    },
+  },
+];

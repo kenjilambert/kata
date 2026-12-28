@@ -3579,7 +3579,7 @@ body {
 .segmented-row.segmented-tiles {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
 }
 .segmented-tiles .segmented-option {
   min-width: 0;
@@ -6661,3 +6661,11 @@ label.acc-label { margin: 16px 0; }
 }
 /* coluna estreita do Studio: as bolinhas do tema se encostam e o nome cabe */
 @media (min-width: 769px) { .ph-page .theme-row { gap: 6px; } .ph-page .theme-row .icon-select-trigger { padding-inline: 8px; gap: 6px; } }
+
+/* arrastar de lado (dedo ou trackpad) não volta de página: perderia a arte aberta */
+html, body { overscroll-behavior-x: none; }
+/* no celular o navegador ignora a linha de cima em tela que não rola: aqui o
+   dedo só rola pra cima e pra baixo; as listas de lado têm rolagem própria */
+:is(.phone-ui, .studio-phone),
+:is(.phone-ui, .studio-phone) :is(.gi-layout, .mo-layout, .ps-panel, .module-content, .mode-panel, .pp-sheet-body) { touch-action: pan-y pinch-zoom; }
+:is(.phone-ui, .studio-phone) :is(.pp-tabs, .pp-chips) { overscroll-behavior-x: contain; }

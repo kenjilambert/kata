@@ -309,7 +309,8 @@ def main() -> int:
 
     # 4a. páginas de apresentação (tools/make-about.mjs): o mesmo mapa, pra
     # usarem os módulos de /src sempre com ?v=, e os scripts delas também
-    for page in ('sobre', 'en'):
+    for page in ('sobre', 'en', 'dither', 'padroes-geometricos', 'design-procedural',
+                 'en/dither', 'en/pattern-generator', 'en/procedural-design'):
         path = ROOT / page / 'index.html'
         text = replace_between(read_text(path), IMPORTMAP_START, IMPORTMAP_END, importmap_body, f'{page}/index.html')
         for name in ('pagina.js', 'contato.js'):
