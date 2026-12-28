@@ -313,7 +313,7 @@ def main() -> int:
                  'en/dither', 'en/pattern-generator', 'en/procedural-design'):
         path = ROOT / page / 'index.html'
         text = replace_between(read_text(path), IMPORTMAP_START, IMPORTMAP_END, importmap_body, f'{page}/index.html')
-        for name in ('pagina.js', 'contato.js'):
+        for name in ('pagina.js', 'contato.js', 'ferramenta.js'):
             v = short_hash((ROOT / 'sobre' / name).read_bytes())
             text = re.sub(rf'/sobre/{re.escape(name)}(\?v=\w+)?"', f'/sobre/{name}?v={v}"', text)
         write_if_changed(path, text, changed)

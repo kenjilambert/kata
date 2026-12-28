@@ -2,12 +2,13 @@
 // modos que resolvem aquilo e perguntas. Montadas por tools/make-about.mjs.
 export const TOPICS = [
   {
-    ids: ['texture', 'studio', 'gradient', 'video'], bg: '#ea4530',
+    kind: 'dither', ids: ['texture', 'studio', 'gradient', 'video'], bg: '#ea4530',
     pt: {
       path: '/dither/', h: 'Dither online',
       title: 'Dither online grátis: transforme foto e vídeo em pontos | Kata',
       desc: 'Aplique dither em foto ou vídeo direto no navegador, com pontos, linhas e formas geométricas. Escolha as cores e baixe em PNG, SVG ou vídeo. Grátis.',
       lead: 'Abra uma foto ou um vídeo e refaça tudo com poucas cores, em pontos, linhas ou formas.',
+      tool: ['Teste com sua foto', 'Quer repetir a arte até virar estampa? Use o', 'gerador de padrões geométricos'],
       how: 'Como fazer dither numa foto',
       steps: ['Abra a Textura e escolha uma foto ou um vídeo.', 'Escolha o padrão: pontos, linhas ou as formas do Kata.', 'Ajuste o tamanho da forma e o contraste até a imagem ler bem.', 'Troque as cores pelo tema e baixe.'],
       modes: 'Modos que usam dither',
@@ -20,9 +21,10 @@ export const TOPICS = [
     },
     en: {
       path: '/en/dither/', h: 'Dither online',
-      title: 'Free online dither tool for photos and video | Kata',
+      title: 'Dither tool online, free for photos and video | Kata',
       desc: 'Dither a photo or video in your browser with dots, lines and geometric shapes. Pick the colors and download PNG, SVG or video. Free, no sign-up.',
       lead: 'Open a photo or a video and redraw it in a few colors, with dots, lines or shapes.',
+      tool: ['Try it with your photo', 'Want to repeat your art as a print? Use the', 'geometric pattern generator'],
       how: 'How to dither a photo',
       steps: ['Open Texture and choose a photo or a video.', 'Pick the pattern: dots, lines or Kata’s own shapes.', 'Adjust shape size and contrast until the image reads well.', 'Change the colors with a theme, then download.'],
       modes: 'Modes that dither',
@@ -35,12 +37,13 @@ export const TOPICS = [
     },
   },
   {
-    ids: ['grid-icons', 'mosaic', 'illusion', 'type'], bg: '#3aa1d8',
+    kind: 'tile', ids: ['grid-icons', 'mosaic', 'illusion', 'type'], bg: '#3aa1d8',
     pt: {
       path: '/padroes-geometricos/', h: 'Gerador de padrões geométricos',
       title: 'Gerador de padrões geométricos grátis, sem emenda | Kata',
       desc: 'Crie padrões geométricos sem emenda com quadrados, círculos e triângulos. Escolha a grade e as cores e baixe em SVG ou PNG. Grátis, no navegador.',
       lead: 'Monte um azulejo com formas simples e repita até virar uma estampa sem emenda.',
+      tool: ['Monte um padrão', 'Quer arte que muda sozinha a partir de regras? Veja', 'design procedural'],
       how: 'Como criar um padrão',
       steps: ['Abra o Azulejo e escolha o tamanho da grade.', 'Monte o desenho ou sorteie até gostar.', 'Leve pro Mosaico pra repetir o azulejo.', 'Escolha o tema de cores e baixe em SVG ou PNG.'],
       modes: 'Modos pra fazer padrões',
@@ -53,9 +56,10 @@ export const TOPICS = [
     },
     en: {
       path: '/en/pattern-generator/', h: 'Geometric pattern generator',
-      title: 'Free geometric pattern generator, seamless SVG | Kata',
+      title: 'Geometric pattern generator, free seamless SVG | Kata',
       desc: 'Make seamless geometric patterns from squares, circles and triangles. Pick the grid and colors, then download SVG or PNG. Free, in your browser.',
       lead: 'Build a tile from simple shapes and repeat it into a seamless pattern.',
+      tool: ['Make a pattern', 'Want art that changes by its own rules? See', 'procedural design'],
       how: 'How to make a pattern',
       steps: ['Open Tile and choose the grid size.', 'Build the design, or shuffle until you like it.', 'Take it to Mosaic to repeat the tile.', 'Pick a color theme and download SVG or PNG.'],
       modes: 'Modes for making patterns',
@@ -68,12 +72,13 @@ export const TOPICS = [
     },
   },
   {
-    ids: ['illusion', 'object', 'sound', 'gradient'], bg: '#ea4530',
+    kind: 'rules', ids: ['illusion', 'object', 'sound', 'gradient'], bg: '#ea4530',
     pt: {
       path: '/design-procedural/', h: 'Design procedural',
       title: 'Design procedural e arte generativa no navegador | Kata',
       desc: 'Ferramenta grátis de design procedural: você escolhe as regras e o Kata desenha padrões, 3D, tipografia e arte que se mexe com o som. Sem código.',
       lead: 'Você escolhe as regras, e o Kata desenha. Mexa num controle e a arte inteira muda na hora, sem escrever código.',
+      tool: ['Mude as regras', 'Prefere começar de uma foto? Faça um', 'dither online'],
       how: 'Como funciona',
       steps: ['Escolha um modo, como Labirinto, Objeto ou Som.', 'Sorteie um começo ou abra um pronto.', 'Mexa nos controles e veja a arte mudar na hora.', 'Guarde na galeria ou baixe em imagem ou vídeo.'],
       modes: 'Modos pra começar',
@@ -89,6 +94,7 @@ export const TOPICS = [
       title: 'Procedural design and generative art tool, no code | Kata',
       desc: 'A free procedural design tool: you set the rules and Kata draws patterns, 3D, type and art that moves with sound. In your browser, no code.',
       lead: 'You set the rules, and Kata draws. Move one control and the whole piece changes right away, without writing code.',
+      tool: ['Change the rules', 'Rather start from a photo? Try the', 'online dither tool'],
       how: 'How it works',
       steps: ['Pick a mode, like Maze, Object or Sound.', 'Shuffle a starting point or open a preset.', 'Move the controls and watch the art change.', 'Save it to your gallery, or download an image or video.'],
       modes: 'Modes to start with',

@@ -23,7 +23,7 @@ const T = {
       video: ['Espelho', 'Ligue a câmera ou envie um vídeo e se veja feito de azulejos.'],
       studio: ['Studio', 'Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.'],
     },
-    dit: ['O que é dither?', 'É um truque pra poucas cores parecerem muitas. Os pontos crescem onde tem luz e encolhem onde tem sombra. De longe, seu olho mistura tudo e vê um degradê. No Kata, cada ponto é uma forma.', 'Passe o mouse ou o dedo na arte.'],
+    dit: ['O que é dither?', 'É um truque pra poucas cores parecerem muitas. Os pontos crescem onde tem luz e encolhem onde tem sombra. De longe, seu olho mistura tudo e vê um degradê. No Kata, cada ponto é uma forma.', 'Passe o mouse ou o dedo na arte.', 'Dá pra testar com uma foto sua no <a href="/dither/">dither online</a>.'],
     ask: 'Perguntas',
     more: {
       h: 'O que é o Kata', lead: 'Um lugar pra criar arte com quadrados, círculos e triângulos. Monte um padrão, use uma foto, a câmera ou uma música, e baixe o que fizer.',
@@ -68,7 +68,7 @@ const T = {
       video: ['Mirror', 'Turn on your camera or upload a video and see yourself made of tiles.'],
       studio: ['Studio', 'Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.'],
     },
-    dit: ['What is dithering?', 'It’s a trick that makes a few colors look like many. Dots grow where there’s light and shrink where there’s shadow. From far away, your eye blends them into a gradient. In Kata, every dot is a shape.', 'Move your mouse or finger over the art.'],
+    dit: ['What is dithering?', 'It’s a trick that makes a few colors look like many. Dots grow where there’s light and shrink where there’s shadow. From far away, your eye blends them into a gradient. In Kata, every dot is a shape.', 'Move your mouse or finger over the art.', 'Try it with your own photo in the <a href="/en/dither/">online dither tool</a>.'],
     ask: 'Questions',
     more: {
       h: 'What is Kata', lead: 'A place to make art with squares, circles and triangles. Build a pattern, use a photo, your camera or a song, and download what you make.',
@@ -167,7 +167,7 @@ h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;
 .play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
 .play h2{padding:0}
 .play p{max-width:44ch;font-size:clamp(18px,1.5vw,24px)}
-.play p+p{margin-top:auto;font-weight:700}
+.play a{color:inherit;font-weight:700;text-underline-offset:4px}.play p+p{margin-top:auto;font-weight:700}
 .play canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:crosshair}
 .faq{display:grid;grid-template-columns:repeat(4,1fr)}
 .faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:2.4vw;background:var(--c);color:#0a0a0a}
@@ -244,6 +244,30 @@ footer{padding:16px 20px 24px}}
 .word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
 .keep div{grid-template-columns:1fr;padding:20px}
 .app,.app-t{grid-template-columns:1fr}.app-t{padding:48px 20px 32px}.app>div[style]{gap:16px;padding:32px 20px 40px}.app nav{width:100%}.app .btn{flex:1;justify-content:center;white-space:nowrap}.app ol{padding-top:16px}.app-why{padding:24px 20px 32px}}
+.try{display:grid;grid-template-columns:1fr 1fr;background:var(--c);color:#0a0a0a}
+.try>canvas{display:block;width:100%;height:100%;min-height:50cqw;contain:size;background:#0a0a0a}
+.try[data-tool=tile]>canvas{cursor:pointer}
+.try>div{display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0;padding:min(4vw,56px) 2.4cqw}
+.try h2{padding:0 0 6px;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
+.try p{max-width:52ch;font-size:17px;line-height:1.4}
+.try a{color:inherit;font-weight:700;text-underline-offset:4px}
+.try .note{flex:none;min-width:0}.try .note:empty{display:none}
+.try fieldset{min-width:0;margin:0;padding:0;border:0}
+.try legend,.sl span{padding:0;font-size:17px;font-weight:700}
+.try fieldset>div{display:flex;gap:8px;margin-top:8px}
+.sl{display:grid;gap:2px}
+.sl input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#0a0a0a,#0a0a0a) center/100% 4px no-repeat;cursor:grab}
+.sl input::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
+.sl input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
+.seg label{position:relative;flex:1}
+.seg input,.ink input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:48px;border:2px solid #0a0a0a;border-radius:10px;font-size:17px;font-weight:700}
+.seg :checked+span{background:#0a0a0a;color:#f1eec0}
+.ink label{position:relative;flex:1;height:48px;border:2px solid #0a0a0a;border-radius:10px;background:var(--i)}
+.ink label:has(:checked){box-shadow:0 0 0 3px var(--c),0 0 0 6px #0a0a0a}
+.try :is(.seg input:focus-visible+span,.ink label:has(:focus-visible),.sl input:focus-visible,.btn:focus-visible){outline:3px solid #f1eec0;outline-offset:3px}
+.do{display:flex;flex-wrap:wrap;gap:8px}.do .btn{flex:1;justify-content:center;border:0;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+@media(max-width:767px){.try{grid-template-columns:1fr}.try>canvas{height:100cqw}.try>div{padding:32px 20px 40px}}
 .how{display:grid;grid-template-columns:1fr 1fr;background:#f1eec0;color:#0a0a0a}
 .how h2{padding:4cqw 2.4cqw;text-wrap:balance}
 .how ol{display:grid;gap:clamp(20px,2.4cqw,40px);align-content:center;margin:0;padding:4cqw 2.4cqw;list-style:none;counter-reset:n;font-size:clamp(20px,2cqw,34px);line-height:1.25;letter-spacing:-.01em}
@@ -338,7 +362,7 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 </ol>
 <p class="hint">${t.more.hint}</p>
 </section>
-<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
+<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
 ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
@@ -366,6 +390,33 @@ const out = (path, html) => {
 for (const t of Object.values(T)) {
   out(t.path, page({ ...t, pt: T.pt.path, en: T.en.path }));
 }
+// a ferramenta que funciona dentro de cada página de busca (sobre/ferramenta.js)
+const TRY = {
+  pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas'], grid: 'Grade', times: 'Repetições', spin: 'Giro', wild: 'Bagunça', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
+  en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes'], grid: 'Grid', times: 'Repeats', spin: 'Turn', wild: 'Mess', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
+};
+const tryIt = (x, lang) => {
+  const w = TRY[lang];
+  const next = TOPICS[(TOPICS.indexOf(x) + 1) % TOPICS.length][lang];
+  const slide = (name, min, max, value, step = 1) => `<label class="sl"><span>${w[name]}</span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  const pick = (name, list, on) => `<fieldset class="seg"><legend>${w[name]}</legend><div>${list.map(([v, say]) => `<label><input type="radio" name="${name}" value="${v}"${v === on ? ' checked' : ''}><span>${say}</span></label>`).join('')}</div></fieldset>`;
+  const ink = `<fieldset class="ink"><legend>${w.ink}</legend><div>${['#0a0a0a', '#f1eec0', '#ea4530', '#3aa1d8'].map((c, i) => `<label style="--i:${c}"><input type="radio" name="ink" value="${i}" aria-label="${w.inks[i]}"${i ? '' : ' checked'}></label>`).join('')}</div></fieldset>`;
+  const set = {
+    dither: pick('look', [['dot', w.looks[0]], ['line', w.looks[1]], ['kata', w.looks[2]]], 'kata') + slide('size', 0, 124, 96) + slide('hard', 0, 100, 10),
+    tile: pick('grid', [[2, '2×2'], [3, '3×3'], [4, '4×4']], 3) + slide('times', 1, 10, 3),
+    rules: slide('grid', 3, 30, 12) + slide('spin', 0, 90, 45, 5) + slide('wild', 0, 100, 10) + slide('grow', 0, 100, 60),
+  }[x.kind];
+  const [a, b] = x.kind === 'dither' ? ['pick', 'png'] : ['mix', 'svg'];
+  const c = x.kind === 'dither' ? 'svg' : 'png';
+  return `<section class="try" data-tool="${x.kind}" data-file="${x[lang].path.split('/').at(-2)}" style="--c:${x.bg === '#3aa1d8' ? '#ea4530' : '#3aa1d8'}">
+<canvas role="img" aria-label="${w.art}"></canvas>
+<div><h2>${x[lang].tool[0]}</h2>
+${set}${ink}
+<div class="do"><button class="btn" type="button" data-do="${a}">${w[a]}</button><button class="btn" type="button" data-do="${b}">${w[b]}</button><button class="btn" type="button" data-do="${c}">${w[c]}</button></div>
+${x.kind === 'dither' ? `<input type="file" accept="image/*" hidden><p class="note" role="status" data-bad="${w.bad}"></p>` : ''}
+<p>${w.tip[x.kind]} ${x[lang].tool[1]} <a href="${next.path}">${x[lang].tool[2]}</a>.</p></div>
+</section>`;
+};
 // uma página por assunto que a pessoa procura (tools/busca.mjs)
 for (const x of TOPICS)
   for (const lang of ['pt', 'en']) {
@@ -379,6 +430,7 @@ for (const x of TOPICS)
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
+${tryIt(x, lang)}
 <section class="how"><h2>${t.how}</h2><ol>${t.steps.map((s) => `<li><span>${s}</span></li>`).join('')}</ol></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
@@ -393,6 +445,7 @@ ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d
 <footer><a href="https://kenjilambert.com">${b.by}</a>${topics(lang, x)}<a href="${P[lang].path}">${P[lang].h}</a></footer>
 </div>
 <script type="module" src="/sobre/pagina.js"></script>
+<script type="module" src="/sobre/ferramenta.js"></script>
 </body>
 </html>
 `);
