@@ -3,8 +3,10 @@
 // pontilhado, forma por tom, linhas), distorções por cima e uma lente que
 // segue o mouse. O tempo anda num círculo: o vídeo emenda o fim no começo.
 // Camadas de tinta (ink.js) é outro shader, ligado só quando alguém usa.
+import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+import { shapeSegs, placeSegs, clipSegs } from '../../core/svgPath.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
 import { createFinish } from '../../core/finish.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
@@ -1285,8 +1287,8 @@ export function createTextureEngine(canvas) {
       canvas.width = Math.round(W * fit);
       canvas.height = Math.round(H * fit);
       cellScale = canvas.width / w;
-      draw(time());
-      blob = new Promise((r) => canvas.toBlob(r, 'image/png'));
+      const whole = drawWhole(gl, canvas, () => draw(time()));
+      blob = new Promise((r) => whole.toBlob(r, 'image/png'));
     } finally {
       cellScale = 1;
       canvas.width = w;
@@ -1333,7 +1335,36 @@ export function createTextureEngine(canvas) {
       .filter((d) => d?.maskId && d.maskDataUrl)
       .map((d) => `<mask id="${d.maskId}" maskContentUnits="objectBoundingBox"><image href="${d.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></mask>`)
       .join('');
-    return { defs: maskDefs, flat };
+    // formas da mesma cor juntas num <path>: vazadas à parte (regra par-ímpar)
+    const segs = bodies.map((b) => shapeSegs(b));
+    const pile = () => {
+      const box = [[], []];
+      return {
+        // false: esta não dá (máscara, contorno, vazada que encosta na vizinha)
+        put(i, m, loose = true) {
+          const s = segs[i];
+          if (!s || (s.even && !loose)) return false;
+          box[+s.even].push(placeSegs(s.segs, m));
+          return true;
+        },
+        raw: (d) => box[0].push(d),
+        // forma maior que a casa: cortada na beirada dela
+        cut(i, turn, m, r) {
+          const s = segs[i];
+          const c = s && clipSegs(s.segs, turn, r);
+          if (!c) return false;
+          if (c.length) box[+s.even].push(placeSegs(c, m));
+          return true;
+        },
+        // de mil em mil: um path gigante trava o Illustrator
+        text: () => box.map((list, even) => {
+          let out = '';
+          for (let i = 0; i < list.length; i += 1000) out += `<path${even ? ' fill-rule="evenodd"' : ''} d="${list.slice(i, i + 1000).join('')}"/>`;
+          return out;
+        }).join(''),
+      };
+    };
+    return { defs: maskDefs, flat, pile };
   }
   // lê uma passada de dados (uma casa por pixel) do shader ligado agora
   function readCells(cols, rows) {
@@ -1365,7 +1396,8 @@ export function createTextureEngine(canvas) {
     if (half > 250 || ((W * H) / (cs * cs)) * opts.inks > 90000) return { tooMany: true };
     draw(time());
     if (!inkProg()) return null;
-    const { defs, flat } = svgSymbols();
+    const { defs, flat, pile } = svgSymbols();
+    const square = (r) => [['M', -r, -r], ['L', r, -r], ['L', r, r], ['L', -r, r], ['Z']];
     const { p, u } = inkProg();
     const plan = inkPlan(pal, opts.inks);
     const place = plates(plan.inks.length, opts.inkAngle, opts.inkSlip, W, H);
@@ -1378,6 +1410,8 @@ export function createTextureEngine(canvas) {
       gl.uniform1i(u.uData, 0);
       const { a, x, y } = place[k];
       const out = [];
+      const path = pile();
+      const [co, si] = [Math.cos(a), Math.sin(a)];
       for (let j = 256 - half; j < 256 + half; j++)
         for (let i = 256 - half; i < 256 + half; i++) {
           const o = (j * 512 + i) * 4;
@@ -1390,21 +1424,34 @@ export function createTextureEngine(canvas) {
           if (cx < -cs || cy < -cs || cx > W + cs || cy > H + cs) continue;
           count++;
           const at = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) rotate(${((-a * 180) / Math.PI).toFixed(2)}) scale(${(cs / SZ).toFixed(4)} ${(-cs / SZ).toFixed(4)})`;
+          const g = cs / SZ;
+          const M = [g * co, -g * si, -g * si, -g * co, cx, cy];
           // casa cheia: um tico maior, pra não abrir fresta entre vizinhas
           if (size > 1.95) {
-            out.push(`<rect x="-51" y="-51" width="102" height="102" transform="${at}"/>`);
+            path.raw(placeSegs(square(51), M));
             continue;
           }
           const shape = Math.round((px[o] / 255) * 64);
           const turn = Math.round((px[o + 1] / 255) * 4) * -90;
           const core = (px[o + 3] / 255) * 100;
+          {
+            // a forma, girada em quartos e no tamanho da casa
+            const q = (turn * Math.PI) / 180;
+            const [c2, s2] = [Math.round(Math.cos(q)) * size, Math.round(Math.sin(q)) * size];
+            const [e2, f2] = [-50 * (c2 - s2), -50 * (s2 + c2)];
+            const m = [M[0] * c2 + M[2] * s2, M[1] * c2 + M[3] * s2, -M[0] * s2 + M[2] * c2, -M[1] * s2 + M[3] * c2, M[0] * e2 + M[2] * f2 + cx, M[1] * e2 + M[3] * f2 + cy];
+            if (size > 1 ? path.cut(shape, [c2, s2, -s2, c2, e2, f2], M, 50) : path.put(shape, m)) {
+              if (core > 1) path.raw(placeSegs(square(Math.min(50, core)), M));
+              continue;
+            }
+          }
           const mid = core > 1 ? `<rect x="${(-core).toFixed(1)}" y="${(-core).toFixed(1)}" width="${(core * 2).toFixed(1)}" height="${(core * 2).toFixed(1)}"${size > 1 ? '' : ` transform="${at}"`}/>` : '';
           const use = mid + `<use href="#s${shape}" transform="${size > 1 ? '' : at + ' '}scale(${size.toFixed(3)}) rotate(${turn}) translate(-50 -50)"/>`;
           out.push(size > 1 ? `<g transform="${at}" clip-path="url(#casa)">${use}</g>` : use);
         }
       // multiplicar pede a tinta sem a cor do papel; no escuro a mais clara cobre
       const ink = plan.light ? `rgb(${hexRgb(hex).map((v, i) => Math.round(Math.min(1, v / Math.max(0.02, bg[i])) * 255)).join(',')})` : hex;
-      return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${flat(out.join(''), ink)}</g>`;
+      return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${path.text()}${flat(out.join(''), ink)}</g>`;
     });
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate">${clear ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`}${layers.join('')}</g></svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
@@ -1443,6 +1490,7 @@ export function createTextureEngine(canvas) {
     // um grupo por cor: a casa cheia vira faixa e a cor aparece uma vez só
     const fills = new Map();
     const marks = new Map();
+    const paths = new Map();
     const add = (map, ink, s) => (map.has(ink) ? map.get(ink).push(s) : map.set(ink, [s]));
     const n2 = (v) => String(+v.toFixed(2));
     let count = 0;
@@ -1483,12 +1531,15 @@ export function createTextureEngine(canvas) {
         const g = k * size;
         const [ma, mb, mc, md] = [g * Math.cos(a), -g * Math.sin(a), -g * Math.sin(a), -g * Math.cos(a)];
         const tf = `matrix(${[ma, mb, mc, md].map((v) => +v.toFixed(4))} ${n2(X + cs / 2 - 50 * (ma + mc))} ${n2(Y + cs / 2 - 50 * (mb + md))})`;
-        add(marks, swap ? pal.bg : ink, `<use href="#s${shape}" transform="${tf}"/>`);
+        const own = swap ? pal.bg : ink;
+        if (!paths.has(own)) paths.set(own, symbols.pile());
+        if (paths.get(own).put(shape, [ma, mb, mc, md, X + cs / 2 - 50 * (ma + mc), Y + cs / 2 - 50 * (mb + md)], size <= 1.001)) continue;
+        add(marks, own, `<use href="#s${shape}" transform="${tf}"/>`);
       }
     flush();
     const body =
       [...fills].map(([ink, d]) => `<path fill="${ink}" shape-rendering="crispEdges" d="${d.join('')}"/>`).join('') +
-      [...marks].map(([ink, m]) => `<g fill="${ink}">${symbols.flat(m.join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
+      [...paths].map(([ink, p]) => `<g fill="${ink}">${p.text()}${symbols.flat((marks.get(ink) || []).join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs>${clear ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`}${body}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }

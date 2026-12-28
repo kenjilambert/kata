@@ -1,6 +1,7 @@
 // Acabamento: passa por cima do desenho pronto, igual em Textura, Fontes e
 // Ilusão. Vale na tela, no PNG, no GIF e no vídeo. Tudo zero = nada muda.
 // [chave, pt, en, mín, máx, unidade, faixa da Sorte]
+import { drawWhole } from './bigCanvas.js';
 export const FINISH = [
   ['fZoom', 'Zoom', 'Zoom', -80, 400, '%'],
   ['fTurn', 'Rotação', 'Rotation', -180, 180, '°'],
@@ -192,13 +193,15 @@ export function createFinish2D() {
       }
       if (cv.width !== target.width) cv.width = target.width;
       if (cv.height !== target.height) cv.height = target.height;
-      if (!apply(opts, phase, moving, target, hear)) return;
+      let ok = false;
+      const whole = drawWhole(cv.getContext('webgl2'), cv, () => (ok = apply(opts, phase, moving, target, hear)));
+      if (!ok) return;
       const g = target.getContext('2d');
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'copy';
-      g.drawImage(cv, 0, 0);
+      g.drawImage(whole, 0, 0);
       g.restore();
     },
     dispose() {

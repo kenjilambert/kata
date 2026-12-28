@@ -22,6 +22,7 @@ import { slidePill } from './ui/motion.js';
 import { isDesktop } from './core/desktop.js';
 import { track, trackTab } from './core/usage.js';
 import { initCookies } from './ui/cookies.js';
+import { initSkipLink } from './ui/skipLink.js';
 import { macKeys } from './core/keys.js';
 
 const openOpening = () => showOpening(answerGuide);
@@ -31,6 +32,7 @@ initCustomCursor();
 initPress();
 initHoldPlace();
 watchGallery();
+initSkipLink();
 if (!isDesktop) initCookies();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do

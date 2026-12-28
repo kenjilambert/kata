@@ -33,6 +33,7 @@ import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage } from '../../core/saveImage.js';
 import { createGifButton } from '../../ui/gifButton.js';
+import { createClearVideo } from '../../ui/clearVideo.js';
 import { createDock } from '../../ui/dock.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { wallTextN } from './wall.js';
@@ -575,6 +576,33 @@ export const objectModule = {
       };
       const tick = setInterval(paint, 250);
       paint();
+    }
+    // uma volta sem fundo, em PNGs. Parado, saem 4 segundos do mesmo jeito
+    const clearSecs = () => engine.loopPeriod() || 4;
+    async function recordClear() {
+      const eng = engine;
+      const was = S.bgMode;
+      history.pause(); // trocar o fundo aqui não é mudança da pessoa
+      S.bgMode = 'none';
+      update(false);
+      recRatio = ratio();
+      try {
+        return await new Promise((done, fail) => {
+          const end = async () => {
+            const res = await eng.stopRecording();
+            engine !== eng ? done(null) : res?.blob.size ? done(res.blob) : fail(new Error('sem quadros'));
+          };
+          if (!eng.startRecording({ dims: videoSize(recRatio), period: clearSecs(), onEnd: end })) fail(new Error('não gravou'));
+        });
+      } finally {
+        S.bgMode = was;
+        if (engine === eng) {
+          recRatio = 0;
+          update(false);
+          layout();
+        }
+        history.resume();
+      }
     }
     async function finishVideo() {
       const eng = engine;
@@ -2199,7 +2227,7 @@ export const objectModule = {
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint'))] });
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint')), ...createClearVideo({ name: () => `kata-objeto-${S.shape}`, seconds: clearSecs, loops: () => !!engine.loopPeriod(), locked: () => engine.isRecording() || engine.isStopping(), run: recordClear })] });
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);

@@ -5,7 +5,31 @@
 import { hooks, isDesktop } from './desktop.js';
 
 const KEY = 'kata.exportSize';
-export const PNG_SIZES = [1080, 2160, 3000, 3840, ...(isDesktop ? [6000, 8192] : [])];
+const ALL = [1080, 2160, 3000, 3840, 6000, 8192];
+/** O maior lado que este aparelho aguenta: placa de vídeo e memória. No celular
+    fica em 4K (o iPhone não passa disso num canvas). */
+export function sizeLimit({ texture, memory = 8, phone = false, desktop = false }) {
+  if (desktop) return 8192;
+  if (phone || texture < 6000 || memory < 4) return 3840;
+  return texture < 8192 || memory < 8 ? 6000 : 8192;
+}
+function askLimit() {
+  if (isDesktop || typeof document === 'undefined') return sizeLimit({ desktop: isDesktop, texture: 0 });
+  let texture = 4096;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (gl) {
+      texture = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {
+    /* sem WebGL: fica no 4K */
+  }
+  const phone = matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
+  return sizeLimit({ texture, memory: navigator.deviceMemory, phone });
+}
+export const PNG_MAX = askLimit();
+export const PNG_SIZES = ALL.filter((v) => v <= PNG_MAX);
 const state = { png: 3000, video: 'hd' };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || '{}');

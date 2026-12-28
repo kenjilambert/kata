@@ -30,6 +30,7 @@ import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage } from '../../core/saveImage.js';
 import { createGifButton } from '../../ui/gifButton.js';
+import { createClearVideo } from '../../ui/clearVideo.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
@@ -1026,7 +1027,24 @@ export const typeModule = {
       if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
       const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.sliceMove || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
-      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }) });
+      const clearVideo = createClearVideo({
+        name: () => `kata-fontes-${S.mode}`,
+        seconds: () => engine.period(),
+        locked: () => engine.isRecording(),
+        run: async () => {
+          const eng = engine;
+          if (!eng.isAnimating()) {
+            S.motion = 'wave';
+            update();
+            buildSidebar();
+          }
+          const res = await new Promise((done) => eng.recordLoop(done, videoSize(ratio()), { clear: true }));
+          if (engine !== eng) return null; // aba fechada no meio
+          if (!res?.blob?.size) throw new Error('sem quadros');
+          return res.blob;
+        },
+      });
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo });
       sidebar.appendChild(exportSec.el);
       orderSections(sidebar, { rest: ['tp-motion'] });
 

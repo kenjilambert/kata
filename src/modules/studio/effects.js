@@ -232,9 +232,11 @@ export const EFFECTS = [
       s('grow', 'Ponto cresce', 'Dot grows', [['Não', 'No'], ['Horizontal', 'Horizontal'], ['Pra baixo', 'Down'], ['Do centro', 'From center'], ['No claro', 'In lights']], 0, [0, 0, 0, 1, 2, 3, 4]),
       b('point', 'Ponto vira ícone', 'Dots become icons', 0),
       ...modParams(),
+      b('fit', 'Letra mais cheia no claro', 'Fuller letters in the lights', 0),
     ],
     show: {
       ...modShow,
+      fit: (v) => v.pat === P.letters,
       size: (v) => hasSize(v.pat), order: (v) => v.color === 1 || v.color === 3, flat: (v) => v.color < 2, angle: (v) => hasAngle(v.pat),
       pick: (v) => v.pat === P.icons, turn: (v) => isTile(v.pat), grow: (v) => !isSpread(v.pat), point: (v) => !isTile(v.pat) && v.dot >= 4,
     },

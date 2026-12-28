@@ -9,6 +9,7 @@
 // e engrossa as linhas do Raio X (o WebGL só desenha linha de 1px).
 //   Chapado   — o objeto pintado só com as cores do tema, em áreas lisas e
 //               com uma linha escura onde uma cor encontra a outra
+import { drawWhole } from '../../core/bigCanvas.js';
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
 
@@ -253,10 +254,11 @@ function createGlPost({ onReady } = {}) {
     gl.uniform1i(U.uShapeN, shapeN);
     gl.uniform1i(U.uMix, mix ? 1 : 0);
     gl.uniform1f(U.uLine, line);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return canvas;
+    return drawWhole(gl, canvas, () => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
   }
   // solta o contexto na hora (o navegador só aguenta uns 16 abertos)
   function dispose() {

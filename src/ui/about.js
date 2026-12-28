@@ -42,7 +42,8 @@ const group = (cls, ...items) => {
 function build(cls, onOpening, onCookies, onGuide) {
   const box = document.createElement('footer');
   box.className = cls;
-  const version = document.createElement('span');
+  // a versão leva pro que mudou; no programa é só texto
+  const version = document.createElement(isDesktop ? 'span' : 'a');
   version.className = 'foot-version';
   // dia e hora no relógio de quem está vendo
   const last = document.createElement('time');
@@ -76,6 +77,7 @@ function build(cls, onOpening, onCookies, onGuide) {
   mail.className = 'foot-mail';
   const paint = () => {
     version.textContent = `alpha v0.${VERSION.n}`;
+    if (!isDesktop) version.href = `${tl('page')}#novidades`;
     last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
     when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
     use.textContent = usesCookies ? 'Cookies' : tl('use');

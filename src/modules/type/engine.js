@@ -1425,7 +1425,7 @@ export function createTypeEngine(canvas) {
     const pal = opts.palette;
     c2.setTransform(1, 0, 0, 1, 0, 0);
     c2.globalCompositeOperation = 'source-over';
-    const clear = !!opts.noBg && !opaque;
+    const clear = (!!opts.noBg || !!rec?.clear) && !opaque;
     if (clear) c2.clearRect(0, 0, L.CW, L.CH);
     else {
       c2.fillStyle = pal.bg;
@@ -1787,7 +1787,7 @@ export function createTypeEngine(canvas) {
       return;
     }
     const v = rec.canvas;
-    paint(rec.ctx, getLayout(v.width, v.height, rec.k), rec.from + t, false, true);
+    paint(rec.ctx, getLayout(v.width, v.height, rec.k), rec.from + t, false, !rec.clear);
     finishTo(v, rec.from + t);
     rec.track.requestFrame?.();
     // a prévia mostra o que está sendo gravado, inteiro (o formato pode ter
@@ -1800,7 +1800,8 @@ export function createTypeEngine(canvas) {
   // size: [largura, altura] do vídeo, ou null = o tamanho da prévia. Grava num
   // canvas à parte: a prévia não muda de tamanho e redimensionar a janela no
   // meio não estraga o arquivo
-  function recordLoop(onDone, size = null) {
+  // clear: sem o fundo (só faz sentido em PNG, ver filmFrames)
+  function recordLoop(onDone, size = null, { clear = false } = {}) {
     if (rec || !window.MediaRecorder) return onDone?.(null);
     const recCanvas = document.createElement('canvas');
     [recCanvas.width, recCanvas.height] = size || [canvas.width, canvas.height].map((v) => Math.max(2, Math.round(v / 2) * 2)); // H.264 exige par
@@ -1826,7 +1827,7 @@ export function createTypeEngine(canvas) {
     const now = time();
     // as casas crescem junto com o vídeo, pra ele sair igual à prévia
     const k = size ? Math.max(...size) / Math.max(canvas.width, canvas.height) : 1;
-    rec = { recorder, canvas: recCanvas, ctx: recCtx, k, track: stream.getVideoTracks()[0], start: 0, dur: per, from: Math.ceil(now / per) * per };
+    rec = { recorder, canvas: recCanvas, ctx: recCtx, k, track: stream.getVideoTracks()[0], start: 0, clear, dur: per, from: Math.ceil(now / per) * per };
     try {
       // monta as casas antes de contar o tempo: em 1080p isso demora um pouco
       const L = getLayout(recCanvas.width, recCanvas.height, k);

@@ -144,12 +144,21 @@ float more(int P,vec2 q,vec2 r,float s,vec2 C,float ph){
   if(P==61){ float t=ph*6.2831853; float v=sin(z.x*1.3+t)+sin(z.y*1.1-t)+sin((z.x+z.y)*.8+t)+sin(length(z-C/s)*1.7-t); return clamp(.5+v*.18,0.,1.); }
   return clamp(min(tri(k.x-ph),tri(k.y+ph))*1.7,0.,1.);
 }
+// o tom da casa inteira (no meio dela): ponto a ponto a forma saía cortada
+float cellTone(vec2 id,float s){ vec2 c=(id+.5)*s*uDot; return clamp(lum(SL(vec2(c.x,uRes.y-c.y)/uRes,log2(max(1.,s*uDot*.5))).rgb),0.,1.); }
+// das letras escritas, a que cobre tanto quanto a casa pede: vazia no escuro, cheia no claro
+int fitLetter(float f){
+  int n=max(1,uIn), want=int(clamp(f,0.,.999)*float(n));
+  for(int i=0;i<16;i++){ if(i>=n) break; int under=0; for(int j=0;j<16;j++){ if(j>=n) break; if(uCov[j]<uCov[i]||(uCov[j]==uCov[i]&&j<i)) under++; } if(under==want) return i; }
+  return 0;
+}
 float thresh(vec2 q,float s,vec2 C,float tone,vec2 dotC){
   int P=int(uP[0]); float ph=TURN*uPh/6.2831853; float a=radians(uP[7]);
   if(P<2){
     vec2 id=floor(q/s), f=(q+.5)/s-id; int L;
-    if(P==1) L=int(mod(id.x+id.y*3.,float(max(1,uIn))));
-    else { int m=int(uP[8]); float h=m==1?clamp(tone,0.,.999):hash(id); L=m==2?int(mod(id.x+id.y,float(max(1,uIn)))):int(h*float(max(1,uIn))); }
+    if(P==1&&uP[15]>.5){ float n=float(max(1,uRn-1)), x=cellTone(id,s)*(uP[3]==4.?2.:n); L=fitLetter(x-min(floor(x),n-1.)); }
+    else if(P==1) L=int(mod(id.x+id.y*3.,float(max(1,uIn))));
+    else { int m=int(uP[8]); float h=m==1?min(cellTone(id,s),.999):hash(id); L=m==2?int(mod(id.x+id.y,float(max(1,uIn)))):int(h*float(max(1,uIn))); }
     vec2 g=vec2(f.x,1.-f.y)-.5; if(uP[9]>.5) g=rot(floor(hash(id+3.7)*4.)*1.5707963)*g;
     float v=icon(g+.5,L); return uMv>0.?fract(clamp(v,.001,.999)*.999+0.)+uMv*.18*sin(uPh+hash(id)*6.2831):v;
   }

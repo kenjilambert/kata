@@ -7,6 +7,7 @@
 // Azulejo nas coordenadas dela (anéis do túnel, braços da espiral...). Cada
 // ladrilho = fundo + uma forma do tema numa rotação sorteada, igual ao
 // Azulejo. As formas vêm de uma imagem (atlas.js). Desligado: listras lisas.
+import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
@@ -2246,10 +2247,10 @@ export function createIllusionEngine(canvas) {
     if (wasPlaying) stop();
     try {
       [canvas.width, canvas.height] = sizeFor(viewR, Math.min(longSide, maxSide));
-      draw(t, 4);
+      const whole = drawWhole(gl, canvas, () => draw(t, 4));
       // sem await: toBlob copia a imagem na hora, então o canvas volta já ao
       // tamanho da prévia e nada mais o encontra gigante
-      return new Promise((res) => canvas.toBlob(res, 'image/png'));
+      return new Promise((res) => whole.toBlob(res, 'image/png'));
     } finally {
       tPaused = t;
       restoreView();

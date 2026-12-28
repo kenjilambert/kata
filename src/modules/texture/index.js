@@ -76,7 +76,7 @@ const L = {
     mode2: 'Modo do pincel', brush: 'Tamanho do pincel', eraser: 'Borracha', clearPaint: 'Limpar pintura',
     paintHint: 'Com o pincel ligado, arrastar na imagem pinta. A pintura fica por cima de tudo e sai no PNG, no vídeo e no SVG.',
     mask: 'Texto na imagem', maskOn: 'Recortar com texto', maskText: 'Texto', maskSide: 'A textura fica', ms_in: 'Dentro das letras', ms_out: 'Fora das letras',
-    svg: 'SVG', svgLines: 'O SVG sai nos outros modos; Linhas só em PNG.', svgMany: 'Células demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas',
+    svg: 'SVG', svgLines: 'O SVG sai nos outros modos; Linhas só em PNG.', svgMany: 'Células demais pro SVG: aumente o tamanho da forma.', svgDone: 'SVG com {n} formas, {s}',
     svgSub: 'O SVG sai só com células iguais: deixe "Células que se dividem" em Iguais e "Camada por cima" em Nada, ou use o PNG.',
     h_tone: 'Cada tom pede uma forma: as mais vazias no claro, as mais cheias no escuro.',
     h_halftone: 'A forma cresce onde a imagem é escura, como o halftone de jornal.',
@@ -118,7 +118,7 @@ const L = {
     mode2: 'Brush mode', brush: 'Brush size', eraser: 'Eraser', clearPaint: 'Clear painting',
     paintHint: 'With the brush on, dragging on the picture paints. The painting sits on top of everything and goes into the PNG, video and SVG.',
     mask: 'Text on the picture', maskOn: 'Cut out with text', maskText: 'Text', maskSide: 'The texture stays', ms_in: 'Inside the letters', ms_out: 'Outside the letters',
-    svg: 'SVG', svgLines: 'SVG works in the other modes; Lines is PNG only.', svgMany: 'Too many cells for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes',
+    svg: 'SVG', svgLines: 'SVG works in the other modes; Lines is PNG only.', svgMany: 'Too many cells for SVG: make the shapes bigger.', svgDone: 'SVG with {n} shapes, {s}',
     svgSub: 'SVG only works with even cells: set "Cells that split" to Even and "Layer on top" to None, or use PNG.',
     h_tone: 'Each tone asks for a shape: the emptiest in the light, the fullest in the dark.',
     h_halftone: 'The shape grows where the picture is dark, like newspaper halftone.',
@@ -1114,6 +1114,8 @@ export const textureModule = {
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
           downloadBlob(res.blob, `kata-textura-${S.mode}.svg`);
+          const kb = res.blob.size / 1024;
+          showToast(tl('svgDone').replace('{n}', res.cells.toLocaleString(getLang())).replace('{s}', kb < 1000 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`));
           flashExportSuccess(svgBtn.el);
         },
       });

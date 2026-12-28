@@ -6,6 +6,7 @@
 // steadyRecorder(canvas) devolve algo com a mesma cara do MediaRecorder, ou
 // null se este navegador não monta MP4 (aí quem chama usa o do navegador).
 import { hooks } from './desktop.js';
+import { zipFiles } from './zip.js';
 
 const CODECS = ['avc1.640034', 'avc1.640033', 'avc1.64002a', 'avc1.4d002a', 'avc1.42e02a'];
 const BOXES = [[1920, 1080], [1080, 1920], [1920, 1920], [2560, 2560]];
@@ -185,6 +186,69 @@ function soundTap(track, on, fail) {
 }
 const bytes = (d) => new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength);
 
+let wanted = null; // a próxima gravação sai em PNGs: { fps, name, onFrame }
+export const filmFrames = (o) => (wanted = o);
+
+// A mesma cara do gravador, mas cada quadro vira um PNG transparente e o
+// arquivo é um .zip com todos. O relógio também é o do vídeo.
+function frameRecorder(canvas, { fps, name, onFrame }) {
+  const begin = performance.now();
+  const files = [];
+  let next = 0;
+  let open = 0; // PNGs ainda sendo escritos
+  let failed = null;
+  const track = {
+    kind: 'video',
+    stop() {},
+    requestFrame() {
+      if (rec.state !== 'recording') return;
+      const i = next++;
+      open++;
+      // toBlob copia a imagem na hora: o próximo quadro pode ser desenhado
+      canvas.toBlob((blob) => {
+        open--;
+        if (blob) files[i] = { name: `${name}_${String(i).padStart(4, '0')}.png`, blob };
+        else failed = new Error('quadro vazio');
+      }, 'image/png');
+      onFrame?.(next);
+    },
+  };
+  const rec = {
+    state: 'inactive',
+    mimeType: 'application/zip',
+    steady: true,
+    fps,
+    stream: { getTracks: () => [track], getVideoTracks: () => [track] },
+    ondataavailable: null,
+    onstop: null,
+    onerror: null,
+    now: () => begin + (next * 1000) / fps + (next ? 1e-3 : 0),
+    count: () => next / fps,
+    get busy() {
+      return open > 3;
+    },
+    addEventListener: (name, fn) => name === 'start' && queueMicrotask(fn),
+    start: () => void (rec.state = 'recording'),
+    pause: () => void (rec.state = 'paused'),
+    resume: () => void (rec.state = 'recording'),
+    async stop() {
+      if (rec.state === 'inactive') return;
+      rec.state = 'inactive';
+      onFrame?.(0);
+      try {
+        while (open) await new Promise((r) => setTimeout(r, 20));
+        if (failed) throw failed;
+        rec.ondataavailable?.({ data: await zipFiles(files) });
+      } catch (err) {
+        console.error(err);
+        rec.onerror?.({ error: err });
+      }
+      rec.onstop?.();
+    },
+  };
+  return rec;
+}
+
 /**
  * live: false → quem chama desenha e pede cada quadro (requestFrame); o
  *   relógio é o do vídeo (now()), então a volta fecha exata mesmo se o
@@ -194,6 +258,11 @@ const bytes = (d) => new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLeng
  * sound: a trilha de áudio que vai junto (só com o relógio de verdade).
  */
 export function steadyRecorder(canvas, { live = false, pull = false, sound = null, bits = 16e6, web = false } = {}) {
+  if (wanted) {
+    const o = wanted;
+    wanted = null;
+    return frameRecorder(canvas, o);
+  }
   live ||= pull;
   const own = !web && hooks.film?.(canvas, { live, pull, sound });
   if (own) return own;

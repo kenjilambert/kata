@@ -2406,7 +2406,11 @@ export function createObjectEngine(outputCanvas) {
     const ss = liveComposite && !recorder && !recDims ? Math.max(Math.min(sharp, 0.5), sharp * lean) : sharp;
     const gw = Math.round(w * ss);
     const gh = Math.round(h * ss);
-    if (glCanvas.width !== gw || glCanvas.height !== gh) renderer.setSize(gw, gh, false);
+    // acima de ~33 Mpx o navegador corta a tela da placa: desenha em pedaços
+    const parts = Math.ceil(Math.sqrt((gw * gh) / 32e6));
+    const [tw, th] = [Math.ceil(gw / parts), Math.ceil(gh / parts)];
+    if (glCanvas.width !== tw || glCanvas.height !== th) renderer.setSize(tw, th, false);
+    let shot = glCanvas;
     let cam = camera;
     if (impView) {
       placeOrtho(gw, gh);
@@ -2420,23 +2424,41 @@ export function createObjectEngine(outputCanvas) {
       CU.uOrtho.value = false;
       root.rotation.y = (params.yaw * Math.PI) / 180 + (time * params.speed * Math.PI) / 180 + cheerSpin();
     }
-    renderer.render(scene, cam);
-    if (overlayMesh) {
+    const paint = (over) => {
+      renderer.render(scene, cam);
+      if (!over) return;
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(overlayScene, cam);
       renderer.autoClear = true;
-    }
+    };
+    const whole = (over) => {
+      if (parts < 2) return paint(over), glCanvas;
+      const c = document.createElement('canvas');
+      c.width = gw;
+      c.height = gh;
+      const x = c.getContext('2d');
+      const { offsetX, offsetY } = cam.view;
+      for (let j = 0; j < parts; j++)
+        for (let i = 0; i < parts; i++) {
+          cam.setViewOffset(gw, gh, offsetX + i * tw, offsetY + j * th, tw, th);
+          paint(over);
+          x.drawImage(glCanvas, i * tw, j * th);
+        }
+      cam.setViewOffset(gw, gh, offsetX, offsetY, gw, gh);
+      return c;
+    };
+    shot = whole(!!overlayMesh);
     // raio X: o objeto inteiro bem apagado e, por cima, as arestas de todas
     // as peças (até as de dentro: as linhas não se escondem)
     const xr = xrayTargets();
     if (xr) {
-      fitCanvas(xrayCanvas, gw, gh).drawImage(glCanvas, 0, 0);
+      fitCanvas(xrayCanvas, gw, gh).drawImage(shot, 0, 0);
       const hidden = root.children.filter((o) => o.visible);
       hidden.forEach((o) => (o.visible = false));
       const g = xray.group(xr);
       root.add(g);
-      renderer.render(scene, cam);
+      shot = whole(false);
       root.remove(g);
       hidden.forEach((o) => (o.visible = true));
     }
@@ -2456,9 +2478,9 @@ export function createObjectEngine(outputCanvas) {
     }
     // o objeto, com os efeitos de imagem (contorno, eco, retícula, reflexo).
     // Raio X: as linhas engrossam junto com o tamanho da imagem
-    post.draw(ctx, xr ? post.thicken(glCanvas, w, h) : glCanvas, w, h, params, time, { live: liveComposite });
+    post.draw(ctx, xr ? post.thicken(shot, w, h) : shot, w, h, params, time, { live: liveComposite });
 
-    finishComposite(ctx, w, h, glCanvas);
+    finishComposite(ctx, w, h, shot);
   }
   // grão e legenda, por cima de tudo (src = a silhueta do objeto)
   function finishComposite(ctx, w, h, objCanvas) {
@@ -2828,7 +2850,7 @@ export function createObjectEngine(outputCanvas) {
     const film = recLoop && recorder?.steady;
     if (film && recorder.busy) return void (rafId = requestAnimationFrame(loop));
     // pausado o tempo não anda; mão, empurrão e explosão têm relógio próprio
-    if (lastTs != null && !paused && isAnimated()) time += film ? 1 / 60 : Math.min(0.1, (ts - lastTs) / 1000);
+    if (lastTs != null && !paused && isAnimated()) time += film ? 1 / (recorder.fps || 60) : Math.min(0.1, (ts - lastTs) / 1000);
     lastTs = ts;
     // volta completa: este quadro seria igual ao primeiro, então não entra
     if (recLoop && time - recLoop.t0 >= recLoop.D - 1e-3) {
@@ -3065,7 +3087,9 @@ export function createObjectEngine(outputCanvas) {
         recorder = rec;
         if (period) {
           recLoop = { t0: time, D: period, track: film ? film.stream.getTracks()[0] : track, onEnd };
-          lastTs = null; // o tempo gasto aqui não entra na volta
+          // o tempo gasto aqui não entra na volta. Com o relógio do vídeo o passo
+          // é fixo: zerar repetia o primeiro quadro
+          lastTs = film ? performance.now() : null;
           document.addEventListener('visibilitychange', onRecVisibility);
           renderNow(); // o primeiro quadro é o próprio t0
         }

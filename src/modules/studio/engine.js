@@ -3,6 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
+import { drawWhole } from '../../core/bigCanvas.js';
 import { planOf, rowOf } from './links.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { isDesktop } from '../../core/desktop.js';
@@ -1430,8 +1431,7 @@ export function createPhotoEngine(canvas) {
     try {
       canvas.width = Math.round(W * fit);
       canvas.height = Math.round(H * fit);
-      draw(time());
-      return fn();
+      return fn(drawWhole(gl, canvas, () => draw(time())));
     } finally {
       canvas.width = w;
       canvas.height = h;
@@ -1441,7 +1441,7 @@ export function createPhotoEngine(canvas) {
   }
   function exportPNG(W, H) {
     if (rec) return Promise.resolve(null);
-    return atSize(W, H, () => new Promise((r) => canvas.toBlob(r, 'image/png')));
+    return atSize(W, H, (whole) => new Promise((r) => whole.toBlob(r, 'image/png')));
   }
 
   /** Uma volta inteira em PNGs, quadro a quadro. put(i, blob) recebe cada um. */
