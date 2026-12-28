@@ -24,6 +24,7 @@ const T = {
       studio: ['Studio', 'Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.'],
     },
     dit: ['O que é dither?', 'É um truque pra poucas cores parecerem muitas. Os pontos crescem onde tem luz e encolhem onde tem sombra. De longe, seu olho mistura tudo e vê um degradê. No Kata, cada ponto é uma forma.', 'Passe o mouse ou o dedo na arte.', 'Dá pra testar com uma foto sua no <a href="/dither/">dither online</a>.'],
+    vid: { h: 'Aprenda em cinco vídeos curtos', nav: 'Ver como faz', v: { azulejo: ['Azulejo', 'Monte seu primeiro desenho'], foto: ['Studio', 'Transforme uma foto em arte'], estampa: ['Mosaico', 'Faça uma estampa e veja no tecido'], letras: ['Fontes', 'Escreva com formas que se mexem'], labirinto: ['Labirinto', 'Faça um vídeo em loop'] } },
     ask: 'Perguntas',
     more: {
       h: 'O que é o Kata', lead: 'O Kata é um gerador procedural de texturas, padrões e dither, com um editor pra distorcer suas fotos e vídeos. É grátis e foi feito por Kenji Lambert, designer brasileiro.',
@@ -49,7 +50,7 @@ const T = {
     },
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
     f: { name: 'Nome', mail: 'Seu email', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
-    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["28 de dezembro de 2026","O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
+    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["28 de dezembro de 2026","O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D. Cinco vídeos curtos mostram como usar. E tem um plugin que abre o Kata dentro do Figma, que ainda não está na Community."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
   },
   en: {
@@ -70,6 +71,7 @@ const T = {
       studio: ['Studio', 'Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.'],
     },
     dit: ['What is dithering?', 'It’s a trick that makes a few colors look like many. Dots grow where there’s light and shrink where there’s shadow. From far away, your eye blends them into a gradient. In Kata, every dot is a shape.', 'Move your mouse or finger over the art.', 'Try it with your own photo in the <a href="/en/dither/">online dither tool</a>.'],
+    vid: { h: 'Learn it in five short videos', nav: 'Watch how it works', v: { azulejo: ['Tile', 'Build your first design'], foto: ['Studio', 'Turn a photo into art'], estampa: ['Mosaic', 'Make a print and see it on fabric'], letras: ['Type', 'Write with shapes that move'], labirinto: ['Maze', 'Make a video that loops'] } },
     ask: 'Questions',
     more: {
       h: 'What is Kata', lead: 'Kata is a procedural generator of textures, patterns and dithering, with an editor to distort your photos and videos. It’s free and made by Kenji Lambert, a Brazilian designer.',
@@ -95,7 +97,7 @@ const T = {
     },
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
-    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 28, 2026","Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
+    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 28, 2026","Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D. Five short videos show how to use it. And there’s a plugin that opens Kata inside Figma, not in the Community yet."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
   },
 };
@@ -280,6 +282,17 @@ footer{padding:16px 20px 24px}}
 .how li>span{padding-top:.175em;text-wrap:pretty}
 .topic .intro h1{font-size:clamp(44px,7.4cqw,150px);line-height:.98;letter-spacing:-.045em}
 @media(max-width:767px){.how{grid-template-columns:1fr}.how h2{padding:48px 20px 8px}.how ol{padding:20px 20px 48px}.topic .intro h1{font-size:15cqw}}
+.films>div{display:grid;grid-template-columns:3fr 1fr;background:#0a0a0a}
+.films video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#0a0a0a}
+.films video:focus-visible{outline:4px solid #f1eec0;outline-offset:-4px}
+.films ul{display:grid;grid-auto-rows:1fr;margin:0;padding:0;list-style:none}
+.films a{display:flex;flex-direction:column;justify-content:space-between;gap:6px;height:100%;padding:1.1cqw 1.4cqw;background:var(--c);color:#0a0a0a;text-decoration:none}
+.films b{font-size:clamp(22px,2.4cqw,46px);line-height:1;letter-spacing:-.03em}
+.films span{font-size:clamp(14px,1.15cqw,21px);line-height:1.25;text-wrap:balance}
+.films :is(a:hover,a[aria-current]){background:#0a0a0a;color:var(--c)}
+.films a:focus-visible{outline:4px solid #f1eec0;outline-offset:-6px}
+@media(max-width:1100px){.films>div{grid-template-columns:1fr}.films a{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:16px;min-height:60px;padding:16px 2.4cqw}.films b{flex:none;width:6em;font-size:24px}.films span{font-size:17px}}
+@media(max-width:767px){.films a{flex-direction:column;gap:4px;padding:14px 20px}.films b{width:auto}}
 `;
 // os dois jeitos de escrever kata, riscados com barras, quadrados e arcos: a
 // parte da esquerda é a mesma nos dois; a cor marca o que muda
@@ -352,11 +365,23 @@ const foot = (t) => `</main>
 </body>
 </html>
 `;
+// os cinco vídeos: um player grande e a lista ao lado. Sem JS, cada um abre o arquivo
+const films = (t) => {
+  const l = t.html === 'en' ? 'en' : 'pt';
+  const all = Object.entries(t.vid.v);
+  const file = (id, x) => `/sobre/video/${id}-${l}.${x}`;
+  return `<section class="films" id="videos">
+<h2>${t.vid.h}</h2>
+<div><video controls playsinline muted preload="none" width="1920" height="1080" poster="${file(all[0][0], 'webp')}" src="${file(all[0][0], 'mp4')}" aria-label="${all[0][1].join('. ')}"></video>
+<ul>${all.map(([id, [name, say]], i) => `<li style="--c:${['#ea4530', '#3aa1d8', '#f1eec0', '#ea4530', '#3aa1d8'][i]}"><a href="${file(id, 'mp4')}"${i ? '' : ' aria-current="true"'}><b>${name}</b><span>${say}</span></a></li>`).join('')}</ul></div>
+</section>
+`;
+};
 // a página: o que é, como funciona, os dez modos, perguntas e contato
 const page = (t) => `${head(t)}<body>
 <div class="wrap">
 <header class="intro">
-<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
+<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="#videos">${t.vid.nav}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -371,7 +396,7 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 </ol>
 <p class="hint">${t.more.hint}</p>
 </section>
-<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
+${films(t)}<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
 ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${t.html === 'en' ? 'en' : 'pt'}#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}

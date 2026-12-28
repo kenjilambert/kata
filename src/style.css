@@ -4219,7 +4219,6 @@ body {
 .keys-dialog.is-wide dl > * { break-inside: avoid; }
 .keys-dialog.is-wide dl > div { display: flex; gap: 10px; }
 .keys-dialog.is-wide dt { flex: none; min-width: 34px; }
-.keys-dialog.is-wide .keys-guide { margin-bottom: 8px; }
 .keys-dialog h3 { margin: 0 0 4px; font-size: 18px; break-after: avoid; }
 .keys-dialog.is-wide dl { display: block; }
 .keys-dialog.is-wide dl > div { margin-bottom: 8px; }
@@ -6408,7 +6407,11 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .ph-fx.is-in span { color: var(--text); }
 .ph-fx.is-picked span { font-weight: 700; }
 .mode-small.is-guide .pin-ico { display: none; }
-.keys-guide { margin-bottom: 8px; border-radius: 999px; }
+.keys-do { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.keys-do > :last-child { grid-column: 1 / -1; }
+.is-wide > .keys-do { grid-template-columns: 1fr 1fr 1fr; }
+.is-wide > .keys-do > :last-child { grid-column: auto; }
+.keys-guide { border-radius: 999px; text-align: center; text-decoration: none; }
 
 /* guia da primeira visita (ui/guide.js) */
 .guide-ring {

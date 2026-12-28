@@ -383,3 +383,24 @@ if (box) {
     draw(g, u, w, h, fly, walk > 0 && !fly ? t : 0, fly ? Math.sin(t * 70) : 0);
   }, talk);
 }
+
+// os vídeos: clicar na lista troca o que está no player e já toca
+{
+  const film = document.querySelector('.films video');
+  const list = [...document.querySelectorAll('.films a')];
+  const play = (a) => {
+    for (const x of list) x === a ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current');
+    film.poster = a.href.replace('.mp4', '.webp');
+    film.src = a.href;
+    film.setAttribute('aria-label', a.textContent);
+    film.play().catch(() => {});
+    if (film.getBoundingClientRect().top < 0) film.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  };
+  for (const a of list) {
+    a.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      play(a);
+    });
+  }
+}
