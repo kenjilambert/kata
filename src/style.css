@@ -6073,8 +6073,23 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .nd-tip { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text-muted); }
 .nd-host { display: flex; }
 .nd-host > .ph-nodes { flex: 1; min-width: 0; }
-.is-phone .nd-host > .ph-nodes { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); height: 58vh; padding: 10px 12px; background: var(--bg); border-top: 1px solid var(--border); }
-.is-phone .nd-shut { flex: none; width: 44px; height: 44px; }
+/* no celular os Nós tomam o lugar do painel e das abas */
+.is-phone .pp-in-nodes { height: 58dvh; max-height: none; padding: 0; }
+.is-phone .pp-in-nodes > .nd-host { align-items: stretch; padding: 0; overflow: hidden; }
+.is-phone .nd-host > .ph-nodes { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); }
+.is-phone .nd-shut { display: none; }
+.nd-flip { display: flex; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.nd-flip button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.nd-flip button[aria-pressed='true'] { color: var(--text); border-color: var(--accent-2); }
+.nd-flip svg { width: 18px; height: 18px; }
+.ph-start { position: absolute; z-index: 6; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; width: max-content; max-width: calc(100% - 24px); cursor: default; }
+.ph-start > input { display: none; }
+.ph-start > * { white-space: nowrap; }
+.ph-start.is-blank { bottom: 50%; transform: translate(-50%, 50%); }
+.ph-start button { min-height: 44px; border-radius: 999px; padding: 0 18px; font-size: 14px; font-weight: 700; }
+.ph-start button:not([class*='primary']) { background: var(--bg); color: var(--text); border-color: var(--bg); }
+:fullscreen > .ph-start { display: none; }
+.is-typing .nd-flip { display: none; }
 .is-phone .nd-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .is-phone .nd-bar > * { flex: none; }
 .is-phone .nd-bar > .control { width: 170px; }

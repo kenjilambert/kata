@@ -1,49 +1,19 @@
-// A peça que abre o Studio explica o que ele faz numa olhada: a mesma foto,
-// metade como veio e metade com efeito, e a palavra. Um assunto só, um efeito só.
-// A folha se refaz em qualquer proporção.
+// A peça que abre o Studio explica o que ele faz numa olhada: uma foto, um efeito.
+// É uma camada só, pra ninguém ter que adivinhar qual foto o efeito pega.
 import { makeFx, valuesOf, P } from './effects.js';
-import { newForm, newText, unitOf } from './pieces.js';
 import { fillBox } from './layouts.js';
 
-const WORD = 'KATA';
 export const OPEN_PHOTO = 'lens';
 const FOCUS = [0.47, 0.51];
-export const openingStack = () => [makeFx('gouge', { gap: 16, kind: 3, col: 2 })];
-/** A abertura de antes, guardada no navegador de quem já usou: troca pela nova. */
-export const oldOpening = (stack) => stack.length === 2 && stack[0].id === 'tune' && stack[1].id === 'dither' && valuesOf(stack[1]).size === 14 && valuesOf(stack[1]).pat === P.icons;
+export const openingStack = () => [makeFx('gouge', { gap: 13, kind: 3, col: 2, con: 100, edge: 60 })];
+/** Aberturas de antes, guardadas no navegador de quem já usou: trocam pela nova. */
+export const oldOpening = (stack) => (stack.length === 2 && stack[0].id === 'tune' && stack[1].id === 'dither' && valuesOf(stack[1]).size === 14 && valuesOf(stack[1]).pat === P.icons) || (stack.length === 1 && stack[0].id === 'gouge' && valuesOf(stack[0]).gap === 16 && valuesOf(stack[0]).con === 150);
+/** O efeito ainda é o do exemplo, sem ninguém ter mexido. */
+export const isOpeningStack = (stack) => JSON.stringify(stack.map((f) => [f.id, valuesOf(f)])) === JSON.stringify(openingStack().map((f) => [f.id, valuesOf(f)]));
 
-/** Onde cada coisa vai. r: largura sobre altura. aspect: a da palavra. */
-export function openingPlan(r, aspect) {
-  const wide = r >= 1.15;
-  // em pé, a palavra mora embaixo; deitada, ao lado
-  const side = wide ? Math.max(r - 1.12, r * 0.4) : 0;
-  const gap = (wide ? Math.min(side, 1) : r) * 0.055;
-  // a palavra ocupa a faixa de ponta a ponta
-  const low = wide ? 0 : Math.min(0.5, (r - gap * 2) / aspect + gap * 2);
-  const art = { l: side, r, t: 0, b: 1 - low };
-  const band = wide ? { l: 0, r: side, t: 0, b: 1 } : { l: 0, r, t: 1 - low, b: 1 };
-  const pad = gap;
-  const h = Math.min(band.b - band.t - pad * 2, (band.r - band.l - pad * 2) / aspect);
-  const word = { l: band.l + pad, r: band.l + pad + h * aspect, t: band.b - pad - h, b: band.b - pad };
-  return { art, band, word };
-}
+/** A camada do exemplo, cobrindo a folha inteira. make: newLayer do Studio. */
+export const openingLayers = (make, r) => [make('sample:' + OPEN_PHOTO, { ...fillBox({ asp: r }, { l: 0, r, t: 0, b: 1 }, 1, FOCUS), auto: false, set: true })];
 
-const put = (box, r, aspect = 1) => {
-  const [w, h] = [box.r - box.l, box.b - box.t];
-  const u = unitOf(r, aspect);
-  return { x: ((box.l + box.r) / 2 / r - 0.5) * 100, y: ((box.t + box.b) / 2 - 0.5) * 100, zoom: 100, sx: (100 * w) / (u * aspect), sy: (100 * h) / u };
-};
-
-/** As camadas, de baixo pra cima. make: newLayer do Studio. */
-export function openingLayers(make, r, aspect) {
-  const p = openingPlan(r, aspect);
-  const over = { top: true, auto: false, set: true };
-  const photo = fillBox({ asp: r }, p.art, 1, FOCUS);
-  return [
-    make('sample:' + OPEN_PHOTO, { ...photo, auto: false, set: true }),
-    // a mesma foto no mesmo lugar, sem efeito, só até o meio
-    make('sample:' + OPEN_PHOTO, { ...over, ...photo, cr: 100 - (photo.cl + (100 - photo.cl - photo.cr) / 2) }),
-    make('form:open-band', { ...over, t: newForm({ form: 'rect', ink: 1 }), ...put(p.band, r) }),
-    make('text:open-word', { ...over, t: newText({ s: WORD, ink: 0 }), ...put(p.word, r, aspect) }),
-  ];
-}
+const EXAMPLE = new Set(['sample:' + OPEN_PHOTO, 'form:open-band', 'text:open-word']);
+/** Na folha só tem coisa do exemplo: a foto da pessoa pode tomar o lugar. */
+export const isExample = (layers) => layers.length > 0 && layers.every((l) => EXAMPLE.has(l.src));

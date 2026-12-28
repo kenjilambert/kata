@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packShapes, openShapes } from '../src/modules/studio/shapepack.js';
 import { makeFx, valuesOf, cleanStack } from '../src/modules/studio/effects.js';
-import { oldOpening, openingPlan } from '../src/modules/studio/opening.js';
+import { oldOpening, openingLayers, openingStack, isOpeningStack, isExample } from '../src/modules/studio/opening.js';
 
 const mask = (x) => ({ kind: 'mask', maskDataUrl: 'data:image/png;base64,' + x });
 test('pacote de formas: forma própria, ordem e tamanhos chegam iguais em outro navegador', () => {
@@ -30,11 +30,17 @@ test('Forma por tom de antes abre com as cinco faixas iguais', () => {
   assert.deepEqual([v.zHue, v.zCon], [40, -20]);
   assert.deepEqual([v.t1, v.t2, v.t3, v.t4], [20, 40, 60, 80]);
 });
-test('abertura do Studio: palavra dentro da faixa em qualquer proporção', () => {
-  for (const r of [0.45, 0.8, 1, 1.3, 1.78, 2.6]) {
-    const { art, band, word } = openingPlan(r, 2.5);
-    assert.ok(word.l >= band.l && word.r <= band.r + 1e-9 && word.t >= band.t - 1e-9 && word.b <= band.b, String(r));
-    assert.ok(art.r - art.l > 0.2 && art.b - art.t > 0.2);
+test('abertura do Studio: uma foto só, e a da pessoa toma o lugar', () => {
+  const make = (src, over) => ({ src, ...over });
+  for (const r of [0.45, 1, 2.6]) {
+    const got = openingLayers(make, r);
+    assert.equal(got.length, 1);
+    assert.ok(isExample(got));
   }
-  assert.equal(oldOpening([makeFx('gouge')]), false);
+  assert.equal(isExample([...openingLayers(make, 1), make('photo:1')]), false);
+  assert.equal(isExample([]), false);
+  assert.ok(isOpeningStack(openingStack()));
+  assert.equal(isOpeningStack([makeFx('gouge')]), false);
+  assert.ok(oldOpening([makeFx('gouge', { gap: 16, kind: 3, col: 2 })]));
+  assert.equal(oldOpening(openingStack()) || oldOpening([makeFx('gouge')]), false);
 });

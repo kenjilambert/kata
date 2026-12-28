@@ -41,7 +41,7 @@ import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PA
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
-import { openingLayers, openingStack, oldOpening } from './opening.js';
+import { openingLayers, openingStack, oldOpening, isOpeningStack, isExample } from './opening.js';
 import { scoreResult, hexToRgb, toneRamp, swapRamp } from './dither.js';
 import { openSound } from './sound.js';
 import { openStage } from './stage.js';
@@ -85,7 +85,7 @@ import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreS
 const L = {
   pt: {
     clearAll: 'Apagar tudo', cleared: 'Tudo apagado. O Voltar traz de novo.', blank: 'Fundo',
-    tab_nodes: 'Nós', shpSave: 'Salvar pacote', shpOpen: 'Abrir pacote', shpHint: 'O pacote leva as formas, inclusive as suas, a ordem e o tamanho de cada faixa.', shpBad: 'Esse arquivo não é um pacote de formas do Kata.', fromPhoto: 'Cores da foto', fromPhotoNone: 'Ponha uma foto na peça pra tirar as cores dela.', rect: 'Retângulo', addText: '+ Texto', tab_cam: 'Câmera', camOpen: 'Abrir câmera', camOpening: 'Abrindo a câmera', camAgain: 'Tirar outra', camShot: 'Tirar foto', camRec: 'Gravar vídeo', camStop: 'Parar de gravar', camWait: 'Esperar 3 segundos', camMic: 'Gravar com som', camFlip: 'Virar câmera', camClose: 'Fechar câmera', noCamera: 'Não achei nenhuma câmera neste aparelho.', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', tab_add: 'Adicionar', tab_fx: 'Efeitos', tab_light: 'Luz', tab_brush: 'Pincel', tab_motion: 'Movimento', tab_plan: 'Blueprint', b_center: 'Centro', b_push: 'Empurrar', b_paint: 'Pintar', b_erase: 'Apagar', acts: 'Ações', harmony: 'Harmonia', undo: 'Desfazer', redo: 'Refazer', before: 'Segure pra ver sem efeitos', moreMenu: 'Mais', out: 'Salvar', toGallery: 'Abrir a Galeria', fxBefore: 'Aplicar antes', fxAfter: 'Aplicar depois', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
+    tab_nodes: 'Nós', toKnobs: 'Ajustes', ways: 'Jeito de trabalhar', mineNow: 'Usar minha foto', emptyNow: 'Começar vazio', shpSave: 'Salvar pacote', shpOpen: 'Abrir pacote', shpHint: 'O pacote leva as formas, inclusive as suas, a ordem e o tamanho de cada faixa.', shpBad: 'Esse arquivo não é um pacote de formas do Kata.', fromPhoto: 'Cores da foto', fromPhotoNone: 'Ponha uma foto na peça pra tirar as cores dela.', rect: 'Retângulo', addText: '+ Texto', tab_cam: 'Câmera', camOpen: 'Abrir câmera', camOpening: 'Abrindo a câmera', camAgain: 'Tirar outra', camShot: 'Tirar foto', camRec: 'Gravar vídeo', camStop: 'Parar de gravar', camWait: 'Esperar 3 segundos', camMic: 'Gravar com som', camFlip: 'Virar câmera', camClose: 'Fechar câmera', noCamera: 'Não achei nenhuma câmera neste aparelho.', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', tab_add: 'Adicionar', tab_fx: 'Efeitos', tab_light: 'Luz', tab_brush: 'Pincel', tab_motion: 'Movimento', tab_plan: 'Blueprint', b_center: 'Centro', b_push: 'Empurrar', b_paint: 'Pintar', b_erase: 'Apagar', acts: 'Ações', harmony: 'Harmonia', undo: 'Desfazer', redo: 'Refazer', before: 'Segure pra ver sem efeitos', moreMenu: 'Mais', out: 'Salvar', toGallery: 'Abrir a Galeria', fxBefore: 'Aplicar antes', fxAfter: 'Aplicar depois', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_blocks: 'Peças', s_mural: 'Azulejos', s_maze: 'Anéis', s_cube: 'Cubo', s_waves: 'Ondas', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
     adjust: 'Luz e cor da camada', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar em pé', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Desfoque', resetLight: 'Voltar ao original', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Quanto detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Pontilhar, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Voltar pro lugar', layersFull: 'Já são 6 fotos, o limite.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Mistura com a de baixo', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Giro', auto: 'Acertar a luz', neg: 'Negativo', flip: 'Espelhar', cut: 'Tirar fundo', cutTol: 'Quanto tira', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
@@ -105,7 +105,7 @@ const L = {
   },
   en: {
     clearAll: 'Clear all', cleared: 'All cleared. Undo brings it back.', blank: 'Background',
-    tab_nodes: 'Nodes', shpSave: 'Save pack', shpOpen: 'Open pack', shpHint: 'The pack carries the shapes, yours included, their order and the size of each band.', shpBad: 'That file is not a Kata shape pack.', fromPhoto: 'Colors from photo', fromPhotoNone: 'Add a photo to the piece to take its colors.', rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'Hold to see without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
+    tab_nodes: 'Nodes', toKnobs: 'Controls', ways: 'Way of working', mineNow: 'Use my photo', emptyNow: 'Start empty', shpSave: 'Save pack', shpOpen: 'Open pack', shpHint: 'The pack carries the shapes, yours included, their order and the size of each band.', shpBad: 'That file is not a Kata shape pack.', fromPhoto: 'Colors from photo', fromPhotoNone: 'Add a photo to the piece to take its colors.', rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'Hold to see without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_blocks: 'Blocks', s_mural: 'Tiles', s_maze: 'Rings', s_cube: 'Cube', s_waves: 'Waves', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
     adjust: 'Photo light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip upside down', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Back to original', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or a Tile shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file is not a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Turn 90°', backHome: 'Back in place', layersFull: 'That is 6 photos, the limit.', factsShort: 'Facts', chosen: 'Selected', blend: 'Mix with the one below', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Turn', auto: 'Fix the light', neg: 'Negative', flip: 'Flip', cut: 'Remove background', cutTol: 'How much', shape: 'Crop to an icon', shapeN: 'Which icon',
@@ -719,16 +719,33 @@ export const studioModule = {
     const openSig = () => JSON.stringify(S.layers.map((l, i) => (i ? [l.src, l.t, l.x, l.y, l.zoom, l.sx, l.sy, l.rot, l.on, l.op, l.blend] : [l.src, l.x, l.y, l.zoom, l.rot])));
     const isOpening = () => !!openAs && openAs === openSig();
     function placeOpening(r) {
-      S.layers = openingLayers(newLayer, r, measure(textPiece({ s: 'KATA', ink: 0 })));
+      S.layers = openingLayers(newLayer, r);
       openAs = openSig();
     }
-    // entrou coisa da pessoa: o exemplo sai inteiro e fica só o lugar da foto
+    // entrou coisa da pessoa: o exemplo sai inteiro, com o efeito dele, e a foto cobre a folha
+    const isBlank = () => S.layers.length === 1 && S.layers[0].src.startsWith('form:') && [tl('blank'), 'Fundo', 'Background'].includes(S.layers[0].name);
     function leaveOpening() {
-      if (!isOpening()) return;
-      S.layers = S.layers.slice(0, 1);
+      if (!isExample(S.layers) && !isBlank()) return;
+      if (isOpeningStack(S.stack)) (S.stack = []), (openFx = null);
+      // sem corrigir a luz: a foto entra como ela é
+      S.layers = [newLayer('sample:' + START, { auto: false })];
       sel = 0;
       many.clear();
       openAs = '';
+    }
+    // na entrada: a foto da pessoa ou a folha vazia, em um toque
+    const minePick = filePick('image/*', (list) => here() && useFiles(list), true);
+    const startBar = div('ph-start');
+    startBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    function paintStart() {
+      const blank = isBlank();
+      if ((!blank && !isExample(S.layers)) || busyRec()) return startBar.remove();
+      const key = getLang() + blank;
+      if (startBar.isConnected && startBar.dataset.key === key) return;
+      startBar.dataset.key = key;
+      startBar.classList.toggle('is-blank', blank);
+      startBar.replaceChildren(minePick, createButton({ label: tl('mineNow'), variant: 'primary', onClick: () => minePick.click() }).el, ...(blank ? [] : [createButton({ label: tl('emptyNow'), onClick: clearAll }).el]));
+      previewWrap.append(startBar);
     }
     // folha em branco. O Voltar traz tudo de novo
     function clearAll() {
@@ -1848,7 +1865,7 @@ export const studioModule = {
     const heldNow = () => Object.fromEntries(HELD.map((k) => [k, S[k]]));
     const snap = () => ({
       // a de abertura se refaz na tela: guardada sempre igual, virar o celular não vira versão
-      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1, 2.5) } : rest))(S),
+      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1) } : rest))(S),
       ...(isOpening() && { open: true }),
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
@@ -1862,7 +1879,7 @@ export const studioModule = {
         const openAt = S.stack.indexOf(openFx);
         const { format } = S;
         Object.assign(S, cleanState(p.state), heldNow());
-        if (p.open === true && oldOpening(S.stack)) Object.assign(S, { stack: openingStack(), layers: openingLayers(newLayer, 1, 2.5) });
+        if (p.open === true) Object.assign(S, { layers: openingLayers(newLayer, 1) }, oldOpening(S.stack) && { stack: openingStack() });
         openAs = p.open === true ? openSig() : '';
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
@@ -2151,7 +2168,7 @@ export const studioModule = {
       return b;
     }
     function openNodes(on) {
-      if (phone.matches) return goTab(on ? 'nodes' : 'fx');
+      if (phone.matches) return goTab(on ? 'nodes' : wasTab);
       nodesWas = on ? nodesWas || (S.format === FILL_VALUE && !phone.matches && !isFull() ? freeRatio() : 0) : 0;
       nodesOpen = on;
       if (on) (timeOpen = false, picking = false, nodes.refit(), track('nos', 'abrir'));
@@ -5119,9 +5136,12 @@ export const studioModule = {
     }
 
     // ---- celular ----
+    let wasTab = 'fx';
     function goTab(id) {
       if (tab === id && !folded_) return;
       const was = tab;
+      // os Nós ocupam o lugar das abas: ao sair, volta pra ferramenta de antes
+      if (id === 'nodes') wasTab = ['brush', 'cam'].includes(was) ? 'fx' : was;
       tab = id;
       nodesOpen = id === 'nodes';
       if (nodesOpen) (nodes.refit(), track('nos', 'abrir'));
@@ -5318,7 +5338,7 @@ export const studioModule = {
     function phonePanel() {
       const l = S.layers[sel];
       if (tab === 'fx') return fxPanel();
-      // os Nós são um jeito de montar a peça, não um efeito: têm a aba deles
+      // os Nós são outro jeito de montar a peça: entram no lugar das abas
       if (tab === 'nodes') return [div('pp-host nd-host', nodes.build())];
       if (tab === 'layers' || tab === 'light') {
         const [stack, spot, adjust] = photoSection();
@@ -5406,9 +5426,22 @@ export const studioModule = {
         );
       }
       const panel = div('pp-panel pp-in-' + tab, ...phonePanel());
-      const names = ['fx', 'add', 'cam', 'layers', 'light', 'nodes', 'brush', 'colors', 'motion', 'format', 'plan', 'presets'];
+      const names = ['fx', 'add', 'cam', 'layers', 'light', 'brush', 'colors', 'motion', 'format', 'plan', 'presets'];
       const tabs = createTabBar(names.map((id) => ({ id, name: tl('tab_' + id) })), tab, (id) => (id === 'add' ? addSheet() : id === tab ? foldPanel(!folded_) : goTab(id)));
-      sidebar.append(panel, tabs);
+      // os dois jeitos de trabalhar, lado a lado, acima do painel
+      const flip = div('nd-flip');
+      flip.setAttribute('role', 'group');
+      flip.setAttribute('aria-label', tl('ways'));
+      for (const on of [false, true]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = PHONE_ICON[on ? 'nodes' : 'light'];
+        b.append(tl(on ? 'tab_nodes' : 'toKnobs'));
+        b.setAttribute('aria-pressed', String(on === nodesOpen));
+        b.addEventListener('click', () => on !== nodesOpen && openNodes(on));
+        flip.append(b);
+      }
+      sidebar.append(flip, panel, ...(nodesOpen ? [] : [tabs]));
       restoreScroll(sidebar);
       history.refresh();
       pumpThumbs();
@@ -5534,6 +5567,7 @@ export const studioModule = {
       side.hidden = single;
       paintTools();
       paintViewBar();
+      paintStart();
       paintArea();
       paintBox();
       hands.paint();
