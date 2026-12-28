@@ -11,15 +11,15 @@ const LAPS = 'float laps(float n){ return uMv>0.?floor(n+.5)*uPh/6.2831853:0.; }
 export const FIELD_NODES = ({ r, n, s, b, d }) =>
   [
     {
-      id: 'noise', n: ['Ruído', 'Noise'], g: 'field', born: true,
+      id: 'noise', n: ['Noise', 'Noise'], g: 'field', born: true,
       p: [
-        s('kind', 'Tipo', 'Type', [['Nuvem', 'Cloud'], ['Crista', 'Ridged'], ['Bolhas', 'Billow'], ['Fumaça', 'Smoke'], ['Células: distância', 'Cells: distance'], ['Células: borda', 'Cells: edges'], ['Células: tom de cada uma', 'Cells: one tone each'], ['Células macias', 'Smooth cells'], ['Chiado', 'Static']], 0),
+        s('kind', 'Tipo', 'Type', [['Nuvem', 'Cloud'], ['Ridged', 'Ridged'], ['Billow', 'Billow'], ['Fumaça', 'Smoke'], ['Voronoi: distância', 'Voronoi: distance'], ['Voronoi: borda', 'Voronoi: edges'], ['Voronoi: um tom por célula', 'Voronoi: one tone per cell'], ['Voronoi macio', 'Smooth Voronoi'], ['Chiado', 'Static']], 0),
         r('size', 'Tamanho', 'Size', 2, 4000, 1, 260, 'px', 80, 500),
         n('det', 'Detalhe', 'Detail', 1, 10, 1, 4, 2, 7),
-        r('rough', 'Aspereza', 'Roughness', 0, 100, 1, 50, '%', 30, 70),
-        r('lac', 'Salto entre detalhes', 'Lacunarity', 110, 600, 1, 200, '%', 170, 260),
+        r('rough', 'Roughness', 'Roughness', 0, 100, 1, 50, '%', 30, 70),
+        r('lac', 'Lacunarity', 'Lacunarity', 110, 600, 1, 200, '%', 170, 260),
         r('warp', 'Distorcer', 'Distort', 0, 1000, 1, 0, '%', 0, 200),
-        r('jit', 'Desordem', 'Randomness', 0, 100, 1, 100, '%', 40, 100),
+        r('jit', 'Randomness', 'Randomness', 0, 100, 1, 100, '%', 40, 100),
         s('met', 'Jeito de medir', 'Distance type', [['Redondo', 'Round'], ['Quadrado', 'Square'], ['Losango', 'Diamond']], 0),
         r('con', 'Contraste', 'Contrast', 0, 1000, 1, 100, '%', 80, 300),
         r('bal', 'Mais claro ou escuro', 'Lighter or darker', -100, 100, 1, 0, '%', -20, 20),
@@ -53,7 +53,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
     {
       id: 'rand', n: ['Sorteio por célula', 'Random per cell'], g: 'field', born: true, ramp: 'order',
       p: [
-        s('kind', 'Cada célula tem', 'Each cell has', [['Um tom sorteado', 'A random tone'], ['Uma cor do tema', 'A theme color'], ['Degradê de lado', 'Gradient across'], ['Degradê pra cima', 'Gradient upwards'], ['Do meio pra fora', 'From the center out'], ['O lugar dela na imagem', 'Its place in the image'], ['Sim e não', 'On and off']], 0),
+        s('kind', 'Cada célula tem', 'Each cell has', [['Um tom sorteado', 'A random tone'], ['Uma cor do tema', 'A theme color'], ['Gradiente de lado', 'Gradient across'], ['Gradiente pra cima', 'Gradient upwards'], ['Do meio pra fora', 'From the center out'], ['O lugar dela na imagem', 'Its place in the image'], ['Sim e não', 'On and off']], 0),
         r('size', 'Largura', 'Width', 2, 4000, 1, 160, 'px', 60, 300),
         r('tall', 'Altura da célula', 'Cell height', 5, 1000, 1, 100, '%', 40, 160),
         r('slip', 'Tijolo', 'Brick offset', 0, 100, 1, 0, '%', 0, 50),
@@ -144,7 +144,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
           if($inv>.5) v=1.-v; return vec4(mix(o,vec3(v),$mix*.01),1.); }`,
     },
     {
-      id: 'normal', n: ['Relevo em cores', 'Normal map'], g: 'field', mip: true,
+      id: 'normal', n: ['Normal map', 'Normal map'], g: 'field', mip: true,
       p: [
         r('amt', 'Força', 'Strength', 0, 2000, 1, 200, '%', 80, 500),
         r('size', 'Tamanho do detalhe', 'Detail size', 1, 80, 1, 2, 'px', 1, 8),
@@ -181,9 +181,9 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
           vec3 c=o*($amb*.01+df*sh*$lit*.01)+sp*sh; return vec4(mix(o,clamp(c,0.,1.),$mix*.01),1.); }`,
     },
     {
-      id: 'auto', n: ['Contraste sozinho', 'Normalize'], g: 'field', mip: true,
+      id: 'auto', n: ['Normalize', 'Normalize'], g: 'field', mip: true,
       p: [
-        r('fine', 'Atenção ao detalhe', 'Attention to detail', 0, 100, 1, 50, '%', 30, 80),
+        r('fine', 'Contraste no detalhe', 'Detail contrast', 0, 100, 1, 50, '%', 30, 80),
         r('lo', 'Preto vira', 'Black becomes', 0, 100, 1, 0, '%', 0, 20),
         r('up', 'Branco vira', 'White becomes', 0, 100, 1, 100, '%', 80, 100),
         b('each', 'Cada cor por si', 'Each color on its own'),
@@ -195,7 +195,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
           if($each<.5||$gray>.5){ a=vec3(min(a.r,min(a.g,a.b))); z=vec3(max(z.r,max(z.g,z.b))); } vec3 c=$gray>.5?vec3(lum(o)):o; c=clamp((c-a)/max(vec3(.004),z-a),0.,1.); return vec4(mix(o,mix(vec3($lo),vec3($up),c)*.01,$mix*.01),1.); }`,
     },
     {
-      id: 'morph', n: ['Engordar ou afinar', 'Grow or shrink'], g: 'node', mip: true,
+      id: 'morph', n: ['Dilate e erode', 'Dilate and erode'], g: 'node', mip: true,
       p: [
         r('amt', 'Quanto', 'Amount', -400, 400, 1, 40, 'px', -60, 60),
         s('kind', 'Feitio', 'Shape', [['Redondo', 'Round'], ['Quadrado', 'Square'], ['Losango', 'Diamond'], ['De lado', 'Sideways'], ['Em pé', 'Upright']], 0),
@@ -209,7 +209,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
           if($out>.5) c=abs(c-o); return vec4(mix(S(uv).rgb,c,$mix*.01),1.); }`,
     },
     {
-      id: 'lookup', n: ['Buscar pela segunda', 'Look up by the second'], g: 'node', second: true, needs: true, mip: true,
+      id: 'lookup', n: ['Displace pela segunda', 'Displace by the second'], g: 'node', second: true, needs: true, mip: true,
       p: [
         s('how', 'A segunda diz', 'The second one says', [['Pra onde empurrar', 'Where to push'], ['De que ponto pegar', 'Which point to take'], ['Quanto girar', 'How much to turn'], ['Quanto aproximar', 'How much to zoom']], 0),
         r('amt', 'Força', 'Strength', -1000, 1000, 1, 60, '%', 20, 200),
@@ -247,6 +247,6 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
           vec3 c=mix(S(uv).rgb,textureLod(uJ,uv,0.).rgb,m); return vec4($line>0.?mix(uBg,c,clamp(abs(x)-$line*uU*.5+.5,0.,1.)):c,1.); }`,
     },
     // só passa o fio adiante: serve pra desviar e arrumar o desenho
-    { id: 'pass', n: ['Ponto de passagem', 'Reroute'], g: 'node', pass: true, p: [], glsl: 'vec4 fx(vec2 uv){ return S(uv); }' },
+    { id: 'pass', n: ['Reroute', 'Reroute'], g: 'node', pass: true, p: [], glsl: 'vec4 fx(vec2 uv){ return S(uv); }' },
   ].map((e) => ({ ...e, glsl: keyed(e) }));
 export const FIELD_IDS = ['noise', 'rand', 'coords', 'clock', 'dist', 'normal', 'shade', 'auto', 'morph', 'lookup', 'half', 'pass'];

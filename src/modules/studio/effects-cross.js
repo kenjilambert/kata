@@ -9,7 +9,7 @@ const SHAPE = `bool inShape(vec2 g,float h,float turn){ int L=int(h*float(max(1,
 export const CROSS = ({ r, n, s, b, d }) =>
   [
     {
-      id: 'data', n: ['Arquivo vira distorção', 'File into distortion'], data: true, mip: true, icons: true, ramp: 'order',
+      id: 'data', n: ['Databending com arquivo', 'File databending'], data: true, mip: true, icons: true, ramp: 'order',
       p: [
         s('kind', 'O que os dados fazem', 'What the data does', [['Empurram as linhas', 'Push the rows'], ['Empurram os blocos', 'Push the blocks'], ['Ondulam', 'Ripple'], ['Espectro em relevo', 'Spectrum relief'], ['Viram peças do Kata', 'Become Kata tiles']], 0),
         s('read', 'O que lê do arquivo', 'What it reads', [['Onda', 'Wave'], ['Bytes', 'Bytes'], ['Volume', 'Loudness']], 0),
@@ -40,7 +40,7 @@ export const CROSS = ({ r, n, s, b, d }) =>
           vec2 m=(id+.5)*z/uRes; vec3 ph=SL(vec2(m.x,1.-m.y),log2(z)).rgb; vec3 F=mix(uRamp[A],ph,$photo*.01), G=mix(uRamp[B],ph*.35,$photo*.01); float e=clamp((uCov[L]-icon(q+.5,L))*z*.9+.5,0.,1.); return vec4(mix(G,F,e),1.); }`,
     },
     {
-      id: 'formmosh', n: ['Vídeo que quebra em formas', 'Video that breaks into shapes'], mip: true, hist: true, flow: true, feed: true, icons: true, points: true,
+      id: 'formmosh', n: ['Datamosh em formas', 'Datamosh in shapes'], mip: true, hist: true, flow: true, feed: true, icons: true, points: true,
       p: [
         r('amt', 'Força do movimento', 'Motion strength', 0, 500, 1, 150, '%', 80, 280), r('size', 'Tamanho da forma', 'Shape size', 6, 300, 1, 64, 'px', 28, 120), r('back', 'A imagem volta', 'Image comes back', 0, 100, 1, 8, '%', 3, 18),
         r('self', 'Escorre sozinho', 'Drips on its own', 0, 300, 1, 70, '%', 20, 140), r('dir', 'Pra que lado', 'Which way', 0, 360, 1, 270, '°'), r('part', 'A forma foge do bloco', 'Shape leaves its block', 0, 200, 1, 90, '%', 40, 150), b('turn', 'Girar formas', 'Turn shapes', 1), b('clean', 'Recomeça a cada volta', 'Starts over each loop', 1), d(),
@@ -53,7 +53,7 @@ export const CROSS = ({ r, n, s, b, d }) =>
           mv=floor(mv+vec2(hash(id+m*5.+uFr),hash(id+m*5.+uFr+37.))); if(hash(id*1.7+m*9.+uFr*3.1)<$back*$back*.0006*uDt) return S(uv); return vec4(textureLod(uFeed,uv-mv/uRes,0.).rgb,1.); }`,
     },
     {
-      id: 'swapmosh', n: ['Uma foto derrete na outra', 'One photo melts into another'], pic: true, mip: true, icons: true, points: true,
+      id: 'swapmosh', n: ['Datamosh entre fotos', 'Datamosh between photos'], pic: true, mip: true, icons: true, points: true,
       p: [
         r('at', 'Quanto já derreteu', 'How far it melted', 0, 100, 1, 60, '%', 30, 80), r('amt', 'Força do movimento', 'Motion strength', 0, 500, 1, 120, '%', 60, 260), r('size', 'Bloco', 'Block', 2, 200, 1, 18, 'px', 8, 60),
         r('ink', 'Fica com as cores da primeira', 'Keeps the first colors', 0, 100, 1, 85, '%', 60, 100), r('edge', 'Contorno da outra', 'Edges of the other', 0, 400, 1, 130, '%', 60, 240), r('turn', 'Redemoinho', 'Swirling', 0, 200, 1, 60, '%', 0, 140), r('dir', 'Pra que lado escorre', 'Which way it drips', 0, 360, 1, 270, '°'), r('drip', 'Escorre', 'Drips', 0, 300, 1, 60, '%', 0, 160),
@@ -68,7 +68,7 @@ export const CROSS = ({ r, n, s, b, d }) =>
           vec3 A=MR(u,0.).rgb, D=two(uv,0.), L=two(uv,3.+log2(max(1.,uU))); vec3 o=A+(D-L)*$edge*.01*k; o=mix(D,o,mix(1.,$ink*.01,k)); return vec4(clamp(o,0.,1.),1.); }`,
     },
     {
-      id: 'formtime', n: ['Um instante por forma', 'One moment per shape'], ramp: 'order', hist: true, icons: true, points: true,
+      id: 'formtime', n: ['Slit-scan em formas', 'Slit-scan in shapes'], ramp: 'order', hist: true, icons: true, points: true,
       p: [n('count', 'Formas na largura', 'Shapes across', 1, 40, 1, 7, 4, 14), r('amt', 'Quanto volta no tempo', 'How far back', 0, 100, 1, 80, '%', 50, 100), s('how', 'Quem volta mais', 'Who goes back more', [['Sorteado', 'Random'], ['Da esquerda pra direita', 'Left to right'], ['Do centro pra fora', 'Center out'], ['No escuro', 'In the darks']], 0), r('zoom', 'Aproxima dentro', 'Zoom inside', 0, 200, 1, 25, '%', 0, 80), r('spin', 'Gira a imagem dentro', 'Turns the image inside', -180, 180, 1, 0, '°', -40, 40), r('slide', 'Empurra a imagem dentro', 'Pushes the image inside', 0, 200, 1, 0, '%', 0, 80), r('tint', 'Banho de cor do tema', 'Theme color wash', 0, 100, 1, 0, '%', 0, 50), r('line', 'Linha em volta', 'Outline', 0, 100, 1, 0, '%', 0, 30), b('turn', 'Girar formas', 'Turn shapes', 1), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d()],
       show: { order: (v) => v.tint > 0 || v.line > 0 },
       glsl: `${HIST_GLSL}${SHAPE} vec4 fx(vec2 uv){ float z=uRes.x/$count; vec2 P=uv*uRes/z, id=floor(P), g=fract(P), c=(id+.5)*z/uRes; float h=hash(id+$seed*2.3); bool m=inShape(g,hash(id*1.9+$seed),$turn); int H=int($how+.5); float k=H==0?h:H==1?c.x:H==2?min(1.,length(Q(c))*1.6):1.-lum(S(c).rgb); k=clamp(k,0.,1.)*11.*$amt*.01; if(m) k=11.*$amt*.01-k; vec2 l=(uv-c)*uRes, u=uv; if(m){ l=rot(radians($spin)*(h>.5?1.:-1.))*l/(1.+$zoom*.01); float a=h*6.2831853; l+=vec2(cos(a),sin(a))*z*$slide*.01; u=c+l/uRes; } vec3 o=k<.05?S(u).rgb:hist(clamp(u,.001,.999),k); int R=max(2,uRn); vec3 I=uRamp[1+int(h*37.)%(R-1)]; if(m&&$tint>0.) o=mix(o,I*(.25+1.1*lum(o)),$tint*.01);
@@ -83,8 +83,8 @@ export const CROSS = ({ r, n, s, b, d }) =>
           if(hit<0) return $hole>.5?vec4(uBg,1.):S(uv); return $ink>.5?vec4(uRamp[hit],1.):vec4(S(best).rgb,1.); }`,
     },
     {
-      id: 'dotpush', n: ['Distorção pontilhada', 'Dithered distortion'], mip: true, icons: true, points: true,
-      p: [r('amt', 'Força', 'Strength', 0, 400, 1, 100, '%', 40, 220), n('steps', 'Degraus', 'Steps', 1, 24, 1, 4, 2, 9), r('dot', 'Tamanho do ponto', 'Dot size', 1, 40, 1, 3, 'px', 1, 9), s('pat', 'Pontilhado', 'Dither', [['Grade', 'Grid'], ['Grão', 'Grain'], ['Riscos', 'Lines'], ['Formas do Kata', 'Kata shapes']], 0), s('way', 'Pra onde', 'Direction', [['Uma direção', 'One way'], ['Do centro', 'From center'], ['Em volta', 'Around'], ['Pela inclinação', 'By slope']], 0), r('ang', 'Ângulo', 'Angle', 0, 360, 1, 0, '°'), r('rest', 'Tom que fica parado', 'Tone that stays still', 0, 100, 1, 45, '%', 20, 80), r('con', 'Contraste do mapa', 'Map contrast', 0, 300, 1, 100, '%', 60, 200), r('blur', 'Mapa mais liso', 'Smoother map', 0, 100, 1, 30, '%', 0, 80), r('form', 'Tamanho das formas', 'Shape size', 2, 30, 1, 5, 'x', 3, 14), r('mixn', 'Ponto por ponto', 'Dot by dot', 0, 100, 1, 100, '%', 50, 100), r('split', 'Separa as cores', 'Splits the colors', 0, 100, 1, 0, '%', 0, 50)],
+      id: 'dotpush', n: ['Distorção com dither', 'Dithered distortion'], mip: true, icons: true, points: true,
+      p: [r('amt', 'Força', 'Strength', 0, 400, 1, 100, '%', 40, 220), n('steps', 'Degraus', 'Steps', 1, 24, 1, 4, 2, 9), r('dot', 'Tamanho do ponto', 'Dot size', 1, 40, 1, 3, 'px', 1, 9), s('pat', 'Dither', 'Dither', [['Grade', 'Grid'], ['Grão', 'Grain'], ['Riscos', 'Lines'], ['Formas do Kata', 'Kata shapes']], 0), s('way', 'Pra onde', 'Direction', [['Uma direção', 'One way'], ['Do centro', 'From center'], ['Em volta', 'Around'], ['Pela inclinação', 'By slope']], 0), r('ang', 'Ângulo', 'Angle', 0, 360, 1, 0, '°'), r('rest', 'Tom que fica parado', 'Tone that stays still', 0, 100, 1, 45, '%', 20, 80), r('con', 'Contraste do mapa', 'Map contrast', 0, 300, 1, 100, '%', 60, 200), r('blur', 'Mapa mais liso', 'Smoother map', 0, 100, 1, 30, '%', 0, 80), r('form', 'Tamanho das formas', 'Shape size', 2, 30, 1, 5, 'x', 3, 14), r('mixn', 'Ponto por ponto', 'Dot by dot', 0, 100, 1, 100, '%', 50, 100), r('split', 'Separa as cores', 'Splits the colors', 0, 100, 1, 0, '%', 0, 50)],
       show: { ang: (v) => v.way === 0, form: (v) => v.pat === 3 },
       glsl: `${MIR} float th(vec2 p){ int k=int($pat+.5); if(k==0){ ivec2 q=ivec2(mod(p,8.)); int v=0; for(int i=0;i<3;i++){ int x=(q.x>>i)&1,y=(q.y>>i)&1; v|=((x^y)|(y<<1))<<(4-2*i); } return (float(v)+.5)/64.; } if(k==1) return texelFetch(uNoise,ivec2(mod(p,64.)),0).r*.98+.01; return fract((p.x+p.y)/6.); }
         vec2 way(vec2 uv,float l){ int k=int($way+.5); vec2 q=Q(uv); if(k==0){ float a=radians($ang); return vec2(cos(a),sin(a)); } if(k==1) return normalize(q+1e-4)*min(1.,length(q)*3.); if(k==2) return vec2(-q.y,q.x)*2.4; vec2 e=6.*uU/uRes; vec2 g=vec2(lum(SL(uv+vec2(e.x,0.),3.).rgb)-lum(SL(uv-vec2(e.x,0.),3.).rgb),lum(SL(uv+vec2(0.,e.y),3.).rgb)-lum(SL(uv-vec2(0.,e.y),3.).rgb)); return clamp(g*6.,-1.,1.); }
@@ -97,7 +97,7 @@ export const CROSS = ({ r, n, s, b, d }) =>
       glsl: `${MIR}${COMB} vec4 fx(vec2 uv){ float m=min(uRes.x,uRes.y), sd=$seed*7.3; vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 p=(uv+(vec2(float(i&1),float(i>>1))-.5)*.5/uRes-.5)*uRes/m; vec2 o=p; float g=$only>0.?smoothstep(1.3-$only*.012,.2-$only*.002,length(Q(uv))*1.6):1.; p=mix(o,combed(p,p,sd,int($kind+1.5),$amt*.01,$wob*.01,int($pass+.5),$tooth*.0016),g); vec2 v=(p-o)*$split*.004; vec2 a=p*m/uRes+.5, k=v*m/uRes; c+=$split>0.?vec3(MR(a+k,0.).r,MR(a,0.).g,MR(a-k,0.).b):MR(a,0.).rgb; } return vec4(c*.25,1.); }`,
     },
     {
-      id: 'seams', n: ['Encolher sem cortar', 'Shrink without cropping'], cpu: 'seams', ramp: 'order',
+      id: 'seams', n: ['Seam carving', 'Seam carving'], cpu: 'seams', ramp: 'order',
       p: [s('kind', 'O que some', 'What goes away', [['O vazio some', 'Empty parts go'], ['O vazio engorda', 'Empty parts grow'], ['O detalhe derrete', 'Details melt']], 0), s('dir', 'Direção', 'Direction', [['Na largura', 'Width'], ['Na altura', 'Height']], 0), r('cut', 'Quanto some', 'How much goes', 0, 90, 1, 45, '%', 25, 55), r('pull', 'Exagero', 'Exaggerate', 0, 300, 1, 100, '%', 70, 170), n('again', 'Vezes', 'Times', 1, 6, 1, 1, 1, 2), r('lines', 'Mostra os cortes', 'Show the cuts', 0, 100, 1, 0, '%', 0, 60), r('split', 'Separa as cores', 'Splits the colors', 0, 100, 1, 0, '%', 0, 40), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1)],
       show: { order: (v) => v.lines > 0 },
       glsl: `${MIR} float off(ivec2 p,ivec2 z){ return texelFetch(uAux,clamp(p,ivec2(0),z-1),0).r; } float bil(vec2 uv,ivec2 z){ vec2 q=uv*vec2(z)-.5; ivec2 i=ivec2(floor(q)); vec2 f=fract(q); float o=mix(mix(off(i,z),off(i+ivec2(1,0),z),f.x),mix(off(i+ivec2(0,1),z),off(i+ivec2(1,1),z),f.x),f.y); return o; }

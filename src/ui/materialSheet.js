@@ -13,20 +13,20 @@ import { materialView } from './materialView.js';
 
 const L = {
   pt: {
-    title: 'Material pra 3D', close: 'Fechar', wait: 'Lendo a arte', form: 'Prévia em', ball: 'Bola', cube: 'Cubo', wall: 'Parede', see: 'O que mostrar', all: 'Pronto', color: 'Cor', normal: 'Relevo', height: 'Altura', rough: 'Aspereza', metal: 'Metal', ao: 'Vãos',
+    title: 'Material pra 3D', close: 'Fechar', wait: 'Lendo a arte', form: 'Prévia em', ball: 'Bola', cube: 'Cubo', wall: 'Parede', see: 'O que mostrar', all: 'Pronto', color: 'Cor', normal: 'Normal', height: 'Height', rough: 'Roughness', metal: 'Metallic', ao: 'AO',
     tip: 'O mouse leva a luz. Arraste pra girar.', tipTouch: 'Arraste pra girar e mudar a luz.', repeat: 'Repetições na prévia',
-    from: 'A altura vem de', light: 'Luz', ink: 'Cores', inkH: 'Altura desta cor', amt: 'Força do relevo', soft: 'Arredonda as beiradas', crisp: 'Contraste da altura', detail: 'Detalhe miúdo', invert: 'Trocar alto por baixo',
-    roughAmt: 'Aspereza', roughBy: 'Aspereza muda com a altura', metalIn: 'Onde é metal', none: 'Nada', every: 'Tudo', high: 'No alto', low: 'No baixo', cut: 'Altura do corte', aoAmt: 'Sombra nos vãos',
+    from: 'A altura vem de', light: 'Luz', ink: 'Cores', inkH: 'Altura desta cor', amt: 'Força do normal', soft: 'Arredonda as beiradas', crisp: 'Contraste da altura', detail: 'Detalhe miúdo', invert: 'Trocar alto por baixo',
+    roughAmt: 'Roughness', roughBy: 'Roughness muda com a altura', metalIn: 'Onde é metal', none: 'Nada', every: 'Tudo', high: 'No alto', low: 'No baixo', cut: 'Altura do corte', aoAmt: 'Ambient occlusion',
     seam: 'Emenda', as: 'Já repete', sew: 'Costurar', mirror: 'Espelhar', no: 'Não repete', seamHint: { as: 'O desenho já continua de um lado pro outro.', sew: 'Junta as bordas onde elas são mais parecidas.', mirror: 'Vira a arte em cada lado. Nunca marca a emenda.', no: 'Uma peça só, sem repetir.' },
     app: 'Vai abrir em', gl: 'Blender, Unity, Godot', dx: 'Unreal, 3ds Max', size: 'Tamanho', glb: 'Baixar .glb', zip: 'Baixar imagens (.zip)', busy: 'Montando', files: 'O .glb abre pronto no Blender. O .zip traz cada imagem separada, com a altura em 16 bits.',
     done: 'Material salvo', fail: 'Não deu pra montar o material. Tente um tamanho menor.', noGl: 'Este navegador não mostra a prévia em 3D, mas os arquivos saem iguais.',
-    readme: 'Material feito no Kata, kata.kenjilambert.com\n\nBaseColor: cor. No programa 3D, use como sRGB.\nNormal: relevo ({gl}). Use como Non-Color.\nHeight: altura, 16 bits. Non-Color. Pro Displacement, comece em 0.02.\nRoughness: aspereza. Non-Color.\nMetallic: metal. Non-Color.\nAO: sombra dos vãos. Non-Color.\n\nUse como quiser, em trabalho pago também.\n',
+    readme: 'Material feito no Kata, kata.kenjilambert.com\n\nBaseColor: cor. No programa 3D, use como sRGB.\nNormal: relevo ({gl}). Use como Non-Color.\nHeight: altura, 16 bits. Non-Color. Pro Displacement, comece em 0.02.\nRoughness: Non-Color.\nMetallic: Non-Color.\nAO: sombra dos vãos. Non-Color.\n\nUse como quiser, em trabalho pago também.\n',
   },
   en: {
-    title: '3D material', close: 'Close', wait: 'Reading the art', form: 'Preview on', ball: 'Ball', cube: 'Cube', wall: 'Wall', see: 'Show', all: 'Finished', color: 'Color', normal: 'Normal', height: 'Height', rough: 'Roughness', metal: 'Metal', ao: 'Gaps',
+    title: '3D material', close: 'Close', wait: 'Reading the art', form: 'Preview on', ball: 'Ball', cube: 'Cube', wall: 'Wall', see: 'Show', all: 'Finished', color: 'Color', normal: 'Normal', height: 'Height', rough: 'Roughness', metal: 'Metallic', ao: 'AO',
     tip: 'The mouse moves the light. Drag to turn.', tipTouch: 'Drag to turn and move the light.', repeat: 'Repeats in the preview',
-    from: 'Height comes from', light: 'Light', ink: 'Colors', inkH: 'Height of this color', amt: 'Relief strength', soft: 'Rounds the edges', crisp: 'Height contrast', detail: 'Fine detail', invert: 'Swap high and low',
-    roughAmt: 'Roughness', roughBy: 'Roughness follows height', metalIn: 'Where it is metal', none: 'None', every: 'All', high: 'High parts', low: 'Low parts', cut: 'Cut height', aoAmt: 'Shadow in the gaps',
+    from: 'Height comes from', light: 'Light', ink: 'Colors', inkH: 'Height of this color', amt: 'Normal strength', soft: 'Rounds the edges', crisp: 'Height contrast', detail: 'Fine detail', invert: 'Swap high and low',
+    roughAmt: 'Roughness', roughBy: 'Roughness follows height', metalIn: 'Where it is metal', none: 'None', every: 'All', high: 'High parts', low: 'Low parts', cut: 'Cut height', aoAmt: 'Ambient occlusion',
     seam: 'Seam', as: 'Already tiles', sew: 'Stitch', mirror: 'Mirror', no: 'No repeat', seamHint: { as: 'The drawing already carries on from side to side.', sew: 'Joins the edges where they look most alike.', mirror: 'Flips the art on each side. The seam never shows.', no: 'A single piece, no repeating.' },
     app: 'It will open in', gl: 'Blender, Unity, Godot', dx: 'Unreal, 3ds Max', size: 'Size', glb: 'Download .glb', zip: 'Download images (.zip)', busy: 'Building', files: 'The .glb opens ready in Blender. The .zip has each image on its own, with 16-bit height.',
     done: 'Material saved', fail: "Couldn't build the material. Try a smaller size.", noGl: "This browser can't show the 3D preview, but the files come out the same.",

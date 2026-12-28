@@ -282,7 +282,7 @@ export const BUILTIN_PRESETS = [
   },
   {
     id: 'shape-screen',
-    name: { pt: 'Retícula', en: 'Screen' },
+    name: { pt: 'Halftone', en: 'Halftone' },
     preset: {
       v: 1,
       pattern: KATA_PATTERN,

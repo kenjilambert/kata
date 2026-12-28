@@ -9,15 +9,15 @@ export const SCREEN = ({ r, n, s, b, d }) => [
   {
     // cada ponto da tela é um fósforo de uma cor só, em colunas desencontradas.
     // Ponto forte cresce e gruda no vizinho; o brilho vaza riscado no escuro
-    id: 'crt', g: 'dither', n: ['Tela de tubo', 'CRT screen'], mip: true,
+    id: 'crt', g: 'dither', n: ['Tela CRT', 'CRT screen'], mip: true,
     p: [
       r('size', 'Tamanho do fósforo', 'Phosphor size', 2, 60, 0.5, 9, 'px', 6, 16),
       s('kind', 'Fósforo', 'Phosphor', [['Bolinhas', 'Dots'], ['Barrinhas', 'Slots'], ['Listras', 'Stripes']], 0),
       r('disp', 'Cores fora do lugar', 'Color shift', 0, 400, 1, 60, '%', 0, 160),
       r('gain', 'Luz', 'Light', 20, 400, 1, 135, '%', 100, 210),
-      r('glow', 'Brilho que vaza', 'Glow', 0, 400, 1, 100, '%', 60, 180),
-      r('reach', 'Alcance do brilho', 'Glow reach', 5, 300, 1, 70, '%', 40, 130),
-      r('streak', 'Riscado do brilho', 'Glow streaks', 0, 100, 1, 45, '%', 15, 80),
+      r('glow', 'Glow', 'Glow', 0, 400, 1, 100, '%', 60, 180),
+      r('reach', 'Alcance do glow', 'Glow reach', 5, 300, 1, 70, '%', 40, 130),
+      r('streak', 'Glow riscado', 'Glow streaks', 0, 100, 1, 45, '%', 15, 80),
       r('curve', 'Vidro curvo', 'Curved glass', 0, 100, 1, 0, '%', 0, 35),
       r('roll', 'Faixa que passa', 'Rolling band', 0, 100, 1, 20, '%', 0, 45),
       r('con', 'Contraste', 'Contrast', 20, 400, 5, 125, '%', 100, 190),

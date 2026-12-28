@@ -6,13 +6,13 @@ import { createButton } from './controls/button.js';
 
 const L = {
   pt: {
-    fail: 'Este navegador não ligou o desenho pela placa de vídeo (WebGL). Se outra aba do Kata travou antes, ele pode ter bloqueado: feche e abra o navegador de novo.',
-    lost: 'A placa de vídeo parou de desenhar esta aba. Recarregue a página; se repetir, feche outras abas pesadas.',
+    fail: 'O navegador não conseguiu usar a placa de vídeo (WebGL). Se outra aba do Kata travou antes, feche e abra o navegador de novo.',
+    lost: 'A placa de vídeo parou nesta aba. Recarregue a página. Se acontecer de novo, feche outras abas pesadas.',
     retry: 'Recarregar',
   },
   en: {
-    fail: "This browser didn't start graphics-card drawing (WebGL). If another Kata tab crashed before, it may have blocked it: close and reopen the browser.",
-    lost: 'The graphics card stopped drawing this tab. Reload the page; if it happens again, close other heavy tabs.',
+    fail: "The browser couldn’t use your graphics card (WebGL). If another Kata tab crashed before, close the browser and open it again.",
+    lost: 'The graphics card stopped on this tab. Reload the page. If it happens again, close other heavy tabs.',
     retry: 'Reload',
   },
 };

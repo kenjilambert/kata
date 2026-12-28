@@ -46,16 +46,16 @@ const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', d
 // o que só o Kata faz vem primeiro; depois a distorção, e luz e foco fecham a lista
 export const GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
-  ['node', 'Juntar e contas', 'Mix and math'],
+  ['node', 'Mix e math', 'Mix and math'],
   ['field', 'Mapas e medidas', 'Maps and measures'],
-  ['dither', 'Pontilhar', 'Dither'],
+  ['dither', 'Dither', 'Dither'],
   ['bend', 'Distorcer', 'Distort'],
   ['cross', 'Cruzar', 'Cross'],
   ['break', 'Quebrar', 'Break'],
   ['repeat', 'Repetir', 'Repeat'],
   ['time', 'Tempo', 'Time'],
   ['make', 'Do zero', 'From scratch'],
-  ['grain', 'Grão vivo', 'Live grain'],
+  ['grain', 'Grão que se mexe', 'Moving grain'],
   ['light', 'Brilho e papel', 'Glow and paper'],
   ['image', 'Luz e cor', 'Light and color'],
   ['focus', 'Foco', 'Focus'],
@@ -79,7 +79,7 @@ export const WHERE = [
   ['Chega de cima', 'Arrives from the top'],
   ['Chega do centro', 'Arrives from the center'],
   ['Chega pelo tom', 'Arrives by tone'],
-  ['Em degradê', 'As a gradient'],
+  ['Em gradiente', 'As a gradient'],
   ['Num círculo', 'In a circle'],
   ['Só numa cor', 'One color only'],
   ['A partir de um tom', 'From a tone up'],
@@ -110,7 +110,7 @@ export const PATTERNS = [
   ['grid4', 'Grade 4', 'Grid 4', 'point'],
   ['grid8', 'Grade 8', 'Grid 8', 'point'],
   ['static', 'Chiado', 'Static', 'point'],
-  ['dots', 'Retícula', 'Halftone', 'print'],
+  ['dots', 'Halftone', 'Halftone', 'print'],
   ['lines', 'Linhas', 'Lines', 'print'],
   ['hatch', 'Hachura', 'Hatching', 'print'],
   ['floyd', 'Floyd-Steinberg', 'Floyd-Steinberg', 'spread'],
@@ -204,7 +204,7 @@ const body = (id, h = '') => h + GRAIN_GLSL + GRAIN_FX[id];
 
 export const EFFECTS = [
   {
-    id: 'dither', g: 'dither', n: ['Pontilhar', 'Dither'], mip: true, icons: true, points: true,
+    id: 'dither', g: 'dither', n: ['Dither', 'Dither'], mip: true, icons: true, points: true,
     p: [
       s('pat', 'Padrão', 'Pattern', PATTERNS.map(([, pt, en]) => [pt, en]), 0),
       r('dot', 'Tamanho do ponto', 'Dot size', 1, 24, 1, 3, 'px', 2, 6),
@@ -212,7 +212,7 @@ export const EFFECTS = [
       s('color', 'Cores', 'Colors', COLOR_MODES, 0, [0, 1, 1, 1, 2, 2, 3]),
       n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
       r('flat', 'Áreas lisas', 'Flat areas', 0, 95, 5, 30, '%', 0, 60),
-      r('hard', 'Pontilhado', 'Dither amount', 0, 100, 5, 100, '%', 80, 100),
+      r('hard', 'Força do dither', 'Dither amount', 0, 100, 5, 100, '%', 80, 100),
       r('angle', 'Ângulo', 'Angle', 0, 180, 5, 45, '°'),
       s('pick', 'Qual forma', 'Which shape', [['Sorteada', 'Random'], ['Pelo tom', 'By tone'], ['Em ordem', 'In order']], 0),
       b('turn', 'Girar formas', 'Turn shapes', 0),
@@ -235,9 +235,9 @@ export const EFFECTS = [
   { ...seen, id: 'pore', n: ['Poro', 'Pore'], icons: true, p: [...grain(['Relevo', 'Relief'], 3, 60), b('point', 'Ponto vira ícone', 'Dots become icons', 0)], glsl: body('pore') },
 
   // ---- tempo: o que passou antes na câmera, no vídeo ou no movimento ----
-  { id: 'slit', g: 'time', n: ['Um instante por linha', 'One moment per line'], mip: true, hist: true, p: [s('kind', 'Jeito', 'Style', [['Linhas', 'Lines'], ['Colunas', 'Columns'], ['Anéis', 'Rings'], ['Pelo tom', 'By tone']], 0), r('amt', 'Quanto volta', 'How far back', 0, 100, 5, 100, '%', 50, 100), n('step', 'Degraus', 'Steps', 0, 23, 1, 0, 0, 20)], glsl: HIST_GLSL + GRAIN_FX.slit },
-  { id: 'ghosts', g: 'time', n: ['Vários momentos', 'Many moments'], mip: true, hist: true, p: [n('n', 'Quantos', 'How many', 1, 11, 1, 4, 2, 7), r('fade', 'Some aos poucos', 'Fades out', 0, 100, 5, 30, '%', 0, 80), s('keep', 'Fica o que é', 'Keeps what is', [['Diferente', 'Different'], ['Mais claro', 'Lighter'], ['Mais escuro', 'Darker']], 0)], glsl: HIST_GLSL + GRAIN_FX.ghosts },
-  { id: 'smear', g: 'time', n: ['Quem se mexe borra', 'What moves smears'], mip: true, hist: true, flow: true, p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 40, 100), s('kind', 'Jeito', 'Style', [['Borra', 'Smears'], ['Repete', 'Repeats']], 0)], glsl: HIST_GLSL + GRAIN_FX.smear },
+  { id: 'slit', g: 'time', n: ['Slit-scan', 'Slit-scan'], mip: true, hist: true, p: [s('kind', 'Jeito', 'Style', [['Linhas', 'Lines'], ['Colunas', 'Columns'], ['Anéis', 'Rings'], ['Pelo tom', 'By tone']], 0), r('amt', 'Quanto volta', 'How far back', 0, 100, 5, 100, '%', 50, 100), n('step', 'Degraus', 'Steps', 0, 23, 1, 0, 0, 20)], glsl: HIST_GLSL + GRAIN_FX.slit },
+  { id: 'ghosts', g: 'time', n: ['Múltipla exposição', 'Multiple exposure'], mip: true, hist: true, p: [n('n', 'Quantos', 'How many', 1, 11, 1, 4, 2, 7), r('fade', 'Some aos poucos', 'Fades out', 0, 100, 5, 30, '%', 0, 80), s('keep', 'O que fica', 'What stays', [['Diferente', 'Different'], ['Mais claro', 'Lighter'], ['Mais escuro', 'Darker']], 0)], glsl: HIST_GLSL + GRAIN_FX.ghosts },
+  { id: 'smear', g: 'time', n: ['Motion trail', 'Motion trail'], mip: true, hist: true, flow: true, p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 40, 100), s('kind', 'Jeito', 'Style', [['Borra', 'Smears'], ['Repete', 'Repeats']], 0)], glsl: HIST_GLSL + GRAIN_FX.smear },
 
   // ---- do Kata: a foto cruzada com o que as outras abas fazem ----
   {
@@ -289,7 +289,7 @@ export const EFFECTS = [
       return vec4(o,1.); }`,
   },
   {
-    id: 'grad', g: 'kata', n: ['Degradê do tema', 'Theme gradient'], mip: true, ramp: 'order',
+    id: 'grad', g: 'kata', n: ['Gradiente do tema', 'Theme gradient'], mip: true, ramp: 'order',
     p: [s('kind', 'Desenho', 'Shape', [['Reto', 'Straight'], ['Redondo', 'Round'], ['Manchas', 'Blobs'], ['Raios', 'Rays']], 0), s('mix', 'Junta com a foto', 'Mixes with photo', [['Foto some nele', 'Photo fades into it'], ['Pinta a foto', 'Paints the photo'], ['Nos escuros', 'In the darks'], ['Nos claros', 'In the lights'], ['Soma a luz', 'Adds light']], 0), r('amt', 'Força', 'Strength', 0, 100, 1, 75, '%', 60, 100), r('angle', 'Ângulo', 'Angle', 0, 360, 5, 90, '°'), n('rep', 'Repete', 'Repeats', 1, 12, 1, 1, 1, 4), r('size', 'Tamanho', 'Size', 20, 200, 5, 100, '%', 60, 140), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d()],
     show: { angle: (v) => v.kind === 0 || v.kind === 3 },
     glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int k=int(uP[0]), m=int(uP[1]); float R=float(max(2,uRn)), z=uP[5]*.01, a=radians(uP[3]), ph=TURN*uPh/6.2831853, t;
@@ -314,7 +314,7 @@ export const EFFECTS = [
   // ---- repetir ----
   {
     id: 'echo', g: 'repeat', n: ['Eco', 'Echo'],
-    p: [n('count', 'Cópias', 'Copies', 2, 8, 1, 4, 3, 6), r('dist', 'Distância', 'Distance', 0, 100, 1, 25, '%', 10, 50), r('angle', 'Direção', 'Direction', 0, 360, 5, 0, '°'), r('spin', 'Giro', 'Spin', -90, 90, 1, 0, '°', -25, 25), r('zoom', 'Cresce', 'Grows', -50, 50, 1, 0, '%', -15, 25), s('mix', 'Mistura', 'Blend', [['Mais escuro', 'Darken'], ['Mais claro', 'Lighten'], ['Média', 'Average'], ['Multiplica', 'Multiply']], 0, [0, 1, 1, 2, 2])],
+    p: [n('count', 'Cópias', 'Copies', 2, 8, 1, 4, 3, 6), r('dist', 'Distância', 'Distance', 0, 100, 1, 25, '%', 10, 50), r('angle', 'Direção', 'Direction', 0, 360, 5, 0, '°'), r('spin', 'Giro', 'Spin', -90, 90, 1, 0, '°', -25, 25), r('zoom', 'Cresce', 'Grows', -50, 50, 1, 0, '%', -15, 25), s('mix', 'Mistura', 'Blend', [['Darken', 'Darken'], ['Lighten', 'Lighten'], ['Média', 'Average'], ['Multiply', 'Multiply']], 0, [0, 1, 1, 2, 2])],
     glsl: `vec4 fx(vec2 uv){
       int k=int(uP[0]); float a=radians(uP[2])+TURN*uPh; vec2 dir=vec2(cos(a),sin(a))*uP[1]*.004;
       int mx=int(uP[5]); vec3 o=mx==0?vec3(1.):mx==3?vec3(1.):vec3(0.);
@@ -405,7 +405,7 @@ export const EFFECTS = [
       return SL(vec2(uv.x,min(1.,uv.y+h*uP[0]*.008*(1.-uv.y*.55)*k)),0.); }`, mip: true,
   },
   {
-    id: 'stretch', g: 'bend', n: ['Esticar pixel', 'Pixel stretch'],
+    id: 'stretch', g: 'bend', n: ['Pixel stretch', 'Pixel stretch'],
     p: [s('dir', 'Pra onde', 'Direction', [['Direita', 'Right'], ['Esquerda', 'Left'], ['Cima', 'Up'], ['Baixo', 'Down']], 0), r('from', 'Começa em', 'Starts at', 0, 100, 1, 55, '%', 35, 75), r('wob', 'Ondular', 'Wobble', 0, 100, 5, 0, '%', 0, 60)],
     glsl: `vec4 fx(vec2 uv){ int m=int(uP[0]); bool h=m<2; float a=h?uv.x:uv.y, c=h?uv.y:uv.x; bool inv=m==1||m==3; if(inv) a=1.-a; float p=uP[1]*.01;
       if(a>p){ float k=a-p; c+=sin(k*9.+TURN*uPh)*uP[2]*.0014*smoothstep(0.,.2,k); a=p; } if(inv) a=1.-a; return SL(h?vec2(a,c):vec2(c,a),0.); }`,
@@ -445,17 +445,17 @@ export const EFFECTS = [
       if(hash(id+sd)<uP[1]*.01){ id+=floor((vec2(hash(id*1.3+sd),hash(id*2.1+sd))-.5)*uP[4]); if(uP[2]>.5) f=rot(floor(hash(id+sd*3.)*4.)*1.5707963)*(f-.5)+.5; } return SL(1.-abs(mod((id+f)*s/uRes,2.)-1.),0.); }`,
   },
   {
-    id: 'sort', g: 'break', n: ['Ordenar pixels', 'Pixel sort'], cpu: 'sort',
+    id: 'sort', g: 'break', n: ['Pixel sort', 'Pixel sort'], cpu: 'sort',
     p: [s('dir', 'Direção', 'Direction', [['Deitado', 'Horizontal'], ['Em pé', 'Vertical']], 1), r('lo', 'A partir do tom', 'From tone', 0, 100, 1, 30, '%', 10, 55), r('hi', 'Até o tom', 'To tone', 0, 100, 1, 85, '%', 70, 100), r('len', 'Comprimento', 'Length', 2, 100, 1, 40, '%', 15, 90), b('rev', 'Inverter ordem', 'Reverse order', 0), { ...r('gap', 'Passa por cima do contorno', 'Runs over edges', 0, 100, 1, 45, '%', 0, 30), was: 0 }, r('pull', 'Esticar', 'Stretch', 0, 800, 5, 100, '%', 100, 220), r('wide', 'Grossura da faixa', 'Band width', 1, 80, 1, 1, '', 1, 6)],
     glsl: `vec4 MR(vec2 u,float l){ return SL(1.-abs(mod(u,2.)-1.),l); } vec4 fx(vec2 uv){ ivec2 sz=textureSize(uAux,0); float o=texelFetch(uAux,min(ivec2(uv*vec2(sz)),sz-1),0).r*uP[6]*.01; return MR(uP[0]>.5?vec2(uv.x,uv.y+o/float(sz.y)):vec2(uv.x+o/float(sz.x),uv.y),0.); }`,
   },
   {
-    id: 'split', g: 'break', n: ['Separar cores', 'Color split'],
+    id: 'split', g: 'break', n: ['RGB split', 'RGB split'],
     p: [r('amt', 'Distância', 'Distance', 0, 100, 1, 25, '%', 8, 60), r('angle', 'Direção', 'Direction', 0, 360, 5, 0, '°'), s('kind', 'Jeito', 'Style', [['Reto', 'Straight'], ['Do centro', 'From center'], ['Girando', 'Turning']], 0)],
     glsl: `vec4 fx(vec2 uv){ int m=int(uP[2]); float a=radians(uP[1])+TURN*uPh, k=uP[0]*.0007; vec2 p=Q(uv); vec2 d=vec2(cos(a),sin(a))*k; vec3 o; for(int i=0;i<3;i++){ float f=float(i)-1.; vec2 q=m==0?p+d*f:m==1?p*(1.+f*k*3.):rot(f*k*3.)*p; vec3 c=SL(iQ(q),0.).rgb; if(i==0) o.r=c.r; else if(i==1) o.g=c.g; else o.b=c.b; } return vec4(o,1.); }`,
   },
   {
-    id: 'corrupt', g: 'break', n: ['Arquivo quebrado', 'Broken file'], mip: true,
+    id: 'corrupt', g: 'break', n: ['Glitch de arquivo', 'File glitch'], mip: true,
     p: [r('amt', 'Estrago', 'Damage', 0, 100, 1, 40, '%', 20, 80), r('size', 'Bloco', 'Block', 4, 64, 4, 16, 'px', 8, 40), d()],
     glsl: `vec4 fx(vec2 uv){ float s=max(2.,floor(uP[1]*uU)); vec2 px=uv*uRes, id=floor(px/s); float t=floor(TURN*uPh/6.2831853*8.)*5.; float A=uP[0]*.01;
       float row=floor(id.y/3.); float h=hash(vec2(row,uP[2]+t)); vec2 o=vec2(0.); if(h<A*.7) o.x=(hash(vec2(row,uP[2]*2.+t))-.5)*A*.7*step(hash(vec2(floor(id.x/9.),row+t)),.7);
@@ -473,7 +473,7 @@ export const EFFECTS = [
 
   // ---- luz e papel ----
   {
-    id: 'glow', g: 'light', n: ['Brilho', 'Glow'], mip: true,
+    id: 'glow', g: 'light', n: ['Glow', 'Glow'], mip: true,
     p: [r('amt', 'Força', 'Strength', 0, 200, 5, 80, '%', 90, 240), r('size', 'Tamanho', 'Size', 1, 8, 1, 5, '', 3, 7), r('from', 'A partir do tom', 'From tone', 0, 100, 5, 55, '%', 20, 55), s('col', 'Cor', 'Color', [['Da imagem', 'From image'], ['Cor 1', 'Color 1'], ['Cor 2', 'Color 2'], ['Cor 3', 'Color 3']], 0)],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb, g=vec3(0.); float w=0.; int k=int(uP[1]); float th=uP[2]*.01; for(int i=1;i<9;i++){ if(i>k) break; float l=float(i)*.85+log2(max(1.,uU)); vec2 e=exp2(l)*.5/uRes; vec3 s=(SL(uv+e,l).rgb+SL(uv-e,l).rgb+SL(uv+vec2(e.x,-e.y),l).rgb+SL(uv+vec2(-e.x,e.y),l).rgb)*.25; s*=smoothstep(th*.7,th+.15,lum(s)); g+=s; w+=1.; }
       g/=max(1.,w); int q=int(uP[3]); if(q>0) g=lum(g)*uPal[(q-1)%max(1,uPn)]*1.4; g*=uP[0]*.01*(1.+.35*uMv*sin(uPh)); return vec4(1.-(1.-c)*(1.-clamp(g,0.,1.)),1.); }`,
@@ -497,7 +497,7 @@ export const EFFECTS = [
       vec2 fo=abs(fract(uv*vec2(2.,3.)+.5)-.5)*uRes/uU/vec2(2.,3.); float k=exp(-fo.x*.5)+exp(-fo.y*.5); float si=step(.5,fract(uv.x*2.))*.5+step(.5,fract(uv.y*3.*.5))*.5; c=mix(c*(1.-(si-.5)*.12*uP[2]*.01),pap,clamp(k*(.4+.6*sp),0.,1.)*uP[2]*.006); return vec4(clamp(c,0.,1.),1.); }`,
   },
   {
-    id: 'edgeshade', g: 'light', n: ['Borda escura', 'Dark border'],
+    id: 'edgeshade', g: 'light', n: ['Vinheta', 'Vignette'],
     p: [r('amt', 'Força', 'Strength', 0, 100, 5, 60, '%', 60, 100), r('size', 'Miolo', 'Core', 0, 100, 5, 45, '%', 5, 45), b('light', 'Borda clara', 'Light border', 0)],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; float l=length((uv-uC)*uRes/length(uRes))*1.6; float k=smoothstep(uP[1]*.01,uP[1]*.01+.6,l)*uP[0]*.01; return vec4(uP[2]>.5?1.-(1.-c)*(1.-k):c*(1.-k),1.); }`,
   },
@@ -505,16 +505,16 @@ export const EFFECTS = [
   // ---- imagem ----
   {
     id: 'tune', g: 'image', n: ['Luz e cor', 'Light and color'],
-    p: [r('con', 'Contraste', 'Contrast', -100, 100, 1, 20, '%', 0, 60), r('bri', 'Brilho', 'Brightness', -100, 100, 1, 0, '%', -15, 20), r('mid', 'Meios-tons', 'Midtones', -100, 100, 1, 0, '%', -30, 30), r('sat', 'Saturação', 'Saturation', -100, 200, 5, 0, '%', 0, 120), r('hue', 'Girar cores', 'Turn colors', 0, 360, 5, 0, '°')],
+    p: [r('con', 'Contraste', 'Contrast', -100, 100, 1, 20, '%', 0, 60), r('bri', 'Brilho', 'Brightness', -100, 100, 1, 0, '%', -15, 20), r('mid', 'Tons médios', 'Midtones', -100, 100, 1, 0, '%', -30, 30), r('sat', 'Saturação', 'Saturation', -100, 200, 5, 0, '%', 0, 120), r('hue', 'Girar cores', 'Turn colors', 0, 360, 5, 0, '°')],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; c=pow(max(c,0.),vec3(exp2(-uP[2]*.014))); float k=uP[0]*.01; c=(c-.5)*(k>0.?1.+k*2.:1.+k)+.5+uP[1]*.005; float l=lum(c); c=mix(vec3(l),c,1.+uP[3]*.01); float a=radians(uP[4])+TURN*uPh; if(a!=0.){ vec3 kk=vec3(.57735); c=c*cos(a)+cross(kk,c)*sin(a)+kk*dot(kk,c)*(1.-cos(a)); } return vec4(clamp(c,0.,1.),1.); }`,
   },
   {
-    id: 'detail', g: 'focus', n: ['Realçar', 'Enhance'], mip: true,
+    id: 'detail', g: 'focus', n: ['Sharpen', 'Sharpen'], mip: true,
     p: [r('amt', 'Detalhe', 'Detail', 0, 200, 5, 90, '%', 50, 160), r('size', 'Alcance', 'Reach', 1, 7, 1, 4, '', 3, 6)],
     glsl: `vec4 fx(vec2 uv){ float l=uP[1]+log2(max(1.,uU)); vec2 e=exp2(l)*.4/uRes; vec3 c=SL(uv,0.).rgb; vec3 m=(SL(uv+e,l).rgb+SL(uv-e,l).rgb+SL(uv+vec2(e.x,-e.y),l).rgb+SL(uv+vec2(-e.x,e.y),l).rgb)*.25; return vec4(clamp(c+(lum(c)-lum(m))*uP[0]*.014,0.,1.),1.); }`,
   },
   {
-    id: 'blur', g: 'focus', n: ['Desfocar', 'Blur'],
+    id: 'blur', g: 'focus', n: ['Blur', 'Blur'],
     p: [s('kind', 'Jeito', 'Style', [['Suave', 'Soft'], ['Movimento', 'Motion'], ['Zoom', 'Zoom'], ['Giro', 'Spin']], 0), r('amt', 'Força', 'Strength', 0, 100, 1, 30, '%', 10, 70), r('angle', 'Ângulo', 'Angle', 0, 180, 5, 0, '°')],
     show: { angle: (v) => v.kind === 1 },
     glsl: `vec4 fx(vec2 uv){ int m=int(uP[0]); float A=uP[1]*.001*(1.+.6*uMv*sin(uPh)); vec2 p=Q(uv); vec3 o=vec3(0.); float j=hash(gl_FragCoord.xy); for(int i=0;i<32;i++){ float f=(float(i)+j)/32.; vec2 q; if(m==0){ float a=float(i)*2.39996+j; q=p+vec2(cos(a),sin(a))*sqrt(f)*A*.6; } else if(m==1){ float a=radians(uP[2]); q=p+vec2(cos(a),sin(a))*(f-.5)*A*3.; } else if(m==2) q=p*(1.+(f-.5)*A*6.); else q=rot((f-.5)*A*8.)*p; o+=SL(iQ(q),0.).rgb; } return vec4(o/32.,1.); }`,
@@ -532,7 +532,7 @@ export const EFFECTS = [
       float k=length(vec2(c+2.*f+j-a-2.*d-h,h+2.*i+j-a-2.*b-c)); k=smoothstep(.75,.95,1.-exp(-k*uP[0]*.06)); vec3 o=SL(uv,0.).rgb; int m=int(uP[2]); return vec4(m==0?o*(1.-k):m==1?mix(o,vec3(1.),k):m==2?vec3(1.-k):vec3(k),1.); }`,
   },
   {
-    id: 'levels', g: 'image', n: ['Poucos tons', 'Few tones'],
+    id: 'levels', g: 'image', n: ['Posterizar', 'Posterize'],
     p: [n('n', 'Quantos', 'How many', 2, 10, 1, 4, 3, 6), r('soft', 'Suavizar', 'Soften', 0, 100, 5, 0, '%', 0, 30)],
     glsl: `vec4 fx(vec2 uv){ vec3 c=SL(uv,0.).rgb; float n=uP[0]-1.; vec3 x=c*n, i=floor(x), f=fract(x); float s=max(.004,uP[1]*.005); return vec4((i+smoothstep(vec3(.5-s),vec3(.5+s),f))/n,1.); }`,
   },

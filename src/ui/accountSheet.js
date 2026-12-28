@@ -7,7 +7,7 @@ import { isDesktop } from '../core/desktop.js';
 
 const L = {
   pt: {
-    in: 'Entrar', mine: 'Conta', title: 'Leve sua galeria com você', hint: 'Entre e as peças que você guarda aparecem no celular, no computador, onde for.',
+    in: 'Entrar', mine: 'Conta', title: 'Sua galeria em qualquer aparelho', hint: 'Entre e as peças que você guarda aparecem no celular e no computador.',
     with: 'Continuar com', key: 'Entrar com digital, rosto ou PIN', keyNew: 'Criar conta com digital, rosto ou PIN', keyHow: 'Usa o desbloqueio do seu aparelho. Sem senha e sem email.',
     name: 'Seu nome', first: 'Primeira vez', had: 'Já tenho conta', make: 'Criar conta', close: 'Fechar', privacy: 'O que fica guardado', page: '/privacidade/',
     hi: (n) => `Oi, ${n}`, n: (n) => (n === 1 ? '1 peça na conta' : `${n} peças na conta`), used: (a, b) => `${a} de ${b} MB`,
@@ -21,7 +21,7 @@ const L = {
     e_unknown: 'Não achei uma conta com essa chave. Crie uma em Primeira vez.', e_cancel: 'Entrada cancelada', e_net: 'Sem conexão. Tente de novo.', none: 'Este navegador não aceita digital, rosto ou PIN. Tente num navegador atualizado.',
   },
   en: {
-    in: 'Sign in', mine: 'Account', title: 'Take your gallery with you', hint: 'Sign in and the pieces you save show up on your phone, your computer, anywhere.',
+    in: 'Sign in', mine: 'Account', title: 'Your gallery on any device', hint: 'Sign in and the pieces you save show up on your phone and your computer.',
     with: 'Continue with', key: 'Sign in with fingerprint, face or PIN', keyNew: 'Create an account with fingerprint, face or PIN', keyHow: 'It uses your device unlock. No password, no email.',
     name: 'Your name', first: 'First time', had: 'I have an account', make: 'Create account', close: 'Close', privacy: 'What gets stored', page: '/en/privacy/',
     hi: (n) => `Hi, ${n}`, n: (n) => (n === 1 ? '1 piece in the account' : `${n} pieces in the account`), used: (a, b) => `${a} of ${b} MB`,

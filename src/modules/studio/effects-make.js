@@ -63,7 +63,7 @@ export const MAKE = ({ r, n, s, d }) => {
         r('dir', 'Penteado', 'Combed', 0, 100, 1, 0, '%', 0, 60),
         r('ang', 'Pra que lado', 'Which way', 0, 180, 1, 45, '°'),
         n('rings', 'Contornos', 'Outlines', 1, 8, 1, 2, 1, 5),
-        r('vol', 'Volume', 'Volume', 0, 100, 1, 35, '%', 0, 80),
+        r('vol', 'Volume', 'Shading', 0, 100, 1, 35, '%', 0, 80),
         ...last(),
       ],
       show: { ang: (v) => v.dir > 0 },
@@ -87,7 +87,7 @@ export const MAKE = ({ r, n, s, d }) => {
         r('mix', 'Emaranhado', 'Tangle', 0, 100, 1, 22, '%', 5, 60),
         r('knot', 'Aperta no meio', 'Pinch in the middle', 0, 100, 1, 0, '%', 0, 90),
         r('ang', 'Ângulo', 'Angle', 0, 180, 1, 0, '°'),
-        r('vol', 'Volume', 'Volume', 0, 100, 1, 55, '%', 0, 90),
+        r('vol', 'Volume', 'Shading', 0, 100, 1, 55, '%', 0, 90),
         ...last(),
       ],
       glsl: `vec4 fx(vec2 uv){ float sd=$seed*5.1, k=$pull*.01, W=max(1.,length(uRes)/min(uRes.x,uRes.y)*.72); mat2 M=rot(radians($ang)); vec2 p=M*field(uv); float n=floor($count+.5), px=1.2/min(uRes.x,uRes.y), th=.011*$thick*.01*sqrt(56./n); vec3 c=ground(uv); float x=p.x, f=2.4/($wave*.01), e=mix(1.,.05+.95*smoothstep(0.,.75,abs(x)/W*1.5),$knot*.01), A=$amt*.0018;
@@ -106,7 +106,7 @@ export const MAKE = ({ r, n, s, d }) => {
         r('mess', 'Bagunça', 'Messiness', 0, 100, 1, 85, '%', 50, 100),
         r('wall', 'Parede', 'Wall', 0, 100, 1, 22, '%', 0, 50),
         r('core', 'Tamanho do núcleo', 'Nucleus size', 0, 100, 1, 42, '%', 0, 70),
-        r('vol', 'Volume', 'Volume', 0, 100, 1, 30, '%', 0, 80),
+        r('vol', 'Volume', 'Shading', 0, 100, 1, 30, '%', 0, 80),
         ...last(),
       ],
       glsl: `vec2 seat(vec2 c,float sd){ float a=hash(c+sd+11.)*6.2832; return c+.5+(vec2(hash(c+sd),hash(c+sd+23.))-.5)*$mess*.0088+vec2(cos(a+uPh),sin(a+uPh))*.09*step(1e-4,uMv); }

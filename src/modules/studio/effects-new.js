@@ -33,7 +33,7 @@ export const NEW = ({ r, n, s, b, d }) => {
         if(t>0.){ p-=2.*t*e; k*=1.-uP[2]*.01*(.18+.45*exp(-t*26.)); } else k*=1.+uP[2]*.0016*exp(t*40.); } return vec4(clamp(MR(iQ(p),0.).rgb*k,0.,1.),1.); }`,
     },
     {
-      id: 'droste', g: 'bend', n: ['Foto dentro da foto', 'Photo inside photo'], mip: true,
+      id: 'droste', g: 'bend', n: ['Efeito Droste', 'Droste effect'], mip: true,
       p: [r('size', 'Cada cópia encolhe', 'Each copy shrinks', 15, 95, 1, 62, '%', 40, 80), n('arms', 'Voltas da espiral', 'Spiral arms', -6, 6, 1, 1, -2, 2), r('turn', 'Giro', 'Turn', 0, 360, 1, 0, '°'), r('zoom', 'Entrar na foto', 'Go into the photo', 0, 100, 1, 0, '%')],
       glsl: `vec4 fx(vec2 uv){ vec2 p=rot(radians(uP[2]))*Q(uv); float L=-log(1.-uP[0]*.01); float x=log(length(p)+1e-6), a=atan(p.y,p.x), k=uP[1]*L/6.2831853; vec2 w=vec2(x+k*a,a-k*x); w.x-=(uP[3]*.01+TURN*uPh/6.2831853)*L;
         vec2 q=exp(w.x)*vec2(cos(w.y),sin(w.y)); vec2 h=.5*uRes/max(uRes.x,uRes.y); float m=max(abs(q.x)/h.x,abs(q.y)/h.y); float c=floor(log(m)/L)+1.; q*=exp(-c*L); float lod=max(0.,log2(length(q)*sqrt(1.+k*k)/max(1e-4,length(p)))); return SL(q/h*.5+.5,lod); }`,
@@ -46,7 +46,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     },
     // ---- quebrar ----
     {
-      id: 'mosh', g: 'break', n: ['Vídeo derretendo', 'Melting video'], mip: true,
+      id: 'mosh', g: 'break', n: ['Datamosh', 'Datamosh'], mip: true,
       p: [r('amt', 'Força', 'Strength', 0, 500, 1, 70, '%', 30, 160), px('size', 'Bloco', 'Block', 2, 120, 18, 8, 40), r('bad', 'Blocos perdidos', 'Lost blocks', 0, 100, 1, 25, '%', 5, 50), r('res', 'A foto volta', 'Photo comes back', 0, 200, 5, 50, '%', 0, 100), d()],
       glsl: `${MIR} vec4 fx(vec2 uv){ float B=max(2.,uP[1]*uU), T=uP[4]*3.7; vec2 u=uv; for(int i=0;i<20;i++){ vec2 id=floor(u*uRes/B); vec2 c=(id+.5)*B/uRes; if(hash(id+T)<uP[2]*.004) id+=floor((hash(id+T+5.)-.5)*9.); vec2 q=Q(c)*3.2+T; float a=(noise(q)+.45*noise(q*2.7+9.))*8.6+uMv*sin(uPh)*.6; float g=smoothstep(.22,.6,noise(q*.8+31.)+.25*(lum(SL(c,log2(B)).rgb)-.4));
           vec2 v=floor(vec2(cos(a),sin(a))*4.+.5)/4.; u-=v*g*uP[0]*.00026*max(uRes.x,uRes.y)/uRes; }
@@ -67,7 +67,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     },
     {
       id: 'bits', g: 'break', n: ['Bits trocados', 'Swapped bits'],
-      p: [s('kind', 'Conta', 'Math', [['Um ou outro', 'One or the other'], ['Os dois juntos', 'Both together'], ['Qualquer um', 'Either one'], ['Vira do avesso', 'Bits reversed']], 3), n('bits', 'Bits que entram', 'Bits used', 1, 8, 1, 3, 1, 5), r('dist', 'Distância', 'Distance', 0, 300, 1, 18, '%', 4, 60), r('angle', 'Direção', 'Direction', 0, 360, 1, 90, '°'), b('gray', 'Mantém as cores', 'Keep the colors', 0)],
+      p: [s('kind', 'Math', 'Math', [['Um ou outro', 'One or the other'], ['Os dois juntos', 'Both together'], ['Qualquer um', 'Either one'], ['Vira do avesso', 'Bits reversed']], 3), n('bits', 'Bits que entram', 'Bits used', 1, 8, 1, 3, 1, 5), r('dist', 'Distância', 'Distance', 0, 300, 1, 18, '%', 4, 60), r('angle', 'Direção', 'Direction', 0, 360, 1, 90, '°'), b('gray', 'Mantém as cores', 'Keeps the colors', 0)],
       show: { dist: (v) => v.kind < 3, angle: (v) => v.kind < 3 },
       glsl: `${MIR} ivec3 I(vec3 c){ return ivec3(clamp(c,0.,1.)*255.+.5); } vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; float a=radians(uP[3])+TURN*uPh; vec2 o=vec2(cos(a),sin(a))*uP[2]*.005; vec3 e=MR(iQ(Q(uv)+o),0.).rgb; if(uP[4]>.5){ c=vec3(lum(c)); e=vec3(lum(e)); } int N=int(uP[1]), K=((1<<N)-1)<<(8-N); ivec3 A=I(c),B=I(e),R; int m=int(uP[0]);
         if(m==0) R=A^(B&K); else if(m==1) R=(A&~K)|((A&B)&K); else if(m==2) R=A|(B&K); else { R=ivec3(0); for(int i=0;i<8;i++){ int j=i<N?N-1-i:i; R|=((A>>(7-i))&1)<<(7-j); } }
@@ -120,7 +120,7 @@ export const NEW = ({ r, n, s, b, d }) => {
         float t=lum(SL(uv,2.).rgb); float x=v*.62+(t-.46)*uP[2]*.032; float m=smoothstep(-.09,.09,x); int k=int(uP[3]); vec3 c=k==1?SL(uv,3.).rgb*1.15:k==2?uRamp[max(0,uRn-1)]:uRn<2?uRamp[0]:uRamp[1+int(clamp(t*1.15,0.,.999)*float(uRn-1))]; return vec4(clamp(mix(uRamp[0],c,m),0.,1.),1.); }`,
     },
     {
-      id: 'stipple', g: 'dither', n: ['Pontos soltos', 'Loose dots'], mip: true, ramp: 'order',
+      id: 'stipple', g: 'dither', n: ['Stippling', 'Stippling'], mip: true, ramp: 'order',
       p: [px('size', 'Distância dos pontos', 'Dot spacing', 3, 80, 9, 5, 20), r('jit', 'Fora do lugar', 'Out of place', 0, 100, 1, 85, '%', 40, 100), r('grow', 'Tamanho do ponto', 'Dot size', 10, 250, 1, 105, '%', 80, 140), b('inv', 'Ponto nos escuros', 'Dots in the darks', 0), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Duas cores', 'Two colors']], 0), swap, d()],
       glsl: `${INK} vec4 fx(vec2 uv){ float s=max(2.,uP[0]*uU); vec2 p=uv*uRes/s,g=floor(p); bool inv=uP[3]>.5; int R=max(0,uRn-1); vec3 o=inv?uRamp[R]:uRamp[0]; float bw=-1.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 id=g+vec2(float(i),float(j)); vec2 c=id+.5+(vec2(hash(id+uP[6]),hash(id+uP[6]+71.))-.5)*uP[1]*.0095; if(uMv>0.) c+=uMv*.16*vec2(cos(uPh+hash(id)*6.28),sin(uPh+hash(id)*6.28)); vec3 q=SL(c*s/uRes,log2(s)).rgb; float t=lum(q); float r=sqrt(clamp(inv?1.-t*1.08:t*1.08-.03,0.,1.))*.62*uP[2]*.01; float m=smoothstep(r+.6/s,r-.6/s,length(p-c)); float w=m*(r+.01); if(m>.01&&w>bw){ int k=int(uP[4]); vec3 x=k==1?q:k==2?(inv?uRamp[0]:uRamp[R]):uRn<2?uRamp[0]:inv?uRamp[int(clamp(t*1.2,0.,.999)*float(R))]:uRamp[1+int(clamp(t*1.15,0.,.999)*float(R))]; o=mix(inv?uRamp[R]:uRamp[0],x,m); bw=w; } } return vec4(o,1.); }`,
     },
@@ -172,7 +172,7 @@ export const HANDMADE = ({ r, n, s, b }) => [
     glsl: `vec4 fx(vec2 uv){ return S(uv); }`,
   },
   {
-    id: 'melt2', g: 'time', n: ['Vídeo que quebra', 'Breaking video'], mip: true, hist: true, flow: true, feed: true,
+    id: 'melt2', g: 'time', n: ['Datamosh contínuo', 'Continuous datamosh'], mip: true, hist: true, flow: true, feed: true,
     p: [r('amt', 'Força', 'Strength', 0, 500, 1, 140, '%', 80, 260), r('size', 'Bloco', 'Block', 1, 160, 1, 18, 'px', 8, 40), r('back', 'A imagem volta', 'Image comes back', 0, 100, 1, 4, '%', 1, 12), r('self', 'Escorre sozinho', 'Drips on its own', 0, 300, 1, 60, '%', 20, 120), r('dir', 'Pra que lado', 'Which way', 0, 360, 1, 270, '°'), b('clean', 'Recomeça a cada volta', 'Starts over each loop', 1)],
     glsl: `${HISTORY}uniform sampler2D uFeed; uniform int uFeedOn; uniform float uFr,uDt;
       vec2 own(vec2 c,float B){ float l=lum(SL(c,log2(B)).rgb), n=noise(c*uRes/(uU*110.)+3.); float a=radians(uP[4])+(n-.5)*1.5; return vec2(cos(a),sin(a))*smoothstep(.3,.75,n*.6+l*.55)*uP[3]*.012*uU; }

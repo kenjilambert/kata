@@ -741,7 +741,7 @@ export function createNodes(K) {
         if (lasso.hit) ((team = new Set(lasso.hit)), lasso.hit[0] ? mark(lasso.hit.at(-1)) : paintPick());
         lasso = null;
       });
-    // no fio: põe um ponto de passagem ali
+    // no fio: põe um reroute ali
     const onLine = (e) => {
       const w = wireAt(e);
       if (!w) return openAdd({ at: xy(e) }, e);

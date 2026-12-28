@@ -333,11 +333,11 @@ export function places(row) {
 const g = (id, over, wires = {}) => ({ ...makeFx(id, over), ...wires });
 export const IDEAS = [
   [['Nuvem multiplicada na foto', 'Cloud multiplied into the photo'], () => [g('map', { kind: 0, size: 420, con: 240 }, { n: 'm', i: IN }), g('ramp', { n: 4 }, { n: 'r', i: 'm' }), g('blend', { how: 2, mix: 100 }, { n: 'b', i: IN, j: 'r', o: true })]],
-  [['Máscara: pontilha só o claro', 'Mask: dither only the lights'], () => [g('mask', { kind: 0, from: 45, soft: 6 }, { n: 'm', i: IN }), g('dither', { dot: 4 }, { n: 'a', i: IN, mm: { [MASK]: 'm' }, o: true })]],
+  [['Máscara: dither só no claro', 'Mask: dither only the lights'], () => [g('mask', { kind: 0, from: 45, soft: 6 }, { n: 'm', i: IN }), g('dither', { dot: 4 }, { n: 'a', i: IN, mm: { [MASK]: 'm' }, o: true })]],
   [['Dois mapas na mesma onda', 'Two maps in one wave'], () => [g('map', { kind: 3, size: 420 }, { n: 'a', i: IN }), g('map', { kind: 5, size: 300 }, { n: 'b', i: IN }), g('wave', { amt: 320, len: 60 }, { n: 'w', i: IN, mm: { amt: 'a', len: 'b' }, o: true })]],
   [['Formas que torcem a foto', 'Shapes that twist the photo'], () => [g('map', { kind: 1, size: 260 }, { n: 'm', i: IN }), g('wave', { amt: 260 }, { n: 'a', i: IN, mm: { amt: 'm' }, o: true })]],
   [['Conta com dois desenhos', 'Math with two drawings'], () => [g('map', { kind: 4, size: 300 }, { n: 'a', i: IN }), g('map', { kind: 5, size: 90, angle: 30 }, { n: 'b', i: IN }), g('math', { how: 7 }, { n: 'c', i: 'a', j: 'b' }), g('ramp', { n: 4, how: 2 }, { n: 'r', i: 'c' }), g('blend', { how: 9, mix: 100 }, { n: 'd', i: IN, j: 'r', o: true })]],
-  [['Dois pontilhados na mesma foto', 'Two dithers in one photo'], () => [g('dither', { pat: 7, dot: 2 }, { n: 'a', i: IN }), g('dither', { pat: 4, dot: 4 }, { n: 'b', i: IN }), g('join', { how: 1, size: 220, mix: 60 }, { n: 'c', i: 'a', j: 'b', o: true })]],
+  [['Dois dithers na mesma foto', 'Two dithers in one photo'], () => [g('dither', { pat: 7, dot: 2 }, { n: 'a', i: IN }), g('dither', { pat: 4, dot: 4 }, { n: 'b', i: IN }), g('join', { how: 1, size: 220, mix: 60 }, { n: 'c', i: 'a', j: 'b', o: true })]],
   [['Derrete só na nuvem', 'Melts only in the cloud'], () => [g('map', { kind: 0, size: 420, con: 260 }, { n: 'm', i: IN }), g('melt', { amt: 260 }, { n: 'a', i: IN, mm: { amt: 'm' } }), g('dither', { dot: 3 }, { n: 'b', i: 'a', o: true })]],
   [['Mármore empurra a foto', 'Marble pushes the photo'], () => [g('marble', {}, { n: 'm', i: IN }), g('displace', { amt: 160, size: 12 }, { n: 'a', i: IN, j: 'm', o: true })]],
   [['Blocos sorteados giram a foto', 'Random blocks turn the photo'], () => [g('rand', { size: 190, slip: 50 }, { n: 'c', i: IN }), g('lookup', { how: 2, amt: 30 }, { n: 'a', i: IN, j: 'c', o: true })]],

@@ -5,7 +5,7 @@ import { keyed } from './effects-make.js';
 export const NEON = ({ r, n, s, b, d }) =>
   [
     {
-      id: 'rawsound', n: ['Foto aberta como som', 'Photo opened as sound'],
+      id: 'rawsound', n: ['Databending com som', 'Sound databending'],
       p: [
         r('echo', 'Eco', 'Echo', 0, 100, 1, 34, '%', 0, 80), r('late', 'Atraso do eco', 'Echo delay', 0, 400, 1, 60, '%', 10, 200), n('reps', 'Repetições', 'Repeats', 1, 8, 1, 3, 1, 6),
         r('skip', 'Pedaços pulados', 'Skipped chunks', 0, 100, 1, 30, '%', 10, 70), r('slip', 'Bytes trocados', 'Swapped bytes', 0, 100, 1, 14, '%', 0, 70), r('loud', 'Volume estourado', 'Blown volume', 0, 400, 1, 0, '%', 0, 160),

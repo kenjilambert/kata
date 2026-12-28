@@ -10,13 +10,13 @@ export const TAB_STOPS = {
   ],
   mosaic: [
     ['art', ['Mosaico faz estampas', 'Enche a tela inteira de formas. Bom pra fundo, papel e tecido.'], ['Mosaic makes patterns', 'Fills the whole canvas with shapes. Good for backgrounds, paper and fabric.']],
-    ['ms-density', ['Muito ou pouco cheio', 'A densidade diz quantas casas ganham uma forma.'], ['Full or airy', 'Density sets how many cells get a shape.']],
+    ['ms-density', ['Muito ou pouco cheio', 'A densidade diz quantas casas ganham uma forma.'], ['Full or empty', 'Density sets how many cells get a shape.']],
     ['ms-seam', ['Repita sem emenda', 'Liga uma borda na outra, pra estampa repetir sem mostrar o corte.'], ['Repeat with no seam', 'Joins the edges, so the pattern repeats without a visible cut.']],
   ],
   texture: [
-    ['art', ['Textura pontilha imagens', 'Troca cada pedaço da imagem por um ponto ou uma forma.'], ['Texture dithers images', 'Swaps each bit of the image for a dot or a shape.']],
-    ['source', ['Escolha de onde vem', 'Um ruído pronto, uma imagem, um vídeo ou a sua câmera.'], ['Pick where it comes from', 'Ready-made noise, an image, a video or your camera.']],
-    ['tx-texture', ['Troque o jeito', 'Meio-tom, linhas, pontilhado: cada um desenha os tons de outra forma.'], ['Change the style', 'Halftone, lines, dither: each one draws the tones in its own way.']],
+    ['art', ['Textura faz dither', 'Troca cada pedaço da imagem por um ponto ou uma forma.'], ['Texture makes dither', 'Swaps each bit of the image for a dot or a shape.']],
+    ['source', ['Escolha de onde vem', 'Um noise pronto, uma imagem, um vídeo ou a sua câmera.'], ['Pick where it comes from', 'Ready-made noise, an image, a video or your camera.']],
+    ['tx-texture', ['Troque o jeito', 'Halftone, linhas, dither: cada um desenha os tons de outra forma.'], ['Change the style', 'Halftone, lines, dither: each one draws the tones in its own way.']],
   ],
   object: [
     ['art', ['Objeto é um cubo em 3D', 'Um cubo mágico que se mexe de verdade. Arraste pra girar.'], ['Object is a 3D cube', 'A puzzle cube that really moves. Drag to turn it.']],
@@ -24,12 +24,12 @@ export const TAB_STOPS = {
     ['apart', ['Desmonte tudo', 'Solte as peças e veja o objeto se abrir.'], ['Take it apart', 'Let the pieces loose and watch it open up.']],
   ],
   gradient: [
-    ['art', ['Gradiente mistura cores', 'Um degradê que se move, desenhado com formas.'], ['Gradient mixes colors', 'A moving gradient, drawn with shapes.']],
+    ['art', ['Gradiente mistura cores', 'Um gradiente que se move, desenhado com formas.'], ['Gradient mixes colors', 'A moving gradient, drawn with shapes.']],
     ['gradient', ['Mude o movimento', 'Tamanho das manchas, turbulência, direção e velocidade.'], ['Change the movement', 'Blob size, turbulence, direction and speed.']],
     ['grid', ['Do bloco ao grão', 'Resolução alta vira um pontilhado fino. Baixa, formas grandes.'], ['From blocks to grain', 'High resolution gives a fine dither. Low gives big shapes.']],
   ],
   illusion: [
-    ['art', ['Labirinto brinca com o olho', 'Túneis, espirais e figuras que parecem não ter fim.'], ['Maze plays with your eyes', 'Tunnels, spirals and figures that seem to never end.']],
+    ['art', ['Labirinto faz ilusão de óptica', 'Túneis, espirais e figuras que parecem não ter fim.'], ['Maze makes optical illusions', 'Tunnels, spirals and figures that seem to never end.']],
     ['il-figure', ['Escolha a figura', 'Cada uma tem os próprios ajustes logo embaixo.'], ['Pick a figure', 'Each one has its own settings right below.']],
     ['il-mix', ['Misture duas', 'Junte outra figura por cima e veja o que aparece.'], ['Mix two', 'Lay another figure on top and see what shows up.']],
   ],
@@ -41,19 +41,19 @@ export const TAB_STOPS = {
   sound: [
     ['art', ['Som desenha o que ouve', 'As formas sobem e descem com a música ou com a sua voz.'], ['Sound draws what it hears', 'The shapes rise and fall with the music or your voice.']],
     ['source', ['Comece com um som', 'Envie um áudio ou ligue o microfone. Nada sai do seu aparelho.'], ['Start with a sound', 'Upload audio or turn on the mic. Nothing leaves your device.']],
-    ['audio', ['Ajuste a reação', 'Sensibilidade, rastro e simetria mudam como ele responde.'], ['Tune the reaction', 'Sensitivity, trail and symmetry change how it responds.']],
+    ['audio', ['Ajuste a reação', 'Sensibilidade, rastro e simetria mudam como ele responde.'], ['Change the reaction', 'Sensitivity, trail and symmetry change how it responds.']],
   ],
   video: [
-    ['art', ['Espelho é você em formas', 'Refaz a câmera ou um vídeo com as formas do Kata, ao vivo.'], ['Mirror is you in shapes', 'Rebuilds your camera or a video with Kata shapes, live.']],
+    ['art', ['Espelho desenha você', 'Refaz a câmera ou um vídeo com as formas do Kata, ao vivo.'], ['Mirror draws you', 'Rebuilds your camera or a video with Kata shapes, live.']],
     ['source', ['Ligue a câmera', 'Ou envie um vídeo. Nada sai do seu aparelho.'], ['Turn on the camera', 'Or upload a video. Nothing leaves your device.']],
     ['effects', ['Deixe rastro', 'O movimento fica marcado na tela. Simetria espelha a cena.'], ['Leave a trail', 'Movement stays on screen. Symmetry mirrors the scene.']],
   ],
   studio: [
-    ['art', ['Studio edita suas fotos', 'Distorça, pontilhe e misture camadas. A foto não sai do seu aparelho.'], ['Studio edits your photos', 'Distort, dither and mix layers. The photo never leaves your device.']],
+    ['art', ['Studio edita suas fotos', 'Distorça, use dither e misture camadas. A foto não sai do seu aparelho.'], ['Studio edits your photos', 'Distort, dither and mix layers. The photo never leaves your device.']],
     [['.pp-tab[data-tab="fx"]', '.ph-picker'], ['Escolha um efeito', 'Os ajustes dele abrem na hora. Dá pra somar vários.'], ['Pick an effect', 'Its settings open right away. You can stack several.']],
     [['.pp-tab[data-tab="add"]', '#ph-rail-add'], ['Some camadas', 'Junte fotos, textos e formas, uma por cima da outra.'], ['Add layers', 'Stack photos, text and shapes on top of each other.']],
   ],
   gallery: [
-    [['.gl-grid > *', '.gl-page'], ['Galeria guarda suas peças', 'Abra uma peça pra continuar de onde parou. Elas ficam só neste navegador.'], ['Gallery keeps your pieces', 'Open a piece to pick up where you left off. They stay only in this browser.']],
+    [['.gl-grid > *', '.gl-page'], ['Galeria guarda suas peças', 'Abra uma peça pra continuar de onde parou. Elas ficam só neste navegador.'], ['Gallery keeps your pieces', 'Open a piece to keep working on it. They stay only in this browser.']],
   ],
 };

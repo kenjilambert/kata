@@ -15,7 +15,7 @@ const boost = (con, sat) => makeFx('tune', { con, sat });
 // zoom: 100 = a foto cobre o quadro. at: onde o assunto cai (0 a 1)
 export const POSTERS = [
   { id: 'onebit', n: ['Um bit', 'One bit'], w: 3, pal: ['#0a0a0a', '#f1eec0'], zoom: [100, 130], at: [0.5, 0.4], turn: [0, 0], layout: LAYOUT.frame, bars: ['#0a0a0a'], stack: () => [dither({ pat: P.atkinson, dot: 1 })] },
-  { id: 'hard', n: ['Degradê forte', 'Hard gradient'], w: 3, pal: KATA, zoom: [150, 210], at: [0.32, 0.56], turn: [-15, 15], layout: LAYOUT.number, bars: ['#0a0a0a'], stack: () => [boost(30, 0), shapes(5, 1)] },
+  { id: 'hard', n: ['Gradiente forte', 'Hard gradient'], w: 3, pal: KATA, zoom: [150, 210], at: [0.32, 0.56], turn: [-15, 15], layout: LAYOUT.number, bars: ['#0a0a0a'], stack: () => [boost(30, 0), shapes(5, 1)] },
   { id: 'bars', n: ['Barras', 'Bars'], w: 3, pal: ['#141416', '#ea4530', '#3aa1d8', '#f4f2ec'], zoom: [170, 240], at: [0.4, 0.52], turn: [-8, 8], layout: LAYOUT.bars, bars: ['#0a0a0a', '#ea4530', '#0a0a0a', LIME, '#f1eec0', LIME], stack: () => [boost(20, 0), dither({ pat: P.grid4, dot: 1 })] },
   { id: 'lava', n: ['Lava', 'Lava'], w: 3, pal: ['#170606', '#c1272d', '#ff6a00', '#f1eec0'], zoom: [120, 180], at: [0.5, 0.52], turn: [-28, -20], layout: LAYOUT.bars, bars: [LIME, '#3aa1d8', '#0a0a0a', '#ea4530', '#ea4530', '#0a0a0a'], stack: () => [boost(30, 0), shapes(10, 1)] },
   { id: 'side', n: ['Corte deitado', 'Side cuts'], w: 2, pal: KATA, zoom: [140, 200], at: [0.5, 0.45], turn: [-20, 20], layout: LAYOUT.band, bars: ['#0a0a0a'], cut: [10, 14, 20], stack: () => [boost(30, 60), cut({ n: 14, amt: 55, dir: 0, chance: 50 }), dither({ pat: P.atkinson, dot: 1, color: 2 })] },

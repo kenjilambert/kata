@@ -36,7 +36,7 @@
     box.id = 'start-help';
     box.setAttribute('role', 'alert');
     box.style.cssText = 'position:fixed;left:0;right:0;bottom:18vh;z-index:9999;text-align:center;font:600 16px/1.5 system-ui,sans-serif;color:#f1eec0;padding:0 24px';
-    box.textContent = en ? 'Part of Kata did not arrive. Check your internet.' : 'Uma parte do Kata não chegou. Confira a internet.';
+    box.textContent = en ? 'Part of Kata didn’t load. Check your internet.' : 'Uma parte do Kata não carregou. Confira a internet.';
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = en ? 'Try again' : 'Tentar de novo';

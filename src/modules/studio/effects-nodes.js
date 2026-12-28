@@ -10,7 +10,7 @@ export const NODES = ({ r, n, s, b, d }) =>
     {
       id: 'map', n: ['Mapa', 'Map'], g: 'make', icons: true, born: true,
       p: [
-        s('kind', 'Desenho', 'Drawing', [['Nuvens', 'Clouds'], ['Formas do Kata', 'Kata shapes'], ['Degradê reto', 'Straight gradient'], ['Círculo', 'Circle'], ['Anéis', 'Rings'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Células', 'Cells']], 0),
+        s('kind', 'Desenho', 'Drawing', [['Nuvens', 'Clouds'], ['Formas do Kata', 'Kata shapes'], ['Gradiente reto', 'Straight gradient'], ['Círculo', 'Circle'], ['Anéis', 'Rings'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Células', 'Cells']], 0),
         r('size', 'Tamanho', 'Size', 4, 2000, 1, 260, 'px', 60, 500),
         r('con', 'Contraste', 'Contrast', 0, 1000, 1, 100, '%', 80, 300),
         r('bal', 'Mais claro ou escuro', 'Lighter or darker', -100, 100, 1, 0, '%', -20, 20),

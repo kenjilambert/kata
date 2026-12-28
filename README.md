@@ -1,41 +1,40 @@
 # Kata
 
-Site estático (ES modules nativos, sem bundler; Node só pra testes; funciona em qualquer hospedagem estática — hoje Cloudflare Pages).
+Gerador de padrões, dither e arte geométrica, com um editor de fotos e vídeos. É de graça e roda no navegador: https://kata.kenjilambert.com
 
-## Rodar localmente
+Feito por Kenji Lambert.
+
+## Rodar no computador
 
 ```
 py -m http.server 5543
 ```
 
-Depois abra `http://localhost:5543`.
+Abra `http://localhost:5543`. Se aparecer uma versão antiga, troque a porta: o navegador guarda os arquivos por endereço.
 
-Se o navegador insistir em servir arquivos antigos em cache depois de uma edição, troque a porta (em `.claude/launch.json` e no comando acima) — o cache do `http.server` é por origem, então mudar a porta força tudo a vir fresco.
+O site é estático, em JavaScript puro, sem etapa de montagem. O Node só entra nos testes e nas páginas de apresentação.
 
-## Antes de commitar: `py tools/build-assets.py`
+## Antes de publicar
 
-Não tem bundler, então o cache-busting é por URL: cada arquivo de `src/` é servido como `/src/x.js?v=HASH` (hash do conteúdo) e `/src/*` vai com `Cache-Control: immutable` (ver `_headers`). O script regenera, em `index.html`, o `<script type="importmap">` (que traduz os imports relativos do código pras URLs com `?v=`) e a lista de `<link rel="modulepreload">`; grava `src/generated/asset-versions.js` (hash dos `.json`, usado por quem faz `fetch`) e injeta a versão do cache em `sw.js`. É idempotente e só toca no que mudou.
+1. `node tools/make-about.mjs`, se mudou a apresentação ou as páginas de busca.
+2. `py tools/build-assets.py`, sempre que mudar algo em `src/`. Cada arquivo sai com um código no endereço (`?v=`), e é isso que faz o navegador buscar a versão nova. Se esquecer, quem já entrou no site continua vendo a antiga. Não mexa à mão no que fica entre os marcadores `assets:*`.
+3. `npm test`.
 
-Se esquecer de rodar, o site não quebra — mas o arquivo editado continua com o `?v=` antigo e o Cloudflare/navegador podem servir a versão velha por até 1 ano. Não edite à mão o que está entre os marcadores `assets:*`.
+Mandar pra `main` publica sozinho no Cloudflare Pages, pelo `.github/workflows/deploy.yml`.
 
-Ícones do PWA (`icons/`) são gerados uma vez por `py tools/make-icons.py`; só rodar de novo se quiser mudar o desenho.
+## Onde fica cada coisa
 
-## Publicação
+- `src/core/`: o que todas as abas usam, como cores, temas, formas, exportação e textos.
+- `src/ui/`: menus, botões, tutorial, conta e telas de aviso.
+- `src/modules/`: uma pasta por aba. `grid-icons` é o Azulejo, `mosaic` o Mosaico, `texture` a Textura, `object-3d` o Objeto, `gradient-tiles` o Gradiente, `illusion` o Labirinto, `type` as Fontes, `sound-tiles` o Som, `video-tiles` o Espelho, `studio` o Studio e `gallery` a Galeria.
+- `functions/`: conta e galeria na nuvem.
+- `tools/`: scripts que montam páginas, ícones e a lista de arquivos.
+- `tests/`: testes, rodados com `npm test`.
 
-Push em `main` dispara `.github/workflows/deploy.yml`: roda `tools/build-assets.py`, `npm test` e publica no Cloudflare Pages (projeto `kata`) com `wrangler`. Precisa do segredo `CLOUDFLARE_API_TOKEN` no repositório (token com permissão "Cloudflare Pages: Edit"). Publicar à mão: `npx wrangler pages deploy <pasta> --project-name kata`.
+## Somar uma aba
 
-## Estrutura
+Crie a pasta em `src/modules/` com `{ id, label, mount(container), unmount() }`, ponha a aba na lista `MODULES` de `src/main.js` e rode o `build-assets.py`.
 
-- `src/core/` — núcleo compartilhado: seed, paletas, temas, cor (`color.js`, com contraste WCAG), composição (`composition.js`, nota de qualidade de uma grade), simetria, estado compartilhado, exportação SVG/PNG/.ai/GIF, paleta por k-means de imagem, i18n.
-- `src/ui/` — abas (`module-switcher.js`, com carregamento sob demanda), toasts, logo dinâmico, cursor, controles reutilizáveis.
-- `src/modules/` — um módulo por pasta: `grid-icons` (Azulejo), `mosaic` (Mosaico), `gradient-tiles` (Gradiente), `sound-tiles` (Som), `video-tiles` (Espelho).
-- `tests/` — `npm test` (Node 24, `node --test`, sem dependências).
-- `tools/` — `build-assets.py` e `make-icons.py`.
+## Textos
 
-## Módulos
-
-- **Azulejo** — ícone geométrico único a partir de grade, densidade, simetria, formas, cores, imagem de referência; histórico com Ctrl+Z; presets; código/link compartilhável; export SVG e PNG (1x/2x/4x); "Estou com sorte" escolhe a melhor composição entre 12 sorteios.
-- **Mosaico** — repete o azulejo em grade com variações; padrão sem emenda; exporta `.ai` com pattern nativo.
-- **Gradiente**, **Som**, **Espelho** — módulos animados em canvas (dither sobre gradiente, espectrômetro reativo, webcam/vídeo em azulejos), com GIF/gravação.
-
-Para adicionar um módulo: criar a pasta em `src/modules/`, expor `{ id, label, mount(container), unmount() }`, adicionar um cartão `{ id, label, load: () => import(...) }` ao array `MODULES` em `src/main.js` e rodar `py tools/build-assets.py`.
+Tudo em português e inglês, do jeito que se fala: frase curta, palavra comum, sem travessão, sem seta e sem frase de efeito. O teste `tests/textos.test.mjs` confere.

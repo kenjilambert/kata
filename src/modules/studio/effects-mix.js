@@ -4,18 +4,18 @@ import { keyed } from './effects-make.js';
 
 export const MIXES = [
   ['Normal', 'Normal'],
-  ['Escurecer', 'Darken'], ['Multiplicar', 'Multiply'], ['Queimar', 'Color burn'], ['Queimar reto', 'Linear burn'],
-  ['Clarear', 'Lighten'], ['Tela', 'Screen'], ['Estourar', 'Color dodge'], ['Somar', 'Add'],
-  ['Sobrepor', 'Overlay'], ['Luz suave', 'Soft light'], ['Luz forte', 'Hard light'], ['Luz viva', 'Vivid light'], ['Luz reta', 'Linear light'], ['Ponto de luz', 'Pin light'], ['Tudo ou nada', 'Hard mix'],
-  ['Diferença', 'Difference'], ['Exclusão', 'Exclusion'], ['Subtrair', 'Subtract'], ['Dividir', 'Divide'],
-  ['Matiz', 'Hue'], ['Saturação', 'Saturation'], ['Cor', 'Color'], ['Luz', 'Luminosity'],
+  ['Darken', 'Darken'], ['Multiply', 'Multiply'], ['Color burn', 'Color burn'], ['Linear burn', 'Linear burn'],
+  ['Lighten', 'Lighten'], ['Screen', 'Screen'], ['Color dodge', 'Color dodge'], ['Add', 'Add'],
+  ['Overlay', 'Overlay'], ['Soft light', 'Soft light'], ['Hard light', 'Hard light'], ['Vivid light', 'Vivid light'], ['Linear light', 'Linear light'], ['Pin light', 'Pin light'], ['Hard mix', 'Hard mix'],
+  ['Difference', 'Difference'], ['Exclusion', 'Exclusion'], ['Subtract', 'Subtract'], ['Divide', 'Divide'],
+  ['Hue', 'Hue'], ['Saturation', 'Saturation'], ['Color', 'Color'], ['Luminosity', 'Luminosity'],
 ];
 export const SUMS = [
-  ['Multiplicar', 'Multiply'], ['Somar', 'Add'], ['Subtrair', 'Subtract'], ['Dividir', 'Divide'], ['Média', 'Average'],
-  ['O menor', 'Minimum'], ['O maior', 'Maximum'], ['Diferença', 'Difference'], ['Potência', 'Power'],
-  ['Maior que', 'Greater than'], ['Menor que', 'Less than'], ['Perto de', 'Close to'],
-  ['Resto', 'Modulo'], ['Vai e volta', 'Ping-pong'], ['Degraus', 'Snap'], ['Seno', 'Sine'], ['Cosseno', 'Cosine'],
-  ['Raiz', 'Square root'], ['Longe do meio', 'Absolute'], ['Inverter', 'Invert'],
+  ['Multiply', 'Multiply'], ['Add', 'Add'], ['Subtract', 'Subtract'], ['Divide', 'Divide'], ['Average', 'Average'],
+  ['Minimum', 'Minimum'], ['Maximum', 'Maximum'], ['Difference', 'Difference'], ['Power', 'Power'],
+  ['Greater than', 'Greater than'], ['Less than', 'Less than'], ['Close to', 'Close to'],
+  ['Modulo', 'Modulo'], ['Ping-pong', 'Ping-pong'], ['Snap', 'Snap'], ['Sine', 'Sine'], ['Cosine', 'Cosine'],
+  ['Square root', 'Square root'], ['Absolute', 'Absolute'], ['Invert', 'Invert'],
 ];
 const FROM = [
   ['Vermelho', 'Red'], ['Verde', 'Green'], ['Azul', 'Blue'], ['Luz', 'Light'], ['Matiz', 'Hue'], ['Saturação', 'Saturation'],
@@ -33,9 +33,9 @@ const TONE = 'vec3 tone(float k){ return uRamp[int(mod(k+.5,float(max(1,uRn))))]
 export const MIX = ({ r, n, s, b, d }) =>
   [
     {
-      id: 'blend', n: ['Misturar', 'Mix'], g: 'node', second: true, needs: true,
+      id: 'blend', n: ['Mix', 'Mix'], g: 'node', second: true, needs: true,
       p: [
-        s('how', 'Como mistura', 'Blend mode', MIXES, 0),
+        s('how', 'Blend mode', 'Blend mode', MIXES, 0),
         r('mix', 'Quanto', 'Factor', 0, 100, 1, 50, '%', 30, 100),
         b('swap', 'Trocar as duas', 'Swap the two'),
         r('gain', 'Força da segunda', 'Second image strength', 0, 400, 1, 100, '%', 80, 160),
@@ -59,11 +59,11 @@ export const MIX = ({ r, n, s, b, d }) =>
           return vec4(mix(A,clamp(by(A,B,int($how+.5)),0.,1.),$mix*.01),1.); }`,
     },
     {
-      id: 'math', n: ['Conta', 'Math'], g: 'node', second: true,
+      id: 'math', n: ['Math', 'Math'], g: 'node', second: true,
       p: [
-        s('how', 'Conta', 'Operation', SUMS, 0),
+        s('how', 'Operação', 'Operation', SUMS, 0),
         r('val', 'Valor, ou força da segunda', 'Value, or second image strength', -400, 400, 1, 100, '%', 40, 160),
-        r('soft', 'Passagem macia', 'Soft passage', 0, 100, 1, 0, '%', 0, 40),
+        r('soft', 'Passagem macia', 'Soft edge', 0, 100, 1, 0, '%', 0, 40),
         b('gray', 'Só a luz', 'Only the light'),
         b('swap', 'Trocar as duas', 'Swap the two'),
         r('mul', 'Multiplica o resultado', 'Multiplies the result', 0, 1000, 1, 100, '%', 60, 200),
@@ -86,10 +86,10 @@ export const MIX = ({ r, n, s, b, d }) =>
           vec3 c=calc(A,B,int($how+.5),$soft*.01)*$mul*.01+$add*.01; return vec4(mix(o,clamp(c,0.,1.),$mix*.01),1.); }`,
     },
     {
-      id: 'ramp', n: ['Rampa de cores', 'Color ramp'], g: 'node', ramp: 'order', stops: true,
+      id: 'ramp', n: ['Color ramp', 'Color ramp'], g: 'node', ramp: 'order', stops: true,
       p: [
         n('n', 'Cores', 'Colors', 2, 6, 1, 4, 3, 6),
-        s('how', 'Passagem', 'Passage', [['Macia', 'Smooth'], ['Reta', 'Linear'], ['Seca', 'Hard']], 0),
+        s('how', 'Interpolação', 'Interpolation', [['Smooth', 'Smooth'], ['Linear', 'Linear'], ['Constant', 'Constant']], 0),
         ...[0, 33, 66, 100, 100, 100].flatMap((at, i) => [r('p' + (i + 1), `Lugar da cor ${i + 1}`, `Color ${i + 1} position`, 0, 100, 1, at, '%', Math.max(0, at - 12), Math.min(100, at + 12)), s('c' + (i + 1), `Cor ${i + 1}`, `Color ${i + 1}`, TONES, i)]),
         r('rep', 'Repetir', 'Repeat', 100, 4000, 1, 100, '%', 100, 300),
         r('slide', 'Deslizar', 'Slide', -100, 100, 1, 0, '%', -20, 20),
@@ -111,7 +111,7 @@ export const MIX = ({ r, n, s, b, d }) =>
     {
       id: 'mask', n: ['Máscara', 'Mask'], g: 'node', icons: true, ramp: 'order',
       p: [
-        s('kind', 'Separa por', 'Splits by', [['Luz', 'Light'], ['Uma cor', 'One color'], ['Cor viva', 'Vivid color'], ['Contorno', 'Outline'], ['Círculo', 'Circle'], ['Retângulo', 'Rectangle'], ['Faixa', 'Band'], ['Degradê', 'Gradient'], ['Forma do Kata', 'Kata shape']], 0),
+        s('kind', 'Separa por', 'Splits by', [['Luz', 'Light'], ['Uma cor', 'One color'], ['Cor viva', 'Vivid color'], ['Contorno', 'Outline'], ['Círculo', 'Circle'], ['Retângulo', 'Rectangle'], ['Faixa', 'Band'], ['Gradiente', 'Gradient'], ['Forma do Kata', 'Kata shape']], 0),
         r('from', 'A partir de', 'From', 0, 100, 1, 50, '%', 20, 70),
         r('to', 'Até', 'Up to', 0, 100, 1, 100, '%', 80, 100),
         s('tone', 'Qual cor', 'Which color', TONES, 2),
@@ -147,7 +147,7 @@ export const MIX = ({ r, n, s, b, d }) =>
           if($inv>.5) m=1.-m; return vec4(vec3(m),1.); }`,
     },
     {
-      id: 'range', n: ['Ajustar faixa', 'Map range'], g: 'node',
+      id: 'range', n: ['Map range', 'Map range'], g: 'node',
       p: [
         r('a', 'Preto vem de', 'Black comes from', 0, 100, 1, 0, '%', 0, 30),
         r('b', 'Branco vem de', 'White comes from', 0, 100, 1, 100, '%', 70, 100),
@@ -157,7 +157,7 @@ export const MIX = ({ r, n, s, b, d }) =>
         n('steps', 'Degraus', 'Steps', 0, 32, 1, 0, 0, 8),
         b('gray', 'Só a luz', 'Only the light'),
         b('inv', 'Inverter', 'Invert'),
-        r('blur', 'Desfocar', 'Blur', 0, 100, 1, 0, '%', 0, 20),
+        r('blur', 'Blur', 'Blur', 0, 100, 1, 0, '%', 0, 20),
         r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 70, 100),
       ],
       mip: true,
@@ -171,7 +171,7 @@ export const MIX = ({ r, n, s, b, d }) =>
       p: [
         s('r', 'O vermelho recebe', 'Red receives', PARTS, 0), s('g', 'O verde recebe', 'Green receives', PARTS, 1), s('b', 'O azul recebe', 'Blue receives', PARTS, 2),
         r('kr', 'Quanto vermelho', 'How much red', -200, 400, 1, 100, '%', 60, 140), r('kg', 'Quanto verde', 'How much green', -200, 400, 1, 100, '%', 60, 140), r('kb', 'Quanto azul', 'How much blue', -200, 400, 1, 100, '%', 60, 140),
-        b('hsv', 'Ler como matiz, saturação e luz', 'Read as hue, saturation and light'),
+        b('hsv', 'Ler como HSL', 'Read as HSL'),
         r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 70, 100),
       ],
       glsl: `
@@ -182,7 +182,7 @@ export const MIX = ({ r, n, s, b, d }) =>
           if($hsv>.5) c=toRgb(c); return vec4(mix(A,c,$mix*.01),1.); }`,
     },
     {
-      id: 'place', n: ['Mover e repetir', 'Move and repeat'], g: 'node', mip: true,
+      id: 'place', n: ['Transform', 'Transform'], g: 'node', mip: true,
       p: [
         r('x', 'Lado', 'Side', -200, 200, 1, 0, '%', -20, 20),
         r('y', 'Altura', 'Height', -200, 200, 1, 0, '%', -20, 20),
@@ -190,7 +190,7 @@ export const MIX = ({ r, n, s, b, d }) =>
         r('angle', 'Ângulo', 'Angle', -180, 180, 1, 0, '°', -45, 45),
         r('sx', 'Largura', 'Width', 5, 800, 1, 100, '%', 60, 160),
         r('sy', 'Comprimento', 'Length', 5, 800, 1, 100, '%', 60, 160),
-        r('skew', 'Entortar', 'Skew', -200, 200, 1, 0, '%', -30, 30),
+        r('skew', 'Skew', 'Skew', -200, 200, 1, 0, '%', -30, 30),
         s('out', 'Fora da imagem', 'Outside the image', [['Espelha', 'Mirrors'], ['Repete', 'Repeats'], ['Estica a borda', 'Stretches the edge'], ['Preto', 'Black'], ['Fica a de antes', 'Keeps the original']], 0),
         b('fx', 'Virar de lado', 'Flip sideways'),
         b('fy', 'Virar de ponta-cabeça', 'Flip upside down'),

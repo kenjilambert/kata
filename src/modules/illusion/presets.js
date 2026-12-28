@@ -47,7 +47,7 @@ export const PRESETS = [
   { id: 'hole', name: { pt: 'Buraco liso', en: 'Plain hole' }, state: { kind: 'tunnel', checker: true, density: 28, twist: 0.35, colorMode: 'two', shapesOn: false } },
   { id: 'rings', name: { pt: 'Anéis coloridos', en: 'Color rings' }, state: { kind: 'tunnel', density: 20, colorMode: 'ink', center: [0.18, -0.12] } },
   { id: 'rays', name: { pt: 'Raios', en: 'Rays' }, state: { kind: 'wave', wave: 'zigzag', density: 40, twist: 0.3, colorMode: 'two' } },
-  { id: 'breath', name: { pt: 'Respiração', en: 'Breath' }, state: { kind: 'wave', density: 30, twist: 0.6, colorMode: 'colors', speed: 'slow' } },
+  { id: 'breath', name: { pt: 'Incha e murcha', en: 'Swell and shrink' }, state: { kind: 'wave', density: 30, twist: 0.6, colorMode: 'colors', speed: 'slow' } },
   { id: 'well', name: { pt: 'Poço', en: 'Well' }, state: { kind: 'squares', density: 26, twist: 0.45, colorMode: 'two' } },
   { id: 'four', name: { pt: 'Quatro poços', en: 'Four wells' }, state: { kind: 'squares', density: 22, twist: 0.6, colorMode: 'ink', repeat: 2 } },
   { id: 'ball', name: { pt: 'Bola listrada', en: 'Striped ball' }, state: { kind: 'bulge', density: 40, colorMode: 'two', speed: 'slow' } },

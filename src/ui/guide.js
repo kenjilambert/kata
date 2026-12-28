@@ -35,7 +35,7 @@ const L = {
     lucky: ['Sem ideia? Aperte aqui', 'Sorteia uma arte nova. Se gostava mais da anterior, volte pela seta.'],
     save: ['Guarde ou baixe', 'O marcador guarda na Galeria. Os botões da última fila baixam o arquivo.'],
     saveTouch: ['Guarde ou baixe', 'Aqui você guarda na Galeria ou baixa a imagem e o vídeo.'],
-    studio: ['Use suas fotos no Studio', 'Abra uma foto e distorça, pontilhe e misture camadas.'],
+    studio: ['Use suas fotos no Studio', 'Abra uma foto e use distorção, dither e camadas.'],
   },
   en: {
     label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start', studioGo: 'Open Studio', all: 'Full tutorial', done: 'Got it', step: (a, b) => `Step ${a} of ${b}`,
