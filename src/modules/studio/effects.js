@@ -27,6 +27,7 @@ import { MAKE } from './effects-make.js';
 import { CROSS } from './effects-cross.js';
 import { NEON } from './effects-neon.js';
 import { LAB } from './effects-lab.js';
+import { NODES } from './effects-nodes.js';
 import { cleanData } from './data.js';
 import { cleanTracks, animated } from './timeline.js';
 import { cleanPath } from './warp.js';
@@ -544,7 +545,7 @@ export const EFFECTS = [
 
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
-EFFECTS.push(...HANDMADE({ r, n, s, b, d }));
+EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }));
 EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }));
 
 export const REACH = {
@@ -630,6 +631,11 @@ function ownOf(f) {
   if (isMask(f.mk)) out.mk = f.mk;
   if (Array.isArray(f.c) && f.c.length === 2 && f.c.every(Number.isFinite)) out.c = f.c.map((v) => Math.round(Math.min(100, Math.max(-100, v)) * 10) / 10);
   if (typeof f.l === 'string' && /^[a-z0-9]{1,12}$/.test(f.l)) out.l = f.l;
+  // os fios dos Nós: nome, de onde vem a imagem, de onde vem o mapa, saída e lugar
+  for (const k of ['n', 'i', 'j']) if (typeof f[k] === 'string' && /^[a-z0-9]{1,8}$/.test(f[k])) out[k] = f[k];
+  if (f.s === true) out.s = true;
+  if (f.o === true) out.o = true;
+  if (Array.isArray(f.xy) && f.xy.length === 2 && f.xy.every(Number.isFinite)) out.xy = f.xy.map((v) => Math.round(Math.min(9000, Math.max(-9000, v))));
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);
   if (FX[f.id].formula) out.tx = cleanFormula(f.tx);
   if (FX[f.id].data && cleanData(f.dt)) out.dt = cleanData(f.dt);

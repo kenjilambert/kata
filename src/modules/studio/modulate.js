@@ -21,6 +21,8 @@ export const MOD_WAYS = [
   { id: 'middle', n: ['Mais no centro', 'More in the center'], g: 'image' },
   { id: 'cloud', n: ['Em manchas', 'In patches'], g: 'image' },
   { id: 'area', n: ['Na área marcada', 'In the marked area'], g: 'image' },
+  // um fio dos Nós: branco vale o controle inteiro, preto vale zero
+  { id: 'map', n: ['Pelo mapa ligado', 'By the linked map'], g: 'image' },
 ];
 const FIELD = MOD_WAYS.findIndex((w) => w.g === 'image');
 export const wayOf = (q) => MOD_WAYS[q?.[0]];
@@ -49,7 +51,7 @@ export function pushNow([way, , speed = 1], ph, beat, mouse) {
 export const slots = (params) => Math.max(16, params.length);
 const spanOf = (p) => (Number.isFinite(p.hi) && p.hi > p.lo ? p.hi - p.lo : p.max - p.min);
 /** Os valores de agora, e o que ainda falta fazer ponto a ponto (field). */
-export function modulated(fx, params, ph, beat, mouse, loop = true) {
+export function modulated(fx, params, ph, beat, mouse, loop = true, map = true) {
   const v = [...fx.v];
   params.forEach((p, i) => {
     const keys = fx.a?.[p.k];
@@ -61,7 +63,10 @@ export function modulated(fx, params, ph, beat, mouse, loop = true) {
   params.forEach((p, i) => {
     const q = fx.q?.[p.k];
     if (!q || !canMod(p)) return;
-    const add = (q[1] / 100) * spanOf(p);
+    const linked = MOD_WAYS[q[0]]?.id === 'map';
+    if (linked && !map) return;
+    const add = (q[1] / 100) * (linked ? v[i] : spanOf(p));
+    if (linked && add * v[i] > 0) v[i] -= add;
     if (q[0] >= FIELD) {
       field ||= Float32Array.from({ length: slots(params) * 4 }, (_, j) => [0, 0, -1e6, 1e6][j % 4]);
       field.set([add, q[0] - FIELD, p.min, p.max], i * 4);
@@ -87,6 +92,6 @@ export function cleanMods(q, params) {
 export const FIELD_HEAD = `
 float gP[16]; uniform vec4 uMd[16];`;
 export const FIELD_MAIN = `
-  { float l=lum(SL(vUv,2.).rgb); float F[7]; F[0]=l; F[1]=1.-l; F[2]=vUv.x; F[3]=1.-vUv.y; F[4]=clamp(1.-length((vUv-uC)*uRes)/(.55*max(uRes.x,uRes.y)),0.,1.);
+  { float l=lum(SL(vUv,2.).rgb); float F[8]; F[7]=lum(textureLod(uJ,vUv,0.).rgb); F[0]=l; F[1]=1.-l; F[2]=vUv.x; F[3]=1.-vUv.y; F[4]=clamp(1.-length((vUv-uC)*uRes)/(.55*max(uRes.x,uRes.y)),0.,1.);
     F[5]=smoothstep(.25,.75,noise(vUv*uRes/(uU*140.)+vec2(cos(uPh),sin(uPh))*.6*step(1e-4,uMv))); F[6]=textureLod(uPaint,vUv,0.).r;
     for(int i=0;i<16;i++) gP[i]=clamp(uP[i]+uMd[i].x*F[int(uMd[i].y+.5)],uMd[i].z,uMd[i].w); }`;

@@ -103,7 +103,7 @@ function createTrackSlider({
   }
 
   function updateValueLabel() {
-    valueBox.textContent = formatValue(currentValue);
+    valueBox.textContent = formatValue(neat(currentValue));
     // quanto mais perto do máximo, mais o fundo da caixinha do valor vira
     // vermelho (--accent) e o número fica preto — só um reforço visual de
     // "tá quase no teto". --value-proximity vai de 0 (no mínimo) a 1 (no
@@ -446,6 +446,9 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     },
   };
 }
+
+// o Sorte guarda números quebrados: na tela eles saem com duas casas, no máximo
+const neat = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
 
 export function createSlider(opts) {
   if (opts.orientation === 'vertical' || opts.hideLabel || opts.hideValueBox) return createTrackSlider(opts);

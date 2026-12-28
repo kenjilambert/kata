@@ -3,6 +3,7 @@
 // Tudo roda na placa, passando a imagem de uma textura pra outra. Só o que
 // depende do ponto vizinho (padrões que se espalham, Ordenar pixels) volta pro
 // processador, numa imagem pequena.
+import { planOf, rowOf } from './links.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { isDesktop } from '../../core/desktop.js';
 import { unmatte } from '../../core/psd.js';
@@ -10,7 +11,7 @@ import { newField, FIELD, liquify, packField, openField, wholeField, recordedTra
 import { layerAt, animated } from './timeline.js';
 import { formulaGlsl } from './formula.js';
 import { LINE_FX, linesSvg } from './lines.js';
-import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
+import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, BYMAP, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
 import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
@@ -59,7 +60,7 @@ export function createPhotoEngine(canvas) {
 
   // ---- programas: cada um só é compilado quando aparece ----
   const progs = new Map();
-  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uClipT: 14, uFeed: 14, uStay: 15 };
+  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uJ: 13, uClipT: 14, uFeed: 14, uStay: 15 };
   // A placa compila em segundo plano: quem só mostra (tela e miniaturas) espera
   // o próximo quadro com o que já está lá; quem salva um arquivo espera na hora.
   const PAR = gl.getExtension('KHR_parallel_shader_compile');
@@ -146,6 +147,7 @@ export function createPhotoEngine(canvas) {
     return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
   };
   const onlyProg = () => program('#only', () => HEAD + ONLY);
+  const byMapProg = () => program('#bymap', () => HEAD + BYMAP);
   const sheetProg = () => program('#sheet', () => HEAD + SHEET);
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const downProg = () => program('#down', () => HEAD + DOWN);
@@ -1051,13 +1053,13 @@ export function createPhotoEngine(canvas) {
     const mixed = on.some((f) => f.w >= MIXED && FX[f.id].points);
     let clean = null; // a foto de antes do primeiro pontilhado
     // hoisted: também serve pros efeitos presos numa camada
-    function runFx(f, C0, main) {
+    function runFx(f, C0, main, map = null) {
       const def = FX[f.id];
       const raw = f;
       // os controles que se mexem ou mudam pela imagem
       let field = null;
       if ((f.q && Object.keys(f.q).length) || (f.a && Object.keys(f.a).length)) {
-        const r = modulated(f, def.p, phase, beat, o.mouse, loops);
+        const r = modulated(f, def.p, phase, beat, o.mouse, loops, !!map);
         field = r.field;
         f = { ...f, v: r.v };
       }
@@ -1126,6 +1128,9 @@ export function createPhotoEngine(canvas) {
         gl.uniform1f(u.uFr, feed ? feed.n % 997 : 0);
         gl.uniform1f(u.uDt, feed ? feed.dt : 1);
       }
+      bind(13, map ? map.tex : white);
+      if (map && def.second) (gl.generateMipmap(gl.TEXTURE_2D), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR));
+      gl.uniform1i(u.uJOn, map ? 1 : 0);
       gl.uniform1f(u.uFm, (f.m ?? 100) / 100);
       gl.uniform1i(u.uFb, f.b || 0);
       gl.uniform1i(u.uM, mod);
@@ -1142,7 +1147,48 @@ export function createPhotoEngine(canvas) {
       pass(def.mip || field || f.w === 15, from);
       if (feed && !sizing) (blit(P.t[P.i], feed.t[0], w, h), (feed.ready = true));
     }
-    for (const f of on) runFx(f, null, true);
+    // Nós: guarda só o que alguém ainda vai usar, e devolve o lugar depois
+    function runWired(steps) {
+      const slots = [];
+      const kept = new Map();
+      const last = new Map();
+      steps.forEach((s, k) => {
+        const under = s.b !== null && s.f.s;
+        if (s.b !== null) last.set(s.b, k);
+        if (under || s.a !== (k ? steps[k - 1].i : -1)) last.set(s.a, k);
+      });
+      let cur = -1;
+      const keep = (id) => {
+        if (!last.has(id)) return;
+        let k = slots.indexOf(null);
+        if (k < 0) k = slots.length;
+        slots[k] = id;
+        const to = pool(name + ':n' + (k >> 1), w, h).t[k & 1];
+        blit(P.t[P.i], to, w, h);
+        kept.set(id, to);
+      };
+      keep(-1);
+      steps.forEach((s, k) => {
+        if (cur !== s.a) blit(kept.get(s.a), P.t[P.i], w, h);
+        const map = s.b === null ? null : kept.get(s.b);
+        gl.viewport(0, 0, w, h);
+        runFx(s.f, null, false, map);
+        const pr = map && s.f.s && byMapProg();
+        if (pr) {
+          common(pr);
+          bind(12, kept.get(s.a).tex);
+          bind(13, map.tex);
+          gl.viewport(0, 0, w, h);
+          pass(false);
+        }
+        cur = s.i;
+        for (const [id, end] of last) if (end === k && kept.has(id)) (kept.delete(id), (slots[slots.indexOf(id)] = null));
+        keep(s.i);
+      });
+    }
+    const wires = planOf(o.stack.filter((f) => !tied.includes(f)));
+    if (wires.plain) for (const f of on) runFx(f, null, true);
+    else runWired(wires.steps);
     shown.filter(late).forEach(layerWithFx);
     const sp = name === 'main' && o.plan ? sheetProg() : null;
     if (sp) {
@@ -1468,7 +1514,9 @@ export function createPhotoEngine(canvas) {
     const base = list.filter((l) => !shown.includes(l) || !late(l));
     // mistura que só existe no Kata não abre em outro programa: vai o resultado dela
     if (under.some((l) => l.blend >= 7 && l.blend <= 10)) steps.push(() => ({ mix: true, data: shot({ layers: base, stack: own, plan: null }) }));
-    all.forEach((f, i) => steps.push(() => ({ fx: f, data: shot({ layers: base, stack: [...own, ...all.slice(0, i + 1)], plan: null }) })));
+    // com fios não existe "o quadro depois de cada efeito": vai o resultado
+    if (!planOf(rowOf(opts.stack, list)).plain) steps.push(() => ({ mix: true, data: shot({ layers: base, plan: null }) }));
+    else all.forEach((f, i) => steps.push(() => ({ fx: f, data: shot({ layers: base, stack: [...own, ...all.slice(0, i + 1)], plan: null }) })));
     shown.filter(late).forEach(one);
     if (opts.plan) steps.push(() => ({ mix: true, data: shot({}) }));
     let size;
@@ -1526,13 +1574,18 @@ export function createPhotoEngine(canvas) {
    * SVG: só quando o último efeito é um Pontilhar de ponto igual. Cada cor vira
    * um caminho; pontos vizinhos da mesma cor viram um retângulo só.
    */
+  // a pilha até a entrada deste passo, com os mesmos fios
+  const before = ({ f, a }) => (a < 0 ? opts.stack.filter((x) => x.l) : opts.stack.filter((x) => x !== f).map((x) => ({ ...x, o: x === rowOf(opts.stack, opts.layers)[a] })));
   function exportSVG() {
-    const last = opts.stack.filter((f) => f.on && !f.l).at(-1);
+    const { steps, plain } = planOf(rowOf(opts.stack, opts.layers));
+    const end = steps.at(-1);
+    const last = end?.f;
+    if (end && end.b !== null) return { why: 'where' };
     if (last && LINE_FX.includes(last.id)) {
       if (last.w || last.b || (last.m ?? 100) < 100) return { why: 'where' };
       const [w, h] = [canvas.width, canvas.height];
       const ph = phaseAt(time());
-      const P = compose('main', w, h, { ...opts, stack: opts.stack.filter((f) => f !== last), layers: opts.layers.filter((l) => !l.top) }, ph);
+      const P = compose('main', w, h, { ...opts, stack: plain ? opts.stack.filter((f) => f !== last) : before(end), layers: opts.layers.filter((l) => !l.top) }, ph);
       gl.bindFramebuffer(gl.FRAMEBUFFER, P.t[P.i].fb);
       const img = flip(readBack(w, h), w, h);
       invalidate();

@@ -60,6 +60,8 @@ import { createHands, handState, HAND_TOOLS } from './hands.js';
 import { cleanMesh, cleanTrail, meshMoved, meshResize, HANDS, newTrail } from './warp.js';
 import { cleanTracks, LAYER_PARAMS } from './timeline.js';
 import { createTimeline } from './timeline-ui.js';
+import { createNodes } from './nodes.js';
+import { rowOf, freeze, tidy, drop, grow, dupe, branched, outOf, isSecond, link, IN } from './links.js';
 import { readFormula, FORMULA_DEFAULT, FORMULA_IDEAS, FORMULA_MAX } from './formula.js';
 import { DOT_IDEAS, dotBoard } from './dots.js';
 import { listMine, saveMine, dropMine } from './mine.js';
@@ -466,6 +468,9 @@ const ICON = {
   t_push: svg('<path d="M3 8c5 0 5 8 10 8h7M16 12l4 4-4 4"/>', 20),
   t_paint: svg('<path d="M20 3L10 13M9 14c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/>', 20),
   t_erase: svg('<path d="M8 19L3.500 14.500 14 4l6 6-9 9zM8 19h12M9 9l6 6"/>', 20),
+  nodes: svg('<path d="M3 4h7v6H3zM3 15h7v5H3zM15 9h6v7h-6zM10 7h2.500v4H15M10 17.500h2.500V14H15"/>'),
+  fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>'),
 };
 function iconBtn(icon, label, onClick, cls = '') {
@@ -568,7 +573,8 @@ export const studioModule = {
     const isFull = () => bare || onStage || document.fullscreenElement === previewWrap;
     // no celular: do topo até o painel, de borda a borda
     const phoneRoom = () => Math.max(120, sidebar.getBoundingClientRect().top - previewWrap.getBoundingClientRect().top);
-    const freeRatio = () => (phone.matches ? Math.max(0.4, Math.min(2.6, stage.clientWidth / phoneRoom())) : fillRatio(stage, previewWrap));
+    let nodesWas = 0; // abrir os Nós encolhe a prévia, sem mudar o recorte da arte
+    const freeRatio = () => (nodesWas && !phone.matches ? nodesWas : phone.matches ? Math.max(0.4, Math.min(2.6, stage.clientWidth / phoneRoom())) : fillRatio(stage, previewWrap));
     const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = freeRatio())) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
     const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
@@ -1068,7 +1074,9 @@ export const studioModule = {
     let held = false; // pausado na tecla P
     let hands = null;
     let time = null;
+    let nodes = null;
     let timeOpen = false;
+    let nodesOpen = false; // a pilha vista como caixas e fios
     function update() {
       if (!here()) return;
       time?.catchEdits();
@@ -1904,7 +1912,7 @@ export const studioModule = {
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
       linkShape: (p) => {
         p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
-        p.state.stack = [{ ...makeFx('dither'), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
+        p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', s: true, o: true, xy: [0], c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
         p.state.pen = { ...p.state.pen, ink: null };
         return p;
       },
@@ -2124,11 +2132,23 @@ export const studioModule = {
       grid.setAttribute('aria-pressed', String(thirds));
       const cells = iconBtn('grid', tl('vCells'), () => ((S.grid.on = !S.grid.on), update(), buildSidebar(), history.record()), S.grid.on ? 'is-on' : '');
       cells.setAttribute('aria-pressed', String(S.grid.on));
-      viewBar.replaceChildren(iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')), clockBtn());
+      viewBar.replaceChildren(iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')), clockBtn(), nodesBtn());
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
     }
+    function nodesBtn() {
+      const b = iconBtn('nodes', tl('nodes'), () => openNodes(!nodesOpen), nodesOpen ? 'is-on' : '');
+      b.setAttribute('aria-pressed', String(nodesOpen));
+      return b;
+    }
+    function openNodes(on) {
+      nodesWas = on ? nodesWas || (S.format === FILL_VALUE && !phone.matches && !isFull() ? freeRatio() : 0) : 0;
+      nodesOpen = on;
+      if (on) (timeOpen = false, picking = false, nodes.refit(), track('nos', 'abrir'));
+      buildSidebar();
+      layout();
+    }
     function clockBtn() {
-      const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
+      const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
       b.setAttribute('aria-pressed', String(timeOpen));
       return b;
     }
@@ -2723,7 +2743,7 @@ export const studioModule = {
       touch: (e) => e.pointerType === 'touch',
       openFx: () => (S.stack.includes(openFx) ? openFx : null),
       setOpenFx: (f) => (openFx = f),
-      dropFx: (f) => ((S.stack = S.stack.filter((x) => x !== f)), openFx === f && (openFx = S.stack.at(-1) || null)),
+      dropFx: (f) => cutFx(f),
       select: (o) => createSelect(o).el,
       hold: (v) => {
         held = v;
@@ -2741,6 +2761,17 @@ export const studioModule = {
     };
     hands = createHands(kit);
     time = createTimeline(kit);
+    nodes = createNodes({
+      S, tl, nm, iconBtn, select: kit.select, ratio: kit.ratio, openFx: kit.openFx, setOpenFx: kit.setOpenFx, thumb: (...a) => thumbCanvas(...a), visible,
+      toast: (s) => showToast(s, { duration: 4500 }),
+      phone: () => phone.matches,
+      rebuild: () => buildSidebar(),
+      done: () => (touched(), buildSidebar(), history.record()),
+      add: (id) => addFx(id),
+      cut: (f) => (cutFx(f), touched(), buildSidebar(), history.record()),
+      close: () => openNodes(false),
+      more: () => ((picking = true), buildSidebar()),
+    });
     // o tamanho do pincel segue o mouse
     const ring = div('ph-ring');
     stage.append(ring);
@@ -4009,6 +4040,7 @@ export const studioModule = {
     }
     function moveFx(from, to) {
       if (to < 0 || to >= S.stack.length || from === to) return;
+      if (branched(rowOf(S.stack, S.layers))) return showToast(tl('ndMove'), { duration: 4500 });
       const [f] = S.stack.splice(from, 1);
       S.stack.splice(to, 0, f);
       touched();
@@ -4113,7 +4145,7 @@ export const studioModule = {
       const els = [
         makeSelect({
           label: tl('modWay'),
-          options: [{ value: '', label: tl('modOff') }, ...MOD_WAYS.map((w, i) => ({ value: String(i), label: nm(w.n) }))],
+          options: [{ value: '', label: tl('modOff') }, ...MOD_WAYS.map((w, i) => ({ value: String(i), label: nm(w.n), id: w.id })).filter((w) => w.id !== 'map' || (fx.j && !isSecond(fx)))],
           value: q ? String(q[0]) : '',
           onChange: (v) => {
             if (v === '') {
@@ -4385,9 +4417,8 @@ export const studioModule = {
       const see = iconBtn(fx.on ? 'eye' : 'hide', `${nm(def.n)}: ${tl('on')}`, () => ((fx.on = !fx.on), touched(), buildSidebar(), history.record()));
       see.setAttribute('aria-pressed', String(fx.on));
       const trash = iconBtn('trash', `${tl('remove')}: ${nm(def.n)}`, () => {
-        S.stack.splice(i, 1);
+        cutFx(fx);
         pickOpen = false;
-        if (open) openFx = S.stack[Math.min(i, S.stack.length - 1)] || null;
         touched();
         buildSidebar();
         history.record();
@@ -4409,8 +4440,10 @@ export const studioModule = {
         lock,
         iconBtn('copy', tl('dup'), () => {
           if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
-          openFx = structuredClone(fx);
-          S.stack.splice(i + 1, 0, openFx);
+          openFx = dupe(fx);
+          const list = rowOf(S.stack, S.layers);
+          if (branched(list) && list.includes(fx)) wire(list, () => void (grow(list, openFx, fx), link(list, openFx, 'i', list.find((f) => f.n === fx.i) || IN)));
+          else S.stack.splice(i + 1, 0, openFx);
           touched();
           buildSidebar();
           history.record();
@@ -4428,6 +4461,22 @@ export const studioModule = {
           ];
       card.appendChild(div('ph-card-body', ...(phone.matches ? [] : [tools]), ...fxMain(fx), ...parts, ...(phone.matches ? [tools] : [])));
       return card;
+    }
+    const demoOf = (id) => (id === 'join' ? [makeFx('dither'), makeFx('join', { size: 220 })] : [makeFx(id)]);
+    // mexer nos fios: escreve por extenso, muda e arruma a ordem
+    function wire(list, fn) {
+      const old = [...list];
+      freeze(list);
+      const own = tidy(fn(list) || list);
+      S.stack = [...S.stack.filter((f) => !old.includes(f) && !own.includes(f)), ...own];
+    }
+    function cutFx(fx) {
+      const at = S.stack.indexOf(fx);
+      const list = rowOf(S.stack, S.layers);
+      if (at < 0) return;
+      if (branched(list) && list.includes(fx)) wire(list, () => drop(list, fx));
+      else S.stack.splice(at, 1);
+      if (fx === openFx) openFx = S.stack[Math.min(at, S.stack.length - 1)] || null;
     }
     function addFx(id) {
       if (S.stack.length >= MAX_STACK) return showToast(tl('fxFull'));
@@ -4453,7 +4502,8 @@ export const studioModule = {
     }
     function pickFx(id) {
       const has = S.stack.findLast((f) => f.id === id);
-      if (!has) return addFx(id);
+      // nos Nós, escolher sempre põe mais uma caixa
+      if (!has || nodesOpen) return addFx(id);
       if (phone.matches) pickOpen = !(pickOpen && openFx === has);
       openFx = has;
       if (!narrow.matches) sideTab = 'fx';
@@ -4463,6 +4513,22 @@ export const studioModule = {
     }
     function insertFx(fx) {
       const { id } = fx;
+      const list = rowOf(S.stack, S.layers);
+      if (nodesOpen || branched(list)) {
+        const now = nodesOpen ? nodes.picked() : list[outOf(list)] || IN;
+        const born = FX[id].g === 'make';
+        nodes.pickIn(false);
+        wire(list, () => {
+          // um desenho do zero já nasce mandando no efeito escolhido
+          if (nodesOpen && born && now !== IN && !now.j && !(isSecond(now) && FX[now.id].needs)) {
+            const end = list.find((f) => f.o);
+            grow(list, fx, IN);
+            if (end) (list.forEach((f) => delete f.o), (end.o = true));
+            link(list, now, 'j', fx);
+          } else grow(list, fx, now);
+        });
+        return (openFx = fx);
+      }
       // distorção nova entra antes do acabamento: depois dele embaralharia os pontos
       const finish = ['dither', 'tiles', 'inks', 'blocks', 'contour'];
       const last = S.stack.at(-1);
@@ -4474,8 +4540,24 @@ export const studioModule = {
     function useMine(x) {
       const room = MAX_STACK - S.stack.length;
       if (room < x.stack.length) return showToast(tl('fxFull'));
-      S.stack.push(...structuredClone(x.stack));
-      openFx = S.stack.at(-1);
+      const fresh = structuredClone(x.stack);
+      const list = rowOf(S.stack, S.layers);
+      if (branched(list) || branched(fresh)) {
+        // nomes novos: duas peças guardadas podem ter os mesmos
+        freeze(fresh);
+        const tag = Math.random().toString(36).slice(2, 5);
+        const name = (s) => (s && s !== IN ? tag + s.slice(-5) : s);
+        fresh.forEach((f) => ((f.n = name(f.n)), (f.i = name(f.i)), f.j && (f.j = name(f.j)), delete f.xy));
+        wire(list, () => {
+          const end = list.find((f) => f.o);
+          if (end) (delete end.o, fresh.forEach((f) => (f.i === IN && (f.i = end.n), f.j === IN && (f.j = end.n))));
+          list.push(...fresh);
+        });
+        openFx = S.stack.find((f) => f.o) || S.stack.at(-1);
+      } else {
+        S.stack.push(...fresh);
+        openFx = S.stack.at(-1);
+      }
       picking = false;
       touched();
       buildSidebar();
@@ -4523,7 +4605,7 @@ export const studioModule = {
       const groups = GROUPS.map(([g, ...name]) => {
         const grid = div('ph-grid');
         EFFECTS.filter((e) => e.g === g).forEach((e) => {
-          const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
+          const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: demoOf(e.id) }));
           const b = tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => pickFx(e.id) });
           b.dataset.fx = e.id;
           b.classList.toggle('is-in', S.stack.some((f) => f.id === e.id));
@@ -5074,14 +5156,22 @@ export const studioModule = {
         x.addEventListener('click', () => {
           const at = S.stack.indexOf(fx);
           if (at < 0) return;
-          S.stack.splice(at, 1);
-          if (fx === openFx) openFx = S.stack[Math.min(at, S.stack.length - 1)] || null;
+          cutFx(fx);
           touched();
           buildSidebar();
           history.record();
         });
         strip.append(div('pp-fxchip' + (b.classList.contains('is-on') ? ' is-on' : ''), b, x));
       });
+      const nd = document.createElement('button');
+      nd.type = 'button';
+      nd.className = 'pp-fxbtn pp-nodes' + (nodesOpen ? ' is-on' : '');
+      nd.innerHTML = ICON.nodes;
+      nd.append(tl('nodes'));
+      nd.setAttribute('aria-pressed', String(nodesOpen));
+      nd.addEventListener('click', () => openNodes(!nodesOpen));
+      add.after(nd);
+      if (nodesOpen && !picking) return [strip, div('pp-host nd-host', nodes.build())];
       if (picking || !openFx) {
         const chips = roll('groups', 'pp-chips');
         const mine = mineTiles();
@@ -5099,7 +5189,7 @@ export const studioModule = {
         const tiles = roll('pick-' + fxGroup, 'pp-tiles');
         if (fxGroup === 'mine') tiles.append(...mine);
         EFFECTS.filter((e) => e.g === fxGroup).forEach((e) => {
-          const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: [makeFx(e.id)] }));
+          const cv = thumbCanvas('fx:' + e.id, 96, 72, () => ({ layers: baseLayers(), unit: 0.34, stack: demoOf(e.id) }));
           tiles.append(tileButton({ label: nm(e.n), canvas: cv, cls: 'ph-mini ph-fx', onClick: () => addFx(e.id) }));
         });
         return [strip, chips, div('pp-host', tiles)];
@@ -5326,7 +5416,7 @@ export const studioModule = {
         );
       if (phone.matches) els.push(time.build());
       else {
-        const b = createButton({ label: tl('timeline'), onClick: () => ((timeOpen = !timeOpen), buildSidebar(), layout()) }).el;
+        const b = createButton({ label: tl('timeline'), onClick: () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()) }).el;
         b.classList.toggle('is-on', timeOpen);
         b.setAttribute('aria-pressed', String(timeOpen));
         els.push(b);
@@ -5358,9 +5448,12 @@ export const studioModule = {
       paintBox();
       hands.paint();
       stage.classList.toggle('has-time', timeOpen && !phone.matches);
-      if (phone.matches) return (time.el.remove(), buildPhone());
+      stage.classList.toggle('has-nodes', nodesOpen && !phone.matches);
+      if (phone.matches) return (time.el.remove(), nodes.el.remove(), buildPhone());
       if (timeOpen) stage.append(time.build());
       else time.el.remove();
+      if (nodesOpen) stage.append(nodes.build());
+      else nodes.el.remove();
       handles.keepBar();
       placeCam();
 

@@ -78,9 +78,9 @@ export const MORE = ({ r, n, s, b, d }) => {
       glsl: `vec4 fx(vec2 uv){ float a=radians(uP[2])+TURN*uPh; vec2 e=vec2(cos(a),sin(a))*uP[1]*uU*.5/uRes; float k=(lum(S(uv-e).rgb)-lum(S(uv+e).rgb))*uP[0]*.012; vec3 c=S(uv).rgb; return vec4(clamp(mix(vec3(.5),c,uP[3]*.01)+k,0.,1.),1.); }`,
     },
     {
-      id: 'displace', g: 'bend', n: ['A foto empurra a foto', 'Photo pushes itself'], mip: true,
+      id: 'displace', g: 'bend', n: ['A foto empurra a foto', 'Photo pushes itself'], mip: true, second: true,
       p: [r('amt', 'Força', 'Strength', -400, 400, 1, 60, '%', 25, 140), r('size', 'Tamanho das ondas', 'Wave size', 1, 100, 1, 30, '%', 12, 60), r('angle', 'Direção', 'Direction', 0, 360, 1, 0, '°'), s('by', 'Pelo quê', 'Driven by', [['Claro e escuro', 'Light and dark'], ['Relevo', 'Slopes'], ['Cor', 'Color']], 1)],
-      glsl: `vec4 fx(vec2 uv){ float l=log2(max(1.,uP[1]*uU*1.4)); vec2 e=exp2(l)*.7/uRes; vec3 c=SL(uv,l).rgb; int k=int(uP[3]); vec2 g; float a=radians(uP[2])+uMv*sin(uPh)*1.2; if(k==0) g=vec2(cos(a),sin(a))*(lum(c)-.5); else if(k==1) g=rot(a)*vec2(lum(SL(uv+vec2(e.x,0.),l).rgb)-lum(SL(uv-vec2(e.x,0.),l).rgb),lum(SL(uv+vec2(0.,e.y),l).rgb)-lum(SL(uv-vec2(0.,e.y),l).rgb))*2.; else g=rot(a)*(c.rg-c.b); return vec4(S(iQ(Q(uv)+g*uP[0]*.0024)).rgb,1.); }`,
+      glsl: `vec3 PU(vec2 u,float l){ return uJOn>0?textureLod(uJ,u,l).rgb:SL(u,l).rgb; } vec4 fx(vec2 uv){ float l=log2(max(1.,uP[1]*uU*1.4)); vec2 e=exp2(l)*.7/uRes; vec3 c=PU(uv,l).rgb; int k=int(uP[3]); vec2 g; float a=radians(uP[2])+uMv*sin(uPh)*1.2; if(k==0) g=vec2(cos(a),sin(a))*(lum(c)-.5); else if(k==1) g=rot(a)*vec2(lum(PU(uv+vec2(e.x,0.),l))-lum(PU(uv-vec2(e.x,0.),l)),lum(PU(uv+vec2(0.,e.y),l))-lum(PU(uv-vec2(0.,e.y),l)))*2.; else g=rot(a)*(c.rg-c.b); return vec4(S(iQ(Q(uv)+g*uP[0]*.0024)).rgb,1.); }`,
     },
     {
       id: 'ripple', g: 'bend', n: ['Pedra na água', 'Ripples'],
