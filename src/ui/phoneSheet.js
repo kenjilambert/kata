@@ -75,10 +75,14 @@ const make = (tag, cls, ...kids) => {
   return e;
 };
 
-/** Quanto da tela a faixa de baixo ocupa: a imagem se encaixa acima dela. */
-export function sheetReserve() {
+let sheetRoom = 0; // o que a folha aberta tira da imagem
+
+/** Quanto da tela a faixa de baixo e a folha aberta ocupam: no formato Tela a
+ *  peça nasce na medida do que sobra. follow false: só a faixa (na aba em que
+ *  mudar a proporção mudaria a grade que a pessoa escolheu). */
+export function sheetReserve(follow = true) {
   if (!document.body.classList.contains('phone-ui')) return 0;
-  return document.querySelector('.ps-bar')?.offsetHeight || BAR;
+  return (document.querySelector('.ps-bar')?.offsetHeight || BAR) + (follow ? sheetRoom : 0);
 }
 
 /** Liga a folha numa aba já montada. prepare() vem antes do mount: a aba mede a tela. */
@@ -225,7 +229,20 @@ function mountSheet(panel, id) {
     // recolhendo, o conteúdo fica até a folha sair da tela
     if (open) apply();
     else paintBar(sections().filter((s) => !SAVE.includes(keyOf(s))).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))));
+    settle();
     fit();
+  }
+
+  // Salvar e a folha puxada pra cima não mexem na peça. As outras contam todas
+  // a mesma altura, senão a peça mudaria a cada seção; só a baixinha conta a dela.
+  function settle() {
+    if (open === 'save' || sheet.classList.contains('is-tall')) return;
+    const full = Math.min(window.innerHeight * 0.34, 280);
+    const own = open ? sheet.offsetHeight : 0;
+    const room = !own ? 0 : Math.round(own < full * 0.6 ? own : full) + AIR;
+    if (room === sheetRoom) return;
+    sheetRoom = room;
+    window.dispatchEvent(new Event('resize'));
   }
 
   // ---- a imagem inteira acima da folha: só encolhe na tela, a peça não muda ----
@@ -314,6 +331,7 @@ function mountSheet(panel, id) {
   if (START[id]) show(START[id]);
 
   return () => {
+    sheetRoom = 0;
     mo.disconnect();
     ro.disconnect();
     offLang();

@@ -7,7 +7,8 @@ const dither = (o) => makeFx('dither', o);
 const at = (fx, w) => ({ ...fx, w });
 
 // over: o que muda na foto de cima (a segunda, ou uma cópia da primeira)
-export const STYLES = [
+const LEAD = ['tiles', 'kata', 'maze', 'window', 'iconglass', 'quads', 'blocks', 'type', 'inks', 'vitral', 'swap'];
+const ALL = [
   { id: 'grain', n: ['Grão fino', 'Fine grain'], stack: () => [makeFx('tune', { con: 20, sat: 30 }), dither({ pat: P.sand, dot: 1, color: 2, flat: 0 })] },
   { id: 'kata', n: ['Ícones', 'Icons'], stack: () => [dither({ pat: P.icons, dot: 3, size: 14, color: 1, order: 1, flat: 45 })] },
   { id: 'tiles', n: ['Azulejo', 'Tiles'], stack: () => [makeFx('tiles', { count: 8, depth: 4, detail: 85 })] },
@@ -56,6 +57,8 @@ export const STYLES = [
   { id: 'penrose', n: ['Cubos impossíveis', 'Impossible cubes'], stack: () => [makeFx('penrose', { fill: 2, deep: 6, bump: 90 })] },
   { id: 'pool', n: ['Piscina', 'Pool'], stack: () => [makeFx('pool', { tile: 60, tint: 45 })] },
 ];
+// os do Kata abrem a lista
+export const STYLES = [...LEAD.map((id) => ALL.find((x) => x.id === id)), ...ALL.filter((x) => !LEAD.includes(x.id))];
 
 const pickOf = (a, rnd) => a[Math.floor(rnd() * a.length)];
 const ENDS = ['dither', 'dither', 'dither', 'dither', 'dither', 'dither', 'inks', 'tiles', 'contour', 'blocks', 'bands', 'gouge', 'papers', 'crt', 'vhs'];

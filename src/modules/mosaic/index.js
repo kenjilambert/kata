@@ -291,7 +291,7 @@ export const mosaicModule = {
       const top = previewWrap.getBoundingClientRect().top;
       // no computador o palco já tem altura certa: passar dela espremia a imagem
       const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
-      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12)));
+      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve(false) - padBottom - (sheetReserve(false) ? 40 : 12)));
       return { w: Math.round(w), h: Math.round(h) };
     }
 

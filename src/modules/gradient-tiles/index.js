@@ -35,12 +35,12 @@ const L = {
   pt: {
     form: 'Desenho', cloud: 'Manchas', linear: 'Reta', circle: 'Círculo', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado',
     bands: 'Quantas faixas', cx: 'Centro na horizontal', cy: 'Centro na vertical', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
-    levels: 'Degraus', smooth: 'Liso', jitter: 'Granulado', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Casas vazias',
+    levels: 'Degraus', smooth: 'Liso', jitter: 'Granulado', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Casas vazias', soft: 'Misturar as cores',
     lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
     form: 'Drawing', cloud: 'Blobs', linear: 'Straight', circle: 'Circle', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed',
     bands: 'How many bands', cx: 'Center, sideways', cy: 'Center, up and down', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
-    levels: 'Steps', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells',
+    levels: 'Steps', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
     lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
@@ -107,12 +107,7 @@ const gradientState = {
   speed: 1,
   ...TONE,
   ...FINISH_ZERO,
-  colors: [
-    { color: '#150a22', weight: 1 },
-    { color: '#2fb6e0', weight: 1 },
-    { color: '#8a5cf0', weight: 1 },
-    { color: '#ff5d4a', weight: 1 },
-  ],
+  colors: [], // as do tema, até a pessoa mexer (ver colorsFromTheme)
 };
 
 // formas enviadas/desenhadas não vão no link (pesadas, e aqui saem como disco)
@@ -166,6 +161,7 @@ function cleanGradientLink(snap, themes) {
       flip: g.flip === true,
       colorLoop: num('colorLoop', 1, 12, true),
       empty: num('empty', 0, 0.95),
+      soft: g.soft === true,
       colors: palette(g.colors) || gradientState.colors,
     },
     p: {
@@ -389,12 +385,14 @@ export const gradientTilesModule = {
       applyOptions();
     }
 
-    // a ordem das cores É o gradiente: do que some no fundo ao que salta
+    // a ordem das cores É o gradiente: a que mais salta
+    // fica nas formas miúdas, e a que menos salta nas grandes: assim todas aparecem
+    if (!gradientState.colors.length) colorsFromTheme();
     function colorsFromTheme() {
       const bg = patternState.background;
       gradientState.colors = patternState.colors
         .map((c) => ({ color: c.color, weight: 1 }))
-        .sort((a, b) => contrastRatio(a.color, bg) - contrastRatio(b.color, bg));
+        .sort((a, b) => contrastRatio(b.color, bg) - contrastRatio(a.color, bg));
     }
 
     let luckyTurn = 0;
@@ -728,6 +726,7 @@ export const gradientTilesModule = {
         onChange: applyOptions,
         onRebuild: buildSidebar,
       });
+      gradientColorEls.push(createToggleSwitch({ label: tl('soft'), value: G.soft, onChange: (v) => { G.soft = v; applyOptions(); } }).el);
       gradientColorEls.push(createPatternBackground({ onChange: applyOptions }));
       sidebar.appendChild(createSection(t('colorsSection'), gradientColorEls, { id: 'colors' }));
       sidebar.appendChild(finishBox);

@@ -82,7 +82,7 @@ const videoState = {
   ratio: EXPORT_FRAME_RATIOS.square,
   shapeScale: 1,
   colorMode: 'palette',
-  inkColor: '#f5efe4',
+  inkColor: '#f1eec0',
   // paleta própria do Espelho (modo "Paleta personalizada") — independente
   // do patternState.colors do Azulejo, pra quem quiser uma paleta só pra
   // esse efeito sem mexer na do Azulejo. Mesmo formato de patternState.colors
@@ -95,9 +95,9 @@ const videoState = {
   // gradiente — ver interpolateGradient em engine.js). Padrão usa as
   // próprias cores da marca (fundo escuro → vermelho → creme).
   gradientColors: [
-    { color: '#141210', weight: 1 },
+    { color: '#0a0a0a', weight: 1 },
     { color: '#ea4530', weight: 1 },
-    { color: '#f5efe4', weight: 1 },
+    { color: '#f1eec0', weight: 1 },
   ],
   invert: false,
   trail: 0,
@@ -277,7 +277,7 @@ export const videoTilesModule = {
         ...videoState,
         ratio,
         maxDim: isFull ? Math.max(box.w, box.h) * Math.min(2, window.devicePixelRatio || 1) : null,
-        background: patternState.background || '#141210',
+        background: patternState.background || '#0a0a0a',
         paletteColors: patternState.colors,
         shapesAllowed: patternState.shapesAllowed,
       });

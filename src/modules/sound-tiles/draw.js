@@ -15,6 +15,7 @@
 // frequência tem uma posição FIXA na grade (uma "barra"), e só a ALTURA
 // dessa barra reage ao som agora, subindo/descendo no lugar — igual a
 // qualquer visualizador de áudio clássico.
+import { stopAt } from '../../core/passage.js';
 import { finishOn } from '../../core/finish.js';
 import { createRng } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
@@ -47,29 +48,11 @@ export function computeOutputSize(cols, rows, maxDim) {
   return { width: Math.max(1, Math.round((maxDim * cols) / rows)), height: maxDim };
 }
 
-function hexToRgb(hex) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 
 // idêntica à do Espelho (video-tiles) — duplicada de propósito, não
 // importada: cada motor é autocontido (mesma convenção já usada entre
 // Espelho/Gradiente), evita um acoplamento cruzado só por causa de uma
 // função pequena.
-function interpolateGradient(t, colors) {
-  if (!colors.length) return '#000000';
-  if (colors.length === 1) return colors[0].color;
-  const clamped = Math.min(1, Math.max(0, t));
-  const scaled = clamped * (colors.length - 1);
-  const i = Math.min(colors.length - 2, Math.floor(scaled));
-  const frac = scaled - i;
-  const [r1, g1, b1] = hexToRgb(colors[i].color);
-  const [r2, g2, b2] = hexToRgb(colors[i + 1].color);
-  const r = Math.round(r1 + (r2 - r1) * frac);
-  const g = Math.round(g1 + (g2 - g1) * frac);
-  const b = Math.round(b1 + (b2 - b1) * frac);
-  return `rgb(${r}, ${g}, ${b})`;
-}
 
 const CORNERS = ['tl', 'tr', 'br', 'bl'];
 
@@ -232,7 +215,7 @@ export function createSoundPainter() {
 
         let color;
         if (options.colorMode === 'gradient') {
-          color = interpolateGradient(base, options.gradientColors);
+          color = options.gradientColors[stopAt(base, options.gradientColors.length, c, r)]?.color || options.inkColor;
         } else if (options.colorMode === 'palette' && options.paletteColors.length) {
           color = nearestPaletteColor({ r: Math.round(value * 255), g: Math.round(value * 255), b: Math.round(value * 255) }, options.paletteColors);
         } else if (options.colorMode === 'custom' && options.customPaletteColors.length) {

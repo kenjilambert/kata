@@ -129,7 +129,7 @@ const L = {
     h_droste: 'O Infinito enrolado nele mesmo: dar uma volta no centro leva pra dentro da própria imagem.',
     h_cubes: 'Cada hexágono é um cubo. O mesmo desenho visto de cima ou de baixo: os cubos viram do avesso.',
     h_cafe: 'As juntas entre as fileiras são retas, mas parecem inclinadas.',
-    g_depth: 'Profundidade', g_move: 'Movimento', g_trick: 'Engana o olho',
+    g_solid: 'Cubos e caminhos', g_depth: 'Túneis', g_lines: 'Linhas', g_volume: 'Volume', g_move: 'Vivos',
     look: 'Olhar', lookOn: 'Seguir o mouse', tilt: 'Inclinação', depth: 'Profundidade', lookFront: 'Olhar de frente',
     lookHint: 'Passe o mouse na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde o mouse para, a imagem fica (é assim que sai no PNG e no vídeo).',
     arms: 'Voltas até repetir', cubeFlip: 'Virar', f_wave: 'Em onda', f_all: 'Todos', f_checker: 'Alternados', f_still: 'Parados', waveWidth: 'Largura da onda', shift: 'Deslocamento', mortar: 'Junta',
@@ -201,7 +201,7 @@ const L = {
     h_droste: 'The Endless zoom rolled into itself: one turn around the center takes you inside the picture.',
     h_cubes: 'Each hexagon is a cube. The same drawing seen from above or below: the cubes turn inside out.',
     h_cafe: 'The joints between the rows are straight, but they look slanted.',
-    g_depth: 'Depth', g_move: 'Motion', g_trick: 'Eye tricks',
+    g_solid: 'Cubes and paths', g_depth: 'Tunnels', g_lines: 'Lines', g_volume: 'Volume', g_move: 'Living',
     look: 'Look', lookOn: 'Follow the mouse', tilt: 'Tilt', depth: 'Depth', lookFront: 'Look straight on',
     lookHint: 'Move the mouse over the picture: it tilts toward it and the back moves more than the front. Where the mouse stops, the picture stays (that is what goes into the PNG and video).',
     arms: 'Turns before it repeats', cubeFlip: 'Flip', f_wave: 'In a wave', f_all: 'All', f_checker: 'Alternating', f_still: 'Still', waveWidth: 'Wave width', shift: 'Shift', mortar: 'Joint',
@@ -327,6 +327,9 @@ export const illusionState = {
   ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
+// a peça de abertura
+const FIRST = 'cubes';
+Object.assign(illusionState, { twist: 0.5 }, structuredClone(PRESETS.find((p) => p.id === FIRST).state));
 
 // o controle "twist" é Torção nestas figuras (abre no 0, figura no básico);
 // nas outras ele é força/curva/relevo e abre no meio, senão a figura some
@@ -432,7 +435,7 @@ function figIcon(k) {
   return span;
 }
 
-let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
+let presetSel = FIRST; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let quitPlay = null;
 let cleanup = [];
@@ -1112,11 +1115,13 @@ export const illusionModule = {
       pane.appendChild(quick);
 
       // figura
-      // em três grupos, pelo que a figura faz: uma caixa por grupo
+      // pelo que se vê na figura: uma caixa por grupo
       const GROUPS = [
-        ['g_trick', ['maze', 'stairs', 'avesso', 'cubes', 'cafe', 'bulge', 'shimmer', 'moire', 'bend', 'fraser']],
-        ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl', 'stereo', 'magnet']],
-        ['g_move', ['wave', 'swell', 'pulse', 'kaleido', 'drift', 'truchet']],
+        ['g_solid', ['cubes', 'avesso', 'maze', 'stairs', 'truchet']],
+        ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl']],
+        ['g_lines', ['wave', 'bend', 'cafe', 'fraser', 'moire']],
+        ['g_volume', ['bulge', 'swell', 'magnet', 'stereo']],
+        ['g_move', ['kaleido', 'pulse', 'drift', 'shimmer']],
       ];
       const ROWS = GROUPS.flatMap(([g, ...rows]) => rows.map((row, i) => ({ row, label: i === 0 ? tl(g) : '' })));
       const figEls = ROWS.map(({ row, label }) => {

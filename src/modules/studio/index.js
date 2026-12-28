@@ -40,6 +40,7 @@ import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PA
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, recipe, mixLocked, mutate } from './styles.js';
+import { openingLayers, openingStack } from './opening.js';
 import { scoreResult, hexToRgb, toneRamp } from './dither.js';
 import { openSound } from './sound.js';
 import { openStage } from './stage.js';
@@ -78,6 +79,7 @@ import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreS
 
 const L = {
   pt: {
+    clearAll: 'Apagar tudo', cleared: 'Tudo apagado. O Voltar traz de novo.', blank: 'Fundo',
     rect: 'Retângulo', addText: '+ Texto', tab_cam: 'Câmera', camOpen: 'Abrir câmera', camOpening: 'Abrindo a câmera', camAgain: 'Tirar outra', camShot: 'Tirar foto', camRec: 'Gravar vídeo', camStop: 'Parar de gravar', camWait: 'Esperar 3 segundos', camMic: 'Gravar com som', camFlip: 'Virar câmera', camClose: 'Fechar câmera', noCamera: 'Não achei nenhuma câmera neste aparelho.', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Espaço entre letras', outline: 'Contorno', outlineInk: 'Cor do contorno', plate: 'Cor atrás do texto', platePad: 'Folga atrás', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', tab_add: 'Adicionar', tab_fx: 'Efeitos', tab_light: 'Luz', tab_brush: 'Pincel', tab_motion: 'Movimento', tab_plan: 'Blueprint', b_center: 'Centro', b_push: 'Empurrar', b_paint: 'Pintar', b_erase: 'Apagar', acts: 'Ações', harmony: 'Harmonia', undo: 'Desfazer', redo: 'Refazer', before: 'Segure pra ver sem efeitos', moreMenu: 'Mais', out: 'Salvar', toGallery: 'Abrir a Galeria', fxBefore: 'Aplicar antes', fxAfter: 'Aplicar depois', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_blocks: 'Peças', s_mural: 'Azulejos', s_maze: 'Anéis', s_cube: 'Cubo', s_waves: 'Ondas', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
@@ -97,6 +99,7 @@ const L = {
     posters: 'Com letras', postersHint: 'Cada um monta fotos, textos e formas em camadas soltas. Depois de aplicar, mexa em cada uma em Camadas.', posterColors: 'Usar as cores do preset', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Reta', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG leva só o que está embaixo dos efeitos. Nas camadas, desligue Por cima dos efeitos.',
   },
   en: {
+    clearAll: 'Clear all', cleared: 'All cleared. Undo brings it back.', blank: 'Background',
     rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Letter spacing', outline: 'Outline', outlineInk: 'Outline color', plate: 'Color behind the text', platePad: 'Padding behind', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'Hold to see without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_blocks: 'Blocks', s_mural: 'Tiles', s_maze: 'Rings', s_cube: 'Cube', s_waves: 'Waves', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
@@ -177,8 +180,7 @@ export const defaultState = () => ({
   format: FILL_VALUE,
   page: newPage(),
   layers: [newLayer('sample:' + START)],
-  // abre já distorcendo: a onda é o primeiro controle que aparece
-  stack: [makeFx('wave'), ...STYLES[0].stack().slice(-1)],
+  stack: openingStack(),
   style: '',
   text: newText(),
   poster: newPoster(),
@@ -206,6 +208,8 @@ export const defaultState = () => ({
 const byLevel = (list) => [...list.filter((l) => !l.top), ...list.filter((l) => l.top)];
 let pieceRatio = 0; // o formato em que os textos e as formas foram medidos
 const photoState = defaultState();
+let unborn = true; // a peça de abertura entra uma vez só, na primeira visita à aba
+let openAs = ''; // como ela ficou: igual a isto, ninguém mexeu
 let push = '';
 let painted = '';
 let stayed = '';
@@ -514,7 +518,7 @@ export const studioModule = {
     let picks = false; // no toque: cada linha soma ou tira
     let cropping = false;
     let ear = null; // o som que mexe nos pontos (microfone ou música)
-    let openFx = S.stack[0] || null; // efeito aberto na lista
+    let openFx = (unborn && S.stack.at(-1)) || S.stack[0] || null; // efeito aberto na lista
     let picking = false; // lista de efeitos pra somar (no celular; no computador fica sempre aberta)
     let morePats = false;
 
@@ -562,7 +566,10 @@ export const studioModule = {
     let onStage = false;
     const bare = document.body.classList.contains('is-embed'); // dentro de outro site
     const isFull = () => bare || onStage || document.fullscreenElement === previewWrap;
-    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = fillRatio(stage, previewWrap))) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    // no celular: do topo até o painel, de borda a borda
+    const phoneRoom = () => Math.max(120, sidebar.getBoundingClientRect().top - previewWrap.getBoundingClientRect().top);
+    const freeRatio = () => (phone.matches ? Math.max(0.4, Math.min(2.6, stage.clientWidth / phoneRoom())) : fillRatio(stage, previewWrap));
+    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = freeRatio())) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
     const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
     // no programa a prévia sai inteira, até 4K; se a placa não acompanhar, ela encolhe sozinha
@@ -576,11 +583,10 @@ export const studioModule = {
       if (relayout) return;
       const r = (shownRatio = ratio());
       fitPieces(r);
-      const free = fitPreview(stage, previewWrap, r);
+      fitPreview(stage, previewWrap, r);
       // no celular a imagem cabe inteira acima do painel aberto
       if (phone.matches && !isFull()) {
-        const room = sidebar.getBoundingClientRect().top - previewWrap.getBoundingClientRect().top - 10;
-        previewWrap.style.maxWidth = `${Math.floor(Math.min(free, Math.max(120, room) * r))}px`;
+        previewWrap.style.maxWidth = `${Math.floor(Math.min(stage.clientWidth, phoneRoom() * r + 0.5))}px`;
       }
       // a medida sem o zoom da tela
       const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
@@ -630,7 +636,7 @@ export const studioModule = {
     const hexOf = (c) => (c === '' ? '' : typeof c === 'string' ? c : c === 0 ? palette().bg : themeHex()[(c - 1) % Math.max(1, themeHex().length)] || '#f1eec0');
     const drawn = new Map(); // camada → { key, canvas, em }
     let fontTick = 0;
-    const fontsNew = () => (fontTick++, eng.fontsChanged());
+    const fontsNew = () => (fontTick++, eng.fontsChanged(), isOpening() && placeOpening(shownRatio));
     // o texto de cada Arquivo vira distorção já pronto pro motor
     function syncData() {
       for (const f of S.stack) {
@@ -695,9 +701,43 @@ export const studioModule = {
       refreshRow(l);
     }
     // o formato mudou: texto e forma continuam do mesmo tamanho na peça
+    // ---- a peça de abertura: inteira na grade em qualquer proporção, até alguém mexer ----
+    const openSig = () => JSON.stringify(S.layers.map((l, i) => (i ? [l.src, l.t, l.x, l.y, l.zoom, l.sx, l.sy, l.rot, l.on, l.op, l.blend] : [l.src, l.x, l.y, l.zoom, l.rot])));
+    const isOpening = () => !!openAs && openAs === openSig();
+    function placeOpening(r) {
+      S.layers = openingLayers(newLayer, r, measure(textPiece({ s: 'KATA', ink: 0 })));
+      openAs = openSig();
+    }
+    // entrou coisa da pessoa: o exemplo sai inteiro e fica só o lugar da foto
+    function leaveOpening() {
+      if (!isOpening()) return;
+      S.layers = S.layers.slice(0, 1);
+      sel = 0;
+      many.clear();
+      openAs = '';
+    }
+    // folha em branco. O Voltar traz tudo de novo
+    function clearAll() {
+      if (busyRec()) return;
+      history.record();
+      const now = snap();
+      const fresh = defaultState();
+      restoreSnap({ ...now, open: false, push: '', paint: '', stay: '', state: { ...fresh, format: S.format, page: S.page, layers: [newLayer(pieceId('form'), { t: newForm({ form: 'rect', ink: 0 }), auto: false, name: tl('blank'), sx: Math.max(100, shownRatio * 100), sy: Math.max(100, 100 / shownRatio) })], stack: [] } });
+      openFx = null;
+      sel = 0;
+      many.clear();
+      buildSidebar();
+      history.record();
+      showToast(tl('cleared'));
+    }
     function fitPieces(r) {
       const was = pieceRatio;
       pieceRatio = r;
+      if (was !== r && isOpening()) {
+        placeOpening(r);
+        // são camadas novas: o motor precisa receber
+        return void queueMicrotask(update);
+      }
       if (!was || was === r) return;
       if (laid()) return void relay(r);
       const user = reflow;
@@ -1297,6 +1337,7 @@ export const studioModule = {
       return at;
     }
     async function useFiles(files, into = -1) {
+      if (files.length && !busyRec()) leaveOpening();
       if (files.length) track('foto', 'studio');
       const v = files.find(isVideoFile);
       if (v) return useVideo(v, into);
@@ -1381,6 +1422,7 @@ export const studioModule = {
     }
     function useCamera(into = -1) {
       if (busyRec()) return;
+      leaveOpening();
       if (camAt() < 0) {
         camLayer = S.layers[into] || null;
         const own = pics();
@@ -1428,6 +1470,7 @@ export const studioModule = {
     }
     async function useVideo(file, into = -1) {
       if (busyRec()) return;
+      leaveOpening();
       const goal = into >= 0 ? S.layers[into] : null;
       try {
         if (!(await showWhile(openClip(file), previewWrap, 'dots'))) return;
@@ -1788,7 +1831,9 @@ export const studioModule = {
     const HELD = ['drag', 'brush', 'how', 'tol', 'near'];
     const heldNow = () => Object.fromEntries(HELD.map((k) => [k, S[k]]));
     const snap = () => ({
-      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(rest))(S),
+      // a de abertura se refaz na tela: guardada sempre igual, virar o celular não vira versão
+      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1, 2.5) } : rest))(S),
+      ...(isOpening() && { open: true }),
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
       push: here() ? eng.getPush() : push,
@@ -1801,6 +1846,7 @@ export const studioModule = {
         const openAt = S.stack.indexOf(openFx);
         const { format } = S;
         Object.assign(S, cleanState(p.state), heldNow());
+        openAs = p.open === true ? openSig() : '';
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
           patternState.themeKey = p.theme || 'custom';
@@ -3545,7 +3591,8 @@ export const studioModule = {
       const del = iconBtn('trash', tl('del'), () => removeLayer(sel));
       del.disabled = S.layers.length < 2;
       const foot = div('ph-acts', iconBtn('copy', tl('double') + ' (Ctrl+D)', () => doubleLayer(sel)), iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), join, clip, manyBtn(), del);
-      return div('ph-top', div('ph-top-head', labelOf(tl('layersT')), createButton({ label: tl('addNew'), variant: 'primary', onClick: () => toPage('add') }).el), layerRows(), foot, ...manyEls(), isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100));
+      const wipe = createButton({ label: tl('clearAll'), onClick: clearAll }).el;
+      return div('ph-top', div('ph-top-head', labelOf(tl('layersT')), createButton({ label: tl('addNew'), variant: 'primary', onClick: () => toPage('add') }).el), layerRows(), foot, ...manyEls(), isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100), wipe);
     }
     function manyBtn() {
       const b = iconBtn('many', tl('many'), () => {
@@ -4952,6 +4999,7 @@ export const studioModule = {
       show(tl('tab_add'), [
         img, vid,
         div('pp-duo', sheetBtn(tl('addPhoto').replace('+ ', ''), () => img.click(), 'primary'), sheetBtn(tl('addText').replace('+ ', ''), addText), sheetBtn(tl('addForm').replace('+ ', ''), addForm), sheetBtn(tl('newFill'), addFill), sheetBtn(tl('newDraw'), () => goTab('brush')), sheetBtn(tl('video'), () => vid.click()), sheetBtn(tl('camera'), () => goTab('cam')), ...(activeBrand()?.logo ? [sheetBtn(tl('myLogo'), addLogo)] : [])),
+        sheetBtn(tl('clearAll'), clearAll),
       ]);
     }
     function outSheet() {
@@ -4973,7 +5021,8 @@ export const studioModule = {
           sheetBtn(tl('daily'), () => (closeSheet?.(), openDaily())),
           sheetBtn(tl('variations'), openVariations),
           sheetBtn(tl('lucky'), lucky),
-          sheetBtn(tl('toGallery'), () => openTab('gallery'))
+          sheetBtn(tl('toGallery'), () => openTab('gallery')),
+          sheetBtn(tl('clearAll'), clearAll)
         ),
       ]);
       history.refresh();
@@ -5101,7 +5150,7 @@ export const studioModule = {
         const lock = iconBtn(l.lock ? 'lock' : 'open', tl(l.lock ? 'unlock' : 'lockL'), () => ((l.lock = !l.lock), update(), buildSidebar()), l.lock ? 'is-on' : '');
         if (chosen().length > 1) return [layerStrip(), div('pp-host', ...manyEls())];
         const acts = named(tl('acts'), div('pp-acts', see, S.layers.length > 1 ? manyBtn() : null, l.lock ? null : lock, bar));
-        return [layerStrip(), ...createPager('layers', toItems([acts, ...stack.children, ...loose(spot)]), pick)];
+        return [layerStrip(), ...createPager('layers', toItems([acts, ...stack.children, ...loose(spot), createButton({ label: tl('clearAll'), onClick: clearAll }).el]), pick)];
       }
       if (tab === 'cam') {
         const [grid] = loose(styleSection());
@@ -5374,6 +5423,8 @@ export const studioModule = {
     if (push) eng.setPush(push);
     if (painted) eng.setPaint(painted);
     if (stayed) eng.setStay(stayed);
+    if (unborn && S.layers.length === 1 && S.layers[0].src === 'sample:' + START) placeOpening(fillRatio(stage, previewWrap));
+    unborn = false;
     layout();
     S.layers.forEach((l) => l.src.startsWith('sample:') && eng.sample(l.src.slice(7)));
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:' + START));
@@ -5448,6 +5499,7 @@ export const studioModule = {
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');
     if (sent) {
+      leaveOpening();
       sel = 0;
       if (isVideoFile(sent)) useVideo(sent);
       else usePhoto(sent, 0);

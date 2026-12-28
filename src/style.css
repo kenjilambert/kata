@@ -5212,7 +5212,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .ph-layout.is-phone { overflow: hidden; }
   .is-phone > .mo-stage {
     height: 100%;
-    padding: 4px 12px 10px;
+    padding: 0;
     background: none;
     border: 0;
     border-radius: 0;
@@ -5417,8 +5417,12 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .studio-phone .pp-top { width: clamp(34px, calc((100vw - 230px) / 4), 44px); }
   .pp-star { color: var(--accent-2); }
   .phone-ui :is(.gi-layout, .mo-layout) { gap: 0; padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
-  .phone-ui :is(.gi-stage, .mo-stage) { padding: 4px 12px 10px; background: none; border: 0; border-radius: 0; overflow: visible; }
+  .phone-ui :is(.gi-stage, .mo-stage) { padding: 0; background: none; border: 0; border-radius: 0; overflow: visible; }
   .phone-ui .mo-result-title { display: none; }
+  /* a arte vai de borda a borda; o resto do palco guarda o respiro */
+  .phone-ui :is(.gi-stage, .mo-stage) > :not(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap, :has(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap)) { margin-inline: 12px; max-width: calc(100% - 24px); }
+  :is(.studio-phone, .phone-ui) :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap),
+  :is(.studio-phone, .phone-ui) :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap) > canvas { border-radius: 0; }
   .phone-ui :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap) {
     transform: scale(var(--ps-fit, 1));
     transform-origin: 50% 0;

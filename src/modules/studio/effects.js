@@ -39,16 +39,16 @@ const s = (k, pt, en, opts, def = 0, pick) => ({ k, n: [pt, en], t: 's', opts, d
 const b = (k, pt, en, def = 0) => ({ k, n: [pt, en], t: 't', def, min: 0, max: 1, step: 1 });
 const d = () => ({ k: 'seed', n: ['Sortear de novo', 'Shuffle again'], t: 'd', def: 1, min: 1, max: 99, step: 1 });
 
-// a distorção é o coração do Studio e vem primeiro; luz e foco fecham a lista
+// o que só o Kata faz vem primeiro; depois a distorção, e luz e foco fecham a lista
 export const GROUPS = [
+  ['kata', 'Do Kata', 'From Kata'],
+  ['dither', 'Pontilhar', 'Dither'],
   ['bend', 'Distorcer', 'Distort'],
   ['cross', 'Cruzar', 'Cross'],
   ['break', 'Quebrar', 'Break'],
   ['repeat', 'Repetir', 'Repeat'],
   ['time', 'Tempo', 'Time'],
   ['make', 'Do zero', 'From scratch'],
-  ['kata', 'Do Kata', 'From Kata'],
-  ['dither', 'Pontilhar', 'Dither'],
   ['grain', 'Grão vivo', 'Live grain'],
   ['light', 'Brilho e papel', 'Glow and paper'],
   ['image', 'Luz e cor', 'Light and color'],

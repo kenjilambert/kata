@@ -1417,7 +1417,7 @@ export const gridIconsModule = {
       // categorias sempre visível (fechada), não o painel inteiro; isso
       // já é reservado sozinho por causa do overlay, não precisa de mais
       // altura reservada aqui.
-      const controlsMinHeight = sheetReserve();
+      const controlsMinHeight = sheetReserve(false);
       const maxH = Math.max(160, window.innerHeight - top - belowReserved - controlsMinHeight);
       let w = maxW;
       let h = w / ratio;

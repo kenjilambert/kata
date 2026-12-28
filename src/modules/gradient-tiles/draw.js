@@ -6,6 +6,7 @@
 // caminhos, então não tem risco de o worker e o fallback divergirem
 // visualmente com o tempo.
 import { createRng } from '../../core/seed.js';
+import { stopAt } from '../../core/passage.js';
 import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
 // mesmo catálogo de desenho em Canvas 2D do Espelho (ver video-tiles/shapes.js
@@ -175,7 +176,7 @@ const CORNERS = ['tl', 'tr', 'br', 'bl'];
 // por casa, e o campo de manchas vira a mão que entorta (Turbulência).
 export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross'];
 // o que cada ajuste vale de fábrica (peça e link antigos abrem iguais)
-export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0 };
+export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false };
 
 // de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
 export function formAt(form, x, y, o, time, bend) {
@@ -379,7 +380,7 @@ export function createGradientPainter() {
         // as cores podem ir e voltar mais de uma vez do claro ao escuro
         const lap = value * o.colorLoop;
         const hue = o.colorLoop > 1 ? 1 - Math.abs(1 - (lap % 2)) : value;
-        const color = colorLut[(hue * (COLOR_LUT_STEPS - 1)) | 0];
+        const color = o.soft || !o.colors.length ? colorLut[(hue * (COLOR_LUT_STEPS - 1)) | 0] : o.colors[stopAt(hue, o.colors.length, c, r)].color;
         const size = o.flip ? 1 - value : value;
         const scale = (o.minSize + (1 - o.minSize) * size) * options.shapeScale;
         if (scale <= 0.004) continue;
