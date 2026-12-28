@@ -61,7 +61,8 @@ export function snapPull(f, hx, hy, lines, { keep, mid, near = 0.014 }) {
   const find = (h, c, half, sets, L) => {
     if (!h) return null;
     const edge = c + (h * half) / L;
-    const list = [...sets[h < 0 ? 0 : 1], h < 0 ? 0 : 1];
+    const list = [...sets[h < 0 ? 0 : 1], ...(lines.page === false ? [] : [h < 0 ? 0 : 1])];
+    if (!list.length) return null;
     const best = list.reduce((a, b) => (Math.abs(b - edge) < Math.abs(a - edge) ? b : a));
     return Math.abs(best - edge) * L < near ? { to: best, add: (best - edge) * h * L } : null;
   };

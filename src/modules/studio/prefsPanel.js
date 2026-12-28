@@ -1,0 +1,171 @@
+// A janela de configurações do Studio e o menu da ruler e das guides.
+import { createSegmented } from '../../ui/controls/segmented.js';
+import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
+import { createSlider } from '../../ui/controls/slider.js';
+import { createSelect } from '../../ui/controls/select.js';
+import { createButton } from '../../ui/controls/button.js';
+import { leave } from '../../ui/motion.js';
+import { UNITS, GUIDE_INKS, WHEELS, BACKS, RANGES, showUnit, layoutLines } from './prefs.js';
+
+const el = (tag, cls, ...kids) => {
+  const e = Object.assign(document.createElement(tag), { className: cls });
+  e.append(...kids.filter(Boolean));
+  return e;
+};
+const hint = (text) => el('p', 'control-hint', text);
+let page = 'size';
+
+export function openPrefs({ prefs, tl, effects, midi, keysList }) {
+  document.querySelector('dialog.ph-prefs')?.close();
+  const { P, set } = prefs;
+  const d = el('dialog', 'ph-prefs');
+  d.setAttribute('aria-label', tl('pfTitle'));
+  const body = el('div', 'ph-prefs-body');
+  const on = (k, word) => createToggleSwitch({ label: tl(word), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
+  const one = (k, word, list) => createSegmented({ label: tl(word), options: list.map((v) => ({ value: v, label: tl(`pf_${v}`) })), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
+  const bar = (k, word, step, unit, def) => createSlider({ label: tl(word), min: RANGES[k][0], max: RANGES[k][1], step, value: P[k], def, formatValue: (v) => `${v}${unit}`, onChange: (v) => set(k, v) }).el;
+  const PAGES = {
+    size: () => [
+      one('unit', 'pfUnit', UNITS),
+      ...(['px', '%'].includes(P.unit) ? [] : [bar('dpi', 'pfDpi', 1, ' dpi', 300)]),
+      on('hud', 'pfHud'),
+      one('back', 'pfBack', BACKS),
+      bar('outside', 'pfOutside', 1, '%', 25),
+      hint(tl('pfOutsideHint')),
+    ],
+    guides: () => [
+      on('ruler', 'rlRuler'), on('guides', 'rlGuides'), on('lock', 'rlLock'),
+      one('ink', 'pfInk', GUIDE_INKS),
+      bar('thick', 'pfThick', 0.5, ' px', 1), on('dash', 'pfDash'),
+      on('snap', 'pfSnap'),
+      ...(P.snap ? [on('toGuides', 'pfToGuides'), on('toEdges', 'pfToEdges'), on('toLayers', 'pfToLayers'), bar('near', 'pfNear', 1, ' px', 8)] : []),
+    ],
+    hand: () => [
+      one('wheel', 'pfWheel', WHEELS),
+      hint(tl('pfWheelHint')),
+      on('wheelSlider', 'pfWheelSlider'), on('pick', 'pfPick'),
+      bar('nudge', 'pfNudge', 0.1, ' px', 1), bar('big', 'pfBig', 1, '×', 10), bar('turn', 'pfTurn', 1, '°', 15),
+      createButton({ label: tl('pfKeys'), onClick: () => (d.close(), keysList()) }).el,
+    ],
+    fx: () => [
+      hint(tl('pfSlotsHint')),
+      ...P.slots.map((id, i) => createSelect({ label: tl('pfSlot').replace('{n}', i + 1), options: [{ value: '', label: tl('pfNone') }, ...effects], value: id, onChange: (v) => set('slots', P.slots.map((x, k) => (k === i ? v : x))) }).el),
+    ],
+    midi: () =>
+      midi.can()
+        ? [
+            createToggleSwitch({ label: tl('pfMidi'), value: P.midi, onChange: async (v) => {
+              if (!v) midi.off();
+              else
+                try {
+                  const n = await midi.on();
+                  note = n ? tl('pfMidiN').replace('{n}', n) : tl('pfMidiZero');
+                } catch {
+                  note = tl('pfMidiNo');
+                  v = false;
+                }
+              set('midi', v);
+              draw();
+            } }).el,
+            ...(note ? [hint(note)] : []),
+            hint(tl('pfMidiHint')),
+            ...(P.midi ? [on('endless', 'pfEndless'), hint(tl('pfEndlessHint'))] : []),
+            ...(midi.count() ? [createButton({ label: tl('pfForget').replace('{n}', midi.count()), onClick: () => (midi.forget(), draw()) }).el] : []),
+            hint(tl('pfOther')),
+          ]
+        : [hint(tl('pfMidiCant')), hint(tl('pfOther'))],
+  };
+  let note = '';
+  const tabs = el('div', 'ph-prefs-tabs');
+  tabs.setAttribute('role', 'tablist');
+  function draw() {
+    const top = body.scrollTop;
+    const at = document.activeElement?.getAttribute?.('aria-label') || document.activeElement?.textContent;
+    tabs.replaceChildren(...Object.keys(PAGES).map((k) => {
+      const b = el('button', 'ph-prefs-tab', tl('pf_' + k));
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(k === page));
+      b.addEventListener('click', () => ((page = k), draw(), (body.scrollTop = 0), tabs.querySelector('[aria-selected=true]').focus()));
+      return b;
+    }));
+    body.replaceChildren(...PAGES[page]());
+    body.scrollTop = top;
+    if (at) [...d.querySelectorAll('button, [role=slider], [role=switch], [role=radio]')].find((b) => (b.getAttribute('aria-label') || b.textContent) === at)?.focus({ preventScroll: true });
+  }
+  const shut = () => !d.inert && leave(d, d, () => d.close());
+  d.append(
+    el('h2', '', tl('pfTitle')), tabs, body,
+    el('div', 'ob-dock-row', createButton({ label: tl('pfReset'), onClick: () => (prefs.reset(), draw()) }).el, createButton({ label: tl('pfDone'), variant: 'primary', onClick: shut }).el)
+  );
+  d.addEventListener('click', (e) => e.target === d && shut());
+  d.addEventListener('cancel', (e) => (e.preventDefault(), shut()));
+  d.addEventListener('close', () => d.remove());
+  draw();
+  document.body.append(d);
+  d.showModal();
+}
+
+// ---- o menu da ruler: tudo de alinhar por linha, com as colunas ao vivo ----
+const lay = { cols: 0, gx: 20, rows: 0, gy: 20, mx: 0, my: 0 };
+let made = { x: [], y: [] };
+export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change, clear, record }) {
+  const { P, set } = prefs;
+  let menu = null;
+  const outside = (e) => !menu.contains(e.target) && !btn.contains(e.target) && !e.target.closest?.('.ph-rule, .ph-guides, .control-select-panel') && shut();
+  const esc = (e) => e.key === 'Escape' && !e.defaultPrevented && !e.target.closest?.('.rs-input') && (e.preventDefault(), e.stopImmediatePropagation(), shut(), btn.focus());
+  function shut() {
+    menu?.remove();
+    menu = null;
+    btn.setAttribute('aria-expanded', 'false');
+    removeEventListener('pointerdown', outside, true);
+    removeEventListener('keydown', esc, true);
+  }
+  // as guides das colunas trocam sozinhas; as que a pessoa puxou ficam
+  function build() {
+    const own = (k) => (S.gd?.[k] || []).filter((v) => !made[k].includes(v));
+    made = {
+      x: layoutLines({ n: lay.cols, gap: lay.gx / 1000, from: lay.mx / 1000, to: lay.mx / 1000 }),
+      y: layoutLines({ n: lay.rows, gap: lay.gy / 1000, from: lay.my / 1000, to: lay.my / 1000 }),
+    };
+    const gd = { x: [...own('x'), ...made.x], y: [...own('y'), ...made.y] };
+    S.gd = gd.x.length || gd.y.length ? gd : null;
+    if (!P.guides) set('guides', true);
+    change();
+    clearTimeout(build.t);
+    build.t = setTimeout(record, 400);
+  }
+  function fill() {
+    const flip = (label, value, onChange) => createToggleSwitch({ label, value, onChange: (v) => (onChange(v), menu && fill()) }).el;
+    const num = (k, word, max) => createSlider({ label: tl(word), min: 0, max, step: 1, value: lay[k], def: 0, formatValue: (v) => String(v), onChange: (v) => ((lay[k] = v), build()) }).el;
+    const len = (k, word, i) => createSlider({ label: tl(word), min: 0, max: 300, step: 1, value: lay[k], def: k[0] === 'g' ? 20 : 0, formatValue: (v) => `${showUnit(v / 1000, size()[i], P)} ${P.unit}`, onChange: (v) => ((lay[k] = v), build()) }).el;
+    const top = menu.scrollTop;
+    menu.replaceChildren(
+      el('h3', '', tl('rlTitle')),
+      flip(tl('rlRuler'), P.ruler, (v) => set('ruler', v)),
+      flip(tl('rlGuides'), P.guides, (v) => set('guides', v)),
+      flip(tl('rlLock'), P.lock, (v) => set('lock', v)),
+      ...view().map(([label, value, onChange]) => flip(label, value, onChange)),
+      el('h4', '', tl('rlLay')),
+      num('cols', 'rlCols', 24), len('gx', 'rlGx', 0), len('mx', 'rlMx', 0),
+      num('rows', 'rlRows', 24), len('gy', 'rlGy', 1), len('my', 'rlMy', 1),
+      el('div', 'ob-dock-row',
+        createButton({ label: tl('rlMid'), onClick: () => ((S.gd = { x: [...new Set([...(S.gd?.x || []), 0.5])], y: [...new Set([...(S.gd?.y || []), 0.5])] }), P.guides || set('guides', true), change(), record()) }).el,
+        createButton({ label: tl('rlClear'), onClick: () => (Object.assign(lay, { cols: 0, rows: 0, mx: 0, my: 0 }), (made = { x: [], y: [] }), clear(), fill()) }).el
+      ),
+      hint(tl('rlHint'))
+    );
+    menu.scrollTop = top;
+  }
+  return () => {
+    if (menu) return shut();
+    menu = el('div', 'ph-space ph-space-g');
+    menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-label', tl('rlTitle'));
+    fill();
+    stage.append(menu);
+    btn.setAttribute('aria-expanded', 'true');
+    addEventListener('pointerdown', outside, true);
+    addEventListener('keydown', esc, true);
+  };
+}

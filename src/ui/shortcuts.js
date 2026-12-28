@@ -42,7 +42,8 @@ export function bindShortcuts(actions, skip) {
       // com texto selecionado, Ctrl+C copia o texto
       else if (k === 'c' && !e.shiftKey && !e.repeat && !String(getSelection() || '')) run = actions.copy;
     } else if (e.repeat) return;
-    else if (k === ' ') run = e.target?.closest?.(ACTIVE) ? null : actions.lucky;
+    else if (actions.handSpace && k === 'l' && e.shiftKey) run = actions.lucky;
+    else if (k === ' ') run = actions.handSpace || e.target?.closest?.(ACTIVE) ? null : actions.lucky;
     else if (k === 'r') run = actions.shuffle;
     else if (k === 's') run = actions.save;
     else if (k === 'e') run = actions.png;
@@ -67,7 +68,7 @@ export function openShortcuts() {
   const a = active || {};
   const rows = [
     [a.shuffle, ['R'], 'shuffle'],
-    [a.lucky, [tl('space')], 'lucky'],
+    [a.lucky, a.handSpace ? ['Shift', 'L'] : [tl('space')], 'lucky'],
     [a.save, ['S'], 'save'],
     [a.png, ['E'], 'png'],
     [a.copy, ['Ctrl', 'C'], 'copy'],
@@ -84,7 +85,16 @@ export function openShortcuts() {
   d.setAttribute('aria-label', tl('title'));
   const h = document.createElement('h2');
   h.textContent = tl('title');
-  const dl = document.createElement('dl');
+  // a aba pode ter a lista dela (o Studio tem uma tecla por ferramenta)
+  const groups = [[null, rows], ...(a.moreKeys?.() || []).map(([name, list]) => [name, list.map(([keys, word]) => [true, keys, word])])];
+  const lists = groups.flatMap(([name, list]) => {
+    const dl = document.createElement('dl');
+    if (name) dl.append(Object.assign(document.createElement('h3'), { textContent: name }));
+    fill(dl, list, !name);
+    return dl;
+  });
+  d.classList.toggle('is-wide', lists.length > 1);
+  function fill(dl, rows, own) {
   for (const [, keys, name] of rows) {
     const dt = document.createElement('dt');
     keys.forEach((k) => {
@@ -93,8 +103,11 @@ export function openShortcuts() {
       dt.appendChild(el);
     });
     const dd = document.createElement('dd');
-    dd.textContent = tl(name);
-    dl.append(dt, dd);
+    dd.textContent = own ? tl(name) : name;
+    const line = document.createElement('div');
+    line.append(dt, dd);
+    dl.append(line);
+  }
   }
   const close = document.createElement('button');
   close.type = 'button';
@@ -107,7 +120,10 @@ export function openShortcuts() {
   again.className = 'control-button keys-guide';
   again.textContent = tl('guide');
   again.addEventListener('click', () => (d.close(), askGuide()));
-  d.append(h, dl, again, close);
+  const all = document.createElement('div');
+  all.className = 'keys-all';
+  all.append(...lists);
+  d.append(h, all, again, close);
   // clique fora fecha
   d.addEventListener('click', (e) => e.target === d && shut());
   d.addEventListener('cancel', (e) => {

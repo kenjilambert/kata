@@ -1,5 +1,6 @@
 // Textos do Studio que chegaram com as ferramentas de edição.
 import { TOOL_WORDS } from './words-tools.js';
+import { CANVAS_WORDS } from './words-canvas.js';
 export const WORDS = {
   pt: {
     tab_layer: 'Camada', layersT: 'Camadas', newPhoto: 'Adicionar foto', newText: 'Adicionar texto', newForm: 'Adicionar forma', newFill: 'Cor ou gradiente', newDraw: 'Desenhar', newCam: 'Abrir câmera',
@@ -11,7 +12,7 @@ export const WORDS = {
     areaT: 'Seleção', areaHint: 'Arraste na imagem. Com Shift soma, com Alt tira.', wandHint: 'Clique numa cor da imagem. Com Shift soma, com Alt tira.', how: 'Ao selecionar', how_new: 'Troca', how_add: 'Soma', how_sub: 'Subtrai',
     tol: 'Tolerância', near: 'Só pixels vizinhos', flipArea: 'Inverter', clearArea: 'Tirar seleção', areaFx: 'Efeito aberto só aqui', areaCut: 'Deixar só isso na camada', areaOut: 'Apagar isso da camada', areaCopy: 'Copiar pra camada nova', lockedNow: 'Essa camada está travada. Destrave no cadeado.', oneVideo: 'O Studio toca um vídeo por vez. O novo entrou no lugar do outro.', noArea: 'Selecione uma área primeiro.', needFx: 'Abra um efeito primeiro.',
     penInk: 'Cor do pincel', pen: 'Espessura', penO: 'Opacidade do traço', penS: 'Suavidade', penE: 'Borracha', drawHint: 'Cada desenho é uma camada: dá pra mover, misturar e pôr efeito.', drawing: 'Desenho', undoStroke: 'Desfazer último traço', keepDraw: 'Continuar desenhando',
-    handHint: 'Arraste pra andar. Ctrl e a roda do mouse dão zoom na tela.', pickHint: 'Clique numa cor da imagem pra usar no pincel, no texto ou na forma escolhida.', picked: 'Cor {c}',
+    handHint: 'Arraste pra andar. Ctrl e a roda do mouse dão zoom na tela. Em qualquer ferramenta, segure espaço pra andar.', pickHint: 'Clique numa cor da imagem pra usar no pincel, no texto ou na forma escolhida.', picked: 'Cor {c}',
     fill: 'Cor', ink2: 'Segunda cor', fade: 'Fade no fim', gradA: 'Ângulo do gradiente', round: 'Gradiente radial',
     sPhoto: 'Foto', sText: 'Texto', sForm: 'Forma', sDraw: 'Desenho', sLight: 'Luz e cor', sCurve: 'Curvas', sStyle: 'Contorno e sombra', sMask: 'Recorte e máscara', sPlace: 'Posição e tamanho',
     align: 'Alinhar no artboard', al0: 'À esquerda', al1: 'Centro na horizontal', al2: 'À direita', al3: 'Em cima', al4: 'Centro na vertical', al5: 'Embaixo',
@@ -36,7 +37,7 @@ export const WORDS = {
     areaT: 'Selection', areaHint: 'Drag on the image. Shift adds, Alt subtracts.', wandHint: 'Click a color in the image. Shift adds, Alt subtracts.', how: 'When selecting', how_new: 'Replace', how_add: 'Add', how_sub: 'Subtract',
     tol: 'Tolerance', near: 'Contiguous', flipArea: 'Invert', clearArea: 'Deselect', areaFx: 'Open effect only here', areaCut: 'Keep only this in the layer', areaOut: 'Erase this from the layer', areaCopy: 'Copy to a new layer', lockedNow: 'This layer is locked. Unlock it with the padlock.', oneVideo: 'Studio plays one video at a time. The new one took its place.', noArea: 'Select an area first.', needFx: 'Open an effect first.',
     penInk: 'Brush color', pen: 'Thickness', penO: 'Stroke opacity', penS: 'Softness', penE: 'Eraser', drawHint: 'Each drawing is a layer: you can move it, blend it and add effects.', drawing: 'Drawing', undoStroke: 'Undo last stroke', keepDraw: 'Keep drawing',
-    handHint: 'Drag to pan. Ctrl and the mouse wheel zoom the view.', pickHint: 'Click a color in the image to use it in the brush or in the chosen text or shape.', picked: 'Color {c}',
+    handHint: 'Drag to pan. Ctrl and the mouse wheel zoom the view. With any tool, hold space to pan.', pickHint: 'Click a color in the image to use it in the brush or in the chosen text or shape.', picked: 'Color {c}',
     fill: 'Color', ink2: 'Second color', fade: 'Fade at the end', gradA: 'Gradient angle', round: 'Radial gradient',
     sPhoto: 'Photo', sText: 'Text', sForm: 'Shape', sDraw: 'Drawing', sLight: 'Light and color', sCurve: 'Curves', sStyle: 'Stroke and shadow', sMask: 'Cutout and mask', sPlace: 'Position and size',
     align: 'Align to artboard', al0: 'Left', al1: 'Center horizontally', al2: 'Right', al3: 'Top', al4: 'Center vertically', al5: 'Bottom',
@@ -52,4 +53,4 @@ export const WORDS = {
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Fit artboard', vGrid: 'Rule of thirds', vBefore: 'Hold to see it without effects', resetFx: 'Reset',
   },
 };
-for (const k of ['pt', 'en']) Object.assign(WORDS[k], TOOL_WORDS[k]);
+for (const k of ['pt', 'en']) Object.assign(WORDS[k], TOOL_WORDS[k], CANVAS_WORDS[k]);

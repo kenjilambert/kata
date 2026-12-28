@@ -314,6 +314,20 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
   }
 
   let drag = null;
+  // Esc no meio do arrasto: volta pro valor de antes
+  const undo = (e) => {
+    if (e.key !== 'Escape' || !drag) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const { startVal } = drag;
+    drag = null;
+    removeEventListener('keydown', undo, true);
+    el.classList.remove('dragging', 'fine');
+    commit(startVal);
+  };
+  // fader ou knob de verdade: posição de 0 a 1, ou tantos passos
+  el.addEventListener('kata-set', (e) => commit(at(Math.min(1, Math.max(0, e.detail)), true)));
+  el.addEventListener('kata-step', (e) => commit(cur + e.detail * step));
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || el.querySelector('.rs-input')) return;
     const onValue = Boolean(e.target.classList?.contains('rs-val'));
@@ -325,6 +339,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     // toque só vale quando vira arrasto de lado ou toque parado (no pointerup)
     const touch = e.pointerType !== 'mouse';
     drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, left, w, raw: onValue ? ratioOf(cur) : (e.clientX - left) / w, moved: false, onValue, touch, armed: !touch, startVal: cur };
+    addEventListener('keydown', undo, true);
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -365,6 +380,7 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     if (!drag) return;
     const d = drag;
     drag = null;
+    removeEventListener('keydown', undo, true);
     el.classList.remove('dragging', 'fine');
     try {
       el.releasePointerCapture(e.pointerId);

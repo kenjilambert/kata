@@ -74,7 +74,13 @@ import { createCurve } from './curve.js';
 import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
 import { MASK, WARPS, toLayer, maskForLayer, packMask } from './place.js';
-import { createHandles, turn, inside, snapFrame } from './handles.js';
+import { createHandles, turn, inside, snapFrame, fitFrame } from './handles.js';
+import { createPrefs, cleanGuides, showUnit, fromUnit } from './prefs.js';
+import { openPrefs, createGuidesMenu } from './prefsPanel.js';
+import { createRulers } from './rulers.js';
+import { createGhost } from './ghost.js';
+import { createMidi } from './midi.js';
+import { openShortcuts } from '../../ui/shortcuts.js';
 import { newGrid, GRID_RANGES, gridOf, gridLines, gridPath } from './grid.js';
 import { LAYS, LAY, arrange, keepPlace } from './layouts.js';
 import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
@@ -92,7 +98,7 @@ const L = {
     examples: 'Fotos de exemplo', s_blocks: 'Peças', s_mural: 'Azulejos', s_maze: 'Anéis', s_cube: 'Cubo', s_waves: 'Ondas', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
     adjust: 'Luz e cor da camada', spot: 'Posição e corte', wide: 'Largura', tall: 'Altura', flipV: 'Espelhar na vertical', crop: 'Cortar', cl: 'Corte à esquerda', cr: 'Corte à direita', ct: 'Corte em cima', cb: 'Corte embaixo', light: 'Brilho', contrast: 'Contraste', shadows: 'Sombras', highlights: 'Luzes', sat: 'Saturação', temp: 'Temperatura', sharp: 'Nitidez', blurry: 'Blur', resetLight: 'Resetar ajustes', planOn: 'Desenhar em blueprint', planHint: 'Redesenha a foto ou uma forma do Azulejo como prancha técnica: contornos, eixos, medidas, sombra em hachura e corte. O SVG sai todo em linha editável.', planOf: 'O que desenhar', planPhoto: 'A foto', planShape: 'Uma forma', planWhich: 'Forma', planLines: 'Detalhe', planPaper: 'Onde', planSheet: 'Prancha', planOver: 'Em cima da foto', planHatch: 'Hachura', planDims: 'Medidas', planCut: 'Corte A–A', planAt: 'Altura do corte', planPaperC: 'Papel', planBlue: 'Azul de blueprint', planInk: 'Linha', planAuto: 'A que lê melhor', planSvg: 'O botão SVG baixa o blueprint em vetor. As medidas são as da imagem exportada.', pSource: 'Origem', pSize: 'Tamanho', pRatio: 'Formato', pDate: 'Data', pCut: 'Corte', pCenter: 'Centro', pDetail: 'Detalhe', hidden: 'Texto escondido', strong: 'Achar um corte forte', isLocked: 'A foto de baixo está travada.', sound: 'Mexer com o som', mic: 'Microfone', music: 'Música', soundOff: 'Parar o som', micOn: 'Ouvindo o microfone.', musicOn: 'Tocando {n}', soundHint: 'O grave engorda os pontos e o agudo limpa as áreas lisas. Com música, o vídeo sai com ela, até 60 segundos.', soundNeeds: 'Ponha um efeito de pontos, como Dither, pra ver o som mexer.', micFail: 'Não deu pra abrir o microfone.', musicFail: 'Não deu pra tocar este arquivo.', recipe: 'Receita', recipeSave: 'Baixar', recipeOpen: 'Abrir', recipeHint: 'A receita guarda efeitos, cores, textos e posições, sem as fotos. Abrir aplica na foto que está na tela.', recipeOk: 'Receita aplicada', recipeFail: 'Este arquivo não é uma receita do Studio.', fitIn: 'Caber inteira', bottom: 'Base', hideL: 'Esconder', showL: 'Mostrar', lockL: 'Travar no lugar', unlock: 'Destravar', double: 'Duplicar', downL: 'Levar pra baixo', quarter: 'Girar 90°', backHome: 'Resetar posição', layersFull: 'Já são 24 camadas, o limite. Apague uma pra somar outra.', factsShort: 'Dados', chosen: 'Escolhido', blend: 'Blend mode', op: 'Opacidade', tint: 'Tingir', zoom: 'Zoom', rot: 'Rotação', auto: 'Ajuste automático', neg: 'Negativo', flip: 'Espelhar na horizontal', cut: 'Tirar fundo', cutTol: 'Tolerância', shape: 'Cortar num ícone', shapeN: 'Qual ícone',
     frame: 'Enquadrar', del: 'Apagar camada', up: 'Trazer pra cima', play: 'Tocar', pause: 'Pausar',
-    drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois cliques num texto pra escrever. A roda do mouse dá zoom.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
+    drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois cliques num texto pra escrever. Segure espaço pra andar pela arte.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora vale só onde você pintar.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
     brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
     styles: 'Estilos', effects: 'Efeitos', addFx: '+ Efeito', closeFx: 'Fechar lista', where: 'Onde', on: 'Ligar ou desligar', lock: 'Travar: a Sorte não mexe', shuffle: 'Sortear este efeito', remove: 'Tirar efeito', move: 'Mudar a ordem (arraste, ou setas do teclado)', dup: 'Repetir efeito',
     fxOn: 'Na sua imagem', presetsHint: 'Exemplos prontos. Um clique troca os efeitos; Ctrl+Z volta.', fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 48 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
@@ -112,7 +118,7 @@ const L = {
     examples: 'Example photos', s_blocks: 'Blocks', s_mural: 'Tiles', s_maze: 'Rings', s_cube: 'Cube', s_waves: 'Waves', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
     adjust: 'Layer light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip vertical', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Reset adjustments', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or a Tile shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file isn’t a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Rotate 90°', backHome: 'Reset position', layersFull: 'That’s 24 layers, the limit. Delete one to add another.', factsShort: 'Facts', chosen: 'Selected', blend: 'Blend mode', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Rotation', auto: 'Auto adjust', neg: 'Negative', flip: 'Flip horizontal', cut: 'Remove background', cutTol: 'Tolerance', shape: 'Crop to an icon', shapeN: 'Which icon',
     frame: 'Reframe', del: 'Delete layer', up: 'Bring forward', play: 'Play', pause: 'Pause',
-    drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo, text or shape on the image to move, scale and rotate. Double-click text to edit it. The mouse wheel zooms.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
+    drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo, text or shape on the image to move, scale and rotate. Double-click text to edit it. Hold space to pan around.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only where you paint.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
     brush: 'Brush size', clearPush: 'Undo pushes',
     styles: 'Styles', effects: 'Effects', addFx: '+ Effect', closeFx: 'Close list', where: 'Where', on: 'Turn on or off', lock: 'Lock: Lucky leaves it alone', shuffle: 'Shuffle this effect', remove: 'Remove effect', move: 'Change order (drag, or arrow keys)', dup: 'Repeat effect',
     fxOn: 'On your image', presetsHint: 'Ready-made examples. One click swaps the effects; Ctrl+Z goes back.', fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That’s 48 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
@@ -209,6 +215,7 @@ export const defaultState = () => ({
   secs: 0, // segundos de uma volta; 0 segue a velocidade
   loop: true,
   dots: OWN_DOTS,
+  gd: null, // as guides da peça: { x: [], y: [] }, em fração da folha
   ndAt: null, // a imagem e a saída nos Nós, quando mudaram de lugar
   ...handState(),
 });
@@ -238,6 +245,8 @@ const extras = (l) => ({
   a: ((a) => (Object.keys(a).length ? a : null))(cleanTracks(l?.a, LAYER_PARAMS)),
   skc: inkOk(l?.skc, 1),
   sc: inkOk(l?.sc, 0),
+  // o anchor point, quando saiu do meio
+  an: Array.isArray(l?.an) && l.an.length === 2 && l.an.every(Number.isFinite) ? l.an.map((v) => Math.min(2, Math.max(-2, v))) : null,
 });
 const MOVE_RANGES = { x: [-150, 150, 0.1], y: [-150, 150, 0.1], s: [10, 800, 0.1], r: [-180, 180, 1] };
 const BLOCKS = ['name', 'jp', 'num', 'facts'];
@@ -297,6 +306,7 @@ export function cleanState(s) {
   out.pen = { ink: inkOk(s?.pen?.ink, 1), w: n(s?.pen?.w, 0.2, 60, 3), o: n(s?.pen?.o, 1, 100, 100), s: n(s?.pen?.s, 0, 100, 0), e: s?.pen?.e === true };
   out.how = ['new', 'add', 'sub'].includes(s?.how) ? s.how : 'new';
   out.speed = Object.hasOwn(SPEEDS, s?.speed) ? s.speed : 'medium';
+  out.gd = cleanGuides(s?.gd);
   out.mesh = cleanMesh(s?.mesh);
   out.trail = cleanTrail(s?.trail);
   out.dots = cleanDots(s?.dots);
@@ -435,6 +445,10 @@ const ICON = {
   flipH: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 4v16H2z" fill="currentColor"/><path d="M14 4v16h7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
   flipV: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 10h16V2z" fill="currentColor"/><path d="M4 14h16v7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
   turn: svg('<path d="M19 5v5h-5M18.5 10a7.5 7.5 0 1 0 1 4"/>'),
+  fillup: svg('<path d="M4 4h16v16H4zM9 9L4.500 4.500M15 15l4.500 4.500M15 9l4.500-4.500M9 15l-4.500 4.500"/>'),
+  fitin: svg('<path d="M3 5h18v14H3zM8 9h8v6H8z"/>'),
+  ruler: svg('<path d="M3 3h18v6H9v12H3zM13 3v3M17 3v3M3 13h3M3 17h3"/>'),
+  gear: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>'),
   frame: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   crop: svg('<path d="M7 2v15h15M2 7h15v15"/>'),
   t_photo: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 2.5l14.5 9-6.4 1.6L9.6 19z" fill="currentColor"/></svg>`,
@@ -575,6 +589,19 @@ export const studioModule = {
     let closeSheet = null;
     container.appendChild(root);
     const panels = createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone: () => phone.matches, busy: () => nodesOpen || timeOpen, rebuild: () => (buildSidebar(), layout()) });
+    const prefs = createPrefs((id) => !!FX[id], (k) => {
+      stage.dataset.back = P.back;
+      if (!here()) return;
+      if (k === 'ruler' || k === 'all') (rulers.paint(), layout());
+      if (k === 'unit' || k === 'dpi' || k === 'all') buildSidebar();
+      rulers.paint(true);
+      paintBox();
+      paintViewBar();
+    });
+    const { P } = prefs;
+    stage.dataset.back = P.back;
+    const midi = createMidi({ root, P, say: (n) => showToast(tl('midiGot').replace('{n}', n)), done: () => here() && history.record() });
+    if (P.midi) midi.on().catch(() => {});
 
     try {
       engine = createPhotoEngine(canvas);
@@ -1957,6 +1984,9 @@ export const studioModule = {
         return b;
       },
       actions: {
+        // no Studio o espaço é a mãozinha: o Sorte fica no Shift+L
+        handSpace: true,
+        moreKeys: () => moreKeys(),
         lucky: () => lucky(),
         shuffle: () => shuffleLay(),
         // a busca geral (Ctrl+K) acha e põe qualquer efeito
@@ -1977,8 +2007,9 @@ export const studioModule = {
       cleanLink: (p) => cleanLink(p, themes),
       // a peça aberta pode não ter texto, forma ou efeito; a do link pode
       linkShape: (p) => {
-        p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
+        p.state.layers = [{ ...newLayer(''), a: Object.fromEntries(LAYER_PARAMS.map((x) => [x.k, [[0]]])), cv: [0], an: [0], skc: null, sc: null, t: { ...textPiece({ s: '', font: '', ink: null, plate: null, lineInk: null }), ...newForm({ form: '', ink2: null }), ink: null } }];
         p.state.stack = [{ ...makeFx('dither'), n: '', i: '', j: '', o: true, xy: [0], cl: 1, nk: '', fr: [''], mm: Object.fromEntries(['', ...EFFECTS.flatMap((e) => e.p.map((x) => x.k))].map((k) => [k, ''])), c: [0], l: '', pt: [0], tx: [''], a: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [[0]]]))), k: [null], q: Object.fromEntries(EFFECTS.flatMap((e) => e.p.map((x) => [x.k, [0]]))) }];
+        p.state.gd = { x: [0], y: [0] };
         p.state.pen = { ...p.state.pen, ink: null };
         return p;
       },
@@ -2009,11 +2040,61 @@ export const studioModule = {
     let first = null; // no toque, o que o dedo vai fazer se não vier o segundo
     let pinched = false; // já foi pinça: o dedo que sobra não desenha
     let trail = null; // o laço, a forma ou o traço em andamento
+    let space = false; // espaço segurado: mãozinha em qualquer ferramenta
+    let awayTap = false; // clicou na parte da camada que passa do canvas
+    const handNow = () => space || S.drag === 'hand';
+    // a seta certa pra cada ferramenta (o cursor do Kata lê daqui)
+    const CROSS = ['rect', 'oval', 'lasso', 'cell', 'wand', 'pick', 'center', 'pen', 'path'];
+    function paintCur() {
+      const how = pan ? 'grab' : handNow() ? 'hand' : CROSS.includes(S.drag) ? 'cross' : '';
+      stage.classList.toggle('is-hand', !!pan || space);
+      if (how) previewWrap.dataset.cur = how;
+      else delete previewWrap.dataset.cur;
+      if (how === 'hand' || how === 'grab') stage.dataset.curOwn = how;
+      else delete stage.dataset.curOwn;
+      dispatchEvent(new Event('kata-cursor'));
+    }
+    // o jeito das camadas agora, pra Esc devolver
+    function keepLayers() {
+      const was = S.layers.map((l) => [l, structuredClone(l)]);
+      const [list, at, all] = [S.layers, sel, new Set(many)];
+      return () => {
+        was.forEach(([l, c]) => Object.assign(l, c));
+        const more = S.layers !== list || S.layers.length !== was.length;
+        S.layers = was.map(([l]) => l);
+        [sel, many] = [at, all];
+        update();
+        if (more) (buildSidebar(), history.record());
+      };
+    }
+    // Alt e arrastar: quem anda é a cópia
+    function dragCopy() {
+      const at = chosen().map((l) => [l.x, l.y]);
+      const n = S.layers.length;
+      doubleLayer(sel);
+      if (S.layers.length === n) return;
+      chosen().forEach((l, i) => ([l.x, l.y] = at[i]));
+    }
+    // Esc no meio de um arrasto
+    function dropDrag() {
+      if (pan) ((view.x = pan[2]), (view.y = pan[3]), (pan = null), paintView(), paintCur());
+      else if (trail) ((trail = null), (first = null), paintInk(), paintArea());
+      else if (hold && moved) hold.back();
+      else if (fingers.size && HAND_TOOLS.includes(S.drag)) hands.cancel();
+      else return false;
+      fingers.clear();
+      hold = null;
+      moved = false;
+      handles.guide();
+      rulers.say('');
+      return true;
+    }
     const onDown = (e) => {
-      if (e.button === 1 || (e.button === 0 && S.drag === 'hand' && e.pointerType !== 'touch')) {
+      if (e.button === 1 || (e.button === 0 && handNow() && e.pointerType !== 'touch')) {
         e.preventDefault();
         previewWrap.setPointerCapture(e.pointerId);
-        pan = [e.clientX - view.x, e.clientY - view.y];
+        pan = [e.clientX - view.x, e.clientY - view.y, view.x, view.y];
+        paintCur();
         return;
       }
       if (e.button > 0) return;
@@ -2034,12 +2115,12 @@ export const studioModule = {
           const i = topAt(p);
           if (i >= 0) (alsoPick(i), requestAnimationFrame(() => here() && buildSidebar()));
           paintBox();
-        } else if (topAt(p) < 0) {
+        } else if (P.pick ? topAt(p) < 0 : !boxOf()) {
           // clicou no vazio: solta a camada
           fingers.delete(e.pointerId);
           return letGo();
-        } else pickAt(p);
-        hold = boxOf() && { p, f: boxOf() };
+        } else if (P.pick && !awayTap) pickAt(p);
+        hold = boxOf() && { p, f: boxOf(), alt: e.altKey && e.pointerType === 'mouse', add: e.shiftKey, back: keepLayers() };
         handles.focus();
       }
       trail = null;
@@ -2110,10 +2191,15 @@ export const studioModule = {
       }
       else if (hold) {
         if (!moved && Math.hypot((now[0] - hold.p[0]) * shownRatio, now[1] - hold.p[1]) < 0.006) return;
-        const f = { ...hold.f, cx: hold.f.cx + now[0] - hold.p[0], cy: hold.f.cy + now[1] - hold.p[1] };
-        const s = e.altKey ? { frame: f, gx: null, gy: null } : snapFrame(f, shownRatio, undefined, S.grid.on ? gridLines(theGrid()) : null);
+        if (!moved && hold.alt) dragCopy();
+        const d = [now[0] - hold.p[0], now[1] - hold.p[1]];
+        // com Shift anda reto, no lado em que a mão foi mais longe
+        if (e.shiftKey && !hold.add) d[Math.abs(d[0]) * shownRatio > Math.abs(d[1]) ? 1 : 0] = 0;
+        const f = { ...hold.f, cx: hold.f.cx + d[0], cy: hold.f.cy + d[1] };
+        const s = e.ctrlKey || e.metaKey || !P.snap ? { frame: f, gx: null, gy: null } : snapFrame(f, shownRatio, nearH(), snapSets(), P.toEdges);
         setBox(s.frame, 'move');
         handles.guide(s.gx, s.gy);
+        sayBox(e);
       }
       moved = true;
       if (S.drag === 'center') (update(), hands.paint());
@@ -2121,7 +2207,7 @@ export const studioModule = {
     // o centro que a mão move: o do efeito aberto, se ele tem um só dele
     const centerOf = () => openFx?.c || S.center;
     const onUp = (e) => {
-      if (pan) return void (pan = null);
+      if (pan) return void ((pan = null), paintCur());
       if (!fingers.delete(e.pointerId)) return;
       two = null;
       if (first) {
@@ -2147,6 +2233,10 @@ export const studioModule = {
       }
       hold = null;
       handles.guide();
+      rulers.say('');
+      const tap = awayTap && !moved;
+      awayTap = false;
+      if (tap) return letGo();
       if (fingers.size || !(moved || painting())) return;
       moved = false;
       history.record();
@@ -2157,8 +2247,16 @@ export const studioModule = {
     let wheelTimer = 0;
     const onWheel = (e) => {
       e.preventDefault();
-      // com Ctrl, ou com a mão, quem cresce é a tela e não a camada
-      if (e.ctrlKey || e.metaKey || S.drag === 'hand') return zoomView(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022), [e.clientX, e.clientY]);
+      // Ctrl é sempre zoom da tela; o resto segue as configurações
+      const how = e.ctrlKey || e.metaKey ? 'zoom' : e.altKey ? (P.wheel === 'layer' ? 'pan' : 'layer') : P.wheel;
+      if (how === 'pan') {
+        const k = e.deltaMode ? 24 : 1;
+        view.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k;
+        view.y -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * k;
+        return paintView();
+      }
+      if (how === 'zoom') return zoomView(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022), [e.clientX, e.clientY]);
+      if (!stage.classList.contains('ph-live')) return;
       zoomAt(pointAt(e), Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0016));
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => here() && history.record(), 350);
@@ -2174,6 +2272,10 @@ export const studioModule = {
     };
     const zoomWord = document.createElement('button');
     function paintView() {
+      // a arte nunca some da tela
+      const [mx, my] = [(previewWrap.offsetWidth * view.z + stage.clientWidth) / 2 - 80, (previewWrap.offsetHeight * view.z + stage.clientHeight) / 2 - 80];
+      view.x = Math.max(-mx, Math.min(mx, view.x));
+      view.y = Math.max(-my, Math.min(my, view.y));
       if (view.z <= 1.001 && view.z >= 0.999 && Math.hypot(view.x, view.y) < 1) Object.assign(view, { z: 1, x: 0, y: 0 });
       const on = view.z !== 1 || view.x || view.y;
       previewWrap.style.transform = on ? `translate(${view.x}px, ${view.y}px) scale(${view.z})` : '';
@@ -2192,17 +2294,19 @@ export const studioModule = {
       view.z = z;
       paintView();
     }
+    const guidesBtn = iconBtn('ruler', tl('rlTitle'), () => guidesMenu());
+    guidesBtn.setAttribute('aria-haspopup', 'dialog');
+    const gearBtn = iconBtn('gear', tl('pfTitle'), () => showPrefs());
     const viewBar = div('ph-view');
     function paintViewBar() {
       zoomWord.type = 'button';
       zoomWord.className = 'ph-view-z';
       zoomWord.title = tl('vFit');
       zoomWord.onclick = () => (Object.assign(view, { z: 1, x: 0, y: 0 }), paintView());
-      const grid = iconBtn('thirds', tl('vGrid'), () => ((thirds = !thirds), paintArea(), paintViewBar()), thirds ? 'is-on' : '');
-      grid.setAttribute('aria-pressed', String(thirds));
-      const cells = iconBtn('grid', tl('vCells'), () => ((S.grid.on = !S.grid.on), update(), buildSidebar(), history.record()), S.grid.on ? 'is-on' : '');
-      cells.setAttribute('aria-pressed', String(S.grid.on));
-      viewBar.replaceChildren(panels.menuBtn, iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), cells, grid, compareBtn(tl('vBefore')), clockBtn(), nodesBtn());
+      guidesBtn.setAttribute('aria-label', tl('rlTitle'));
+      guidesBtn.classList.toggle('is-on', P.ruler || S.grid.on || thirds);
+      gearBtn.setAttribute('aria-label', tl('pfTitle'));
+      viewBar.replaceChildren(panels.menuBtn, iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), guidesBtn, compareBtn(tl('vBefore')), clockBtn(), nodesBtn(), gearBtn);
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
     }
     function nodesBtn() {
@@ -2444,7 +2548,9 @@ export const studioModule = {
     const spots = () => chosen().map((l) => edges(layerBox(l)?.frame || { cx: 0.5, cy: 0.5, w: 0, h: 0, rot: 0 }, shownRatio));
     const boxOf = () => (S.layers[sel]?.on ? layerBox(S.layers[sel])?.frame : null);
     const lim = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
+    let lastHow = 'move';
     function setBox(f, how) {
+      lastHow = how;
       const l = S.layers[sel];
       const now = layerBox(l)?.frame;
       const with_ = chosen();
@@ -2739,24 +2845,176 @@ export const studioModule = {
           : [
                 iconBtn('flipH', tl('flip'), () => flipLayer(l, 'flip', 'cl', 'cr')),
                 iconBtn('flipV', tl('flipV'), () => flipLayer(l, 'flipV', 'ct', 'cb')),
-                quarter, ...(many.size ? [] : [crop, reset]),
+                quarter, ...(many.size ? [] : [crop, iconBtn('fillup', tl('cvFill'), () => useFit('fill')), iconBtn('fitin', tl('cvFit'), () => useFit('fit')), reset]),
                 iconBtn('copy', tl('double'), () => doubleLayer(sel)),
                 ...(S.layers.length > 1 ? [iconBtn('up', tl('up'), () => stepLayer(l, -1)), iconBtn('down', tl('downL'), () => stepLayer(l, 1)), iconBtn('trash', tl('del'), () => removeLayer(sel))] : []),
               ])
       );
     }
+    // ---- snap, medida do lado do mouse, ruler e o que passa do canvas ----
+    const nearH = () => P.near / Math.max(1, previewWrap.getBoundingClientRect().height);
+    // as linhas onde uma caixa gruda: grid, guides e as outras camadas
+    function snapSets() {
+      const s = S.grid.on ? gridLines(theGrid()) : { asp: shownRatio, x: [[], []], y: [[], []] };
+      s.page = P.toEdges;
+      s.x.mid = [];
+      s.y.mid = [];
+      const add = (k, list, mid = list) => (s[k][0].push(...list), s[k][1].push(...list), s[k].mid.push(...mid));
+      if (P.toGuides && P.guides && S.gd) (add('x', S.gd.x), add('y', S.gd.y));
+      if (P.toLayers)
+        for (const l of S.layers) {
+          if (!l.on || chosen().includes(l)) continue;
+          const f = layerBox(l)?.frame;
+          if (!f) continue;
+          const b = edges(f, shownRatio);
+          const on = (v) => v > -0.0005 && v < 1.0005;
+          add('x', [b[0], b[2]].filter(on), [(b[0] + b[2]) / 2].filter(on));
+          add('y', [b[1], b[3]].filter(on), [(b[1] + b[3]) / 2].filter(on));
+        }
+      return s;
+    }
+    function sayBox(e) {
+      const f = boxOf();
+      if (!f || e.pointerType === 'touch' || !P.hud) return;
+      const s = stage.getBoundingClientRect();
+      const [W, H] = outSize();
+      const b = edges(f, shownRatio);
+      const text = lastHow === 'spin' ? `${f.rot}°` : lastHow === 'move' ? `${showUnit(b[0], W, P)}, ${showUnit(b[1], H, P)} ${P.unit}` : `${showUnit(f.w / shownRatio, W, P)} × ${showUnit(f.h, H, P)} ${P.unit}`;
+      rulers.say(text, e.clientX - s.left - stage.clientLeft, e.clientY - s.top - stage.clientTop);
+    }
+    const flat_ = () => here() && !phone.matches && !isFull() && !eng.isRecording();
+    const rulers = createRulers({
+      stage, wrap: previewWrap, S, P, tl, div,
+      size: () => outSize(),
+      can: flat_,
+      done: (k, v) => prefs.set(k, v),
+      commit: () => (rulers.paint(true), history.record()),
+      // a guide gruda no meio, nas beiradas e nas camadas
+      snapTo: (axis, v, len, at) => {
+        if (!P.snap) return v;
+        const g = S.gd;
+        const own = at >= 0 && g ? g[axis][at] : null;
+        const sets = snapSets();
+        const list = [...sets[axis][0], ...sets[axis][1], ...sets[axis].mid, ...(P.toEdges ? [0, 0.5, 1] : [])].filter((x) => x !== own);
+        const best = list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), Infinity);
+        return Math.abs(best - v) * len < P.near ? best : v;
+      },
+    });
+    const shades = new Map();
+    const paintGhost = createGhost({
+      stage, wrap: previewWrap, S, P,
+      can: () => flat_() && S.drag === 'photo' && shownRatio,
+      boxOf: (l) => layerBox(l),
+      pic: (l) => {
+        if (l.cut) return null;
+        if (isPiece(l)) return drawn.get(l.src)?.canvas || null;
+        const m = eng.media(l.src);
+        const old = shades.get(l.src);
+        if (!m || (old && old.m === m)) return old?.c || null;
+        const c = eng.mediaThumb(l.src, 720);
+        shades.set(l.src, { m, c });
+        return c;
+      },
+    });
+    const guidesMenu = createGuidesMenu({
+      stage, prefs, S, tl, btn: guidesBtn,
+      size: () => outSize(),
+      view: () => [
+        [tl('vCells'), S.grid.on, (v) => ((S.grid.on = v), update(), buildSidebar(), history.record())],
+        [tl('vGrid'), thirds, (v) => ((thirds = v), paintArea(), paintViewBar())],
+      ],
+      change: () => rulers.paint(true),
+      clear: () => rulers.clear(),
+      record: () => here() && history.record(),
+    });
+    // X, Y, largura e altura com número, na unidade escolhida
+    let spotEls = [];
+    let keepRatio = true;
+    function spotFields(l) {
+      const read = () => {
+        const f = layerBox(l)?.frame;
+        if (!f) return null;
+        const b = edges(f, shownRatio);
+        const [W, H] = outSize();
+        return [[b[0], W], [b[1], H], [f.w / shownRatio, W], [f.h, H]];
+      };
+      const put = (i, frac) => {
+        const f = layerBox(l)?.frame;
+        if (!f || l.lock) return;
+        const b = edges(f, shownRatio);
+        const n = { ...f };
+        if (i === 0) n.cx += frac - b[0];
+        if (i === 1) n.cy += frac - b[1];
+        if (i > 1) {
+          const k = Math.max(0.004, frac) / (i === 2 ? f.w / shownRatio : f.h);
+          if (i === 2 || keepRatio) n.w *= k;
+          if (i === 3 || keepRatio) n.h *= k;
+          // o canto de cima fica parado
+          const c = edges(n, shownRatio);
+          n.cx += b[0] - c[0];
+          n.cy += b[1] - c[1];
+        }
+        setBox(n, i < 2 ? 'move' : keepRatio ? 'scale' : 'side');
+        history.record();
+      };
+      spotEls = ['cvX', 'cvY', 'cvW', 'cvH'].map((w, i) => {
+        const box = document.createElement('input');
+        box.className = 'ph-num';
+        box.inputMode = 'decimal';
+        box.disabled = l.lock;
+        box.setAttribute('aria-label', `${tl(w)} (${P.unit})`);
+        const now = () => {
+          const v = read()?.[i];
+          return v ? showUnit(v[0], v[1], P) : '';
+        };
+        const use = () => {
+          const n = parseFloat(box.value.replace(',', '.'));
+          if (Number.isFinite(n) && box.value !== now()) put(i, fromUnit(n, read()[i][1], P));
+          box.value = now();
+        };
+        box.value = now();
+        box.addEventListener('focus', () => box.select());
+        box.addEventListener('blur', use);
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') (use(), box.select());
+          else if (e.key === 'Escape') ((box.value = now()), box.blur());
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            const n = parseFloat(box.value.replace(',', '.')) || 0;
+            put(i, fromUnit(n + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1), read()[i][1], P));
+            box.value = now();
+          } else return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        box.now = now;
+        const wrap = document.createElement('label');
+        wrap.className = 'ph-numw';
+        wrap.append(Object.assign(document.createElement('span'), { textContent: tl(w) }), box, Object.assign(document.createElement('small'), { textContent: P.unit }));
+        return [wrap, box];
+      });
+      const keep = createToggleSwitch({ label: tl('cvKeep'), value: keepRatio, onChange: (v) => (keepRatio = v) }).el;
+      return [div('control ph-nums', labelOf(tl('cvSize')), div('ph-nums-g', ...spotEls.map((x) => x[0]))), keep];
+    }
+    function paintSpot() {
+      for (const [, box] of spotEls) if (box.isConnected && document.activeElement !== box) box.value = box.now();
+    }
     const handles = createHandles({
       stage,
       wrap: previewWrap,
       ratio: () => shownRatio,
-      grid: () => (S.grid.on ? gridLines(theGrid()) : null),
+      grid: () => (P.snap ? snapSets() : null),
+      near: () => nearH(),
+      spinStep: () => P.turn,
+      keep: keepLayers,
+      setAnchor: (a) => (S.layers[sel].an = a),
+      say: (e) => (e ? sayBox(e) : rulers.say('')),
       bar,
       get: () => {
         if (S.drag !== 'photo' || isFull() || eng.isRecording()) return null;
         const frame = boxOf();
         const locked = S.layers[sel].lock;
         const more = chosen().length > 1 ? chosen().filter((l) => l !== S.layers[sel] && l.on).map((l) => layerBox(l)?.frame).filter(Boolean) : [];
-        return frame && { frame, more, name: pickName(), sides: !locked, crop: cropping };
+        return frame && { frame, more, an: S.layers[sel].an, name: pickName(), sides: !locked, crop: cropping };
       },
       set: setBox,
       commit: () => (buildSidebar(), history.record()),
@@ -2765,8 +3023,11 @@ export const studioModule = {
         const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         const f = boxOf();
         if (by && f) {
-          const k = e.shiftKey ? 0.05 : 0.005;
-          setBox({ ...f, cx: f.cx + by[0] * k, cy: f.cy + by[1] * k }, 'move');
+          const [W, H] = outSize();
+          const k = P.nudge * (e.shiftKey ? P.big : 1);
+          setBox({ ...f, cx: f.cx + (by[0] * k) / W, cy: f.cy + (by[1] * k) / H }, 'move');
+          clearTimeout(wheelTimer);
+          wheelTimer = setTimeout(() => here() && (buildSidebar(), handles.focus(), history.record()), 500);
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && S.layers.length > 1) removeLayer(sel);
         else return;
         e.preventDefault();
@@ -2777,6 +3038,9 @@ export const studioModule = {
       if (!here()) return;
       paintBar();
       handles.paint();
+      rulers.paint();
+      paintGhost();
+      paintSpot();
     }
     // as ferramentas ficam na borda da área da imagem
     const toolbox = div('ph-toolbox');
@@ -2799,6 +3063,7 @@ export const studioModule = {
         )
       );
       previewWrap.dataset.tool = S.drag;
+      paintCur();
     }
     function useTool(v) {
       hands.cancel(true);
@@ -2912,7 +3177,14 @@ export const studioModule = {
     // o cinza em volta da peça também é fora da caixa
     const onAway = (e) => {
       if (!stage.contains(e.target)) return stage.classList.remove('ph-live');
-      if (e.target === stage && e.button === 0 && S.drag === 'photo') letGo();
+      if (e.target !== stage) return;
+      if (e.button === 1 || (e.button === 0 && handNow())) return onDown(e);
+      if (e.button || S.drag !== 'photo') return;
+      // a parte apagada, fora do canvas, também dá pra puxar; clique seco solta
+      const f = stage.classList.contains('ph-live') && P.outside && boxOf();
+      if (!f || !inside(f, pointAt(e), shownRatio)) return letGo();
+      awayTap = true;
+      onDown(e);
     };
     document.addEventListener('pointerdown', onAway);
     // camada escolhida: Delete apaga, esteja o foco na imagem ou na lista
@@ -2926,18 +3198,157 @@ export const studioModule = {
     // uma letra por ferramenta, e Ctrl+D duplica
     const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', g: 'cell', u: 'push', c: 'center', i: 'pick', n: 'mesh', j: 'path', t: 'trail', z: 'stay', y: 'fxbrush', a: 'pen', d: 'clone', q: 'heal' };
     const onTool = (e) => {
-      if (e.defaultPrevented || e.altKey || phone.matches || e.repeat || e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open], .mode-panel:not([hidden])')) return;
+      if (e.defaultPrevented || phone.matches || (e.repeat && !['+', '=', '-', '[', ']'].includes(e.key)) || e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open], .mode-panel:not([hidden])')) return;
       if (hands.key(e)) return;
       const k = e.key.toLowerCase();
-      if (e.ctrlKey || e.metaKey) {
-        if (k !== 'd' || e.shiftKey) return;
-        e.preventDefault();
-        return doubleLayer(sel);
-      }
+      if (nodesOpen && e.target.closest?.('.ph-nodes')) return;
+      if (canvasKey(e, k)) return void (e.preventDefault(), e.stopImmediatePropagation());
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (k === '\\') return (e.preventDefault(), panels.all());
       if (KEYS[k]) (e.preventDefault(), useTool(KEYS[k]));
     };
     document.addEventListener('keydown', onTool);
+    // ---- atalhos do canvas ----
+    const SIZED = () => (S.drag === 'draw' ? [S.pen, 'w', 0.2, 60] : painting() || ['push', 'clone', 'heal', 'stay', 'fxbrush'].includes(S.drag) ? [S, 'brush', 1, 60] : null);
+    function canvasKey(e, k) {
+      const big = e.ctrlKey || e.metaKey;
+      const code = e.code;
+      const again = () => (update(), buildSidebar(), history.record());
+      if (big && !e.altKey) {
+        if (e.shiftKey) {
+          if (k === 'g' && S.layers[sel].g) return (ungroup(S.layers[sel].g), true);
+          if (code === 'Semicolon' || k === ':') return (prefs.set('snap', !P.snap), showToast(tl('kySnap') + ': ' + tl(P.snap ? 'swOn' : 'swOff')), true);
+          return false;
+        }
+        const run = {
+          d: () => doubleLayer(sel), j: () => doubleLayer(sel),
+          a: () => {
+            S.drag = 'photo';
+            many = S.layers.length > 1 ? new Set(S.layers) : new Set();
+            stage.classList.add('ph-live');
+            update();
+            buildSidebar();
+          },
+          g: () => (chosen().length > 1 ? groupMany() : groupDown(S.layers[sel])),
+          ']': () => stepLayer(S.layers[sel], -1), '[': () => stepLayer(S.layers[sel], 1),
+          0: () => seeAll(), 1: () => seeReal(), '+': () => zoomView(1.25), '=': () => zoomView(1.25), '-': () => zoomView(0.8),
+          ';': () => prefs.set('guides', !P.guides), ',': () => showPrefs(),
+          "'": () => ((S.grid.on = !S.grid.on), again()),
+        }[k];
+        return run ? (run(), true) : false;
+      }
+      if (big && e.altKey) return code === 'Semicolon' || k === ';' ? (prefs.set('lock', !P.lock), true) : false;
+      if (e.altKey) {
+        const at = { KeyA: 0, KeyH: 1, KeyD: 2, KeyW: 3, KeyV: 4, KeyS: 5 }[code];
+        if (at == null || S.drag !== 'photo') return false;
+        if (chosen().length > 1) nudge(alignMoves(spots(), at));
+        else alignTo(at);
+        return true;
+      }
+      if (e.shiftKey) {
+        const run = {
+          KeyR: () => prefs.set('ruler', !P.ruler), KeyH: () => flipLayer(S.layers[sel], 'flip', 'cl', 'cr'), KeyV: () => flipLayer(S.layers[sel], 'flipV', 'ct', 'cb'),
+          KeyF: () => useFit('fill'), KeyI: () => useFit('fit'), Digit1: () => seeAll(), Digit2: () => seeBox(),
+          Digit0: () => {
+            const f = S.stack.at(-1);
+            if (f) ((f.on = !f.on), again());
+          },
+        }[code];
+        return run ? (run(), true) : false;
+      }
+      if (k === 'escape') {
+        if (cropping) ((cropping = false), (barFor = ''), paintBox());
+        else if (S.drag !== 'photo') useTool('photo');
+        else if (stage.classList.contains('ph-live')) letGo();
+        else return false;
+        return true;
+      }
+      if (k === 'enter' && cropping) return ((cropping = false), (barFor = ''), paintBox(), true);
+      if (k === '[' || k === ']') {
+        const b = SIZED();
+        if (!b) return false;
+        const [o, p, lo, hi] = b;
+        o[p] = Math.min(hi, Math.max(lo, Math.round((o[p] * (k === ']' ? 1.15 : 1 / 1.15) + (k === ']' ? 0.1 : -0.1)) * 10) / 10));
+        buildSidebar();
+        return true;
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        const id = P.slots[+e.key - 1];
+        return id ? (addFx(id), true) : false;
+      }
+      return false;
+    }
+    const seeAll = () => (Object.assign(view, { z: 1, x: 0, y: 0 }), paintView());
+    const seeReal = () => zoomView(outSize()[0] / (devicePixelRatio || 1) / previewWrap.offsetWidth / view.z);
+    function seeBox() {
+      const f = boxOf();
+      if (!f) return;
+      const [l, t_, r, b] = edges(f, shownRatio);
+      const [w, h] = [previewWrap.offsetWidth, previewWrap.offsetHeight];
+      view.z = Math.min(16, Math.max(0.2, Math.min((stage.clientWidth * 0.8) / ((r - l) * w), (stage.clientHeight * 0.7) / ((b - t_) * h))));
+      view.x = (0.5 - (l + r) / 2) * w * view.z;
+      view.y = (0.5 - (t_ + b) / 2) * h * view.z;
+      paintView();
+    }
+    function useFit(how) {
+      const f = boxOf();
+      if (!f || S.layers[sel].lock) return;
+      setBox(fitFrame(f, shownRatio, how), 'scale');
+      buildSidebar();
+      history.record();
+    }
+    // espaço e Esc valem antes de qualquer botão focado
+    let overStage = false;
+    const onStageIn = () => (overStage = true);
+    const onStageOut = () => (overStage = false);
+    const typing_ = (e) => e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog], .ph-nodes, .ph-time') || document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open], .mode-panel:not([hidden])');
+    const onHold = (e) => {
+      if (!here() || phone.matches) return;
+      if (e.type === 'keyup') {
+        if (e.code !== 'Space' || !space) return;
+        e.preventDefault();
+        space = false;
+        return paintCur();
+      }
+      if (e.key === 'Escape' && dropDrag()) return (e.preventDefault(), e.stopImmediatePropagation());
+      if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || typing_(e)) return;
+      if (!overStage && e.target.closest?.('button, a[href], [role=slider], [role=switch], [role=radio], [role=option]')) return;
+      e.preventDefault();
+      if (space) return;
+      space = true;
+      paintCur();
+    };
+    const onBlur = () => space && ((space = false), paintCur());
+    stage.addEventListener('pointerenter', onStageIn);
+    stage.addEventListener('pointerleave', onStageOut);
+    window.addEventListener('keydown', onHold, true);
+    window.addEventListener('keyup', onHold, true);
+    window.addEventListener('blur', onBlur);
+    // roda do mouse no slider, pra quem ligou (e pros controladores que mandam roda)
+    const onSlideWheel = (e) => {
+      const s = P.wheelSlider && e.target.closest?.('.rs[role=slider]');
+      if (!s) return;
+      e.preventDefault();
+      s.dispatchEvent(new CustomEvent('kata-step', { detail: (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1) }));
+      clearTimeout(slideTimer);
+      slideTimer = setTimeout(() => here() && history.record(), 400);
+    };
+    let slideTimer = 0;
+    root.addEventListener('wheel', onSlideWheel, { passive: false });
+    // ---- a lista do "?" ----
+    const LETTER = Object.fromEntries(Object.entries(KEYS).map(([a, b]) => [b, a.toUpperCase()]));
+    const moreKeys = () => {
+      const [sp, dr, wh] = [tl('kySpace'), tl('kyDrag'), tl('kyWheel')];
+      return [
+        [tl('kyTools'), Object.values(KEYS).map((v) => [[LETTER[v]], tl('d_' + v).replace(/ \(.\)$/, '').split(':')[0]]).concat([[['[', ']'], tl('kyBrush')]])],
+        [tl('kyCanvas'), [[[sp, dr], tl('kyPan')], [['Ctrl', wh], tl('kyZoom')], [['Ctrl', '+'], tl('vIn')], [['Ctrl', '-'], tl('vOut')], [['Ctrl', '0'], tl('kyFit')], [['Ctrl', '1'], tl('kyReal')], [['Shift', '2'], tl('kySel')], [['Shift', 'R'], tl('kyRuler')], [['Ctrl', ';'], tl('kyGuides')], [['Ctrl', 'Alt', ';'], tl('kyLock')], [['Ctrl', 'Shift', ';'], tl('kySnap')], [['Ctrl', "'"], tl('kyGrid')], [['\\'], tl('kyPanels')], [['Ctrl', ','], tl('kyPrefs')], [['Esc'], tl('kyEsc')]]],
+        [tl('kyLayer'), [[['Ctrl', 'D'], tl('kyDup')], [['Alt', dr], tl('kyAltDrag')], [['Shift', dr], tl('kyShiftDrag')], [['Ctrl', dr], tl('kyCtrlDrag')], [['Ctrl', 'A'], tl('kyAll')], [['Ctrl', 'G'], tl('kyGroup')], [['Ctrl', 'Shift', 'G'], tl('kyUngroup')], [['Ctrl', ']'], tl('kyUp')], [['Ctrl', '['], tl('kyDown')], [['Shift', 'H'], tl('flip')], [['Shift', 'V'], tl('flipV')], [['Shift', 'F'], tl('cvFill')], [['Shift', 'I'], tl('cvFit')], ...['A', 'H', 'D', 'W', 'V', 'S'].map((x, i) => [['Alt', x], i === 1 || i === 4 ? tl('al' + i) : `${tl('kyAlign')} ${tl('al' + i).toLowerCase()}`]), [['← → ↑ ↓'], tl('kyMove')], [['Delete'], tl('kyDel')]]],
+        [tl('kyFx'), [...P.slots.map((id, i) => id && [[String(i + 1)], nm(FX[id].n)]).filter(Boolean), [['Shift', '0'], tl('kyOff')], [['Ctrl', 'K'], tl('kyMore')]]],
+      ];
+    };
+    function showPrefs() {
+      openPrefs({ prefs, tl, midi, keysList: openShortcuts, effects: GROUPS.flatMap(([g, ...name]) => EFFECTS.filter((x) => x.g === g).map((x) => ({ value: x.id, label: nm(x.n), group: nm(name) }))) });
+    }
     const onMouse = (e) => {
       if (!S.stack.some((f) => f.on && Object.values(f.q || {}).some((q) => wayOf(q)?.g === 'mouse'))) return;
       pointAt(e).forEach((v, i) => (mouse[i] = Math.min(1, Math.max(0, v))));
@@ -2978,7 +3389,8 @@ export const studioModule = {
     previewWrap.style.touchAction = 'none';
     previewWrap.addEventListener('pointerdown', onDown);
     previewWrap.addEventListener('pointermove', onMove);
-    previewWrap.addEventListener('wheel', onWheel, { passive: false });
+    const onStageWheel = (e) => !e.target.closest?.('.ph-toolbox, .ph-view, .ph-space, .ph-nodes, .ph-time, .ph-bar') && onWheel(e);
+    stage.addEventListener('wheel', onStageWheel, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
     const offPaste = listenForPaste(window, { onImage: (b) => useFiles([b]) });
@@ -3842,7 +4254,11 @@ export const studioModule = {
       );
 
       const num = (key, label, min, max, unit = '%', def = 0) => slider(l, key, label, min, max, 0.1, unit, def);
-      const place = [alignRow(l)];
+      const place = [
+        alignRow(),
+        div('ob-dock-row ph-fitrow', createButton({ label: tl('cvFill'), onClick: () => useFit('fill') }).el, createButton({ label: tl('cvFit'), onClick: () => useFit('fit') }).el),
+        ...(phone.matches ? [] : spotFields(l)),
+      ];
       if (!isPiece(l) || isDraw(l)) {
         const z = createSlider({ label: tl('zoom'), min: 1, max: 600, step: 1, value: Math.min(600, Math.round(l.zoom)), def: 100, formatValue: (v) => `${v}%`, onChange: (v) => ((l.zoom = v), update()) });
         paintZoom = () => (z.value = Math.min(600, Math.round(l.zoom)));
@@ -3990,8 +4406,8 @@ export const studioModule = {
     }
     const curveWords = () => ({ names: ['c_all', 'c_r', 'c_g', 'c_b'].map(tl), points: [0, 1, 2, 3, 4].map((i) => tl('cp' + i)), resetName: tl('curveReset') });
     // encosta a camada num lado da folha, girada ou não
-    function alignRow(l) {
-      const go = (k) => {
+    function alignTo(k) {
+        const l = S.layers[sel];
         const f = boxOf();
         if (!f || l.lock) return;
         const a = (f.rot * Math.PI) / 180;
@@ -4001,8 +4417,9 @@ export const studioModule = {
         setBox({ ...f, cx: to[0] ?? f.cx, cy: to[1] ?? f.cy }, 'move');
         buildSidebar();
         history.record();
-      };
-      const row = div('control ph-align', labelOf(tl('align')), div('ph-acts', ...[0, 1, 2, 3, 4, 5].map((k) => iconBtn('al' + k, tl('al' + k), () => go(k)))));
+    }
+    function alignRow() {
+      const row = div('control ph-align', labelOf(tl('align')), div('ph-acts', ...[0, 1, 2, 3, 4, 5].map((k) => iconBtn('al' + k, tl('al' + k), () => alignTo(k)))));
       return row;
     }
     function layerPanes() {
@@ -5823,6 +6240,10 @@ export const studioModule = {
       () => nodes.destroy(),
       () => document.removeEventListener('keydown', onDelete),
       () => document.removeEventListener('keydown', onTool),
+      () => window.removeEventListener('keydown', onHold, true),
+      () => window.removeEventListener('keyup', onHold, true),
+      () => window.removeEventListener('blur', onBlur),
+      () => midi.off(),
       () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),
