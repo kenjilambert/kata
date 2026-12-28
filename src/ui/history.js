@@ -44,8 +44,8 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const COPY_SIZE = 2000;
 
 const L = {
-  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Essa arte veio por link e agora é sua também: mexa e mande a sua versão no botão de link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkBad: "The link didn't hold a valid piece", linkOpened: 'This art came by link and is now yours too: change it and send your version with the link button', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkLost: 'Link copiado, mas a sua foto não cabe nele: quem abrir vê os ajustes numa imagem de exemplo. Pra mandar a arte pronta, baixe a imagem.', linkLostIn: 'Essa arte usava uma foto, e foto não vai no link. Os ajustes estão aqui: ponha a sua.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Essa arte veio por link e agora é sua também: mexa e mande a sua versão no botão de link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Voltar', forward: 'Avançar', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkLost: 'Link copied, but your photo doesn’t fit in it: whoever opens it sees your settings on an example image. To send the finished art, download the image.', linkLostIn: 'This art used a photo, and photos don’t travel in the link. The settings are here: add your own.', linkBad: "The link didn't hold a valid piece", linkOpened: 'This art came by link and is now yours too: change it and send your version with the link button', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Back', forward: 'Forward', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -142,11 +142,12 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
  * @param {() => HTMLElement} [o.stage]  o que vai pra tela cheia (tecla F)
  * @param {boolean} [o.share]  botão Link (padrão: sim)
  * @param {(snap: any) => any} [o.forLink]  tira do estado o que não cabe num link
+ * @param {(snap: any) => boolean} [o.losesPhoto]  true quando a peça usa foto ou vídeo da pessoa, que o link não leva
  * @param {(snap: any) => any} [o.cleanLink]  confere limites do que veio de um link; null recusa
  * @param {(snap: any) => any} [o.linkShape]  completa o estado de agora com o que um link pode trazer a mais
  * @param {boolean} [o.readLink]  false quando a própria aba lê o #<aba>= (padrão: sim)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, onPaint, share = true, forLink, cleanLink, linkShape, readLink = true }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, onPaint, share = true, forLink, losesPhoto, cleanLink, linkShape, readLink = true }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
@@ -248,11 +249,13 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     flush();
     try {
       const raw = JSON.parse(JSON.stringify(capture()));
-      const url = buildLink(id, forLink ? forLink(raw) : raw);
+      const lost = !!losesPhoto?.(raw);
+      const piece = forLink ? forLink(raw) : raw;
+      const url = buildLink(id, lost ? { ...piece, noPhoto: true } : piece);
       if (url.length > MAX_LINK_CODE) return showToast(tl('linkBig'), { kind: 'info' });
       await navigator.clipboard.writeText(url);
       confirmIcon(linkBtn);
-      showToast(tl('linkOk'), { kind: 'success', duration: 1800 });
+      showToast(tl(lost ? 'linkLost' : 'linkOk'), { kind: lost ? 'info' : 'success', duration: lost ? 8000 : 1800 });
     } catch (err) {
       console.error(err);
       showToast(tl('linkFail'), { kind: 'error' });
@@ -419,7 +422,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     }
     if (clean) {
       incoming = clean;
-      openedMsg = 'linkOpened';
+      openedMsg = fromLink.noPhoto === true ? 'linkLostIn' : 'linkOpened';
       track('link', 'abriu');
     } else showToast(tl('linkBad'), { kind: 'error' });
   }
@@ -437,7 +440,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
         record();
         if (incomingId != null && st.list[st.index]) st.list[st.index].saved = incomingId;
         paintSaved();
-        showToast(tl(openedMsg), { kind: 'success', duration: openedMsg === 'linkOpened' ? 6500 : 1800 });
+        showToast(tl(openedMsg), { kind: 'success', duration: openedMsg === 'opened' ? 1800 : 6500 });
       }, 120);
     }, 150);
   }

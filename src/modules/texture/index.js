@@ -29,7 +29,7 @@ import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
-import { saveImage } from '../../core/saveImage.js';
+import { saveImage, isClear } from '../../core/saveImage.js';
 import { createGifButton } from '../../ui/gifButton.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
@@ -41,7 +41,7 @@ import { showWhile } from '../../ui/loader.js';
 
 const L = {
   pt: {
-    source: 'Origem', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
+    fmtPhoto: 'Foto', source: 'Origem', s_noise: 'Ruído', s_gradient: 'Degradê', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
     reaction: 'Padrão', r_spots: 'Pintas', r_maze: 'Caminhos', r_coral: 'Coral', r_split: 'Divide',
     reseed: 'Recomeçar', reactHint: 'Um desenho que cresce sozinho. Arraste o mouse na imagem pra semear.', noFloat: 'Seu navegador não roda a Reação; usando o ruído.',
     sub: 'Casas que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Onde dividir',
@@ -83,7 +83,7 @@ const L = {
     waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', imgFail: 'Não deu pra abrir essa imagem', photoGone: 'A foto dessa peça não está neste navegador', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
   en: {
-    source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_video: 'Video', s_reaction: 'Reaction',
+    fmtPhoto: 'Photo', source: 'Source', s_noise: 'Noise', s_gradient: 'Gradient', s_image: 'Image', s_camera: 'Camera', s_video: 'Video', s_reaction: 'Reaction',
     reaction: 'Pattern', r_spots: 'Spots', r_maze: 'Paths', r_coral: 'Coral', r_split: 'Split',
     reseed: 'Start over', reactHint: 'A drawing that grows by itself. Drag the mouse on the picture to seed it.', noFloat: "Your browser can't run Reaction; using noise.",
     sub: 'Tiles that split', s0: 'Even', s1: 'One level', s2: 'Two levels', detail: 'Where to split',
@@ -115,7 +115,7 @@ const L = {
     cell: 'Shape size', contrast: 'Contrast', bright: 'Brightness', invert: 'Swap light and dark', mix: 'Mix shapes', turn: 'Turn shapes',
     dist: 'Distortion', d_none: 'None', d_wave: 'Wave', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Mirror', d_drip: 'Drip', amount: 'Strength',
     lens: 'Lens on the mouse', lensHint: 'Move the mouse over the picture: the shapes under it grow.',
-    shapes: 'Shapes', shapesHint: 'The same shapes as Azulejo. In Shape by tone, each shape you turn on becomes a tone.',
+    shapes: 'Shapes', shapesHint: 'The same shapes as Tile. In Shape by tone, each shape you turn on becomes a tone.',
     colors: 'Colors', color: 'Colors', c_palette: 'Theme', c_two: 'Two', c_image: 'From the image',
     reveal: 'Reveal', v_none: 'None', v_center: 'From center', v_sweep: 'In bands', v_tone: 'By tone', v_split: 'Splitting',
     revealHint: 'The picture is born, stays whole for a while and falls apart, on repeat. The PNG keeps what is on screen.',
@@ -131,6 +131,7 @@ forTouch(L, {
 });
 const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
 
+const PHOTO_VALUE = 'photo'; // formato que segue a foto ou o vídeo aberto
 const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
@@ -230,7 +231,7 @@ const LINK_RANGES = {
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
 const LINK_OPTIONS = {
-  format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
+  format: [FILL_VALUE, PHOTO_VALUE, ...FORMATS.map((f) => f.value)],
   source: ['noise', 'gradient', 'reaction'],
   noise: ['cloud', 'cells', 'veins', 'grain'],
   reaction: ['spots', 'maze', 'coral', 'split'],
@@ -326,7 +327,13 @@ export const textureModule = {
     engine.onContextLost(() => previewWrap.isConnected && showGlFail(previewWrap, 'lost'));
 
     const isFull = () => document.fullscreenElement === previewWrap;
-    const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : fillRatio(stage, previewWrap)) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
+    // proporção da foto ou do vídeo que está aberto; sem ela, vale a da tela
+    const photoRatio = () => {
+      const el = S.source === 'image' ? srcImage : S.source === 'video' ? clip?.el : null;
+      const [w, h] = [el?.naturalWidth || el?.videoWidth, el?.naturalHeight || el?.videoHeight];
+      return w && h ? Math.max(0.25, Math.min(4, w / h)) : 0;
+    };
+    const ratio = () => (S.format === PHOTO_VALUE && photoRatio() ? photoRatio() : S.format === FILL_VALUE || S.format === PHOTO_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : fillRatio(stage, previewWrap)) : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // nitidez da prévia: a tela de retina pediria 4× os pixels; a Textura
     // calcula cada pixel, então a prévia ao vivo fica em até ~1 megapixel
     // (o PNG exportado continua no tamanho cheio)
@@ -440,6 +447,7 @@ export const textureModule = {
         p.state.maskText = p.state.maskText.replace(/['`]/g, '’').replace(/"/g, '”').replace(/[<>]/g, '').slice(0, 400);
         return p;
       },
+      losesPhoto: (p) => ['image', 'video', 'camera'].includes(p.state.source),
       cleanLink: (p) => cleanLink(p, themes),
     });
     const offKeys = history.listenKeys();
@@ -509,7 +517,9 @@ export const textureModule = {
         clip = next;
         srcVideo = file;
         S.source = 'video';
+        if (S.format === FILL_VALUE) S.format = PHOTO_VALUE;
         engine.setSource(clip.el);
+        layout();
         update();
         buildSidebar();
       } catch (err) {
@@ -568,7 +578,10 @@ export const textureModule = {
         stopCamera();
         closeClip();
         S.source = 'image';
+        // a arte nasce no formato da foto, sem cortar; escolher outro continua valendo
+        if (S.format === FILL_VALUE && !known) S.format = PHOTO_VALUE;
         engine.setSource(img);
+        layout();
         update();
         buildSidebar();
       } catch (err) {
@@ -801,8 +814,8 @@ export const textureModule = {
       sidebar.innerHTML = '';
 
       const formatPicker = createFrameTilePicker({
-        options: [fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
-        value: S.format,
+        options: [...(photoRatio() ? [{ value: PHOTO_VALUE, ratio: photoRatio(), caption: tl('fmtPhoto') }] : []), fillOption(stage, previewWrap), ...FORMATS].map((f) => ({ value: f.value, ratio: f.ratio, caption: f.caption, label: f.caption })),
+        value: S.format === PHOTO_VALUE && !photoRatio() ? FILL_VALUE : S.format,
         onChange: (v) => {
           S.format = v;
           layout();
@@ -1079,7 +1092,7 @@ export const textureModule = {
           // cima ficariam de fora, então avisa em vez de sair diferente
           if (S.mode !== 'ink' && (S.sub > 0 || (S.layer2 && S.layer2 !== 'none'))) return showToast(tl('svgSub'));
           if (engine.hasPaint() && S.paintOp === 'mode' && (S.mode === 'ink' || S.mode2 === 'ink')) return showToast(tl('svgMix'));
-          const res = engine.exportSVG();
+          const res = engine.exportSVG(isClear());
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
           downloadBlob(res.blob, `kata-textura-${S.mode}.svg`);
@@ -1153,8 +1166,13 @@ export const textureModule = {
     ];
     window.__kataTexture = { state: S, engine, update, buildSidebar, layout, useImage, useVideo, clip: () => clip };
     // veio de "Levar pra Textura" em outra aba: vira a fonte
-    const sent = takePendingImage();
-    if (sent) useImage(sent);
+    const takeSent = () => {
+      const sent = takePendingImage();
+      if (sent) (sent.type.startsWith('video/') ? useVideo : useImage)(sent);
+    };
+    takeSent();
+    window.addEventListener('kata-image', takeSent);
+    cleanup.push(() => window.removeEventListener('kata-image', takeSent));
   },
 
   unmount() {

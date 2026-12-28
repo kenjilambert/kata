@@ -15,7 +15,7 @@ const T = {
       'grid-icons': ['Azulejo', 'Monte um desenho com quadrados, círculos e triângulos. Escolha a grade e as cores, ou deixe sortear.'],
       mosaic: ['Mosaico', 'Repita o azulejo até virar uma estampa sem emenda. Dá pra levar pro Illustrator como padrão.'],
       texture: ['Textura', 'Transforme foto ou vídeo em pontos, linhas e formas com dither.'],
-      object: ['Objeto', 'Gire um cubo mágico em 3D coberto com os seus padrões e baixe pra imprimir em 3D.'],
+      object: ['Objeto', 'Gire um cubo mágico em 3D coberto com os seus padrões e baixe em imagem, GIF ou vídeo.'],
       gradient: ['Gradiente', 'Faça degradês animados em que cada ponto do dither é uma forma.'],
       illusion: ['Labirinto', 'Crie padrões que giram e enganam o olho, do caleidoscópio ao moiré.'],
       type: ['Fontes', 'Escreva uma palavra e veja cada letra virar um desenho de formas.'],
@@ -32,13 +32,13 @@ const T = {
       steps: 'De uma forma a um dither',
       s: [['Uma forma', 'Tudo começa com um círculo, um triângulo ou um losango.'], ['Um azulejo', 'As formas se juntam numa grade pequena.'], ['Uma estampa', 'O azulejo se repete até cobrir tudo.'], ['Um dither', 'As mesmas formas crescem e encolhem pra desenhar luz e sombra.']],
       hint: 'Clique num quadrado pra trocar as formas.',
-      keep: 'Onde fica o que você cria',
-      k: [['Sua galeria', 'Fica guardada neste navegador. Se quiser, entre numa conta e ela aparece em qualquer aparelho seu.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
+      keep: 'O que você cria é seu',
+      k: [['Uso comercial', 'Liberado. Pode vender, imprimir e usar em trabalho de cliente, sem pagar e sem citar o Kata. Só confira se você tem direito de usar a foto, o vídeo, o som ou a fonte que trouxe.'], ['Sua galeria', 'Fica guardada neste navegador. Se quiser, entre numa conta e ela aparece em qualquer aparelho seu.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
     },
     faq: [
-      ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro. A conta é opcional.'],
+      ['É grátis? Posso usar em trabalho pago?', 'Sim pros dois. Você cria e baixa sem pagar e sem cadastro, e o que você faz é seu. Não precisa citar o Kata.'],
       ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular. Se preferir, tem um programa pra Windows e Mac nesta página.'],
-      ['Minhas fotos vão pra algum servidor?', 'Só se você entrar numa conta e guardar a peça na galeria. Sem conta, nada sai do seu aparelho.'],
+      ['Minhas fotos vão pra algum servidor?', 'Só se você entrar numa conta e guardar a peça na galeria. Sem conta, suas fotos e o que você cria ficam no seu aparelho. O site só conta o uso, sem dizer quem é você.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
     ],
     app: {
@@ -60,7 +60,7 @@ const T = {
       'grid-icons': ['Tile', 'Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.'],
       mosaic: ['Mosaic', 'Repeat your tile into a seamless pattern. You can take it to Illustrator as a pattern swatch.'],
       texture: ['Texture', 'Turn a photo or video into dithered dots, lines and shapes.'],
-      object: ['Object', 'Spin a 3D puzzle cube covered in your patterns, then download it for 3D printing.'],
+      object: ['Object', 'Spin a 3D puzzle cube covered in your patterns, then download an image, GIF or video.'],
       gradient: ['Gradient', 'Make animated gradients where every dither dot is a shape.'],
       illusion: ['Maze', 'Make patterns that spin and trick the eye, from kaleidoscopes to moiré.'],
       type: ['Type', 'Write a word and watch each letter become a drawing made of shapes.'],
@@ -77,13 +77,13 @@ const T = {
       steps: 'From one shape to a dither',
       s: [['A shape', 'It all starts with a circle, a triangle or a diamond.'], ['A tile', 'Shapes come together on a small grid.'], ['A pattern', 'The tile repeats until it covers everything.'], ['A dither', 'The same shapes grow and shrink to draw light and shadow.']],
       hint: 'Click a square to change the shapes.',
-      keep: 'Where your work is kept',
-      k: [['Your gallery', 'It’s saved in this browser. Sign in if you want it on every device you use.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
+      keep: 'What you make is yours',
+      k: [['Commercial use', 'Allowed. Sell it, print it and use it in client work, without paying or crediting Kata. Just make sure you have the rights to any photo, video, sound or font you bring in.'], ['Your gallery', 'It’s saved in this browser. Sign in if you want it on every device you use.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
     },
     faq: [
-      ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up. An account is optional.'],
+      ['Is it free? Can I use it in paid work?', 'Yes to both. You make and download art without paying or signing up, and what you make is yours. No credit needed.'],
       ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.'],
-      ['Are my photos uploaded to a server?', 'Only if you sign in and save the piece to your gallery. Without an account, nothing leaves your device.'],
+      ['Are my photos uploaded to a server?', 'Only if you sign in and save the piece to your gallery. Without an account, your photos and your art stay on your device. The site only counts usage, without knowing who you are.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
     ],
     app: {
@@ -352,7 +352,7 @@ const foot = (t) => `</main>
 const page = (t) => `${head(t)}<body>
 <div class="wrap">
 <header class="intro">
-<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/">${t.open}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
+<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -370,7 +370,7 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 <section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${t.html === 'en' ? 'en' : 'pt'}#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
 </ul>
 <section class="app" id="baixar">
 <div class="app-t"><h2>${t.app.h}</h2><p>${t.app.lead}</p></div>
@@ -378,7 +378,7 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 <div style="--c:#f1eec0"><h3>${t.app.mac[0]}</h3><p>${t.app.mac[1]}</p><nav><a class="btn" href="${GET}Kata-Mac-Apple.dmg">${t.app.mac[2][0]}</a><a class="btn" href="${GET}Kata-Mac-Intel.dmg">${t.app.mac[2][1]}</a></nav><ol>${t.app.mac[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
 <p class="app-why">${t.app.why}</p>
 </section>
-<h2>${t.more.keep}</h2>
+<h2 id="direitos">${t.more.keep}</h2>
 <dl class="keep">
 ${t.more.k.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
 </dl>
@@ -397,28 +397,32 @@ for (const t of Object.values(T)) {
 }
 // a ferramenta que funciona dentro de cada página de busca (sobre/ferramenta.js)
 const TRY = {
-  pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas'], grid: 'Grade', times: 'Repetições', spin: 'Giro', wild: 'Bagunça', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
-  en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes'], grid: 'Grid', times: 'Repeats', spin: 'Turn', wild: 'Mess', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
+  pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas', 'Losangos'], optics: ['Esfera', 'Ondas', 'Moiré'], angle: 'Ângulo', cut: 'Cortes', split: 'Cores separadas', melt: 'Derretido', sort: 'Pixels em ordem', count: 'Quantidade', force: 'Força', grid: 'Grade', times: 'Repetições', spin: 'Giro', wild: 'Bagunça', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tone: 'A foto fica no seu aparelho.', glitch: 'A foto fica no seu aparelho.', optic: '', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
+  en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes', 'Diamonds'], optics: ['Sphere', 'Waves', 'Moiré'], angle: 'Angle', cut: 'Slices', split: 'Color split', melt: 'Melt', sort: 'Sorted pixels', count: 'Amount', force: 'Strength', grid: 'Grid', times: 'Repeats', spin: 'Turn', wild: 'Mess', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tone: 'Your photo stays on your device.', glitch: 'Your photo stays on your device.', optic: '', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
 };
 const tryIt = (x, lang) => {
   const w = TRY[lang];
   const next = TOPICS[(TOPICS.indexOf(x) + 1) % TOPICS.length][lang];
   const slide = (name, min, max, value, step = 1) => `<label class="sl"><span>${w[name]}</span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
   const pick = (name, list, on) => `<fieldset class="seg"><legend>${w[name]}</legend><div>${list.map(([v, say]) => `<label><input type="radio" name="${name}" value="${v}"${v === on ? ' checked' : ''}><span>${say}</span></label>`).join('')}</div></fieldset>`;
-  const ink = `<fieldset class="ink"><legend>${w.ink}</legend><div>${['#0a0a0a', '#f1eec0', '#ea4530', '#3aa1d8'].map((c, i) => `<label style="--i:${c}"><input type="radio" name="ink" value="${i}" aria-label="${w.inks[i]}"${i ? '' : ' checked'}></label>`).join('')}</div></fieldset>`;
+  const ink = `<fieldset class="ink"><legend>${w.ink}</legend><div>${['#0a0a0a', '#f1eec0', '#ea4530', '#3aa1d8'].map((c, i) => `<label style="--i:${c}"><input type="radio" name="ink" value="${i}" aria-label="${w.inks[i]}"${i === (x.ink || 0) ? ' checked' : ''}></label>`).join('')}</div></fieldset>`;
   const set = {
     dither: pick('look', [['dot', w.looks[0]], ['line', w.looks[1]], ['kata', w.looks[2]]], 'kata') + slide('size', 0, 124, 96) + slide('hard', 0, 100, 10),
     tile: pick('grid', [[2, '2×2'], [3, '3×3'], [4, '4×4']], 3) + slide('times', 1, 10, 3),
+    tone: pick('look', [['dot', w.looks[0]], ['line', w.looks[1]], ['gem', w.looks[3]]], 'dot') + slide('size', 0, 100, 62) + slide('angle', 0, 90, 45, 5) + slide('hard', 0, 100, 20),
+    glitch: slide('cut', 0, 100, 55) + slide('split', 0, 100, 35) + slide('melt', 0, 100, 30) + slide('sort', 0, 100, 45),
+    optic: pick('look', [['ball', w.optics[0]], ['wave', w.optics[1]], ['moire', w.optics[2]]], 'ball') + slide('count', 8, 40, 20) + slide('force', 0, 100, 70) + slide('spin', 0, 90, 0, 5),
     rules: slide('grid', 3, 30, 12) + slide('spin', 0, 90, 45, 5) + slide('wild', 0, 100, 10) + slide('grow', 0, 100, 60),
   }[x.kind];
-  const [a, b] = x.kind === 'dither' ? ['pick', 'png'] : ['mix', 'svg'];
-  const c = x.kind === 'dither' ? 'svg' : 'png';
+  const photo = ['dither', 'tone', 'glitch'].includes(x.kind);
+  const [a, b] = photo ? ['pick', 'png'] : ['mix', 'svg'];
+  const c = x.kind === 'glitch' ? 'mix' : photo ? 'svg' : 'png'; // glitch é feito de pixel: não tem SVG
   return `<section class="try" data-tool="${x.kind}" data-file="${x[lang].path.split('/').at(-2)}" style="--c:${x.bg === '#3aa1d8' ? '#ea4530' : '#3aa1d8'}">
 <canvas role="img" aria-label="${w.art}"></canvas>
 <div><h2>${x[lang].tool[0]}</h2>
-${set}${ink}
+${set}${x.kind === 'glitch' ? '' : ink}
 <div class="do"><button class="btn" type="button" data-do="${a}">${w[a]}</button><button class="btn" type="button" data-do="${b}">${w[b]}</button><button class="btn" type="button" data-do="${c}">${w[c]}</button></div>
-${x.kind === 'dither' ? `<input type="file" accept="image/*" hidden><p class="note" role="status" data-bad="${w.bad}"></p>` : ''}
+${photo ? `<input type="file" accept="image/*" hidden><p class="note" role="status" data-bad="${w.bad}"></p>` : ''}
 <p>${w.tip[x.kind]} ${x[lang].tool[1]} <a href="${next.path}">${x[lang].tool[2]}</a>.</p></div>
 </section>`;
 };
@@ -431,7 +435,7 @@ for (const x of TOPICS)
     out(t.path, `${head(t)}<body class="topic">
 <div class="wrap">
 <header class="intro" style="background:${x.bg}">
-<div><h1>${t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a><a class="lang" href="${x[o].path}" hreflang="${T[o].html}" lang="${T[o].html}">${b.other[1]}</a></nav></div>
+<div><h1>${t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/?lang=${lang}#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a><a class="lang" href="${x[o].path}" hreflang="${T[o].html}" lang="${T[o].html}">${b.other[1]}</a></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -439,7 +443,7 @@ ${tryIt(x, lang)}
 <section class="how"><h2>${t.how}</h2><ol>${t.steps.map((s) => `<li><span>${s}</span></li>`).join('')}</ol></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/#${id}" aria-label="${b.go} ${b.m[id][0]}">${b.go}</a></div></li>`).join('\n')}
+${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/?lang=${t.html === 'en' ? 'en' : 'pt'}#${id}" aria-label="${b.go} ${b.m[id][0]}">${b.go}</a></div></li>`).join('\n')}
 </ul>
 <h2>${b.ask}</h2>
 <div class="faq">
@@ -468,7 +472,7 @@ for (const [lang, p] of Object.entries(P)) {
   const html = `${head(t).replace(/<script type="application\/ld\+json">.*?<\/script>\n/s, '').replace('<!-- assets:importmap:start --><!-- assets:importmap:end -->\n', '')}<body>
 <div class="wrap">
 <header class="intro" style="background:#3aa1d8">
-<div><h1 style="font-size:clamp(52px,8cqw,150px)">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/">${t.open}</a><a class="lang" href="${p.other[0]}" hreflang="${p.other[2]}" lang="${p.other[2]}">${p.other[1]}</a></nav></div>
+<div><h1 style="font-size:clamp(52px,8cqw,150px)">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="${p.other[0]}" hreflang="${p.other[2]}" lang="${p.other[2]}">${p.other[1]}</a></nav></div>
 ${TILE}
 </header>
 <main>
@@ -494,4 +498,30 @@ ${TOPICS.flatMap((x) => [x.pt, x.en].map((p) => `  <url><loc>${SITE}${p.path}</l
   <url><loc>${SITE}/privacidade/</loc></url>
   <url><loc>${SITE}/en/privacy/</loc></url>
 </urlset>
+`);
+// resumo pra quem lê com um assistente. Não tem prova de que ajude a aparecer
+// em resposta de IA; custa pouco e só diz o que o site já diz.
+fs.writeFileSync(new URL('../llms.txt', import.meta.url), `# Kata
+
+> ${T.en.more.lead} No account needed, no watermark, runs in the browser. Interface in English and Portuguese.
+
+## Pages
+
+- [Open Kata](${SITE}/?lang=en): the tool itself
+- [What is Kata](${SITE}/en/): the ten modes, formats, privacy and desktop apps
+${TOPICS.map((x) => `- [${x.en.h}](${SITE}${x.en.path}): ${x.en.lead}`).join('\n')}
+- [Privacy](${SITE}/en/privacy/): what is stored and how to delete it
+
+## Modes
+
+${Object.values(T.en.m).map(([a, b]) => `- ${a}: ${b}`).join('\n')}
+
+## Questions
+
+${T.en.faq.map(([q, a]) => `- ${q} ${a}`).join('\n')}
+
+## Em português
+
+- [O que é o Kata](${SITE}/sobre/)
+${TOPICS.map((x) => `- [${x.pt.h}](${SITE}${x.pt.path}): ${x.pt.lead}`).join('\n')}
 `);

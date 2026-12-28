@@ -964,6 +964,7 @@ export function createTextureEngine(canvas) {
     srcEl = el;
     hasSrc = !!el;
     if (!isFile()) frame = null;
+    if (small && small.of !== el) small = null;
     if (!el) return draw(time());
     const w = el.videoWidth || el.naturalWidth || el.width;
     const h = el.videoHeight || el.naturalHeight || el.height;
@@ -988,10 +989,27 @@ export function createTextureEngine(canvas) {
     frame.getContext('2d').drawImage(srcEl, 0, 0, w, h);
     return frame;
   }
+  // foto maior do que a placa de vídeo aceita vira uma cópia menor (senão a
+  // tela fica preta, sem aviso). Ninguém pinta mais do que 8192 px por vez.
+  const PIC_SIDE = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096, 8192);
+  let small = null; // { of, pic }
+  function fitPic(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const k = PIC_SIDE / Math.max(w, h);
+    if (!(k < 1)) return img;
+    if (small?.of === img) return small.pic;
+    const pic = document.createElement('canvas');
+    pic.width = Math.max(1, Math.round(w * k));
+    pic.height = Math.max(1, Math.round(h * k));
+    pic.getContext('2d').drawImage(img, 0, 0, pic.width, pic.height);
+    small = { of: img, pic };
+    return pic;
+  }
   function uploadSrc() {
     if (!srcEl) return;
     if (srcEl.tagName === 'VIDEO' && (srcEl.readyState < 2 || !srcEl.videoWidth)) return;
-    const pic = isFile() ? fileFrame() : srcEl;
+    const pic = isFile() ? fileFrame() : srcEl.tagName === 'VIDEO' ? srcEl : fitPic(srcEl);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -1282,11 +1300,11 @@ export function createTextureEngine(canvas) {
   // SVG: uma passada pequena (uma casa por pixel) diz forma, giro, cor e
   // tamanho de cada casa; o desenho de cada forma vem do catálogo do Kata
   // SVG sai com a imagem inteira: o Revelar fica de fora
-  function exportSVG() {
+  function exportSVG(clear = false) {
     if (!opts.palette || opts.mode === 'lines' || !shapeN) return null;
     still = true;
     try {
-      return opts.mode === 'ink' ? inkSVG() : gridSVG();
+      return opts.mode === 'ink' ? inkSVG(clear) : gridSVG(clear);
     } finally {
       still = false;
       draw(time());
@@ -1338,7 +1356,7 @@ export function createTextureEngine(canvas) {
   }
   // tintas: um grupo por tinta, já separado pra imprimir. No papel claro elas
   // multiplicam; no escuro a mais clara fica por cima.
-  function inkSVG() {
+  function inkSVG(clear) {
     const pal = opts.palette;
     const W = canvas.width;
     const H = canvas.height;
@@ -1388,10 +1406,10 @@ export function createTextureEngine(canvas) {
       const ink = plan.light ? `rgb(${hexRgb(hex).map((v, i) => Math.round(Math.min(1, v / Math.max(0.02, bg[i])) * 255)).join(',')})` : hex;
       return `<g id="tinta-${k + 1}" fill="${ink}" style="color:${ink}${plan.light ? ';mix-blend-mode:multiply' : ''}">${flat(out.join(''), ink)}</g>`;
     });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate"><rect width="${W}" height="${H}" fill="${pal.bg}"/>${layers.join('')}</g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}<clipPath id="casa"><rect x="-50" y="-50" width="100" height="100"/></clipPath></defs><g style="isolation:isolate">${clear ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`}${layers.join('')}</g></svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }
-  function gridSVG() {
+  function gridSVG(clear) {
     const pal = opts.palette;
     if (!pal || opts.mode === 'lines' || !shapeN) return null;
     const W = canvas.width;
@@ -1471,7 +1489,7 @@ export function createTextureEngine(canvas) {
     const body =
       [...fills].map(([ink, d]) => `<path fill="${ink}" shape-rendering="crispEdges" d="${d.join('')}"/>`).join('') +
       [...marks].map(([ink, m]) => `<g fill="${ink}">${symbols.flat(m.join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs><rect width="${W}" height="${H}" fill="${pal.bg}"/>${body}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs>${clear ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`}${body}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }
 

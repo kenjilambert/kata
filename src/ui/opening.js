@@ -2,17 +2,22 @@
 // aba. As artes trocam em corte seco, em onda, e clicar num deles abre aquela aba. Aparece uma vez,
 // pergunta se a pessoa já conhece o Kata, e fica anotado no navegador dela.
 import { getLang, setLang, onLangChange } from '../core/i18n.js';
+import { setPendingImage } from '../core/gallery.js';
 import { ART, INKS, C, R, hash } from './muralArt.js';
 
 const KEY = 'kata-abertura';
 const L = {
   pt: {
-    say: 'Crie arte com formas, fotos, som e câmera.',
+    say: 'Crie padrões, dither e efeitos com suas fotos, vídeos e sons.',
+    free: 'Baixe em PNG, SVG ou vídeo. De graça, sem cadastro e sem marca d’água. O que você cria é seu, até pra trabalho pago.',
+    photo: 'Abrir minha foto', what: 'O que é o Kata', page: '/sobre/',
     first: 'É minha primeira vez', known: 'Já conheço, pular tutoriais',
     hint: 'Ou clique numa arte do mural pra abrir.', hintTouch: 'Ou toque numa arte do mural pra abrir.',
   },
   en: {
-    say: 'Make art with shapes, photos, sound and camera.',
+    say: 'Make patterns, dither and effects from your photos, videos and sounds.',
+    free: 'Download PNG, SVG or video. Free, no sign‑up, no watermark. What you make is yours, even for paid work.',
+    photo: 'Open my photo', what: 'What is Kata', page: '/en/',
     first: 'It’s my first time', known: 'I know Kata, skip tutorials',
     hint: 'Or click any piece on the wall to open it.', hintTouch: 'Or tap any piece on the wall to open it.',
   },
@@ -30,7 +35,7 @@ export function wantsOpening() {
 
 const IDS = Object.keys(ART);
 
-/** @param {(answer: 'first'|'known'|'pick', tab?: string) => void} done */
+/** @param {(answer: 'first'|'known'|'pick'|'photo', tab?: string) => void} done */
 export function showOpening(done) {
   if (document.querySelector('.opening')) return;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,16 +46,22 @@ export function showOpening(done) {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'opening-name');
-  root.innerHTML = '<canvas aria-hidden="true"></canvas><section class="opening-card"><h2 id="opening-name">Kata</h2><p class="opening-say"></p><button type="button" class="opening-first"></button><button type="button" class="opening-known"></button><div class="opening-foot"><p></p><div class="opening-langs" role="group" aria-label="Idioma / Language"><button type="button" lang="pt-BR">PT</button><button type="button" lang="en">EN</button></div></div></section>';
+  root.innerHTML = '<canvas aria-hidden="true"></canvas><section class="opening-card"><h2 id="opening-name">Kata</h2><p class="opening-say"></p><p class="opening-free"></p><button type="button" class="opening-photo"></button><input type="file" accept="image/*,video/*" hidden><button type="button" class="opening-first"></button><button type="button" class="opening-known"></button><div class="opening-foot"><p><span></span> <a></a></p><div class="opening-langs" role="group" aria-label="Idioma / Language"><button type="button" lang="pt-BR">PT</button><button type="button" lang="en">EN</button></div></div></section>';
   const cv = root.firstChild;
   const card = root.lastChild;
-  const [first, known, pt, en] = card.querySelectorAll('button');
+  const [photo, first, known, pt, en] = card.querySelectorAll('button');
+  const what = card.querySelector('a');
+  const file = card.querySelector('input');
   const g = cv.getContext('2d');
   const words = () => {
     card.querySelector('.opening-say').textContent = tl('say');
+    card.querySelector('.opening-free').textContent = tl('free');
+    photo.textContent = tl('photo');
     first.textContent = tl('first');
     known.textContent = tl('known');
-    card.querySelector('.opening-foot p').textContent = tl(touch ? 'hintTouch' : 'hint');
+    card.querySelector('.opening-foot span').textContent = tl(touch ? 'hintTouch' : 'hint');
+    what.textContent = tl('what');
+    what.href = tl('page');
     pt.setAttribute('aria-pressed', String(getLang() !== 'en'));
     en.setAttribute('aria-pressed', String(getLang() === 'en'));
   };
@@ -167,6 +178,12 @@ export function showOpening(done) {
     const c = at(e);
     if (c) finish('pick', c.art, c);
   });
+  photo.addEventListener('click', () => file.click());
+  file.addEventListener('change', () => {
+    if (!file.files[0]) return;
+    setPendingImage(file.files[0], 'texture');
+    finish('photo', 'texture');
+  });
   first.addEventListener('click', () => finish('first'));
   known.addEventListener('click', () => finish('known'));
 
@@ -174,7 +191,7 @@ export function showOpening(done) {
     e.stopPropagation(); // os atalhos da aba ficam quietos atrás
     if (e.key === 'Escape') return finish('known');
     if (e.key !== 'Tab') return;
-    const list = [first, known, pt, en];
+    const list = [photo, first, known, what, pt, en];
     const i = list.indexOf(document.activeElement);
     e.preventDefault();
     list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();

@@ -4,6 +4,7 @@
 import { getLang } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
+import { EFFECT_WORDS } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 
 const L = {
@@ -157,6 +158,21 @@ function controlsHere() {
   return out;
 }
 
+// efeito do Studio achado de outra aba: abre o Studio e põe o efeito lá
+async function putInStudio(id) {
+  openTab('studio');
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const fx = currentActions()?.effects?.().find((e) => e.id === id);
+    if (fx) return fx.run();
+  }
+}
+async function studioEffects() {
+  const { EFFECTS, GROUPS } = await import('../modules/studio/effects.js');
+  const nm = (n) => n?.[getLang() === 'en' ? 1 : 0] || '';
+  return EFFECTS.map((e) => ({ name: nm(e.n), note: `Studio · ${nm(GROUPS.find(([g]) => g === e.g)?.slice(1))}`, words: EFFECT_WORDS[e.id], run: () => putInStudio(e.id) }));
+}
+
 let modesOf = () => [];
 /** @param {() => {id: string, name: string, icon: string}[]} modes */
 export function initFind(modes) {
@@ -221,7 +237,7 @@ export function openFind() {
       return n.startsWith(words[0]) ? 0 : n.split(/\s+/).some((w) => w.startsWith(words[0])) ? 1 : 2;
     };
     for (const [title, all, late] of groups) {
-      let hits = words.length ? all.filter((o) => words.every((w) => plain(`${o.name} ${o.note || ''}`).includes(w))) : late ? [] : all.filter((o) => !o.late);
+      let hits = words.length ? all.filter((o) => words.every((w) => plain(`${o.name} ${o.note || ''} ${o.words || ''}`).includes(w))) : late ? [] : all.filter((o) => !o.late);
       if (words.length) hits = hits.map((o) => [rank(o), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 24);
       if (!hits.length) continue;
       const g = make('div', 'cm-group' + (hits[0].icon ? ' has-icons' : ''));
@@ -274,4 +290,12 @@ export function openFind() {
   paint();
   d.showModal();
   input.focus();
+  // fora do Studio os efeitos dele chegam depois, sem segurar a janela
+  if (!currentActions()?.effects)
+    studioEffects()
+      .then((list) => {
+        groups.at(-1)[1] = list;
+        if (input.value && d.isConnected) paint();
+      })
+      .catch((err) => console.warn('Kata: busca sem os efeitos do Studio', err));
 }

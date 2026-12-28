@@ -18,23 +18,7 @@ echo [2/4] testes
 call npm test || goto :erro
 
 echo [3/4] montando a pasta publicada
-if exist dist rmdir /s /q dist
-mkdir dist
-copy /y index.html dist\ >nul
-copy /y 404.html dist\ >nul
-copy /y _headers dist\ >nul
-copy /y _redirects dist\ >nul
-copy /y sw.js dist\ >nul
-copy /y manifest.json dist\ >nul
-copy /y robots.txt dist\ >nul
-copy /y sitemap.xml dist\ >nul
-xcopy /e /i /q fonts dist\fonts >nul
-xcopy /e /i /q icons dist\icons >nul
-xcopy /e /i /q embed dist\embed >nul
-xcopy /e /i /q sobre dist\sobre >nul
-xcopy /e /i /q en dist\en >nul
-xcopy /e /i /q privacidade dist\privacidade >nul
-xcopy /e /i /q src dist\src >nul
+node tools\montar-site.mjs || goto :erro
 
 echo [4/4] publicando no Cloudflare Pages (projeto kata)
 call npx -y wrangler@latest pages deploy dist --project-name kata --branch main || goto :erro

@@ -181,6 +181,7 @@ export function takeOpenedId() {
 let pendingImage = null;
 export function setPendingImage(blob, tab = 'texture') {
   pendingImage = { blob, tab };
+  window.dispatchEvent(new CustomEvent('kata-image', { detail: tab })); // a aba já aberta pega na hora
 }
 export function takePendingImage(tab = 'texture') {
   if (pendingImage?.tab !== tab) return null;

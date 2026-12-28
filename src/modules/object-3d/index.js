@@ -376,6 +376,7 @@ export const objectModule = {
     const history = createHistory({
       id: 'object',
       capture: () => snapshot(S, patternState),
+      losesPhoto: () => S.photoSrc === 'mine' && (S.photoOn || S.mosaicPic === 'photo'),
       restore: (p) => {
         presetSel = '';
         const keepObj = S.shape === 'obj';

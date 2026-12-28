@@ -239,6 +239,10 @@ const STRINGS = {
     mosaicRadialEdgeOut: 'Da borda pra dentro',
     mosaicSmoothnessLabel: 'Suavidade da transição',
     mosaicShuffleButton: 'Novo mosaico',
+    mosaicOffset: 'Repetição',
+    mosaicOffset_none: 'Reta',
+    mosaicOffset_brick: 'Tijolo',
+    mosaicOffset_drop: 'Meio salto',
     mosaicArrange: 'Arranjo',
     mosaicArrange_all: 'Livre',
     mosaicArrange_one: 'Iguais',
@@ -254,7 +258,7 @@ const STRINGS = {
 
     mosaicSeamlessSectionTitle: 'Padrão sem emenda',
     mosaicSeamlessLabel: 'Ativar padrão sem emenda',
-    mosaicSeamlessGapHint: 'Espaçamento fixado em 0 enquanto o Padrão sem emenda está ativo — espaçamento entre blocos quebraria a repetição.',
+    mosaicSeamlessGapHint: 'O espaço entre as peças fica em 0 e a grade fecha no número certo de colunas e linhas, senão a repetição quebra.',
     mosaicSeamlessMaskSourceHint: 'Máscaras de imagem/desenho não têm garantia de repetição sem emenda — desativadas enquanto o Padrão sem emenda está ativo.',
     mosaicSeamlessMaskShapeHint: 'Linear não repete sem emenda (dá um salto na junção) — oculto enquanto o Padrão sem emenda está ativo. Use Refletido ou Radial.',
     mosaicExportAiHint: 'Gera um PDF com um pattern de repetição de verdade (Tiling Pattern) — abra no Illustrator e o preenchimento já deve aparecer pronto pra virar swatch.',
@@ -578,6 +582,10 @@ const STRINGS = {
     mosaicRadialEdgeOut: 'Edge inward',
     mosaicSmoothnessLabel: 'Transition smoothness',
     mosaicShuffleButton: 'New mosaic',
+    mosaicOffset: 'Repeat',
+    mosaicOffset_none: 'Straight',
+    mosaicOffset_brick: 'Brick',
+    mosaicOffset_drop: 'Half-drop',
     mosaicArrange: 'Layout',
     mosaicArrange_all: 'Free',
     mosaicArrange_one: 'Same',
@@ -593,7 +601,7 @@ const STRINGS = {
 
     mosaicSeamlessSectionTitle: 'Tileable pattern',
     mosaicSeamlessLabel: 'Enable tileable pattern',
-    mosaicSeamlessGapHint: 'Gap fixed at 0 while the tileable pattern is on — spacing between tiles would break the repeat.',
+    mosaicSeamlessGapHint: 'The gap stays at 0 and the grid snaps to the right number of columns and rows, otherwise the repeat breaks.',
     mosaicSeamlessMaskSourceHint: "Image/drawn masks can't be guaranteed to tile seamlessly — disabled while the tileable pattern is on.",
     mosaicSeamlessMaskShapeHint: "Linear doesn't tile seamlessly (it jumps at the wrap edge) — hidden while the tileable pattern is on. Use Reflected or Radial instead.",
     mosaicExportAiHint: 'Generates a PDF with a real Tiling Pattern — open it in Illustrator and the fill should already show up ready to become a swatch.',
@@ -679,7 +687,7 @@ const STRINGS = {
   },
 };
 
-function readStoredLang() {
+export function readStoredLang() {
   try {
     return localStorage.getItem(STORAGE_KEY);
   } catch (err) {
@@ -687,7 +695,25 @@ function readStoredLang() {
   }
 }
 
-let currentLang = STRINGS[readStoredLang()] ? readStoredLang() : 'pt';
+// Em que idioma abrir: o que a pessoa já escolheu, o do link (?lang=en, usado
+// pelas páginas em inglês), o do navegador. Quem não lê português cai no inglês.
+function firstLang() {
+  const chosen = readStoredLang();
+  if (STRINGS[chosen]) return chosen;
+  if (typeof document === 'undefined') return 'pt'; // testes e workers
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (STRINGS[asked]) {
+    try {
+      localStorage.setItem(STORAGE_KEY, asked);
+    } catch (err) {
+      // vale só nesta visita
+    }
+    return asked;
+  }
+  return /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en';
+}
+
+let currentLang = firstLang();
 const listeners = new Set();
 
 // <html lang> acompanha o idioma escolhido — leitor de tela pronuncia com

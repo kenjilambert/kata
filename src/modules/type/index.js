@@ -101,7 +101,7 @@ const L = {
     corners: 'Round the tips', cornersHint: 'Tiles at the tips become a corner (quarter circle or triangle, if on).',
     rings: 'Rings', ringDir: 'Which way', r_in: 'Inward', r_out: 'Outward', spacing: 'Space between shapes', follow: 'Follow the edge', glow: 'Blur', crisp: 'Exact font edge', solid: 'Solid letter behind',
     backdrop: 'Shapes in the background', mixTone: 'One shape per tone',
-    shapes: 'Shapes', shapesHint: 'The same shapes as Azulejo.',
+    shapes: 'Shapes', shapesHint: 'The same shapes as Tile.',
     colors: 'Colors', colorBy: 'Color by', c_cell: 'Tile', c_letter: 'Letter', c_line: 'Line', c_tone: 'Tone', c_ring: 'Ring',
     motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Breathe',
     amount: 'Strength', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',

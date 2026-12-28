@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efeito glitch em foto online e grátis | Kata</title>
+<meta name="description" content="Faça glitch numa foto com cortes, cores separadas, pixels em ordem e imagem derretida. No Studio tem também datamosh, databending e VHS. Grátis.">
+<link rel="canonical" href="https://kata.kenjilambert.com/glitch/">
+<link rel="alternate" hreflang="pt-BR" href="https://kata.kenjilambert.com/glitch/">
+<link rel="alternate" hreflang="en" href="https://kata.kenjilambert.com/en/glitch/">
+<link rel="alternate" hreflang="x-default" href="https://kata.kenjilambert.com/en/glitch/">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kata">
+<meta property="og:title" content="Efeito glitch em foto online e grátis | Kata">
+<meta property="og:description" content="Faça glitch numa foto com cortes, cores separadas, pixels em ordem e imagem derretida. No Studio tem também datamosh, databending e VHS. Grátis.">
+<meta property="og:url" content="https://kata.kenjilambert.com/glitch/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://kata.kenjilambert.com/icons/kata-link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://kata.kenjilambert.com/#site","name":"Kata","alternateName":["Kata by Kenji Lambert","kata.kenjilambert.com"],"url":"https://kata.kenjilambert.com/","inLanguage":["pt-BR","en"],"publisher":{"@id":"https://kenjilambert.com/#kenji"}},{"@type":"WebApplication","@id":"https://kata.kenjilambert.com/#app","name":"Kata","url":"https://kata.kenjilambert.com/","description":"O Kata é um gerador procedural de texturas, padrões e dither, com um editor pra distorcer suas fotos e vídeos. É grátis e foi feito por Kenji Lambert, designer brasileiro.","featureList":["Gerador procedural de texturas","Gerador de padrões geométricos sem emenda","Dither em fotos, vídeos e câmera","Editor pra distorcer fotos e vídeos, com camadas","Efeitos de glitch, databending, datamosh e VHS","Gradientes animados","Tipografia feita de formas","Arte que reage ao som","Exporta PNG, SVG e vídeo"],"image":"https://kata.kenjilambert.com/icons/kata-link.jpg","applicationCategory":"DesignApplication","operatingSystem":"Web, Windows, macOS","inLanguage":["pt-BR","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"author":{"@id":"https://kenjilambert.com/#kenji"},"creator":{"@id":"https://kenjilambert.com/#kenji"}},{"@type":"Person","@id":"https://kenjilambert.com/#kenji","name":"Kenji Lambert","jobTitle":"Designer","nationality":{"@type":"Country","name":"Brasil"},"url":"https://kenjilambert.com","sameAs":["https://www.linkedin.com/in/kenjilambert/","https://www.instagram.com/kenjilambert/","https://www.behance.net/kenjilambert"]},{"@type":"WebPage","@id":"https://kata.kenjilambert.com/glitch/#page","url":"https://kata.kenjilambert.com/glitch/","name":"Efeito glitch em foto online e grátis | Kata","description":"Faça glitch numa foto com cortes, cores separadas, pixels em ordem e imagem derretida. No Studio tem também datamosh, databending e VHS. Grátis.","inLanguage":"pt-BR","isPartOf":{"@id":"https://kata.kenjilambert.com/#site"},"about":{"@id":"https://kata.kenjilambert.com/#app"},"author":{"@id":"https://kenjilambert.com/#kenji"}}]}</script>
+<style>
+@font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{background:#0a0a0a;scrollbar-width:thin;scrollbar-color:#f1eec0 #0a0a0a}
+body{background:#0a0a0a;color:#f1eec0;font:500 18px/1.45 'Space Grotesk',system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible{outline:3px solid #3aa1d8;outline-offset:3px}
+.mural{display:block;width:100%}
+.wrap{position:relative;container-type:inline-size;overflow:clip}
+h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-top:-.1em}
+.end{aspect-ratio:8}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
+.btn:hover{background:#f1eec0;color:#0a0a0a}
+.lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+.modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
+.modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
+.modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
+.txt,.faq section,.play>div,.talk>div,.write{box-shadow:0 0 0 1px var(--c)}
+.txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
+.txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
+.txt p{margin-top:.7em;font-size:clamp(15px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.txt a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:700;text-underline-offset:4px}
+.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:-1}
+.txt a::after{content:'';position:absolute;inset:0}
+.txt a:focus-visible{outline:0}.txt a:focus-visible::after{outline:4px solid #f1eec0;outline-offset:-8px}
+.modes li:hover .txt{background:#0a0a0a;color:var(--c)}
+.play{display:grid;grid-template-columns:1fr 1fr}
+.play>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:44cqw;padding:min(6vw,80px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
+.play h2{padding:0}
+.play p{max-width:44ch;font-size:clamp(18px,1.5vw,24px)}
+.play a{color:inherit;font-weight:700;text-underline-offset:4px}.play p+p{margin-top:auto;font-weight:700}
+.play canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:crosshair}
+.faq{display:grid;grid-template-columns:repeat(4,1fr)}
+.faq section{display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:25cqw;padding:2.4vw;background:var(--c);color:#0a0a0a}
+.faq h3{font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+.faq p{font-size:clamp(16px,1.25vw,21px);line-height:1.35}
+.app{display:grid;grid-template-columns:1fr 1fr;background:#ea4530;color:#0a0a0a;scroll-margin-top:0}
+.app-t{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:20px;padding:4cqw 2.4cqw}
+.app-t h2{padding:0}
+.app-t p,.app-why{max-width:46ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.3}
+.app>div[style]{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:3cqw 2.4cqw 4cqw;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.app h3{font-size:clamp(44px,8cqw,150px);line-height:.95;letter-spacing:-.05em}
+.app nav{display:flex;flex-wrap:wrap;gap:8px}
+.app ol{display:grid;gap:14px;margin:auto 0 0;padding:1cqw 0 0;list-style:none;counter-reset:n;font-size:clamp(17px,1.35cqw,23px);line-height:1.3}
+.app li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;counter-increment:n}
+.app li::before{content:counter(n);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0a0a0a;color:var(--c);font-weight:700}
+.app li>span{padding-top:max(0px,calc((36px - 1.3em)/2))}
+.app-why{grid-column:1/-1;padding:2.4cqw}
+.talk{display:grid;grid-template-columns:1fr 1fr}
+.talk>div{display:flex;flex-direction:column;align-items:flex-start;gap:24px;padding:min(6vw,72px) 2.4vw;--c:#3aa1d8;background:var(--c);color:#0a0a0a}
+.talk h2{padding:0;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
+.talk p{font-size:20px}
+.bug-home{width:136px;aspect-ratio:1;margin:auto 0}
+.bug{position:absolute;top:0;left:0;z-index:5;width:136px;height:136px;pointer-events:none;will-change:transform}
+.intro{display:grid;grid-template-columns:1fr 1fr;background:#ea4530;color:#0a0a0a}
+.intro>div{display:flex;flex-direction:column;align-items:flex-start;padding:2.4cqw}
+.intro .mural{aspect-ratio:1}
+.intro h1{margin:0 0 32px;font-size:11cqw;line-height:1.02;text-wrap:balance}
+.intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
+.intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.kana{white-space:nowrap}.kana [lang]{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif;font-weight:700;letter-spacing:-.02em}.word{padding:6cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,5.6cqw,116px);font-weight:700;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
+.ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.ja>div{display:grid;align-content:start;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
+.ja svg{display:block;width:min(100%,34cqw);margin:0 auto;overflow:visible}
+.ja h3{margin:0;padding:0;font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
+.ja p{padding:0;margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
+.path{padding-bottom:4cqw;background:#ea4530;color:#0a0a0a}
+#apagar h2{padding-bottom:28px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
+.steps canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer}
+.steps h3{padding:20px 2.4cqw 0;font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em}
+.steps p{padding:10px 2.4cqw 0;font-size:clamp(16px,1.25vw,21px);line-height:1.35;text-wrap:pretty}
+.hint{padding:28px 2.4cqw 0;font-weight:700}
+.keep div{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;padding:24px 2.4cqw;border-top:1px solid #f1eec0}
+.keep dt{font-size:clamp(28px,3.4vw,60px);font-weight:700;line-height:1;letter-spacing:-.03em}
+.keep dd{margin:0;max-width:44ch;font-size:clamp(17px,1.5vw,24px);line-height:1.35}
+.talk .mail{font-size:clamp(20px,2.1vw,36px);font-weight:700;letter-spacing:-.02em;text-underline-offset:6px;overflow-wrap:anywhere}
+.write{display:grid;gap:18px;align-content:start;padding:min(6vw,72px) 2.4vw;--c:#f1eec0;background:var(--c);color:#0a0a0a}
+.write[hidden]{display:none}
+.write label{display:grid;gap:6px;font-size:16px;font-weight:700}
+.write :is(input,textarea){width:100%;min-height:52px;padding:13px 14px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:17px;line-height:1.35}
+.write textarea{min-height:150px;resize:vertical}
+.write :is(input,textarea,button):focus-visible{outline:3px solid #3aa1d8;outline-offset:2px}
+.write .trap{position:absolute;left:-9999px}
+.send{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.send button{border:0;font:inherit;font-weight:700;cursor:pointer}
+.send button:hover{background:#ea4530;color:#0a0a0a}
+.send button:disabled{opacity:.5}
+.note{flex:1;min-width:200px;font-size:16px;font-weight:700}
+footer{display:flex;flex-wrap:wrap;gap:4px 28px;padding:20px 2.4vw 28px;border-top:1px solid #33332b;font-size:16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-index:9;display:flex;align-items:center;gap:24px;max-width:760px;margin-left:auto;padding:16px 16px 16px 20px;border-radius:16px;background:#f1eec0;color:#0a0a0a;box-shadow:0 0 0 4px #0a0a0a;font-size:15px;line-height:1.4}
+.cookie-card p{flex:1}.cookie-card div{display:flex;gap:8px}
+.guide-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:none;box-shadow:inset 0 0 0 1px #0a0a0a;color:#0a0a0a;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.guide-btn.is-yes{background:#3aa1d8;box-shadow:none}
+@media(max-width:767px){.cookie-card{flex-direction:column;align-items:stretch;gap:14px;right:12px;bottom:12px;left:12px}.cookie-card div{display:grid;grid-template-columns:1fr 1fr}}
+.faq section:nth-child(4){--c:#ea4530!important}
+@media(max-width:1100px){.faq{grid-template-columns:1fr 1fr}.faq section{min-height:30cqw}}
+@media(min-width:768px) and (max-width:1100px){.faq section:nth-child(3){--c:#f1eec0!important}.faq section:nth-child(4){--c:#3aa1d8!important}}
+@media(max-width:767px){
+.modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
+.modes img{aspect-ratio:auto;min-height:50vw}
+.modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
+h2{padding:44px 20px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
+.faq{grid-template-columns:1fr}.faq section{min-height:0;padding:20px}.faq h3{font-size:28px}
+footer{padding:16px 20px 24px}}
+@media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
+.intro{grid-template-columns:1fr}.intro>div{padding:20px}.intro h1{font-size:23cqw}.intro p{margin:32px 0 24px;font-size:22px}
+.word{padding:56px 20px}.ja{grid-template-columns:1fr}.ja>div{gap:28px;padding:36px 20px}.ja svg{width:62cqw}.path{padding-bottom:40px}.steps{grid-template-columns:1fr 1fr;row-gap:32px}.steps h3{padding:14px 16px 0}.steps p{padding:6px 16px 0}.hint{padding:28px 20px 0}
+.keep div{grid-template-columns:1fr;padding:20px}
+.app,.app-t{grid-template-columns:1fr}.app-t{padding:48px 20px 32px}.app>div[style]{gap:16px;padding:32px 20px 40px}.app nav{width:100%}.app .btn{flex:1;justify-content:center;white-space:nowrap}.app ol{padding-top:16px}.app-why{padding:24px 20px 32px}}
+.try{display:grid;grid-template-columns:1fr 1fr;background:var(--c);color:#0a0a0a}
+.try>canvas{display:block;width:100%;height:100%;min-height:50cqw;contain:size;background:#0a0a0a}
+.try[data-tool=tile]>canvas{cursor:pointer}
+.try>div{display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0;padding:min(4vw,56px) 2.4cqw}
+.try h2{padding:0 0 6px;font-size:clamp(34px,4.6vw,80px);text-wrap:balance}
+.try p{max-width:52ch;font-size:17px;line-height:1.4}
+.try a{color:inherit;font-weight:700;text-underline-offset:4px}
+.try .note{flex:none;min-width:0}.try .note:empty{display:none}
+.try fieldset{min-width:0;margin:0;padding:0;border:0}
+.try legend,.sl span{padding:0;font-size:17px;font-weight:700}
+.try fieldset>div{display:flex;gap:8px;margin-top:8px}
+.sl{display:grid;gap:2px}
+.sl input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#0a0a0a,#0a0a0a) center/100% 4px no-repeat;cursor:grab}
+.sl input::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
+.sl input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
+.seg label{position:relative;flex:1}
+.seg input,.ink input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:48px;border:2px solid #0a0a0a;border-radius:10px;font-size:17px;font-weight:700}
+.seg :checked+span{background:#0a0a0a;color:#f1eec0}
+.ink label{position:relative;flex:1;height:48px;border:2px solid #0a0a0a;border-radius:10px;background:var(--i)}
+.ink label:has(:checked){box-shadow:0 0 0 3px var(--c),0 0 0 6px #0a0a0a}
+.try :is(.seg input:focus-visible+span,.ink label:has(:focus-visible),.sl input:focus-visible,.btn:focus-visible){outline:3px solid #f1eec0;outline-offset:3px}
+.do{display:flex;flex-wrap:wrap;gap:8px}.do .btn{flex:1;justify-content:center;border:0;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+@media(max-width:767px){.try{grid-template-columns:1fr}.try>canvas{height:100cqw}.try>div{padding:32px 20px 40px}}
+.how{display:grid;grid-template-columns:1fr 1fr;background:#f1eec0;color:#0a0a0a}
+.how h2{padding:4cqw 2.4cqw;text-wrap:balance}
+.how ol{display:grid;gap:clamp(20px,2.4cqw,40px);align-content:center;margin:0;padding:4cqw 2.4cqw;list-style:none;counter-reset:n;font-size:clamp(20px,2cqw,34px);line-height:1.25;letter-spacing:-.01em}
+.how li{display:grid;grid-template-columns:1.6em 1fr;gap:.7em;counter-increment:n}
+.how li::before{content:counter(n);display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:#0a0a0a;color:#f1eec0;font-weight:700}
+.how li>span{padding-top:.175em;text-wrap:pretty}
+.topic .intro h1{font-size:clamp(44px,7.4cqw,150px);line-height:.98;letter-spacing:-.045em}
+@media(max-width:767px){.how{grid-template-columns:1fr}.how h2{padding:48px 20px 8px}.how ol{padding:20px 20px 48px}.topic .intro h1{font-size:15cqw}}
+</style>
+<!-- assets:importmap:start -->
+<script type="importmap">{"imports":{"/src/core/account.js":"/src/core/account.js?v=f9fc263d","/src/core/aiPatternExport.js":"/src/core/aiPatternExport.js?v=cdcbf8f7","/src/core/ase.js":"/src/core/ase.js?v=401a8e7b","/src/core/brand.js":"/src/core/brand.js?v=8be2d686","/src/core/clipboard-input.js":"/src/core/clipboard-input.js?v=7e510713","/src/core/color.js":"/src/core/color.js?v=7ba504e8","/src/core/composition.js":"/src/core/composition.js?v=71250740","/src/core/daily.js":"/src/core/daily.js?v=c8e2d9f8","/src/core/desktop.js":"/src/core/desktop.js?v=b34d68b0","/src/core/export.js":"/src/core/export.js?v=1dc641f9","/src/core/exportSize.js":"/src/core/exportSize.js?v=bb4a6db5","/src/core/film.js":"/src/core/film.js?v=d6051934","/src/core/find.js":"/src/core/find.js?v=cc813449","/src/core/finish.js":"/src/core/finish.js?v=8804418d","/src/core/folder.js":"/src/core/folder.js?v=d9446ecc","/src/core/fonts.js":"/src/core/fonts.js?v=b3bc2233","/src/core/gallery.js":"/src/core/gallery.js?v=d1e204e6","/src/core/galleryBackup.js":"/src/core/galleryBackup.js?v=b2bc9e35","/src/core/gif.worker.js":"/src/core/gif.worker.js?v=6d1ae659","/src/core/gifEncoder.js":"/src/core/gifEncoder.js?v=d6c8e87e","/src/core/gifMaker.js":"/src/core/gifMaker.js?v=2baa7593","/src/core/gradient.js":"/src/core/gradient.js?v=90535639","/src/core/heavy.js":"/src/core/heavy.js?v=2f8f4925","/src/core/heavy.worker.js":"/src/core/heavy.worker.js?v=b5aba23d","/src/core/i18n.js":"/src/core/i18n.js?v=009c0eab","/src/core/imagePalette.js":"/src/core/imagePalette.js?v=1f84e8e1","/src/core/imageSampling.js":"/src/core/imageSampling.js?v=fdebaf7b","/src/core/layer-stack.js":"/src/core/layer-stack.js?v=5d444b21","/src/core/loose.js":"/src/core/loose.js?v=cb1f0ab2","/src/core/material.js":"/src/core/material.js?v=9ab6bf1a","/src/core/materialFiles.js":"/src/core/materialFiles.js?v=cc90d528","/src/core/nicknames.js":"/src/core/nicknames.js?v=f5306b91","/src/core/palette.js":"/src/core/palette.js?v=c58166ae","/src/core/palettePaste.js":"/src/core/palettePaste.js?v=cab9356d","/src/core/passage.js":"/src/core/passage.js?v=838b159c","/src/core/patternSnapshot.js":"/src/core/patternSnapshot.js?v=aea5e249","/src/core/patternState.js":"/src/core/patternState.js?v=f23734a4","/src/core/photos.js":"/src/core/photos.js?v=20f5d809","/src/core/psd.js":"/src/core/psd.js?v=5d734338","/src/core/relief.js":"/src/core/relief.js?v=01338bba","/src/core/saveImage.js":"/src/core/saveImage.js?v=4bf2c533","/src/core/seamless.js":"/src/core/seamless.js?v=f14e16a3","/src/core/seed.js":"/src/core/seed.js?v=172b8987","/src/core/share.js":"/src/core/share.js?v=3c9bc217","/src/core/svgContext.js":"/src/core/svgContext.js?v=5157cded","/src/core/symmetry.js":"/src/core/symmetry.js?v=c0ab8906","/src/core/textures.js":"/src/core/textures.js?v=e9c7d2a8","/src/core/themes.js":"/src/core/themes.js?v=c686fec1","/src/core/tileMotion.js":"/src/core/tileMotion.js?v=f2351a59","/src/core/trace.js":"/src/core/trace.js?v=c947b51d","/src/core/usage.js":"/src/core/usage.js?v=89bf77bd","/src/core/vivid.js":"/src/core/vivid.js?v=91f0ab86","/src/core/webm.js":"/src/core/webm.js?v=4542484c","/src/core/work.js":"/src/core/work.js?v=85930691","/src/core/zip.js":"/src/core/zip.js?v=eb33b259","/src/embed.js":"/src/embed.js?v=0fab3f00","/src/generated/asset-versions.js":"/src/generated/asset-versions.js?v=30d806c7","/src/generated/version.js":"/src/generated/version.js?v=a9d9cb84","/src/main.js":"/src/main.js?v=0ab1a156","/src/modules/gallery/index.js":"/src/modules/gallery/index.js?v=1e046755","/src/modules/gradient-tiles/draw.js":"/src/modules/gradient-tiles/draw.js?v=a1caaaf8","/src/modules/gradient-tiles/engine.js":"/src/modules/gradient-tiles/engine.js?v=182d462b","/src/modules/gradient-tiles/index.js":"/src/modules/gradient-tiles/index.js?v=cf7e893d","/src/modules/gradient-tiles/render.worker.js":"/src/modules/gradient-tiles/render.worker.js?v=22267276","/src/modules/gradient-tiles/runtime.js":"/src/modules/gradient-tiles/runtime.js?v=4cb16b58","/src/modules/grid-icons/generator.js":"/src/modules/grid-icons/generator.js?v=c2690075","/src/modules/grid-icons/index.js":"/src/modules/grid-icons/index.js?v=2eb01e60","/src/modules/grid-icons/shapes.js":"/src/modules/grid-icons/shapes.js?v=c6dfba22","/src/modules/grid-icons/snapshot.js":"/src/modules/grid-icons/snapshot.js?v=4d4fefe9","/src/modules/grid-icons/svgVectorShape.js":"/src/modules/grid-icons/svgVectorShape.js?v=297019ab","/src/modules/illusion/atlas.js":"/src/modules/illusion/atlas.js?v=b0091195","/src/modules/illusion/engine.js":"/src/modules/illusion/engine.js?v=4e4a56ec","/src/modules/illusion/index.js":"/src/modules/illusion/index.js?v=a76f222c","/src/modules/illusion/maze.js":"/src/modules/illusion/maze.js?v=b2f4d5b2","/src/modules/illusion/play.js":"/src/modules/illusion/play.js?v=fae6ac68","/src/modules/illusion/presets.js":"/src/modules/illusion/presets.js?v=fa52bc13","/src/modules/illusion/sequence.js":"/src/modules/illusion/sequence.js?v=4fb673ee","/src/modules/mosaic/generator.js":"/src/modules/mosaic/generator.js?v=101d6cb8","/src/modules/mosaic/index.js":"/src/modules/mosaic/index.js?v=10854f5b","/src/modules/object-3d/carved.js":"/src/modules/object-3d/carved.js?v=7b85a34d","/src/modules/object-3d/engine.js":"/src/modules/object-3d/engine.js?v=90886bf9","/src/modules/object-3d/fx.js":"/src/modules/object-3d/fx.js?v=6d3af504","/src/modules/object-3d/index.js":"/src/modules/object-3d/index.js?v=bd3d9335","/src/modules/object-3d/palettes.js":"/src/modules/object-3d/palettes.js?v=1de2d2b3","/src/modules/object-3d/photo.js":"/src/modules/object-3d/photo.js?v=6dd38130","/src/modules/object-3d/post.js":"/src/modules/object-3d/post.js?v=553a7f30","/src/modules/object-3d/presets.js":"/src/modules/object-3d/presets.js?v=9cf2ba8b","/src/modules/object-3d/puzzles.js":"/src/modules/object-3d/puzzles.js?v=f28f1fe4","/src/modules/object-3d/rubik.js":"/src/modules/object-3d/rubik.js?v=3b705268","/src/modules/object-3d/wall.js":"/src/modules/object-3d/wall.js?v=80bf42b8","/src/modules/sound-tiles/beat.js":"/src/modules/sound-tiles/beat.js?v=629802c6","/src/modules/sound-tiles/draw.js":"/src/modules/sound-tiles/draw.js?v=b9a29c9f","/src/modules/sound-tiles/engine.js":"/src/modules/sound-tiles/engine.js?v=3b0af280","/src/modules/sound-tiles/index.js":"/src/modules/sound-tiles/index.js?v=83fe8922","/src/modules/sound-tiles/render.worker.js":"/src/modules/sound-tiles/render.worker.js?v=187fad10","/src/modules/sound-tiles/runtime.js":"/src/modules/sound-tiles/runtime.js?v=5275f861","/src/modules/studio/blueprint.js":"/src/modules/studio/blueprint.js?v=ad882136","/src/modules/studio/camera.js":"/src/modules/studio/camera.js?v=e3a0cddc","/src/modules/studio/controls-more.js":"/src/modules/studio/controls-more.js?v=6dd4eebc","/src/modules/studio/curve.js":"/src/modules/studio/curve.js?v=339bae6f","/src/modules/studio/data.js":"/src/modules/studio/data.js?v=265b3c4a","/src/modules/studio/dither.js":"/src/modules/studio/dither.js?v=b2b54d98","/src/modules/studio/dots.js":"/src/modules/studio/dots.js?v=e2b5966c","/src/modules/studio/effects-cross.js":"/src/modules/studio/effects-cross.js?v=a6c86f96","/src/modules/studio/effects-glass.js":"/src/modules/studio/effects-glass.js?v=bf51ee97","/src/modules/studio/effects-lab.js":"/src/modules/studio/effects-lab.js?v=8a0adc4f","/src/modules/studio/effects-make.js":"/src/modules/studio/effects-make.js?v=025bfa63","/src/modules/studio/effects-mix.js":"/src/modules/studio/effects-mix.js?v=0a4304f3","/src/modules/studio/effects-more.js":"/src/modules/studio/effects-more.js?v=4af4c55e","/src/modules/studio/effects-mural.js":"/src/modules/studio/effects-mural.js?v=937b5943","/src/modules/studio/effects-neon.js":"/src/modules/studio/effects-neon.js?v=bb2068e1","/src/modules/studio/effects-new.js":"/src/modules/studio/effects-new.js?v=a0d18447","/src/modules/studio/effects-nodes.js":"/src/modules/studio/effects-nodes.js?v=4eb84500","/src/modules/studio/effects-screen.js":"/src/modules/studio/effects-screen.js?v=4d462126","/src/modules/studio/effects-shape.js":"/src/modules/studio/effects-shape.js?v=676886a2","/src/modules/studio/effects-tape.js":"/src/modules/studio/effects-tape.js?v=b4af938c","/src/modules/studio/effects.js":"/src/modules/studio/effects.js?v=af9b318c","/src/modules/studio/engine.js":"/src/modules/studio/engine.js?v=bc9d54b8","/src/modules/studio/files.js":"/src/modules/studio/files.js?v=f8c081d7","/src/modules/studio/formula.js":"/src/modules/studio/formula.js?v=e6590f84","/src/modules/studio/grain.js":"/src/modules/studio/grain.js?v=ccafaeae","/src/modules/studio/grid.js":"/src/modules/studio/grid.js?v=f7ecfec4","/src/modules/studio/handles.js":"/src/modules/studio/handles.js?v=ccd7c536","/src/modules/studio/hands.js":"/src/modules/studio/hands.js?v=f9f99036","/src/modules/studio/heal.js":"/src/modules/studio/heal.js?v=3ae5369d","/src/modules/studio/index.js":"/src/modules/studio/index.js?v=fab4072c","/src/modules/studio/layouts.js":"/src/modules/studio/layouts.js?v=9ff422b0","/src/modules/studio/lines.js":"/src/modules/studio/lines.js?v=0531e261","/src/modules/studio/links.js":"/src/modules/studio/links.js?v=c82f76ac","/src/modules/studio/mine.js":"/src/modules/studio/mine.js?v=a59a8f95","/src/modules/studio/modulate.js":"/src/modules/studio/modulate.js?v=364f74db","/src/modules/studio/nodes.js":"/src/modules/studio/nodes.js?v=edc0e19c","/src/modules/studio/opening.js":"/src/modules/studio/opening.js?v=837effa2","/src/modules/studio/person.js":"/src/modules/studio/person.js?v=c5435072","/src/modules/studio/pieces.js":"/src/modules/studio/pieces.js?v=3bf528f1","/src/modules/studio/place.js":"/src/modules/studio/place.js?v=1dfd45d4","/src/modules/studio/poster.js":"/src/modules/studio/poster.js?v=59f84b7a","/src/modules/studio/posters.js":"/src/modules/studio/posters.js?v=d7d3bacd","/src/modules/studio/print.js":"/src/modules/studio/print.js?v=66158b1a","/src/modules/studio/pro.js":"/src/modules/studio/pro.js?v=8ad66b99","/src/modules/studio/seams.js":"/src/modules/studio/seams.js?v=bcb4c7e6","/src/modules/studio/shaders.js":"/src/modules/studio/shaders.js?v=154f711a","/src/modules/studio/sound.js":"/src/modules/studio/sound.js?v=1ac76654","/src/modules/studio/stage.js":"/src/modules/studio/stage.js?v=09538929","/src/modules/studio/styles.js":"/src/modules/studio/styles.js?v=21f73261","/src/modules/studio/tilt.js":"/src/modules/studio/tilt.js?v=4f36a64b","/src/modules/studio/timeline-ui.js":"/src/modules/studio/timeline-ui.js?v=a8cbdbdd","/src/modules/studio/timeline.js":"/src/modules/studio/timeline.js?v=581de9f9","/src/modules/studio/warp.js":"/src/modules/studio/warp.js?v=a8c219a1","/src/modules/studio/words-tools.js":"/src/modules/studio/words-tools.js?v=cd0d12ee","/src/modules/studio/words.js":"/src/modules/studio/words.js?v=d106bb12","/src/modules/texture/engine.js":"/src/modules/texture/engine.js?v=d586f336","/src/modules/texture/index.js":"/src/modules/texture/index.js?v=ba70d5f8","/src/modules/texture/ink.js":"/src/modules/texture/ink.js?v=fffc2f38","/src/modules/texture/reveal.js":"/src/modules/texture/reveal.js?v=87f4b146","/src/modules/texture/video.js":"/src/modules/texture/video.js?v=a49727fc","/src/modules/type/engine.js":"/src/modules/type/engine.js?v=36aa061f","/src/modules/type/glyphs.js":"/src/modules/type/glyphs.js?v=0166bd38","/src/modules/type/index.js":"/src/modules/type/index.js?v=18f789de","/src/modules/type/moves.js":"/src/modules/type/moves.js?v=3efcc35f","/src/modules/video-tiles/engine.js":"/src/modules/video-tiles/engine.js?v=d1275126","/src/modules/video-tiles/index.js":"/src/modules/video-tiles/index.js?v=26a6c094","/src/modules/video-tiles/offscreen.js":"/src/modules/video-tiles/offscreen.js?v=827f83af","/src/modules/video-tiles/recipe.js":"/src/modules/video-tiles/recipe.js?v=8ecbecfb","/src/modules/video-tiles/recorder.js":"/src/modules/video-tiles/recorder.js?v=e287a8a7","/src/modules/video-tiles/shapes.js":"/src/modules/video-tiles/shapes.js?v=339fd7e4","/src/modules/video-tiles/tone.js":"/src/modules/video-tiles/tone.js?v=b12b8ada","/src/start.js":"/src/start.js?v=c9607e4d","/src/ui/about.js":"/src/ui/about.js?v=6d3e03ef","/src/ui/accountSheet.js":"/src/ui/accountSheet.js?v=fe0c7bd8","/src/ui/brandSheet.js":"/src/ui/brandSheet.js?v=59b1ff23","/src/ui/categoryIcons.js":"/src/ui/categoryIcons.js?v=6768444f","/src/ui/clipTools.js":"/src/ui/clipTools.js?v=ce768c48","/src/ui/command.js":"/src/ui/command.js?v=8bc25acc","/src/ui/controls/button.js":"/src/ui/controls/button.js?v=a0ad9342","/src/ui/controls/checkboxGroup.js":"/src/ui/controls/checkboxGroup.js?v=e26e274d","/src/ui/controls/colorSwatches.js":"/src/ui/controls/colorSwatches.js?v=da56fbac","/src/ui/controls/frameTilePicker.js":"/src/ui/controls/frameTilePicker.js?v=4152c25f","/src/ui/controls/iconSelect.js":"/src/ui/controls/iconSelect.js?v=99b3a8d8","/src/ui/controls/popover.js":"/src/ui/controls/popover.js?v=e242d80d","/src/ui/controls/pressButton.js":"/src/ui/controls/pressButton.js?v=2a62a020","/src/ui/controls/section.js":"/src/ui/controls/section.js?v=499cbdac","/src/ui/controls/segmented.js":"/src/ui/controls/segmented.js?v=4197b6b6","/src/ui/controls/select.js":"/src/ui/controls/select.js?v=839cf7fc","/src/ui/controls/shapeToggleGrid.js":"/src/ui/controls/shapeToggleGrid.js?v=809b219b","/src/ui/controls/slider.js":"/src/ui/controls/slider.js?v=63334948","/src/ui/controls/stepper.js":"/src/ui/controls/stepper.js?v=c25aff38","/src/ui/controls/toggleGroup.js":"/src/ui/controls/toggleGroup.js?v=0b23c6f4","/src/ui/controls/toggleSwitch.js":"/src/ui/controls/toggleSwitch.js?v=1cb097b2","/src/ui/cookies.js":"/src/ui/cookies.js?v=82ac17d3","/src/ui/customCursor.js":"/src/ui/customCursor.js?v=0ca60821","/src/ui/ditherCover.js":"/src/ui/ditherCover.js?v=4f03fd1a","/src/ui/dock.js":"/src/ui/dock.js?v=7e7efe7a","/src/ui/drawCanvas.js":"/src/ui/drawCanvas.js?v=f88d5e29","/src/ui/dropToStudio.js":"/src/ui/dropToStudio.js?v=6d8fb60d","/src/ui/dynamicLogo.js":"/src/ui/dynamicLogo.js?v=a11e5e52","/src/ui/exportSection.js":"/src/ui/exportSection.js?v=0f6589cb","/src/ui/fillFormat.js":"/src/ui/fillFormat.js?v=60a2d016","/src/ui/finishSection.js":"/src/ui/finishSection.js?v=619d05d9","/src/ui/gifButton.js":"/src/ui/gifButton.js?v=21b7fbca","/src/ui/glFail.js":"/src/ui/glFail.js?v=40d73677","/src/ui/guide.js":"/src/ui/guide.js?v=18175069","/src/ui/guideTabs.js":"/src/ui/guideTabs.js?v=8dacc929","/src/ui/history.js":"/src/ui/history.js?v=fe122900","/src/ui/holdPlace.js":"/src/ui/holdPlace.js?v=be91cb31","/src/ui/install.js":"/src/ui/install.js?v=a7dd270f","/src/ui/loader.js":"/src/ui/loader.js?v=164379d6","/src/ui/looseSection.js":"/src/ui/looseSection.js?v=57f3ac08","/src/ui/materialSheet.js":"/src/ui/materialSheet.js?v=a310d75c","/src/ui/materialView.js":"/src/ui/materialView.js?v=37b1433d","/src/ui/module-switcher.js":"/src/ui/module-switcher.js?v=bbffd936","/src/ui/motion.js":"/src/ui/motion.js?v=9155c1d6","/src/ui/muralArt.js":"/src/ui/muralArt.js?v=96a808c6","/src/ui/myPresets.js":"/src/ui/myPresets.js?v=5d817bdc","/src/ui/objectLogo.js":"/src/ui/objectLogo.js?v=f4dd659f","/src/ui/opening.js":"/src/ui/opening.js?v=6a6b4207","/src/ui/panelMotion.js":"/src/ui/panelMotion.js?v=e2b71966","/src/ui/patternEditors.js":"/src/ui/patternEditors.js?v=e8e83ea6","/src/ui/phone.js":"/src/ui/phone.js?v=a9274692","/src/ui/phonePins.js":"/src/ui/phonePins.js?v=0bde08db","/src/ui/phoneSheet.js":"/src/ui/phoneSheet.js?v=83106b22","/src/ui/press.js":"/src/ui/press.js?v=c2ba7ff9","/src/ui/sendToStudio.js":"/src/ui/sendToStudio.js?v=22333002","/src/ui/shortcuts.js":"/src/ui/shortcuts.js?v=6969deee","/src/ui/tileMotionKit.js":"/src/ui/tileMotionKit.js?v=a9464466","/src/ui/toast.js":"/src/ui/toast.js?v=df28810d","/src/ui/toolbarIcons.js":"/src/ui/toolbarIcons.js?v=cbf96f89","/src/ui/viewTransition.js":"/src/ui/viewTransition.js?v=24219a33","/src/vendor/mediapipe/vision_bundle.js":"/src/vendor/mediapipe/vision_bundle.js?v=3d45629c","/src/vendor/mediapipe/vision_wasm_internal.js":"/src/vendor/mediapipe/vision_wasm_internal.js?v=67b4ad67","/src/vendor/three/OBJLoader.js":"/src/vendor/three/OBJLoader.js?v=9ad4c07e","/src/vendor/three/STLLoader.js":"/src/vendor/three/STLLoader.js?v=5dc2e3c6","/src/vendor/three/three.core.js":"/src/vendor/three/three.core.js?v=04750c60","/src/vendor/three/three.module.js":"/src/vendor/three/three.module.js?v=421d3269"}}</script>
+<!-- assets:importmap:end -->
+</head>
+<body class="topic">
+<div class="wrap">
+<header class="intro" style="background:#ea4530">
+<div><h1>Efeito glitch</h1><p>Corte, separe as cores e derreta a sua foto. Cada sorteio quebra a imagem de um jeito.</p><nav><a class="btn" href="/?lang=pt#studio">Abrir o Kata</a><a class="lang" href="/sobre/">O que é o Kata</a><a class="lang" href="/en/glitch/" hreflang="en" lang="en">English</a></nav></div>
+<canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
+</header>
+<main>
+<section class="try" data-tool="glitch" data-file="glitch" style="--c:#3aa1d8">
+<canvas role="img" aria-label="Prévia da arte"></canvas>
+<div><h2>Quebre uma foto</h2>
+<label class="sl"><span>Cortes</span><input type="range" name="cut" min="0" max="100" step="1" value="55"></label><label class="sl"><span>Cores separadas</span><input type="range" name="split" min="0" max="100" step="1" value="35"></label><label class="sl"><span>Derretido</span><input type="range" name="melt" min="0" max="100" step="1" value="30"></label><label class="sl"><span>Pixels em ordem</span><input type="range" name="sort" min="0" max="100" step="1" value="45"></label>
+<div class="do"><button class="btn" type="button" data-do="pick">Escolher foto</button><button class="btn" type="button" data-do="png">Baixar PNG</button><button class="btn" type="button" data-do="mix">Sortear</button></div>
+<input type="file" accept="image/*" hidden><p class="note" role="status" data-bad="Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP."></p>
+<p>A foto fica no seu aparelho. Quer enganar o olho sem usar foto? Faça <a href="/op-art/">op art</a>.</p></div>
+</section>
+<section class="how"><h2>Como fazer glitch numa foto</h2><ol><li><span>Escolha uma foto com um assunto claro, como um rosto.</span></li><li><span>Comece pelos cortes e pelas cores separadas.</span></li><li><span>Some o derretido e os pixels em ordem aos poucos.</span></li><li><span>Sorteie até gostar e baixe em PNG.</span></li></ol></section>
+<h2>Modos pra ir além</h2>
+<ul class="modes">
+<li><img src="/sobre/arte/studio.webp" width="640" height="640" alt="Arte feita no modo Studio do Kata" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Studio</h3><p>Abra uma foto, distorça, aplique dither e misture camadas e texto. É o editor de imagem do Kata.</p><a href="/?lang=pt#studio" aria-label="Abrir Studio">Abrir</a></div></li>
+<li><img src="/sobre/arte/texture.webp" width="640" height="640" alt="Arte feita no modo Textura do Kata" loading="lazy"><div class="txt" style="--c:#3aa1d8"><h3>Textura</h3><p>Transforme foto ou vídeo em pontos, linhas e formas com dither.</p><a href="/?lang=pt#texture" aria-label="Abrir Textura">Abrir</a></div></li>
+<li><img src="/sobre/arte/video.webp" width="640" height="640" alt="Arte feita no modo Espelho do Kata" loading="lazy"><div class="txt" style="--c:#ea4530"><h3>Espelho</h3><p>Ligue a câmera ou envie um vídeo e se veja feito de azulejos.</p><a href="/?lang=pt#video" aria-label="Abrir Espelho">Abrir</a></div></li>
+<li><img src="/sobre/arte/sound.webp" width="640" height="640" alt="Arte feita no modo Som do Kata" loading="lazy"><div class="txt" style="--c:#f1eec0"><h3>Som</h3><p>Envie um áudio ou ligue o microfone e a arte se mexe com a música.</p><a href="/?lang=pt#sound" aria-label="Abrir Som">Abrir</a></div></li>
+</ul>
+<h2>Perguntas</h2>
+<div class="faq">
+<section style="--c:#ea4530"><h3>O que é glitch?</h3><p>É a cara de um erro de computador ou de TV usada de propósito: faixas fora do lugar, cores desalinhadas e pixels escorrendo.</p></section>
+<section style="--c:#f1eec0"><h3>Dá pra fazer datamosh e databending?</h3><p>Sim, no Studio. Ele tem efeitos dos dois tipos, além de VHS, TV e jpeg quebrado. Aperte Ctrl K e procure por glitch.</p></section>
+<section style="--c:#3aa1d8"><h3>Funciona com vídeo?</h3><p>Aqui só com foto. No Studio você abre um vídeo, aplica os efeitos e baixa em vídeo.</p></section>
+<section style="--c:#f1eec0"><h3>É grátis? Posso usar em trabalho pago?</h3><p>Sim pros dois, sem cadastro e sem marca d’água. O que você cria é seu, e não precisa citar o Kata.</p></section>
+</div>
+</main>
+<canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
+<footer><a href="https://kenjilambert.com">Feito por Kenji Lambert</a><a href="/dither/">Dither online</a><a href="/padroes-geometricos/">Gerador de padrões geométricos</a><a href="/design-procedural/">Design procedural</a><a href="/meio-tom/">Efeito meio-tom</a><a href="/op-art/">Op art e moiré</a><a href="/privacidade/">Privacidade</a></footer>
+</div>
+<script type="module" src="/sobre/pagina.js?v=ab265d4f"></script>
+<script type="module" src="/sobre/ferramenta.js?v=9e4b43fd"></script>
+</body>
+</html>

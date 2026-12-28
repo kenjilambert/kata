@@ -30,7 +30,7 @@
   function help() {
     var en = !/^pt/i.test(navigator.language || 'pt');
     try {
-      en = (localStorage.getItem('gpg-lang') || (en ? 'en' : 'pt')) !== 'pt';
+      en = (localStorage.getItem('gpg-lang') || new URLSearchParams(location.search).get('lang') || (en ? 'en' : 'pt')) !== 'pt';
     } catch (e) {}
     var box = document.createElement('div');
     box.id = 'start-help';

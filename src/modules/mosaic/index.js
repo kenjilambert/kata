@@ -1,6 +1,6 @@
 import { LOOSE, rollLoose } from '../../core/loose.js';
 import { createLooseSection } from '../../ui/looseSection.js';
-import { t, onLangChange } from '../../core/i18n.js';
+import { t, onLangChange, getLang } from '../../core/i18n.js';
 import { showError } from '../../ui/toast.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -27,7 +27,7 @@ import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { randomSeed } from '../../core/seed.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
-import { buildMosaicSvg, ARRANGES } from './generator.js';
+import { buildMosaicSvg, closeCycle, ARRANGES, OFFSETS } from './generator.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
@@ -129,6 +129,7 @@ const mosaicState = {
   uniformDensity: 1,
   // como os azulejos se repetem, e quanto cabe em cada um (0 = igual ao Azulejo)
   arrange: 'all',
+  offset: 'none', // reta, tijolo ou meio salto
   cells: 0,
   shapeCount: 0,
   tileColors: 0,
@@ -188,6 +189,7 @@ function cleanMosaicLink(snap, themeKeys) {
   number(src, m, 'gap', 0, MAX_GAP, true);
   number(src, m, 'gapBeforeSeamless', 0, MAX_GAP, true);
   option(src, m, 'arrange', ARRANGES);
+  option(src, m, 'offset', OFFSETS);
   number(src, m, 'cells', 0, MAX_CELLS, true);
   number(src, m, 'shapeCount', 0, 60, true);
   number(src, m, 'tileColors', 0, 16, true);
@@ -321,6 +323,7 @@ export const mosaicModule = {
       if (Math.random() < 0.6) applyTheme(pick(Object.keys(themes).filter((k) => k !== 'blank')), themes);
       state.mosaicSeed = randomSeed();
       state.arrange = pick(ARRANGES);
+      state.offset = pick(['none', 'none', 'none', 'brick', 'drop']);
       state.cells = pick([1, 2, 2, 3, 3, 4, 5]);
       state.shapeCount = Math.min(pick([0, 1, 2, 2, 3, 4]), Math.max(1, (pattern.shapesAllowed?.length || 1) - 1));
       state.tileColors = Math.min(pick([0, 0, 1, 2]), Math.max(1, (pattern.colors?.length || 1) - 1));
@@ -402,7 +405,7 @@ export const mosaicModule = {
       exportingPng = true;
       try {
         flushRender();
-        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: getPngSize() }), 'mosaico.png');
+        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: getPngSize() }), getLang() === 'en' ? 'kata-mosaic.png' : 'kata-mosaico.png');
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         showError('exportPngErrorToast', err);
@@ -424,6 +427,7 @@ export const mosaicModule = {
           if (k === 'densityMask' && v && typeof v === 'object') Object.assign(state.densityMask, v);
           else state[k] = v;
         }
+        if (!OFFSETS.includes(m.offset)) state.offset = 'none'; // peça de antes da Repetição
         restorePattern(snap?.p);
         restoreMotion(snap?.t);
         buildSidebar();
@@ -506,6 +510,15 @@ export const mosaicModule = {
         cancelAnimationFrame(renderRaf);
         renderRaf = null;
       }
+      // "sem emenda" só é verdade com o ciclo do arranjo inteiro na grade
+      if (state.seamless) {
+        const whole = closeCycle(state, MAX_TILES);
+        if (whole.tilesX !== state.tilesX || whole.tilesY !== state.tilesY) {
+          Object.assign(state, whole);
+          if (columnsSlider) columnsSlider.value = state.tilesX;
+          if (rowsSlider) rowsSlider.value = state.tilesY;
+        }
+      }
       const svg = buildMosaicSvg({
         wrap: state.seamless,
         pattern,
@@ -516,6 +529,7 @@ export const mosaicModule = {
         mosaicSeed: state.mosaicSeed,
         uniformDensity: state.uniformDensity,
         arrange: state.arrange,
+        offset: state.offset,
         cells: state.cells,
         shapeCount: state.shapeCount,
         tileColors: state.tileColors,
@@ -700,7 +714,16 @@ export const mosaicModule = {
             scheduleRender();
           },
         }).el;
-      const gridElements = [arrangeEl, columnsSlider.el, rowsSlider.el, count('cells', 'mosaicCells', MAX_CELLS, 'mosaicAsTile')];
+      const offsetEl = createSegmented({
+        label: t('mosaicOffset'),
+        options: OFFSETS.map((value) => ({ value, label: t(`mosaicOffset_${value}`) })),
+        value: state.offset,
+        onChange: (value) => {
+          state.offset = value;
+          render();
+        },
+      }).el;
+      const gridElements = [arrangeEl, offsetEl, columnsSlider.el, rowsSlider.el, count('cells', 'mosaicCells', MAX_CELLS, 'mosaicAsTile')];
       if (state.seamless) {
         const gapHint = document.createElement('p');
         gapHint.className = 'control-hint';
@@ -991,7 +1014,7 @@ export const mosaicModule = {
         label: t('exportSvgButton'),
         onClick: () => {
           flushRender();
-          exportSvgString(preview.innerHTML, 'mosaico.svg');
+          exportSvgString(preview.innerHTML, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
           flashExportSuccess(exportSvgButton.el);
         },
       });
@@ -1007,7 +1030,7 @@ export const mosaicModule = {
           label: t('mosaicExportAiButton'),
           onClick: () => {
             flushRender();
-            exportSeamlessPatternAsAi(preview.innerHTML, 'padrao.ai');
+            exportSeamlessPatternAsAi(preview.innerHTML, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai');
             flashExportSuccess(exportAiButton.el);
           },
         });

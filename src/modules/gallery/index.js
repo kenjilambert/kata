@@ -67,7 +67,7 @@ const L = {
     delSure: 'Delete for real?',
     deleted: 'Deleted from the gallery',
     emptyTitle: 'Nothing saved yet',
-    emptyBody: 'In any tab, press the bookmark next to History. In Tile, it sits next to "I\'m feeling lucky". The piece shows up here and opens again just as it was.',
+    emptyBody: 'In any tab, press the bookmark next to History. In Tile, it sits next to "Lucky". The piece shows up here and opens again just as it was.',
     note: 'The gallery lives in this browser. Clearing the site data deletes it: download a copy now and then.',
     backup: 'Download a copy',
     folder: 'Keep in a folder',

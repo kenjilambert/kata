@@ -6314,8 +6314,10 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .opening.is-leaving { pointer-events: none; }
 .opening.is-leaving .opening-card { opacity: 0; }
 .opening-card h2 { margin: 0 0 0 -0.05em; font-size: clamp(76px, 11.5vw, 172px); font-weight: 700; line-height: 0.86; letter-spacing: -0.05em; }
-.opening-say { margin: 0 0 auto; max-width: 22ch; font-size: clamp(18px, 1.7vw, 24px); font-weight: 500; line-height: 1.25; text-wrap: balance; }
-.opening-first, .opening-known {
+.opening-say { margin: 0; max-width: 24ch; font-size: clamp(18px, 1.7vw, 24px); font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.opening-free { margin: 0 0 auto; max-width: 34ch; font-size: 15px; line-height: 1.35; text-wrap: pretty; }
+.opening-foot a { color: inherit; font-weight: 700; text-underline-offset: 3px; white-space: nowrap; }
+.opening-photo, .opening-first, .opening-known {
   min-height: 52px;
   padding: 0 20px;
   border: 0;
@@ -6326,14 +6328,15 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   text-align: left;
   cursor: pointer;
 }
-.opening-first { margin-top: 12px; background: var(--accent); color: var(--bg); }
+.opening-photo { margin-top: 12px; background: var(--accent); color: var(--bg); }
+.opening-first { background: var(--accent-2); color: var(--bg); }
 .opening-known { background: var(--bg); color: var(--text); }
 .opening-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .opening-foot p { margin: 0; font-size: 13px; line-height: 1.35; }
 .opening-langs { display: flex; }
 .opening-langs button { min-width: 40px; height: 40px; border: 0; border-radius: var(--radius-md); background: none; color: var(--bg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .opening-langs button[aria-pressed="true"] { background: var(--accent-2); }
-.opening-card button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.opening-card :is(button, a):focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 
 /* rodapé: mora na margem de baixo que a página já tinha */
 .site-foot {

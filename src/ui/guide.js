@@ -268,6 +268,10 @@ export function answerGuide(answer, tab) {
     linked = false; // pediu o guia: vale mesmo pra quem chegou por um link
     write(KEY, '');
     write(KEY_TABS, '');
+  } else if (answer === 'photo') {
+    // veio com a foto na mão: nada de tutorial na frente dela
+    write(KEY, '1');
+    if (read(KEY_TABS) !== 'off') write(KEY_TABS, [...new Set([...read(KEY_TABS).split(',').filter(Boolean), tab])].join(','));
   }
   close?.();
   if (tab && tab !== current) return openTab(tab);
