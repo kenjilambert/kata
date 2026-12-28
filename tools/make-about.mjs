@@ -150,7 +150,7 @@ h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-
 .btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:10px;background:#0a0a0a;color:#f1eec0;font-weight:700;text-decoration:none}
 .btn:hover{background:#f1eec0;color:#0a0a0a}
 .lang{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
-h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
+h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
 .modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
 .modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
 .modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
@@ -204,7 +204,7 @@ h2{padding:min(8vw,110px) 2.4vw min(3vw,40px);font-size:clamp(36px,6vw,96px);lin
 .ja h3{margin:0;padding:0;font-size:clamp(36px,6cqw,120px);font-weight:700;line-height:1;letter-spacing:-.04em}
 .ja p{padding:0;margin:12px 0 0;max-width:36ch;font-size:clamp(18px,1.6cqw,28px);line-height:1.35;text-wrap:pretty}
 .path{padding-bottom:4cqw;background:#ea4530;color:#0a0a0a}
-.path h2{padding-top:5cqw}
+#apagar h2{padding-bottom:28px}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none}
 .steps canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer}
 .steps h3{padding:20px 2.4cqw 0;font-size:clamp(24px,2.4vw,44px);line-height:1.02;letter-spacing:-.03em}
@@ -236,7 +236,7 @@ ${COOKIES}
 .modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
 .modes img{aspect-ratio:auto;min-height:50vw}
 .modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
-h2{padding:64px 20px 24px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
+h2{padding:44px 20px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
 .faq{grid-template-columns:1fr}.faq section{min-height:0;padding:20px}.faq h3{font-size:28px}
 footer{padding:16px 20px 24px}}
 @media(max-width:767px){.bug-home,.bug{width:108px}.bug{height:108px}
