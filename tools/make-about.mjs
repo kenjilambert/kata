@@ -32,11 +32,11 @@ const T = {
       steps: 'De uma forma a um dither',
       s: [['Uma forma', 'Tudo começa com um círculo, um triângulo ou um losango.'], ['Um azulejo', 'As formas se juntam numa grade pequena.'], ['Uma estampa', 'O azulejo se repete até cobrir tudo.'], ['Um dither', 'As mesmas formas crescem e encolhem pra desenhar luz e sombra.']],
       hint: 'Clique num quadrado pra trocar as formas.',
-      keep: 'Onde fica o que você cria',
-      k: [['Sua galeria', 'Fica guardada neste navegador. Se quiser, entre numa conta e ela aparece em qualquer aparelho seu.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
+      keep: 'O que você cria é seu',
+      k: [['Uso comercial', 'Liberado. Pode vender, imprimir e usar em trabalho de cliente, sem pagar e sem citar o Kata. Só confira se você tem direito de usar a foto, o vídeo, o som ou a fonte que trouxe.'], ['Sua galeria', 'Fica guardada neste navegador. Se quiser, entre numa conta e ela aparece em qualquer aparelho seu.'], ['Suas visitas', 'São contadas sem dizer quem você é. O Google Analytics só entra se você aceitar os cookies.']],
     },
     faq: [
-      ['O Kata é grátis?', 'Sim. Você abre, cria e baixa sem pagar e sem fazer cadastro. A conta é opcional.'],
+      ['É grátis? Posso usar em trabalho pago?', 'Sim pros dois. Você cria e baixa sem pagar e sem cadastro, e o que você faz é seu. Não precisa citar o Kata.'],
       ['Preciso instalar alguma coisa?', 'Não. Ele roda no navegador do computador e do celular. Se preferir, tem um programa pra Windows e Mac nesta página.'],
       ['Minhas fotos vão pra algum servidor?', 'Só se você entrar numa conta e guardar a peça na galeria. Sem conta, suas fotos e o que você cria ficam no seu aparelho. O site só conta o uso, sem dizer quem é você.'],
       ['Em que formato eu baixo?', 'PNG em todos os modos. Alguns também baixam SVG, GIF ou vídeo, e o Studio baixa PDF pra gráfica.'],
@@ -77,11 +77,11 @@ const T = {
       steps: 'From one shape to a dither',
       s: [['A shape', 'It all starts with a circle, a triangle or a diamond.'], ['A tile', 'Shapes come together on a small grid.'], ['A pattern', 'The tile repeats until it covers everything.'], ['A dither', 'The same shapes grow and shrink to draw light and shadow.']],
       hint: 'Click a square to change the shapes.',
-      keep: 'Where your work is kept',
-      k: [['Your gallery', 'It’s saved in this browser. Sign in if you want it on every device you use.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
+      keep: 'What you make is yours',
+      k: [['Commercial use', 'Allowed. Sell it, print it and use it in client work, without paying or crediting Kata. Just make sure you have the rights to any photo, video, sound or font you bring in.'], ['Your gallery', 'It’s saved in this browser. Sign in if you want it on every device you use.'], ['Your visits', 'They’re counted without knowing who you are. Google Analytics only loads if you accept cookies.']],
     },
     faq: [
-      ['Is Kata free?', 'Yes. Open it, make art and download it without paying or signing up. An account is optional.'],
+      ['Is it free? Can I use it in paid work?', 'Yes to both. You make and download art without paying or signing up, and what you make is yours. No credit needed.'],
       ['Do I need to install anything?', 'No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.'],
       ['Are my photos uploaded to a server?', 'Only if you sign in and save the piece to your gallery. Without an account, your photos and your art stay on your device. The site only counts usage, without knowing who you are.'],
       ['Which formats can I download?', 'PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.'],
@@ -378,7 +378,7 @@ ${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/$
 <div style="--c:#f1eec0"><h3>${t.app.mac[0]}</h3><p>${t.app.mac[1]}</p><nav><a class="btn" href="${GET}Kata-Mac-Apple.dmg">${t.app.mac[2][0]}</a><a class="btn" href="${GET}Kata-Mac-Intel.dmg">${t.app.mac[2][1]}</a></nav><ol>${t.app.mac[3].map((x) => `<li><span>${x}</span></li>`).join('')}</ol></div>
 <p class="app-why">${t.app.why}</p>
 </section>
-<h2>${t.more.keep}</h2>
+<h2 id="direitos">${t.more.keep}</h2>
 <dl class="keep">
 ${t.more.k.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
 </dl>

@@ -29,7 +29,7 @@
 
 ## Questions
 
-- Is Kata free? Yes. Open it, make art and download it without paying or signing up. An account is optional.
+- Is it free? Can I use it in paid work? Yes to both. You make and download art without paying or signing up, and what you make is yours. No credit needed.
 - Do I need to install anything? No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.
 - Are my photos uploaded to a server? Only if you sign in and save the piece to your gallery. Without an account, your photos and your art stay on your device. The site only counts usage, without knowing who you are.
 - Which formats can I download? PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.
