@@ -24,12 +24,19 @@ export function openPrefs({ prefs, tl, effects, midi, keysList }) {
   const on = (k, word) => createToggleSwitch({ label: tl(word), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
   const one = (k, word, list) => createSegmented({ label: tl(word), options: list.map((v) => ({ value: v, label: tl(`pf_${v}`) })), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
   const bar = (k, word, step, unit, def) => createSlider({ label: tl(word), min: RANGES[k][0], max: RANGES[k][1], step, value: P[k], def, formatValue: (v) => `${v}${unit}`, onChange: (v) => set(k, v) }).el;
+  const ink = (k, word) => {
+    const i = Object.assign(document.createElement('input'), { type: 'color', className: 'ph-any is-on', value: P[k] });
+    i.setAttribute('aria-label', tl(word));
+    i.addEventListener('input', () => set(k, i.value));
+    return el('label', 'ph-prefs-ink', el('span', 'control-label', tl(word)), i);
+  };
   const PAGES = {
     size: () => [
       one('unit', 'pfUnit', UNITS),
       ...(['px', '%'].includes(P.unit) ? [] : [bar('dpi', 'pfDpi', 1, ' dpi', 300)]),
       on('hud', 'pfHud'),
       one('back', 'pfBack', BACKS),
+      ...(P.back === 'own' ? [ink('backInk', 'pfOwnBack')] : []),
       bar('outside', 'pfOutside', 1, '%', 25),
       hint(tl('pfOutsideHint')),
     ],

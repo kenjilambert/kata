@@ -4,14 +4,14 @@ const KEY = 'kata-studio-prefs';
 export const UNITS = ['px', '%', 'mm', 'cm', 'in', 'pt'];
 export const GUIDE_INKS = ['blue', 'red', 'cream', 'black'];
 export const WHEELS = ['pan', 'zoom', 'layer'];
-export const BACKS = ['dark', 'black', 'light'];
+export const BACKS = ['dark', 'black', 'mid', 'light', 'own'];
 export const SLOTS = ['dither', 'sort', 'melt', 'vhs', 'wave', 'mirror', 'grain', 'blur', 'slices'];
 const DEF = {
   unit: 'px', dpi: 300,
   ruler: false, guides: true, lock: false, ink: 'blue', dash: false, thick: 1,
   snap: true, near: 8, toGuides: true, toEdges: true, toLayers: true,
   nudge: 1, big: 10, turn: 15, wheel: 'pan', pick: true, hud: true,
-  outside: 25, back: 'dark', wheelSlider: false, midi: false, endless: false,
+  outside: 25, back: 'dark', backInk: '#3aa1d8', wheelSlider: false, midi: false, endless: false,
   slots: SLOTS,
 };
 export const RANGES = { dpi: [36, 1200], thick: [1, 4], near: [2, 40], nudge: [0.1, 50], big: [2, 50], turn: [1, 90], outside: [0, 80] };
@@ -21,6 +21,7 @@ export function cleanPrefs(p, isFx = () => true) {
   for (const [k, d] of Object.entries(DEF)) {
     const v = p?.[k];
     if (k === 'slots') out.slots = SLOTS.map((s, i) => (typeof v?.[i] === 'string' && (!v[i] || isFx(v[i])) ? v[i] : isFx(s) ? s : ''));
+    else if (k === 'backInk') out[k] = /^#[0-9a-f]{6}$/i.test(v) ? v : d;
     else if (LISTS[k]) out[k] = LISTS[k].includes(v) ? v : d;
     else if (RANGES[k]) out[k] = Number.isFinite(v) ? Math.min(RANGES[k][1], Math.max(RANGES[k][0], v)) : d;
     else out[k] = typeof v === 'boolean' ? v : d;
@@ -44,6 +45,12 @@ export function createPrefs(isFx, onChange) {
     set: (k, v) => ((P[k] = cleanPrefs({ ...P, [k]: v }, isFx)[k]), save(k)),
     reset: () => (Object.assign(P, cleanPrefs({}, isFx)), save('all')),
   };
+}
+
+/** Pinta em volta da arte com o que a pessoa escolheu. */
+export function paintBack(stage, P) {
+  stage.dataset.back = P.back;
+  stage.style.background = P.back === 'own' ? P.backInk : '';
 }
 
 // ---- unidades: a peça guarda fração (0 a 1); size é aquele lado em pixels ----

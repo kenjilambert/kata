@@ -7181,7 +7181,9 @@ html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !impo
 .ph-ghost[hidden] { display: none; }
 .mo-stage.ph-live > .ph-ghost { opacity: 1; }
 .mo-stage[data-back='black'] { background: var(--bg); }
+.mo-stage[data-back='mid'] { background: #808080; }
 .mo-stage[data-back='light'] { background: #f1eec0; }
+.ph-prefs-ink { display: flex; align-items: center; justify-content: space-between; }
 .ph-rule { position: absolute; z-index: 4; top: 0; left: 0; width: 100%; height: 22px; touch-action: none; }
 .ph-rule.is-y { width: 22px; height: 100%; }
 .ph-rule-c { position: absolute; z-index: 5; top: 0; left: 0; display: grid; place-items: center; width: 22px; height: 22px; background: var(--accent-2); color: var(--bg); font-size: 10px; font-weight: 700; }
@@ -7233,3 +7235,31 @@ html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !impo
 .ph-prefs > .ob-dock-row > * { flex: 1; }
 .ob-dock-row.ph-fitrow { display: flex; flex-wrap: wrap; width: 100%; }
 .ob-dock-row.ph-fitrow > * { flex: 1 1 130px; min-width: 0; width: auto; }
+
+/* ---- vidro: o que flutua por cima da arte deixa ela passar, borrada ----
+   A cor de baixo fica escura o bastante pro texto creme continuar legível em
+   cima de qualquer arte. Quem pede menos transparência no sistema vê sólido. */
+:root { --glass: color-mix(in srgb, var(--bg) 70%, transparent); --glass-in: color-mix(in srgb, var(--bg) 46%, transparent); --glass-fx: blur(24px) saturate(1.6); }
+.mode-panel,
+.ph-toolbox, .ph-bar, .ph-view, .ph-space, .nd-pop, .toast,
+.mo-stage > :is(.ph-time, .ph-nodes),
+.control-select-panel, .icon-select-panel, .gi-color-menu,
+.sound-player-volume-popover,
+.ph-start button:not([class*='primary']) {
+  --text-muted: color-mix(in srgb, var(--text) 80%, transparent);
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-fx);
+  backdrop-filter: var(--glass-fx);
+}
+.mode-tile:not(.active), .mode-tile:not(.active) .mode-ico { background: var(--glass-in); }
+.mode-tile:not(.active):is(:hover, .is-linked) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.ph-start button:not([class*='primary']) { border-color: transparent; }
+dialog::backdrop { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:is(.keys-dialog, .ph-prefs, .mt-dialog, .cm-find)::backdrop { background: color-mix(in srgb, var(--bg) 54%, transparent); }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--bg); --glass-in: var(--panel); --glass-fx: none; }
+  dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  :root { --glass: var(--bg); --glass-in: var(--panel); }
+}

@@ -75,7 +75,7 @@ import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
 import { MASK, WARPS, toLayer, maskForLayer, packMask } from './place.js';
 import { createHandles, turn, inside, snapFrame, fitFrame } from './handles.js';
-import { createPrefs, cleanGuides, showUnit, fromUnit } from './prefs.js';
+import { createPrefs, paintBack, cleanGuides, showUnit, fromUnit } from './prefs.js';
 import { openPrefs, createGuidesMenu } from './prefsPanel.js';
 import { createRulers } from './rulers.js';
 import { createGhost } from './ghost.js';
@@ -592,7 +592,7 @@ export const studioModule = {
     container.appendChild(root);
     const panels = createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone: () => phone.matches, busy: () => nodesOpen || timeOpen, rebuild: () => (buildSidebar(), layout()) });
     const prefs = createPrefs((id) => !!FX[id], (k) => {
-      stage.dataset.back = P.back;
+      paintBack(stage, P);
       if (!here()) return;
       if (k === 'ruler' || k === 'all') (rulers.paint(), layout());
       if (k === 'unit' || k === 'dpi' || k === 'all') buildSidebar();
@@ -601,7 +601,7 @@ export const studioModule = {
       paintViewBar();
     });
     const { P } = prefs;
-    stage.dataset.back = P.back;
+    paintBack(stage, P);
     const midi = createMidi({ root, P, say: (n) => showToast(tl('midiGot').replace('{n}', n)), done: () => here() && history.record() });
     if (P.midi) midi.on().catch(() => {});
 
