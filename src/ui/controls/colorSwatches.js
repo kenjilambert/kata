@@ -43,6 +43,7 @@ export function createColorSwatches({ label, colors, onChange }) {
   field.autocomplete = 'off';
   field.spellcheck = false;
   field.hidden = true;
+  let pasted = null;
   const take = (text, final) => {
     const found = readPalette(text);
     if (!found.length) {
@@ -62,12 +63,15 @@ export function createColorSwatches({ label, colors, onChange }) {
   field.addEventListener('paste', (e) => {
     // o texto colado pode ter várias linhas, e o campo só guarda uma
     const text = e.clipboardData?.getData('text') || '';
-    e.preventDefault();
     e.stopPropagation();
-    field.value = text.replace(/\s+/g, ' ').slice(0, 300);
     take(text, true);
+    // o navegador cola do jeito dele, juntando as linhas; logo depois o campo
+    // recebe o texto legível. Travar a colagem soa como campo que não aceita colar
+    setTimeout(() => {
+      field.value = pasted = text.replace(/\s+/g, ' ').slice(0, 300);
+    });
   });
-  field.addEventListener('change', () => take(field.value, true));
+  field.addEventListener('change', () => field.value !== pasted && take(field.value, true));
   field.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') take(field.value, true);
