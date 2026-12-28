@@ -98,7 +98,8 @@ export function initFigma() {
     return true;
   };
   window.addEventListener('message', (e) => {
-    if (e.source !== window.parent) return;
+    // no Figma de verdade quem fala é a janela de fora, não a que embrulha esta
+    if (e.source !== window.parent && e.source !== window.top) return;
     const m = e.data?.pluginMessage;
     if (m && typeof m.type === 'string') tell(m);
   });

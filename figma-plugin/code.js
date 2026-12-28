@@ -4,7 +4,11 @@
 const MAX = 4096; // lado maior de uma imagem no Figma
 const GAP = 40;
 const KEEP = 'kata'; // a peça fica anotada na camada, pra continuar depois
-const say = (m) => figma.ui.postMessage(m);
+// o Figma só entrega a mensagem se o endereço da janela for dito
+const HOME = /^(https:\/\/kata\.kenjilambert\.com|http:\/\/(localhost|127\.0\.0\.1):\d+)$/;
+let home = '';
+let opened = false; // a peça só abre sozinha uma vez: a janela recarrega ao abrir
+const say = (m) => home && figma.ui.postMessage(m, { origin: home });
 
 (async () => {
   const saved = (await figma.clientStorage.getAsync('size').catch(() => null)) || {};
@@ -114,7 +118,7 @@ function topOf(n) {
   return n;
 }
 // um lugar vazio, à direita do que está selecionado
-function freeSpot(sel, w, h) {
+function freeSpot(sel, w, h, self) {
   const v = figma.viewport.center;
   let x = Math.round(v.x - w / 2);
   let y = Math.round(v.y - h / 2);
@@ -123,7 +127,7 @@ function freeSpot(sel, w, h) {
     x = Math.round(b.x + b.width + GAP);
     y = Math.round(b.y);
   }
-  const all = figma.currentPage.children.map(boxOf);
+  const all = figma.currentPage.children.filter((n) => n.id !== self).map(boxOf);
   for (let i = 0; i < 300; i++) {
     const hit = all.find((b) => x < b.x + b.width && x + w > b.x && y < b.y + b.height && y + h > b.y);
     if (!hit) break;
@@ -140,8 +144,30 @@ function sign(node, m, photo, art) {
   if (!m.hash) return;
   const data = JSON.stringify({ v: 1, kind: m.kind, hash: m.hash, photo: photo || '', art: art || '' });
   if (data.length > 95000) return; // o Figma guarda até 100 KB por camada
-  node.setPluginData(KEEP, data);
-  node.setRelaunchData({ edit: '' });
+  try {
+    node.setPluginData(KEEP, data);
+    node.setRelaunchData({ edit: '' });
+  } catch (err) {
+    console.warn('Kata: sem guardar a peça', err); // a arte entra do mesmo jeito
+  }
+}
+
+// uma camada por cima de tudo que há dentro do frame, do tamanho dele
+function coverOf(n, name) {
+  if (!('children' in n) || !n.children.some((c) => c.visible)) return null;
+  const r = figma.createRectangle();
+  try {
+    n.appendChild(r);
+    if ('layoutMode' in n && n.layoutMode !== 'NONE') r.layoutPositioning = 'ABSOLUTE';
+    r.name = name;
+    r.resize(n.width, n.height);
+    r.x = 0;
+    r.y = 0;
+    return r;
+  } catch (e) {
+    r.remove(); // dentro de uma instância não entra nada
+    return null;
+  }
 }
 
 async function place(m) {
@@ -163,7 +189,17 @@ async function place(m) {
   const art = paint.imageHash || paint.videoHash;
   const targets = over ? sel.filter(canFill) : [];
   if (targets.length) {
+    const made = [];
     for (const n of targets) {
+      // a arte saiu deste frame: no fill ela ficaria atrás do que tem dentro
+      const top = m.from && coverOf(n, m.name);
+      if (top) {
+        top.fills = fills;
+        sign(top, m, photo, art);
+        made.push(top);
+        continue;
+      }
+      made.push(n);
       // o que já estava fica escondido embaixo; a arte anterior do Kata sai
       const past = pieceOf(n);
       const ours = (p) => past && [past.art, past.photo].includes(p.imageHash || p.videoHash || '-');
@@ -171,13 +207,13 @@ async function place(m) {
       n.fills = before.concat(fills);
       sign(n, m, photo, art);
     }
-    return targets;
+    return made;
   }
   const [w, h] = sizeFor(m, sel);
   const r = figma.createRectangle();
   r.name = m.name;
   r.resize(w, h);
-  const at = freeSpot(sel, w, h);
+  const at = freeSpot(sel, w, h, r.id);
   figma.currentPage.appendChild(r);
   r.x = at.x;
   r.y = at.y;
@@ -206,7 +242,7 @@ function placeVector(m, sel, over) {
   }
   if (!inside) {
     figma.currentPage.appendChild(node);
-    const at = freeSpot(sel, node.width, node.height);
+    const at = freeSpot(sel, node.width, node.height, node.id);
     node.x = at.x;
     node.y = at.y;
   }
@@ -221,19 +257,23 @@ const seen = (b) => {
   return b.x < v.x + v.width && b.x + b.width > v.x && b.y < v.y + v.height && b.y + b.height > v.y;
 };
 
-figma.ui.onmessage = async (m) => {
-  if (!m || m.kata !== 1) return;
+figma.ui.onmessage = async (m, from) => {
+  if (!m || m.kata !== 1 || !from || !HOME.test(from.origin)) return;
+  home = from.origin;
   try {
     if (m.type === 'ready') {
       await tell();
-      if (figma.command === 'edit' && m.first) await openPiece();
+      if (figma.command === 'edit' && !opened) {
+        opened = true;
+        await openPiece();
+      }
     } else if (m.type === 'read') await readSelection();
     else if (m.type === 'open') await openPiece();
     else if (m.type === 'resize') {
       const w = Math.round(Math.max(820, Math.min(2400, m.w)));
       const h = Math.round(Math.max(520, Math.min(1600, m.h)));
       figma.ui.resize(w, h);
-      if (m.end) await figma.clientStorage.setAsync('size', { w, h });
+      if (m.end) await figma.clientStorage.setAsync('size', { w, h }).catch(() => {});
     } else if (m.type === 'place') {
       const made = await place(m);
       figma.currentPage.selection = made;
@@ -243,6 +283,7 @@ figma.ui.onmessage = async (m) => {
       tellSoon();
     }
   } catch (err) {
+    console.error('Kata:', err);
     say({ type: 'error', id: m.id, code: m.kind === 'video' && m.type === 'place' ? 'video' : 'fail', text: String((err && err.message) || err).slice(0, 200) });
   }
 };

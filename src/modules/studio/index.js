@@ -1626,7 +1626,9 @@ export const studioModule = {
       if (thumbRaf || !here()) return;
       thumbRaf = requestAnimationFrame(() => {
         thumbRaf = 0;
-        if (!here() || eng.isRecording()) return;
+        if (!here()) return;
+        // gravando, a placa é toda do vídeo: as miniaturas voltam quando ele acabar
+        if (eng.isRecording()) return void setTimeout(pumpThumbs, 400);
         const until = performance.now() + 9;
         for (const x of thumbs) {
           if (x.done || !x.see || !x.cv.isConnected) continue;
