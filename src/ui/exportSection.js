@@ -10,6 +10,7 @@ import { IMAGE_TYPES, imageType, setImageType, isClear, setClear } from '../core
 import { showToast } from './toast.js';
 import { PNG_SIZES, getPngSize, setPngSize, getVideoMode, setVideoMode, sizeFor, videoSize } from '../core/exportSize.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
+import { projectRow } from './projectRow.js';
 
 const L = {
   pt: { material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda. Guarda o fundo transparente.', t_jpg: 'O mais leve pra mandar e postar. Não guarda transparência.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
@@ -116,6 +117,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     els.push(b.el);
   }
   els.push(...extra);
+  els.push(...projectRow());
   const yours = hint();
   yours.textContent = tl('yours');
   els.push(yours);

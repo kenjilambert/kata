@@ -7,7 +7,8 @@ import { track } from '../core/usage.js';
 import { getLang } from '../core/i18n.js';
 import { burst } from './press.js';
 import { createButton } from './controls/button.js';
-import { setPiece } from '../core/desktop.js';
+import { setPiece, isDesktop } from '../core/desktop.js';
+import { keepProject, projectWord } from './projectRow.js';
 import { addToGallery, removeFromGallery, galleryIds, onGalleryChange, takeOpenedId, thumbFromCanvas, takePendingOpen } from '../core/gallery.js';
 import { showToast } from './toast.js';
 import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
@@ -45,8 +46,8 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const COPY_SIZE = 2000;
 
 const L = {
-  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkLost: 'Link copiado, mas a sua foto não cabe nele: quem abrir vê os ajustes numa imagem de exemplo. Pra mandar a arte pronta, baixe a imagem.', linkLostIn: 'Essa arte usava uma foto, e foto não vai no link. Os ajustes estão aqui: ponha a sua.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Essa arte veio por link e agora é sua também: mexa e mande a sua versão no botão de link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Desfazer', forward: 'Refazer', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkLost: 'Link copied, but your photo doesn’t fit in it: whoever opens it sees your settings on an example image. To send the finished art, download the image.', linkLostIn: 'This art used a photo, and photos don’t travel in the link. The settings are here: add your own.', linkBad: "The link didn't hold a valid piece", linkOpened: 'This art came by link and is now yours too: change it and send your version with the link button', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Undo', forward: 'Redo', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkLost: 'Link copiado, mas a sua foto não cabe nele: quem abrir vê os ajustes numa imagem de exemplo.', linkImg: 'Baixar imagem pra mandar', linkLostIn: 'Essa arte usava uma foto, e foto não vai no link. Os ajustes estão aqui: ponha a sua.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Essa arte veio por link e agora é sua também: mexa e mande a sua versão no botão de link', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Desfazer', forward: 'Refazer', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', save: 'Guardar na galeria', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkLost: 'Link copied, but your photo doesn’t fit in it: whoever opens it sees your settings on an example image.', linkImg: 'Download image to send', linkLostIn: 'This art used a photo, and photos don’t travel in the link. The settings are here: add your own.', linkBad: "The link didn't hold a valid piece", linkOpened: 'This art came by link and is now yours too: change it and send your version with the link button', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Undo', forward: 'Redo', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', save: 'Save to gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 
@@ -256,7 +257,12 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       if (url.length > MAX_LINK_CODE) return showToast(tl('linkBig'), { kind: 'info' });
       await navigator.clipboard.writeText(url);
       confirmIcon(linkBtn);
-      showToast(tl(lost ? 'linkLost' : 'linkOk'), { kind: lost ? 'info' : 'success', duration: lost ? 8000 : 1800 });
+      showToast(tl(lost ? 'linkLost' : 'linkOk'), {
+        kind: lost ? 'info' : 'success',
+        duration: lost ? 12000 : 1800,
+        // o link não serve pra quem só quer ver a arte: a saída fica ali mesmo
+        actions: lost ? [...(actions.png ? [[tl('linkImg'), () => actions.png()]] : []), ...(isDesktop ? [] : [[projectWord('save'), keepProject]])] : [],
+      });
     } catch (err) {
       console.error(err);
       showToast(tl('linkFail'), { kind: 'error' });
@@ -401,7 +407,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
 
 
-  setPiece({ tab: id, capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
+  setPiece({ tab: id, open: (snap) => openHere(snap), capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
   render();
   checkSaved();
   const offGallery = onGalleryChange(checkSaved);
@@ -426,6 +432,18 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       openedMsg = fromLink.noPhoto === true ? 'linkLostIn' : 'linkOpened';
       track('link', 'abriu');
     } else showToast(tl('linkBad'), { kind: 'error' });
+  }
+  // um projeto aberto por cima desta peça entra como versão nova
+  function openHere(snap) {
+    flush();
+    record();
+    restoring = true;
+    try {
+      restore(snap);
+    } catch (err) {
+      console.error(err);
+    }
+    setTimeout(() => ((restoring = false), record()), 200);
   }
   if (incoming) {
     setTimeout(() => {
@@ -493,6 +511,10 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       paused = Math.max(0, paused - 1);
     },
     isRestoring: () => restoring,
+    /** Veio peça da Galeria ou de um link. */
+    arriving: !!incoming,
+    /** Ninguém mexeu nesta aba ainda: o que está na tela é só o exemplo. */
+    isFresh: () => !st.touched && st.list.length <= (st.base || 1),
     listenKeys() {
       return bindShortcuts(
         { ...actions, undo: () => step(-1), redo: () => step(1), save: saveToGallery, copy: exportBlob && copyImage, stage },

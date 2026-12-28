@@ -19,7 +19,8 @@ import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { hooks, isDesktop } from '../../core/desktop.js';
 import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
 import { EFFECT_WORDS } from '../../core/nicknames.js';
-import { workPhotos } from '../../core/work.js';
+import { workPhotos, loadWork, wasReloaded } from '../../core/work.js';
+import { noteLastPhoto, lastPhoto } from '../../core/lastPhoto.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -1332,6 +1333,7 @@ export const studioModule = {
         let id = null;
         try {
           id = await savePhoto(small);
+          noteLastPhoto(id);
         } catch (err) {
           console.warn('Foto: sem guardar', err);
           id = Array.from({ length: 20 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -6273,6 +6275,17 @@ export const studioModule = {
       sel = 0;
       if (isVideoFile(sent)) useVideo(sent);
       else usePhoto(sent, 0);
+    } else if (!bare && untouched() && !history.arriving && !/=/.test(location.hash) && location.hash !== DAILY_HASH) bringLast();
+    // a foto que ela abriu em outra aba entra no lugar do exemplo, nunca por cima de uma peça
+    function untouched() {
+      return isExample(S.layers) && history.isFresh();
+    }
+    async function bringLast() {
+      if (wasReloaded() && (await loadWork('studio'))?.list?.length) return;
+      const blob = await lastPhoto();
+      if (!blob || !here() || !untouched()) return;
+      leaveOpening();
+      usePhoto(blob, 0);
     }
     // pedido na Galeria ou por link
     if (takeDaily() || location.hash === DAILY_HASH) {

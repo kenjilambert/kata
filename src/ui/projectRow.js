@@ -1,0 +1,58 @@
+// "Salvar projeto" e "Abrir projeto": a peça inteira num arquivo do computador.
+import { getLang } from '../core/i18n.js';
+import { isDesktop } from '../core/desktop.js';
+import { withWhy } from '../core/whyFailed.js';
+import { downloadBlob } from '../core/export.js';
+import { saveProject, openProject, PROJECT_EXT } from '../core/projectFile.js';
+import { createButton } from './controls/button.js';
+import { showToast } from './toast.js';
+
+const L = {
+  pt: {
+    save: 'Salvar projeto', open: 'Abrir projeto', hint: 'O projeto leva tudo num arquivo só: fotos, camadas, efeitos e cores. Abre em qualquer computador, e dá pra continuar editando.',
+    ok: 'Projeto salvo. Pra continuar depois, é só arrastar ele pra cá.', part: 'Projeto salvo, mas sem o vídeo ou a câmera: isso não cabe no arquivo.', opened: 'Projeto aberto', more: 'Projeto aberto. As outras {n} peças dele foram pra Galeria.',
+    bad: 'Este arquivo não é um projeto do Kata.', failS: 'Não deu pra salvar o projeto', failO: 'Não deu pra abrir o projeto',
+  },
+  en: {
+    save: 'Save project', open: 'Open project', hint: 'The project keeps everything in one file: photos, layers, effects and colors. It opens on any computer and you can keep editing.',
+    ok: 'Project saved. To pick it up later, just drag it in here.', part: 'Project saved, but without the video or camera: that doesn’t fit in the file.', opened: 'Project opened', more: 'Project opened. Its other {n} pieces went to the Gallery.',
+    bad: 'This file isn’t a Kata project.', failS: 'Couldn’t save the project', failO: 'Couldn’t open the project',
+  },
+};
+const tl = (k) => (L[getLang()] || L.pt)[k];
+export const projectWord = tl;
+const fail = (k, err) => (console.error(err), showToast(withWhy(tl(k), err, getLang()), { kind: 'error', duration: 6000 }));
+
+export const isProject = (f) => !!f?.name?.toLowerCase().endsWith(PROJECT_EXT);
+export async function keepProject() {
+  try {
+    const { blob, tab, missing } = await saveProject();
+    downloadBlob(blob, `kata-${tab === 'grid-icons' ? 'azulejo' : tab}-${new Date().toISOString().slice(0, 10)}${PROJECT_EXT}`);
+    showToast(tl(missing ? 'part' : 'ok'), { kind: missing ? 'info' : 'success', duration: 6000 });
+  } catch (err) {
+    fail('failS', err);
+  }
+}
+export async function bringProject(file) {
+  try {
+    const got = await openProject(file);
+    if (!got) return showToast(tl('bad'), { kind: 'error' });
+    if (got.more) showToast(tl('more').replace('{n}', got.more), { kind: 'success', duration: 6000 });
+    else showToast(tl('opened'), { kind: 'success', duration: 1800 });
+  } catch (err) {
+    fail('failO', err);
+  }
+}
+export function askProject() {
+  const pick = Object.assign(document.createElement('input'), { type: 'file', accept: PROJECT_EXT });
+  pick.addEventListener('change', () => pick.files[0] && bringProject(pick.files[0]));
+  pick.click();
+}
+/** Os dois botões, no fim de Exportar. O programa de computador tem os dele. */
+export function projectRow() {
+  if (isDesktop) return [];
+  const row = Object.assign(document.createElement('div'), { className: 'ob-dock-row pj-row' });
+  row.append(createButton({ label: tl('save'), onClick: keepProject, variant: 'primary' }).el, createButton({ label: tl('open'), onClick: askProject }).el);
+  const p = Object.assign(document.createElement('p'), { className: 'ob-net-hint', textContent: tl('hint') });
+  return [row, p];
+}

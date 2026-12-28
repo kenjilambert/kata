@@ -1,13 +1,14 @@
 // Atalhos de teclado iguais em toda aba, e a janelinha que lista todos.
 // Cada aba diz o que sabe fazer; tecla sem ação não faz nada nem aparece na lista.
+import { isDesktop } from '../core/desktop.js';
 import { getLang } from '../core/i18n.js';
 import { leave } from './motion.js';
 import { askGuide } from './guide.js';
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 export const actionName = tl;
@@ -41,6 +42,7 @@ export function bindShortcuts(actions, skip) {
       if (k === 'z' && !e.shiftKey) run = actions.undo;
       else if ((k === 'z' && e.shiftKey) || k === 'y') run = actions.redo;
       // com texto selecionado, Ctrl+C copia o texto
+      else if (k === 's' && !e.shiftKey && !e.repeat && !isDesktop) run = () => import('./projectRow.js').then((m) => m.keepProject());
       else if (k === 'c' && !e.shiftKey && !e.repeat && !String(getSelection() || '')) run = actions.copy;
     } else if (e.repeat) return;
     else if (actions.handSpace && k === 'l' && e.shiftKey) run = actions.lucky;
@@ -72,6 +74,7 @@ export function openShortcuts() {
     [a.lucky, a.handSpace ? ['Shift', 'L'] : [tl('space')], 'lucky'],
     [a.save, ['S'], 'save'],
     [a.png, ['E'], 'png'],
+    [active && !isDesktop, ['Ctrl', 'S'], 'project'],
     [a.copy, ['Ctrl', 'C'], 'copy'],
     [a.undo, ['Ctrl', 'Z'], 'undo'],
     [a.redo, ['Ctrl', 'Shift', 'Z'], 'redo'],

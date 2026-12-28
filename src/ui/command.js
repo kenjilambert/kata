@@ -4,6 +4,8 @@
 import { getLang } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
+import { isDesktop } from '../core/desktop.js';
+import { keepProject, askProject, projectWord } from './projectRow.js';
 import { EFFECT_WORDS } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { macKeys } from '../core/keys.js';
@@ -38,6 +40,8 @@ function doable() {
     a.copy && { name: actionName('copy'), keys: ['Ctrl', 'C'], run: a.copy },
     a.png && { name: actionName('png'), keys: ['E'], run: a.png },
     a.save && { name: actionName('save'), keys: ['S'], run: a.save },
+    !isDesktop && { name: projectWord('save'), keys: ['Ctrl', 'S'], run: keepProject },
+    !isDesktop && { name: projectWord('open'), run: askProject },
     send && { name: tl('studioSend'), run: () => send.click() },
     a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo, gap: true },
     a.redo && { name: actionName('redo'), keys: ['Ctrl', 'Shift', 'Z'], run: a.redo },

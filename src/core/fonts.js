@@ -48,6 +48,8 @@ export const loadFonts = () =>
   (first ||= run('readonly', (s) => s.getAll())
     .then((list) => Promise.all(list.map((f) => register(f.name, f.buf).catch(() => {}))))
     .catch(() => {}));
+/** O arquivo de uma fonte guardada, pra ir junto num projeto. */
+export const fontFile = async (name) => (await run('readonly', (s) => s.get(name)))?.buf || null;
 export const ownFonts = () => [...loaded].sort((a, b) => a.localeCompare(b));
 export const hasFont = (value) => !OWN_FONT.test(value) || loaded.has(value.slice(4));
 /** "own:Nome" → família pro CSS, com reserva se a fonte não estiver aqui. */

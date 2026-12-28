@@ -3,6 +3,7 @@
 import { getLang } from '../core/i18n.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 import { showToast } from './toast.js';
+import { bringProject, isProject } from './projectRow.js';
 
 const L = {
   pt: { drop: 'Solte pra abrir no Studio', bad: 'Aqui entra foto ou vídeo.' },
@@ -29,6 +30,16 @@ export function initDropToStudio(current) {
     clearTimeout(timer);
     timer = setTimeout(hide, 250); // dragover repete enquanto está em cima
   });
+  // projeto abre em qualquer aba, antes de a aba olhar o arquivo
+  window.addEventListener('drop', (e) => {
+    const p = [...(e.dataTransfer?.files || [])].find(isProject);
+    if (!p) return;
+    hide();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    document.querySelectorAll('.is-dropping, .is-drag, .drag-over').forEach((x) => x.classList.remove('is-dropping', 'is-drag', 'drag-over'));
+    bringProject(p);
+  }, true);
   window.addEventListener('drop', (e) => {
     hide();
     if (!files(e) || e.defaultPrevented) return;

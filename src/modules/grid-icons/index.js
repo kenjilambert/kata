@@ -3235,7 +3235,7 @@ export const gridIconsModule = {
     root.appendChild(stage);
     container.appendChild(root);
 
-    setPiece({ tab: 'grid-icons', capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
+    setPiece({ tab: 'grid-icons', open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');

@@ -24,6 +24,9 @@ import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { showToast } from '../../ui/toast.js';
+import { noteLastPhoto, lastPhoto } from '../../core/lastPhoto.js';
+import { loadWork, wasReloaded } from '../../core/work.js';
+import { createColorChoice } from '../../ui/colorChoice.js';
 import { savePhoto, loadPhoto, shrinkPhoto, PHOTO_ID } from '../../core/photos.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
@@ -462,6 +465,8 @@ export const textureModule = {
     });
     const offKeys = history.listenKeys();
 
+    // de que cor a foto sai
+    const choice = createColorChoice((before) => (before ? history.record() : (update(), buildSidebar(), history.record())));
     // fonte: imagem e câmera
     function stopCamera() {
       camReq++;
@@ -582,6 +587,7 @@ export const textureModule = {
             .then((id) => {
               if (srcImage !== img) return;
               srcPhoto = 'photo:' + id;
+              noteLastPhoto(id);
               if (S.source === 'image') (S.photo = srcPhoto), history?.recordSoon();
             })
             .catch((err) => console.error(err)); // sem espaço: vale só agora
@@ -593,6 +599,7 @@ export const textureModule = {
         engine.setSource(img);
         layout();
         update();
+        choice.read(img).then((ok) => ok && engine === eng && !known && S.source === 'image' && choice.float(previewWrap));
         buildSidebar();
       } catch (err) {
         console.error(err);
@@ -872,6 +879,7 @@ export const textureModule = {
           createButton({ label: tl('draw'), onClick: () => openDrawCanvas({ onConfirm: (blob) => useImage(blob), initialImageEl: srcImage || undefined }) }).el
         );
         srcEls.push(file, row, hint(srcImage ? tl('pasteHint') : tl('noImage') + ' ' + tl('pasteHint')));
+        if (srcImage) srcEls.push(choice.view());
       }
       if (S.source === 'video') {
         const file = document.createElement('input');
@@ -1179,8 +1187,16 @@ export const textureModule = {
     const takeSent = () => {
       const sent = takePendingImage();
       if (sent) (sent.type.startsWith('video/') ? useVideo : useImage)(sent);
+      return !!sent;
     };
-    takeSent();
+    // ninguém mexeu aqui ainda: a foto que ela abriu em outra aba entra no lugar do exemplo
+    if (!takeSent() && S.source === 'noise' && history.isFresh() && !history.arriving && !/=/.test(location.hash))
+      (async () => {
+        if (wasReloaded() && (await loadWork('texture'))?.list?.length) return;
+        const eng = engine;
+        const blob = await lastPhoto();
+        if (blob && engine === eng && history.isFresh()) useImage(blob);
+      })();
     window.addEventListener('kata-image', takeSent);
     cleanup.push(() => window.removeEventListener('kata-image', takeSent));
   },

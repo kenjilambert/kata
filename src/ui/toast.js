@@ -24,13 +24,27 @@ function ensureRegion() {
   return region;
 }
 
-export function showToast(message, { kind = 'info', duration = 4200 } = {}) {
+export function showToast(message, { kind = 'info', duration = 4200, actions = [] } = {}) {
   if (!message) return;
   const host = ensureRegion();
   const el = document.createElement('div');
   el.dataset.key = ++seq;
   el.className = `toast toast-${kind}`;
   el.textContent = message;
+
+  // actions: [[nome, fn]] → botões que resolvem ali mesmo
+  if (actions.length) {
+    const row = document.createElement('div');
+    row.className = 'toast-acts';
+    for (const [label, run] of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', run);
+      row.append(b);
+    }
+    el.append(row);
+  }
 
   // no máximo 3 na tela — o mais velho sai pra entrar o novo (uma rajada
   // de erros iguais não empilha uma coluna inteira).
