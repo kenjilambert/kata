@@ -75,7 +75,7 @@ export const FORMULA_IDEAS = [
   [['Ondas', 'Waves'], FORMULA_DEFAULT],
   [['Espiral', 'Spiral'], ['cos(a + r * A * 6) * r', 'sin(a + r * A * 6) * r', '1 - r * abs(B) * 0.5']],
   [['Pulso', 'Pulse'], ['x * (1 + sin(r * 24 - t) * A * 0.4)', 'y * (1 + sin(r * 24 - t) * A * 0.4)', '1 + sin(r * 24 - t) * B * 0.6']],
-  [['Degraus', 'Steps'], ['x + floor(y * 12) / 12 * A', 'y + floor(x * 12) / 12 * B', '1']],
+  [['Passos', 'Steps'], ['x + floor(y * 12) / 12 * A', 'y + floor(x * 12) / 12 * B', '1']],
   [['Pela luz', 'By light'], ['x + (l - 0.5) * A', 'y + (l - 0.5) * B', '1']],
   [['Manchas', 'Patches'], ['x + (noise(x * 6, y * 6) - 0.5) * A', 'y + (noise(y * 6, x * 6) - 0.5) * B', '1']],
 ];

@@ -175,6 +175,43 @@ export function splice(row, f, to) {
   return true;
 }
 /** Tudo que está ligado a f, pra trás e pra frente. */
+/** Copia o grupo e põe a cópia logo depois dele, já ligada: o efeito soma.
+ *  Devolve as cópias, ou null quando o grupo não é um caminho só (duas pontas,
+ *  ou nada de imagem pra passar adiante). A ordem quem acerta é o tidy. */
+export function chainCopy(row, group) {
+  const inside = (id) => group.some((f) => f.n === id);
+  const heads = group.filter((f) => !isBorn(f) && !inside(f.i));
+  const used = (f) => f.o || row.some((g) => !group.includes(g) && sources(g).includes(f.n));
+  let tails = group.filter(used);
+  if (!tails.length) tails = group.filter((f) => !group.some((g) => sources(g).includes(f.n)));
+  if (heads.length !== 1 || tails.length !== 1 || isBorn(tails[0])) return null;
+  const made = new Map();
+  for (const f of group) {
+    const c = dupe(f);
+    c.n = newId([...row, ...made.values()]);
+    made.set(f.n, c);
+  }
+  const same = (id) => made.get(id)?.n ?? id;
+  const [head, tail] = [heads[0], tails[0]];
+  for (const f of group) {
+    const c = made.get(f.n);
+    c.i = f === head ? tail.n : same(f.i);
+    if (f.j) c.j = same(f.j);
+    if (f.mm) c.mm = Object.fromEntries(Object.entries(f.mm).map(([k, v]) => [k, same(v)]));
+    delete c.o;
+  }
+  const end = made.get(tail.n).n;
+  for (const g of row) {
+    if (group.includes(g)) continue;
+    for (const k of ['i', 'j']) if (g[k] === tail.n) g[k] = end;
+    if (g.mm) g.mm = Object.fromEntries(Object.entries(g.mm).map(([k, v]) => [k, v === tail.n ? end : v]));
+  }
+  if (tail.o) (delete tail.o, (made.get(tail.n).o = true));
+  row.push(...made.values());
+  return [...made.values()];
+}
+/** Quem recebe de f, direto ou por outro. */
+export const downstream = (row, f) => row.filter((g) => g !== f && uses(row, g, f.n));
 export function linked(row, f) {
   const got = new Set([f]);
   for (let n = -1; n !== got.size; ) {

@@ -51,7 +51,7 @@ uniform float uL2Mult;    // tamanho da camada por cima (× a casa)
 uniform sampler2D uSim;   // Reação: o desenho que cresce sozinho
 uniform sampler2D uPaint; // pincel (vermelho = pintado), y pra cima
 uniform int uPaintOp;     // 0 nada, 1 inverte, 2 troca a cor, 3 apaga, 4 outro jeito
-uniform int uMode2;       // o jeito da área pintada (pincel "Outro jeito")
+uniform int uMode2;       // o jeito da área pintada (pincel "Outro modo")
 uniform sampler2D uMask;  // máscara de texto (vermelho = letra)
 uniform int uMaskOn;      // 0 nada, 1 só dentro das letras, 2 só fora
 uniform int uLevels;      // poucos tons: 0 desligado, 2 a 6

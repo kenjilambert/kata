@@ -2,29 +2,29 @@
 // Ilusão. Vale na tela, no PNG, no GIF e no vídeo. Tudo zero = nada muda.
 // [chave, pt, en, mín, máx, unidade, faixa da Sorte]
 export const FINISH = [
-  ['fZoom', 'Aproxima tudo', 'Zooms everything', -80, 400, '%'],
-  ['fTurn', 'Gira tudo', 'Turns everything', -180, 180, '°'],
-  ['fFold', 'Dobra em espelho', 'Folds in mirrors', 0, 24, '', [3, 8]],
-  ['fFrom', 'Por onde dobra', 'Where it folds', -180, 180, '°'],
-  ['fWave', 'Ondula tudo', 'Ripples everything', 0, 1000, '%', [30, 160]],
-  ['fShake', 'Treme as linhas', 'Shakes the lines', 0, 1000, '%', [20, 140]],
-  ['fPix', 'Quadradinhos', 'Little squares', 0, 60, '', [3, 9]],
-  ['fSplit', 'Separa as cores', 'Splits the colors', 0, 1000, '%', [40, 220]],
-  ['fBlur', 'Desfoca a beirada', 'Blurs the edges', 0, 200, '%', [20, 80]],
-  ['fGlow', 'Brilho em volta', 'Glow around', 0, 400, '%', [20, 70]],
+  ['fZoom', 'Zoom', 'Zoom', -80, 400, '%'],
+  ['fTurn', 'Rotação', 'Rotation', -180, 180, '°'],
+  ['fFold', 'Dobra em espelho', 'Mirror folds', 0, 24, '', [3, 8]],
+  ['fFrom', 'Ângulo da dobra', 'Fold angle', -180, 180, '°'],
+  ['fWave', 'Onda', 'Ripple', 0, 1000, '%', [30, 160]],
+  ['fShake', 'Jitter', 'Jitter', 0, 1000, '%', [20, 140]],
+  ['fPix', 'Pixelar', 'Pixelate', 0, 60, '', [3, 9]],
+  ['fSplit', 'RGB split', 'RGB split', 0, 1000, '%', [40, 220]],
+  ['fBlur', 'Blur nas bordas', 'Edge blur', 0, 200, '%', [20, 80]],
+  ['fGlow', 'Glow', 'Glow', 0, 400, '%', [20, 70]],
   ['fGrain', 'Grão', 'Grain', 0, 300, '%', [15, 70]],
-  ['fEdge', 'Cantos escuros', 'Dark corners', 0, 200, '%', [20, 80]],
-  ['fLite', 'Brilho final', 'Final brightness', -100, 100, '%'],
-  ['fCon', 'Contraste final', 'Final contrast', -80, 200, '%'],
-  ['fSat', 'Cor final', 'Final color', -100, 300, '%'],
-  ['fHue', 'Matiz final', 'Final hue', -180, 180, '°'],
+  ['fEdge', 'Vinheta', 'Vignette', 0, 200, '%', [20, 80]],
+  ['fLite', 'Brilho', 'Brightness', -100, 100, '%'],
+  ['fCon', 'Contraste', 'Contrast', -80, 200, '%'],
+  ['fSat', 'Saturação', 'Saturation', -100, 300, '%'],
+  ['fHue', 'Hue', 'Hue', -180, 180, '°'],
 ];
 // o acabamento em movimento: tudo que está ligado sobe e desce junto
 export const FINISH_LIVE = [
-  ['fPulse', 'Vai e volta', 'Comes and goes', 0, 100, '%'],
-  ['fTimes', 'Quantas vezes', 'How many times', 1, 24, ''],
-  ['fKick', 'Em pancadas', 'In beats', 0, 100, '%'],
-  ['fHear', 'Bate com a música', 'Hits with the music', 0, 100, '%'],
+  ['fPulse', 'Pulso', 'Pulse', 0, 100, '%'],
+  ['fTimes', 'Ciclos por loop', 'Cycles per loop', 1, 24, ''],
+  ['fKick', 'Pulso seco', 'Hard pulse', 0, 100, '%'],
+  ['fHear', 'Reage ao som', 'Reacts to sound', 0, 100, '%'],
 ];
 export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1 };
 export const FINISH_RANGES = Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k, , , min, max]) => [k, [min, max, 1]]));

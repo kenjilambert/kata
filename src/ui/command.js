@@ -9,7 +9,7 @@ import { currentActions, openShortcuts, toggleFullscreen, actionName } from './s
 
 const L = {
   pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
-  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', here: 'In this tab', studioSend: 'Take to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
+  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 export const findLabel = () => tl('find');

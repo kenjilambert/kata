@@ -18,7 +18,7 @@ export const PHONE_ICON = {
   brush: svg('<path d="M20 4L10 14M10 14c-3 0-3 5-7 6 5 2 10 0 10-3z"/>'),
   colors: svg('<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>'),
   format: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
-  motion: svg('<path d="M7 4l12 8-12 8z"/>'),
+  motion: svg('<g fill="currentColor" stroke="none"><path d="M3 21a14 14 0 0 1 9-13v4.500A9.500 9.500 0 0 0 7.500 21z"/><circle cx="17" cy="7" r="5"/></g>'),
   plan: svg('<path d="M3 20L20 3v17zM12 20v-3M16 20v-3"/>'),
   undo: svg('<path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/>'),
   redo: svg('<path d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/>'),

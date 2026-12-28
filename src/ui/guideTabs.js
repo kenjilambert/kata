@@ -4,19 +4,19 @@
 export const ART = ['.gi-preview-wrap', '.mo-preview-wrap', '.vt-preview-wrap'];
 export const TAB_STOPS = {
   'grid-icons': [
-    ['art', ['Azulejo faz ícones', 'Monta desenhos numa grade de formas simples. Bom pra logo, ícone e estampa.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Good for logos, icons and prints.']],
-    ['grid', ['Comece pela Grade', 'Mais casas, mais detalhe. Simetria deixa o desenho espelhado.'], ['Start with the Grid', 'More cells, more detail. Symmetry mirrors the drawing.']],
+    ['art', ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Bom pra logo, ícone e estampa.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Good for logos, icons and prints.']],
+    ['grid', ['Comece pelo Grid', 'Mais células, mais detalhe. Simetria deixa o desenho espelhado.'], ['Start with the Grid', 'More cells, more detail. Symmetry mirrors the drawing.']],
     ['reference', ['Use um desenho seu', 'Envie uma imagem ou desenhe, e o Kata refaz com as formas.'], ['Use your own drawing', 'Upload an image or draw one, and Kata rebuilds it with shapes.']],
   ],
   mosaic: [
     ['art', ['Mosaico faz estampas', 'Enche a tela inteira de formas. Bom pra fundo, papel e tecido.'], ['Mosaic makes patterns', 'Fills the whole canvas with shapes. Good for backgrounds, paper and fabric.']],
-    ['ms-density', ['Muito ou pouco cheio', 'A densidade diz quantas casas ganham uma forma.'], ['Full or empty', 'Density sets how many cells get a shape.']],
-    ['ms-seam', ['Repita sem emenda', 'Liga uma borda na outra, pra estampa repetir sem mostrar o corte.'], ['Repeat with no seam', 'Joins the edges, so the pattern repeats without a visible cut.']],
+    ['ms-density', ['Mais cheio ou mais vazio', 'A densidade diz quantas células ganham uma forma.'], ['Full or empty', 'Density sets how many cells get a shape.']],
+    ['ms-seam', ['Deixe seamless', 'Liga uma borda na outra, pra estampa repetir sem mostrar o corte.'], ['Make it seamless', 'Joins the edges, so the pattern repeats without a visible cut.']],
   ],
   texture: [
     ['art', ['Textura faz dither', 'Troca cada pedaço da imagem por um ponto ou uma forma.'], ['Texture makes dither', 'Swaps each bit of the image for a dot or a shape.']],
     ['source', ['Escolha de onde vem', 'Um noise pronto, uma imagem, um vídeo ou a sua câmera.'], ['Pick where it comes from', 'Ready-made noise, an image, a video or your camera.']],
-    ['tx-texture', ['Troque o jeito', 'Halftone, linhas, dither: cada um desenha os tons de outra forma.'], ['Change the style', 'Halftone, lines, dither: each one draws the tones in its own way.']],
+    ['tx-texture', ['Troque o modo', 'Halftone, linhas, dither: cada um desenha os tons de outra forma.'], ['Change the mode', 'Halftone, lines, dither: each one draws the tones in its own way.']],
   ],
   object: [
     ['art', ['Objeto é um cubo em 3D', 'Um cubo mágico que se mexe de verdade. Arraste pra girar.'], ['Object is a 3D cube', 'A puzzle cube that really moves. Drag to turn it.']],

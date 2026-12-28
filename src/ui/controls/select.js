@@ -41,6 +41,7 @@ export function createSelect({ label, options, value, onChange }) {
   let currentValue = value;
   let isOpen = false;
   let release = null;
+  let onGrow = null;
 
   function findOption(v) {
     return options.find((opt) => String(opt.value) === String(v));
@@ -50,14 +51,43 @@ export function createSelect({ label, options, value, onChange }) {
     triggerLabel.textContent = findOption(currentValue)?.label ?? '';
   }
 
+  // opção com "group" mora numa categoria que expande, uma aberta por vez
+  const groupOf = (v) => findOption(v)?.group;
+  let openGroup = groupOf(currentValue);
+
+  function groupRow(name) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'control-select-group';
+    row.setAttribute('aria-expanded', String(name === openGroup));
+    row.classList.toggle('has-active', name === groupOf(currentValue));
+    row.textContent = name;
+    row.addEventListener('click', () => {
+      openGroup = name === openGroup ? null : name;
+      renderOptions();
+      const again = [...panel.querySelectorAll('.control-select-group')].find((b) => b.textContent === name);
+      again.focus({ preventScroll: true });
+      onGrow?.();
+      const [p, r] = [panel.getBoundingClientRect(), again.getBoundingClientRect()];
+      if (name === openGroup) panel.scrollTop += Math.min(r.top - p.top, Math.max(0, (panel.querySelector('.is-last-in')?.getBoundingClientRect().bottom ?? 0) - p.bottom));
+    });
+    panel.appendChild(row);
+  }
+
   function renderOptions() {
     panel.innerHTML = '';
+    let last;
     options.forEach((opt, index) => {
+      if (opt.group && opt.group !== last) groupRow(opt.group);
+      last = opt.group;
+      if (opt.group && opt.group !== openGroup) return;
       const isActive = String(opt.value) === String(currentValue);
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'control-select-option';
       row.classList.toggle('active', isActive);
+      row.classList.toggle('in-group', !!opt.group);
+      row.classList.toggle('is-last-in', !!opt.group && options[index + 1]?.group !== opt.group);
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(isActive));
       row.textContent = opt.label;
@@ -93,9 +123,14 @@ export function createSelect({ label, options, value, onChange }) {
   function open() {
     if (isOpen) return;
     isOpen = true;
+    if (openGroup !== groupOf(currentValue)) {
+      openGroup = groupOf(currentValue);
+      renderOptions();
+    }
     wrap.classList.add('open');
     trigger.setAttribute('aria-expanded', 'true');
     release = anchorPanel({ trigger, panel, wrap, onSide: (up) => wrap.classList.toggle('opens-up', up), close });
+    onGrow = () => window.dispatchEvent(new Event('resize'));
   }
 
   trigger.addEventListener('click', () => (isOpen ? close() : open()));
@@ -113,6 +148,7 @@ export function createSelect({ label, options, value, onChange }) {
     el: wrap,
     set value(v) {
       currentValue = v;
+      openGroup = groupOf(v);
       updateTriggerLabel();
       renderOptions();
     },

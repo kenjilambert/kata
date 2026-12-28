@@ -18,7 +18,7 @@ export const SUMS = [
   ['Square root', 'Square root'], ['Absolute', 'Absolute'], ['Invert', 'Invert'],
 ];
 const FROM = [
-  ['Vermelho', 'Red'], ['Verde', 'Green'], ['Azul', 'Blue'], ['Luz', 'Light'], ['Matiz', 'Hue'], ['Saturação', 'Saturation'],
+  ['Vermelho', 'Red'], ['Verde', 'Green'], ['Azul', 'Blue'], ['Luz', 'Light'], ['Hue', 'Hue'], ['Saturação', 'Saturation'],
 ];
 const PARTS = [...FROM, ...FROM.map(([a, b]) => [`${a} da segunda`, `${b} of the second`]), ['Preto', 'Black'], ['Branco', 'White']];
 const TONES = Array.from({ length: 8 }, (_, i) => [`Cor ${i + 1}`, `Color ${i + 1}`]);
@@ -36,14 +36,14 @@ export const MIX = ({ r, n, s, b, d }) =>
       id: 'blend', n: ['Mix', 'Mix'], g: 'node', second: true, needs: true,
       p: [
         s('how', 'Blend mode', 'Blend mode', MIXES, 0),
-        r('mix', 'Quanto', 'Factor', 0, 100, 1, 50, '%', 30, 100),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 50, '%', 30, 100),
         b('swap', 'Trocar as duas', 'Swap the two'),
         r('gain', 'Força da segunda', 'Second image strength', 0, 400, 1, 100, '%', 80, 160),
         b('gray', 'Só a luz da segunda', 'Only the light of the second'),
         r('zoom', 'Zoom da segunda', 'Second image zoom', 10, 1600, 1, 100, '%', 80, 180),
-        r('bx', 'Segunda pro lado', 'Second image sideways', -100, 100, 1, 0, '%', -15, 15),
-        r('by', 'Segunda pra cima', 'Second image upwards', -100, 100, 1, 0, '%', -15, 15),
-        r('turn', 'Girar a segunda', 'Turn the second image', -180, 180, 1, 0, '°', -20, 20),
+        r('bx', 'Segunda: posição X', 'Second image X', -100, 100, 1, 0, '%', -15, 15),
+        r('by', 'Segunda: posição Y', 'Second image Y', -100, 100, 1, 0, '%', -15, 15),
+        r('turn', 'Segunda: rotação', 'Second image rotation', -180, 180, 1, 0, '°', -20, 20),
       ],
       glsl: `${COLOR}
         vec3 by(vec3 g,vec3 c,int k){
@@ -63,12 +63,12 @@ export const MIX = ({ r, n, s, b, d }) =>
       p: [
         s('how', 'Operação', 'Operation', SUMS, 0),
         r('val', 'Valor, ou força da segunda', 'Value, or second image strength', -400, 400, 1, 100, '%', 40, 160),
-        r('soft', 'Passagem macia', 'Soft edge', 0, 100, 1, 0, '%', 0, 40),
+        r('soft', 'Feather', 'Feather', 0, 100, 1, 0, '%', 0, 40),
         b('gray', 'Só a luz', 'Only the light'),
         b('swap', 'Trocar as duas', 'Swap the two'),
         r('mul', 'Multiplica o resultado', 'Multiplies the result', 0, 1000, 1, 100, '%', 60, 200),
         r('add', 'Soma no resultado', 'Adds to the result', -100, 100, 1, 0, '%', -20, 20),
-        r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 60, 100),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 100, '%', 60, 100),
       ],
       show: { soft: (v) => [5, 6, 9, 10, 11, 14].includes(v.how), swap: (v) => v.how < 17 },
       glsl: `
@@ -90,12 +90,12 @@ export const MIX = ({ r, n, s, b, d }) =>
       p: [
         n('n', 'Cores', 'Colors', 2, 6, 1, 4, 3, 6),
         s('how', 'Interpolação', 'Interpolation', [['Smooth', 'Smooth'], ['Linear', 'Linear'], ['Constant', 'Constant']], 0),
-        ...[0, 33, 66, 100, 100, 100].flatMap((at, i) => [r('p' + (i + 1), `Lugar da cor ${i + 1}`, `Color ${i + 1} position`, 0, 100, 1, at, '%', Math.max(0, at - 12), Math.min(100, at + 12)), s('c' + (i + 1), `Cor ${i + 1}`, `Color ${i + 1}`, TONES, i)]),
+        ...[0, 33, 66, 100, 100, 100].flatMap((at, i) => [r('p' + (i + 1), `Posição da cor ${i + 1}`, `Color ${i + 1} position`, 0, 100, 1, at, '%', Math.max(0, at - 12), Math.min(100, at + 12)), s('c' + (i + 1), `Cor ${i + 1}`, `Color ${i + 1}`, TONES, i)]),
         r('rep', 'Repetir', 'Repeat', 100, 4000, 1, 100, '%', 100, 300),
-        r('slide', 'Deslizar', 'Slide', -100, 100, 1, 0, '%', -20, 20),
+        r('slide', 'Offset', 'Offset', -100, 100, 1, 0, '%', -20, 20),
         b('flip', 'Inverter', 'Flip'),
-        n('run', 'Voltas em movimento', 'Laps in motion', 0, 8, 1, 0, 0, 2),
-        r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 70, 100),
+        n('run', 'Ciclos por loop', 'Cycles per loop', 0, 8, 1, 0, 0, 2),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 100, '%', 70, 100),
         n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
       ],
       show: Object.fromEntries([3, 4, 5, 6].flatMap((i) => [['p' + i, (v) => v.n >= i], ['c' + i, (v) => v.n >= i]])),
@@ -115,15 +115,15 @@ export const MIX = ({ r, n, s, b, d }) =>
         r('from', 'A partir de', 'From', 0, 100, 1, 50, '%', 20, 70),
         r('to', 'Até', 'Up to', 0, 100, 1, 100, '%', 80, 100),
         s('tone', 'Qual cor', 'Which color', TONES, 2),
-        r('near', 'Quanto parecida', 'How close', 0, 200, 1, 40, '%', 20, 70),
+        r('near', 'Tolerância', 'Tolerance', 0, 200, 1, 40, '%', 20, 70),
         n('icon', 'Qual forma', 'Which shape', 1, 16, 1, 1),
         r('size', 'Tamanho', 'Size', 1, 1000, 1, 60, '%', 30, 100),
         r('flat', 'Achatado', 'Flattened', -100, 100, 1, 0, '%', -40, 40),
         r('angle', 'Ângulo', 'Angle', -180, 180, 1, 0, '°', -45, 45),
         r('x', 'Lado', 'Side', -100, 100, 1, 0, '%', -20, 20),
         r('y', 'Altura', 'Height', -100, 100, 1, 0, '%', -20, 20),
-        r('soft', 'Borda macia', 'Soft edge', 0, 100, 1, 4, '%', 0, 30),
-        r('blur', 'Junta pedacinhos', 'Joins small bits', 0, 100, 1, 0, '%', 0, 20),
+        r('soft', 'Feather', 'Feather', 0, 100, 1, 4, '%', 0, 30),
+        r('blur', 'Limpar pontinhos', 'Clean up specks', 0, 100, 1, 0, '%', 0, 20),
         b('inv', 'Inverter', 'Invert'),
         n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
       ],
@@ -149,16 +149,16 @@ export const MIX = ({ r, n, s, b, d }) =>
     {
       id: 'range', n: ['Map range', 'Map range'], g: 'node',
       p: [
-        r('a', 'Preto vem de', 'Black comes from', 0, 100, 1, 0, '%', 0, 30),
-        r('b', 'Branco vem de', 'White comes from', 0, 100, 1, 100, '%', 70, 100),
-        r('mid', 'Meio', 'Middle', -100, 100, 1, 0, '%', -40, 40),
-        r('c', 'Preto vira', 'Black becomes', 0, 100, 1, 0, '%', 0, 20),
-        r('d', 'Branco vira', 'White becomes', 0, 100, 1, 100, '%', 80, 100),
-        n('steps', 'Degraus', 'Steps', 0, 32, 1, 0, 0, 8),
+        r('a', 'From min', 'From min', 0, 100, 1, 0, '%', 0, 30),
+        r('b', 'From max', 'From max', 0, 100, 1, 100, '%', 70, 100),
+        r('mid', 'Tons médios', 'Midtones', -100, 100, 1, 0, '%', -40, 40),
+        r('c', 'To min', 'To min', 0, 100, 1, 0, '%', 0, 20),
+        r('d', 'To max', 'To max', 0, 100, 1, 100, '%', 80, 100),
+        n('steps', 'Passos', 'Steps', 0, 32, 1, 0, 0, 8),
         b('gray', 'Só a luz', 'Only the light'),
         b('inv', 'Inverter', 'Invert'),
         r('blur', 'Blur', 'Blur', 0, 100, 1, 0, '%', 0, 20),
-        r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 70, 100),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 100, '%', 70, 100),
       ],
       mip: true,
       glsl: `
@@ -169,10 +169,10 @@ export const MIX = ({ r, n, s, b, d }) =>
     {
       id: 'canais', n: ['Canais', 'Channels'], g: 'node', second: true,
       p: [
-        s('r', 'O vermelho recebe', 'Red receives', PARTS, 0), s('g', 'O verde recebe', 'Green receives', PARTS, 1), s('b', 'O azul recebe', 'Blue receives', PARTS, 2),
-        r('kr', 'Quanto vermelho', 'How much red', -200, 400, 1, 100, '%', 60, 140), r('kg', 'Quanto verde', 'How much green', -200, 400, 1, 100, '%', 60, 140), r('kb', 'Quanto azul', 'How much blue', -200, 400, 1, 100, '%', 60, 140),
+        s('r', 'Canal vermelho', 'Red channel', PARTS, 0), s('g', 'Canal verde', 'Green channel', PARTS, 1), s('b', 'Canal azul', 'Blue channel', PARTS, 2),
+        r('kr', 'Intensidade do vermelho', 'Red amount', -200, 400, 1, 100, '%', 60, 140), r('kg', 'Intensidade do verde', 'Green amount', -200, 400, 1, 100, '%', 60, 140), r('kb', 'Intensidade do azul', 'Blue amount', -200, 400, 1, 100, '%', 60, 140),
         b('hsv', 'Ler como HSL', 'Read as HSL'),
-        r('mix', 'Quanto', 'Factor', 0, 100, 1, 100, '%', 70, 100),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 100, '%', 70, 100),
       ],
       glsl: `
         vec3 toHsv(vec3 c){ float x=max(c.r,max(c.g,c.b)), d=x-min(c.r,min(c.g,c.b)), h=0.; if(d>1e-4){ if(x==c.r) h=(c.g-c.b)/d; else if(x==c.g) h=2.+(c.b-c.r)/d; else h=4.+(c.r-c.g)/d; } return vec3(fract(h/6.+1.),x>0.?d/x:0.,x); }
@@ -192,9 +192,9 @@ export const MIX = ({ r, n, s, b, d }) =>
         r('sy', 'Comprimento', 'Length', 5, 800, 1, 100, '%', 60, 160),
         r('skew', 'Skew', 'Skew', -200, 200, 1, 0, '%', -30, 30),
         s('out', 'Fora da imagem', 'Outside the image', [['Espelha', 'Mirrors'], ['Repete', 'Repeats'], ['Estica a borda', 'Stretches the edge'], ['Preto', 'Black'], ['Fica a de antes', 'Keeps the original']], 0),
-        b('fx', 'Virar de lado', 'Flip sideways'),
-        b('fy', 'Virar de ponta-cabeça', 'Flip upside down'),
-        n('spin', 'Voltas em movimento', 'Laps in motion', -8, 8, 1, 0, 0, 1),
+        b('fx', 'Flip horizontal', 'Flip horizontal'),
+        b('fy', 'Flip vertical', 'Flip vertical'),
+        n('spin', 'Ciclos por loop', 'Cycles per loop', -8, 8, 1, 0, 0, 1),
       ],
       glsl: `
         vec4 fx(vec2 uv){ vec2 p=(uv-.5)*uRes-vec2($x,-$y)*.01*uRes; p=rot(radians($angle)+(uMv>0.?floor($spin+.5)*uPh:0.))*p; p.x+=p.y*$skew*.01;
@@ -206,7 +206,7 @@ export const MIX = ({ r, n, s, b, d }) =>
     {
       id: 'value', n: ['Valor ou cor', 'Value or color'], g: 'node', born: true, ramp: 'order',
       p: [
-        s('kind', 'O que é', 'What it is', [['Cinza', 'Gray'], ['Cor do tema', 'Theme color']], 0),
+        s('kind', 'Tipo', 'Type', [['Cinza', 'Gray'], ['Cor do tema', 'Theme color']], 0),
         r('v', 'Valor', 'Value', 0, 100, 1, 50, '%', 20, 80),
         s('c', 'Qual cor', 'Which color', TONES, 2),
         n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
@@ -217,13 +217,13 @@ export const MIX = ({ r, n, s, b, d }) =>
     {
       id: 'photo', n: ['Outra foto', 'Another photo'], g: 'node', born: true, pic: true, mip: true,
       p: [
-        s('fit', 'Encaixe', 'Fit', [['Cobre tudo', 'Covers all'], ['Cabe inteira', 'Fits whole']], 0),
+        s('fit', 'Ajuste', 'Fit', [['Fill', 'Fill'], ['Fit', 'Fit']], 0),
         r('zoom', 'Tamanho', 'Size', 5, 1600, 1, 100, '%', 80, 180),
         r('x', 'Lado', 'Side', -200, 200, 1, 0, '%', -20, 20),
         r('y', 'Altura', 'Height', -200, 200, 1, 0, '%', -20, 20),
         r('angle', 'Ângulo', 'Angle', -180, 180, 1, 0, '°', -30, 30),
         s('out', 'Fora da foto', 'Outside the photo', [['Preto', 'Black'], ['Espelha', 'Mirrors'], ['Repete', 'Repeats']], 0),
-        b('fx', 'Virar de lado', 'Flip sideways'),
+        b('fx', 'Flip horizontal', 'Flip horizontal'),
       ],
       glsl: `uniform sampler2D uL; uniform int uLutOn;
         vec4 fx(vec2 uv){ if(uLutOn==0) return S(uv); vec2 z=vec2(textureSize(uL,0)); float k=$fit<.5?max(uRes.x/z.x,uRes.y/z.y):min(uRes.x/z.x,uRes.y/z.y);

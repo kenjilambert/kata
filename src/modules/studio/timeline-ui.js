@@ -176,8 +176,8 @@ export function createTimeline(K) {
     clock.className = 'ph-clock';
     const opts = [
       { value: '', label: tl('tlAdd') },
-      ...Object.keys(LAYER_MOVES).map((k) => ({ value: 'l:' + k, label: `${K.nameOf(layer)}: ${tl('m_' + k)}` })),
-      ...(fx ? FX[fx.id].p.filter(canMod).map((p) => ({ value: 'f:' + p.k, label: `${nm(FX[fx.id].n)}: ${nm(p.n)}` })) : []),
+      ...Object.keys(LAYER_MOVES).map((k) => ({ value: 'l:' + k, label: tl('m_' + k), group: K.nameOf(layer) })),
+      ...(fx ? FX[fx.id].p.filter(canMod).map((p) => ({ value: 'f:' + p.k, label: nm(p.n), group: nm(FX[fx.id].n) })) : []),
     ];
     const add = K.select({ label: tl('tlAdd'), options: opts, value: '', onChange: (v) => v && addTrack(v[0] === 'l' ? layer : fx, v.slice(2)) });
     const head = div(

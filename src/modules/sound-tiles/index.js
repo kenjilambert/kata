@@ -38,9 +38,9 @@ import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 // textos só desta aba (pt/en)
 const L = {
   pt: {
-    look: 'Desenho', bars: 'Barras', middle: 'Do meio', line: 'Linha', circle: 'Círculo', rings: 'Anéis', scatter: 'Sorteado',
-    rise: 'Rapidez pra subir', fall: 'Rapidez pra descer', floor: 'Altura mínima', gap: 'Vão entre as barras', thick: 'Grossura da linha', hole: 'Buraco no meio', spin: 'Girar o círculo', block: 'Tamanho do bloco',
-    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias', contrast: 'Contraste', none: 'Sem vão', every: '1 a cada {n}',
+    look: 'Visual', bars: 'Barras', middle: 'Do meio', line: 'Linha', circle: 'Círculo', rings: 'Anéis', scatter: 'Aleatório',
+    rise: 'Rapidez pra subir', fall: 'Rapidez pra descer', floor: 'Altura mínima', gap: 'Espaço entre as barras', thick: 'Espessura da linha', hole: 'Buraco no meio', spin: 'Girar o círculo', block: 'Tamanho do bloco',
+    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Grão', empty: 'Células vazias', contrast: 'Contraste', none: 'Sem espaço', every: '1 a cada {n}',
     tapPlay: 'Áudio pronto. Aperte o play.',
     fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).',
     lucky: 'Sorte',
@@ -53,8 +53,8 @@ const L = {
     pngFail: 'Não deu pra gerar a imagem. Tente um tamanho menor.',
   },
   en: {
-    look: 'Drawing', bars: 'Bars', middle: 'Middle', line: 'Line', circle: 'Circle', rings: 'Rings', scatter: 'Scattered',
-    rise: 'Rise speed', fall: 'Fall speed', floor: 'Lowest height', gap: 'Gap between bars', thick: 'Line thickness', hole: 'Hole in the middle', spin: 'Turn the circle', block: 'Block size',
+    look: 'Look', bars: 'Bars', middle: 'Middle', line: 'Line', circle: 'Circle', rings: 'Rings', scatter: 'Random',
+    rise: 'Rise speed', fall: 'Fall speed', floor: 'Lowest height', gap: 'Gap between bars', thick: 'Line thickness', hole: 'Hole in the middle', spin: 'Rotate the circle', block: 'Block size',
     detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells', contrast: 'Contrast', none: 'No gap', every: '1 in every {n}',
     tapPlay: 'Audio ready. Press play.',
     fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG).",

@@ -13,10 +13,10 @@ export const SCREEN = ({ r, n, s, b, d }) => [
     p: [
       r('size', 'Tamanho do fósforo', 'Phosphor size', 2, 60, 0.5, 9, 'px', 6, 16),
       s('kind', 'Fósforo', 'Phosphor', [['Bolinhas', 'Dots'], ['Barrinhas', 'Slots'], ['Listras', 'Stripes']], 0),
-      r('disp', 'Cores fora do lugar', 'Color shift', 0, 400, 1, 60, '%', 0, 160),
+      r('disp', 'RGB split', 'RGB split', 0, 400, 1, 60, '%', 0, 160),
       r('gain', 'Luz', 'Light', 20, 400, 1, 135, '%', 100, 210),
       r('glow', 'Glow', 'Glow', 0, 400, 1, 100, '%', 60, 180),
-      r('reach', 'Alcance do glow', 'Glow reach', 5, 300, 1, 70, '%', 40, 130),
+      r('reach', 'Raio do glow', 'Glow radius', 5, 300, 1, 70, '%', 40, 130),
       r('streak', 'Glow riscado', 'Glow streaks', 0, 100, 1, 45, '%', 15, 80),
       r('curve', 'Vidro curvo', 'Curved glass', 0, 100, 1, 0, '%', 0, 35),
       r('roll', 'Faixa que passa', 'Rolling band', 0, 100, 1, 20, '%', 0, 45),
@@ -38,11 +38,11 @@ export const SCREEN = ({ r, n, s, b, d }) => [
     id: 'bands', g: 'dither', n: ['Forma por tom', 'Shape by tone'], icons: true, mip: true, ramp: 'order',
     p: [r('cell', 'Tamanho do ponto', 'Dot size', 4, 200, 1, 26, 'px', 14, 40),
       n('a', 'Forma: pretos', 'Shape: blacks', 1, 16, 1, 1), r('as', 'Pretos: tamanho', 'Blacks: size', 0, 200, 1, 22, '%', 0, 45), n('b', 'Forma: escuros', 'Shape: darks', 1, 16, 1, 2), r('bs', 'Escuros: tamanho', 'Darks: size', 0, 200, 1, 52, '%', 35, 70),
-      n('c', 'Forma: meio', 'Shape: midtones', 1, 16, 1, 3), r('cs', 'Meio: tamanho', 'Midtones: size', 0, 200, 1, 78, '%', 60, 100), n('e', 'Forma: claros', 'Shape: lights', 1, 16, 1, 4), r('es', 'Claros: tamanho', 'Lights: size', 0, 200, 1, 100, '%', 85, 120), n('w', 'Forma: brancos', 'Shape: whites', 1, 16, 1, 5), r('ws', 'Brancos: tamanho', 'Whites: size', 0, 200, 1, 118, '%', 95, 145),
-      s('turn', 'Giro', 'Turn', [['Parado', 'None'], ['Sorteado', 'Random'], ['Pelo tom', 'By tone']], 1), r('con', 'Contraste', 'Contrast', 20, 400, 5, 130, '%', 100, 190), s('col', ...COLORS, 0), d()],
+      n('c', 'Forma: médios', 'Shape: midtones', 1, 16, 1, 3), r('cs', 'Médios: tamanho', 'Midtones: size', 0, 200, 1, 78, '%', 60, 100), n('e', 'Forma: claros', 'Shape: lights', 1, 16, 1, 4), r('es', 'Claros: tamanho', 'Lights: size', 0, 200, 1, 100, '%', 85, 120), n('w', 'Forma: brancos', 'Shape: whites', 1, 16, 1, 5), r('ws', 'Brancos: tamanho', 'Whites: size', 0, 200, 1, 118, '%', 95, 145),
+      s('turn', 'Rotação', 'Rotation', [['Parado', 'None'], ['Sorteado', 'Random'], ['Pelo tom', 'By tone']], 1), r('con', 'Contraste', 'Contrast', 20, 400, 5, 130, '%', 100, 190), s('col', ...COLORS, 0), d()],
     // onde uma faixa acaba e a outra começa: entram depois do Acabamento,
     // porque a posição de cada controle fica guardada nas peças
-    late: [r('t1', 'Pretos vão até', 'Blacks end at', 0, 100, 1, 20, '%', 12, 30), r('t2', 'Escuros vão até', 'Darks end at', 0, 100, 1, 40, '%', 32, 50), r('t3', 'Meio vai até', 'Midtones end at', 0, 100, 1, 60, '%', 52, 70), r('t4', 'Claros vão até', 'Lights end at', 0, 100, 1, 80, '%', 72, 92)],
+    late: [r('t1', 'Pretos vão até', 'Blacks end at', 0, 100, 1, 20, '%', 12, 30), r('t2', 'Escuros vão até', 'Darks end at', 0, 100, 1, 40, '%', 32, 50), r('t3', 'Médios vão até', 'Midtones end at', 0, 100, 1, 60, '%', 52, 70), r('t4', 'Claros vão até', 'Lights end at', 0, 100, 1, 80, '%', 72, 92)],
     glsl: `${TONE} vec4 fx(vec2 uv){ float w=max(3.,uP[0]*uU); vec2 g=uv*uRes/w, id=floor(g), f=g-id; vec3 c=SL((id+.5)*w/uRes,max(0.,log2(w)-.5)).rgb; float l=clamp((lum(c)-.5)*uP[12]*.01+.5,0.,.999); float t1=$t1*.01, t2=max(t1,$t2*.01), t3=max(t2,$t3*.01), t4=max(t3,$t4*.01); int B=l<t1?0:l<t2?1:l<t3?2:l<t4?3:4; float h=hash(id+uP[14]); float z=uP[2+B*2]*.01*(1.+uMv*.35*sin(uPh+h*${TAU}));
         int L=int(mod(uP[1+B*2]-1.,float(max(1,uIn)))), T=int(uP[11]); float a=T==1?floor(h*4.)*1.5707963:T==2?l*3.14159:0.; vec2 q=rot(a)*(f-.5)/max(.02,z); float m=max(abs(q.x),abs(q.y))<.5?smoothstep(uCov[L]+.07,uCov[L]-.07,icon(q+.5,L)):0.; vec3 ink=int(uP[13])==1?min(vec3(1.),c*1.25+.06):toneR(.3+l*.72); return vec4(mix(uBg,ink,m),1.); }`,
   },
@@ -62,7 +62,7 @@ export const SCREEN = ({ r, n, s, b, d }) => [
   {
     // luz que passa pela foto antes de pontilhar: parado, o desenho ganha vida
     id: 'shimmer', g: 'time', n: ['Cintilar', 'Shimmer'], mip: true,
-    p: [r('amt', 'Força', 'Strength', 0, 300, 1, 70, '%', 100, 260), s('kind', 'Jeito', 'Style', [['Chiado fino', 'Fine noise'], ['Varredura', 'Sweep'], ['Anéis', 'Rings'], ['Ondas', 'Waves'], ['Blocos', 'Blocks'], ['Chuva', 'Rain'], ['Faixas', 'Bands'], ['Pulso', 'Pulse']], 0), r('size', 'Tamanho', 'Size', 1, 300, 1, 40, '%', 15, 90), r('ang', 'Ângulo', 'Angle', -180, 180, 1, 25, '°'),
+    p: [r('amt', 'Força', 'Strength', 0, 300, 1, 70, '%', 100, 260), s('kind', 'Modo', 'Mode', [['Noise fino', 'Fine noise'], ['Varredura', 'Sweep'], ['Anéis', 'Rings'], ['Ondas', 'Waves'], ['Blocos', 'Blocks'], ['Chuva', 'Rain'], ['Faixas', 'Bands'], ['Pulso', 'Pulse']], 0), r('size', 'Tamanho', 'Size', 1, 300, 1, 40, '%', 15, 90), r('ang', 'Ângulo', 'Angle', -180, 180, 1, 25, '°'),
       s('on', 'Acende', 'Lights up', [['Tudo', 'Everything'], ['Os claros', 'Lights'], ['Os escuros', 'Darks']], 0), s('how', 'O que faz', 'What it does', [['Clareia e escurece', 'Lightens and darkens'], ['Só clareia', 'Only lightens']], 0), d()],
     glsl: `vec4 fx(vec2 uv){ vec3 c=S(uv).rgb; float l=lum(c), t=TURN*uPh/${TAU}, z=uP[2]*.01, v=0.; vec2 p=Q(uv), dr=vec2(cos(radians(uP[3])),sin(radians(uP[3]))); int K=int(uP[1]);
         if(K==0){ float s=max(1.,uU*(1.+z*4.)); vec2 g=floor(uv*uRes/s), o=floor(vec2(hash(vec2(floor(t*24.+.01),uP[6])),hash(vec2(floor(t*24.+.01),uP[6]+7.)))*64.); v=texelFetch(uNoise,ivec2(mod(g+o,64.)),0).r*2.-1.; }
@@ -92,7 +92,7 @@ export const SCREEN = ({ r, n, s, b, d }) => [
   {
     // anéis de pétalas em volta do assunto, cada uma com a cor do seu lugar
     id: 'petals', g: 'kata', n: ['Pétalas', 'Petals'], mip: true, ramp: 'order',
-    p: [n('n', 'Pétalas por volta', 'Petals per ring', 3, 80, 1, 26, 14, 40), n('k', 'Voltas', 'Rings', 1, 40, 1, 14, 8, 20), r('fat', 'Gordura', 'Width', 20, 200, 1, 105, '%', 75, 135), s('kind', 'Ponta', 'Tip', [['Redonda', 'Round'], ['Pontuda', 'Pointed'], ['Reta', 'Flat']], 0), r('turn', 'Torção', 'Twist', -200, 200, 1, 25, '%', -70, 70), r('sh', 'Volume', 'Shading', 0, 200, 1, 75, '%', 35, 125), s('col', ...COLORS, 0), d()],
+    p: [n('n', 'Pétalas por volta', 'Petals per ring', 3, 80, 1, 26, 14, 40), n('k', 'Voltas', 'Rings', 1, 40, 1, 14, 8, 20), r('fat', 'Largura', 'Width', 20, 200, 1, 105, '%', 75, 135), s('kind', 'Ponta', 'Tip', [['Redonda', 'Round'], ['Pontuda', 'Pointed'], ['Reta', 'Flat']], 0), r('turn', 'Torção', 'Twist', -200, 200, 1, 25, '%', -70, 70), r('sh', 'Volume', 'Shading', 0, 200, 1, 75, '%', 35, 125), s('col', ...COLORS, 0), d()],
     glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float N=uP[0], K=uP[1], rr=length(p), M=max(uRes.x,uRes.y); float R=.78/K; vec3 o=uBg; float i0=floor(rr/R);
         // de fora pra dentro: a volta de dentro cobre a de fora
         for(int j=1;j>=-2;j--){ float i=i0+float(j); if(i<0.) continue; float tw=i*.5+uP[4]*.004*i+TURN*uPh/${TAU}*(mod(i,2.)<.5?1.:-1.)*(uMv>0.?1.:0.); float a=atan(p.y,p.x)/${TAU}*N+tw, c=floor(a), f=a-c-.5; float ra=i*R, len=R*2.05, y=(rr-ra+R*.55)/len; if(y<0.||y>1.) continue; float wide=max(.0001,(ra+R*.6)*${TAU}/N*.5*uP[2]*.0125), x=f*${TAU}/N*max(rr,R*.2)/wide; int T=int(uP[3]); float prof=T==0?sqrt(max(0.,1.-pow(max(0.,y-.55)/.45,2.)))*smoothstep(0.,.35,y+.12):T==1?smoothstep(0.,.5,y+.1)*(1.-smoothstep(.45,1.,y)):smoothstep(0.,.4,y+.12)*step(y,.93); float e=2.2/(M*wide); float m=smoothstep(prof+e,prof-e,abs(x)); if(prof<=.001) m=0.;

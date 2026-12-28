@@ -17,6 +17,9 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
   const still = (el) => {
     const b = el.getBoundingClientRect();
     const [w, h] = [el.offsetWidth, el.offsetHeight];
+    // no Tema a lista vai de seta a seta: só a largura do botão cortava os nomes
+    const row = el.closest('.theme-row')?.getBoundingClientRect();
+    if (row) return { left: row.left, top: b.top - (h - b.height) / 2, width: row.width, bottom: b.top - (h - b.height) / 2 + h };
     const [left, top] = [b.left - (w - b.width) / 2, b.top - (h - b.height) / 2];
     return { left, top, width: w, bottom: top + h };
   };

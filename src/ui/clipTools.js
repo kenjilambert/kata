@@ -9,7 +9,7 @@ import { showToast } from './toast.js';
 
 const L = {
   pt: { cut: 'Cortar o vídeo', from: 'Começo', to: 'Fim', speed: 'Velocidade', bounce: 'Vai e volta', secs: '{a} s a {b} s', out: '{n} s', long: 'O vai e volta usa até {n} s do trecho, sem som.', no: 'Este navegador não monta o vai e volta.', fail: 'Não deu pra montar o vai e volta.' },
-  en: { cut: 'Trim the video', from: 'Start', to: 'End', speed: 'Speed', bounce: 'Back and forth', secs: '{a} s to {b} s', out: '{n} s', long: 'Back and forth uses up to {n} s of the piece, without sound.', no: "This browser can't make back and forth.", fail: "Couldn't make back and forth." },
+  en: { cut: 'Trim the video', from: 'Start', to: 'End', speed: 'Speed', bounce: 'Ping-pong', secs: '{a} s to {b} s', out: '{n} s', long: 'Ping-pong uses up to {n} s of the clip, without sound.', no: "This browser can't do ping-pong.", fail: "Couldn't make the ping-pong." },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 const MAX_BOUNCE = 8;

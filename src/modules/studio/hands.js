@@ -483,7 +483,7 @@ export function createHands(K) {
     }
     if (tool === 'fxbrush')
       return [
-        K.select({ label: tl('fxbWhich'), options: GROUPS.flatMap(([g]) => EFFECTS.filter((x) => x.g === g).map((x) => ({ value: x.id, label: nm(x.n) }))), value: S.fxb, onChange: (v) => ((S.fxb = v), K.buildSidebar()) }),
+        K.select({ label: tl('fxbWhich'), options: GROUPS.flatMap(([g, ...name]) => EFFECTS.filter((x) => x.g === g).map((x) => ({ value: x.id, label: nm(x.n), group: nm(name) }))), value: S.fxb, onChange: (v) => ((S.fxb = v), K.buildSidebar()) }),
         brush(),
         rub('fxbRub'),
         K.hint(tl('fxbHint')),

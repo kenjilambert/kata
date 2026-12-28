@@ -33,14 +33,14 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 
 const L = {
   pt: {
-    form: 'Desenho', cloud: 'Manchas', linear: 'Reta', circle: 'Círculo', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado',
-    bands: 'Quantas faixas', cx: 'Centro na horizontal', cy: 'Centro na vertical', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
-    levels: 'Degraus', smooth: 'Liso', jitter: 'Granulado', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Casas vazias', soft: 'Misturar as cores',
+    form: 'Tipo', cloud: 'Manchas', linear: 'Linear', circle: 'Radial', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado',
+    bands: 'Número de faixas', cx: 'Centro X', cy: 'Centro Y', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
+    levels: 'Níveis', smooth: 'Contínuo', jitter: 'Grão', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Células vazias', soft: 'Misturar as cores',
     lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
-    form: 'Drawing', cloud: 'Blobs', linear: 'Straight', circle: 'Circle', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed',
-    bands: 'How many bands', cx: 'Center, sideways', cy: 'Center, up and down', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
-    levels: 'Steps', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
+    form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed',
+    bands: 'Number of bands', cx: 'Center X', cy: 'Center Y', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
+    levels: 'Levels', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
     lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];

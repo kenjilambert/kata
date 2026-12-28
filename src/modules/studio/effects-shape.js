@@ -8,8 +8,8 @@ const COLORS = ['Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo']]]
 export const SHAPE = ({ r, n, s, d }) => [
   {
     id: 'quads', g: 'kata', n: ['Quadros que se dividem', 'Splitting squares'], icons: true, mip: true, ramp: 'order',
-    p: [n('n', 'Quadros grandes', 'Big squares', 1, 24, 1, 4, 2, 7), n('lv', 'Divisões', 'Splits', 0, 6, 1, 4, 3, 5), r('thr', 'Quanto detalhe divide', 'Detail needed to split', 1, 100, 1, 14, '%', 8, 26),
-      s('kind', 'Dentro de cada um', 'Inside each one', [['Formas do Kata', 'Kata shapes'], ['Quadrado', 'Square'], ['Bola', 'Dot'], ['Cor cheia', 'Solid color']], 0), r('gap', 'Vão', 'Gap', 0, 80, 1, 6, '%', 0, 16), s('col', ...COLORS, 0), d()],
+    p: [n('n', 'Quadros grandes', 'Big squares', 1, 24, 1, 4, 2, 7), n('lv', 'Subdivisões', 'Subdivisions', 0, 6, 1, 4, 3, 5), r('thr', 'Quanto detalhe divide', 'Detail needed to split', 1, 100, 1, 14, '%', 8, 26),
+      s('kind', 'Dentro de cada um', 'Inside each one', [['Formas do Kata', 'Kata shapes'], ['Quadrado', 'Square'], ['Bola', 'Dot'], ['Cor cheia', 'Solid color']], 0), r('gap', 'Espaço', 'Gap', 0, 80, 1, 6, '%', 0, 16), s('col', ...COLORS, 0), d()],
     glsl: `${TONE} vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0]; vec2 q=Q(uv)+.5; float th=uP[2]*.006*(1.+uMv*.55*sin(uPh)); vec3 c=vec3(0.);
         for(int i=0;i<7;i++){ vec2 id=floor(q*z); float l=max(0.,log2(M/z)-1.); vec2 o=(id+.5)/z-.5; c=SL(iQ(o),l).rgb; if(i>=int(uP[1])) break; float e=.27/z, k=max(0.,l-1.);
           float v=max(max(distance(c,SL(iQ(o+vec2(e,e)),k).rgb),distance(c,SL(iQ(o+vec2(-e,e)),k).rgb)),max(distance(c,SL(iQ(o+vec2(e,-e)),k).rgb),distance(c,SL(iQ(o-e),k).rgb))); if(v<th+hash(id+z)*th*.5) break; z*=2.; }
@@ -21,7 +21,7 @@ export const SHAPE = ({ r, n, s, d }) => [
   },
   {
     id: 'vitral', g: 'kata', n: ['Vitral', 'Stained glass'], mip: true, ramp: 'order',
-    p: [n('n', 'Pedaços', 'Pieces', 2, 90, 1, 16, 9, 30), r('jit', 'Bagunça', 'Irregularity', 0, 100, 1, 85, '%', 55, 100), r('lead', 'Chumbo', 'Lead lines', 0, 100, 1, 18, '%', 8, 34), r('con', 'Contraste', 'Contrast', 20, 400, 5, 130, '%', 100, 190),
+    p: [n('n', 'Pedaços', 'Pieces', 2, 90, 1, 16, 9, 30), r('jit', 'Irregularidade', 'Irregularity', 0, 100, 1, 85, '%', 55, 100), r('lead', 'Chumbo', 'Lead lines', 0, 100, 1, 18, '%', 8, 34), r('con', 'Contraste', 'Contrast', 20, 400, 5, 130, '%', 100, 190),
       r('lit', 'Luz atravessando', 'Light through', 0, 200, 1, 70, '%', 30, 120), s('col', ...COLORS, 0), d()],
     glsl: `${TONE} vec2 pt(vec2 i){ vec2 h=vec2(hash(i+uP[6]),hash(i*1.7+uP[6]+5.)); float a=TURN*(uPh+h.x*6.2831853); return .5+(h-.5)*uP[1]*.0092+uMv*.13*vec2(cos(a),sin(a)); }
       vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0]; vec2 q=Q(uv)*z, i0=floor(q), f=q-i0, best=vec2(0.), bo=vec2(0.); float dm=9.;
@@ -32,7 +32,7 @@ export const SHAPE = ({ r, n, s, d }) => [
   },
   {
     id: 'facets', g: 'break', n: ['Triângulos', 'Triangles'], mip: true, ramp: 'order',
-    p: [n('n', 'Triângulos', 'Triangles', 2, 90, 1, 14, 8, 26), r('jit', 'Bagunça', 'Irregularity', 0, 100, 1, 70, '%', 35, 100), r('fold', 'Dobra', 'Fold', 0, 200, 1, 80, '%', 35, 140), r('line', 'Linha', 'Line', 0, 100, 1, 0, '%', 0, 20), s('col', ...COLORS, 1), d()],
+    p: [n('n', 'Triângulos', 'Triangles', 2, 90, 1, 14, 8, 26), r('jit', 'Irregularidade', 'Irregularity', 0, 100, 1, 70, '%', 35, 100), r('fold', 'Dobra', 'Fold', 0, 200, 1, 80, '%', 35, 140), r('line', 'Linha', 'Line', 0, 100, 1, 0, '%', 0, 20), s('col', ...COLORS, 1), d()],
     glsl: `${TONE} vec3 vt(vec2 i){ vec3 h=vec3(hash(i+uP[5]),hash(i*1.7+uP[5]+5.),hash(i*2.3+uP[5]+9.)); float a=uPh+h.z*6.2831853; return vec3(i+(h.xy-.5)*uP[1]*.0082+uMv*.12*vec2(cos(a),sin(a)),h.z+uMv*.3*sin(a)); }
       float side(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return (d.x*(p.y-a.y)-d.y*(p.x-a.x))/max(1e-4,length(d)); }
       vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0]; vec2 q=Q(uv)*z, i0=floor(q); vec3 A=vec3(i0,0.),B=vec3(i0+vec2(1.,0.),0.),C=vec3(i0+1.,0.); float ed=-9.;
@@ -43,7 +43,7 @@ export const SHAPE = ({ r, n, s, d }) => [
   },
   {
     id: 'swell', g: 'bend', n: ['Xadrez que incha', 'Swelling checkerboard'], mip: true, ramp: 'order',
-    p: [n('n', 'Casas', 'Squares', 4, 160, 1, 30, 18, 50), r('amt', 'Inchaço', 'Swell', -400, 400, 1, 95, '%', 55, 170), r('soft', 'Maciez do volume', 'Volume softness', 0, 100, 1, 60, '%', 48, 80), s('kind', 'Desenho', 'Drawing', [['Xadrez', 'Checks'], ['Bolas', 'Dots'], ['Losangos', 'Diamonds'], ['Linhas', 'Lines']], 0),
+    p: [n('n', 'Quadrados', 'Squares', 4, 160, 1, 30, 18, 50), r('amt', 'Inchaço', 'Swell', -400, 400, 1, 95, '%', 55, 170), r('soft', 'Suavidade do volume', 'Volume softness', 0, 100, 1, 60, '%', 48, 80), s('kind', 'Desenho', 'Drawing', [['Xadrez', 'Checks'], ['Bolas', 'Dots'], ['Losangos', 'Diamonds'], ['Linhas', 'Lines']], 0),
       r('shade', 'Volume', 'Shading', 0, 200, 1, 60, '%', 20, 110), s('col', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Duas do tema', 'Two theme colors']], 0)],
     glsl: `${TONE} float ht(vec2 u,float l){ return lum(SL(clamp(u,.002,.998),l).rgb)*.6+lum(SL(clamp(u,.002,.998),l+1.2).rgb)*.4; }
       vec4 fx(vec2 uv){ float M=max(uRes.x,uRes.y), z=uP[0], l=1.5+uP[2]*.055+log2(M/1000.); vec2 e=vec2(exp2(l)*1.1)/uRes; float H=ht(uv,l); vec2 g=vec2(ht(uv+vec2(e.x,0.),l)-ht(uv-vec2(e.x,0.),l),ht(uv+vec2(0.,e.y),l)-ht(uv-vec2(0.,e.y),l))/(2.*exp2(l)*1.1/M);

@@ -3,18 +3,18 @@
 
 export const PRO = {
   pt: {
-    ownSize: 'Tamanho livre', ownTile: 'Livre', pageW: 'Largura', pageH: 'Altura', unit: 'Medida', u_px: 'Pixels', u_cm: 'Centímetros', pageTurn: 'Deitar a folha', ready: 'Medidas prontas', pickOne: 'Escolher',
-    dpi: 'Qualidade de impressão', q_72: 'Tela', q_150: 'Pôster', q_300: 'Gráfica', sizeOut: 'Sai com {a} × {b} px.', sizeCut: 'Sai com {a} × {b} px, o máximo que o navegador grava.', sizeBy: 'O tamanho da imagem vem do Tamanho livre, em Formato.',
-    many: 'Escolher várias (Shift e clique)', manyOn: '{n} camadas escolhidas', manyHint: 'Toque nas camadas pra juntar à escolha.', alignTo: 'Alinhar entre elas', spread: 'Distribuir', dh: 'Mesmo espaço na horizontal', dv: 'Mesmo espaço na vertical', groupAll: 'Agrupar', oneOnly: 'Largar a escolha', spreadNo: 'Escolha três ou mais pra distribuir.',
-    histo: 'Histograma: escuros à esquerda, claros à direita', looks: 'Filtros prontos', looksHint: 'O filtro mexe nos controles de luz e cor. Depois é só ajustar.',
-    lutOpen: 'Abrir arquivo .cube', lutOther: 'Trocar arquivo .cube', lutHint: 'Filtro de cor do Lightroom, Premiere ou DaVinci, em arquivo .cube.', lutBad: 'Não consegui ler esse arquivo. Precisa ser um .cube 3D.', key: 'Chroma key', keyColor: 'Cor que sai', keyTol: 'Alcance da cor', keySoft: 'Maciez da beirada', lutLost: 'O filtro .cube desta peça não está neste navegador',
+    ownSize: 'Tamanho livre', ownTile: 'Livre', pageW: 'Largura', pageH: 'Altura', unit: 'Medida', u_px: 'Pixels', u_cm: 'Centímetros', pageTurn: 'Virar o formato', ready: 'Tamanhos prontos', pickOne: 'Escolher',
+    dpi: 'Resolução (DPI)', q_72: 'Tela', q_150: 'Pôster', q_300: 'Gráfica', sizeOut: 'Sai com {a} × {b} px.', sizeCut: 'Sai com {a} × {b} px, o máximo que o navegador grava.', sizeBy: 'O tamanho da imagem vem do Tamanho livre, em Formato.',
+    many: 'Selecionar várias (Shift e clique)', manyOn: '{n} camadas selecionadas', manyHint: 'Toque nas camadas pra somar à seleção.', alignTo: 'Alinhar entre elas', spread: 'Distribuir', dh: 'Distribuir na horizontal', dv: 'Distribuir na vertical', groupAll: 'Agrupar', oneOnly: 'Tirar seleção', spreadNo: 'Selecione três ou mais pra distribuir.',
+    histo: 'Histograma: sombras à esquerda, luzes à direita', looks: 'Filtros prontos', looksHint: 'O filtro mexe nos controles de luz e cor. Depois é só ajustar.',
+    lutOpen: 'Abrir arquivo .cube', lutOther: 'Trocar arquivo .cube', lutHint: 'LUT do Lightroom, Premiere ou DaVinci, em arquivo .cube.', lutBad: 'Não consegui ler esse arquivo. Precisa ser um .cube 3D.', key: 'Chroma key', keyColor: 'Cor que sai', keyTol: 'Tolerância', keySoft: 'Feather', lutLost: 'A LUT desta peça não está neste navegador',
   },
   en: {
-    ownSize: 'Custom size', ownTile: 'Custom', pageW: 'Width', pageH: 'Height', unit: 'Unit', u_px: 'Pixels', u_cm: 'Centimeters', pageTurn: 'Turn the page', ready: 'Ready sizes', pickOne: 'Choose',
-    dpi: 'Print quality', q_72: 'Screen', q_150: 'Poster', q_300: 'Print shop', sizeOut: 'Saves at {a} × {b} px.', sizeCut: 'Saves at {a} × {b} px, the most the browser can save.', sizeBy: 'The image size comes from Custom size, in Format.',
-    many: 'Pick several (Shift and click)', manyOn: '{n} layers picked', manyHint: 'Tap layers to add them.', alignTo: 'Align to each other', spread: 'Distribute', dh: 'Equal space across', dv: 'Equal space down', groupAll: 'Group', oneOnly: 'Clear the pick', spreadNo: 'Pick three or more to distribute.',
-    histo: 'Histogram: darks on the left, lights on the right', looks: 'Ready filters', looksHint: 'A filter moves the light and color controls. Then just adjust.',
-    lutOpen: 'Open a .cube file', lutOther: 'Change the .cube file', lutHint: 'A color filter from Lightroom, Premiere or DaVinci, as a .cube file.', lutBad: "Couldn't read this file. It needs to be a 3D .cube.", key: 'Chroma key', keyColor: 'Color to remove', keyTol: 'Color range', keySoft: 'Edge softness', lutLost: 'The .cube filter from this piece isn’t in this browser',
+    ownSize: 'Custom size', ownTile: 'Custom', pageW: 'Width', pageH: 'Height', unit: 'Unit', u_px: 'Pixels', u_cm: 'Centimeters', pageTurn: 'Rotate format', ready: 'Preset sizes', pickOne: 'Choose',
+    dpi: 'Resolution (DPI)', q_72: 'Screen', q_150: 'Poster', q_300: 'Print shop', sizeOut: 'Saves at {a} × {b} px.', sizeCut: 'Saves at {a} × {b} px, the most the browser can save.', sizeBy: 'The image size comes from Custom size, in Format.',
+    many: 'Select several (Shift and click)', manyOn: '{n} layers selected', manyHint: 'Tap layers to add them.', alignTo: 'Align to each other', spread: 'Distribute', dh: 'Distribute horizontally', dv: 'Distribute vertically', groupAll: 'Group', oneOnly: 'Deselect', spreadNo: 'Select three or more to distribute.',
+    histo: 'Histogram: shadows on the left, highlights on the right', looks: 'Preset filters', looksHint: 'A filter moves the light and color controls. Then just adjust.',
+    lutOpen: 'Open a .cube file', lutOther: 'Change the .cube file', lutHint: 'A LUT from Lightroom, Premiere or DaVinci, as a .cube file.', lutBad: "Couldn't read this file. It needs to be a 3D .cube.", key: 'Chroma key', keyColor: 'Color to remove', keyTol: 'Tolerance', keySoft: 'Feather', lutLost: 'The LUT from this piece isn’t in this browser',
   },
 };
 

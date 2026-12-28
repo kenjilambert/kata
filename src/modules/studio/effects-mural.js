@@ -20,7 +20,7 @@ export const MURAL = ({ r, n, s, d }) => [
   },
   {
     id: 'plates', g: 'kata', n: ['Placas que viram', 'Flipping plates'], ramp: 'order',
-    p: [n('n', 'Placas', 'Plates', 2, 80, 1, 10, 5, 20), r('amt', 'Quantas viram', 'How many flip', 0, 100, 1, 55, '%', 25, 80), r('open', 'Virada', 'Flip', 0, 200, 1, 100, '%', 50, 170), s('dir', 'Direção', 'Direction', [['Lado', 'Sideways'], ['Altura', 'Upright'], ['As duas', 'Both']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 10, 70), d()],
+    p: [n('n', 'Placas', 'Plates', 2, 80, 1, 10, 5, 20), r('amt', 'Quantas viram', 'How many flip', 0, 100, 1, 55, '%', 25, 80), r('open', 'Flip', 'Flip', 0, 200, 1, 100, '%', 50, 170), s('dir', 'Direção', 'Direction', [['Horizontal', 'Horizontal'], ['Vertical', 'Vertical'], ['As duas', 'Both']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 10, 70), d()],
     glsl: `${TONE} vec4 fx(vec2 uv){ float z=uP[0]; vec2 g=Q(uv)*z, id=floor(g), f=g-id-.5; float h=hash(id+uP[5]), h2=hash(id*1.7+uP[5]+9.); if(h>uP[1]*.01) return S(uv);
         float a=h2*uP[2]*.0314159+TURN*(uPh+(id.x+id.y)*.35); float c=cos(a), k=max(.001,abs(c)); int D=int(uP[3]); bool up=D==1||(D==2&&h2>.5); vec2 q=f; if(up) q.y/=k; else q.x/=k; if(max(abs(q.x),abs(q.y))>.5) return vec4(uBg,1.);
         float sh=1.-uP[4]*.01*(1.-k)*.9; if(c>=0.) return vec4(S(iQ((id+.5+q)/z)).rgb*sh,1.);
@@ -28,13 +28,13 @@ export const MURAL = ({ r, n, s, d }) => [
   },
   {
     id: 'spiral', g: 'dither', n: ['Espiral', 'Spiral'], mip: true, ramp: 'order',
-    p: [n('n', 'Voltas', 'Turns', 5, 200, 1, 48, 28, 80), r('w', 'Grossura', 'Weight', 10, 200, 1, 100, '%', 70, 130), r('con', 'Contraste', 'Contrast', 20, 400, 5, 140, '%', 100, 220), n('arms', 'Linhas', 'Lines', 1, 12, 1, 1, 1, 4), s('col', ...COLORS)],
+    p: [n('n', 'Voltas', 'Turns', 5, 200, 1, 48, 28, 80), r('w', 'Espessura', 'Weight', 10, 200, 1, 100, '%', 70, 130), r('con', 'Contraste', 'Contrast', 20, 400, 5, 140, '%', 100, 220), n('arms', 'Linhas', 'Lines', 1, 12, 1, 1, 1, 4), s('col', ...COLORS)],
     glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float M=max(uRes.x,uRes.y), N=uP[0]*1.4142; float x=length(p)*N-atan(p.y,p.x)/6.2831853*uP[3]-TURN*uPh/6.2831853; vec3 c=SL(uv,max(0.,log2(M/N)-.6)).rgb; float l=clamp((lum(c)-.5)*uP[2]*.01+.5,0.,1.);
         float f=abs(fract(x)-.5)*2., e=N/M*2.; float k=smoothstep(-e,e,(.06+l*.9)*uP[1]*.01-(1.-f)); vec3 ink=int(uP[4])==1?c/max(.25,max(c.r,max(c.g,c.b))):toneR(.34+l*.64); return vec4(mix(uBg,ink,k),1.); }`,
   },
   {
     id: 'fan', g: 'break', n: ['Leque', 'Fan'],
-    p: [n('n', 'Fatias', 'Slices', 2, 120, 1, 14, 6, 28), r('amt', 'Desencontro', 'Offset', 0, 400, 1, 60, '%', 20, 140), r('turn', 'Giro das fatias', 'Slice turn', 0, 200, 1, 20, '%', 0, 80), s('kind', 'Jeito', 'Style', [['Sorteado', 'Random'], ['Um sim, um não', 'Every other']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 0, 60), d()],
+    p: [n('n', 'Fatias', 'Slices', 2, 120, 1, 14, 6, 28), r('amt', 'Offset', 'Offset', 0, 400, 1, 60, '%', 20, 140), r('turn', 'Rotação das fatias', 'Slice rotation', 0, 200, 1, 20, '%', 0, 80), s('kind', 'Modo', 'Mode', [['Sorteado', 'Random'], ['Um sim, um não', 'Every other']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 0, 60), d()],
     glsl: `${MIR} vec4 fx(vec2 uv){ vec2 p=Q(uv); float w=6.2831853/uP[0], a=atan(p.y,p.x)+3.1415927, id=min(floor(a/w),uP[0]-1.), f=a/w-id; float h=int(uP[3])==1?mod(id,2.)*2.-1.:hash(vec2(id,uP[5]))*2.-1.; h*=1.+uMv*.8*sin(uPh+id*.9);
         float m=(id+.5)*w-3.1415927; vec2 q=rot(h*uP[2]*.01)*p+vec2(cos(m),sin(m))*h*uP[1]*.0032; float ed=f*w*length(p); return vec4(MR(iQ(q),0.).rgb*(1.-uP[4]*.01*exp(-ed*34.)),1.); }`,
   },

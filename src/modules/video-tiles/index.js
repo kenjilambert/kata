@@ -125,9 +125,9 @@ let cleanupResize = null;
 const L = {
   pt: {
     picture: 'Imagem', sees: 'O que vira forma', light: 'Luz', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
-    bright: 'Brilho', contrast: 'Contraste', cut: 'Apagar o escuro', levels: 'Degraus de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Sem degraus',
-    zoom: 'Aproximar', panX: 'Enquadrar pro lado', panY: 'Enquadrar na altura',
-    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Granulado', empty: 'Casas vazias',
+    bright: 'Brilho', contrast: 'Contraste', cut: 'Esconder o escuro', levels: 'Níveis de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Contínuo',
+    zoom: 'Zoom', panX: 'Posição X', panY: 'Posição Y',
+    detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Grão', empty: 'Células vazias',
     camDenied: 'A câmera foi bloqueada. Libere o acesso nas permissões do navegador.',
     camNotFound: 'Nenhuma câmera encontrada.',
     camBusy: 'A câmera está em uso por outro app.',
@@ -142,8 +142,8 @@ const L = {
   },
   en: {
     picture: 'Picture', sees: 'What becomes shapes', light: 'Light', edges: 'Outline', motion: 'Movement', gain: 'Strength',
-    bright: 'Brightness', contrast: 'Contrast', cut: 'Clear the dark', levels: 'Light steps', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'No steps',
-    zoom: 'Zoom in', panX: 'Frame sideways', panY: 'Frame up and down',
+    bright: 'Brightness', contrast: 'Contrast', cut: 'Hide the darks', levels: 'Light levels', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'Smooth',
+    zoom: 'Zoom', panX: 'Position X', panY: 'Position Y',
     detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
     camDenied: 'Camera blocked. Allow access in the browser permissions.',
     camNotFound: 'No camera found.',

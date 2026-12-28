@@ -10,7 +10,7 @@ export const NODES = ({ r, n, s, b, d }) =>
     {
       id: 'map', n: ['Mapa', 'Map'], g: 'make', icons: true, born: true,
       p: [
-        s('kind', 'Desenho', 'Drawing', [['Nuvens', 'Clouds'], ['Formas do Kata', 'Kata shapes'], ['Gradiente reto', 'Straight gradient'], ['Círculo', 'Circle'], ['Anéis', 'Rings'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Células', 'Cells']], 0),
+        s('kind', 'Desenho', 'Drawing', [['Nuvens', 'Clouds'], ['Formas do Kata', 'Kata shapes'], ['Gradiente linear', 'Linear gradient'], ['Círculo', 'Circle'], ['Anéis', 'Rings'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Células', 'Cells']], 0),
         r('size', 'Tamanho', 'Size', 4, 2000, 1, 260, 'px', 60, 500),
         r('con', 'Contraste', 'Contrast', 0, 1000, 1, 100, '%', 80, 300),
         r('bal', 'Mais claro ou escuro', 'Lighter or darker', -100, 100, 1, 0, '%', -20, 20),
@@ -39,17 +39,17 @@ export const NODES = ({ r, n, s, b, d }) =>
     {
       id: 'join', n: ['Juntar', 'Join'], g: 'kata', icons: true, second: true, needs: true,
       p: [
-        s('how', 'Como junta', 'How it joins', [['Transparência', 'See-through'], ['Formas do Kata', 'Kata shapes'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Lado a lado', 'Side by side'], ['Pelos claros', 'By the lights'], ['Manchas', 'Patches']], 1),
-        r('mix', 'Quanto da segunda', 'How much of the second', 0, 100, 1, 60, '%', 35, 75),
+        s('how', 'Como junta', 'How it joins', [['Transparência', 'Transparency'], ['Formas do Kata', 'Kata shapes'], ['Listras', 'Stripes'], ['Xadrez', 'Checkers'], ['Lado a lado', 'Side by side'], ['Pelos claros', 'By the lights'], ['Manchas', 'Patches']], 1),
+        r('mix', 'Factor', 'Factor', 0, 100, 1, 60, '%', 35, 75),
         r('size', 'Tamanho', 'Size', 4, 2000, 1, 160, 'px', 60, 400),
-        r('soft', 'Borda macia', 'Soft edge', 0, 100, 1, 0, '%', 0, 30),
+        r('soft', 'Feather', 'Feather', 0, 100, 1, 0, '%', 0, 30),
         r('angle', 'Ângulo', 'Angle', -180, 180, 1, 0, '°', -45, 45),
         r('x', 'Lado', 'Side', -100, 100, 1, 0, '%', -20, 20),
         r('y', 'Altura', 'Height', -100, 100, 1, 0, '%', -20, 20),
         b('swap', 'Trocar as duas', 'Swap the two'),
         r('zoom', 'Zoom da segunda', 'Second image zoom', 10, 800, 1, 100, '%', 80, 180),
-        r('bx', 'Segunda pro lado', 'Second image sideways', -100, 100, 1, 0, '%', -15, 15),
-        r('by', 'Segunda pra cima', 'Second image upwards', -100, 100, 1, 0, '%', -15, 15),
+        r('bx', 'Segunda: posição X', 'Second image X', -100, 100, 1, 0, '%', -15, 15),
+        r('by', 'Segunda: posição Y', 'Second image Y', -100, 100, 1, 0, '%', -15, 15),
         r('run', 'Movimento', 'Motion', 0, 400, 1, 100, '%', 40, 160),
         d(),
       ],

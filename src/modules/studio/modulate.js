@@ -4,23 +4,23 @@
 
 export const MOD_WAYS = [
   // no tempo (fecham a volta)
-  { id: 'wave', n: ['Vai e volta', 'Back and forth'], g: 'time' },
-  { id: 'climb', n: ['Sobe e recomeça', 'Climbs and restarts'], g: 'time' },
-  { id: 'jump', n: ['Pula sorteado', 'Random jumps'], g: 'time' },
-  { id: 'drift', n: ['Flutua', 'Drifts'], g: 'time' },
+  { id: 'wave', n: ['Sine', 'Sine'], g: 'time' },
+  { id: 'climb', n: ['Sawtooth', 'Sawtooth'], g: 'time' },
+  { id: 'jump', n: ['Random', 'Random'], g: 'time' },
+  { id: 'drift', n: ['Noise', 'Noise'], g: 'time' },
   // de fora
   { id: 'low', n: ['Grave do som', 'Sound: bass'], g: 'sound' },
   { id: 'high', n: ['Agudo do som', 'Sound: treble'], g: 'sound' },
-  { id: 'mx', n: ['Mouse, de lado', 'Mouse, sideways'], g: 'mouse' },
-  { id: 'my', n: ['Mouse, de pé', 'Mouse, up and down'], g: 'mouse' },
+  { id: 'mx', n: ['Mouse X', 'Mouse X'], g: 'mouse' },
+  { id: 'my', n: ['Mouse Y', 'Mouse Y'], g: 'mouse' },
   // pela imagem: cada ponto com o seu valor
-  { id: 'light', n: ['Mais nos claros', 'More in lights'], g: 'image' },
-  { id: 'dark', n: ['Mais nos escuros', 'More in darks'], g: 'image' },
+  { id: 'light', n: ['Mais nas luzes', 'More in highlights'], g: 'image' },
+  { id: 'dark', n: ['Mais nas sombras', 'More in shadows'], g: 'image' },
   { id: 'right', n: ['Mais à direita', 'More to the right'], g: 'image' },
   { id: 'down', n: ['Mais embaixo', 'More at the bottom'], g: 'image' },
   { id: 'middle', n: ['Mais no centro', 'More in the center'], g: 'image' },
   { id: 'cloud', n: ['Em manchas', 'In patches'], g: 'image' },
-  { id: 'area', n: ['Na área marcada', 'In the marked area'], g: 'image' },
+  { id: 'area', n: ['Na seleção', 'In the selection'], g: 'image' },
   // peça de antes dos mapas por controle: só pra ler, não aparece na lista
   { id: 'map', n: ['Pelo mapa ligado', 'By the linked map'], g: 'image', old: true },
 ];

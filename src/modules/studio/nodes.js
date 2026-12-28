@@ -2,9 +2,10 @@
 // caixa se basta: tem todos os controles do efeito, e cada controle tem uma
 // entrada. Fio creme leva imagem; fio vermelho leva um mapa, que manda num
 // controle (branco vale o que está nele, preto vale zero).
+import { EFFECT_WORDS } from '../../core/nicknames.js';
 import { FX, GROUPS, MAX_STACK, makeFx, cleanStack, paramIndex, hasCenter, WHERE } from './effects.js';
 import { createSlider } from '../../ui/controls/slider.js';
-import { MASK, IN, rowOf, inputOf, secondOf, mapsOf, outOf, freeze, tidy, link, unlink, loops, grow, splice, dupe, places, startOf, canLink, isSecond, isBorn, branched, linked, free, openPort, bestPort, unused, detach, beside, after, become, dress, take, put, IDEAS } from './links.js';
+import { MASK, IN, rowOf, inputOf, secondOf, mapsOf, outOf, freeze, tidy, link, unlink, loops, grow, splice, dupe, places, startOf, canLink, isSecond, isBorn, branched, linked, free, openPort, bestPort, unused, detach, beside, after, become, chainCopy, downstream, dress, take, put, IDEAS } from './links.js';
 
 const CLIP = 'kata:nos:'; // o que marca as caixas na área de transferência
 const FRAMES = ['#3aa1d8', '#ea4530', '#f1eec0', '#8f907c'];
@@ -151,23 +152,24 @@ export function createNodes(K) {
     const top = {};
     const low = HEAD + th + 40; // o fio reto da saída passa em cima, livre
     const auto = [];
+    const inPos = [...(S.ndAt?.in || [0, 0])];
     [...list.keys()].sort((a, b) => spot[a][1] - spot[b][1]).forEach((i) => {
       const [c, l] = spot[i];
       const y = l === 0 ? 0 : Math.max(top[c] ?? 0, low);
-      auto[i] = [c * (W + 68), y];
+      auto[i] = [inPos[0] + c * (W + 68), inPos[1] + y];
       top[c] = Math.max(top[c] ?? 0, y + boxes[i].h + 26);
     });
     const pos = list.map((f, i) => (f.xy ? [...f.xy] : auto[i]));
-    return { list, W, HEAD, th, boxes, pos, inH: HEAD + th };
+    return { list, W, HEAD, th, boxes, pos, inPos, inH: HEAD + th };
   }
 
   function build() {
     const M = (last = measure());
-    const { list, W, HEAD, th, boxes, pos } = M;
+    const { list, W, HEAD, th, boxes, pos, inPos } = M;
     team = new Set([...team].filter((f) => list.includes(f)));
     const outAt = outOf(list);
-    const place = (i) => (i < 0 ? [0, 0] : pos[i]);
-    const outPos = (M.outPos = [Math.max(0, ...pos.map((p) => p[0])) + W + 68, place(outAt)[1]]);
+    const place = (i) => (i < 0 ? inPos : pos[i]);
+    const outPos = (M.outPos = S.ndAt?.out ? [...S.ndAt.out] : [Math.max(inPos[0], ...pos.map((p) => p[0])) + W + 68, place(outAt)[1]]);
     const now = picked();
     const wide = (i) => (i < 0 ? W : boxes[i].w);
     const outPort = (i) => [place(i)[0] + wide(i), place(i)[1] + HEAD / 2];
@@ -213,7 +215,7 @@ export function createNodes(K) {
       board.style.backgroundSize = `${24 * view.z}px ${24 * view.z}px`;
     };
     function fit() {
-      const all = [[0, 0, M.inH], ...pos.map((p, i) => [...p, boxes[i].h]), [...outPos, 28]];
+      const all = [[...inPos, M.inH], ...pos.map((p, i) => [...p, boxes[i].h]), [...outPos, 28]];
       const [w, h] = [board.clientWidth, board.clientHeight];
       if (!w || !h) return;
       const x0 = Math.min(...all.map((p) => p[0]));
@@ -470,10 +472,11 @@ export function createNodes(K) {
       head.addEventListener('dblclick', () => f !== IN && !K.phone() && fold([f]));
       head.addEventListener('keydown', (e) => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-        if (!d || f === IN) return;
+        if (!d) return;
         e.preventDefault();
         e.stopPropagation();
-        f.xy = [pos[i][0] + d[0] * 24, pos[i][1] + d[1] * 24];
+        if (f === IN) S.ndAt = { ...S.ndAt, in: [inPos[0] + d[0] * 24, inPos[1] + d[1] * 24] };
+        else f.xy = [pos[i][0] + d[0] * 24, pos[i][1] + d[1] * 24];
         refocus = true;
         K.done();
       });
@@ -495,6 +498,22 @@ export function createNodes(K) {
         openActs(e);
       });
       if (i >= 0) {
+        if (!FX[f.id].pass) {
+          // colado no nome: troca o efeito sem mexer no lugar nem nos fios
+          const side = mk('div', 'nd-side-name' + (K.phone() ? ' is-phone' : ''));
+          side.dataset.name = name;
+          const swap = mk('button', 'nd-swap');
+          swap.setAttribute('aria-label', `${name}: ${tl('ndSwitch')}`);
+          swap.setAttribute('aria-haspopup', 'dialog');
+          swap.title = tl('ndSwitch');
+          swap.addEventListener('click', typed((e) => {
+            if (el.dataset.dragged) return;
+            if (!team.has(f)) (team.clear(), mark(f));
+            openPop({ kind: 'add', swap: true, f }, e);
+          }));
+          side.append(swap);
+          b.append(side);
+        }
         if (!K.phone() && !FX[f.id].pass) {
           const turn = mk('button', 'nd-fold');
           turn.setAttribute('aria-label', `${name}: ${tl(shut ? 'ndUnfold' : 'ndFold')}`);
@@ -509,16 +528,18 @@ export function createNodes(K) {
         const grab = e.target.closest('.nd-name, .nd-thumb');
         if (!grab) {
           // mexer num controle também escolhe a caixa
-          if (now !== f) (team.clear(), !K.phone() && mark(f));
-          if (e.target.closest('.nd-row') && e.pointerType !== 'touch') e.stopPropagation();
+          if (now !== f && !e.target.closest('.nd-swap')) (team.clear(), !K.phone() && mark(f));
+          // o fundo segura o ponteiro: sem parar aqui o clique não chega no botão
+          if (e.target.closest('.nd-row, .nd-swap, .nd-fold') && e.pointerType !== 'touch') e.stopPropagation();
           return;
         }
         if (K.phone() && e.target.closest('.nd-thumb')) return;
         e.stopPropagation();
         const [sx, sy] = [e.clientX, e.clientY];
-        const crew = i < 0 ? [] : team.has(f) ? [...team].map((g) => list.indexOf(g)) : [i];
-        const loosen = e.altKey && crew.length === 1;
-        const p0 = crew.map((k) => [...pos[k]]);
+        // com tudo escolhido, a imagem e a saída vão junto
+        const crew = i < 0 ? [-1] : team.has(f) ? [...[...team].map((g) => list.indexOf(g)), ...(team.size === list.length ? [-1, 'out'] : [])] : [i];
+        const loosen = i >= 0 && e.altKey && crew.length === 1;
+        const p0 = crew.map((k) => [...spotOf(k)]);
         let far = false;
         let onWire = null;
         const move = (v) => {
@@ -526,7 +547,7 @@ export function createNodes(K) {
           if (!far || !crew.length) return;
           carry(crew, p0, (v.clientX - sx) / view.z, (v.clientY - sy) / view.z);
           // passar por cima de um fio de imagem encaixa a caixa nele
-          if (loosen) return;
+          if (loosen || i < 0) return;
           const [cx, cy] = [pos[i][0] + wide(i) / 2, pos[i][1] + HEAD / 2];
           onWire = crew.length > 1 || isBorn(f) ? null : paths.find((w) => {
             if (!w.to || w.to === f || w.from === i) return false;
@@ -543,7 +564,7 @@ export function createNodes(K) {
           if (!far || !crew.length) return;
           el.dataset.dragged = '1';
           setTimeout(() => delete el.dataset.dragged);
-          keepPlaces();
+          keepPlaces(crew);
           if (loosen) return edit((all) => void free(all, f));
           if (onWire) return edit(() => (splice(list, f, onWire.to), undefined));
           K.done();
@@ -555,12 +576,15 @@ export function createNodes(K) {
       return b;
     }
     // leva as caixas junto com a mão; fios e molduras acompanham
+    const spotOf = (M.spotOf = (k) => (k === 'out' ? outPos : place(k)));
     const carry = (M.carry = (crew, p0, dx, dy) => {
       crew.forEach((k, n) => {
-        pos[k] = [Math.round(p0[n][0] + dx), Math.round(p0[n][1] + dy)];
+        const to = spotOf(k);
+        to[0] = Math.round(p0[n][0] + dx);
+        to[1] = Math.round(p0[n][1] + dy);
         const t = world.querySelector(`.nd-box[data-i="${k}"]`);
-        t.style.left = pos[k][0] + 'px';
-        t.style.top = pos[k][1] + 'px';
+        t.style.left = to[0] + 'px';
+        t.style.top = to[1] + 'px';
       });
       drawWires();
       drawFrames();
@@ -612,20 +636,55 @@ export function createNodes(K) {
       world.prepend(g.el);
     }
     drawFrames();
-    const keepPlaces = (M.keepPlaces = () => list.forEach((g, k) => (g.xy = pos[k].map(Math.round))));
+    const keepPlaces = (M.keepPlaces = (moved = []) => {
+      list.forEach((g, k) => (g.xy = pos[k].map(Math.round)));
+      if (moved.includes(-1)) S.ndAt = { ...S.ndAt, in: inPos.map(Math.round) };
+      if (moved.includes('out')) S.ndAt = { ...S.ndAt, out: outPos.map(Math.round) };
+    });
     const size = [W * 2, th * 2];
     const upTo = (i) => list.slice(0, i + 1).map((f, k) => ({ ...f, o: k === i }));
     const bare = (i) => upTo(i).map(({ xy: _, cl, nk, fr, ...f }) => f);
     // o que fica por cima dos efeitos (texto, forma) esconderia o que a caixa faz
     const under = () => (S.layers.some((l) => !l.top) ? S.layers.filter((l) => !l.top) : S.layers);
     const look = () => JSON.stringify([S.layers, S.center, S.grid]);
-    world.append(boxEl(-1, tl('ndIn'), [0, 0], K.thumb(() => 'nd:in' + look(), ...size, () => ({ layers: under(), stack: [], unit: 0.42 }))));
+    world.append(boxEl(-1, tl('ndIn'), inPos, K.thumb(() => 'nd:in' + look(), ...size, () => ({ layers: under(), stack: [], unit: 0.42 }))));
     list.forEach((f, i) => {
       world.append(boxEl(i, titleOf(f), pos[i], isShut(f) ? null : K.thumb(() => 'nd:' + JSON.stringify(bare(i)) + look(), ...size, () => ({ layers: under(), stack: upTo(i), unit: 0.42 }))));
     });
     const out = mk('div', 'nd-box is-end', tl('ndEnd'));
     out.dataset.i = 'out';
     out.style.cssText = `left:${outPos[0]}px;top:${outPos[1]}px`;
+    out.tabIndex = 0;
+    out.setAttribute('role', 'button');
+    out.setAttribute('aria-label', `${tl('ndEnd')}: ${tl('ndGrab')}`);
+    out.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      e.stopPropagation();
+      carry(['out'], [[...outPos]], d[0] * 24, d[1] * 24);
+      keepPlaces(['out']);
+      K.record();
+    });
+    out.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.stopPropagation();
+      const p0 = [[...outPos]];
+      let far = false;
+      const move = (v) => {
+        far ||= Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) > 5;
+        if (far) carry(['out'], p0, (v.clientX - e.clientX) / view.z, (v.clientY - e.clientY) / view.z);
+      };
+      const up = () => {
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        removeEventListener('pointercancel', up);
+        if (far) (keepPlaces(['out']), K.done());
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
+    });
     world.append(out);
     board.append(world);
 
@@ -818,7 +877,7 @@ export function createNodes(K) {
       mk('i', 'nd-gap'),
       K.iconBtn('undo', tl('ndUndo'), K.undo),
       K.iconBtn('redo', tl('ndRedo'), K.redo),
-      K.iconBtn('grid', tl('ndTidy'), () => (list.forEach((f) => delete f.xy), (view.set = false), K.done())),
+      K.iconBtn('grid', tl('ndTidy'), () => (list.forEach((f) => delete f.xy), (S.ndAt = null), (view.set = false), K.done())),
       K.iconBtn('fit', tl('ndFit'), fit)
     );
     bar.append(tools);
@@ -874,7 +933,7 @@ export function createNodes(K) {
     w.style.left = Math.max(8, Math.min(W - w.offsetWidth - 8, p.x)) + 'px';
     w.style.top = Math.max(8, p.y + h > H - 8 ? (p.up && p.up - h > 8 ? p.up - h : H - 8 - h) : p.y) + 'px';
     if (['add', 'name', 'keep', 'frame'].includes(p.kind) && !K.phone()) w.querySelector('input').focus({ preventScroll: true });
-    else w.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' });
+    if (p.swap || !w.querySelector('input')) w.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' });
   }
   const openPop = (what, e) => {
     const r = (e.currentTarget || e.target).getBoundingClientRect();
@@ -888,6 +947,60 @@ export function createNodes(K) {
     pop = { kind: 'add', ...what, ...(at || { x: (e?.clientX ?? o.left + o.width / 2) - o.left, y: (e?.clientY ?? o.top + 60) - o.top }) };
     paintPop();
   }
+  // o menu do Blender: categorias de um lado, o que tem nela do outro. No
+  // celular é sanfona. cats: [{ id, name, icon, els }], quick: fica por cima
+  const openCat = { add: 'node', acts: 'ndsJoin' };
+  function cascade(w, cats, key, quick = []) {
+    const phone = K.phone();
+    const col = mk('div', 'nd-cats');
+    const box = phone ? col : mk('div', 'nd-all');
+    w.classList.add(phone ? 'is-fold' : 'is-casc');
+    if (quick.length) (col.append(box2('nd-quick', ...quick), mk('hr')));
+    if (!cats.some((c) => c.id === openCat[key]) && !(phone && openCat[key] === null)) openCat[key] = phone ? null : cats[0]?.id;
+    const heads = new Map();
+    let inside = [];
+    const show = (id) => {
+      openCat[key] = id;
+      for (const [c, b] of heads) b.setAttribute('aria-expanded', String(c.id === id));
+      inside.forEach((e) => e.remove());
+      const c = cats.find((x) => x.id === id);
+      inside = c ? c.els() : [];
+      phone ? c && heads.get(c).after(...inside) : (box.append(...inside), (box.scrollTop = 0));
+      box.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' });
+    };
+    let soon = 0;
+    for (const c of cats) {
+      const b = mk('button', 'nd-cat');
+      if (c.icon) b.innerHTML = c.icon;
+      b.append(c.name);
+      heads.set(c, b);
+      b.addEventListener('click', () => show(phone && openCat[key] === c.id ? null : c.id));
+      if (!phone) {
+        // um respiro: cruzar na diagonal até a lista não troca a categoria
+        b.addEventListener('pointerenter', () => ((soon = setTimeout(() => openCat[key] !== c.id && show(c.id), 110))));
+        b.addEventListener('pointerleave', () => clearTimeout(soon));
+        b.addEventListener('focus', () => openCat[key] !== c.id && show(c.id));
+      }
+      col.append(b);
+    }
+    show(openCat[key]);
+    w.append(col);
+    if (!phone) w.append(box);
+    w.addEventListener('keydown', (e) => {
+      const me = document.activeElement;
+      const go = (el2) => el2 && (e.preventDefault(), e.stopPropagation(), el2.focus());
+      const step = (all, d) => all[Math.max(0, Math.min(all.length - 1, all.indexOf(me) + d))];
+      const left = [...col.querySelectorAll('.nd-opt, .nd-cat')];
+      if (w.classList.contains('is-find')) return;
+      const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (d && left.includes(me)) go(d < 0 && me === left[0] ? w.querySelector('input') || me : step(left, d));
+      else if (d === 1 && me === w.querySelector('input')) go(heads.get(cats.find((c) => c.id === openCat[key])) || left[0]);
+      else if (d && !phone && box.contains(me)) go(step([...box.querySelectorAll('.nd-opt')], d));
+      else if (e.key === 'ArrowRight' && me.matches('.nd-cat') && !phone) go(box.querySelector('.is-on') || box.querySelector('.nd-opt'));
+      else if (e.key === 'ArrowLeft' && !phone && box.contains(me)) go(heads.get(cats.find((c) => c.id === openCat[key])));
+    });
+    return { box, show };
+  }
   function paintAdd(w, p) {
     w.setAttribute('aria-label', tl(p.swap ? 'ndSwitch' : 'ndAdd'));
     if (p.swap) w.append(mk('b', 'nd-pop-name', tl('ndSwitch')));
@@ -895,36 +1008,48 @@ export function createNodes(K) {
     find.type = 'search';
     find.placeholder = tl('find');
     find.setAttribute('aria-label', tl('find'));
-    const box = mk('div', 'nd-all');
     // quem não junta nada vem depois das contas
     const order = [...GROUPS].sort((a, b) => (b[0] === 'node') - (a[0] === 'node') || (b[0] === 'field') - (a[0] === 'field') || (b[0] === 'make') - (a[0] === 'make'));
     const own = p.swap ? [] : K.listMine();
+    const mineEl = (x) => {
+      const b = mk('button', 'nd-opt', x.name);
+      b.addEventListener('click', () => ((pop = null), drop2(structuredClone(x.stack), p.src ?? picked(), p.at)));
+      return b;
+    };
+    const fxEl = (e) => {
+      const b = mk('button', 'nd-opt' + (p.swap && active()?.id === e.id ? ' is-on' : ''), nm(e.n));
+      b.addEventListener('click', () => (p.swap ? swapFx(e.id) : create(e.id, p)));
+      return b;
+    };
+    const cats = [
+      ...(own.length ? [{ id: 'mine', name: tl('ndMine'), icon: K.groupIcon('mine'), els: () => own.map(mineEl) }] : []),
+      ...order.map(([g, ...name]) => ({ id: g, name: nm(name), icon: K.groupIcon(g), els: () => Object.values(FX).filter((e) => e.g === g).map(fxEl) })),
+    ];
+    if (p.swap && active()) openCat.add = FX[active().id].g;
+    w.append(find);
+    const { box, show } = cascade(w, cats, 'add');
+    const spare = K.phone() ? w.appendChild(mk('div', 'nd-all')) : box;
+    spare.hidden = K.phone();
+    // com busca as categorias saem e fica só o que bate
     const paint = () => {
       const q = plainWord(find.value.trim());
-      box.replaceChildren();
-      const kept = own.filter((x) => !q || plainWord(x.name).includes(q));
-      if (kept.length) box.append(mk('p', 'nd-group', tl('ndMine')));
-      for (const x of kept) {
-        const b = mk('button', 'nd-opt', x.name);
-        b.addEventListener('click', () => ((pop = null), drop2(structuredClone(x.stack), p.src ?? picked(), p.at)));
-        box.append(b);
-      }
+      w.classList.toggle('is-find', !!q);
+      if (K.phone()) spare.hidden = !q;
+      spare.replaceChildren();
+      if (!q) return show(openCat.add);
+      const kept = own.filter((x) => plainWord(x.name).includes(q));
+      if (kept.length) spare.append(mk('p', 'nd-group', tl('ndMine')), ...kept.map(mineEl));
       for (const [g, ...name] of order) {
-        const hits = Object.values(FX).filter((e) => e.g === g && (!q || plainWord([...e.n, ...name].join(' ')).includes(q)));
-        if (!hits.length) continue;
-        box.append(mk('p', 'nd-group', nm(name)));
-        for (const e of hits) {
-          const b = mk('button', 'nd-opt', nm(e.n));
-          b.addEventListener('click', () => (p.swap ? swapFx(e.id) : create(e.id, p)));
-          box.append(b);
-        }
+        const hits = Object.values(FX).filter((e) => e.g === g && plainWord([...e.n, ...name, EFFECT_WORDS[e.id] || ''].join(' ')).includes(q));
+        if (hits.length) spare.append(mk('p', 'nd-group', nm(name)), ...hits.map(fxEl));
       }
-      if (!box.firstChild) box.append(mk('p', 'nd-group', tl('noFind')));
-      box.querySelector('.nd-opt')?.classList.add('is-first');
+      if (!spare.firstChild) spare.append(mk('p', 'nd-group', tl('noFind')));
+      spare.querySelector('.nd-opt')?.classList.add('is-first');
     };
     find.addEventListener('input', paint);
     w.addEventListener('keydown', (e) => {
-      const all = [...box.querySelectorAll('.nd-opt')];
+      if (!w.classList.contains('is-find')) return;
+      const all = [...spare.querySelectorAll('.nd-opt')];
       const at = all.indexOf(document.activeElement);
       if (e.key === 'Enter' && at < 0 && all[0]) (e.preventDefault(), all[0].click());
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -933,13 +1058,11 @@ export function createNodes(K) {
         to < 0 ? find.focus() : all[Math.min(all.length - 1, to)]?.focus();
       }
     });
-    paint();
-    w.append(find, box);
   }
   // desce até achar um vão: caixa nova nunca nasce em cima de outra
   function clear(spots) {
     const M = last;
-    const all = [...M.pos.map((q, i) => [...q, M.boxes[i].h, M.boxes[i].w]), [0, 0, M.inH]];
+    const all = [...M.pos.map((q, i) => [...q, M.boxes[i].h, M.boxes[i].w]), [...M.inPos, M.inH]];
     let dy = 0;
     for (let n = 0; n < 60; n++) {
       let more = 0;
@@ -959,7 +1082,7 @@ export function createNodes(K) {
     const bare = !M.list.length;
     M.keepPlaces();
     const near = to || from;
-    const p = near === IN ? [0, 0] : M.pos[M.list.indexOf(near)] || [0, 0];
+    const p = near === IN ? M.inPos : M.pos[M.list.indexOf(near)] || M.inPos;
     const spot = at ? [...at] : [p[0] + (to ? -1 : 1) * (M.W + 68), FX[id].born ? p[1] + 200 : p[1]];
     if (at && to) spot[0] -= M.W;
     spot[1] += clear([[...spot, 380]]);
@@ -1349,7 +1472,7 @@ export function createNodes(K) {
     const spot = places(own);
     own.forEach((f, i) => (f.xy ||= [spot[i][0] * (M.W + 68), spot[i][1] * 420]));
     const [x0, y0] = [Math.min(...own.map((f) => f.xy[0])), Math.min(...own.map((f) => f.xy[1]))];
-    const near = from === IN ? [0, 0] : M.pos[M.list.indexOf(from)];
+    const near = from === IN ? M.inPos : M.pos[M.list.indexOf(from)];
     const [x, y] = at || [near[0] + M.W + 68, near[1]];
     own.forEach((f) => (f.xy = [Math.round(f.xy[0] - x0 + x), Math.round(f.xy[1] - y0 + y)]));
     const down = clear(own.map((f) => [...f.xy, 380]));
@@ -1434,6 +1557,7 @@ export function createNodes(K) {
     ['ndCopy', `${CTRL} C`, () => (copy(), navigator.clipboard?.writeText(clip).catch(() => {}), K.toast(tl('ndCopied'))), 1],
     ['ndPaste', `${CTRL} V`, () => paste(), 0],
     ['ndTwin', 'Shift D', () => twin(), 1],
+    ['ndLoose', `${CTRL} Shift D`, () => loose(), 1],
     ['ndGrab', 'G', grab, 1],
     ['ndFoldAll', 'H', () => chosenAll().length && fold(chosenAll()), 1],
     ['ndNick', 'F2', () => popAt('name'), 1],
@@ -1448,7 +1572,7 @@ export function createNodes(K) {
     ['ndAfter', ']', near1(1), 1],
     ['ndsTidy'],
     ['ndAlign', 'Shift =', align, 0],
-    ['ndTidy', '', () => (row().forEach((f) => delete f.xy), (view.set = false), K.done()), 0],
+    ['ndTidy', '', () => (row().forEach((f) => delete f.xy), (S.ndAt = null), (view.set = false), K.done()), 0],
     ['ndSweep', 'Alt X', sweep, 0],
     ['ndZoom', '.', zoomTo, 1],
     ['ndFit', 'Home', () => last.fit(), 0],
@@ -1463,25 +1587,68 @@ export function createNodes(K) {
   function paintActs(w) {
     w.setAttribute('aria-label', tl('ndActs'));
     const n = chosenAll().length;
+    const cats = [];
+    const quick = [];
     let head = null;
     for (const [word, key, run, min] of ACTS) {
       if (!run) {
-        head = word;
+        cats.push((head = { id: word, name: tl(word), list: [] }));
         continue;
       }
       if (K.phone() && ['ndGrab'].includes(word)) continue;
       if (n < min || (word === 'ndPaste' && !clip) || (word === 'ndBare' && !chosenAll().some((f) => f.nk)) || (word === 'ndSwap' && (picked() === IN || !isSecond(picked())))) continue;
-      if (head) w.append(mk('p', 'nd-group', tl(head)));
-      head = null;
       const b = mk('button', 'nd-opt', tl(word));
       if (!K.phone() && key) b.append(mk('kbd', '', key));
       b.addEventListener('click', () => ((pop = null), paintPop(), run()));
-      w.append(b);
+      (!head || ['ndSwitch', 'on', 'ndTwin', 'ndCut'].includes(word) ? quick : head.list).push(b);
     }
+    cascade(w, cats.filter((c) => c.list.length).map((c) => ({ ...c, els: () => c.list })), 'acts', quick);
     if (!K.phone()) w.append(mk('p', 'nd-tip', tl('ndMouse').replaceAll('Ctrl', CTRL)));
   }
-  // cópias recebem dos mesmos lugares; entre elas, os fios vão junto
+  // a cópia entra logo depois, já ligada, e o que vinha na frente abre espaço
   const twin = () => {
+    const all = chosenAll();
+    if (!all.length) return;
+    if (S.stack.length + all.length > MAX_STACK) return K.toast(tl('fxFull'));
+    const M = last;
+    const at = (f) => M.list.indexOf(f);
+    const group = M.list.filter((f) => all.includes(f));
+    M.keepPlaces();
+    const probe = freeze(structuredClone(M.list));
+    if (!chainCopy(probe, group.map((f) => probe[at(f)]))) return loose();
+    const x0 = Math.min(...group.map((f) => f.xy[0]));
+    const x1 = Math.max(...group.map((f) => f.xy[0] + M.boxes[at(f)].w));
+    const dx = x1 - x0 + 68;
+    edit((list) => {
+      const made = chainCopy(list, group);
+      const after = new Set(made.flatMap((c) => downstream(list, c)).filter((f) => !made.includes(f)));
+      made.forEach((c, k) => (c.xy = [group[k].xy[0] + dx, group[k].xy[1]]));
+      const push = x1 + dx + 68 - Math.min(...[...after].map((f) => f.xy[0]), ...(S.ndAt?.out ? [S.ndAt.out[0]] : []));
+      if (push > 0 && Number.isFinite(push)) {
+        after.forEach((f) => (f.xy[0] += push));
+        if (S.ndAt?.out) S.ndAt = { ...S.ndAt, out: [S.ndAt.out[0] + push, S.ndAt.out[1]] };
+      }
+      // quem não está no caminho pode ocupar o lugar: a cópia desce até caber
+      const rest = [...M.list.filter((f) => !group.includes(f) && !after.has(f)).map((f) => [...f.xy, M.boxes[at(f)].w, M.boxes[at(f)].h]), [...M.inPos, M.W, M.inH]];
+      for (let n = 0; n < 40; n++) {
+        const hit = rest.find(([x, y, w, h]) => made.some((c, k) => c.xy[0] < x + w + 12 && x < c.xy[0] + M.boxes[at(group[k])].w + 12 && c.xy[1] < y + h + 12 && y < c.xy[1] + M.boxes[at(group[k])].h + 12));
+        if (!hit) break;
+        const low = hit[1] + hit[3] + 24 - Math.min(...made.map((c) => c.xy[1]));
+        made.forEach((c) => (c.xy[1] += low));
+      }
+      team = new Set(made.length > 1 ? made : []);
+      chosen = null;
+      K.setOpenFx(made.at(-1));
+    });
+    requestAnimationFrame(() => picked() !== IN && reveal(picked()));
+  };
+  // como no Blender: cópia do lado, recebendo dos mesmos lugares, presa no mouse
+  const looseGrab = () => {
+    const held2 = inside();
+    loose(held2);
+    if (held2) grab();
+  };
+  const loose = (still) => {
     const all = chosenAll();
     if (!all.length) return;
     if (S.stack.length + all.length > MAX_STACK) return K.toast(tl('fxFull'));
@@ -1490,7 +1657,8 @@ export function createNodes(K) {
     edit((list) => {
       const end = list.find((f) => f.o);
       const order = list.filter((f) => all.includes(f));
-      const down = clear(order.map((f) => [f.xy[0] + 40, f.xy[1] + 60, last.boxes[last.list.indexOf(f)].h]));
+      // presa no mouse não precisa achar vão: a pessoa vai largar onde quiser
+      const down = still === true ? 0 : clear(order.map((f) => [f.xy[0] + 40, f.xy[1] + 60, last.boxes[last.list.indexOf(f)].h]));
       for (const f of order) {
         const c = dupe(f);
         c.xy = [f.xy[0] + 40, f.xy[1] + 60 + down];
@@ -1526,7 +1694,7 @@ export function createNodes(K) {
       if (run) return (e.preventDefault(), e.stopImmediatePropagation(), run());
       // aqui Ctrl+C copia caixas, não a imagem: o navegador manda o evento de copiar
       if (['c', 'x', 'v'].includes(k) && ours(e)) return e.stopImmediatePropagation();
-      if (k === 'd') (e.preventDefault(), e.stopImmediatePropagation(), twin());
+      if (k === 'd') (e.preventDefault(), e.stopImmediatePropagation(), e.shiftKey ? looseGrab() : twin());
       return;
     }
     const onSlider = e.target.closest?.('[role=slider]') && ['home', 'end'].includes(k);
