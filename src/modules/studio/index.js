@@ -5494,7 +5494,7 @@ export const studioModule = {
       update();
     }
     const point = (x, y) => ((mouse[0] = x), (mouse[1] = y), lampAt(x, y), eng.invalidate());
-    window.__kataStudio = { point, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip, hear: () => ear?.clip, mainLayer: () => S.layers.find((l) => !isPiece(l) && !l.copy), place, center: () => S.center, outSize, fileName, clearList: () => ({ all: [palette().bg, ...themeHex(), ...extraInks()], gone: [...clearInks()] }), busy: busyRec };
+    window.__kataStudio = { point, leaveOpening, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip, hear: () => ear?.clip, mainLayer: () => S.layers.find((l) => !isPiece(l) && !l.copy), place, center: () => S.center, outSize, fileName, clearList: () => ({ all: [palette().bg, ...themeHex(), ...extraInks()], gone: [...clearInks()] }), busy: busyRec };
     loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');
