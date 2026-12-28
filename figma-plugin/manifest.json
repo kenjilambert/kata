@@ -1,0 +1,14 @@
+{
+  "name": "Kata: patterns, dither and glitch",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["https://kata.kenjilambert.com"],
+    "devAllowedDomains": ["http://localhost:5551"],
+    "reasoning": "The plugin window is the Kata web app. Your layers are processed on your computer and are not uploaded."
+  },
+  "relaunchButtons": [{ "command": "edit", "name": "Keep editing in Kata" }]
+}

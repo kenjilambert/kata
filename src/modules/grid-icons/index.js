@@ -54,6 +54,7 @@ import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot, packBlocks, readBlocks } from './snapshot.js';
 import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
 import { setPiece } from '../../core/desktop.js';
+import { isFigma } from '../../core/figma.js';
 import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
@@ -895,7 +896,7 @@ export const gridIconsModule = {
       const code = encodeShareCode(wholePiece());
       if (!code) return;
       try {
-        await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${encodeURIComponent(code)}`);
+        await navigator.clipboard.writeText(`${location.origin}/#k=${encodeURIComponent(code)}`);
         confirmIcon(historyBar.linkBtn);
         showToast(t('copyLinkButtonCopied'), { kind: 'success', duration: 1800 });
       } catch (err) {
@@ -1418,7 +1419,7 @@ export const gridIconsModule = {
       // já é reservado sozinho por causa do overlay, não precisa de mais
       // altura reservada aqui.
       const controlsMinHeight = sheetReserve(false);
-      const maxH = Math.max(160, window.innerHeight - top - belowReserved - controlsMinHeight);
+      const maxH = Math.max(160, window.innerHeight - top - belowReserved - controlsMinHeight - (isFigma ? 60 : 0));
       let w = maxW;
       let h = w / ratio;
       if (h > maxH) {
@@ -3235,7 +3236,11 @@ export const gridIconsModule = {
     root.appendChild(stage);
     container.appendChild(root);
 
-    setPiece({ tab: 'grid-icons', open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
+    const link = () => {
+      const code = encodeShareCode(wholePiece());
+      return code ? { hash: `#k=${encodeURIComponent(code)}`, lost: false } : null;
+    };
+    setPiece({ tab: 'grid-icons', link, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');

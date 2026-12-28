@@ -7349,3 +7349,30 @@ dialog::backdrop { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14
   .is-docked .ph-picker .ph-fx { font-size: 10.5px; }
   .is-docked .ph-picker .ph-fx > :not(canvas) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* ---- dentro do Figma (/figma/, ui/figmaBar.js) ---- */
+body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
+.is-figma :is(.site-foot, .account-button, .kh-row > .kh-save[aria-label="Copiar imagem"], .kh-row > .kh-save[aria-label="Copy image"]) { display: none; }
+.is-figma .toast-region { bottom: 76px; }
+.fg-bar { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 28px; background: var(--accent-2); color: var(--bg); font-size: 14px; }
+.fg-thumb { flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: var(--bg); }
+.fg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fg-words { min-width: 0; flex: 0 1 auto; display: grid; line-height: 1.25; }
+.fg-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fg-words span { font-size: 12px; }
+.fg-bar .control-button { flex: none; width: auto; height: 40px; min-height: 0; margin: 0; padding: 0 16px; border: 0; border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fg-bar .control-button:hover:not(:disabled) { background: #1d1d1b; }
+.fg-bar .fg-put { background: var(--accent); color: var(--bg); }
+.fg-bar .fg-put:hover:not(:disabled) { background: var(--text); color: var(--bg); }
+.fg-bar :is(button:disabled) { opacity: 0.55; cursor: default; }
+.fg-bar :focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+.fg-dots { display: inline-flex; }
+.fg-dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+.fg-dots i + i { margin-left: -4px; }
+.fg-where { flex: none; margin-left: auto; display: flex; padding: 4px; border-radius: 10px; background: var(--bg); }
+.fg-where button { height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fg-where button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.fg-bar [hidden] { display: none !important; }
+.fg-grip { position: fixed; z-index: 61; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; }
+.fg-grip::after { content: ''; position: absolute; right: 5px; bottom: 5px; border: solid var(--bg); border-width: 0 0 11px 11px; border-left-color: transparent; }
+@media (max-width: 1000px) { .fg-bar { padding: 0 24px 0 16px; gap: 8px; } .fg-colors > span:last-child { display: none; } .fg-bar .control-button { padding: 0 12px; } }

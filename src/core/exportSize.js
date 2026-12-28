@@ -3,6 +3,7 @@
 // menor em 1080 (9:16 dá 1080×1920, 16:9 dá 1920×1080, 1:1 dá 1080×1080),
 // ou o tamanho da prévia, mais leve de gravar.
 import { hooks, isDesktop } from './desktop.js';
+import { isFigma } from './figma.js';
 
 const KEY = 'kata.exportSize';
 const ALL = [1080, 2160, 3000, 3840, 6000, 8192];
@@ -14,6 +15,7 @@ export function sizeLimit({ texture, memory = 8, phone = false, desktop = false 
   return texture < 8192 || memory < 8 ? 6000 : 8192;
 }
 function askLimit() {
+  if (isFigma) return 3840; // o Figma não aceita imagem maior que 4096
   if (isDesktop || typeof document === 'undefined') return sizeLimit({ desktop: isDesktop, texture: 0 });
   let texture = 4096;
   try {

@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { height: 100%; margin: 0; background: #0a0a0a; color: #f1eec0; font: 15px/1.45 "Space Grotesk", system-ui, sans-serif; }
+  body { display: grid; place-content: center; justify-items: center; gap: 20px; text-align: center; }
+  svg { width: 96px; height: 96px; }
+  g { animation: turn 1.6s steps(4) infinite; transform-box: fill-box; transform-origin: center; }
+  g:nth-child(even) { animation-direction: reverse; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { g { animation: none; } }
+  p { margin: 0; max-width: 34ch; }
+  button { height: 40px; padding: 0 20px; border: 0; border-radius: 20px; background: #ea4530; color: #0a0a0a; font: inherit; font-weight: 600; cursor: pointer; }
+  [hidden] { display: none; }
+</style>
+<svg viewBox="0 0 4 4" aria-hidden="true">
+  <g fill="#ea4530"><path fill="none" d="M0 0h2v2H0z" /><path d="M0 0a2 2 0 0 1 2 2H0z" /></g>
+  <g fill="#f1eec0"><path fill="none" d="M2 0h2v2H2z" /><path d="M2 0h2v2z" /></g>
+  <g fill="#3aa1d8"><path fill="none" d="M0 2h2v2H0z" /><path d="M0 2h2L0 4z" /></g>
+  <g fill="#ea4530"><path fill="none" d="M2 2h2v2H2z" /><path d="M4 4a2 2 0 0 1-2-2h2z" /></g>
+</svg>
+<p id="say"></p>
+<button id="again" hidden></button>
+<script>
+  // Abre o Kata nesta mesma janela. Sem internet, diz o que houve.
+  const HOME = 'https://kata.kenjilambert.com/figma/';
+  const pt = /^pt/i.test(navigator.language);
+  const say = document.getElementById('say');
+  const again = document.getElementById('again');
+  again.textContent = pt ? 'Tentar de novo' : 'Try again';
+  async function go() {
+    again.hidden = true;
+    say.textContent = pt ? 'Abrindo o Kata' : 'Opening Kata';
+    const stop = new AbortController();
+    const t = setTimeout(() => stop.abort(), 15000);
+    try {
+      await fetch(HOME, { mode: 'no-cors', signal: stop.signal });
+      location.href = HOME;
+    } catch (e) {
+      say.textContent = pt ? 'O Kata não abriu. Confira a internet e tente de novo.' : 'Kata didn’t open. Check your connection and try again.';
+      again.hidden = false;
+    }
+    clearTimeout(t);
+  }
+  again.onclick = go;
+  go();
+</script>

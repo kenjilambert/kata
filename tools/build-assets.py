@@ -335,6 +335,21 @@ def main() -> int:
         (ROOT / 'embed' / 'index.html').write_text('', encoding='utf-8')
     write_if_changed(ROOT / 'embed' / 'index.html', embed, changed)
 
+    # 4c. figma/index.html: a mesma página, dentro da janela do plugin do Figma
+    fig = read_text(INDEX_HTML)
+    fig = re.sub(r'<script type="application/ld\+json">.*?</script>\s*', '', fig, flags=re.S)
+    fig = re.sub(r'<noscript>.*?</noscript>\s*', '', fig, flags=re.S)
+    fig = re.sub(r'<link rel="(?:canonical|alternate)"[^>]*>\s*', '', fig)
+    fig = re.sub(r'<meta (?:property|name)="(?:og:|twitter:|robots)[^>]*>\s*', '', fig)
+    fig, n = re.subn(r'<body>', '<body class="is-figma">', fig)
+    if n != 1:
+        sys.exit(f'ERRO: esperava 1 <body> em index.html, achei {n}')
+    fig = fig.replace('</title>', '</title>' + eol + '<meta name="robots" content="noindex" />', 1)
+    (ROOT / 'figma').mkdir(exist_ok=True)
+    if not (ROOT / 'figma' / 'index.html').exists():
+        (ROOT / 'figma' / 'index.html').write_text('', encoding='utf-8')
+    write_if_changed(ROOT / 'figma' / 'index.html', fig, changed)
+
     # 5. sw.js ---------------------------------------------------------------
     if SW_JS.exists():
         sw = read_text(SW_JS)
@@ -394,8 +409,8 @@ def main() -> int:
             f"script-src 'self' '{importmap_hash}'",
             headers_text,
         )
-        if n != 2:  # a do site e a do /embed/
-            sys.exit(f'ERRO: esperava exatamente 2 "script-src \'self\'" no _headers, achei {n}')
+        if n != 3:  # a do site, a do /embed/ e a do /figma/
+            sys.exit(f'ERRO: esperava exatamente 3 "script-src \'self\'" no _headers, achei {n}')
         rules = []
         for url in sorted(worker_chain):
             rules.append(url)

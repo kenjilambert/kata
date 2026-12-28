@@ -24,16 +24,18 @@ import { track, trackTab } from './core/usage.js';
 import { initCookies } from './ui/cookies.js';
 import { initSkipLink } from './ui/skipLink.js';
 import { macKeys } from './core/keys.js';
+import { isFigma } from './core/figma.js';
+import { initFigmaBar } from './ui/figmaBar.js';
 
 const openOpening = () => showOpening(answerGuide);
-if (!isDesktop && wantsOpening()) openOpening(); // o programa tem a abertura dele
+if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a abertura dele
 
 initCustomCursor();
 initPress();
 initHoldPlace();
 watchGallery();
 initSkipLink();
-if (!isDesktop) initCookies();
+if (!isDesktop && !isFigma) initCookies();
 
 // erro que ninguém tratou (exceção solta, promise rejeitada) — além do
 // console, mostra UM aviso genérico na tela pra pessoa saber que algo falhou
@@ -333,7 +335,7 @@ onLangChange(labelModesNav);
 const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
   onActivate: (id) => {
     updateLogoAndFavicon(id);
-    tabOpened(id);
+    if (!isFigma) tabOpened(id);
     trackTab(id);
   },
   iconFor: logoSvgFor,
@@ -342,6 +344,7 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
 });
 setTabNavigator((id) => switcher.activateById(id));
 initDropToStudio(() => currentModuleId);
+initFigmaBar(() => currentModuleId, () => { const m = MODULES.find((x) => x.id === currentModuleId); return typeof m?.label === 'function' ? m.label() : ''; });
 mountPins(renderStudioLogo({ bare: true }));
 dressModePanel(document.getElementById('mode-panel'), renderStudioLogo({ bare: true }), () => switcher.closeMenu());
 mountAbout(document.getElementById('mode-panel'), openOpening, () => switcher.closeMenu());
@@ -352,7 +355,7 @@ mountAbout(document.getElementById('mode-panel'), openOpening, () => switcher.cl
 // e o hash do build não é rodado a cada edição. Registrado depois do `load`
 // pra não competir com a carga inicial pela rede.
 const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-if ('serviceWorker' in navigator && !isLocalDev && !isDesktop) {
+if ('serviceWorker' in navigator && !isLocalDev && !isDesktop && !isFigma) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
       // falhar aqui não pode derrubar o site — só perde o offline.

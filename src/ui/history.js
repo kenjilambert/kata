@@ -247,13 +247,16 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   const el = document.createElement('div');
   el.className = 'kh-history';
   // link: a peça inteira no endereço, editável por quem abrir
+  function makeLink() {
+    const raw = JSON.parse(JSON.stringify(capture()));
+    const lost = !!losesPhoto?.(raw);
+    const piece = forLink ? forLink(raw) : raw;
+    return { url: buildLink(id, lost ? { ...piece, noPhoto: true } : piece), lost };
+  }
   async function copyLink() {
     flush();
     try {
-      const raw = JSON.parse(JSON.stringify(capture()));
-      const lost = !!losesPhoto?.(raw);
-      const piece = forLink ? forLink(raw) : raw;
-      const url = buildLink(id, lost ? { ...piece, noPhoto: true } : piece);
+      const { url, lost } = makeLink();
       if (url.length > MAX_LINK_CODE) return showToast(tl('linkBig'), { kind: 'info' });
       await navigator.clipboard.writeText(url);
       confirmIcon(linkBtn);
@@ -407,7 +410,11 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
 
 
-  setPiece({ tab: id, open: (snap) => openHere(snap), capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
+  const link = () => {
+    const { url, lost } = makeLink();
+    return { hash: url.slice(url.indexOf('#')), lost };
+  };
+  setPiece({ tab: id, link, open: (snap) => openHere(snap), capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
   render();
   checkSaved();
   const offGallery = onGalleryChange(checkSaved);

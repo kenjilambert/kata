@@ -107,8 +107,12 @@ export function createPatternBackground({ onChange, custom = markCustom, label =
 }
 
 // tema: o mesmo seletor (com as bolinhas das cores) em todas as abas
+let brandSaved = null;
+/** Usa a marca na aba aberta, sem passar pela janela (as cores vindas do Figma). */
+export const applyBrandHere = () => brandSaved?.(true);
 /** O botão que abre a janela da marca. */
 export function brandButton(onSave) {
+  brandSaved = onSave;
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'control-button brand-open';

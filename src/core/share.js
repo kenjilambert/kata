@@ -27,7 +27,7 @@ export function decodeState(text) {
 export const MAX_LINK_CODE = 12000;
 
 export function buildLink(tab, value) {
-  return `${location.origin}${location.pathname}#${tab}=${encodeState(value)}`;
+  return `${location.origin}/#${tab}=${encodeState(value)}`;
 }
 
 // lê e LIMPA o endereço: um F5 não reaplica o link em cima do que já mudou
