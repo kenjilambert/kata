@@ -1,7 +1,7 @@
 {
   "name": "Kata",
   "short_name": "Kata",
-  "description": "Estúdio de padrões geométricos procedurais: azulejos, mosaicos, gradientes e padrões reativos a som e vídeo, exportáveis em SVG/PNG.",
+  "description": "Gerador procedural de texturas, padrões e dither, com editor pra distorcer fotos e vídeos. Grátis.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
