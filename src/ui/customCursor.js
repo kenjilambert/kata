@@ -160,9 +160,14 @@ export function initCustomCursor() {
 
   // a tecla de espaço muda a seta com o mouse parado
   window.addEventListener('kata-cursor', () => (setTool(toolOf(document.elementFromPoint(lastX, lastY))), applyTransform()));
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mousedown', onDown);
-  window.addEventListener('mouseup', onUp);
+  // pointer, não mouse: um arrasto que chama preventDefault() no pointerdown
+  // cancela os eventos de mouse, e a seta congelava onde a pessoa clicou
+  // enquanto a do sistema andava sozinha.
+  const fine = (fn) => (e) => e.pointerType !== 'touch' && fn(e);
+  window.addEventListener('pointermove', fine(onMove), true);
+  window.addEventListener('pointerdown', fine(onDown), true);
+  window.addEventListener('pointerup', fine(onUp), true);
+  window.addEventListener('pointercancel', fine(onUp), true);
   document.addEventListener('mouseleave', hide);
   window.addEventListener('blur', hide);
 }

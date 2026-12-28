@@ -6996,20 +6996,25 @@ html, body { overscroll-behavior-x: none; }
 .ph-split[data-split='side'] { grid-area: g2; }
 .ph-split[data-split='low'] { grid-area: bar; }
 .ph-split-grip { border-radius: 2px; background: var(--border); transition: background 0.15s ease; }
-.is-v > .ph-split-grip { width: 4px; height: 44px; }
-.is-h > .ph-split-grip { width: 44px; height: 4px; }
+.is-v > .ph-split-grip { display: grid; place-items: center; width: calc(var(--g) - 2px); height: 56px; border-radius: 4px; cursor: pointer; }
+.is-v > .ph-split-grip::after { content: ''; width: 5px; height: 5px; border: solid var(--text); border-width: 2px 2px 0 0; transform: translateX(-1px) rotate(45deg); }
+.ph-split[data-arrow='left'] > .ph-split-grip::after { transform: translateX(1px) rotate(-135deg); }
+.is-v:is(:hover, .is-on, :focus-visible) > .ph-split-grip::after { border-color: var(--bg); }
+.is-h > .ph-split-grip { width: 56px; height: 5px; }
 .ph-split:is(:hover, .is-on, :focus-visible) > .ph-split-grip { background: var(--accent-2); }
 .ph-split:focus-visible > .ph-split-grip { outline: 2px solid var(--text); outline-offset: 2px; }
 /* painel fechado: fica uma aba azul pra abrir de novo */
 .ph-split.is-v.is-shut { width: 26px; cursor: pointer; }
-.ph-split.is-v.is-shut > .ph-split-grip { display: grid; place-items: center; width: 20px; height: 72px; border-radius: var(--radius-sm); background: var(--accent-2); }
-.ph-split.is-v.is-shut > .ph-split-grip::after { content: ''; width: 7px; height: 7px; border: solid var(--bg); border-width: 2.5px 2.5px 0 0; transform: translateX(-2px) rotate(45deg); }
-.ph-split.is-v.is-shut[data-open='left'] > .ph-split-grip::after { transform: translateX(2px) rotate(-135deg); }
-body.is-splitting-v, body.is-splitting-v * { cursor: col-resize !important; user-select: none; }
-body.is-splitting-h, body.is-splitting-h * { cursor: row-resize !important; user-select: none; }
+.ph-split.is-v.is-shut > .ph-split-grip { width: 22px; height: 96px; border-radius: var(--radius-sm); background: var(--accent-2); }
+.ph-split.is-v.is-shut > .ph-split-grip::after { width: 8px; height: 8px; border-color: var(--bg); border-width: 3px 3px 0 0; }
+.ph-split.is-v.is-shut:hover > .ph-split-grip { background: var(--accent); }
+:is(body.is-splitting-v, body.is-splitting-h) * { user-select: none; }
+/* com a seta do Kata ligada, a do sistema não pode aparecer junto */
+html:not(.custom-cursor-active) body.is-splitting-v * { cursor: col-resize !important; }
+html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !important; }
 /* camadas e efeitos na mesma coluna, em qualquer ordem */
 .is-docked > .ph-side:not(.ph-low) > .ph-split { border-block: 1px solid var(--border); margin-top: -1px; }
-.is-docked .ph-side[data-layers='under'] > .ph-tabs { order: 1; }
+.is-docked .ph-side[data-layers='under'] > .ph-tabbar { order: 1; }
 .is-docked .ph-side[data-layers='under'] > .ph-pane { order: 2; }
 .is-docked .ph-side[data-layers='under'] > .ph-split { order: 3; }
 .is-docked .ph-side[data-layers='under'] > .ph-top { order: 4; border-bottom: 0; }
@@ -7037,6 +7042,34 @@ body.is-splitting-h, body.is-splitting-h * { cursor: row-resize !important; user
 .is-docked .ph-top.is-sized .ph-top-head { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 0; padding: 12px 16px 8px; background: var(--panel); }
 .is-slim .ph-cat:not(.ph-cat-all) svg { display: none; }
 .is-slim .ph-cat { padding: 0 9px; }
+/* no mais estreito: só o ícone na faixa, e uma fileira de efeitos */
+.is-thin .ph-work { grid-template-columns: 46px minmax(0, 1fr); }
+.is-thin .ph-rail-b { min-height: 52px; }
+.is-thin .ph-rail-b > span { display: none; }
+.is-thin .ph-page { padding-inline: 10px; }
+.is-thin .ph-page .ph-cats { grid-template-columns: minmax(0, 1fr); }
+.is-thin .ph-find { flex-wrap: wrap; }
+.is-thin .ph-find > input { flex: 1 0 100%; }
+.is-thin .ph-find { justify-content: space-between; }
+.is-thin .ph-page .ob-dock-row { display: flex; flex-wrap: wrap; }
+.is-thin .ph-page .ob-dock-row > * { flex: 1 1 auto; }
+/* os botões de baixar quebram a linha, sem cortar nenhum */
+.is-thin .ob-dock { padding: 8px; gap: 6px; }
+.is-thin .ob-dock .control-button { min-height: 34px; }
+.is-thin .ob-dock .ob-dock-row { gap: 6px; }
+.is-thin .ob-dock .kh-row { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.is-thin .ob-dock .kh-row > * { width: auto; padding: 0; }
+.is-thin .ob-dock .ob-dock-row:has(> .dk-png) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
+.is-thin .ph-page-h { gap: 2px; }
+.is-thin .ph-page-t { font-size: 17px; }
+.is-thin .ph-page-b .ph-icon { width: 22px; }
+/* efeitos recolhidos: sobram as abas, e as camadas ocupam a coluna */
+.ph-tabbar { display: flex; align-items: center; flex: none; border-bottom: 1px solid var(--border); }
+.ph-tabbar > .ph-tabs { flex: 1; min-width: 0; border-bottom: 0; }
+.ph-tabbar > .ph-foldbtn { flex: none; margin: 0 8px; }
+.is-docked[data-layers='low'] .ph-tabbar > .ph-foldbtn { display: none; }
+.is-docked.is-fxfold .ph-side:not(.ph-low) > .ph-pane { display: none; }
+.is-docked.is-fxfold .ph-side:not(.ph-low) > .ph-top { flex: 1; min-height: 0; }
 /* camadas deitadas embaixo da imagem */
 .is-docked .ph-low > .ph-top { flex: 1; min-height: 0; border: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) 230px; gap: 16px; padding: 12px 14px; }
 .is-docked .ph-low :is(.ph-top-a, .ph-top-b) { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden auto; }

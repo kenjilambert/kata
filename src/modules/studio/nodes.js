@@ -4,6 +4,7 @@
 // controle (branco vale o que está nele, preto vale zero).
 import { EFFECT_WORDS } from '../../core/nicknames.js';
 import { FX, GROUPS, MAX_STACK, makeFx, cleanStack, paramIndex, hasCenter, WHERE } from './effects.js';
+import { underFinger } from './handles.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { MASK, IN, rowOf, inputOf, secondOf, mapsOf, outOf, freeze, tidy, link, unlink, loops, grow, splice, dupe, places, startOf, canLink, isSecond, isBorn, branched, linked, free, openPort, bestPort, unused, detach, beside, after, become, chainCopy, downstream, dress, take, put, IDEAS } from './links.js';
 
@@ -772,7 +773,7 @@ export function createNodes(K) {
         near(d([e.clientX, e.clientY]) / d(was), [(e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2]);
       } else {
         // o dedo num controle: de lado mexe nele, pra cima e pra baixo anda o quadro
-        const slide = e.pointerType === 'touch' && e.target.closest?.('.rs, .nd-ramp');
+        const slide = underFinger(e, '.rs, .nd-ramp');
         if (slide?.classList.contains('dragging') || slide?.classList.contains('nd-ramp')) return void touches.delete(e.pointerId);
         if (slide && Math.hypot(e.clientX - was[0], e.clientY - was[1]) < 7) return;
         if (slide && !touches.free) (slide.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId })), (touches.free = true));

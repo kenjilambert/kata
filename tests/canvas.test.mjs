@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanPrefs, toUnit, fromUnit, showUnit, rulerStep, layoutLines, cleanGuides, UNITS, SLOTS } from '../src/modules/studio/prefs.js';
-import { anchorAt, fitFrame, spinFrame, pullFrame, snapFrame } from '../src/modules/studio/handles.js';
+import { anchorAt, fitFrame, spinFrame, pullFrame, snapFrame, underFinger } from '../src/modules/studio/handles.js';
 import { readMidi } from '../src/modules/studio/midi.js';
 import { CANVAS_WORDS } from '../src/modules/studio/words-canvas.js';
 import { FX } from '../src/modules/studio/effects.js';
@@ -82,4 +82,10 @@ test('no Mac as teclas trocam de nome', async () => {
   const { macWords, macKeys } = await import('../src/core/keys.js');
   assert.equal(macKeys('Cole (Ctrl+V) com Alt. Altura', true), 'Cole (Cmd+V) com Option. Altura');
   assert.deepEqual(macWords({ a: { b: 'Ctrl+D' }, f: () => 1 }, true).a, { b: 'Cmd+D' });
+});
+test('arrastar o quadro dos Nós: o mouse nunca segura um controle, o dedo sim', () => {
+  const target = { closest: () => 'controle' };
+  assert.equal(underFinger({ pointerType: 'mouse', target }, '.rs'), null);
+  assert.equal(underFinger({ pointerType: 'touch', target }, '.rs'), 'controle');
+  assert.equal(underFinger({ pointerType: 'touch', target: { closest: () => null } }, '.rs'), null);
 });

@@ -6,11 +6,16 @@ import { createSegmented } from '../../ui/controls/segmented.js';
 import { createButton } from '../../ui/controls/button.js';
 
 const KEY = 'kata-studio-panels';
-const START = { main: 'left', layers: 'over', tools: 'left', mainW: 0, sideW: 0, layersH: 0, lowH: 190, fold: false, rail: false, cats: false, box: false, away: { main: false, side: false } };
-const MIN = { main: 280, side: 260, stage: 300 };
+const START = { main: 'left', layers: 'over', tools: 'left', mainW: 0, sideW: 0, layersH: 0, lowH: 190, fold: false, fx: false, rail: false, cats: false, box: false, away: { main: false, side: false } };
+// main: ícones sem nome e uma fileira só de efeitos
+const MIN = { main: 206, side: 224, stage: 260, layers: 84, pane: 72 };
+const SNAP = { rail: 150, side: 130, fold: 60 };
 const one = (v, list, def) => (list.includes(v) ? v : def);
 const size = (v, def = 0) => (Number.isFinite(v) && v > 0 ? Math.min(4000, Math.round(v)) : def);
 export function cleanPanels(p) {
+  const away = { main: p?.away?.main === true, side: p?.away?.side === true };
+  // o painel da esquerda sozinho nunca some: ficam os ícones, que abrem ele de volta
+  const iconsOnly = away.main && !away.side;
   return {
     main: one(p?.main, ['left', 'right'], START.main),
     layers: one(p?.layers, ['over', 'under', 'low'], START.layers),
@@ -20,11 +25,13 @@ export function cleanPanels(p) {
     layersH: size(p?.layersH),
     lowH: size(p?.lowH, START.lowH),
     fold: p?.fold === true,
+    // efeitos e ajustes recolhidos embaixo das camadas
+    fx: p?.fx === true && p?.fold !== true,
     // recolhidos: o painel só com os ícones, os assuntos dos efeitos e a caixa de ferramentas
-    rail: p?.rail === true,
+    rail: p?.rail === true || iconsOnly,
     cats: typeof p?.cats === 'boolean' ? p.cats : globalThis.innerHeight < 800,
     box: typeof p?.box === 'boolean' ? p.box : globalThis.innerWidth < 1100,
-    away: { main: p?.away?.main === true, side: p?.away?.side === true },
+    away: { main: away.main && away.side, side: away.side },
   };
 }
 const read = () => {
@@ -53,6 +60,8 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
     const other = k === 'main' ? side : sidebar;
     return root.clientWidth - (other.offsetWidth || 0) - 32 - MIN.stage;
   };
+  // as camadas descem até sobrar um pedaço dos efeitos; passou disso, eles recolhem
+  const layersMax = () => Math.max(MIN.layers, side.clientHeight - (side.querySelector('.ph-tabbar')?.offsetHeight || 52) - 14 - MIN.pane);
   function split(k, name) {
     const upright = k === 'main' || k === 'side';
     const bar = div('ph-split is-' + (upright ? 'v' : 'h'), div('ph-split-grip'));
@@ -65,24 +74,27 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
     const now = () => ({ main: sidebar.offsetWidth, side: side.offsetWidth, layers: side.querySelector('.ph-top')?.offsetHeight || 0, low: low.offsetHeight })[k];
     const set = (v) => {
       if (upright) {
-        P.away[k] = v < (k === 'main' ? 40 : 150);
-        if (k === 'main') P.rail = !P.away[k] && v < 180;
+        P.away[k] = k === 'side' && v < SNAP.side;
+        if (k === 'main') P.rail = v < SNAP.rail;
         if (!P.away[k] && !(k === 'main' && P.rail)) P[k + 'W'] = Math.round(clamp(v, MIN[k], roomFor(k)));
       } else if (k === 'layers') {
-        P.fold = v < 84;
-        if (!P.fold) P.layersH = Math.round(clamp(v, 130, side.clientHeight - 190));
+        P.fold = v < SNAP.fold;
+        P.fx = !P.fold && v > layersMax() + MIN.pane / 2;
+        if (!P.fold && !P.fx) P.layersH = Math.round(clamp(v, MIN.layers, layersMax()));
       } else {
-        P.fold = v < 76;
-        if (!P.fold) P.lowH = Math.round(clamp(v, 110, root.clientHeight * 0.6));
+        P.fold = v < SNAP.fold;
+        if (!P.fold) P.lowH = Math.round(clamp(v, MIN.layers, root.clientHeight * 0.75));
       }
       apply();
     };
     // pra que lado puxar faz o painel crescer
     const way = () => ({ main: P.main === 'left' ? 1 : -1, side: P.main === 'left' ? -1 : 1, layers: P.layers === 'over' ? 1 : -1, low: -1 })[k];
-    const closed = () => (upright ? P.away[k] : P.fold);
+    const closed = () => (k === 'main' ? P.rail || P.away.main : k === 'side' ? P.away.side : P.fold || (k === 'layers' && P.fx));
     const flip = () => {
-      if (upright) P.away[k] = !P.away[k];
-      else P.fold = !P.fold;
+      if (k === 'main') (P.rail = !closed()), (P.away.main = false);
+      else if (k === 'side') P.away.side = !P.away.side;
+      else if (closed()) P.fold = P.fx = false;
+      else P.fold = true;
       apply();
       save();
     };
@@ -92,7 +104,8 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
       bar.focus({ preventScroll: true });
       bar.setPointerCapture(e.pointerId);
       const from = upright ? e.clientX : e.clientY;
-      const was = closed() ? (upright ? 0 : 44) : now();
+      const was = (upright && P.away[k]) ? 0 : now();
+      const onGrip = e.target !== bar;
       let far = false;
       bar.classList.add('is-on');
       document.body.classList.add(upright ? 'is-splitting-v' : 'is-splitting-h');
@@ -106,15 +119,17 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
         bar.removeEventListener('lostpointercapture', end);
         bar.classList.remove('is-on');
         document.body.classList.remove('is-splitting-v', 'is-splitting-h');
-        if (!far && closed()) return flip();
+        // o puxador do meio também é botão: um clique recolhe ou abre
+        if (!far && (closed() || (upright && onGrip))) return flip();
         save();
       };
       bar.addEventListener('pointermove', go);
       bar.addEventListener('lostpointercapture', end);
     });
-    bar.addEventListener('dblclick', () => {
+    bar.addEventListener('dblclick', (e) => {
+      if (upright && e.target !== bar) return;
       if (upright) (P[k + 'W'] = 0), (P.away[k] = false), (P.rail = k === 'main' ? false : P.rail);
-      else if (k === 'layers') (P.layersH = 0), (P.fold = false);
+      else if (k === 'layers') (P.layersH = 0), (P.fold = P.fx = false);
       else (P.lowH = START.lowH), (P.fold = false);
       apply();
       save();
@@ -122,7 +137,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
     bar.addEventListener('keydown', (e) => {
       const d = upright ? { ArrowLeft: -1, ArrowRight: 1 }[e.key] : { ArrowUp: -1, ArrowDown: 1 }[e.key];
       if (e.key === 'Enter' || e.key === ' ') flip();
-      else if (d) (set((closed() ? 160 : now()) + d * way() * (e.shiftKey ? 64 : 16)), save());
+      else if (d) (set((closed() && !P.fx ? 160 : now()) + d * way() * (e.shiftKey ? 64 : 16)), save());
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -145,6 +160,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
     sideBar.hidden = single || off;
     mainBar.hidden = off;
     root.classList.toggle('is-railed', P.rail && !off);
+    root.classList.toggle('is-fxfold', P.fx && !P.fold && !isLow && !single && !off);
     stage.classList.toggle('is-toolfold', P.box && !off);
     root.dataset.main = P.main;
     root.dataset.layers = isLow ? 'low' : 'side';
@@ -169,13 +185,16 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
         if (free < 0 && P[k + 'W'] && w > MIN[k] && !(el === sidebar && P.rail)) el.style.width = Math.max(MIN[k], w + free) + 'px';
       }
     // estreito demais pra ícone e nome: fica o nome
-    root.classList.toggle('is-slim', !P.away.main && sidebar.offsetWidth < 330);
-    low.style.height = P.fold ? 'auto' : Math.min(P.lowH, root.clientHeight * 0.6) + 'px';
+    const mainW = P.away.main || P.rail ? 0 : sidebar.offsetWidth;
+    root.classList.toggle('is-slim', !!mainW && mainW < 330);
+    root.classList.toggle('is-thin', !!mainW && mainW < 272);
+    low.style.height = P.fold ? 'auto' : Math.min(P.lowH, root.clientHeight * 0.75) + 'px';
     const top = root.querySelector('.ph-top');
     if (top) {
       top.classList.toggle('is-fold', P.fold);
-      top.style.height = !isLow && P.layersH && !P.fold ? Math.min(P.layersH, Math.max(130, side.clientHeight - 190)) + 'px' : '';
-      top.classList.toggle('is-sized', !isLow && !!P.layersH && !P.fold);
+      const sized = !isLow && !P.fold && (!!P.layersH || P.fx);
+      top.style.height = sized && !P.fx ? Math.min(P.layersH, layersMax()) + 'px' : '';
+      top.classList.toggle('is-sized', sized);
     }
     for (const b of root.querySelectorAll('.ph-foldbtn')) {
       const shut = P[b.dataset.fold];
@@ -184,10 +203,12 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
       b.setAttribute('aria-label', b.title);
     }
     for (const [k, b] of Object.entries(bars)) {
-      const shut = k === 'main' || k === 'side' ? P.away[k] : P.fold;
+      const shut = k === 'main' ? P.rail || P.away.main : k === 'side' ? P.away.side : P.fold;
       b.classList.toggle('is-shut', shut);
-      // a seta do painel fechado aponta pra onde ele abre
-      b.dataset.open = k === 'main' ? (P.main === 'left' ? 'right' : 'left') : k === 'side' ? (P.main === 'left' ? 'left' : 'right') : '';
+      // a seta aponta pra onde o painel vai: recolhe quando aberto, abre quando fechado
+      const inward = (k === 'main') === (P.main === 'left') ? 'right' : 'left';
+      b.dataset.arrow = k === 'main' || k === 'side' ? (shut ? inward : inward === 'right' ? 'left' : 'right') : '';
+      if (b.dataset.arrow) b.firstChild.title = tl(shut ? 'spOpen' : 'spFold');
     }
     menuBtn.classList.toggle('is-on', !!menu || (P.away.main && (single || P.away.side)));
     stage.classList.toggle('is-tight', stage.clientWidth < 470);
@@ -288,7 +309,15 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
   }
   // k: fold (camadas), rail (painel), cats (assuntos), box (ferramentas)
   function foldBtn(k, after) {
-    const b = iconBtn('chev', tl('spFold'), () => ((P[k] = !P[k]), apply(), save(), after?.()), 'ph-foldbtn');
+    const b = iconBtn('chev', tl('spFold'), () => {
+      P[k] = !P[k];
+      // camadas e efeitos dividem a coluna: um dos dois fica sempre aberto
+      if (P[k] && k === 'fold') P.fx = false;
+      if (P[k] && k === 'fx') P.fold = false;
+      apply();
+      save();
+      after?.();
+    }, 'ph-foldbtn');
     b.dataset.fold = k;
     b.setAttribute('aria-expanded', String(!P[k])); // já nasce virada: refazer o painel não gira a seta
     return b;
@@ -338,6 +367,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
   function all() {
     const hide = !(P.away.main && (side.hidden || P.away.side));
     P.away = { main: hide, side: hide };
+    if (!hide) P.rail = false;
     if (hide && P.layers === 'low') P.fold = true;
     apply();
     save();
@@ -359,8 +389,9 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
       save();
     },
     show(k) {
-      if (!P.away[k]) return;
+      if (!P.away[k] && !(k === 'side' && P.fx)) return;
       P.away[k] = false;
+      if (k === 'side') P.fx = false;
       apply();
       save();
     },

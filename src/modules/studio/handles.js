@@ -282,3 +282,5 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
     destroy: () => root.remove(),
   };
 }
+/** O controle debaixo do dedo, ou null. Com mouse é sempre null: quem arrasta é o quadro. */
+export const underFinger = (e, sel) => (e.pointerType === 'touch' && e.target?.closest?.(sel)) || null;

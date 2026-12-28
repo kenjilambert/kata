@@ -5368,7 +5368,8 @@ export const studioModule = {
         b.setAttribute('aria-controls', cls + '-page');
         b.tabIndex = id === now ? 0 : -1;
         name(b, id);
-        b.addEventListener('click', () => id !== now && go(id));
+        // o que já está escolhido também responde: abre o painel recolhido, ou pisca
+        b.addEventListener('click', () => go(id));
         b.addEventListener('keydown', (e) => {
           const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
           if (d) (e.preventDefault(), go(ids[(i + d + ids.length) % ids.length]));
@@ -5386,6 +5387,7 @@ export const studioModule = {
         const [, ink, icon] = PAGES.find((p) => p[0] === id);
         b.className = 'ph-rail-b is-' + ink;
         b.innerHTML = icon;
+        b.title = tl('pg_' + id);
         b.append(Object.assign(document.createElement('span'), { textContent: tl('pg_' + id) }));
         if (id === 'tune' && S.stack.length) b.append(countOf(S.stack.length));
       }, toPage);
@@ -5406,8 +5408,9 @@ export const studioModule = {
         b.append(tl('sd_' + id));
         if (id === 'fx') b.append(countOf(S.stack.length));
       }, (id) => {
-        const same = id === sideTab;
+        const same = id === sideTab && !panels.isShut('fx');
         sideTab = id;
+        panels.show('side');
         buildSidebar();
         const tab = side.querySelector('#ph-tabs-' + id);
         tab?.focus({ preventScroll: true });
@@ -5418,7 +5421,7 @@ export const studioModule = {
       pane.dataset.tab = sideTab;
       pane.setAttribute('role', 'tabpanel');
       pane.setAttribute('aria-labelledby', 'ph-tabs-' + sideTab);
-      return [tabs, pane];
+      return [phone.matches ? tabs : div('ph-tabbar', tabs, panels.foldBtn('fx')), pane];
     }
 
     // ---- fontes: as do Kata, as enviadas e as do computador ----
