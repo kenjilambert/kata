@@ -422,6 +422,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       await impl.mount(content);
       sheet.attach(content, mod.id);
       rememberTab(mod.id);
+      writeAddress(mod.id);
       onActivate?.(mod.id);
     } catch (err) {
       // mount() que quebra não pode deixar a troca travada
@@ -484,9 +485,30 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (current) triggerLabel.textContent = resolveLabel(current);
   });
 
-  const fromHash = modules.find((mod) => new RegExp(`^#${mod.id}([-=]|$)`).test(location.hash));
-  // #studio sozinho só escolhe a aba (vem da página de apresentação): some pra não prender a próxima recarga
-  if (fromHash && location.hash === `#${fromHash.id}`) history.replaceState(history.state, '', location.pathname + location.search);
+  // O endereço acompanha a aba (kata…/#texture): dá pra favoritar, recarregar,
+  // mandar pra alguém e usar o Voltar do navegador. Quem chega na página
+  // inicial continua com o endereço limpo até trocar de aba.
+  const fromAddress = () => modules.find((mod) => new RegExp(`^#${mod.id}([-=]|$)`).test(location.hash)) || (/^#k=/.test(location.hash) && modules.find((mod) => mod.id === 'grid-icons')) || undefined;
+  const fromHash = fromAddress();
+  let firstId = null; // a aba do endereço limpo
+  let byHistory = false;
+  function writeAddress(id) {
+    const first = firstId === null;
+    if (first) firstId = fromHash ? '' : id;
+    const moved = byHistory;
+    byHistory = false;
+    if (location.hash === `#${id}` || (first && !fromHash) || (moved && !location.hash)) return;
+    // peça aberta por link: a aba já leu o código, fica só o nome dela
+    history[first || moved ? 'replaceState' : 'pushState'](null, '', `${location.pathname}${location.search}#${id}`);
+  }
+  window.addEventListener('popstate', () => {
+    // link de peça colado com o Kata aberto: a peça só é lida ao carregar
+    if (/^#[\w-]+=/.test(location.hash)) return location.reload();
+    const mod = fromAddress() || modules.find((m) => m.id === (firstId || modules[0].id));
+    if (!mod || mod === current) return;
+    byHistory = true;
+    activate(mod);
+  });
   let reopenId = null;
   try {
     reopenId = sessionStorage.getItem(RELOAD_TAB_KEY);
@@ -494,8 +516,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   } catch {
     /* sem sessionStorage: abre a primeira aba */
   }
-  const fromReload = modules.find((mod) => mod.id === (reopenId || lastTab()));
-  if (modules.length) activate(fromHash || fromReload || modules[0]);
+  const again = modules.find((mod) => mod.id === reopenId); // recarga pra pegar a versão nova
+  if (modules.length) activate(again || fromHash || modules.find((mod) => mod.id === lastTab()) || modules[0]);
 
   return {
     activateById(id) {

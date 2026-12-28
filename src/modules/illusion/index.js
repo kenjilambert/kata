@@ -205,7 +205,7 @@ const L = {
     look: 'Look', lookOn: 'Follow the mouse', tilt: 'Tilt', depth: 'Depth', lookFront: 'Look straight on',
     lookHint: 'Move the mouse over the picture: it tilts toward it and the back moves more than the front. Where the mouse stops, the picture stays (that is what goes into the PNG and video).',
     arms: 'Turns before it repeats', cubeFlip: 'Flip', f_wave: 'In a wave', f_all: 'All', f_checker: 'Alternating', f_still: 'Still', waveWidth: 'Wave width', shift: 'Shift', mortar: 'Joint',
-    shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Azulejo: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
+    shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Tile: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',

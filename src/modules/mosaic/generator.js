@@ -96,6 +96,20 @@ const KEY_OF = {
   pair: (r, c) => `0-${(r + c) % 2}`,
   bands: (r, c) => `0-${(r + c) % 4}`,
 };
+// Repetição da estampa: tijolo desloca uma linha sim, outra não; meio salto
+// faz o mesmo com as colunas. É como a estamparia monta o rapport.
+export const OFFSETS = ['none', 'brick', 'drop'];
+// de quantas em quantas peças o desenho fecha o ciclo em cada direção: fora
+// disso a estampa abre emenda quando repete
+const CYCLE = { fold: 2, spin: 2, pair: 2, bands: 4 };
+export function closeCycle({ arrange = 'all', offset = 'none', tilesX, tilesY }, max = 16) {
+  const fit = (n, k) => Math.min(Math.floor(max / k) * k, Math.max(k, Math.round(n / k) * k));
+  const k = CYCLE[arrange] || 1;
+  return {
+    tilesX: fit(tilesX, offset === 'drop' ? Math.max(2, k) : k),
+    tilesY: fit(tilesY, offset === 'brick' ? Math.max(2, k) : k),
+  };
+}
 function turnOf(arrange, r, c, s) {
   if (arrange === 'fold' && (r % 2 || c % 2)) return `translate(${c % 2 ? s : 0} ${r % 2 ? s : 0}) scale(${c % 2 ? -1 : 1} ${r % 2 ? -1 : 1})`;
   if (arrange === 'spin') {
@@ -124,7 +138,7 @@ export function pickSome(list, n, key) {
     .map((x) => x[2]);
 }
 
-export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', cells = 0, tileColors = 0, shapeCount = 0 }) {
+export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', offset = 'none', cells = 0, tileColors = 0, shapeCount = 0 }) {
   const keyOf = KEY_OF[arrange] || KEY_OF.all;
   const shapes = pickSome(pattern.shapesAllowed, shapeCount, `s${mosaicSeed}`);
   const maskGrid = densityMask.enabled ? computeMaskGrid({ tilesX, tilesY, densityMask, maskImageEl }) : null;
@@ -155,13 +169,17 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
   // sem emenda, a que sai por um lado entra pelo outro: os azulejos da beira
   // aparecem de novo do lado de fora (class "again"), cortados pela tela
   const ring = free && wrap ? Math.ceil(looseReach(pattern.loose) / (cells || pattern.resolution)) : 0;
+  // meia peça que sai por um lado aparece de novo do outro
+  const step = tileSize + gap;
   const sides = (i, n) => [0, ...(i < ring ? [n] : []), ...(i >= n - ring ? [-n] : [])];
   const clip = free ? '' : ` clip-path="url(#${tileClipId})"`;
   let tilesMarkup = '';
   for (let r = 0; r < tilesY; r++) {
     for (let c = 0; c < tilesX; c++) {
-      const x = c * (tileSize + gap);
-      const y = r * (tileSize + gap);
+      const slipX = offset === 'brick' && r % 2 === 1;
+      const slipY = offset === 'drop' && c % 2 === 1;
+      const x = c * step + (slipX ? step / 2 : 0);
+      const y = r * step + (slipY ? step / 2 : 0);
 
       const gradientFactor = maskGrid ? densityCurve(maskGrid[r][c], densityMask.smoothness) : 1;
       const tileFillDensity = clamp01(scaleDensity(pattern.fillDensity, uniformDensity) * gradientFactor);
@@ -210,9 +228,10 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
       const turn = turnOf(arrange, r, c, tileSize);
       const inner = stripSvgWrapper(tileSvg);
       const body = turn ? `<g transform="${turn}">${inner}</g>` : inner;
-      for (const dy of sides(r, tilesY))
-        for (const dx of sides(c, tilesX))
-          tilesMarkup += `<g${dx || dy ? ' class="again"' : ''} transform="translate(${x + dx * tileSize}, ${y + dy * tileSize})"${clip}>${body}</g>\n`;
+      const over = (list, slip, i, n) => (slip && i === n - 1 && !list.includes(-n) ? [...list, -n] : list);
+      for (const dy of over(sides(r, tilesY), slipY, r, tilesY))
+        for (const dx of over(sides(c, tilesX), slipX, c, tilesX))
+          tilesMarkup += `<g${dx || dy ? ' class="again"' : ''} transform="translate(${x + dx * step}, ${y + dy * step})"${clip}>${body}</g>\n`;
     }
   }
 
@@ -237,8 +256,9 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
   const grainAttr = grainFilterId ? ` filter="url(#${grainFilterId})"` : '';
 
   const frameId = `${tileClipId}-all`;
-  const frameDefs = ring ? `<clipPath id="${frameId}"><rect width="${width}" height="${height}" /></clipPath>` : '';
-  const tiles = ring ? `<g clip-path="url(#${frameId})">${tilesMarkup}</g>` : tilesMarkup;
+  const framed = ring || offset !== 'none';
+  const frameDefs = framed ? `<clipPath id="${frameId}"><rect width="${width}" height="${height}" /></clipPath>` : '';
+  const tiles = framed ? `<g clip-path="url(#${frameId})">${tilesMarkup}</g>` : tilesMarkup;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
 <defs>${tileClipDefs}${frameDefs}${grainDefs}</defs>
 ${bgRect}<g${grainAttr}>${tiles}</g></svg>`;

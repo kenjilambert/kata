@@ -6,11 +6,12 @@ import { initCustomCursor } from './ui/customCursor.js';
 import { initPress } from './ui/press.js';
 import { initHoldPlace } from './ui/holdPlace.js';
 import { tabOpened, answerGuide } from './ui/guide.js';
+import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
 import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
-import { t, getLang, setLang, onLangChange, AVAILABLE_LANGS } from './core/i18n.js';
+import { t, getLang, setLang, onLangChange, readStoredLang, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
 import { watchGallery } from './core/folder.js';
@@ -232,7 +233,13 @@ setInterval(() => {
 }, 110);
 
 const nameTab = () => (document.title = getLang() === 'en' ? 'Kata: pattern, dither and geometric art generator' : 'Kata: gerador de padrões, dither e arte geométrica');
-nameTab();
+// o título em português do HTML é o que a busca indexa pra este endereço (o robô
+// navega em inglês); a versão em inglês mora em /en/
+if (readStoredLang()) nameTab(); // já escolheu um idioma: não é robô
+for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, nameTab, { once: true, capture: true }); // mexeu: é gente
+if (/[?&]lang=/.test(location.search)) {
+  history.replaceState(history.state, '', location.pathname + location.hash); // já anotado (core/i18n.js)
+}
 onLangChange(nameTab);
 
 // botão do Studio: junta o que as outras abas fazem, então fica fora da grade
@@ -282,7 +289,7 @@ const labelFindButton = () => {
 labelFindButton();
 onLangChange(labelFindButton);
 findButton.addEventListener('click', openFind);
-initFind(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label, icon: logoSvgFor(m.id) })));
+initFind(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label, icon: logoSvgFor(m.id), words: MODE_WORDS[m.id] })));
 listenRightClick();
 // conta: a galeria que acompanha a pessoa entre aparelhos
 const accountButton = document.getElementById('account-button');

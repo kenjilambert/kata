@@ -1,0 +1,45 @@
+# Kata
+
+> Kata is a procedural generator of textures, patterns and dithering, with an editor to distort your photos and videos. It’s free and made by Kenji Lambert, a Brazilian designer. No account needed, no watermark, runs in the browser. Interface in English and Portuguese.
+
+## Pages
+
+- [Open Kata](https://kata.kenjilambert.com/?lang=en): the tool itself
+- [What is Kata](https://kata.kenjilambert.com/en/): the ten modes, formats, privacy and desktop apps
+- [Online dither tool](https://kata.kenjilambert.com/en/dither/): Open a photo or a video and redraw it in a few colors, with dots, lines or shapes.
+- [Geometric pattern generator](https://kata.kenjilambert.com/en/pattern-generator/): Build a tile from simple shapes and repeat it into a seamless pattern.
+- [Procedural design](https://kata.kenjilambert.com/en/procedural-design/): You set the rules, and Kata draws. Move one control and the whole piece changes right away, without writing code.
+- [Halftone effect](https://kata.kenjilambert.com/en/halftone/): The dots of old newspapers and posters, made from your photo. Pick the dot, the angle and the color.
+- [Glitch effect](https://kata.kenjilambert.com/en/glitch/): Slice your photo, split its colors and melt it. Every shuffle breaks the image in a new way.
+- [Op art and moiré](https://kata.kenjilambert.com/en/op-art/): Simple still shapes that seem to swell, wave and vibrate.
+- [Privacy](https://kata.kenjilambert.com/en/privacy/): what is stored and how to delete it
+
+## Modes
+
+- Tile: Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.
+- Mosaic: Repeat your tile into a seamless pattern. You can take it to Illustrator as a pattern swatch.
+- Texture: Turn a photo or video into dithered dots, lines and shapes.
+- Object: Spin a 3D puzzle cube covered in your patterns, then download an image, GIF or video.
+- Gradient: Make animated gradients where every dither dot is a shape.
+- Maze: Make patterns that spin and trick the eye, from kaleidoscopes to moiré.
+- Type: Write a word and watch each letter become a drawing made of shapes.
+- Sound: Upload audio or turn on the mic and the art moves with the music.
+- Mirror: Turn on your camera or upload a video and see yourself made of tiles.
+- Studio: Open a photo, distort it, dither it, and mix layers and text. This is Kata’s image editor.
+
+## Questions
+
+- Is Kata free? Yes. Open it, make art and download it without paying or signing up. An account is optional.
+- Do I need to install anything? No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.
+- Are my photos uploaded to a server? Only if you sign in and save the piece to your gallery. Without an account, your photos and your art stay on your device. The site only counts usage, without knowing who you are.
+- Which formats can I download? PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.
+
+## Em português
+
+- [O que é o Kata](https://kata.kenjilambert.com/sobre/)
+- [Dither online](https://kata.kenjilambert.com/dither/): Abra uma foto ou um vídeo e refaça tudo com poucas cores, em pontos, linhas ou formas.
+- [Gerador de padrões geométricos](https://kata.kenjilambert.com/padroes-geometricos/): Monte um azulejo com formas simples e repita até virar uma estampa sem emenda.
+- [Design procedural](https://kata.kenjilambert.com/design-procedural/): Você escolhe as regras, e o Kata desenha. Mexa num controle e a arte inteira muda na hora, sem escrever código.
+- [Efeito meio-tom](https://kata.kenjilambert.com/meio-tom/): A retícula do jornal e do pôster antigo, feita com a sua foto. Escolha o ponto, o ângulo e a cor.
+- [Efeito glitch](https://kata.kenjilambert.com/glitch/): Corte, separe as cores e derreta a sua foto. Cada sorteio quebra a imagem de um jeito.
+- [Op art e moiré](https://kata.kenjilambert.com/op-art/): Formas simples e paradas que parecem inchar, ondular e vibrar.
