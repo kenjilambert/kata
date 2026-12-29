@@ -10,6 +10,7 @@ import { chartName, tl } from '../src/modules/data/words.js';
 import { readFileSync } from 'node:fs';
 import { putGeo } from '../src/modules/data/geo.js';
 import { VISUALS, wear } from '../src/modules/data/visuals.js';
+import { PIECES } from '../src/modules/data/knobs.js';
 import { FINISH_RANGES } from '../src/core/finish.js';
 import { PRESETS } from '../src/core/palette.js';
 import { OPTS, FILLS } from '../src/modules/data/state.js';
@@ -110,6 +111,42 @@ test('visuais prontos: gráfico, tema, exemplo e limites existem', () => {
     // passar pela limpeza do link não muda nada: tudo é um ajuste de verdade
     const s = wear(fresh(), id);
     assert.deepEqual(tidy(s).opts, s.opts, id);
+  }
+});
+test('peças de luz: nome próprio só pra ajuste que existe, com limite que cabe no de sempre', () => {
+  for (const [id, list] of Object.entries(PIECES)) {
+    assert.ok(CHARTS[id], id);
+    const names = [];
+    for (const [k, [pt, en, lo, hi]] of Object.entries(list)) {
+      assert.ok(CHARTS[id].use.includes(k), `${id} ${k}`);
+      assert.ok(pt && en, `${id} ${k}`);
+      if (lo != null) assert.ok(lo >= OPTS[k][0] && hi <= OPTS[k][1] && lo < hi, `${id} ${k} limite`);
+      const start = CHARTS[id].set?.[k];
+      if (lo != null && start != null) assert.ok(start >= lo && start <= hi, `${id} ${k} começa fora`);
+      names.push(pt);
+    }
+    assert.equal(new Set(names).size, names.length, id + ' repete nome');
+  }
+});
+test('capa: nenhuma linha do título fica só com um artigo', () => {
+  for (const [w, h] of [[1500, 900], [800, 1000]]) {
+    const r = layout({ table: sampleTable('states', 'pt'), chart: 'bars', opts: { cover: 'foot' }, map: {}, W: w, H: h, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', measure, title: 'Onde mora o Brasil' });
+    for (const m of r.marks.filter((x) => x.role === 'title')) assert.ok(m.t.length > 2, m.t);
+  }
+});
+test('peças de luz aguentam tabela gigante, negativa, vazia e de um item', () => {
+  const two = [{ name: 'n', type: 'text' }, { name: 'v', type: 'num' }];
+  const tables = {
+    muitos: { cols: two, rows: Array.from({ length: 5000 }, (_, i) => ['item ' + i, (i * 7919) % 997]) },
+    negativos: { cols: two, rows: [['a', -5], ['b', 8], ['c', null], ['d', 0], ['e', -30]] },
+    iguais: { cols: two, rows: [['a', 5], ['b', 5], ['c', 5]] },
+    um: { cols: two, rows: [['a', 5]] },
+    zeros: { cols: two, rows: [['a', 0], ['b', 0]] },
+  };
+  for (const id of FAMILIES.find((f) => f[0] === 'wild')[1]) for (const [name, t] of Object.entries(tables)) {
+    const r = run(id, t);
+    assert.equal(bad(r), undefined, `${id} ${name}`);
+    for (const m of r.marks) if (m.k === 'optic') for (const n of [...m.q, ...(m.data || [])]) assert.ok(Number.isFinite(n), `${id} ${name}: conta sem número`);
   }
 });
 test('todo preenchimento e escolha tem nome nas duas línguas', () => {

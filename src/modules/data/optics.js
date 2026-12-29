@@ -1,6 +1,8 @@
 // Vidro, véu, acrílico, película e interferência: a tabela vira textura na
 // placa de vídeo, e cada ponto da tela faz a conta da luz que passa por ela.
 import { MORE, STRAND_V, STRAND_F } from './optics-more.js';
+import { BASE, WILD } from './optics-wild.js';
+import { WILD2, pieceOf } from './optics-wild2.js';
 const VERT = `#version 300 es
 in vec2 p; out vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
 const HEAD = `#version 300 es
@@ -19,6 +21,7 @@ vec2 curve(float x, int r){ x -= .5; int i = int(floor(x)); float t = x - float(
 vec4 w3(float t){ float s = 1. - t; return vec4(s * s * s, 3. * t * t * t - 6. * t * t + 4., 3. * s * s * s - 6. * s * s + 4., t * t * t) / 6.; }
 vec2 soft(vec2 p){ p -= .5; ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); vec4 a = w3(f.x), b = w3(f.y); vec2 s = vec2(0.);
   for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) s += at(i.x + x - 1, i.y + y - 1).xy * a[x] * b[y]; return s; }
+float sq(float x){ return x * x; }
 float hash(vec2 p){ vec3 k = fract(vec3(p.xyx) * .1031); k += dot(k, k.yzx + 33.33); return fract((k.x + k.y) * k.z); }
 void put(vec3 c){ c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); o = vec4(c + (hash(gl_FragCoord.xy) - .5) / 160., 1.); }
 `;
@@ -47,7 +50,7 @@ const CODE = {
       for (int i = 0; i < 3; i++) { float b = q[1] * (1. + float(i - 1) * .16 * q[5]); vec3 g = scene((k + .5 - f * b * 2.3) / q[0] + jit, v.y + jit + (1. - f * f) * .006 * b, s); if (i == 0) c.r = g.r; else if (i == 1) c.g = g.g; else c.b = g.b; }
       float w = fwidth(u) * 2.; float dome = sqrt(max(0., 1. - f * f));
       c *= mix(1., mix(.5, 1.12, dome), q[2] * (day > .5 ? .35 : 1.)); vec3 top = ramp(1.);
-      c += (day > .5 ? vec3(1.) : top) * exp(-pow((f + .52) / .1, 2.)) * .13 * q[2] + top * exp(-pow((f - .8) / .05, 2.)) * .08 * q[2];
+      c += (day > .5 ? vec3(1.) : top) * exp(-sq((f + .52) / .1)) * .13 * q[2] + top * exp(-sq((f - .8) / .05)) * .08 * q[2];
       c *= 1. - .55 * q[2] * (day > .5 ? .4 : 1.) * smoothstep(1. - max(.07, w), 1., abs(f)); put(c); }`,
   // gotas: cada uma é uma lente do tamanho do valor, e gruda na vizinha
   drops: `float line(float x){ float w = fwidth(x) * .75; return smoothstep(.25 - w, .25 + w, abs(fract(x) - .5)); }
@@ -155,6 +158,9 @@ void main(){ vec2 g = vec2(N); vec2 c = vec2(v.x, 1. - v.y) * g; float as = R.x 
   vec3 col = mix(low, ink, k * in_); col = mix(col, mix(B, alt, .85), k2 * in_); if (z > 1.) { ivec2 n = ivec2(floor((f * .5 + .5) * 16.)); col = mix(col, ramp(min(1., lv + .28)), k * (1. - k2) * in_ * step(bay(n), .34 + .3 * p.y) * .8); }
   col *= 1. - sh * (day > .5 ? .35 : .72) * (z > 1. ? 0. : 1.); col = mix(col, ramp(1.), ring); put(col); }`;
 Object.assign(CODE, MORE);
+for (const k in WILD) CODE[k] = BASE + WILD[k];
+for (const k in WILD2) CODE[k] = pieceOf(k);
+export const KINDS = Object.keys(CODE);
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const hexOf = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
 const labOf = (h) => {

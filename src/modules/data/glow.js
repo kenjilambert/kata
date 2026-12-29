@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
 const GOLD = Math.PI * (3 - Math.sqrt(5));
 export const STRANDS = ['fan', 'fur', 'burst', 'river', 'knot'];
-const frameOf = (L) => (L.bleed ? { ...L.bleed } : { x: 0, y: L.P.y, w: L.W, h: L.H - L.P.y });
+export const frameOf = (L) => (L.bleed ? { ...L.bleed } : { x: 0, y: L.P.y, w: L.W, h: L.H - L.P.y });
 const kept = new WeakMap();
 const once = (L, key, make) => {
   if (!kept.has(L.table)) kept.set(L.table, new Map());
@@ -18,14 +18,14 @@ const once = (L, key, make) => {
   if (!box.has(key)) box.size > 8 && box.clear(), box.set(key, make());
   return box.get(key);
 };
-const turn = (D) => ({ ...D, R: D.C, C: D.R, rows: D.cols, cols: D.rows, val: D.cols.map((_, c) => D.val.map((l) => l[c])), tone: D.cols.map((_, c) => D.tone.map((l) => l[c])), tip: (r, c) => D.tip(c, r) });
+export const turn = (D) => ({ ...D, R: D.C, C: D.R, rows: D.cols, cols: D.rows, val: D.cols.map((_, c) => D.val.map((l) => l[c])), tone: D.cols.map((_, c) => D.tone.map((l) => l[c])), tip: (r, c) => D.tip(c, r) });
 /** Lista de itens com valor, nome e grupo: do maior pro menor. Tabela vira um item por valor. */
-function items(L, most) {
+export function items(L, most) {
   const { f, all, C } = gather(L);
   if (!all.length) return null;
   let list;
   if (C < 2) {
-    const o = oneOf(L, { top: Math.min(most, L.o.top || most), sort: 'down' });
+    const o = oneOf(L, { top: Math.min(most, L.o.top || most), sort: ['up', 'az', 'none'].includes(L.o.sort) ? L.o.sort : 'down' });
     const gs = o.groups && o.groupNames.length > 1 && L.o.colorBy !== 'value' ? o.groupNames : null;
     list = o.series[0].vals.map((v, i) => ({ v: v ?? 0, t: o.names[i], g: gs ? (gs.indexOf(o.groups[i]) + 0.5) / gs.length : null, tip: [o.names[i], o.groups?.[i] || '', L.fmt(v)] }));
   } else {
@@ -38,16 +38,19 @@ function items(L, most) {
       list.forEach((d) => (d.tip = [d.t, '', L.fmt(d.v)]));
       L.note = L.lang === 'en' ? 'Averaged to fit' : 'Em médias, pra caber';
     }
-    if (!f.dated) list.sort((a, b) => b.v - a.v);
+    if (L.o.sort === 'up') list.sort((a, b) => a.v - b.v);
+    else if (L.o.sort === 'az') list.sort((a, b) => String(a.t).localeCompare(String(b.t)));
+    else if (L.o.sort !== 'none' && !f.dated) list.sort((a, b) => b.v - a.v);
   }
   const rank = list.map((d) => d.v).sort((a, b) => a - b);
   const [lo, hi] = [Math.min(0, rank[0]), rank.at(-1)];
   list.forEach((d) => ((d.q = hi > lo ? (d.v - lo) / (hi - lo) : 1), (d.tone = d.g ?? (list.length > 1 ? rank.indexOf(d.v) / (list.length - 1) : 1))));
   return list;
 }
-const label = (L, k, x, y, d, s, more) => {
+export const label = (L, k, x, y, d, s, more) => {
   if (!L.o.values || s < 9.5 * L.u) return;
-  k.text(x, y, d.t, { al: 'c', b: 'b', s, w: 700, c: 'fg', halo: true, ...more });
+  const t = d.lines || [d.t];
+  t.forEach((l, i) => k.text(x, y - (t.length - 1 - i) * s * 1.02, l, { al: 'c', b: 'b', s, w: 700, c: 'fg', halo: true, ...more }));
   k.text(x, y + s * 0.08, d.tip[2], { al: 'c', b: 't', s: s * 0.86, w: 500, c: 'fg', halo: true, ...more });
 };
 
@@ -157,7 +160,7 @@ export function chrome(L) {
 }
 
 /** Bolas arrumadas na página: centro e raio de cada item, já em papel. */
-function balls(L, list, { gap = 1.02, base = 0.05, full = 0.97 } = {}) {
+export function balls(L, list, { gap = 1.02, base = 0.05, full = 0.97 } = {}) {
   const { P } = L;
   const rs = list.map((d) => Math.sqrt(Math.max(0, d.q)) + base);
   const pos = packed(rs.map((r) => r * gap), P.w / P.h);
@@ -166,15 +169,25 @@ function balls(L, list, { gap = 1.02, base = 0.05, full = 0.97 } = {}) {
   const z = Math.min(P.w / (b[2] - b[0]), P.h / (b[3] - b[1])) * full * (L.o.zoom ?? 1);
   return pos.map((c, i) => [P.x + P.w / 2 + (c.x - (b[0] + b[2]) / 2) * z, P.y + P.h / 2 + (c.y - (b[1] + b[3]) / 2) * z, rs[i] * z]);
 }
-const spots = (L, list, at, B) => {
+/** Quebra um nome em n linhas parecidas de tamanho. */
+const broken = (t, n) => {
+  const w = t.split(/\s+/).filter(Boolean);
+  if (n < 2 || w.length < 2) return [t];
+  const out = [''];
+  for (const x of w) out.at(-1) && out.at(-1).length + x.length / 2 > t.length / n && out.length < n ? out.push(x) : (out[out.length - 1] += (out.at(-1) ? ' ' : '') + x);
+  return out;
+};
+export const spots = (L, list, at, B) => {
   const data = new Float32Array(list.length * 4);
   at.forEach(([x, y, r], j) => data.set([(x - B.x - B.w / 2) / B.h, -(y - B.y - B.h / 2) / B.h, r / B.h, clamp(list[j].tone, 0, 1)], j * 4));
   return data;
 };
-const named = (L, k, list, at, more) => at.forEach(([x, y, r], j) => {
+export const named = (L, k, list, at, more) => at.forEach(([x, y, r], j) => {
   const d = list[j];
   L.push({ k: 'dot', x, y, r: r * 0.96, c: 'fg', see: 0, ghost: true, o: 0, tip: d.tip });
-  label(L, k, x, y, d, Math.min(k.T * 1.7, (r * 1.45) / Math.max(3.2, String(d.t).length * 0.56)), more);
+  // nome comprido quebra em até três linhas, no tamanho que ficar maior
+  const [lines, s] = [1, 2, 3].map((n) => broken(String(d.t), n)).map((l) => [l, Math.min(k.T * 1.7, (r * (1.45 - 0.12 * (l.length - 1))) / Math.max(3.2, Math.max(...l.map((w) => w.length)) * 0.56), (r * 1.5) / (l.length + 1))]).sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0];
+  label(L, k, x, y + (lines.length - 1) * s * 0.5, { ...d, lines }, s, more);
 });
 export function cells(L) {
   const list = items(L, 90)?.filter((d) => d.q > 0);

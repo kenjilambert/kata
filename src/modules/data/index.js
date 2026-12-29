@@ -36,6 +36,7 @@ import { loadThemes, applyTheme } from '../../core/themes.js';
 import { PRESETS } from '../../core/palette.js';
 import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, wear } from './visuals.js';
+import { PIECES, pieceOption } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
 import { getPngSize, videoSize, sizeFor } from '../../core/exportSize.js';
 import { OWN_FONT, addFont, loadFonts, ownFonts, hasFont, fontCss } from '../../core/fonts.js';
@@ -803,7 +804,7 @@ export const dataModule = {
 
     /** A nuvem de pontos com pouca linha vira grupos soltos, vistos de frente. */
     const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
-    const cam = () => cameraOf(S, isGroups() ? new Set(['spin', 'lean', 'orbit']) : undefined);
+    const cam = () => cameraOf(S, isGroups() || (S.chart === 'strands' && ['fan', 'river'].includes(opt('strand'))) ? new Set(['spin', 'lean', 'orbit']) : undefined);
     function setSection() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
@@ -836,6 +837,12 @@ export const dataModule = {
       for (const k of ['panX', 'panY', 'focus', 'loupeSize']) list[k] = () => slide(k, tl(k));
       list.zoomIn = () => slide('zoomIn', tl('zoomIn'), { by: 10, show: (v) => `${v / 10}×` });
       if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => slide('sizeLo', tl('dotLo'), { soft: true }), sizeHi: () => slide('sizeHi', tl('dotHi'), { soft: true }) });
+      // peça de luz: o nome diz o que muda nela, e o limite para onde deixa de mudar
+      for (const k of Object.keys(PIECES[S.chart] || {})) {
+        const p = pieceOption(S.chart, k);
+        const at = k === 'rills' ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
+        list[k] = at ? () => slide(k, p.name, { ...at, ...(p.range && { rule: p.range }) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
+      }
       // o que não vale nesta formação não aparece
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
       const els = [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => list[k]());

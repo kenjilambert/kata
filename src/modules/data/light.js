@@ -48,7 +48,7 @@ export const pack = (D, more) => {
 export const palOf = (L) => ((p) => (p.length > 1 ? p : [blend(p[0], '#888888', 0.6), p[0]]))(L.ramp.map((i) => L.colors[i]));
 export const glow = (L) => L.o.glow ?? 1;
 export const live = (L) => (L.t == null ? 0 : L.o.force ?? 1);
-export const lit = (L, kind, B, D, q, more = {}) => L.push({ k: 'optic', kind, ...B, data: D.data || pack(D), nx: D.nx || D.C, ny: D.ny || D.R, q, t: L.t ?? 0, pal: palOf(L), o: 0, ...more });
+export const lit = (L, kind, B, D, q, more = {}) => L.push({ k: 'optic', kind, ...B, data: D.data || pack(D), nx: D.nx || D.C, ny: D.ny || D.R, q, t: L.t ?? 0, pal: palOf(L), o: 0, under: B.y < L.P.y - 1, ...more });
 /** Nome das colunas embaixo e das linhas na esquerda. O desenho sangra até a borda direita. */
 export function room(L, D, { left = true } = {}) {
   const k = kit(L);

@@ -9,6 +9,7 @@ import * as maps from './maps.js';
 import * as living from './living.js';
 import * as light from './light.js';
 import * as glow from './glow.js';
+import * as wild from './wild.js';
 import * as swarm from './swarm.js';
 import { roomOf, rangeOf, aidOf } from './aid.js';
 
@@ -1756,6 +1757,36 @@ export const CHARTS = {
   range: { go: glow.range, sample: 'world', use: ['wall', 'rills', 'weight', 'tall', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'shine', 'sheer', 'glow'], set: { spin: 32, lean: 32, rills: 18 }, art: true, own3: true, lit: true },
   cells: { go: glow.cells, sample: 'states', use: ['gap', 'bend', 'tint', 'blur', 'cell', 'shine', 'zoom', 'glow', 'top'], set: { gap: 0.15, blur: 0.4 }, art: true, own3: true, lit: true },
   spectra: { go: glow.spectra, sample: 'cities', use: ['weight', 'gap', 'bend', 'split', 'blur', 'glow'], set: { gap: 0.2, blur: 0.4 }, art: true, own3: true, lit: true },
+  tunnel: { go: wild.tunnel, sample: 'world', use: ['rills', 'tall', 'gap', 'weight', 'bend', 'blur', 'sheer', 'shine', 'glow', 'spin', 'orbit', 'zoom', 'panX', 'panY'], set: { rills: 14, gap: 0.18, bend: 0.6, blur: 0.2 }, art: true, own3: true, lit: true },
+  vortex: { go: wild.vortex, sample: 'world', use: ['rills', 'hole', 'weight', 'bend', 'blur', 'sheer', 'shine', 'glow', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY'], set: { rills: 6, hole: 0.36, lean: 62 }, art: true, own3: true, lit: true },
+  aurora: { go: wild.aurora, sample: 'cities', use: ['tall', 'rills', 'bend', 'blur', 'sheer', 'shine', 'glow'], set: { rills: 14 }, art: true, own3: true, lit: true },
+  holo: { go: wild.holo, sample: 'world', use: ['gap', 'bend', 'rills', 'split', 'shine', 'glow'], set: { gap: 0.06, rills: 8 }, art: true, own3: true, lit: true },
+  rain: { go: wild.rain, sample: 'world', use: ['rills', 'tall', 'weight', 'bend', 'blur', 'sheer', 'glow'], set: { rills: 3 }, art: true, own3: true, lit: true },
+  plaid: { go: wild.plaid, sample: 'months', use: ['weight', 'bend', 'blur', 'sheer', 'shine'], set: { bend: 0.4, blur: 0.15 }, art: true, own3: true, lit: true },
+  papercut: { go: wild.papercut, sample: 'world', use: ['rills', 'tall', 'bend', 'blur', 'sheer', 'shine', 'glow'], set: { rills: 9 }, art: true, own3: true, lit: true },
+  facets: { go: wild.facets, sample: 'world', use: ['tall', 'bend', 'weight', 'shine', 'glow', 'spin'], set: { bend: 0.5 }, art: true, own3: true, lit: true },
+  drip: { go: wild.drip, sample: 'cities', use: ['tall', 'weight', 'bend', 'sheer', 'shine', 'glow'], art: true, own3: true, lit: true },
+  kaleido: { go: wild.kaleido, sample: 'cities', use: ['rills', 'gap', 'weight', 'bend', 'sheer', 'shine', 'glow', 'spin', 'orbit', 'zoom', 'panX', 'panY'], set: { rills: 8, bend: 0.3, gap: 0.8 }, art: true, own3: true, lit: true },
+  planet: { go: wild.planet, sample: 'world', use: ['tall', 'rills', 'weight', 'blur', 'shine', 'glow', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY'], set: { rills: 0, lean: 18, blur: 1 }, art: true, own3: true, lit: true },
+  torus: { go: wild.torus, sample: 'world', use: ['tall', 'weight', 'bend', 'gap', 'sheer', 'shine', 'glow', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY'], set: { lean: 42, bend: 0, gap: 0.15 }, art: true, own3: true, lit: true },
+  helix: { go: wild.helix, sample: 'states', use: ['rills', 'tall', 'weight', 'bend', 'blur', 'sheer', 'shine', 'glow', 'spin', 'orbit', 'zoom', 'panX', 'panY', 'top'], set: { rills: 3, bend: 0 }, art: true, own3: true, lit: true },
+  city: { go: wild.city, sample: 'world', use: ['tall', 'gap', 'weight', 'blur', 'sheer', 'shine', 'glow', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY'], set: { spin: 38, lean: 32, gap: 0.3, blur: 1 }, art: true, own3: true, lit: true },
+  vinyl: { go: wild.vinyl, sample: 'sun', use: ['rills', 'bend', 'sheer', 'shine', 'glow', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY'], set: { rills: 16, lean: 90 }, art: true, own3: true, lit: true },
+  harmonic: { go: wild.harmonic, sample: 'states', use: ['rills', 'weight', 'bend', 'gap', 'blur', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { rills: 6, bend: 1, blur: 0.3 }, art: true, own3: true, lit: true },
+  ferro: { go: wild.ferro, sample: 'states', use: ['rills', 'tall', 'bend', 'gap', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { rills: 4, tall: 1.3 }, art: true, own3: true, lit: true },
+  bokeh: { go: wild.bokeh, sample: 'states', use: ['overlap', 'rills', 'weight', 'split', 'blur', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY', 'top'], set: { rills: 6, blur: 0.2 }, art: true, own3: true, lit: true },
+  gravity: { go: wild.gravity, sample: 'planets', use: ['bend', 'rills', 'weight', 'gap', 'blur', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { rills: 22 }, art: true, own3: true, lit: true },
+  soap: { go: wild.soap, sample: 'states', use: ['bands', 'bend', 'split', 'gap', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY', 'top'], set: { bands: 2 }, art: true, own3: true, lit: true },
+  flames: { go: wild.flames, sample: 'cities', use: ['tall', 'weight', 'bend', 'blur', 'sheer', 'shine', 'glow', 'top'], set: { blur: 0.3 }, art: true, own3: true, lit: true },
+  bolts: { go: wild.bolts, sample: 'states', use: ['tall', 'rills', 'weight', 'bend', 'blur', 'sheer', 'shine', 'glow', 'top'], set: { rills: 4, sort: 'az' }, art: true, own3: true, lit: true },
+  jelly: { go: wild.jelly, sample: 'states', use: ['tall', 'rills', 'weight', 'bend', 'gap', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { rills: 9, top: 24 }, art: true, own3: true, lit: true },
+  agate: { go: wild.agate, sample: 'states', use: ['rills', 'weight', 'bend', 'gap', 'blur', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { rills: 22, blur: 0 }, art: true, own3: true, lit: true },
+  trunk: { go: wild.trunk, sample: 'world', use: ['hole', 'weight', 'rills', 'bend', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY'], set: { hole: 0.2, rills: 3 }, art: true, own3: true, lit: true },
+  prisma: { go: wild.prisma, sample: 'states', use: ['tall', 'bend', 'weight', 'rills', 'gap', 'blur', 'sheer', 'shine', 'glow', 'spin', 'top'], set: { rills: 6, gap: 0.08, blur: 0.4 }, art: true, own3: true, lit: true },
+  lasers: { go: wild.lasers, sample: 'states', use: ['tall', 'weight', 'bend', 'rills', 'blur', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY', 'top'], set: { rills: 8, bend: 0.3 }, art: true, own3: true, lit: true },
+  neon: { go: wild.neon, sample: 'planets', use: ['hole', 'weight', 'blur', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { hole: 0.25 }, art: true, own3: true, lit: true },
+  flakes: { go: wild.flakes, sample: 'states', use: ['rills', 'weight', 'bend', 'gap', 'blur', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY', 'top'], set: { rills: 6, top: 40 }, art: true, own3: true, lit: true },
+  vitral: { go: wild.vitral, sample: 'states', use: ['weight', 'bend', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], art: true, own3: true, lit: true },
   elastic: { go: living.elastic, sample: 'world', use: ['cell', 'figure', 'pull', 'stretch', 'order', 'gap'], set: { gap: 0 }, art: true },
   rails: { go: living.rails, sample: 'states', use: ['weight', 'tie', 'order', 'sort', 'top'], art: true },
   gel: { go: living.gel, sample: 'states', use: ['gap', 'weight', 'glow'], art: true },
@@ -1848,6 +1879,7 @@ export const CHARTS = {
   totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
 };
 export const FAMILIES = [
+  ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
   ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
   ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
   ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
@@ -1976,7 +2008,7 @@ export function layout(q) {
       for (const c of cut(0, lines)) {
         const s = Math.min(T.w / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
         const w = c.map((t) => wideOf(t, 1));
-        const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8;
+        const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8 * (lines > 1 && c.some((t) => t.length < 3) ? 0.6 : 1); // artigo sozinho numa linha, só em último caso
         if (!best || area > best.area) best = { area, s: s * Math.min(1.4, o.titleSize ?? 1), c };
       }
     }
@@ -2147,7 +2179,12 @@ export function layout(q) {
     o, main: L.P, side: beside, foot: under, u, S, measure: m, fmt, valueOf: (t) => read.get(t) ?? null, lang, day: (d) => day(String(d)), colorAt: (v) => shade(L, v),
     ...((f) => ({ flow: f.dated || f.series.length > 2 || f.names.every((n) => n !== '' && !Number.isNaN(+n)), names: f.names, series: f.series, numbers: f.series.flatMap((s) => s.vals) }))(L.frame({ keep: true, sort: 'none', wide: 60, top: 0 })),
   }) : [];
-  for (const x of L.out) marks.push(x);
+  // com zoom, nome que cai fora da arte não invade o título
+  const lightOn = chart.own3 && L.out.some((m) => m.k === 'optic');
+  const off = (x) => lightOn && x.k === 'text' && (x.y < L.P.y - x.s * 1.2 || x.y > L.P.y + L.P.h + x.s * 0.6 || x.x < 0 || x.x > W || (L.bleed && x.x - (x.al === 'c' ? m(x.t, x.s, x.w || 500) / 2 : 0) < L.bleed.x));
+  const lost = lightOn ? L.out.filter(off) : [];
+  // nome e valor são linhas soltas: somem juntos
+  for (const x of L.out) if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
   for (const x of near) marks.push(x);
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
   const seen = new Map();
@@ -2172,6 +2209,8 @@ export function layout(q) {
   }
   // de perto a luz passa da área dela: a borda some aos poucos em vez de cortar
   if (chart.own3 && ((o.zoom ?? 1) > 1 || o.panX || o.panY)) for (const m of marks) if (m.k === 'optic') m.soft = m.x > 1 ? 'l' : m.y > 1 ? 't' : m.y + m.h < H - 1 ? 'b' : '';
+  // luz que ocupa a página toda fica embaixo do título
+  if (marks.some((m) => m.under)) marks.sort((a, b) => (b.under ? 1 : 0) - (a.under ? 1 : 0));
   if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band };
   return { marks, miss: L.miss, u, box: L.P, band };
 }

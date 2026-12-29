@@ -1,6 +1,6 @@
 // Segunda leva de luz: íris, pétalas, espectro, cromo, células, relevo, fumaça,
 // seda e fios. Mesmo cabeçalho e mesmas uniformes do optics.js.
-const NOISE = `float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+export const NOISE = `float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
 float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(.8, .6, -.6, .8) * p * 2.03 + 7.1; a *= .5; } return s; }
 `;
 export const MORE = {
@@ -10,7 +10,7 @@ export const MORE = {
     for (int i = 0; i < 24; i++) { if (i >= n) break; float z = (float(i) + .5) / float(n); float a = fract(a0 + 1. + q[11] + (r - R0) * q[2] + .0016 * q[4] * sin(r * 60. + z * 30.) + .004 * q[9] * sin(TAU * (T + z))); float x = a * float(N.x); int j = int(floor(x));
       float Rb = R0 + z * q[3]; float arc = TAU * max(r, R0) / float(N.x);
       for (int k = -1; k <= 1; k++) { int g = (j + k + N.x) % N.x; vec4 d = at(g, i); float u = (x - float(j + k) - .5) * arc; float len = q[5] * (.05 + .95 * d.x); float s = (r - Rb) / max(len, .002); if (s < -.05 || s > 1.15) continue;
-        float w = max(arc * (.20 + .24 * d.x) * (1. - .55 * clamp(s, 0., 1.)), px * .7); float body = exp(-u * u / (w * w)) * smoothstep(-.05, .06, s) * smoothstep(1.12, .45, s); float head = exp(-(pow(u / max(w * 1.5, px * 1.4), 2.) + pow((r - Rb - len) / max(arc * .5, px * 1.4), 2.)));
+        float w = max(arc * (.20 + .24 * d.x) * (1. - .55 * clamp(s, 0., 1.)), px * .7); float body = exp(-u * u / (w * w)) * smoothstep(-.05, .06, s) * smoothstep(1.12, .45, s); float head = exp(-(sq(u / max(w * 1.5, px * 1.4)) + sq((r - Rb - len) / max(arc * .5, px * 1.4))));
         vec3 c = ramp(clamp(d.y + .22 * (.5 - s), 0., 1.)); float l = (body * .75 + head * 1.1 * q[6]) * q[12] * d.z; if (day > .5) keep *= mix(vec3(1.), c, clamp(l, 0., 1.)); else col = mix(col, max(col, c * (.35 + 1.1 * head + .55 * (1. - clamp(s, 0., 1.)))), clamp(l, 0., .92)); } }
     float pupil = exp(-pow(abs(r - R0 * .97) / (.006 + .010 * q[6]), 1.2)); vec3 rim = ramp(1.); float out_ = exp(-max(r - R0, 0.) * 5.) * .16 * q[6];
     if (day > .5) keep *= mix(vec3(1.), ramp(0.), pupil * .5); else col += rim * pupil * .5 * q[6] + ramp(.35) * out_ * step(R0, r);
@@ -20,11 +20,11 @@ export const MORE = {
     for (int i = 0; i < 90; i++) { if (i >= N.x) break; vec4 d = at(i, 0); float len = d.y * (1. + .05 * q[9] * sin(TAU * (T + d.w))); float r = length(p) / len; if (r > 1.) continue; float a = d.x + q[1] * (r - .4) + .05 * q[9] * sin(TAU * (T + d.w * 3.)) * r; vec2 dir = vec2(sin(a), cos(a)); float s = dot(p, dir) / len; if (s <= 0.) continue; float t = dot(p, vec2(dir.y, -dir.x)) / len;
       float w = q[2] * pow(sin(3.14159 * pow(clamp(s, 0., 1.), 1.35)), .72); float e = abs(t) / max(w, 1e-4); float f = px / len / max(w, 1e-3); if (e > 1. + f) continue; float in_ = smoothstep(1. + f, 1. - f, e); float u = t / max(w, 1e-4);
       float vein = pow(.5 + .5 * cos(u * q[3] * 3.14159), 7.) * smoothstep(0., .25, s) * smoothstep(1., .6, s); float mid = exp(-abs(t) / .006) * (1. - s); float edge = pow(clamp(e, 0., 1.), 9.);
-      float l = in_ * (q[4] * (.20 + .30 * pow(1. - s, 2.)) + vein * .30 * q[5] + (edge * .62 + mid * .5) * q[6]); vec3 k = ramp(clamp(d.z + .30 * (s - .55), 0., 1.));
+      float l = in_ * (q[4] * (.20 + .30 * sq(1. - s)) + vein * .30 * q[5] + (edge * .62 + mid * .5) * q[6]); vec3 k = ramp(clamp(d.z + .30 * (s - .55), 0., 1.));
       if (day > .5) keep *= mix(vec3(1.), k, clamp(l * 1.15, 0., 1.)); else col += k * l * q[11]; }
     float core = exp(-dot(p, p) * 900.) * q[6]; col += ramp(1.) * core; put(day > .5 ? B * keep : B + (1. - exp(-col * 1.2)) * (1. - B)); }`,
   // espectro: cada dado é uma linha de luz na faixa dele
-  spectra: `void main(){ float rows = float(N.y); float y = 1. - v.y + q[1] * (pow(v.x - .5, 2.) - .08) + .006 * q[9] * sin(TAU * (v.x + T)); float g = y * rows; float r = clamp(floor(g), 0., rows - 1.); float f = (g - r) * 2. - 1.; float x = v.x * float(N.x); vec3 col = vec3(0.), keep = vec3(1.);
+  spectra: `void main(){ float rows = float(N.y); float y = 1. - v.y + q[1] * (sq(v.x - .5) - .08) + .006 * q[9] * sin(TAU * (v.x + T)); float g = y * rows; float r = clamp(floor(g), 0., rows - 1.); float f = (g - r) * 2. - 1.; float x = v.x * float(N.x); vec3 col = vec3(0.), keep = vec3(1.);
     float h = 1. - q[3]; float band = smoothstep(h + .05 + .3 * q[4], h - .05 - .1 * q[4], abs(f)); float far = exp(-max(abs(f) - h, 0.) * 5.); float cell = R.x / float(N.x);
     for (int c = 0; c < 3; c++) { float off = float(c - 1) * q[5] * .06; float s = 0., hue = 0., W = 0.; for (int k = -6; k <= 6; k++) { int j = int(floor(x)) + k; if (j < 0 || j >= N.x) continue; vec4 d = at(j, int(r)); float u = abs(x + off - float(j) - .5); float w = max((.02 + .13 * d.x) * q[2], 1.1 / cell); float l = d.x * d.x * (1. / (1. + pow(u / w, 2.4)) + .10 * q[6] / (1. + u * u * 1.6)) * d.z; s += l; hue += d.y * l; W += l; }
       vec3 k = ramp(W > 0. ? hue / W : 0.); float v_ = s * (band + far * .16 * q[6] * (1. - band)); if (c == 0) col.r = k.r * v_; else if (c == 1) col.g = k.g * v_; else col.b = k.b * v_; }
@@ -42,7 +42,7 @@ export const MORE = {
       vec4 A = at(ia, 0), Z = at(ib, 0); float wall = N.x > 1 ? (b - a) / (2. * max(length(A.xy - Z.xy), 1e-4)) : 1.; vec2 d = p - A.xy; float r = length(d); float out_ = (r - A.z * 1.10); float m = min(wall, -out_); float pxl = 1. / R.y; float in_ = smoothstep(-pxl, pxl, m - .0012 * q[0]);
       vec3 k = ramp(A.w), k2 = ramp(fract(A.w + .38)); float deep = clamp(m / max(A.z * .55, .01), 0., 1.); float gel = mix(.62, .10, pow(deep, .55)) * q[2]; float gr = fbm(p * 46. + float(ia) * 3.7); float fil = pow(1. - abs(2. * fbm(p * 15. + float(ia)) - 1.), 6.);
       vec2 nc = d - A.z * .22 * vec2(sin(float(ia) * 2.4 + TAU * T * q[9]), cos(float(ia) * 1.7 + TAU * T * q[9])); float nr = A.z * .30; float nu = length(nc) / nr; float core = smoothstep(1. + pxl / nr * 1.5, 1. - pxl / nr * 1.5, nu + (vn(d * 40. / max(A.z, .02) * .12 + float(ia)) - .5) * .16);
-      float dot_ = step(bay(ivec2(floor(gl_FragCoord.xy / q[4]))), clamp(1.15 - nu * .95, .05, 1.)); float rim = exp(-pow((m - .004) / (.0022 + .0035 * q[3]), 2.)); float in2 = exp(-abs(m - .011) / .003) * .25; vec3 lit;
+      float dot_ = step(bay(ivec2(floor(gl_FragCoord.xy / q[4]))), clamp(1.15 - nu * .95, .05, 1.)); float rim = exp(-sq((m - .004) / (.0022 + .0035 * q[3]))); float in2 = exp(-abs(m - .011) / .003) * .25; vec3 lit;
       if (day > .5) { lit = B * mix(vec3(1.), k, clamp(gel + fil * .28 + (gr - .5) * .2, 0., 1.)); lit = mix(lit, lit * k2 * .8, core * mix(.35, 1., dot_) * q[5]); lit *= mix(vec3(1.), k * .7, clamp(rim + in2, 0., 1.)); put(mix(B, lit, in_)); }
       else { lit = B + k * (gel + fil * .34 * q[2] + (gr - .5) * .16 * q[2]); lit = mix(lit, k2 * (.16 + .95 * dot_), core * q[5] * .92); lit += mix(k, vec3(1.), .35) * (rim * .95 + in2) * q[6]; vec3 back = B + hz / max(hw, 1e-6) * exp(-max(out_, 0.) * 26.) * .20 * q[6]; put(mix(back, lit, in_)); } }`,
   // relevo: a tabela vira montanha, com linha de luz e névoa
@@ -60,7 +60,7 @@ export const MORE = {
       col = day > .5 ? mix(col, col * mix(vec3(1.), ramp(.6), .25), clamp(dot(fog, vec3(.33)) * .4, 0., 1.)) : col + (1. - exp(-fog * 1.1 * q[14])) * .75; put(col); }`,
   // fumaça: cada dado é uma gota de tinta que abriu na água
   smoke: NOISE + `void main(){ float as = R.x / R.y; vec2 p = (v - .5) * vec2(as, 1.); vec2 l = vec2(cos(TAU * T), sin(TAU * T)) * .22 * q[9]; vec2 a = vec2(fbm(p * q[1] + l), fbm(p * q[1] + vec2(5.2, 1.3) - l)) - .5; vec2 b = vec2(fbm(p * q[1] * 1.7 + a * 2.6 + l.yx + 1.7), fbm(p * q[1] * 1.7 + a * 2.6 + 8.3 - l.yx)) - .5; vec2 w = p + (a * .55 + b * .62) * q[0] * .34; float f = fbm(p * q[1] * 2.6 + b * 4.2 * q[0]); float rid = pow(1. - abs(2. * f - 1.), 4.);
-      vec3 col = vec3(0.), keep = vec3(1.); float D_ = 0.; for (int i = 0; i < 60; i++) { if (i >= N.x) break; vec4 c = at(i, 0); vec2 d = w - c.xy; float x = dot(d, d) / (c.z * c.z); if (x > 9.) continue; float k = exp(-x * 1.5) ; float sk = exp(-pow(x - .62, 2.) * 7.); float g = (k * (.30 + .8 * f) + sk * .42 * q[3]) * q[2] + k * rid * 1.15 * q[5]; vec3 h = ramp(clamp(c.w + .34 * (f - .5) - .12 * x, 0., 1.)); if (day > .5) keep *= mix(vec3(1.), h, clamp(g, 0., .96)); else col += h * g; D_ += k; }
+      vec3 col = vec3(0.), keep = vec3(1.); float D_ = 0.; for (int i = 0; i < 60; i++) { if (i >= N.x) break; vec4 c = at(i, 0); vec2 d = w - c.xy; float x = dot(d, d) / (c.z * c.z); if (x > 9.) continue; float k = exp(-x * 1.5) ; float sk = exp(-sq(x - .62) * 7.); float g = (k * (.30 + .8 * f) + sk * .42 * q[3]) * q[2] + k * rid * 1.15 * q[5]; vec3 h = ramp(clamp(c.w + .34 * (f - .5) - .12 * x, 0., 1.)); if (day > .5) keep *= mix(vec3(1.), h, clamp(g, 0., .96)); else col += h * g; D_ += k; }
       put(day > .5 ? B * keep : B + (1. - exp(-col * 1.35 * q[6])) * (1. - B)); }`,
   // seda: uma fita por linha, com fio, torção e brilho
   silk: `void main(){ vec3 col = B; int n = N.y; float fn = float(n); for (int i = 0; i < 56; i++) { if (i >= n) break; float z = (float(i) + .5) / fn; float dir = i % 2 == 0 ? 1. : -1.; vec2 c = N.x > 1 ? curve(v.x * float(N.x - 1) + .5, i) : at(0, i).xy; float ph = z * 5.3;
