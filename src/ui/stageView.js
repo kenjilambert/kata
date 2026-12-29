@@ -145,6 +145,7 @@ export function createStageView({ stage, area, range, zoom, setZoom, pan, drag =
   stage.addEventListener('pointermove', onMove, true);
   stage.addEventListener('pointerup', onUp, true);
   stage.addEventListener('pointercancel', onUp, true);
+  stage.classList.add('can-zoom');
   if (drag) stage.classList.add('can-move');
   const offLang = onLangChange(words);
   return { el, paint, destroy: () => (offLang(), clearTimeout(still), el.remove()) };

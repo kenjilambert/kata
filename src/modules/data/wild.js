@@ -378,6 +378,20 @@ export function helix(L) {
     const a = put(-amp, y);
     k.text(a[0] - z, a[1], d.tip[2], { s: z, w: 500, b: 'm', al: 'r', halo: true });
   });
+  if (L.o.values === false || !wide || Math.abs(spin) > 0.3) return;
+  // deitada: os maiores primeiro, embaixo da fita, enquanto não encostarem
+  const t = k.T * 0.92;
+  const used = [];
+  for (const [i, d] of [...list.entries()].sort((a, b) => b[1].q - a[1].q)) {
+    const p = put(amp, (0.5 - (i + 0.5) / n) * L0 * 0.94);
+    const w = Math.max(k.wide(String(d.t), t, 700), k.wide(String(d.tip[2] ?? ''), t * 0.85, 500)) / 2;
+    const x = clamp(p[0], L.P.x + w, L.P.x + L.P.w - w);
+    if (p[0] < L.P.x || p[0] > L.P.x + L.P.w || used.some((u) => Math.abs(u[0] - x) < u[1] + w + t)) continue;
+    used.push([x, w]);
+    const y = Math.min(p[1] + t * 2.2, L.P.y + L.P.h - t * 1.6);
+    k.text(x, y, d.t, { s: t, w: 700, b: 'm', al: 'c', halo: true });
+    k.text(x, y + t * 1.1, d.tip[2], { s: t * 0.85, w: 500, b: 'm', al: 'c', halo: true });
+  }
 }
 
 // ---- corpos: um por dado, arrumados na página -------------------------------------------

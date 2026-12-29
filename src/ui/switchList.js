@@ -11,6 +11,7 @@ const kept = new Map(); // o valor que cada um tinha quando foi desligado
  * @param {object} o
  * @param {string} o.id       um por lista e por aba
  * @param {{k:string,label:string,min:number,max:number,unit?:string,def:number,start?:number,plain?:boolean,look?:string,kid?:boolean,flat?:boolean}[]} o.defs
+ *   home: pra onde vai o duplo clique, quando não é o desligado;
  *   kid: depende de outro e fica recuado embaixo dele (flat: sem recuo); plain: não é de ligar, é de acertar (zoom, brilho); look: 'dial' ou a cor da barra ('hue', 'sa')
  * @param {(k:string)=>number} o.get
  * @param {(k:string,v:number)=>void} o.put
@@ -38,7 +39,7 @@ export function createSwitchList({ id, defs, get, put, needs = () => true, chang
     if (!live) return box.replaceChildren(switchRow(false, d.label, () => flip(d, true)));
     const dial = d.look === 'dial';
     const el = (dial ? createDial : createSlider)({
-      label: d.label, min: d.min, max: d.max, step: 1, value: get(d.k), def: d.def,
+      label: d.label, min: d.min, max: d.max, step: 1, value: get(d.k), def: d.home ?? d.def,
       ...(dial ? {} : { soft: d.max > 200, formatValue: (v) => `${v}${d.unit || ''}` }),
       onChange: (v) => (put(d.k, v), changed()),
     }).el;

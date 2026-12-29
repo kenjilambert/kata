@@ -2017,7 +2017,7 @@ export function layout(q) {
       const tall = s * 0.86;
       const small = 20 * u * S;
       const facts = factsOf(table, q, o, fmt, day, lang);
-      const under = small * (wide ? 8.4 : 4.6);
+      const under = small * (wide ? 8.4 : 5.3);
       const block = c.length * tall + s * 0.06;
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
       const row = (y0) => {

@@ -779,21 +779,7 @@ export const gradientTilesModule = {
             applyOptions();
           },
         }).el),
-        createSlider({
-          label: t('gradientTurbulenceLabel'),
-          min: 0,
-          max: 400,
-          step: 1,
-          soft: true,
-          def: 50,
-          value: Math.round(gradientState.turbulence * 100),
-          formatValue: (v) => `${v}%`,
-          onChange: (value) => {
-            gradientState.turbulence = value / 100;
-            showScale();
-            applyOptions();
-          },
-        }).el,
+        switchOne('gradient-tiles:turbulence', { label: t('gradientTurbulenceLabel'), min: 0, max: 400, unit: '%', def: 0, start: 50, home: 50 }, () => Math.round(gradientState.turbulence * 100), (v) => (gradientState.turbulence = v / 100), () => (showScale(), applyOptions())),
         // no círculo não há lado: girar não muda nada
         ...(['circle', 'mesh'].includes(G.form) ? [] : [createDial({
           label: t('gradientDirectionLabel'),

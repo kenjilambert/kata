@@ -1,5 +1,6 @@
 // Começo e fim numa barra só, com um pegador em cada ponta. No meio, anda os dois.
-export function createSpan({ label, from, to, min, max, step = 1, unit = '', onChange }) {
+// Os dois números se digitam. soft: o começo da barra anda mais devagar.
+export function createSpan({ label, from, to, min, max, step = 1, unit = '', soft = false, onChange }) {
   const el = document.createElement('div');
   el.className = 'control span';
   el.dataset.name = label;
@@ -10,6 +11,24 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', onC
   name.textContent = label;
   const val = document.createElement('span');
   val.className = 'span-val';
+  const num = (end, put1) => {
+    const i = document.createElement('input');
+    i.className = 'span-num';
+    i.inputMode = 'numeric';
+    i.setAttribute('aria-label', `${label}, ${end.label}`);
+    i.addEventListener('focus', () => i.select());
+    i.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') i.blur();
+      if (e.key === 'Escape') (e.stopPropagation(), paint(), i.blur());
+    });
+    i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.')); Number.isFinite(v) ? put1(v) : 0; paint(); });
+    return i;
+  };
+  const nA = num(from, (v) => put(v, b));
+  const nB = num(to, (v) => put(a, v));
+  const dash = document.createElement('span');
+  dash.textContent = '–';
+  val.append(nA, dash, nB);
   head.append(name, val);
   const track = document.createElement('div');
   track.className = 'span-track';
@@ -31,13 +50,21 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', onC
   let a = from.value;
   let b = to.value;
   const fit = (v) => Math.min(max, Math.max(min, Math.round(v / step) * step));
-  const p = (v) => ((v - min) / (max - min)) * 100;
+  const bow = soft ? 2 : 1;
+  const p = (v) => ((v - min) / (max - min)) ** (1 / bow) * 100;
   function paint() {
     kA.style.left = p(a) + '%';
     kB.style.left = p(b) + '%';
+    // no mesmo lugar, um fica ao lado do outro: dá pra ver que são dois
+    const near = Math.max(0, 7 - Math.abs(p(b) - p(a)) * 1.2) * (b < a ? -1 : 1);
+    kA.style.translate = `${-near}px`;
+    kB.style.translate = `${near}px`;
     fill.style.left = Math.min(p(a), p(b)) + '%';
     fill.style.right = 100 - Math.max(p(a), p(b)) + '%';
-    val.textContent = `${a}${unit} – ${b}${unit}`;
+    for (const [i, v] of [[nA, a], [nB, b]]) {
+      i.value = `${v}${unit}`;
+      i.size = Math.max(2, i.value.length);
+    }
     kA.setAttribute('aria-valuenow', String(a));
     kB.setAttribute('aria-valuenow', String(b));
   }
@@ -53,7 +80,7 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', onC
   let held = null;
   const at = (e) => {
     const r = track.getBoundingClientRect();
-    return min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (max - min);
+    return min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) ** bow * (max - min);
   };
   track.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;

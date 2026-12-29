@@ -7610,7 +7610,10 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .xy-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 /* começo e fim */
 .span { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
-.span-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+.span-val { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.span-num { width: auto; padding: 2px 3px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: center; field-sizing: content; }
+.span-num:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.span-num:focus { outline: 2px solid var(--accent-2); background: var(--bg); }
 .span-track { position: relative; height: 22px; margin: 0 9px; cursor: ew-resize; touch-action: none; }
 .span-track::before, .span-track i { content: ''; position: absolute; top: 8px; height: 6px; border-radius: 3px; }
 .span-track::before { inset-inline: -9px; background: color-mix(in srgb, var(--text) 20%, var(--panel)); }
@@ -7707,6 +7710,9 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .vt-canvas.can-turn.is-held, .vt-canvas.can-pan:active { cursor: grabbing; }
 .vt-canvas.can-pan { cursor: move; }
 @media (max-width: 768px) { .orbit { width: 128px; height: 128px; } .da-views { grid-template-columns: 1fr 1fr; } .da-views .da-chip { min-height: 44px; } .da-pill { right: 8px; top: 8px; bottom: auto; } .da-pill .is-view, .da-pill-set:last-child > button:not(.da-pill-now) { display: none; } .da-pill button { height: 40px; min-width: 44px; } }
+/* dois dedos dão zoom na arte: a página não pode pegar o gesto antes */
+.vt-preview-wrap.can-zoom, .vt-canvas.can-zoom { touch-action: pan-y; }
+.vt-canvas.can-turn { touch-action: none; }
 .vt-preview-wrap.can-turn { cursor: grab; touch-action: none; }
 .vt-preview-wrap.can-move { cursor: move; touch-action: none; }
 .vt-preview-wrap.is-panning, .vt-preview-wrap.can-turn:active { cursor: grabbing; }

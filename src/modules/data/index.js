@@ -3,6 +3,8 @@
 // valor do jeito que a pessoa mandar.
 import { createDial } from '../../ui/controls/dial.js';
 import { createPad } from '../../ui/controls/pad.js';
+import { createSpan } from '../../ui/controls/span.js';
+import { switchOne } from '../../ui/switchList.js';
 import { createOrbit } from '../../ui/controls/orbit.js';
 import { optional } from '../../ui/optional.js';
 import { CAMERA, VIEWS, ZOOM, cameraOf, panBy, zoomAt } from './camera.js';
@@ -54,6 +56,8 @@ import { openSheet } from './sheet.js';
 import { tl, chartName, valueName } from './words.js';
 import * as D from './state.js';
 
+// zero apaga: estes ganham chave de ligar em vez de um slider que vai até o nada
+const LAMPS = ['glow', 'blur', 'split', 'shine', 'tint', 'pull'];
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
 let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
@@ -404,6 +408,17 @@ export const dataModule = {
     /** Slider de uma opção guardada de 0 a 1 (ou mais) e mostrada de 0 a 100. */
     const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = D.OPTS[k], show = pc, soft, def, step = 1 } = {}) =>
       createSlider({ label, min: Math.round(rule[0] * by), max: Math.round(rule[1] * by), step, value: Math.round(get() * by), formatValue: show, ...(soft && { soft: true, def: def ?? Math.round((D.optOf({ opts: {}, chart: S.chart }, k) ?? 1) * by) }), onChange: (v) => put(v / by) }).el;
+    /** Um efeito que se liga e desliga: desligado é zero, e o valor volta ao ligar. */
+    const lamp = (k, label, { rule = D.OPTS[k] } = {}) => {
+      const usual = Math.round((D.optOf({ opts: {}, chart: S.chart }, k) || 1) * 100);
+      return switchOne(`dv:${S.chart}:${k}`, { label, min: 0, max: Math.round(rule[1] * 100), unit: '%', def: 0, start: usual, home: usual }, () => Math.round(opt(k) * 100), (v) => (S.opts[k] = v / 100), update);
+    };
+    /** Do menor ao maior numa barra só. */
+    const range = (label, ka, kb, { by = 100, unit = '%', soft = false, names = [tl('lo'), tl('hi')], done = () => {} } = {}) => {
+      const end = (k, name) => ({ value: Math.round(opt(k) * by), def: Math.round(D.optOf({ opts: {}, chart: S.chart }, k) * by), label: name });
+      return createSpan({ label, from: end(ka, names[0]), to: end(kb, names[1]), min: Math.round(D.OPTS[ka][0] * by), max: Math.round(D.OPTS[ka][1] * by), unit, soft, onChange: (a, b) => ((S.opts[ka] = a / by), (S.opts[kb] = b / by), update(), done()) }).el;
+    };
+    const turnOf = (k, label, rule = D.OPTS[k]) => createDial({ label, min: rule[0], max: rule[1], value: Math.round(opt(k)), def: D.optOf({ opts: {}, chart: S.chart }, k) || 0, onChange: (v) => set(k, v) }).el;
     const whole = (k, label, show = String, more = {}) => slide(k, label, { by: 1, show, ...more });
     const space = (k, label, more = {}) => slide(k, label, { get: () => S.space[k], put: (v) => ((S.space[k] = v), update()), rule: D.SPACE_OPTS[k], def: Math.round(D.SPACE[k] * (more.by ?? 100)), ...more });
     const flip = (k, label, rebuild) => createToggleSwitch({ label, value: opt(k), onChange: (v) => (set(k, v), rebuild && buildSidebar()) }).el;
@@ -636,7 +651,7 @@ export const dataModule = {
       const kind = S.fill === 'auto' ? CHARTS[S.chart].fill || (isArt() ? 'flat' : 'riot') : S.fill;
       const els = [];
       if (kind === 'fade' || kind === 'riot') els.push(choose('fadeTo', tl('fadeTo'), D.OPTS.fadeTo.map((v) => ({ value: v, label: tl('t_' + v) }))), slide('fadeAt', tl('fadeAt')));
-      if (kind === 'fade') els.push(whole('fadeTurn', tl('fadeTurn'), (v) => `${v}°`));
+      if (kind === 'fade') els.push(turnOf('fadeTurn', tl('fadeTurn')));
       if (kind === 'photo') els.push(...photoControls(), tabs(tl('photoHow'), opt('photoHow'), D.OPTS.photoHow.map((v) => ({ value: v, label: tl('h_' + v) })), (v) => (history.record(), set('photoHow', v))), slide('photoTint', tl('photoTint')), slide('photoZoom', tl('photoZoom'), { soft: true }));
       return els;
     }
@@ -788,16 +803,12 @@ export const dataModule = {
       /** Do menor ao maior valor. Quem manda e a curva só contam quando os dois são diferentes. */
       const span = (k, more) => {
         const kind = () => (opt(k + 'Lo') === opt(k + 'Hi') ? (opt(k + 'Lo') ? 1 : 0) : 2);
-        const put = (key) => (v) => {
-          const was = kind();
-          set(key, v);
-          if (kind() !== was) buildSidebarSoon();
-        };
-        const ends = [slide(k + 'Lo', tl('lo'), { ...more, put: put(k + 'Lo') }), slide(k + 'Hi', tl('hi'), { ...more, put: put(k + 'Hi') })];
+        let was = kind();
+        const ends = [range(tl('loHi'), k + 'Lo', k + 'Hi', { ...more, done: () => kind() !== was && ((was = kind()), buildSidebarSoon()) })];
         return kind() === 2 ? [...ends, choose(k + 'By', tl('by'), byList()), slide(k + 'Curve', tl('curve'), { soft: true })] : ends;
       };
       els.push(
-        ...[['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)], ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, show: deg }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], `${opt('turnLo')}° – ${opt('turnHi')}°`)], ['see', () => fold('see', tl('seeT'), () => span('see'), `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)]].filter(([k]) => alive(k + 'Lo') || alive(k + 'Hi')).map((x) => x[1]())
+        ...[['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)], ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, unit: '°' }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], `${opt('turnLo')}° – ${opt('turnHi')}°`)], ['see', () => fold('see', tl('seeT'), () => span('see'), `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)]].filter(([k]) => alive(k + 'Lo') || alive(k + 'Hi')).map((x) => x[1]())
       );
       return createSection(tl('symbols'), els, { id: 'da-symbols' });
     }
@@ -830,23 +841,29 @@ export const dataModule = {
       const groups = isGroups();
       Object.assign(list, {
         form: pickOne('form', tl('form'), true), dots: pickOne('dots', tl('dotsT')), strand: pickOne('strand', tl('strandT'), true), figure: pickOne('figure', tl('figure')), stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickOne('globe', tl('globeT')), wall: pickOne('wall', tl('wallT')),
-        lean: () => slide('lean', tl('lean'), { by: 1, show: deg, rule: swarm ? [0, 90] : D.OPTS.lean }), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
+        lean: () => turnOf('lean', tl('lean'), swarm ? [0, 90] : D.OPTS.lean), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
         loupes: () => whole('loupes', tl('loupes'), (v) => (v ? String(v) : tl('none')), { put: (v) => { const was = !opt('loupes'); set('loupes', v); if (was !== !v) buildSidebarSoon(); } }), folds: () => whole('folds', tl('folds')), bands: () => slide('bands', tl('bands'), { by: 10, show: (v) => String(v / 10) }), rills: () => whole('rills', tl('rills')),
       });
-      for (const k of ['density', 'tall', 'zoom', 'sheer', 'glow', 'trail', 'blur', 'split', 'shine', 'tint', 'melt', 'pull']) list[k] = () => slide(k, tl(k), { soft: true });
+      for (const k of ['density', 'tall', 'zoom', 'sheer', 'trail', 'melt']) list[k] = () => slide(k, tl(k), { soft: true });
+      for (const k of LAMPS) list[k] = () => lamp(k, tl(k));
       for (const k of ['panX', 'panY', 'focus', 'loupeSize']) list[k] = () => slide(k, tl(k));
       list.zoomIn = () => slide('zoomIn', tl('zoomIn'), { by: 10, show: (v) => `${v / 10}×` });
-      if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => slide('sizeLo', tl('dotLo'), { soft: true }), sizeHi: () => slide('sizeHi', tl('dotHi'), { soft: true }) });
+      if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => range(tl('sizeT'), 'sizeLo', 'sizeHi', { soft: true }), sizeHi: null });
       // peça de luz: o nome diz o que muda nela, e o limite para onde deixa de mudar
       for (const k of Object.keys(PIECES[S.chart] || {})) {
         const p = pieceOption(S.chart, k);
+        const quits = (LAMPS.includes(k) || k === 'bend') && !(p.range?.[0] > 0);
+        if (quits) {
+          list[k] = () => lamp(k, p.name, p.range ? { rule: p.range } : {});
+          continue;
+        }
         const at = k === 'rills' ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
         list[k] = at ? () => slide(k, p.name, { ...at, ...(p.range && { rule: p.range }) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
       }
       // o que não vale nesta formação não aparece
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
       const els = [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => list[k]());
-      if ((uses('sort') || isArt()) && alive('sort')) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
+      if ((uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart)) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
       if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
       return els.length ? createSection(tl('set'), els, { id: 'da-set' }) : null;
     }
@@ -889,7 +906,7 @@ export const dataModule = {
         ]),
         fold('place', tl('margin'), () => [
           tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
-          slide('margin', tl('margin'), { soft: true }), slide('shiftX', tl('shiftX')), slide('shiftY', tl('shiftY')),
+          slide('margin', tl('margin'), { soft: true }), createPad({ label: tl('shiftT'), x: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftX') * 100), def: 0, unit: '%' }, y: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftY') * 100), def: 0, unit: '%' }, down: true, onChange: (x, y) => ((S.opts.shiftX = x / 100), (S.opts.shiftY = y / 100), update()) }).el,
         ]),
         flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')),
       ];
@@ -914,8 +931,7 @@ export const dataModule = {
         );
       }
       // a faixa vale mesmo sem painel
-      const cut = (k) => slide(k, tl(k));
-      els.push(cut('cutLo'), cut('cutHi'));
+      els.push(range(tl('cutT'), 'cutLo', 'cutHi', { names: [tl('cutLo'), tl('cutHi')] }));
       return createSection(tl('aid'), els, { id: 'da-aid' });
     }
     // ---- câmera e 3D
@@ -1087,6 +1103,7 @@ export const dataModule = {
           for (const [b, k] of [[less, 'zoomLess'], [plus, 'zoomMore'], [now, 'camHome']]) (b.title = tl(k)), b.setAttribute('aria-label', tl(k));
           if (c?.zooms) now.textContent = `${Math.round(c.get('zoom') * 100)}%`;
           canvas.classList.toggle('can-turn', !!c && (c.turns || c.leans));
+          canvas.classList.toggle('can-zoom', !!c?.zooms);
         },
       };
     })();
@@ -1385,7 +1402,7 @@ export const dataModule = {
         update();
       });
       const size = createSlider({ label: tl('edSize'), min: 20, max: 600, step: 1, soft: true, def: 100, value: Math.round((e().s || 1) * 100), formatValue: pc, onChange: (v) => edit({ s: v / 100 }) }).el;
-      const turn = createSlider({ label: tl('edTurn'), min: -180, max: 180, step: 1, value: e().r || 0, formatValue: (v) => `${v}°`, onChange: (v) => edit({ r: v }) }).el;
+      const turn = createDial({ label: tl('edTurn'), min: -180, max: 180, value: e().r || 0, def: 0, onChange: (v) => edit({ r: v }) }).el;
       const chips = make('div', 'da-bar-colors');
       chips.setAttribute('role', 'group');
       chips.setAttribute('aria-label', tl('edColor'));
@@ -1491,9 +1508,10 @@ export const dataModule = {
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
-    canvas.addEventListener('pointerleave', () => ((tip.hidden = lastKind !== 'touch'), over && ((over = null), mark())));
+    canvas.addEventListener('pointerleave', () => (lastKind !== 'touch' && (tip.hidden = true), over && ((over = null), mark())));
     // segurando um texto escolhido, ou girando o 3D, a página não rola junto
-    canvas.addEventListener('touchmove', (e) => hold && (canTurn() || (hold.hit && hold.was === hold.hit.id)) && e.preventDefault(), { passive: false });
+    // com dois dedos é zoom na arte, não na página
+    canvas.addEventListener('touchmove', (e) => (e.touches.length > 1 ? cam()?.zooms : hold && (canTurn() || (hold.hit && hold.was === hold.hit.id))) && e.preventDefault(), { passive: false });
     function showTip(x, y) {
       const m = eng.hit(x, y);
       if (!m?.tip) return void (tip.hidden = true);

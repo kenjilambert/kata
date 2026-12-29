@@ -1,6 +1,8 @@
 // Os ajustes de cada forma, embaixo da grade de formas: a mesma parte em toda
 // aba que usa o catálogo. Vale pro projeto inteiro, igual às cores do tema.
 import { createSlider } from './controls/slider.js';
+import { createDial } from './controls/dial.js';
+import { switchOne } from './switchList.js';
 import { createSegmented } from './controls/segmented.js';
 import { createButton } from './controls/button.js';
 import { getLang } from '../core/i18n.js';
@@ -9,12 +11,12 @@ import { cleanForms, formKeys, formRange, formValue, PARTS, rollForm } from '../
 
 const WORDS = {
   pt: {
-    open: 'Ajustar cada forma', shape: 'Traço', place: 'Lugar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', full: 'cheia', times: (n) => `${n}×`,
+    open: 'Ajustar cada forma', shape: 'Traço', place: 'Lugar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', times: (n) => `${n}×`,
     size: 'Tamanho', wide: 'Largura', tall: 'Altura', turn: 'Giro', skew: 'Inclinação', x: 'Pro lado', y: 'Pra baixo', round: 'Cantos redondos', fat: 'Engorda', line: 'Só o contorno', copies: 'Quantas cópias', fan: 'Giro de cada cópia', step: 'Cópias menores', apart: 'Espaço entre elas', see: 'Opacidade', often: 'Aparece mais',
     sides: 'Lados', pinch: 'Lados pra dentro', slice: 'Fatia', hole: 'Furo', tip: 'Lugar da ponta', notch: 'Entalhe', waist: 'Cintura', cut: 'Corte', rings: 'Anéis', thick: 'Espessura', flare: 'Ponta larga', arms: 'Pontas', deep: 'Profundidade', swirl: 'Torção', open_: 'Abertura',
   },
   en: {
-    open: 'Adjust each shape', shape: 'Outline', place: 'Place', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', full: 'solid', times: (n) => `${n}×`,
+    open: 'Adjust each shape', shape: 'Outline', place: 'Place', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', times: (n) => `${n}×`,
     size: 'Size', wide: 'Width', tall: 'Height', turn: 'Rotation', skew: 'Skew', x: 'Sideways', y: 'Down', round: 'Round corners', fat: 'Thicken', line: 'Stroke only', copies: 'How many copies', fan: 'Turn per copy', step: 'Smaller copies', apart: 'Space between', see: 'Opacity', often: 'Shows up more',
     sides: 'Sides', pinch: 'Sides inward', slice: 'Slice', hole: 'Hole', tip: 'Tip position', notch: 'Notch', waist: 'Waist', cut: 'Cut', rings: 'Rings', thick: 'Thickness', flare: 'Wide tip', arms: 'Points', deep: 'Depth', swirl: 'Twist', open_: 'Opening',
   },
@@ -25,6 +27,8 @@ const PAGES = {
   copy: ['copies', 'fan', 'step', 'apart'],
 };
 const DEG = new Set(['turn', 'skew', 'fan']);
+// zero apaga: ligam numa chave, já num valor que aparece
+const START = { round: 40, fat: 20, line: 12 };
 const COUNT = new Set(['copies', 'sides', 'rings', 'arms']);
 
 // ficam como a pessoa deixou, em qualquer aba
@@ -110,10 +114,20 @@ export function createFormEditor({ keys, icon, name = (k) => k, changed, touched
     const show = page === 'shape' ? [...own, ...PAGES.shape] : PAGES[page];
     for (const k of show.filter((q) => can.has(q))) {
       const [min, max, def] = formRange(key, k);
+      const label = w[k === 'open' ? 'open_' : k];
+      const move = (v) => (put(key, k, v), sync());
+      if (START[k] && min === 0 && def === 0) {
+        rows[k] = switchOne(`sf:${key}:${k}`, { label, min, max, unit: '%', def, start: Math.min(START[k], max) }, () => formValue(key, form(key), k), move, () => {});
+        continue;
+      }
+      if (k === 'turn' || k === 'fan') {
+        rows[k] = createDial({ label, min, max, value: formValue(key, form(key), k), def, onChange: move }).el;
+        continue;
+      }
       rows[k] = createSlider({
-        label: w[k === 'open' ? 'open_' : k], min, max, step: 1, def, soft: max >= 400, value: formValue(key, form(key), k),
-        formatValue: (v) => (k === 'often' ? w.times(v) : k === 'line' && !v ? w.full : DEG.has(k) ? `${v}°` : COUNT.has(k) ? String(v) : `${v}%`),
-        onChange: (v) => (put(key, k, v), sync()),
+        label, min, max, step: 1, def, soft: max >= 400, value: formValue(key, form(key), k),
+        formatValue: (v) => (k === 'often' ? w.times(v) : DEG.has(k) ? `${v}°` : COUNT.has(k) ? String(v) : `${v}%`),
+        onChange: move,
       }).el;
     }
     el.append(strip, tabs, ...Object.values(rows), acts);
