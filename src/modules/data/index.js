@@ -1,6 +1,7 @@
 // Aba Dataviz: uma tabela vira desenho. Cola, abre ou usa um exemplo; escolhe a
 // peça; e cada canal (cor, símbolo, tamanho, giro, opacidade, altura) reage ao
 // valor do jeito que a pessoa mandar.
+import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { createPad } from '../../ui/controls/pad.js';
 import { createSpan } from '../../ui/controls/span.js';
@@ -1352,7 +1353,7 @@ export const dataModule = {
         label: 'SVG',
         onClick: async () => {
           try {
-            downloadBlob(await eng.exportSVG(isClear()), `kata-dataviz-${S.chart}.svg`);
+            await saveVector(await eng.exportSVG(isClear()), `kata-dataviz-${S.chart}.svg`);
             flashExportSuccess(svgBtn.el);
           } catch (err) {
             console.error(err);

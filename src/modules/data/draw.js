@@ -1351,7 +1351,7 @@ export function draw(ctx, S) {
     ctx.translate(m.x + w / 2, m.y + h / 2);
     if (h !== w) ctx.scale(1, h / w);
     if (beat != null && S.cells === 'tile') ctx.rotate(ease(clamp((wave(i, j) - 0.35) / 0.3, 0, 1)) * (Math.PI / 2));
-    drawVideoShape(ctx, key, CORNER[(turn / 90) % 4], 0, 0, w + (svg || k < 0.97 ? 0 : 0.8), k, colorOf(m.c));
+    drawVideoShape(ctx, key, CORNER[(turn / 90) % 4], 0, 0, w, k, colorOf(m.c));
     ctx.restore();
   }
   function tile(m, e) {

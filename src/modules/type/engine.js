@@ -1416,7 +1416,9 @@ export function createTypeEngine(canvas) {
       g.setTransform(1, 0, 0, 1, o.x, o.y);
       if (o.rot) g.rotate(o.rot);
       if (o.fx !== 1) g.scale(o.fx, 1);
-      g.drawImage(sprite(o.shape, o.color), -o.s / 2, -o.s / 2, o.s, o.s);
+      // menos de um pixel a mais: a vizinha cobre a emenda
+      const s = o.s > 3 ? o.s + 0.8 : o.s;
+      g.drawImage(sprite(o.shape, o.color), -s / 2, -s / 2, s, s);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
   }

@@ -1,3 +1,4 @@
+import { saveVector } from '../../core/vector.js';
 import { withWhy } from '../../core/whyFailed.js';
 import { switchOne } from '../../ui/switchList.js';
 import { arrangePanel } from '../../ui/steps.js';
@@ -441,7 +442,7 @@ export const videoTilesModule = {
     let pngBusy = false;
     async function downloadSvg(btn) {
       try {
-        downloadBlob(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg');
+        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg');
         flashExportSuccess(btn.el);
       } catch (err) {
         console.error(err);

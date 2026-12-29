@@ -1,5 +1,6 @@
 // Studio: fotos por baixo, efeitos em sequência por cima, nas cores e nas
 // formas do Kata. Mesmo painel das outras abas, com a lista de efeitos no meio.
+import { saveVector as saveSvgFile } from '../../core/vector.js';
 import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
@@ -3539,7 +3540,7 @@ export const studioModule = {
       if (size[0] < want[0]) showToast(tl('psdSmall').replace('{a}', size[0]).replace('{b}', size[1]), { duration: 6000 });
     }
     const tileOf = { mode: 'cut', over: 20, soft: 0 };
-    function saveSvg(btn) {
+    async function saveSvg(btn) {
       if (busyRec()) return;
       if (!S.plan.on && S.layers.some((l, i) => l.on && (l.top || (i && isXerox(l.blend))))) return anyVector(btn);
       const plan = planFor();
@@ -3549,7 +3550,7 @@ export const studioModule = {
       }
       const res = eng.exportSVG();
       if (res.why) return anyVector(btn);
-      downloadBlob(res.blob, fileName() + '.svg');
+      await saveSvgFile(res.blob, fileName() + '.svg');
       flashExportSuccess(btn.el);
     }
     function paintRec(at) {

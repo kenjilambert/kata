@@ -1,4 +1,4 @@
-/** Manda uma imagem pra conta pesada. kind: 'trace', 'seamless' ou 'material'. */
+/** Manda uma imagem pra conta pesada. kind: 'trace', 'seamless', 'material', ou 'weld' (aí vai o texto do SVG). */
 export function heavy(kind, img, opts) {
   return new Promise((ok, no) => {
     const w = new Worker(new URL('./heavy.worker.js', import.meta.url), { type: 'module' });
@@ -10,7 +10,7 @@ export function heavy(kind, img, opts) {
       w.terminate();
       no(new Error(e.message || 'worker'));
     };
-    w.postMessage({ kind, img, opts }, [img.data.buffer]);
+    w.postMessage({ kind, img, opts }, img?.data ? [img.data.buffer] : []);
   });
 }
 

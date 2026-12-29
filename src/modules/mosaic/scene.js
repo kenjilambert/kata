@@ -1,3 +1,4 @@
+import { weldText } from '../../core/vector.js';
 // A estampa no tamanho de verdade: tecido, papel de embrulho e parede.
 // Nada de foto pronta com a arte colada: a cena inteira é medida em centímetros
 // e a luz é calculada ponto a ponto (sombra, dobra e cor que rebate). A imagem
@@ -167,7 +168,7 @@ export function createScene() {
   }
   async function paper() {
     const mine = ++artTick;
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const url = URL.createObjectURL(new Blob([await weldText(svg)], { type: 'image/svg+xml' }));
     try {
       const img = new Image();
       img.src = url;

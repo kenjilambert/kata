@@ -1,6 +1,7 @@
 // PSD com camadas, escrito aqui mesmo: abre no Photoshop, no Photopea, no
 // Affinity e no Procreate. Cada camada entra já comprimida, então dá pra juntar
 // muitas sem guardar todas abertas na memória.
+import { srgbProfile } from './icc.js';
 const latin = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 255);
 
 class Out {
@@ -101,6 +102,8 @@ export function createPsd(w, h, dpi = 72) {
       const file = new Out().text('8BPS').num(1, 2).add(new Uint8Array(6)).num(3, 2).num(h, 4).num(w, 4).num(8, 2).num(3, 2).num(0, 4);
       const res = new Out().text('8BIM').num(1005, 2).num(0, 2).num(16, 4);
       for (let i = 0; i < 2; i++) res.num(Math.round(dpi * 65536), 4).num(1, 2).num(1, 2);
+      const icc = srgbProfile();
+      res.text('8BIM').num(1039, 2).num(0, 2).num(icc.length, 4).add(icc);
       file.block(res);
 
       const info = new Out().num(layers.length, 2);

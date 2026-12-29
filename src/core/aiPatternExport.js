@@ -1,4 +1,5 @@
 import { downloadBlob } from './export.js';
+import { readPath } from './weldRead.js';
 
 // Converte o SVG do mosaico (já gerado, "Padrão sem emenda" ligado) num PDF
 // com um Tiling Pattern DE VERDADE (PatternType 1 do PDF puro — a mesma
@@ -112,194 +113,20 @@ function resolveFillColor(fillStr, doc) {
   return parseColor(firstStop?.getAttribute('stop-color') || null);
 }
 
-// arco elíptico do SVG (parametrização por extremos, apêndice F.6 da spec)
-// convertido em curvas de Bézier cúbicas — PDF não tem operador de arco.
-function arcToBeziers(x1, y1, rx, ry, xAxisRotationDeg, largeArcFlag, sweepFlag, x2, y2) {
-  if (rx === 0 || ry === 0) return [{ x1, y1, x2: x2, y2: y2, x: x2, y: y2 }];
-  rx = Math.abs(rx);
-  ry = Math.abs(ry);
-  const phi = (xAxisRotationDeg * Math.PI) / 180;
-  const cosPhi = Math.cos(phi);
-  const sinPhi = Math.sin(phi);
-
-  const dx2 = (x1 - x2) / 2;
-  const dy2 = (y1 - y2) / 2;
-  const x1p = cosPhi * dx2 + sinPhi * dy2;
-  const y1p = -sinPhi * dx2 + cosPhi * dy2;
-
-  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
-  if (lambda > 1) {
-    const s = Math.sqrt(lambda);
-    rx *= s;
-    ry *= s;
-  }
-
-  const sign = largeArcFlag !== sweepFlag ? 1 : -1;
-  const num_ = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
-  const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
-  const co = sign * Math.sqrt(Math.max(0, num_ / den));
-  const cxp = (co * rx * y1p) / ry;
-  const cyp = (-co * ry * x1p) / rx;
-
-  const cx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2;
-  const cy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2;
-
-  function angleBetween(ux, uy, vx, vy) {
-    const dot = ux * vx + uy * vy;
-    const len = Math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy));
-    let ang = Math.acos(Math.min(1, Math.max(-1, dot / len)));
-    if (ux * vy - uy * vx < 0) ang = -ang;
-    return ang;
-  }
-
-  const ux = (x1p - cxp) / rx;
-  const uy = (y1p - cyp) / ry;
-  const vx = (-x1p - cxp) / rx;
-  const vy = (-y1p - cyp) / ry;
-  let theta1 = angleBetween(1, 0, ux, uy);
-  let dtheta = angleBetween(ux, uy, vx, vy);
-  if (!sweepFlag && dtheta > 0) dtheta -= 2 * Math.PI;
-  if (sweepFlag && dtheta < 0) dtheta += 2 * Math.PI;
-
-  const segCount = Math.max(1, Math.ceil(Math.abs(dtheta) / (Math.PI / 2)));
-  const delta = dtheta / segCount;
-  const beziers = [];
-  let theta = theta1;
-  for (let i = 0; i < segCount; i++) {
-    const theta2 = theta + delta;
-    const t = Math.tan(delta / 2);
-    const alpha = (Math.sin(delta) * (Math.sqrt(4 + 3 * t * t) - 1)) / 3;
-
-    const p1 = { x: Math.cos(theta), y: Math.sin(theta) };
-    const p2 = { x: Math.cos(theta2), y: Math.sin(theta2) };
-    const q1 = { x: p1.x - alpha * Math.sin(theta), y: p1.y + alpha * Math.cos(theta) };
-    const q2 = { x: p2.x + alpha * Math.sin(theta2), y: p2.y - alpha * Math.cos(theta2) };
-
-    const toEllipse = (p) => ({
-      x: cosPhi * rx * p.x - sinPhi * ry * p.y + cx,
-      y: sinPhi * rx * p.x + cosPhi * ry * p.y + cy,
-    });
-    const c1 = toEllipse(q1);
-    const c2 = toEllipse(q2);
-    const end = toEllipse(p2);
-    beziers.push({ x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y, x: end.x, y: end.y });
-    theta = theta2;
-  }
-  return beziers;
-}
-
-// M/L/H/V/C/A/Z absolutos (é tudo que shapes.js emite) + Q (convertido pra
-// cúbica) e S/T reconhecidos-e-pulados: ícones ENVIADOS pela pessoa vêm de
-// Illustrator/Figma, que usam Q/S/T à vontade.
-//
-// Q/S/T precisam estar no match mesmo sem `case` próprio: sem serem
-// reconhecidos como COMANDO, a letra era descartada pelo regex e só os
-// números dela sobravam soltos — lidos então como argumentos do comando
-// ANTERIOR (geometria deformada) e, depois de um Z, travando o laço pra
-// sempre (ver o `cmd = null` no case 'Z' mais abaixo).
+// o mesmo leitor do montador (weldRead.js): relativo, S, T e arco, tudo entra
 function parsePathD(d) {
-  const tokens = d.match(/[MLCAZHVQST]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
-  const subpaths = [];
-  let current = null;
-  let cx = 0;
-  let cy = 0;
-  let startX = 0;
-  let startY = 0;
-  let i = 0;
-  let cmd = null;
-
-  function startSubpath(x, y) {
-    current = [{ op: 'm', x, y }];
-    subpaths.push(current);
-    startX = x;
-    startY = y;
-    cx = x;
-    cy = y;
-  }
-  // os dois abrem um subpath no ponto atual se ainda não existir nenhum: um
-  // `d` que não comece com M (ou que use L logo depois de um Z) estourava
-  // TypeError em current.push, derrubando a exportação inteira.
-  function lineTo(x, y) {
-    if (!current) startSubpath(cx, cy);
-    current.push({ op: 'l', x, y });
-    cx = x;
-    cy = y;
-  }
-  function curveTo(x1, y1, x2, y2, x, y) {
-    if (!current) startSubpath(cx, cy);
-    current.push({ op: 'c', x1, y1, x2, y2, x, y });
-    cx = x;
-    cy = y;
-  }
-
-  while (i < tokens.length) {
-    if (/^[MLCAZHVQST]$/i.test(tokens[i])) {
-      cmd = tokens[i].toUpperCase();
-      i++;
+  return (readPath(d) || []).map(({ es, shut }) => {
+    const out = [{ op: 'm', x: es[0]?.[0] ?? 0, y: es[0]?.[1] ?? 0 }];
+    for (const e of es) {
+      const [x0, y0] = e;
+      const [x, y] = [e.at(-2), e.at(-1)];
+      if (e.length === 4) out.push({ op: 'l', x, y });
+      else if (e.length === 6) out.push({ op: 'c', x1: x0 + (2 / 3) * (e[2] - x0), y1: y0 + (2 / 3) * (e[3] - y0), x2: x + (2 / 3) * (e[2] - x), y2: y + (2 / 3) * (e[3] - y), x, y });
+      else out.push({ op: 'c', x1: e[2], y1: e[3], x2: e[4], y2: e[5], x, y });
     }
-    switch (cmd) {
-      case 'M':
-        startSubpath(+tokens[i], +tokens[i + 1]);
-        i += 2;
-        break;
-      case 'L':
-        lineTo(+tokens[i], +tokens[i + 1]);
-        i += 2;
-        break;
-      case 'H':
-        lineTo(+tokens[i], cy);
-        i += 1;
-        break;
-      case 'V':
-        lineTo(cx, +tokens[i]);
-        i += 1;
-        break;
-      case 'C':
-        curveTo(+tokens[i], +tokens[i + 1], +tokens[i + 2], +tokens[i + 3], +tokens[i + 4], +tokens[i + 5]);
-        i += 6;
-        break;
-      case 'A': {
-        const rx = +tokens[i];
-        const ry = +tokens[i + 1];
-        const rot = +tokens[i + 2];
-        const large = +tokens[i + 3];
-        const sweep = +tokens[i + 4];
-        const ex = +tokens[i + 5];
-        const ey = +tokens[i + 6];
-        i += 7;
-        arcToBeziers(cx, cy, rx, ry, rot, large, sweep, ex, ey).forEach((b) =>
-          curveTo(b.x1, b.y1, b.x2, b.y2, b.x, b.y)
-        );
-        break;
-      }
-      case 'Q': {
-        // quadrática → cúbica (fórmula exata): os 2 controles da cúbica ficam
-        // a 2/3 do caminho de cada ponta até o controle único da quadrática.
-        const qx = +tokens[i];
-        const qy = +tokens[i + 1];
-        const ex = +tokens[i + 2];
-        const ey = +tokens[i + 3];
-        i += 4;
-        if (!current) startSubpath(cx, cy);
-        curveTo(cx + (2 / 3) * (qx - cx), cy + (2 / 3) * (qy - cy), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey), ex, ey);
-        break;
-      }
-      case 'Z':
-        if (current) current.push({ op: 'h' });
-        cx = startX;
-        cy = startY;
-        // Z não tem argumentos: sem zerar o cmd aqui, um número solto depois
-        // do Z (o que sobra de um S/T não suportado) voltava pra este case
-        // sem NUNCA avançar o i — laço infinito, aba congelada de vez, sem
-        // erro nenhum no console. Zerado, o token cai no `default` abaixo e
-        // é descartado.
-        cmd = null;
-        break;
-      default:
-        i++;
-    }
-  }
-  return subpaths;
+    if (shut) out.push({ op: 'h' });
+    return out;
+  });
 }
 
 function rectToSubpaths(el) {
@@ -440,7 +267,8 @@ function subpathsToPdfOps(subpaths, tileH) {
 }
 
 function drawLeaf(el, matrix, ops, tileH) {
-  const fill = el.getAttribute('fill');
+  // a cor pode morar no grupo de fora
+  const fill = el.getAttribute('fill') ?? el.closest('[fill]')?.getAttribute('fill');
   const stroke = el.getAttribute('stroke');
   const strokeWidth = parseFloat(el.getAttribute('stroke-width')) || 1;
   const evenOdd = el.getAttribute('fill-rule') === 'evenodd';
@@ -450,13 +278,13 @@ function drawLeaf(el, matrix, ops, tileH) {
   // — não pode mudar); subpaths seguintes são o recorte vazado (o "buraco").
   // Encolhe só o recorte, em direção ao próprio centro, pra fechar a fresta
   // de antialiasing na curva (ver comentário de HOLE_SHRINK_FACTOR).
-  if (evenOdd && localSubpaths.length > 1) {
+  if (evenOdd && localSubpaths.length > 1 && !el.ownerDocument.welded) {
     localSubpaths = localSubpaths.map((sp, idx) =>
       idx === 0 ? sp : scaleSubpathToward(sp, HOLE_SHRINK_FACTOR, centroidOf(sp))
     );
   }
 
-  const subpaths = transformSubpaths(localSubpaths, matrix);
+  const subpaths = bleedOut(transformSubpaths(localSubpaths, matrix), ...el.ownerDocument.tileSize);
   if (!subpaths.length) return;
   const pathOps = subpathsToPdfOps(subpaths, tileH);
 
@@ -542,7 +370,8 @@ function buildPatternContentStream(svgDoc, tileH) {
   return ops.join('\n');
 }
 
-export function buildPdf(contentStream, tileW, tileH) {
+export function buildPdf(contentStream, tileW, tileH, bleed = 0) {
+  const B = num(bleed);
   const W = num(tileW);
   const H = num(tileH);
   const pageContentStream = `q\n/Pattern cs /P0 scn\n0 0 ${W} ${H} re\nf\nQ`;
@@ -569,7 +398,7 @@ export function buildPdf(contentStream, tileW, tileH) {
   addStreamObject(4, '<<', pageContentStream);
   addStreamObject(
     5,
-    `<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${W} ${H}] /XStep ${W} /YStep ${H} /Resources <<>>`,
+    `<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [${bleed ? `-${B} -${B} ${num(tileW + bleed)} ${num(tileH + bleed)}` : `0 0 ${W} ${H}`}] /XStep ${W} /YStep ${H} /Resources <<>>`,
     contentStream
   );
 
@@ -585,17 +414,27 @@ export function buildPdf(contentStream, tileW, tileH) {
   return pdf;
 }
 
-/** cm: largura real de uma repetição (0 = o tamanho do desenho) */
-export function exportSeamlessPatternAsAi(svgString, filename = 'padrao.ai', cm = 0) {
+// o que encosta na borda do ladrilho passa um fio pra fora dela: a repetição
+// seguinte pinta por cima e não sobra linha entre as duas
+const BLEED = 0.4;
+export function bleedOut(subpaths, w, h, by = BLEED) {
+  const at = (v, max) => (Math.abs(v) < 0.02 ? -by : Math.abs(v - max) < 0.02 ? max + by : v);
+  return subpaths.map((sp) => sp.map((s) => (s.op === 'h' ? s : { ...s, x: at(s.x, w), y: at(s.y, h), ...(s.op === 'c' && { x1: at(s.x1, w), y1: at(s.y1, h), x2: at(s.x2, w), y2: at(s.y2, h) }) })));
+}
+
+/** cm: largura real de uma repetição (0 = o tamanho do desenho). welded: o SVG já veio montado. */
+export function exportSeamlessPatternAsAi(svgString, filename = 'padrao.ai', cm = 0, welded = false) {
   const doc = new DOMParser().parseFromString(svgString, 'image/svg+xml');
+  doc.welded = welded;
   const root = doc.documentElement;
   const tileW = parseFloat(root.getAttribute('width'));
   const tileH = parseFloat(root.getAttribute('height'));
 
+  doc.tileSize = [tileW, tileH];
   const contentStream = buildPatternContentStream(doc, tileH);
   // um ponto do PDF é 1/72 de polegada
   const k = cm > 0 ? ((cm / 2.54) * 72) / tileW : 1;
-  const pdfText = buildPdf(k === 1 ? contentStream : `q\n${k.toFixed(6)} 0 0 ${k.toFixed(6)} 0 0 cm\n${contentStream}\nQ`, tileW * k, tileH * k);
+  const pdfText = buildPdf(k === 1 ? contentStream : `q\n${k.toFixed(6)} 0 0 ${k.toFixed(6)} 0 0 cm\n${contentStream}\nQ`, tileW * k, tileH * k, BLEED * k);
 
   const blob = new Blob([pdfText], { type: 'application/pdf' });
   downloadBlob(blob, filename);

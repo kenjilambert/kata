@@ -1,6 +1,7 @@
 // Aba Textura: as formas do Kata bem pequenas, como pixel, redesenhando uma
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
+import { saveVector } from '../../core/vector.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
@@ -1107,7 +1108,7 @@ export const textureModule = {
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       const svgBtn = createButton({
         label: tl('svg'),
-        onClick: () => {
+        onClick: async () => {
           if (engine.isRecording()) return showToast(tl('waitRec'));
           if (S.mode === 'lines') return showToast(tl('svgLines'));
           // o SVG sai só da grade simples: casas que dividem e a camada de
@@ -1117,7 +1118,7 @@ export const textureModule = {
           const res = engine.exportSVG(isClear());
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
-          downloadBlob(res.blob, `kata-textura-${S.mode}.svg`);
+          await saveVector(res.blob, `kata-textura-${S.mode}.svg`);
           const kb = res.blob.size / 1024;
           showToast(tl('svgDone').replace('{n}', res.cells.toLocaleString(getLang())).replace('{s}', kb < 1000 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`));
           flashExportSuccess(svgBtn.el);

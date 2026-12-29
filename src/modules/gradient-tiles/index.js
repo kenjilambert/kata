@@ -1,3 +1,4 @@
+import { saveVector } from '../../core/vector.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { switchOne } from '../../ui/switchList.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -911,7 +912,7 @@ export const gradientTilesModule = {
       const svgButton = createButton({
         label: 'SVG',
         onClick: async () => {
-          downloadBlob(await eng.exportSVG(isClear()), 'kata-gradiente.svg');
+          await saveVector(await eng.exportSVG(isClear()), 'kata-gradiente.svg');
           flashExportSuccess(svgButton.el);
         },
       });

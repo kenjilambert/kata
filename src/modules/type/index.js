@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
@@ -709,7 +710,7 @@ export const typeModule = {
     async function saveSVG(btn) {
       const blob = await engine.exportSVG();
       if (blob) {
-        downloadBlob(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`);
+        await saveVector(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`);
         flashExportSuccess(btn.el);
       }
     }

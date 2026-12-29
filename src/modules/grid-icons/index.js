@@ -1,3 +1,4 @@
+import { createSvgView } from '../../core/vector.js';
 import { rollLoose } from '../../core/loose.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
@@ -521,6 +522,7 @@ export const gridIconsModule = {
 
     const preview = document.createElement('div');
     preview.className = 'gi-preview';
+    const showArt = createSvgView(preview);
     previewWrap.appendChild(preview);
 
     const motion = createTileMotionKit({
@@ -1499,7 +1501,7 @@ export const gridIconsModule = {
       lastFramedRatio = ratio;
       exportSection?.refresh();
       if (currentFramedIconSvg !== shownPreviewSvg) {
-        preview.innerHTML = currentFramedIconSvg;
+        showArt(currentFramedIconSvg);
         shownPreviewSvg = currentFramedIconSvg;
       }
       motion.sync();
@@ -3111,11 +3113,11 @@ export const gridIconsModule = {
       // sempre. ---
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
-        onClick: () => {
+        onClick: async () => {
           // currentFramedIconSvg já é a composição final (quadrada OU a
           // gerada pro formato escolhido, ver updatePreviewFrame) — não
           // precisa mais nenhuma moldura/repetição aplicada por cima aqui.
-          exportSvgString(currentFramedIconSvg, `icone-${state.themeKey}.svg`, {
+          await exportSvgString(currentFramedIconSvg, `icone-${state.themeKey}.svg`, {
             background: backdropColor({ forExport: true }),
           });
           flashExportSuccess(exportSvgButton.el);

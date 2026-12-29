@@ -1,5 +1,6 @@
 import { track, currentTab } from './usage.js';
 import { hooks } from './desktop.js';
+import { weldText, saveVector } from './vector.js';
 
 export function serializeSvgDocument(svgString) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${svgString}`;
@@ -98,13 +99,15 @@ export function frameSvgString(svgString, ratio, background) {
 }
 
 export function exportSvgString(svgString, filename = 'padrao.svg', { ratio = null, background = null } = {}) {
-  const framed = frameSvgString(svgString, ratio, background);
-  const blob = new Blob([serializeSvgDocument(framed)], { type: 'image/svg+xml' });
-  downloadBlob(blob, filename);
+  return saveVector(frameSvgString(svgString, ratio, background), filename);
 }
 
-// SVG → PNG (Blob), sem baixar
-export function rasterizeSvgToPng(
+// SVG → PNG (Blob), sem baixar. Junta as peças antes: senão a emenda aparece
+// também na imagem
+export async function rasterizeSvgToPng(svgString, options) {
+  return rasterize(await weldText(svgString), options);
+}
+function rasterize(
   svgString,
   { targetSize = DEFAULT_PNG_TARGET_SIZE, ratio = null, background = null } = {}
 ) {

@@ -140,6 +140,24 @@ const matrixOf = (el, root) => {
 const inside = (x, y, r, W, H) => x > -r && x < W + r && y > -r && y < H + r;
 const bend = (g, m) => g.transform(m.a, m.b, m.c, m.d, m.e, m.f);
 
+// cada peça é recortada sozinha: um fio da própria cor em volta fecha a fresta
+// que a borda suave de duas vizinhas deixava
+function snug(svg, k) {
+  for (const el of svg.querySelectorAll('.cell :is(path, rect, circle, ellipse, polygon)')) {
+    const fill = el.getAttribute('fill') || el.closest('[fill]')?.getAttribute('fill');
+    if (!fill || fill === 'none' || (el.getAttribute('stroke') || 'none') !== 'none' || el.closest('mask, clipPath')) continue;
+    el.setAttribute('stroke', fill);
+    el.setAttribute('stroke-width', '0.8');
+    el.setAttribute('vector-effect', 'non-scaling-stroke');
+  }
+  // o recorte do azulejo cede o mesmo tanto
+  for (const r of svg.querySelectorAll('clipPath[id^="mosaic-tile-clip"]:not([id$="-all"]) > rect')) {
+    const e = 0.5 / k;
+    const [w, h] = ['width', 'height'].map((q) => Number(r.getAttribute(q)));
+    for (const [q, v] of [['x', -e], ['y', -e], ['width', w + 2 * e], ['height', h + 2 * e]]) r.setAttribute(q, v);
+  }
+}
+
 async function raster(svg, W, H) {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   try {
@@ -180,6 +198,7 @@ export function createTileMotion({ size, backdrop }) {
     svg.setAttribute('width', W);
     svg.setAttribute('height', H);
     svg.setAttribute('preserveAspectRatio', 'none');
+    snug(svg, k);
     const cells = [];
     const groups = [0, 1, 2, 3].map(() => new Set());
     // sem emenda: as repetições da beira saem daqui e voltam no desenho

@@ -328,7 +328,10 @@ const SHAPE_DRAWERS = {
 export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color, forms = formsNow()) {
   const clamped = Math.min(1, Math.max(0, scale));
   if (clamped <= 0.02) return;
-  const s = cellSize * clamped;
+  // peça que enche a casa cresce menos de um pixel: a vizinha cobre a emenda.
+  // No SVG não precisa, lá as peças são juntadas de verdade (core/weld.js)
+  const snug = forms && clamped >= 0.97 && cellSize > 3 && !ctx.toBlob ? 0.8 : 0;
+  const s = cellSize * clamped + snug;
   const draw = SHAPE_DRAWERS[shapeKey] || SHAPE_DRAWERS.disc;
   const form = (forms && formOf(shapeKey, forms)) || (!SHAPE_DRAWERS[shapeKey] && hasForm(shapeKey) && NO_CHANGE);
   ctx.fillStyle = color;

@@ -1,3 +1,4 @@
+import { weldText } from './vector.js';
 import { track } from './usage.js';
 // Galeria: o que a pessoa guardou, em qualquer aba, fica neste navegador
 // (IndexedDB, que aguenta as miniaturas sem estourar o limite do
@@ -129,7 +130,8 @@ export function thumbFromCanvas(src, size = 360) {
   }
 }
 
-export function thumbFromSvg(svgString, size = 360) {
+export async function thumbFromSvg(svg, size = 360) {
+  const svgString = svg && (await weldText(svg));
   return new Promise((resolve) => {
     if (!svgString) return resolve('');
     const img = new Image();

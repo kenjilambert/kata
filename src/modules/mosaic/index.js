@@ -1,3 +1,4 @@
+import { weldText, createSvgView } from '../../core/vector.js';
 import { showToast } from '../../ui/toast.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
@@ -359,6 +360,7 @@ export const mosaicModule = {
     // canvas pequeno redesenhado a partir do SVG logo depois de cada render
     const thumbCanvas = document.createElement('canvas');
     let lastSvg = '';
+    const showArt = createSvgView(preview);
     let thumbTimer = 0;
     let thumbToken = 0;
     let thumbDrawn = false;
@@ -614,7 +616,12 @@ export const mosaicModule = {
         densityMask: state.densityMask,
         maskImageEl: state.maskImageEl,
       });
-      preview.innerHTML = svg;
+      showArt(svg, (text) => {
+        if (!repeatUrl) return;
+        const next = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+        repeatPreview.style.setProperty('--mo-tile', `url("${next}")`);
+        setRepeatUrl(next);
+      });
       fitHeight();
       // creme atrás da silhueta preta, só na tela: no escuro ela não aparecia
       preview.style.background = isBlackSilhouette() ? CREAM : '';
@@ -1091,9 +1098,9 @@ export const mosaicModule = {
 
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
-        onClick: () => {
+        onClick: async () => {
           flushRender();
-          exportSvgString(print.on ? svgInCm(preview.innerHTML, print.cm) : preview.innerHTML, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
+          await exportSvgString(print.on ? svgInCm(lastSvg, print.cm) : lastSvg, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
           flashExportSuccess(exportSvgButton.el);
         },
       });
@@ -1107,9 +1114,10 @@ export const mosaicModule = {
       if (state.seamless) {
         exportAiButton = createButton({
           label: t('mosaicExportAiButton'),
-          onClick: () => {
+          onClick: async () => {
             flushRender();
-            exportSeamlessPatternAsAi(preview.innerHTML, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai', print.on ? print.cm : 0);
+            const whole = await weldText(lastSvg);
+            exportSeamlessPatternAsAi(whole, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai', print.on ? print.cm : 0, whole !== lastSvg);
             flashExportSuccess(exportAiButton.el);
           },
         });
