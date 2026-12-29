@@ -1,11 +1,13 @@
 // Motor da aba Dados. O gráfico é montado uma vez num tamanho de papel fixo e
 // só repintado: tela, PNG, vídeo, GIF e SVG saem do mesmo desenho.
-import { layout, CHARTS } from './layouts.js';
+import { layout, CHARTS, DEFAULTS } from './layouts.js';
 import { draw, hitTest, inks } from './draw.js';
 import { rolesOf } from './frame.js';
-import { spaceOf } from './space.js';
+import { spaceOf, outlineOf } from './space.js';
+import { SPACE } from './state.js';
+import { loadGeo, geoReady } from './geo.js';
 import { createSvgContext } from '../../core/svgContext.js';
-import { createFinish2D, finishOn } from '../../core/finish.js';
+import { createFinish2D, finishOn, FINISH_PLACE, FINISH_ZERO } from '../../core/finish.js';
 import { steadyRecorder } from '../../core/film.js';
 import { sizeFor } from '../../core/exportSize.js';
 
@@ -49,7 +51,26 @@ export function createDataEngine(canvas) {
   let entered = performance.now();
   let last = 0;
   let job = null;
+  let small = null; // acabamento das miniaturas
   let onMiss = null;
+  let onGeo = null;
+  let fetching = false;
+  /** O contorno dos países só é baixado quando um mapa aparece. */
+  function needGeo() {
+    if (fetching) return;
+    fetching = true;
+    loadGeo('all').then(() => {
+      fetching = false;
+      if (gone) return;
+      page = null;
+      onGeo?.();
+      wake();
+    }).catch((err) => {
+      console.warn('Dataviz: mapa', err);
+      fetching = false;
+      onMiss?.('offline');
+    });
+  }
 
   const measure = (text, s, w = 500, role) => ((pen.font = `${w} ${s}px ${(role === 'title' && o.titleFont) || o.font || FONT}`), pen.measureText(text).width);
 
@@ -81,14 +102,44 @@ export function createDataEngine(canvas) {
     if (!finishOn(q)) return paint(g, c.width, c.height, q, P, m, { clear });
     paint(g, c.width, c.height, q, P, m, { clear, only: q.crisp ? 'art' : '' });
     fx.run(c, q, p, moving);
+    if (P.band && q.opts?.guard !== false && !clear) shield(c, q, P, fx, p, moving);
     if (q.crisp) paint(g, c.width, c.height, q, P, m, { clear, only: 'text' });
+  }
+  const STRONG = [...FINISH_PLACE, 'fRibGlass', 'fMelt', 'fKnit'];
+  /** Na capa a distorção não engole o título: a faixa dele fica lisa, com passagem suave. */
+  function shield(c, q, P, fx, p, moving) {
+    if (!STRONG.some((k) => q[k])) return;
+    const [w, h] = [c.width, c.height];
+    const calm = (fx.sheet ||= document.createElement('canvas'));
+    if (calm.width !== w || calm.height !== h) (calm.width = w), (calm.height = h);
+    const g = calm.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = P.ink.bg;
+    g.fillRect(0, 0, w, h);
+    const still = { ...q, ...Object.fromEntries(STRONG.map((k) => [k, FINISH_ZERO[k]])) };
+    (fx.calm ||= createFinish2D()).run(calm, still, p, moving);
+    const side = P.band[2] === 'x';
+    const k = h / P.H;
+    const soft = 90 * P.u * k;
+    const [a, b] = [P.band[0] * k, P.band[1] * k];
+    const top = a <= 0;
+    const [m0, m1] = [top ? b : a - soft, top ? b + soft : a];
+    const mask = side ? g.createLinearGradient(m0, 0, m1, 0) : g.createLinearGradient(0, m0, 0, m1);
+    mask.addColorStop(top ? 1 : 0, 'rgba(0,0,0,0)');
+    mask.addColorStop(0.5, 'rgba(0,0,0,.6)');
+    mask.addColorStop(top ? 0 : 1, '#000');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = mask;
+    g.fillRect(0, 0, w, h);
+    c.getContext('2d').drawImage(calm, 0, 0);
   }
   function paint(g, w, h, q, P, m, { clear = false, only = '', scale = w / P.W } = {}) {
     g.save();
     g.scale?.(w / P.W, h / P.H);
     draw(g, {
-      marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, fill: q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
+      marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
       grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only,
+      look: { ...DEFAULTS, ...CHARTS[q.chart]?.set, ...q.opts }, photo: q.photo || null, photoUrl: q.photoUrl || '',
     });
     g.restore();
   }
@@ -124,7 +175,8 @@ export function createDataEngine(canvas) {
     const m = moment();
     // peça de arte se mexe no próprio desenho, então é refeita a cada quadro
     if (m.at !== undefined || !page || page.t !== tOf(m)) page = { ...build(o, m.at, tOf(m)), t: tOf(m) };
-    onMiss?.(page.miss || null);
+    if (page.miss === 'geo') needGeo();
+    else onMiss?.(page.miss || null);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (page.miss) {
       ctx.fillStyle = page.ink.bg;
@@ -157,7 +209,7 @@ export function createDataEngine(canvas) {
   }
 
   /** O quadro parado do que está na tela, em qualquer tamanho. */
-  async function still2(w, h, { clear = false } = {}) {
+  async function still2(w, h, { clear = false, only = '' } = {}) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
@@ -165,7 +217,8 @@ export function createDataEngine(canvas) {
     m.grow = null; // no meio da entrada, a imagem sai inteira
     const P = m.at === undefined && page ? page : build(o, m.at);
     if (P.miss) throw new Error('sem gráfico');
-    dress(c, o, P, m, finish, loopAt(now()), false, clear);
+    if (only) paint(c.getContext('2d'), w, h, o, P, m, { clear, only });
+    else dress(c, o, P, m, finish, loopAt(now()), false, clear);
     return c;
   }
   async function exportPNG(long, opts) {
@@ -184,6 +237,23 @@ export function createDataEngine(canvas) {
     const g = createSvgContext(w, h);
     paint(g, w, h, o, P, m, { clear });
     return g.toBlob();
+  }
+
+  /** Cada peça com contorno, altura (0 a 1) e cor: é o que vira objeto 3D. */
+  function solids() {
+    const m = moment();
+    const P = m.at === undefined && page ? page : build(o, m.at);
+    if (P.miss) return { list: [] };
+    const V = spaceOf(P.marks, { ...SPACE, ...o.space, sway: 0, full: false }, P.box, P.u);
+    const n = P.ink.list.length;
+    const list = [];
+    for (const k of V.order) {
+      if (!V.solid(k) || list.length >= 20000) continue;
+      const p = outlineOf(k);
+      const color = typeof k.c === 'string' ? k.c : P.ink.list[((k.c % n) + n) % n];
+      if (p?.length > 2 && /^#[0-9a-f]{6}$/i.test(color || '')) list.push({ p, z: o.space?.even ? 0.4 : V.high(k), color });
+    }
+    return { list, W: P.W, H: P.H, bg: P.ink.bg };
   }
 
   /** Uma volta desenhada num canvas à parte: painter(p) pinta o ponto p. */
@@ -206,20 +276,29 @@ export function createDataEngine(canvas) {
         dress(c, q, P, m, fx, p, true, clear);
         return c;
       },
-      end: () => fx.dispose(),
+      end: () => (fx.dispose(), fx.calm?.dispose()),
     };
   }
 
   const mime = () => ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || 'video/webm';
 
+  /** Vídeo dentro das formas: na gravação ele anda quadro a quadro, junto com a arte. */
+  function seek(clip, at, then) {
+    clip.pause();
+    const go = () => ((clip.ready = true), then());
+    if (Math.abs(clip.currentTime - at) < 0.004) return go();
+    clip.addEventListener('seeked', go, { once: true });
+    clip.currentTime = at;
+  }
+
   /** Vídeo de uma volta. Sai exato mesmo se o computador engasgar. */
-  async function recordLoop(size, onTime) {
+  async function recordLoop(size, onTime, clear = false) {
     if (job || gone) return null;
     job = { cancel: null };
     const seconds = o.seconds;
     const even = (v) => Math.max(2, Math.round(v / 2) * 2);
     const [w, h] = (size || [canvas.width, canvas.height]).map(even);
-    const f = filmer(w, h);
+    const f = filmer(w, h, clear);
     let rec = null;
     let tick = 0;
     try {
@@ -242,7 +321,10 @@ export function createDataEngine(canvas) {
             if (!rec.busy) {
               const t = film ? film.count() : (performance.now() - begin) / 1000;
               if (t >= seconds) return rec.stop();
+              const clip = o.photo?.videoWidth ? o.photo : null;
+              if (clip && !clip.ready) return void seek(clip, (t % clip.duration) || 0, () => (tick = requestAnimationFrame(step)));
               if (film || t - shown >= 1 / 30 - 0.004) {
+                if (clip) clip.ready = false;
                 shown = t;
                 f.go(t / seconds);
                 track.requestFrame ? track.requestFrame() : stream.requestFrame();
@@ -262,6 +344,7 @@ export function createDataEngine(canvas) {
       cancelAnimationFrame(tick);
       if (rec && rec.state !== 'inactive') rec.stop();
       f.end();
+      if (o.photo?.videoWidth) o.photo.play().catch(() => {});
       job = null;
     }
   }
@@ -272,6 +355,9 @@ export function createDataEngine(canvas) {
     render: wake,
     exportPNG,
     exportSVG,
+    still: still2,
+    solids,
+    dressed: () => finishOn(o),
     recordLoop,
     filmer,
     isBusy: () => !!job,
@@ -288,10 +374,35 @@ export function createDataEngine(canvas) {
       wake();
     },
     onMiss: (fn) => (onMiss = fn),
+    /** Chamada quando os mapas acabam de chegar. */
+    onGeo: (fn) => (onGeo = fn),
+    geoReady,
     /** x e y de 0 a 1 na imagem. */
     hit(x, y) {
       if (!page || page.miss) return null;
       return hitTest(page.marks, x * page.W, y * page.H, page.u, page.space);
+    },
+    /** A mesma pergunta pra uma grade inteira: em cada casinha só entram as peças que passam por ela. */
+    hitGrid(cols, rows) {
+      if (!page || page.miss) return () => null;
+      if (page.space) return (x, y) => this.hit((x + 0.5) / cols, (y + 0.5) / rows);
+      const [w, h] = [page.W / cols, page.H / rows];
+      const box = Array.from({ length: cols * rows }, () => null);
+      const loose = [];
+      for (const m of page.marks) {
+        if (!m.tip && !m.tips) continue;
+        const p = m.k === 'line' ? m.p : m.k === 'loops' ? m.p.flat() : m.k === 'soft' ? [] : outlineOf(m);
+        if (!p?.length) continue;
+        const pad = Math.max(m.hit || 0, (m.w || 0) * (m.k === 'line' ? 0.5 : 0) + 8 * page.u);
+        const c = m.k === 'dot' ? [m.x - pad, m.y - pad, m.x + pad, m.y + pad] : [Infinity, Infinity, -Infinity, -Infinity];
+        for (const [x, y] of p) (c[0] = Math.min(c[0], x - pad)), (c[1] = Math.min(c[1], y - pad)), (c[2] = Math.max(c[2], x + pad)), (c[3] = Math.max(c[3], y + pad));
+        if (!c.every(Number.isFinite)) { loose.push(m); continue; }
+        for (let y = Math.max(0, Math.floor(c[1] / h)); y <= Math.min(rows - 1, Math.floor(c[3] / h)); y++) for (let x = Math.max(0, Math.floor(c[0] / w)); x <= Math.min(cols - 1, Math.floor(c[2] / w)); x++) (box[y * cols + x] ||= []).push(m);
+      }
+      return (x, y) => {
+        const l = box[y * cols + x];
+        return l || loose.length ? hitTest(loose.length ? [...(l || []), ...loose] : l, (x + 0.5) * w, (y + 0.5) * h, page.u) : null;
+      };
     },
     /** O texto embaixo do ponteiro, com os quatro cantos dele (0 a 1 na imagem). */
     textAt(x, y, id = null) {
@@ -334,16 +445,22 @@ export function createDataEngine(canvas) {
       q.ratio = c.width / c.height;
       q.opts = { ...q.opts, axis: false, values: false, legend: false };
       const P = build(q);
+      if (P.miss === 'geo') needGeo();
       if (P.miss) return P.miss;
-      paint(c.getContext('2d'), c.width, c.height, q, P, { grow: null, beat: null, p: 0 });
+      const m = { grow: null, beat: null, p: 0 };
+      if (more.dressed) dress(c, { ...q, crisp: false }, P, m, (small ||= createFinish2D()), 0.3, true);
+      else paint(c.getContext('2d'), c.width, c.height, q, P, m);
       return '';
     },
+    inkOf: (k) => page?.ink[k] || '#f1eec0',
     colorOf: (c) => page?.ink.list[((c % page.ink.list.length) + page.ink.list.length) % page.ink.list.length],
     destroy() {
       gone = true;
       cancelAnimationFrame(raf);
       job?.cancel?.();
       finish.dispose();
+      finish.calm?.dispose();
+      small?.dispose();
     },
   };
 }

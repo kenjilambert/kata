@@ -1,3 +1,4 @@
+import { cleanForms } from '../../core/shapeForm.js';
 import { FINISH_RANGES, FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { rollUntilSeen } from '../../core/vivid.js';
@@ -55,7 +56,7 @@ const LOOP_SECONDS = 6;
 
 // o que o Gradiente usa da receita compartilhada (o resto é gradientState).
 // Tema e cores entram porque a Sorte troca o tema: o Voltar devolve tudo.
-const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter'];
+const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 
 // mesmas 4 opções de Formato do Espelho/Azulejo (ver frameOptions em
 // video-tiles/index.js) — função (não lista fixa) pra ler t() de novo a
@@ -119,8 +120,8 @@ const gradientState = {
 // formas enviadas/desenhadas não vão no link (pesadas, e aqui saem como disco)
 function gradientForLink(snap) {
   const known = snap.p.shapesAllowed.filter((k) => Object.hasOwn(SHAPES, k));
-  const { themeKey, background, colors } = snap.p;
-  return { g: snap.g, p: { themeKey, background, colors, shapesAllowed: known.length ? known : ['disc'] } };
+  const { themeKey, background, colors, shapeForms } = snap.p;
+  return { g: snap.g, p: { themeKey, background, colors, shapeForms, shapesAllowed: known.length ? known : ['disc'] } };
 }
 
 // o link é texto de fora: cada valor volta pro limite do controle dele
@@ -178,6 +179,7 @@ function cleanGradientLink(snap, themes) {
       ...(isHex(p.background) && { background: p.background }),
       ...(colors && { colors }),
       ...(shapes.length && { shapesAllowed: shapes }),
+      shapeForms: cleanForms(p.shapeForms),
     },
   };
 }
@@ -321,6 +323,7 @@ export const gradientTilesModule = {
         maxDim: isFull ? Math.max(box.w, box.h) * Math.min(2, window.devicePixelRatio || 1) : null,
         background: patternState.background || '#0a0a0a',
         shapesAllowed: patternState.shapesAllowed,
+        shapeForms: patternState.shapeForms,
       });
       meshEdit.place();
       history.recordSoon();

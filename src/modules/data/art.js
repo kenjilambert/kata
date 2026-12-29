@@ -213,7 +213,7 @@ function stitch(L, q, box, { ground = true, set = L.o.glyphs, tip, o = 0 } = {})
   const soft = L.o.tones !== 'steps';
   const up = (v) => hueAt(L, v);
   const drawn = own ? own[Math.min(own.length - 1, Math.floor(s * own.length))] : kind[part];
-  L.push({ k: 'glyph', ...box, kind: drawn, z: pure, size: (own ? 1 : size) * looks.size, rot: looks.rot, see: looks.see, digit: Math.floor(pure * 10), c: soft ? up(q) : L.ramp[i], g: ground && (soft ? q > 0.12 : i > 0) ? (soft ? up(q - 0.3) : L.ramp[i - 1]) : null, tip, o, bed: ground });
+  L.push({ k: 'glyph', ...box, kind: drawn, mine: !!own, z: pure, size: (own ? 1 : size) * looks.size, rot: looks.rot, see: looks.see, digit: Math.floor(pure * 10), c: soft ? up(q) : L.ramp[i], g: ground && (soft ? q > 0.12 : i > 0) ? (soft ? up(q - 0.3) : L.ramp[i - 1]) : null, tip, o, bed: ground });
 }
 /** Quanto mais linha, mais miúda a trama. */
 const cellsIn = (P, L, k = 1, D) => {
@@ -778,7 +778,7 @@ export function lens(L) {
     for (let c = 0; c < CC; c++) {
       const w = ws[c] * P.w;
       const q = val[r][c];
-      if (q != null) L.push({ k: 'glyph', x, y, w, h, kind: L.o.glyphs === 'own' && L.o.own?.length ? L.o.own[Math.min(L.o.own.length - 1, Math.floor(q ** (L.o.symbolCurve || 1) * L.o.own.length))] : L.o.glyphs === 'square' ? 'full' : 'disc', ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)) });
+      if (q != null) L.push({ k: 'glyph', x, y, w, h, mine: L.o.glyphs === 'own', kind: L.o.glyphs === 'own' && L.o.own?.length ? L.o.own[Math.min(L.o.own.length - 1, Math.floor(q ** (L.o.symbolCurve || 1) * L.o.own.length))] : L.o.glyphs === 'square' ? 'full' : 'disc', ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)) });
       x += w;
     }
     y += h;
@@ -902,7 +902,7 @@ export function quilt(L) {
     L.push({ k: 'rect', ...box, w: box.w + 0.6, h: box.h + 0.6, c: under, solid: true, from: 'c', o, tip });
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
       const turn = Math.floor(luck(a * 7 + b * 31 + i, 1) * 4);
-      L.push({ k: 'glyph', x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny, kind, z, ...looksOf(L, rank.get(i) ?? 0, { x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny }), c, g: under, turn: L.t == null ? turn : turn + Math.floor(((L.t + luck(a + b * 9 + i, 7)) % 1) * 4), o, tip });
+      L.push({ k: 'glyph', x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny, kind, mine: L.o.glyphs === 'own', z, ...looksOf(L, rank.get(i) ?? 0, { x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny }), c, g: under, turn: L.t == null ? turn : turn + Math.floor(((L.t + luck(a + b * 9 + i, 7)) % 1) * 4), o, tip });
     }
     const t = k.block(f.names[i], box.w * 0.7, box.h * 0.34, k.T * 1.3, k.T * 0.7);
     if (t && L.o.values && w * h >= 6) {

@@ -1,5 +1,6 @@
 import { createFinishLayer, finishOn } from '../../core/finish.js';
 import { stopAt } from '../../core/passage.js';
+import { oftenPool } from '../../core/shapeForm.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
@@ -162,7 +163,7 @@ export function createVideoTilesEngine(outputCanvas) {
   };
 
   function rebuildCellShapesIfNeeded() {
-    const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
+    const pool = oftenPool(options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES);
     // assinatura barata (não precisa de JSON.stringify pesado): tamanho da
     // grade + o próprio pool, junto — muda sempre que a resolução/formato
     // muda OU o conjunto de formas disponível muda (troca de forma única,

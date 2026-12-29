@@ -12,6 +12,7 @@ import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
+import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
@@ -368,6 +369,7 @@ function cleanLink(p, themes) {
       background: isHex(pat.background) ? pat.background : '',
       colors: (pat.colors || []).filter((c) => isHex(c?.color)).map((c) => ({ color: c.color, weight: Math.min(10, Math.max(0, Number.isFinite(c.weight) ? c.weight : 1)) })),
       shapesAllowed: (pat.shapesAllowed || []).filter((k) => Object.hasOwn(SHAPES, k)),
+      shapeForms: cleanForms(pat.shapeForms),
     },
     push: '',
   };
@@ -1943,7 +1945,7 @@ export const studioModule = {
       state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1) } : rest))(S),
       ...(isOpening() && { open: true }),
       theme: patternState.themeKey || null,
-      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       push: here() ? eng.getPush() : push,
       paint: here() ? eng.getPaint() : painted,
       stay: here() ? eng.getStay() : stayed,
@@ -1962,6 +1964,7 @@ export const studioModule = {
           if (p.pattern.background) patternState.background = p.pattern.background;
           patternState.colors = structuredClone(p.pattern.colors);
           if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+          patternState.shapeForms = cleanForms(p.pattern.shapeForms);
         }
         eng.setPush(typeof p.push === 'string' ? p.push : '');
         eng.setPaint(typeof p.paint === 'string' ? p.paint : '');

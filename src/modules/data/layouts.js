@@ -5,6 +5,11 @@ import { frameOf as readFrame, rawOf, linksOf, setsOf, daysOf, placesOf, rolesOf
 import { blend } from './mix.js';
 import * as art from './art.js';
 import * as more from './pieces.js';
+import * as maps from './maps.js';
+import * as living from './living.js';
+import * as light from './light.js';
+import * as glow from './glow.js';
+import * as swarm from './swarm.js';
 import { roomOf, rangeOf, aidOf } from './aid.js';
 
 const TAU = Math.PI * 2;
@@ -1734,6 +1739,31 @@ function totem(L) {
 // que fazem sentido nele. set: ajustes de fábrica diferentes.
 const REGIONS = { map: { name: 2 }, sub: ['Habitantes por região em 2022', 'People by region in 2022'] };
 export const CHARTS = {
+  cosmos: { go: swarm.cosmos, sample: 'sun', use: ['form', 'dots', 'density', 'weight', 'sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'focus', 'blur', 'sheer', 'glow'], set: { lean: 48, spin: 20, sizeLo: 1, sizeHi: 1 }, art: true, own3: true, lit: true },
+  micro: { go: swarm.micro, sample: 'sun', use: ['dots', 'gap', 'loupes', 'loupeSize', 'zoomIn', 'glow'], set: { gap: 0.1 }, art: true, own3: true, lit: true },
+  veils: { go: light.veils, sample: 'cities', use: ['overlap', 'tall', 'trail', 'folds', 'blur', 'sheer', 'glow'], set: { blur: 1 }, art: true, own3: true, lit: true },
+  glass: { go: light.glass, sample: 'cities', use: ['cell', 'bend', 'split', 'blur', 'shine', 'glow'], set: { blur: 1 }, art: true, own3: true, lit: true },
+  crystal: { go: light.crystal, sample: 'cities', use: ['spin', 'lean', 'tall', 'gap', 'sheer', 'glow', 'orbit', 'top'], set: { spin: 35, lean: 34, gap: 0.12 }, art: true, own3: true, lit: true },
+  drops: { go: light.drops, sample: 'states', use: ['bend', 'split', 'tint', 'melt', 'wall', 'cell', 'glow', 'top'], art: true, own3: true, lit: true },
+  film: { go: light.film, sample: 'world', use: ['bands', 'rills', 'bend', 'split', 'glow'], art: true, own3: true, lit: true },
+  moire: { go: light.moire, sample: 'world', use: ['cell', 'bend', 'split', 'weight', 'wall', 'spin', 'blur'], set: { blur: 0 }, art: true, own3: true, lit: true },
+  iris: { go: glow.iris, sample: 'sun', use: ['hole', 'tall', 'bend', 'folds', 'sheer', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'glow'], set: { lean: 90, bend: 0.3 }, art: true, own3: true, lit: true },
+  strands: { go: glow.strands, sample: 'sun', use: ['strand', 'tall', 'bend', 'weight', 'sizeLo', 'sizeHi', 'trail', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'blur', 'sheer', 'glow'], set: { lean: 24, blur: 0.6 }, art: true, own3: true, lit: true },
+  petals: { go: glow.petals, sample: 'states', use: ['bend', 'weight', 'rills', 'sheer', 'shine', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'glow', 'top'], set: { lean: 90, rills: 18, bend: 0.4 }, art: true, own3: true, lit: true },
+  smoke: { go: glow.smoke, sample: 'states', use: ['cell', 'bend', 'blur', 'sheer', 'shine', 'zoom', 'glow', 'top'], set: { blur: 0.7 }, art: true, own3: true, lit: true },
+  silk: { go: glow.silk, sample: 'cities', use: ['weight', 'bend', 'folds', 'rills', 'sheer', 'blur', 'glow'], set: { rills: 14, blur: 0.4 }, art: true, own3: true, lit: true },
+  chrome: { go: glow.chrome, sample: 'world', use: ['bands', 'bend', 'tall', 'melt', 'split', 'glow'], art: true, own3: true, lit: true },
+  range: { go: glow.range, sample: 'world', use: ['wall', 'rills', 'weight', 'tall', 'spin', 'lean', 'orbit', 'zoom', 'panX', 'panY', 'shine', 'sheer', 'glow'], set: { spin: 32, lean: 32, rills: 18 }, art: true, own3: true, lit: true },
+  cells: { go: glow.cells, sample: 'states', use: ['gap', 'bend', 'tint', 'blur', 'cell', 'shine', 'zoom', 'glow', 'top'], set: { gap: 0.15, blur: 0.4 }, art: true, own3: true, lit: true },
+  spectra: { go: glow.spectra, sample: 'cities', use: ['weight', 'gap', 'bend', 'split', 'blur', 'glow'], set: { gap: 0.2, blur: 0.4 }, art: true, own3: true, lit: true },
+  elastic: { go: living.elastic, sample: 'world', use: ['cell', 'figure', 'pull', 'stretch', 'order', 'gap'], set: { gap: 0 }, art: true },
+  rails: { go: living.rails, sample: 'states', use: ['weight', 'tie', 'order', 'sort', 'top'], art: true },
+  gel: { go: living.gel, sample: 'states', use: ['gap', 'weight', 'glow'], art: true },
+  orbits: { fill: 'bayer', go: living.orbits, sample: 'planets', use: ['lean', 'spin', 'weight', 'glow', 'sort', 'top'], set: { lean: 62 }, art: true, fills: true },
+  tower: { go: living.tower, sample: 'cities', use: ['cell', 'weight', 'lean', 'bend', 'smooth', 'ground', 'top'], set: { tones: 'blend' }, art: true },
+  blobs: { fill: 'flat', go: living.blobs, sample: 'states', use: ['levels', 'glow', 'top'], set: { levels: 5 }, art: true, fills: true },
+  threads: { go: living.threads, sample: 'world', use: ['bend', 'weight', 'spin'], set: { tones: 'blend' }, art: true },
+  bloom: { go: living.bloom, sample: 'world', use: ['hole', 'overlap', 'weight', 'warp', 'spin'], set: { hole: 0.12, tones: 'blend' }, art: true },
   poster: { go: art.poster, sample: 'world', use: ['plan', 'cell', 'glyphs', 'gap', 'smooth'], art: true, idle: ['colorBy'] },
   stitch: { go: art.stitchwork, sample: 'world', use: ['cell', 'glyphs', 'smooth', 'mirror'], art: true },
   globe: { go: art.globe, sample: 'world', use: ['cell', 'glyphs', 'spin', 'smooth'], art: true },
@@ -1760,67 +1790,76 @@ export const CHARTS = {
   letters: { go: more.letters, sample: 'cities', use: ['top', 'ground'], art: true },
   dashes: { go: more.dashes, sample: 'primes', use: ['weight'], set: { weight: 1 }, art: true, fills: true },
   splits: { go: more.splits, sample: 'pi', use: ['tidy', 'weight'], set: { tidy: 0.4, even: true }, art: true },
-  bars: { go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race'] },
-  columns: { go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top'] },
-  stacked: { go: (L) => bars(L, { stack: true }), sample: 'months', use: ['gap', 'round', 'sort', 'top'] },
-  full: { go: (L) => bars(L, { full: true, flat: true }), sample: 'cities', use: ['gap', 'sort', 'top'] },
-  lollipop: { go: (L) => bars(L, { stick: true, flat: true }), sample: 'states', use: ['gap', 'sort', 'top', 'race'] },
-  steps: { go: (L) => bars(L, { drop: true }), sample: 'apollo', use: ['gap', 'round'] },
-  before: { go: gap, sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['gap', 'top'] },
+  bars: { fill: 'figs', go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race'], set: { gap: 0.14 } },
+  columns: { fill: 'bayer', go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top'], set: { gap: 0.08 } },
+  stacked: { fill: 'riot', go: (L) => bars(L, { stack: true }), sample: 'months', use: ['gap', 'round', 'sort', 'top'], set: { gap: 0.05 } },
+  full: { fill: 'bayer', go: (L) => bars(L, { full: true, flat: true }), sample: 'cities', use: ['gap', 'sort', 'top'], set: { gap: 0.06 } },
+  lollipop: { fill: 'riot', go: (L) => bars(L, { stick: true, flat: true }), sample: 'states', use: ['gap', 'sort', 'top', 'race'] },
+  steps: { fill: 'figs', go: (L) => bars(L, { drop: true }), sample: 'apollo', use: ['gap', 'round'], set: { gap: 0.06 } },
+  before: { fill: 'riot', go: gap, sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['gap', 'top'] },
   picto: { go: picto, sample: 'apollo', use: ['gap', 'sort', 'top'] },
-  bubbles: { go: bubbles, sample: 'states', use: ['gap', 'top'] },
-  radar: { go: radar, sample: 'months', use: ['scale'] },
-  radial: { go: radial, sample: 'planets', use: ['gap', 'hole', 'top'], set: { hole: 0.22 } },
+  bubbles: { fill: 'riot', go: bubbles, sample: 'states', use: ['gap', 'top'] },
+  radar: { fill: 'half', go: radar, sample: 'months', use: ['scale'] },
+  radial: { fill: 'bayer', go: radial, sample: 'planets', use: ['gap', 'hole', 'top'], set: { gap: 0.1, hole: 0.22 } },
   line: { go: (L) => lines(L), sample: 'months', use: ['weight', 'curve', 'zero'] },
-  area: { go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve'] },
-  layers: { go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve'] },
-  river: { go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve'] },
+  area: { fill: 'bayer', go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve'] },
+  layers: { fill: 'riot', go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve'] },
+  river: { fill: 'bayer', go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve'] },
   calendar: { go: calendar, sample: 'moon', use: ['cell'] },
-  events: { go: events, sample: 'apollo', use: [] },
+  events: { fill: 'riot', go: events, sample: 'apollo', use: [] },
   rank: { go: (L) => ranks(L), sample: 'cities', use: ['weight', 'top'] },
   slope: { go: (L) => ranks(L, { ends: true }), sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['weight', 'top'] },
-  spiral: { go: spiral, sample: 'moon', use: ['gap', 'turns'] },
-  pie: { go: (L) => pie(L), sample: 'states', ...REGIONS, use: ['gap', 'top'] },
-  donut: { go: (L) => pie(L, { ring: true }), sample: 'states', ...REGIONS, use: ['gap', 'hole', 'top'] },
-  rose: { go: (L) => pie(L, { rose: true }), sample: 'months', use: ['gap', 'sort', 'top'] },
-  treemap: { go: treemap, sample: 'states', use: ['gap', 'round', 'top'] },
+  spiral: { fill: 'flat', go: spiral, sample: 'moon', use: ['gap', 'turns'] },
+  pie: { fill: 'riot', go: (L) => pie(L), sample: 'states', ...REGIONS, use: ['gap', 'top'] },
+  donut: { fill: 'bayer', go: (L) => pie(L, { ring: true }), sample: 'states', ...REGIONS, use: ['gap', 'hole', 'top'] },
+  rose: { fill: 'riot', go: (L) => pie(L, { rose: true }), sample: 'months', use: ['gap', 'sort', 'top'] },
+  treemap: { fill: 'riot', go: treemap, sample: 'states', use: ['gap', 'round', 'top'], set: { gap: 0.1 } },
   waffle: { go: waffle, sample: 'states', ...REGIONS, use: ['pieces', 'top'] },
-  funnel: { go: funnel, sample: 'planets', use: ['gap', 'top'] },
-  sunburst: { go: sunburst, sample: 'states', use: ['gap', 'hole'] },
-  mekko: { go: mosaicParts, sample: 'months', use: ['gap', 'top'] },
-  pyramid: { go: pyramid, sample: 'months', use: ['gap', 'round', 'sort'] },
-  scatter: { go: scatter, sample: 'states', sub: ['Habitantes e área de cada estado', 'People and area of each state'], use: ['weight', 'sized', 'trend', 'log'] },
+  funnel: { fill: 'bayer', go: funnel, sample: 'planets', use: ['gap', 'top'], set: { gap: 0.06 } },
+  sunburst: { fill: 'half', go: sunburst, sample: 'states', use: ['gap', 'hole'] },
+  mekko: { fill: 'riot', go: mosaicParts, sample: 'months', use: ['gap', 'top'] },
+  pyramid: { fill: 'figs', go: pyramid, sample: 'months', use: ['gap', 'round', 'sort'], set: { gap: 0.08 } },
+  scatter: { fill: 'riot', go: scatter, sample: 'states', sub: ['Habitantes e área de cada estado', 'People and area of each state'], use: ['weight', 'sized', 'trend', 'log'] },
   heat: { go: heat, sample: 'world', use: ['cell', 'sort', 'top'] },
-  flow: { go: flow, sample: 'states', use: ['gap'] },
+  flow: { fill: 'bayer', go: flow, sample: 'states', use: ['gap'] },
   network: { go: (L) => network(L), sample: 'letters', use: ['weight'] },
-  chord: { go: (L) => network(L, { ring: true }), sample: 'letters', use: ['gap'] },
+  chord: { fill: 'bayer', go: (L) => network(L, { ring: true }), sample: 'letters', use: ['gap'] },
   arcs: { go: (L) => network(L, { arcs: true }), sample: 'letters', use: ['weight'] },
   parallel: { go: parallel, sample: 'planets', use: ['weight'] },
-  histogram: { go: histogram, sample: 'primes', use: ['bins', 'gap', 'round'] },
-  swarm: { go: (L) => spread(L, 'swarm'), sample: 'moon', use: ['weight', 'apart'] },
-  box: { go: (L) => spread(L, 'box'), sample: 'primes', use: ['gap', 'apart'] },
-  violin: { go: (L) => spread(L, 'violin'), sample: 'primes', use: ['gap', 'soft', 'apart'] },
-  ridge: { go: (L) => spread(L, 'ridge'), sample: 'primes', use: ['overlap', 'soft', 'apart'] },
-  venn: { go: venn, sample: 'multiples', use: [] },
+  histogram: { fill: 'bayer', go: histogram, sample: 'primes', use: ['bins', 'gap', 'round'], set: { gap: 0.04 } },
+  swarm: { fill: 'flat', go: (L) => spread(L, 'swarm'), sample: 'moon', use: ['weight', 'apart'] },
+  box: { fill: 'half', go: (L) => spread(L, 'box'), sample: 'primes', use: ['gap', 'apart'] },
+  violin: { fill: 'bayer', go: (L) => spread(L, 'violin'), sample: 'primes', use: ['gap', 'soft', 'apart'] },
+  ridge: { fill: 'bayer', go: (L) => spread(L, 'ridge'), sample: 'primes', use: ['overlap', 'soft', 'apart'] },
+  venn: { fill: 'half', go: venn, sample: 'multiples', use: [] },
   number: { go: bigNumber, sample: 'states', use: ['sort'] },
-  rings: { go: rings, sample: 'states', ...REGIONS, use: ['hole', 'goal'] },
+  rings: { fill: 'figs', go: rings, sample: 'states', ...REGIONS, use: ['hole', 'goal'] },
   map: { go: map, sample: 'states', use: ['gap', 'round'] },
+  mapelastic: { go: maps.mapelastic, sample: 'countries', use: ['area', 'cell', 'pull', 'stretch', 'figure', 'order', 'ground', 'top'], art: true, geo: true },
+  mapscene: { go: (L) => maps.mapscene(L), sample: 'countries', use: ['area', 'cell', 'tall', 'spin', 'lean', 'weight', 'glow', 'top'], set: { tones: 'blend', spin: 340, lean: 40 }, art: true, geo: true, own3: true },
+  mapflow: { go: (L) => maps.mapscene(L, 'routes'), sample: 'places', use: ['area', 'cell', 'bend', 'tall', 'spin', 'lean', 'weight', 'glow', 'top'], set: { tones: 'blend', spin: 12, lean: 42 }, art: true, geo: true, own3: true },
+  mapletters: { go: maps.mapletters, sample: 'states', use: ['area', 'cell'], set: { tones: 'blend' }, art: true, geo: true },
+  mapbubbles: { go: maps.mapbubbles, sample: 'countries', use: ['area', 'cell', 'weight', 'figure', 'order', 'glow', 'top'], set: { colorBy: 'group' }, art: true, geo: true },
+  maplines: { go: maps.maplines, sample: 'countries', use: ['area', 'cell', 'weight', 'tall', 'top'], set: { tones: 'blend', area: 'south' }, art: true, geo: true },
+  mapglobe: { go: maps.mapglobe, sample: 'countries', use: ['globe', 'cell', 'glyphs', 'spin', 'lean', 'tall', 'weight', 'glow', 'top'], set: { tones: 'blend', spin: 50, lean: 14 }, art: true, geo: true, own3: true },
   tiles: { go: tiles, sample: 'primes', use: ['sort', 'ground'] },
   mesh: { go: mesh, sample: 'moon', use: ['cell', 'sort'] },
   relief: { go: relief, sample: 'world', use: ['levels', 'soft'] },
   totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
 };
 export const FAMILIES = [
-  ['kata', ['poster', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
+  ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
+  ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
   ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
   ['time', ['line', 'area', 'layers', 'river', 'calendar', 'events', 'rank', 'slope', 'spiral']],
   ['parts', ['pie', 'donut', 'rose', 'treemap', 'waffle', 'funnel', 'sunburst', 'mekko', 'venn']],
   ['relate', ['scatter', 'heat', 'flow', 'network', 'chord', 'arcs', 'parallel']],
   ['spread', ['histogram', 'swarm', 'box', 'violin', 'ridge', 'pyramid']],
-  ['show', ['number', 'rings', 'map']],
+  ['maps', ['mapelastic', 'mapscene', 'mapglobe', 'mapflow', 'maplines', 'mapletters', 'mapbubbles', 'map']],
+  ['show', ['number', 'rings']],
 ];
 
-export const DEFAULTS = { aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true };
+export const DEFAULTS = { cover: 'none', strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true };
 
 /**
  * A peça inteira em marcas.
@@ -1839,6 +1878,27 @@ function frameOf(table, args) {
   return { ...kept.get(key) };
 }
 
+// três fatos da tabela, pra capa: quantos valores, o maior e o menor
+const FACTS = new WeakMap();
+function factsOf(table, q, o, fmt, day, lang) {
+  const key = JSON.stringify([q.map, o.agg, lang, q.prefix, q.suffix]);
+  const was = FACTS.get(table);
+  if (was?.key === key) return was.list;
+  const f = frameOf(table, { map: q.map, agg: o.agg, lang, keep: true, sort: 'none', wide: 60 });
+  let [n, hi, lo] = [0, null, null];
+  f.names.forEach((name, r) => f.series.forEach((s) => {
+    const v = s.vals[r];
+    if (v == null) return;
+    n++;
+    const at = `${day(String(name))}${f.series.length > 1 ? ' ' + s.name : ''}`;
+    if (!hi || v > hi.v) hi = { v, at };
+    if (!lo || v < lo.v) lo = { v, at };
+  }));
+  const en = lang === 'en';
+  const list = n ? [`${n.toLocaleString(en ? 'en-US' : 'pt-BR')} ${en ? 'values' : 'valores'}`, [`${en ? 'Highest' : 'Maior'}: ${fmt(hi.v)}`, hi.at], [`${en ? 'Lowest' : 'Menor'}: ${fmt(lo.v)}`, lo.at]] : [];
+  FACTS.set(table, { key, list });
+  return list;
+}
 export function layout(q) {
   const { table, W, H, lang } = q;
   const chart = CHARTS[q.chart] || CHARTS.bars;
@@ -1894,7 +1954,73 @@ export function layout(q) {
   };
   const add = (x) => marks.push(x);
   const S = o.textSize;
-  if (q.title) {
+  const cover = o.cover && o.cover !== 'none' && q.title && !q.bare ? o.cover : '';
+  let band = null; // onde fica o texto da capa, em altura de papel
+  // tela deitada: o título fica numa coluna e a arte sangra pelo outro lado
+  const wide = cover && W / H > 1.2;
+  const split = pad * 1.6 + W * 0.38;
+  let keyAt = null;
+  let credit = true;
+  if (cover) {
+    const T = wide ? { ...P, w: W * 0.38 } : P;
+    // capa: o título na maior letra que couber na largura, em uma ou duas linhas
+    const words = String(q.title).split(/\s+/).length;
+    const track0 = track - 0.035;
+    const wideOf = (t, s) => q.measure(t, s, titleW, 'title') + track0 * s * String(t).length;
+    let best = null;
+    for (let lines = 1; lines <= Math.min(wide ? 5 : 3, words); lines++) {
+      // quebra que deixa as linhas do tamanho mais parecido
+      const parts = String(q.title).split(/\s+/);
+      const cut = (from, left) => (left === 1 ? [[parts.slice(from).join(' ')]] : Array.from({ length: parts.length - from - left + 1 }, (_, i) => cut(from + i + 1, left - 1).map((r) => [parts.slice(from, from + i + 1).join(' '), ...r])).flat());
+      if (parts.length > 9) continue;
+      for (const c of cut(0, lines)) {
+        const s = Math.min(T.w / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
+        const w = c.map((t) => wideOf(t, 1));
+        const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8;
+        if (!best || area > best.area) best = { area, s: s * Math.min(1.4, o.titleSize ?? 1), c };
+      }
+    }
+    if (best) {
+      const { s, c } = best;
+      const tall = s * 0.86;
+      const small = 20 * u * S;
+      const facts = factsOf(table, q, o, fmt, day, lang);
+      const under = small * (wide ? 8.4 : 4.6);
+      const block = c.length * tall + s * 0.06;
+      const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
+      const row = (y0) => {
+        const cells = [q.sub, ...facts].filter(Boolean).slice(0, 4);
+        const each = wide ? T.w / 2 : (P.w * (q.sub ? 0.66 : 1)) / Math.max(cells.length - (q.sub ? 1 : 0), q.sub ? 2 : 3);
+        // a descrição é a mais comprida: ganha um terço da linha
+        const first = wide || !q.sub ? each : P.w * 0.34;
+        // o crédito sobe pra cá quando a arte ocupa o pé da página
+        const own = cover === 'top' && !wide && q.source ? wrap(q.source, small, 500, first - small * 0.8, 1) : [];
+        credit = !own.length;
+        cells.forEach((t, i) => (Array.isArray(t) ? t : wrap(t, small, i ? 600 : 500, (i ? each : first) - small * 0.8, own.length ? 2 : 3).concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0), y: y0 + (wide && i > 1 ? small * 4.2 : 0) + j * small * 1.25, t: l, s: small, w: i ? 600 : 500, al: 'l', b: 't', c: i ? 'fg' : 'soft', head: true })));
+      };
+      if (wide) {
+        const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
+        if (cover === 'top') (put(P.y), row(P.y + block + small * 1.2), (keyAt = { x: T.x, w: T.w, y: P.y + block + small * 1.2 + under }));
+        else (put(end - block), row(end - block - under), (keyAt = { x: T.x, w: T.w, y: end - block - under - small * 2.6 }));
+        band = [0, split, 'x'];
+        (P.w = W - split - pad), (P.x = split);
+      } else if (cover === 'top') {
+        put(P.y);
+        row(P.y + block + small * 0.4);
+        const h = block + small * 0.4 + under;
+        (P.y += h), (P.h -= h);
+        band = [0, P.y];
+      } else {
+        const h = block + under + small * 0.6;
+        const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
+        put(end - block);
+        row(end - block - under);
+        P.h = end - h - P.y;
+        P.foot = P.y + P.h;
+        band = [P.foot, H];
+      }
+    }
+  } else if (q.title) {
     let s = 78 * u * (o.titleSize ?? 1);
     // título comprido encolhe até caber em duas linhas
     while (s > 30 * u && (wrap(q.title, s, titleW, P.w, 9, 'title').length > 2 || String(q.title).split(/\s+/).some((w) => m(w, s, titleW, 'title') > P.w))) s *= 0.94;
@@ -1902,13 +2028,13 @@ export function layout(q) {
     P.y += s * 0.12;
     P.h -= s * 0.12;
   }
-  if (q.sub) {
+  if (q.sub && !cover) {
     const s = 27 * u * S * (o.subSize ?? 1);
     for (const line of wrap(q.sub, s, 500, P.w, 2)) (add({ k: 'text', role: 'sub', x: P.x + P.w * side, y: P.y, t: line, s, w: 500, al: o.align || 'l', b: 't', c: 'soft', head: true }), (P.y += s * 1.25), (P.h -= s * 1.25));
   }
-  if (q.title || q.sub) (P.y += 22 * u), (P.h -= 22 * u);
-  const foot = P.y + P.h;
-  if (q.source) P.h -= 19 * u * S * (o.sourceSize ?? 1) * 2;
+  if (!cover && (q.title || q.sub)) (P.y += 22 * u), (P.h -= 22 * u);
+  const foot = cover === 'foot' || wide ? H - pad : P.y + P.h;
+  if (q.source && !cover) P.h -= 19 * u * S * (o.sourceSize ?? 1) * 2;
   const { main, side: beside, foot: under } = roomOf(o, P, u, S);
   if (beside || under) (P.w = main.w), (P.h = main.h);
   const inner = { ...P };
@@ -1916,7 +2042,7 @@ export function layout(q) {
   const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
   const run = (box) => {
     const L = {
-      W, H, u, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
+      W, H, u, bleed: !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
       out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
@@ -1971,45 +2097,51 @@ export function layout(q) {
     for (const it of list) {
       const name = it.name.length > 28 ? it.name.slice(0, 27) + '…' : it.name;
       const w = s * 1.35 + (it.kinds ? (it.kinds.length - 1) * s * 1.15 : 0) + m(name, s, 600) + s * 1.1;
-      if (x + w > P.w && x) (rows.push([]), (x = 0));
+      if (x + w > (keyAt?.w ?? P.w) && x) (rows.push([]), (x = 0));
       rows.at(-1).push({ ...it, name, x });
       x += w;
     }
     // o aviso de média ou corte entra no fim da legenda
     if (L.note && list.length) {
       const w = m(L.note, s, 600) + s;
-      if (x + w > P.w && x) (rows.push([]), (x = 0));
+      if (x + w > (keyAt?.w ?? P.w) && x) (rows.push([]), (x = 0));
       rows.at(-1).push({ note: true, name: L.note, x: x - s * 1.35 });
     }
-    const tall = (list.length ? rows.length * s * 1.6 : s * 1.6) + s * 0.6;
-    const box = { ...inner, y: inner.y + tall, h: inner.h - tall };
+    if (keyAt) for (const r of rows) for (const it of r) it.x += keyAt.x - P.x;
+    const tall = keyAt ? 0 : (list.length ? rows.length * s * 1.6 : s * 1.6) + s * 0.6;
+    if (band && !wide) band = cover === 'foot' ? [inner.y + inner.h - tall, H] : [0, inner.y + tall];
+    // na capa a legenda desce, e a arte sangra em cima
+    const box = keyAt ? { ...inner } : cover === 'foot' ? { ...inner, h: inner.h - tall } : { ...inner, y: inner.y + tall, h: inner.h - tall };
+    // em mais de uma fileira ela cresce pra longe do texto
+    const ly = keyAt ? keyAt.y - (cover === 'top' ? 0 : (rows.length - 1) * s * 1.6) : cover === 'foot' ? inner.y + inner.h - tall + s * 0.9 : inner.y;
     if (box.h > H * 0.2) {
       const scale = L.scale && !list.length ? L.scale : null;
       const note = L.note;
       let scaleW = 0;
       L = run(box);
-      rows.forEach((r, j) => r.forEach((it) => (!it.note && it.kinds ? it.kinds.forEach((g, i) => (more.BUILT[g.kind] || [[0, 0, 1, 1, g.kind]]).forEach(([a, b, w, h, kind]) => add({ crisp: 1, k: 'glyph', x: P.x + it.x + i * s * 1.15 + a * s, y: inner.y + j * s * 1.6 + b * s, w: w * s, h: h * s, kind, c: g.c, g: null, size: 1, key: true }))) : add( L.keys === 'tile' ? { crisp: 1, k: 'tile', x: P.x + it.x, y: inner.y + j * s * 1.6, s, c: it.c, shape: it.c, turn: 0, part: 1 } : { crisp: 1, k: 'rect', x: P.x + it.x, y: inner.y + j * s * 1.6, w: s, h: s, c: it.c, key: true, solid: it.solid ?? plain }), add({ k: 'text', x: P.x + it.x + s * (1.35 + (it.kinds ? (it.kinds.length - 1) * 1.15 : 0)), y: inner.y + j * s * 1.6 + s * 0.5, t: it.name, s, w: 600, b: 'm', c: 'fg' }))));
+      rows.forEach((r, j) => r.forEach((it) => (!it.note && it.kinds ? it.kinds.forEach((g, i) => (more.BUILT[g.kind] || [[0, 0, 1, 1, g.kind]]).forEach(([a, b, w, h, kind]) => add({ crisp: 1, k: 'glyph', x: P.x + it.x + i * s * 1.15 + a * s, y: ly + j * s * 1.6 + b * s, w: w * s, h: h * s, kind, c: g.c, g: null, size: 1, key: true }))) : add( L.keys === 'tile' ? { crisp: 1, k: 'tile', x: P.x + it.x, y: ly + j * s * 1.6, s, c: it.c, shape: it.c, turn: 0, part: 1 } : { crisp: 1, k: 'rect', x: P.x + it.x, y: ly + j * s * 1.6, w: s, h: s, c: it.c, key: true, solid: it.solid ?? plain }), add({ k: 'text', x: P.x + it.x + s * (1.35 + (it.kinds ? (it.kinds.length - 1) * 1.15 : 0)), y: ly + j * s * 1.6 + s * 0.5, t: it.name, s, w: 600, b: 'm', c: 'fg' }))));
       if (scale) {
-        let px = P.x;
-        add({ k: 'text', x: px, y: inner.y + s * 0.5, t: scale.lo, s, w: 600, b: 'm', c: 'fg' });
+        let px = keyAt ? keyAt.x : P.x;
+        add({ k: 'text', x: px, y: ly + s * 0.5, t: scale.lo, s, w: 600, b: 'm', c: 'fg' });
         px += m(scale.lo, s, 600) + s * 0.6;
         if (o.tones !== 'steps' && q.colors) {
-          for (let i = 0; i < 30; i++) add({ crisp: 1, k: 'rect', x: px + i * s * 0.2, y: inner.y, w: s * 0.2 + 0.8, h: s, c: shade(L, i / 29), key: true, solid: true });
+          for (let i = 0; i < 30; i++) add({ crisp: 1, k: 'rect', x: px + i * s * 0.2, y: ly, w: s * 0.2 + 0.8, h: s, c: shade(L, i / 29), key: true, solid: true });
           px += s * 6.1;
         } else (o.flip ? [...q.ramp].reverse() : q.ramp).forEach((c, i) => {
-          add({ crisp: 1, k: 'rect', x: px, y: inner.y, w: s * 1.6, h: s, c, key: true, solid: plain });
+          add({ crisp: 1, k: 'rect', x: px, y: ly, w: s * 1.6, h: s, c, key: true, solid: plain });
           px += s * 1.6 + s * 0.12;
           const cut = scale.cuts?.[i];
-          if (cut) add({ k: 'text', x: px + s * 0.28, y: inner.y + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, 600) + s * 0.66);
+          if (cut) add({ k: 'text', x: px + s * 0.28, y: ly + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, 600) + s * 0.66);
         });
-        add({ k: 'text', x: px + s * 0.5, y: inner.y + s * 0.5, t: scale.hi, s, w: 600, b: 'm', c: 'fg' });
-        scaleW = px - P.x + s * 1.6 + m(scale.hi, s, 600);
+        add({ k: 'text', x: px + s * 0.5, y: ly + s * 0.5, t: scale.hi, s, w: 600, b: 'm', c: 'fg' });
+        scaleW = px - (keyAt ? keyAt.x : P.x) + s * 1.6 + m(scale.hi, s, 600);
       }
-      if (note && !list.length) add({ k: 'text', x: scale ? P.x + scaleW : P.x, y: inner.y + s * 0.5, t: note, s, w: 600, b: 'm', c: 'fg' });
+      const drop = keyAt && scaleW && scaleW + m(note || '', s, 600) > keyAt.w;
+      if (note && !list.length) add({ k: 'text', x: (keyAt ? keyAt.x : P.x) + (drop ? 0 : scaleW), y: ly + s * 0.5 + (drop ? (cover === 'top' ? 1.5 : -1.5) * s : 0), t: note, s, w: 600, b: 'm', c: 'fg' });
     }
     for (let i = keyed; i < marks.length; i++) (marks[i].head = true), (marks[i].role = 'legend');
   }
-  if (q.source) add({ k: 'text', role: 'source', x: P.x + P.w * side, y: foot, t: q.source, s: 19 * u * S * (o.sourceSize ?? 1), w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
+  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * side : P.x + P.w * side, y: foot, t: q.source, s: 19 * u * S * (o.sourceSize ?? 1), w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
   if (!L.miss) rangeOf(o, L.out, (t) => read.get(t) ?? null);
   const near = !L.miss && (beside || under) ? aidOf(L, {
     o, main: L.P, side: beside, foot: under, u, S, measure: m, fmt, valueOf: (t) => read.get(t) ?? null, lang, day: (d) => day(String(d)), colorAt: (v) => shade(L, v),
@@ -2038,6 +2170,6 @@ export function layout(q) {
     if (e.t && !whole) x.t = e.t;
     if (e.r) x.rot = (x.rot || 0) + (e.r * Math.PI) / 180;
   }
-  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P };
-  return { marks, miss: L.miss, u, box: L.P };
+  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band };
+  return { marks, miss: L.miss, u, box: L.P, band };
 }

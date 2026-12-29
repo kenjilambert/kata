@@ -6,6 +6,7 @@ import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { contrastRatio } from '../../core/color.js';
 import { buildGrainFilterMarkup } from '../../core/textures.js';
 import { SHAPES, shapeCoversEdge } from './shapes.js';
+import { formDefs, oftenPool } from '../../core/shapeForm.js';
 
 // monta os shapeDefs de ícones customizados (SVG colado ou imagem/máscara
 // enviada) a partir da lista salva em state.customShapes — exportado (não só
@@ -266,7 +267,7 @@ export function buildIconGrid({
   }
 
   function pickShapeAndOrientation(ring, r, c) {
-    const family = pickFamily(ring, shapesAllowed, ringsCollapse);
+    const family = oftenPool(pickFamily(ring, shapesAllowed, ringsCollapse));
     const shapeKey = family[Math.floor(rng() * family.length)];
     const shapeDef = shapeDefs[shapeKey];
     let orientation;
@@ -490,7 +491,9 @@ export function renderGridToSvg({
   // desenham seu próprio traço voltado pra dentro, a costura ficava com duas
   // espessuras diferentes lado a lado em vez de uma linha só uniforme.
   const outlineWidthPx = Math.max(0.5, strokeOutlineWidth * (iconSize / OUTLINE_REFERENCE_ICON_SIZE));
-  const shapeDefs = { ...SHAPES, ...customShapeDefs };
+  const shapeDefs = formDefs({ ...SHAPES, ...customShapeDefs });
+  // forma ajustada pode não encher mais a borda da casa
+  const covers = (key, edge, orientation) => !shapeDefs[key]?.formed && shapeCoversEdge(key, edge, orientation);
   const { transparentBackground, silhouette, invert, inkColor } = { ...DEFAULT_APPEARANCE, ...appearance };
 
   // degradê interno: UMA receita só (lista de stops posição+cor, editada
@@ -619,12 +622,12 @@ export function renderGridToSvg({
         const suppressed = {
           top:
             neighbors.top != null &&
-            shapeCoversEdge(cell.shape, 'top', cell.orientation) &&
-            shapeCoversEdge(neighbors.top.shape, 'bottom', neighbors.top.orientation),
+            covers(cell.shape, 'top', cell.orientation) &&
+            covers(neighbors.top.shape, 'bottom', neighbors.top.orientation),
           left:
             neighbors.left != null &&
-            shapeCoversEdge(cell.shape, 'left', cell.orientation) &&
-            shapeCoversEdge(neighbors.left.shape, 'right', neighbors.left.orientation),
+            covers(cell.shape, 'left', cell.orientation) &&
+            covers(neighbors.left.shape, 'right', neighbors.left.orientation),
         };
         if (suppressed.top || suppressed.left) {
           // um <clipPath> aninhado POR LADO suprimido (interseção natural de

@@ -23,6 +23,7 @@ import { dataKey, DATA_TEXT } from './data.js';
 import { blueNoise, spreadError, sortOffsets, swapRamp, toneRamp, hexToRgb, rankShape, analyze, cutBackground, modField } from './dither.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { atlasKeys, buildAtlas, ATLAS_GRID } from '../illusion/atlas.js';
+import { formsKey } from '../../core/shapeForm.js';
 
 export { SAMPLES };
 // lado maior de referência: "3 px" é 3 px numa peça de 900. Assim o desenho é
@@ -83,7 +84,7 @@ export function createPhotoEngine(canvas) {
   };
   let waiting = false; // a tela está esperando um programa
   let onBaked = null;
-  function program(name, frag) {
+  function program(name, frag, vert = null) {
     if (progs.has(name)) return progs.get(name);
     let j = baking.get(name);
     if (!j) {
@@ -95,7 +96,7 @@ export function createPhotoEngine(canvas) {
       };
       const p = gl.createProgram();
       const fs = sh(gl.FRAGMENT_SHADER, frag());
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, vert ? vert() : VERT));
       gl.attachShader(p, fs);
       gl.bindAttribLocation(p, 0, 'aPos');
       gl.linkProgram(p);
@@ -148,6 +149,87 @@ export function createPhotoEngine(canvas) {
     const lite = !progs.get('#layer') && (first || !l.blend) && !(l.shape > 0) && !l.shp && !l.blu && !l.cla && !l.sk && !l.sop;
     return program(lite ? '#layer-' : '#layer', () => HEAD + (lite ? LAYER_LITE : LAYER));
   };
+  // nuvem de pontos: os pontos vão pra uma textura própria, com quem está na frente cobrindo
+  let cloudBox = null;
+  function cloudOf(name, w, h) {
+    let B = cloudBox?.[name];
+    if (B && B.w === w && B.h === h) return B;
+    if (B) (gl.deleteTexture(B.tex), gl.deleteFramebuffer(B.fb), gl.deleteRenderbuffer(B.z));
+    gl.activeTexture(gl.TEXTURE7);
+    B = { w, h, tex: mkTex(gl.LINEAR), fb: gl.createFramebuffer(), z: gl.createRenderbuffer() };
+    if (DEEP) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, B.z);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, B.tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, B.z);
+    return ((cloudBox ||= {})[name] = B);
+  }
+  function drawNet(name, from, w, h, f, set) {
+    const { lines, verts } = FX[f.id].points3d;
+    const pr = program(f.id + ':lines', () => lines[1], () => lines[0]);
+    if (!pr) return null;
+    const B = cloudOf(name, w, h);
+    const cols = Math.max(3, Math.round((f.v[paramIndex(f.id, 'count')] * w) / Math.max(w, h)));
+    const rows = Math.max(3, Math.round((cols * h) / w));
+    mips(0, from.tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    set(pr);
+    gl.uniform2i(pr.u.uGn, cols, rows);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, cols * rows * verts);
+    gl.disable(gl.BLEND);
+    mips(2, B.tex);
+    return B;
+  }
+  function mips(unit, tex) {
+    bind(unit, tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  }
+  function drawCloud(name, from, w, h, f, set) {
+    if (FX[f.id].points3d.lines) return drawNet(name, from, w, h, f, set);
+    const [dots, marks] = ['dots', 'marks'].map((k) => (k === 'dots' || f.v[paramIndex(f.id, 'marks')] > 0 ? program(f.id + ':' + k, () => FX[f.id].points3d[k][1], () => FX[f.id].points3d[k][0]) : null));
+    if (!dots) return null;
+    const val = (k) => f.v[paramIndex(f.id, k)] ?? 0;
+    const B = cloudOf(name, w, h);
+    // miniatura não precisa de um milhão
+    const N = Math.min(val('count') * 1000, w * h * 0.9);
+    const cols = Math.max(4, Math.round(Math.sqrt((N * w) / h)));
+    const rows = Math.max(4, Math.round(N / cols));
+    mips(0, from.tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const use = (pr) => (set(pr), gl.uniform2i(pr.u.uGn, cols, rows));
+    use(dots);
+    const add = val('add') > 0;
+    gl.blendFunc(gl.ONE, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+    for (let k = val('trail'); k >= 0; k--) {
+      const solid = !add && !k;
+      gl[solid ? 'enable' : 'disable'](gl.DEPTH_TEST);
+      gl[solid ? 'disable' : 'enable'](gl.BLEND);
+      gl.uniform1f(dots.u.uAgo, k);
+      gl.drawArrays(gl.POINTS, 0, cols * rows);
+    }
+    gl.disable(gl.DEPTH_TEST);
+    if (marks) {
+      use(marks);
+      gl.uniform1f(marks.u.uAgo, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, val('marks') * 18);
+    }
+    gl.disable(gl.BLEND);
+    mips(2, B.tex);
+    return B;
+  }
   const onlyProg = () => program('#only', () => HEAD + ONLY);
   const byMapProg = () => program('#bymap', () => HEAD + BYMAP);
   const packProg = () => program('#pack', () => HEAD + PACK);
@@ -505,7 +587,7 @@ export function createPhotoEngine(canvas) {
   let iconReq = 0;
   function ensureIcons(allowed, defs) {
     const keys = atlasKeys(allowed, defs || SHAPES);
-    const key = keys.join('|');
+    const key = keys.join('|') + formsKey();
     if (key === icons.key) return;
     icons.key = key;
     const req = ++iconReq;
@@ -1106,6 +1188,13 @@ export function createPhotoEngine(canvas) {
         if (f.v[D.pat] === PAT.own) gl.uniform1fv(u['uOwn[0]'] ?? u.uOwn, Float32Array.from(cleanDots(o.dots), Number));
       } else {
         if (def.cpu) sorted(P.t[P.i], w, h, f, common);
+        if (def.cloud && !drawCloud(name, P.t[P.i], w, h, f, (q) => {
+          common(q);
+          useIcons(q.u, icons);
+          useRamp(q.u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
+          gl.uniform1fv(q.u.uP, Float32Array.from({ length: def.p.length }, (_, i) => f.v[i] ?? 0));
+          if (f.c) gl.uniform2f(q.u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
+        })) return;
         common(pr);
         if (def.icons) useIcons(u, icons);
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));

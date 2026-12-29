@@ -2,12 +2,36 @@
 // Ilusão. Vale na tela, no PNG, no GIF e no vídeo. Tudo zero = nada muda.
 // [chave, pt, en, mín, máx, unidade, faixa da Sorte]
 import { drawWhole } from './bigCanvas.js';
+import { elasticCuts } from './elastic.js';
 export const FINISH = [
   ['fZoom', 'Zoom', 'Zoom', -80, 400, '%'],
   ['fTurn', 'Rotação', 'Rotation', -180, 180, '°'],
   ['fFold', 'Dobra em espelho', 'Mirror folds', 0, 24, '', [3, 8]],
   ['fFrom', 'Ângulo da dobra', 'Fold angle', -180, 180, '°'],
   ['fWave', 'Onda', 'Ripple', 0, 1000, '%', [30, 160]],
+  // a imagem numa grade que estica: umas faixas abrem, as outras cedem lugar
+  ['fElas', 'Grid elástico', 'Elastic grid', 0, 300, '%', [50, 160]],
+  ['fElasC', 'Colunas do grid', 'Grid columns', 1, 40, ''],
+  ['fElasR', 'Linhas do grid', 'Grid rows', 1, 40, ''],
+  ['fElasStep', 'Anda e para', 'Move and hold', 0, 100, '%'],
+  ['fElasS', 'Outra divisão', 'Another split', 1, 60, ''],
+  // distorção pesada: a imagem vira líquido, escorre, roda e se desmancha em pontos
+  ['fLiquid', 'Líquido', 'Liquid', 0, 1000, '%', [60, 260]],
+  ['fLiquidN', 'Tamanho das dobras', 'Fold size', 10, 400, '%'],
+  ['fSmear', 'Arrastar pixels', 'Pixel stretch', 0, 100, '%', [60, 95]],
+  ['fSmearN', 'Quantas tiras', 'Number of strips', 2, 400, ''],
+  ['fSmearTurn', 'Direção do arrasto', 'Stretch direction', -180, 180, '°'],
+  ['fMelting', 'Desmanchar em dither', 'Dither dissolve', 0, 1000, '%', [80, 320]],
+  ['fMeltingN', 'Tamanho do ponto', 'Dot size', 1, 30, ''],
+  ['fSwirl', 'Redemoinho', 'Swirl', -1000, 1000, '%', [60, 240]],
+  ['fBulge', 'Lente', 'Lens bulge', -150, 100, '%', [20, 60]],
+  // a luz da imagem cortada em fatias, cada uma num lugar: somadas no mesmo ponto, voltam a ser a imagem
+  ['fSlice', 'Fatias de luz', 'Light slices', 0, 1000, '%', [60, 300]],
+  ['fSliceN', 'Quantas fatias', 'Number of slices', 2, 32, ''],
+  ['fSliceTurn', 'Direção das fatias', 'Slice direction', -180, 180, '°'],
+  ['fSliceSpin', 'Giro por fatia', 'Turn per slice', -200, 200, '%'],
+  ['fSliceZoom', 'Tamanho por fatia', 'Scale per slice', -200, 200, '%'],
+  ['fSliceHue', 'Cor por fatia', 'Color per slice', 0, 100, '%'],
   ['fShake', 'Jitter', 'Jitter', 0, 1000, '%', [20, 140]],
   ['fPix', 'Pixelar', 'Pixelate', 0, 60, '', [3, 9]],
   ['fSplit', 'RGB split', 'RGB split', 0, 1000, '%', [40, 220]],
@@ -20,6 +44,7 @@ export const FINISH = [
   ['fSat', 'Saturação', 'Saturation', -100, 300, '%'],
   ['fHue', 'Hue', 'Hue', -180, 180, '°'],
   // luz: o que uma lente, um filme ou uma tela fazem com o brilho
+  ['fStar', 'Clarão na horizontal', 'Light streaks', 0, 400, '%', [40, 160]],
   ['fSoft', 'Névoa de luz', 'Light haze', 0, 100, '%', [20, 55]],
   ['fHalo', 'Halation', 'Halation', 0, 500, '%', [60, 200]],
   ['fHaloHue', 'Cor do halation', 'Halation color', -180, 180, '°'],
@@ -41,19 +66,39 @@ export const FINISH = [
   ['fPaper', 'Papel', 'Paper', 0, 300, '%', [40, 120]],
   ['fDot', 'Halftone colorido', 'Color halftone', 0, 60, '', [5, 14]],
   ['fKnit', 'Tricô', 'Knit', 0, 100, '', [8, 30]],
+  ['fMelt', 'Cor vazando', 'Bleeding color', 0, 200, '%', [30, 90]],
+  // tecido de verdade: fio por cima de fio, nenhum igual ao outro
+  ['fLoom', 'Fio de tear', 'Woven threads', 0, 100, '%', [50, 90]],
+  ['fLoomN', 'Quantos fios', 'Thread count', 30, 400, ''],
+  ['fComb', 'Fios desencontrados', 'Uneven threads', 0, 400, '%'],
+  // máquina antiga: pouca cor, tubo, fita, filme velho
+  ['fBits', 'Poucas cores', 'Fewer colors', 0, 100, '%', [30, 60]],
+  ['fTube', 'Tela de tubo', 'CRT screen', 0, 100, '%', [30, 70]],
+  ['fTape', 'Fita VHS', 'VHS tape', 0, 300, '%', [40, 120]],
+  ['fAge', 'Desbotado', 'Faded film', 0, 100, '%', [30, 70]],
+  ['fDust', 'Poeira e riscos', 'Dust and scratches', 0, 200, '%', [20, 80]],
   ['fFps', 'Quadros por segundo', 'Frames per second', 1, 24, ''],
 ];
 /** Como as linhas se juntam no painel. */
 export const FINISH_GROUPS = [
   ['frame', 'Enquadrar', 'Framing', ['fZoom', 'fTurn', 'fFold', 'fFrom']],
-  ['bend', 'Distorcer', 'Distort', ['fWave', 'fShake', 'fPix', 'fSplit', 'fBlur']],
-  ['light', 'Luz', 'Light', ['fGlow', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
-  ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fDot', 'fKnit', 'fFps']],
+  ['bend', 'Distorcer', 'Distort', ['fElas', 'fElasC', 'fElasR', 'fElasStep', 'fElasS', 'fLiquid', 'fLiquidN', 'fSmear', 'fSmearN', 'fSmearTurn', 'fMelting', 'fMeltingN', 'fSwirl', 'fBulge', 'fSlice', 'fSliceN', 'fSliceTurn', 'fSliceSpin', 'fSliceZoom', 'fSliceHue', 'fWave', 'fShake', 'fPix', 'fSplit', 'fBlur']],
+  ['light', 'Luz', 'Light', ['fGlow', 'fStar', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
+  ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fMelt', 'fDot', 'fFps']],
+  ['cloth', 'Tecido', 'Fabric', ['fLoom', 'fLoomN', 'fComb', 'fKnit']],
+  ['old', 'Máquina antiga', 'Old machine', ['fBits', 'fTube', 'fTape', 'fAge', 'fDust']],
   ['color', 'Cor', 'Color', ['fLite', 'fCon', 'fSat', 'fHue']],
 ];
 /** Acabamentos prontos: um clique, e os controles mostram do que é feito. */
 export const FINISH_READY = [
+  ['elastic', 'Elástico', 'Elastic', { fElas: 130, fElasC: 7, fElasR: 5, fElasStep: 60, fGrain: 22 }],
   ['film', 'Filme', 'Film', { fHalo: 150, fGlow: 40, fGrain: 45, fSoft: 14, fEdge: 30 }],
+  ['acid', 'Ácido', 'Acid', { fLiquid: 230, fLiquidN: 120, fChroma: 420, fGlow: 70, fHalo: 110, fSat: 30, fGrain: 26 }],
+  ['dissolve', 'Desmanchado', 'Dissolved', { fMelting: 230, fMeltingN: 3, fChroma: 90, fHalo: 80, fGlow: 40, fGrain: 18 }],
+  ['stretch', 'Arrastado', 'Stretched', { fSmear: 96, fSmearN: 140, fSmearTurn: -90, fStar: 60, fGlow: 50, fGrain: 30, fChroma: 60 }],
+  ['flare', 'Clarão', 'Flare', { fStar: 190, fGlow: 60, fHalo: 90, fChroma: 180, fSoft: 24, fGrain: 34 }],
+  ['whirl', 'Redemoinho', 'Whirl', { fSwirl: 260, fMelting: 90, fMeltingN: 2, fChroma: 260, fGlow: 50, fGrain: 24 }],
+  ['slices', 'Fatiado', 'Sliced', { fSlice: 220, fSliceN: 16, fSliceTurn: -16, fHalo: 30, fGrain: 16 }],
   ['signal', 'Sinal', 'Signal', { fRib: 62, fRibN: 110, fEcho: 110, fEchoW: 18, fGlow: 55, fSoft: 20, fGrain: 30 }],
   ['prism', 'Prisma', 'Prism', { fChroma: 230, fHalo: 90, fSoft: 20, fGlow: 30 }],
   ['glass', 'Vidro', 'Glass', { fRibGlass: 120, fRibN: 40, fRib: 12, fSoft: 12, fChroma: 60 }],
@@ -63,6 +108,12 @@ export const FINISH_READY = [
   ['water', 'Aquarela', 'Watercolor', { fWater: 110, fBoil: 160, fRough: 60, fPaper: 120, fSoft: 12, fFps: 6 }],
   ['print', 'Jornal', 'Newsprint', { fDot: 8, fPaper: 110, fInk: 12, fMis: 40, fFps: 8 }],
   ['knit', 'Tricô', 'Knit', { fKnit: 16, fGrain: 20 }],
+  ['loom', 'Tear', 'Loom', { fLoom: 88, fLoomN: 150, fComb: 90, fHalo: 40, fGlow: 22, fSoft: 8, fGrain: 14 }],
+  ['archive', 'Arquivo', 'Archive', { fPix: 3, fBits: 52, fRib: 34, fRibN: 170, fHalo: 80, fChroma: 55, fSoft: 14, fAge: 46, fDust: 34, fGrain: 42, fEdge: 34, fFps: 12 }],
+  ['tape', 'Fita', 'Tape', { fTape: 100, fRib: 16, fRibN: 260, fRibTurn: 90, fHalo: 60, fGlow: 40, fChroma: 35, fGrain: 40, fFps: 24 }],
+  ['tube', 'Tubo', 'Tube', { fTube: 70, fGlow: 60, fHalo: 30, fChroma: 25, fBits: 18, fEdge: 30 }],
+  ['grit', 'Papel vivo', 'Live paper', { fPaper: 170, fGrain: 90, fInk: 22, fRough: 60, fBoil: 24, fFps: 10 }],
+  ['gel', 'Gel', 'Gel', { fMelt: 62, fSoft: 30, fGlow: 26, fHalo: 30, fBoil: 260, fWater: 30, fSat: 45, fGrain: 16, fFps: 4 }],
 ];
 // o acabamento em movimento: tudo que está ligado sobe e desce junto
 export const FINISH_LIVE = [
@@ -71,7 +122,7 @@ export const FINISH_LIVE = [
   ['fKick', 'Pulso seco', 'Hard pulse', 0, 100, '%'],
   ['fHear', 'Reage ao som', 'Reacts to sound', 0, 100, '%'],
 ];
-export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1, fEchoW: 16, fRibN: 90, fChalkTurn: 35, fFps: 10 };
+export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1, fElasC: 6, fElasR: 6, fElasS: 1, fLiquidN: 100, fSmearN: 60, fMeltingN: 3, fSliceN: 16, fEchoW: 16, fRibN: 90, fChalkTurn: 35, fLoomN: 140, fFps: 10 };
 export const FINISH_RANGES = Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k, , , min, max]) => [k, [min, max, 1]]));
 // quanto do acabamento aparece agora (0 a 1, e um pouco mais numa pancada forte
 // da música). phase conta voltas inteiras: o loop emenda. hear: 0..1 ou nada
@@ -89,7 +140,7 @@ export function finishPulse(o, phase, hear = null) {
   return g;
 }
 // só existem com o vizinho ligado
-export const FINISH_NEEDS = { fFrom: 'fFold', fTimes: 'fPulse', fKick: 'fPulse', fHaloHue: 'fHalo', fEchoW: 'fEcho', fRibN: ['fRib', 'fRibGlass'], fRibTurn: ['fRib', 'fRibGlass'], fChalkTurn: 'fChalk', fFps: ['fGrain', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fWater'] };
+export const FINISH_NEEDS = { fFrom: 'fFold', fTimes: 'fPulse', fKick: 'fPulse', fElasC: 'fElas', fElasR: 'fElas', fElasStep: 'fElas', fElasS: 'fElas', fLiquidN: 'fLiquid', fSmearN: 'fSmear', fSmearTurn: 'fSmear', fMeltingN: 'fMelting', fSliceN: 'fSlice', fSliceTurn: 'fSlice', fSliceSpin: 'fSlice', fSliceZoom: 'fSlice', fSliceHue: 'fSlice', fHaloHue: 'fHalo', fEchoW: 'fEcho', fRibN: ['fRib', 'fRibGlass'], fRibTurn: ['fRib', 'fRibGlass'], fChalkTurn: 'fChalk', fLoomN: 'fLoom', fComb: 'fLoom', fFps: ['fGrain', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fWater', 'fTape', 'fDust'] };
 /** O vizinho de que este ajuste depende está ligado? */
 export const finishNeeds = (o, k) =>
   // o pulso só existe se houver algo pra pulsar
@@ -98,7 +149,7 @@ export const finishOn = (o) => !!o && FINISH.some(([k]) => o[k] && !FINISH_NEEDS
 // ligados a outro, dizem como e não quanto: o pulso não mexe neles
 const HOW = new Set([...Object.keys(FINISH_NEEDS), 'fFold']);
 // desenhando com o dedo, a imagem não sai do lugar: o traço cai onde se toca
-const PLACE = ['fZoom', 'fTurn', 'fFold', 'fWave', 'fShake', 'fPix'];
+export const FINISH_PLACE = ['fZoom', 'fTurn', 'fFold', 'fElas', 'fLiquid', 'fSmear', 'fMelting', 'fSwirl', 'fBulge', 'fSlice', 'fWave', 'fShake', 'fPix'];
 
 // a Sorte põe um ou dois de vez em quando, sempre com a peça ainda legível
 export function rollFinish(S, chance = 0.3, rnd = Math.random) {
@@ -138,12 +189,14 @@ const VERT = `#version 300 es
 out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform float F[${FINISH.length}]; uniform float ph,mv,fr;
+in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform float F[${FINISH.length}]; uniform float EC[41]; uniform float ER[41]; uniform float ph,mv,fr;
 ${FINISH.map(([k], i) => `#define ${k} F[${i}]`).join('\n')}
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
 float fb(vec2 p){ return vn(p)*.5+vn(p*2.13+7.)*.3+vn(p*4.31+3.)*.2; }
 vec3 tint(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
+float by2(vec2 a){ a=floor(a); return fract(a.x*.5+a.y*a.y*.75); }
+float bay(vec2 a){ return by2(.25*a)*.0625+by2(.5*a)*.25+by2(a); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 vec4 S1(vec2 u,float l){ return textureLod(T,1.-abs(mod(u,2.)-1.),l); }
 // quatro toques giram em volta do ponto: o desfoque sai liso, sem quadrados
@@ -153,18 +206,35 @@ vec4 S(vec2 u,float l){ if(l<=.01) return S1(u,0.); vec2 e=exp2(l)*.6/R; return 
 void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat=mv>0.?fr:0.; vec2 P=v*R/U;
   // malha: cada ponto pega a cor do meio dele
   float knit=1.; if(fKnit>0.){ vec2 z=vec2(1.,.82)*max(3.,(3.+fKnit*.55)*U), g=v*R/z; float l=fract(g.x*2.), side=mod(floor(g.x*2.),2.)<.5?1.:-1., y=g.y+side*(l-.5)*.72; p=((vec2(floor(g.x)+.5,floor(y)+.5)*z)-.5*R)/M; float a=abs(l-.5)*2., b=abs(fract(y)-.5)*2.; knit=(1.06-.5*a*a*a)*(1.-.55*b*b*b*b)*(.9+.2*vn(vec2(l*9.+floor(g.x*2.)*3.,y*7.))); }
+  // tubo: o vidro é curvo e a imagem acaba antes da borda
+  float tube=1.; if(fTube>0.){ vec2 q0=(v-.5)*2.; p*=1.+fTube*.0011*dot(q0*q0.yx,q0*q0.yx)*.5+fTube*.0005*dot(q0,q0); vec2 e=abs(p*M/R)*2.; tube=1.-smoothstep(.985,1.002,max(e.x,e.y)); }
+  // tear: cada fio tem a sua largura, e pega a cor um pouco acima ou abaixo do vizinho
+  float loom=1.; if(fLoom>0.){ float N=max(20.,fLoomN), k=fComb*.01, w=min(1.,.3+k*.4); vec2 g=p*N; g.x+=(vn(vec2(g.x*.62,3.))-.5)*1.25*w+(vn(vec2(g.x*.09,9.))-.5)*3.*w; g.y+=(vn(vec2(g.y*.5,17.))-.5)*1.1*w+(vn(vec2(g.y*.07,g.x*.013))-.5)*2.6*w;
+    vec2 id=floor(g), f=g-id-.5; float up=step(.5,mod(id.x*2.+id.y+floor(hash(vec2(id.x,5.))*1.4),4.)); float th=up>.5?id.x:id.y+500., ac=up>.5?f.x:f.y, al=up>.5?g.y:g.x;
+    p=up>.5?vec2(p.x-f.x/N,p.y+(hash(vec2(th,1.))-.5)*k*5.5/N+(vn(vec2(th*3.7,al*.12))-.5)*k*3./N):vec2(p.x+(hash(vec2(th,2.))-.5)*k*2.5/N,p.y-f.y/N);
+    float sh=(1.16-2.5*ac*ac)*(.8+.4*hash(vec2(th,7.)))*(.84+.32*vn(vec2(ac*7.+th*9.,al*1.7)))*(up>.5?1.:.62); loom=mix(1.,sh,fLoom*.01); }
   vec2 rd=vec2(cos(radians(fRibTurn)),sin(radians(fRibTurn))); float rt=dot((v-.5)*R/M,rd)*fRibN, rf=fract(rt)-.5;
   if(fRibGlass>0.) p+=rd*(rf+rf*rf*rf*1.6)/max(1.,fRibN)*fRibGlass*.014;
   if(fBoil>0.) p+=(vec2(fb(P*.017+beat*7.3),fb(P*.017+40.+beat*5.1))-.5)*fBoil*.00022;
   if(fRough>0.) p+=(vec2(vn(P*.5+beat*3.7),vn(P*.5+90.+beat*2.3))-.5)*fRough*.00007;
   if(fWater>0.) p+=(vec2(fb(P*.05+beat*2.),fb(P*.05+60.+beat*3.))-.5)*fWater*.00016;
   if(fPix>0.){ float B=max(1.,(fPix+1.)*U*1.4); p=(floor(p*M/B)+.5)*B/M; }
+  if(fElas>0.){ vec2 e=clamp(p*M/R+.5,0.,.99999), g=vec2(0.); for(int i=0;i<40;i++){ if(e.x>=EC[i]&&e.x<EC[i+1]) g.x=(float(i)+(e.x-EC[i])/(EC[i+1]-EC[i]))/floor(fElasC+.5); if(e.y>=ER[i]&&e.y<ER[i+1]) g.y=(float(i)+(e.y-ER[i])/(ER[i+1]-ER[i]))/floor(fElasR+.5); } p=(g-.5)*R/M; }
   p=rot(radians(fTurn))*p/(1.+fZoom*.01);
   if(fFold>0.){ float w=3.14159265/max(1.,fFold), a=atan(p.y,p.x)+mv*sin(ph)*.12; a=abs(mod(a+w,2.*w)-w); a+=.6+radians(fFrom); p=length(p)*vec2(cos(a),sin(a)); }
+  if(fSwirl!=0.) p=rot(fSwirl*.022*exp(-dot(p,p)*9.)*(1.+.12*mv*sin(ph)))*p;
+  if(fBulge!=0.) p*=1.-fBulge*.0092*exp(-dot(p,p)*7.);
+  if(fLiquid>0.){ float z=260./max(10.,fLiquidN); vec2 a=p*z+vec2(sin(ph),cos(ph))*.22*mv+3.7; vec2 w=vec2(fb(a),fb(a+5.2))-.5; w=vec2(fb(a+w*3.4+1.7),fb(a+w*3.4+9.2))-.5; p+=w*fLiquid*.0034/sqrt(z); }
+  if(fSmear>0.){ vec2 sd=vec2(cos(radians(fSmearTurn)),sin(radians(fSmearTurn))), sn=vec2(-sd.y,sd.x); float a=dot(p,sd), b=dot(p,sn); float t=(vn(vec2(b*fSmearN*.16+sin(ph)*.6*mv,3.))*.75+hash(vec2(floor(b*fSmearN),7.))*.25-.52)*.9; if(a>t) p=sn*b+sd*(t+(a-t)*(1.-fSmear*.0099)); }
+  if(fMelting>0.){ float B=max(1.,fMeltingN*U*.9); vec2 a=p*3.1+vec2(cos(ph),sin(ph))*.14*mv+11.; float k=smoothstep(.36,.66,fb(a)), t=fb(a*.6+4.)*12.; p+=vec2(cos(t),sin(t))*bay(floor(v*R/B)+512.)*k*fMelting*.00075; }
   p+=vec2(sin(p.y*19.+ph*mv),cos(p.x*15.+ph*mv))*fWave*.0003;
   p.x+=(hash(vec2(floor(v.y*R.y/(U*7.)),beat))-.5)*fShake*.0009;
-  u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(.25,1.,d))-1.)*U), gl=log2(max(U,.25));
+  if(fTape>0.){ float y=v.y; p.x+=((vn(vec2(y*5.,beat*.9))-.5)*.5+(vn(vec2(y*46.,beat*2.3))-.5)*.22+(hash(vec2(floor(y*240.),beat))-.5)*.12)*fTape*.00011; float t=smoothstep(.055,0.,y); p.x+=t*(vn(vec2(y*90.,beat*5.))-.2)*fTape*.0007; }
+  u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(.25,1.,d))-1.+fMelt*(.14+.2*fb(P*.012+beat*1.3)))*U), gl=log2(max(U,.25));
   vec4 c; if(fSplit>0.){ vec2 s=q*fSplit*.00028+vec2(fSplit*.00001,0.); vec4 a=S(u+s,l), b=S(u-s,l), g=S(u,l); c=vec4(a.r,g.g,b.b,max(g.a,max(a.a,b.a))); } else c=S(u,l);
+  if(fSlice>0.){ float N=floor(clamp(fSliceN,2.,32.)+.5); vec2 dr=vec2(cos(radians(fSliceTurn)),sin(radians(fSliceTurn)))*fSlice*.00042*(1.+.35*mv*sin(ph)); vec3 z=vec3(0.); float al=0.;
+    for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; vec2 e=rot(t*fSliceSpin*.006)*(p+dr*t)*(1.+t*fSliceZoom*.006); vec4 s=S(e*M/R+.5,l); vec3 w=mix(vec3(1.),clamp(1.5-abs(4.*(t+.5)-vec3(3.,2.,1.)),0.,1.)*2.67,fSliceHue*.01); z+=clamp(s.rgb*N-k,0.,1.)*w; al=max(al,s.a); }
+    c=vec4(min(z/N,1.),al); c.rgb=min(c.rgb,vec3(al)); }
   // cada tinta é uma chapa: as quentes vão pra um lado, as frias pro outro, e onde se cruzam a cor soma
   if(fMis>0.){ float m=fMis*.00004; vec2 a=(vec2(hash(vec2(beat,1.)),hash(vec2(beat,2.)))-.5)*m*.7; vec4 A=S(u+vec2(m,-m*.45)+a,l), B=S(u-vec2(m*.8,-m*.7)-a,l), pq=pw(); vec3 q3=pq.a>.5?pq.rgb:vec3(1.);
     float wa=smoothstep(.07,.2,A.r-A.b), wb=smoothstep(.07,.2,B.b-B.r), wn=1.-smoothstep(.07,.2,abs(c.r-c.b)); vec3 k=max(q3,.02);
@@ -172,27 +242,46 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
     vec3 li=max(q3,max(c.rgb*wn,1.-(1.-A.rgb*wa)*(1.-B.rgb*wb))); c.a=max(c.a,max(A.a*wa,B.a*wb)); c.rgb=min(mix(li,mu,smoothstep(.35,.55,dot(q3,vec3(.333)))),vec3(c.a)); }
   if(fChroma>0.){ vec3 n=vec3(0.), t=vec3(0.); float al=0.; vec2 dq=q*(.35+d)*fChroma*.00022; for(int i=0;i<9;i++){ float k=float(i)/8.; vec3 w=clamp(1.5-abs(4.*k-vec3(3.,2.,1.)),0.,1.); vec4 s=S1(u+dq*(k-.5)*2.,l); n+=w*s.rgb; t+=w; al=max(al,s.a); } c=vec4(n/t,al); }
   if(fEcho>0.){ vec2 w=vec2(fEchoW*.00042*M/R.x,0.); vec3 z=c.rgb, n=vec3(0.); for(int i=1;i<4;i++){ float k=float(i); vec3 a=S1(u-w*k,0.).rgb-z, b=S1(u+w*k,0.).rgb-z; n+=a*(i==1?vec3(1.,.75,.1):i==2?vec3(1.,.12,.2):vec3(.75,0.,.35))+b*(i==1?vec3(.1,.95,.6):i==2?vec3(.1,.35,1.):vec3(.3,0.,.75)); } c.rgb=clamp(z+n*fEcho*.0042,0.,c.a); }
+  // fita: a luz é nítida, a cor escorre pro lado
+  if(fTape>0.){ vec3 z=vec3(0.); float n=0., w=fTape*.00007*M/R.x; for(int i=0;i<8;i++){ float k=float(i), a=exp(-k*.32); z+=S1(u-vec2(w*k,0.),1.).rgb*a; n+=a; } z/=n; float a=min(1.,fTape*.011); vec3 L=vec3(.299,.587,.114); float y=dot(c.rgb,L); c.rgb=mix(c.rgb,vec3(y)+(z-dot(z,L))*1.12,a); float e=y-dot(S1(u-vec2(w*1.6,0.),0.).rgb,L); c.rgb+=e*.28*a; float ln=floor(v.y*240.), d=hash(vec2(ln,beat*1.7)); c.rgb+=(d-.5)*.03*a; if(d>1.-.008*a){ float x0=hash(vec2(ln,beat+4.)); c.rgb+=.55*step(x0,v.x)*exp(-(v.x-x0)*24.); } c.rgb=clamp(c.rgb,0.,1.); }
   if(fDot>0.){ float z=(2.+fDot*.55)*U; vec4 k=vec4(0.); float an[4]=float[4](.26,1.31,0.,.785); for(int i=0;i<4;i++){ mat2 m=rot(an[i]); vec2 g=m*(v*R)/z, e=(floor(g)+.5)*z; vec4 s=S1(u+(e*m-v*R)/R,log2(max(1.,z*.5))); vec3 i3=1.-s.rgb/max(.001,s.a); float K=min(i3.r,min(i3.g,i3.b)); float h=i==3?K:(i==0?i3.r:i==1?i3.g:i3.b)-K*.9; float r=sqrt(clamp(h,0.,1.))*.76; k[i]=1.-smoothstep(r-.7/z*U-.06,r+.06,length(fract(g)-.5)); } vec3 pr=vec3(1.)*(1.-k.x*vec3(1.,.28,.06))*(1.-k.y*vec3(.08,.95,.42))*(1.-k.z*vec3(0.,.1,.95))*(1.-k.w*.93); c.rgb=pr*c.a; }
   if(fSoft>0.){ vec4 g=(S(u,3.+gl)+S(u,4.5+gl)+S(u,6.+gl))/3.; c=mix(c,max(g,c*g*1.6),fSoft*.01); }
   if(fHalo>0.){ vec3 g=S(u,3.2+gl).rgb*.9+S(u,4.6+gl).rgb+S(u,6.+gl).rgb*.8; float b=dot(g,vec3(.37)), h=smoothstep(.06,.62,b-dot(textureLod(T,vec2(.5),12.).rgb,vec3(.36))); vec3 t=mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb=1.-(1.-c.rgb)*(1.-clamp(t*h*(1.-.55*dot(c.rgb,vec3(.33)))*fHalo*.0062,0.,1.)); c.a=max(c.a,h*min(1.,fHalo*.004)); }
   if(fGlow>0.){ vec4 g=(S(u,2.+gl)+S(u,3.5+gl)*1.2+S(u,5.+gl)*1.4+S(u,6.5+gl)*1.2)/4.8; vec4 k=g*g*fGlow*.018; c=1.-(1.-c)*(1.-clamp(k,0.,1.)); }
+  if(fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; vec3 s=S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb; z+=max(s*.5-.3,0.)*a; n+=a; } z/=n; c.rgb=1.-(1.-c.rgb)*(1.-clamp((z*.7+vec3(dot(z,vec3(.333)))*vec3(.22,.34,.62))*fStar*.028,0.,1.)); }
   // cores sem a transparência misturada, senão o contraste comeria a beirada
   float A=c.a; vec3 x=A>.001?c.rgb/A:c.rgb;
   if(fHue!=0.){ float a=radians(fHue),s=sin(a),k=cos(a); vec3 w=vec3(.57735); x=x*k+cross(w,x)*s+w*dot(w,x)*(1.-k); }
   if(fSat!=0.) x=mix(vec3(dot(x,vec3(.299,.587,.114))),x,1.+fSat*.01);
   x=(x-.5)*(1.+fCon*.01)+.5+fLite*.0065;
-  x*=knit;
+  // paleta curta: o que falta de cor vira pontilhado, no tamanho do pixel
+  if(fBits>0.){ float B=fPix>0.?max(1.,(fPix+1.)*U*1.4):max(1.,floor(U*1.7+.5)), n=max(1.,floor(mix(20.,1.35,pow(fBits*.01,.55)))); x=floor(clamp(x,0.,1.)*n+bay(floor((v-.5)*R/B)+512.)*.98)/n; }
+  x*=knit*loom;
   if(fRib>0.){ float e=smoothstep(.02,.34,.5-abs(rf)); x=x*mix(1.,.12+.98*e,fRib*.01)*(1.+fRib*.0022); }
+  if(fTube>0.){ float k=fTube*.01; vec3 m=1.+k*.42*cos(6.2831853*(v.x*R.x/(U*3.2)-vec3(0.,.333,.667))); x*=m*(1.-k*.34*(.5+.5*cos(6.2831853*v.y*R.y/(U*3.4))))*(1.+k*.26); x*=tube; }
   // o papel é a cor do canto da arte: é ela que aparece onde a tinta falha
   vec4 pq=pw(); vec3 pp=pq.a>.01?pq.rgb/pq.a:vec3(1.);
   if(fWater>0.){ vec3 e=S(u,2.6+gl).rgb-c.rgb; float k=length(e), w=fWater*.01; x*=1.-min(.55,k*.75*w); x=mix(x,pp,clamp((fb(P*.022+9.)-.38)*.75*w,0.,.6)); x+=(vn(P*.9)-.5)*.05*w; }
   if(fChalk>0.){ vec2 g=rot(radians(fChalkTurn))*P; float n=vn(g*vec2(.05,.62)+beat*9.)*.5+vn(P*.75+beat*5.)*.34+vn(g*vec2(.012,.16))*.16; x=mix(x,pp,smoothstep(1.-fChalk*.0076-.1,1.-fChalk*.0076+.04,n+.12)*.94); }
   if(fInk>0.){ float n=fb(P*.035+beat*4.)*.55+vn(P*.95+beat*11.)*.45; x=mix(x,pp,smoothstep(.98-fInk*.006,1.02-fInk*.006+.06,n+.14)*.92); }
   if(fPaper>0.){ float n=fb(P*.33)-.5+(vn(rot(.5)*P*vec2(.035,.8))-.5)*.5+(vn(rot(-1.1)*P*vec2(.04,.9))-.5)*.4; x*=1.+n*fPaper*.0032; x+=n*fPaper*.0005; }
+  if(fAge>0.){ float k=fAge*.01*(.8+.4*fb(P*.005+4.)); x=mix(x,pow(clamp(x,0.,1.),vec3(.84,.98,1.16))*vec3(.92,.8,.66)+vec3(.09,.055,.052),k); }
+  if(fDust>0.){ float n=fDust*.01; for(int i=0;i<2;i++){ vec2 g=P/(i==0?19.:47.)+float(i)*31., id=floor(g), f=fract(g)-.5; float h=hash(id+beat*17.+float(i)*7.); if(h>1.-.045*n){ vec2 o2=(vec2(hash(id+3.+beat),hash(id+8.+beat))-.5)*.5; float t=hash(id+11.+beat)*6.28; vec2 d2=rot(t)*(f-o2)*vec2(1.,i==0?1.5:5.)+(vn(f*7.+id)-.5)*.16; float a=1.-smoothstep(.03,.075,length(d2)*(i==0?1.:.8)); x=mix(x,hash(id+20.)>.35?vec3(.95,.92,.86):vec3(.04,.03,.03),a*.85); } }
+    float cx=floor(P.x/1.6), sc=hash(vec2(cx,floor(beat*.5)+2.)); if(sc>1.-.0045*n) x=mix(x,vec3(.93,.95,.9),.5*smoothstep(.42,.6,vn(vec2(cx,P.y*.01+beat)))); }
   if(fGrain>0.) x+=(hash(floor(v*R/max(1.,U*1.1))+beat*13.)-.5)*fGrain*.0045;
   x*=1.-min(1.,fEdge*.01*smoothstep(.35,1.15,d));
   o=vec4(clamp(x,0.,1.)*A,A); }`;
 
+// de onde a onde vai cada faixa do grid elástico
+function elasticSplit(o, key, turn, t, amount) {
+  const n = Math.max(1, Math.min(40, Math.round(o[key] ?? FINISH_ZERO[key])));
+  const how = { force: amount / 100, seed: Math.round(o.fElasS || 1) + turn };
+  const k = (o.fElasStep || 0) / 100;
+  const calm = elasticCuts(n, t, how);
+  if (!k || t == null) return calm;
+  const held = elasticCuts(n, t, { ...how, move: 'steps' });
+  return calm.map((v, i) => v + (held[i] - v) * k);
+}
 export function createFinish(gl) {
   let P = null;
   let tex = null;
@@ -211,7 +300,7 @@ export function createFinish(gl) {
       failed = true;
       return;
     }
-    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr', 'Q'].map((n) => [n, gl.getUniformLocation(P, n)]));
+    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr', 'Q', 'EC', 'ER'].map((n) => [n, gl.getUniformLocation(P, n)]));
     tex = gl.createTexture();
   };
   // from: de onde vem a imagem (um canvas), ou nada = o que acabou de ser desenhado aqui
@@ -235,7 +324,7 @@ export function createFinish(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, c.width, c.height, 0);
     }
-    const soft = ['fBlur', 'fGlow', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
+    const soft = ['fBlur', 'fMelt', 'fTape', 'fGlow', 'fStar', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
     if (soft) gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -244,7 +333,11 @@ export function createFinish(gl) {
     gl.viewport(0, 0, c.width, c.height);
     gl.uniform1i(P.u.T, 15);
     gl.uniform2f(P.u.R, c.width, c.height);
-    gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && PLACE.includes(k) ? 0 : val(k))));
+    gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && FINISH_PLACE.includes(k) ? 0 : val(k))));
+    if (val('fElas') > 0) for (const [at, key, turn] of [[P.u.EC, 'fElasC', 0], [P.u.ER, 'fElasR', 31]]) {
+      const cuts = elasticSplit(opts, key, turn, moving ? phase : null, val('fElas'));
+      gl.uniform1fv(at, Float32Array.from({ length: 41 }, (_, i) => cuts[i] ?? 2 + i));
+    }
     gl.uniform1f(P.u.ph, (((phase % 1) + 1) % 1) * Math.PI * 2);
     gl.uniform4f(P.u.Q, ...(opts.paperRgb ? [...opts.paperRgb, 1] : [0, 0, 0, 0]));
     gl.uniform1f(P.u.mv, moving ? 1 : 0);

@@ -6,7 +6,16 @@ import { CHARTS, FAMILIES, layout } from '../src/modules/data/layouts.js';
 import { SAMPLES, sampleTable, daylight } from '../src/modules/data/samples.js';
 import { tidy, pack, unpack, fresh } from '../src/modules/data/state.js';
 import { idleOf } from '../src/modules/data/matters.js';
-import { chartName } from '../src/modules/data/words.js';
+import { chartName, tl } from '../src/modules/data/words.js';
+import { readFileSync } from 'node:fs';
+import { putGeo } from '../src/modules/data/geo.js';
+import { VISUALS, wear } from '../src/modules/data/visuals.js';
+import { FINISH_RANGES } from '../src/core/finish.js';
+import { PRESETS } from '../src/core/palette.js';
+import { OPTS, FILLS } from '../src/modules/data/state.js';
+
+const geo = (k) => JSON.parse(readFileSync(new URL(`../src/modules/data/geo-${k}.json`, import.meta.url)));
+putGeo(geo('world'), geo('states'));
 
 const measure = (t, s) => String(t).length * s * 0.55;
 const run = (chart, table, opts = {}, W = 600, H = 700) => layout({ table, chart, opts, map: {}, W, H, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', cell: 14, measure });
@@ -89,4 +98,31 @@ test('o painel esconde só o que não muda nada', () => {
   const quilt = idleOf(q('quilt'), ['contrast', 'sizeHi']);
   assert.ok(quilt.has('contrast') && !quilt.has('sizeHi'));
   assert.ok(!idleOf(q('stitch'), ['contrast']).has('contrast'));
+});
+
+test('visuais prontos: gráfico, tema, exemplo e limites existem', () => {
+  assert.equal(new Set(VISUALS.map((v) => v[0])).size, VISUALS.length);
+  for (const [id, , , v] of VISUALS) {
+    assert.ok(CHARTS[v.chart], id);
+    assert.ok(PRESETS[v.theme], id + ' tema');
+    assert.ok(SAMPLES[v.sample || CHARTS[v.chart].sample], id + ' exemplo');
+    for (const [k, n] of Object.entries(v.fx)) assert.ok(n >= FINISH_RANGES[k][0] && n <= FINISH_RANGES[k][1], id + ' ' + k);
+    // passar pela limpeza do link não muda nada: tudo é um ajuste de verdade
+    const s = wear(fresh(), id);
+    assert.deepEqual(tidy(s).opts, s.opts, id);
+  }
+});
+test('todo preenchimento e escolha tem nome nas duas línguas', () => {
+  for (const f of FILLS) assert.notEqual(tl(f === 'auto' ? 'auto' : f), f, f);
+  for (const v of OPTS.cover) assert.notEqual(tl('cover_' + v), 'cover_' + v);
+  for (const v of OPTS.back) assert.notEqual(tl('b_' + v), 'b_' + v);
+  for (const v of OPTS.form) assert.notEqual(tl('fm_' + v), 'fm_' + v);
+});
+test('capa: o título cabe na largura e a arte não passa por baixo dele', () => {
+  for (const title of ['Sol', 'Oito mil horas de sol', 'Um título bem mais comprido do que alguém escreveria']) {
+    const r = layout({ table: sampleTable('states', 'pt'), chart: 'bars', opts: { cover: 'foot' }, map: {}, W: 800, H: 1000, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', measure, title, sub: 'x', source: 'y' });
+    const t = r.marks.filter((m) => m.role === 'title');
+    assert.ok(t.length >= 1 && t.length <= 3, title);
+    for (const m of t) assert.ok(m.x + measure(m.t, m.s) <= 800 && m.y >= r.band[0], title);
+  }
 });

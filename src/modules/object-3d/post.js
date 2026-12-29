@@ -331,7 +331,7 @@ export function createPost({ onReady } = {}) {
     if (!s) {
       s = document.createElement('canvas');
       s.width = s.height = px;
-      drawVideoShape(s.getContext('2d'), shape, ori, px / 2, px / 2, px, 1, color);
+      drawVideoShape(s.getContext('2d'), shape, ori, px / 2, px / 2, px, 1, color, null);
       sprites.set(k, s);
     }
     return s;

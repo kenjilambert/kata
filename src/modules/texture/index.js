@@ -15,6 +15,7 @@ import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
+import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
@@ -280,6 +281,7 @@ function cleanLink(p, themes) {
       background: isHex(pat.background) ? pat.background : '',
       colors: (pat.colors || []).filter((c) => isHex(c?.color)).map((c) => ({ color: c.color, weight: Math.min(10, Math.max(0, Number.isFinite(c.weight) ? c.weight : 1)) })),
       shapesAllowed: (pat.shapesAllowed || []).filter((k) => Object.hasOwn(SHAPES, k)),
+      shapeForms: cleanForms(pat.shapeForms),
     },
     paint: '',
   };
@@ -401,7 +403,7 @@ export const textureModule = {
     const snap = () => ({
       state: structuredClone(S),
       theme: patternState.themeKey || null,
-      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       paint: engine?.getPaint() || '',
     });
     let history = null;
@@ -422,6 +424,7 @@ export const textureModule = {
           if (p.pattern.background) patternState.background = p.pattern.background;
           patternState.colors = structuredClone(p.pattern.colors);
           if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+          patternState.shapeForms = cleanForms(p.pattern.shapeForms);
         }
         engine.setPaint(p.paint || '');
         engine.setMaskText(S.maskText);

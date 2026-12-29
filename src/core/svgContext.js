@@ -15,8 +15,27 @@ export function createSvgContext(width, height) {
   let clips = 0;
   let dash = [];
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // degradê: guarda a matriz da hora, e o mesmo não é escrito duas vezes
+  const defs = new Map();
+  const colour = (v) => {
+    if (typeof v === 'string') return v;
+    const at = `matrix(${m.map((q) => Math.round(q * 1e4) / 1e4).join(' ')})`;
+    const body = `${v.kind === 'r' ? `<radialGradient id="@" cx="${n(v.p[3])}" cy="${n(v.p[4])}" r="${n(v.p[5])}" fx="${n(v.p[0])}" fy="${n(v.p[1])}" fr="${n(v.p[2])}"` : `<linearGradient id="@" x1="${n(v.p[0])}" y1="${n(v.p[1])}" x2="${n(v.p[2])}" y2="${n(v.p[3])}"`} gradientUnits="userSpaceOnUse" gradientTransform="${at}">${v.stops.map(([o, c]) => { const q = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(c); return `<stop offset="${n(o)}" stop-color="${q ? `rgb(${q[1]},${q[2]},${q[3]})` : c}"${q && +q[4] < 1 ? ` stop-opacity="${n(+q[4])}"` : ''}/>`; }).join('')}</${v.kind === 'r' ? 'radial' : 'linear'}Gradient>`;
+    if (!defs.has(body)) defs.set(body, `g${defs.size + 1}`);
+    return `url(#${defs.get(body)})`;
+  };
+  const gradient = (kind, p) => ({ kind, p, stops: [], addColorStop(o, c) { this.stops.push([o, c]); } });
+  const MODE = { multiply: 'multiply', screen: 'screen', lighter: 'plus-lighter' };
+  const mode = () => (MODE[ctx.globalCompositeOperation] ? ` style="mix-blend-mode:${MODE[ctx.globalCompositeOperation]}"` : '');
+  const blurs = new Set();
+  const halo = (body) => {
+    const s = Math.max(1, Math.round(ctx.shadowBlur / 2));
+    blurs.add(s);
+    out.push(`<g filter="url(#b${s})">${body}</g>`);
+  };
+  const pics = new Map();
   const flush = () => {
-    if (run) out.push(`<path fill="${run.color}"${run.alpha < 1 ? ` fill-opacity="${n(run.alpha)}"` : ''}${run.rule ? ' fill-rule="evenodd"' : ''} d="${run.d}"/>`);
+    if (run) out.push(`<path fill="${run.color}"${run.mode}${run.alpha < 1 ? ` fill-opacity="${n(run.alpha)}"` : ''}${run.rule ? ' fill-rule="evenodd"' : ''} d="${run.d}"/>`);
     run = null;
   };
   const box = (x, y, w, h) => `M${pt(x, y)}L${pt(x + w, y)}L${pt(x + w, y + h)}L${pt(x, y + h)}Z`;
@@ -25,14 +44,19 @@ export function createSvgContext(width, height) {
     fillStyle: '#000000',
     globalAlpha: 1,
     strokeStyle: '#000000',
+    globalCompositeOperation: 'source-over',
+    shadowBlur: 0,
+    shadowColor: '#000000',
+    createLinearGradient: (...p) => gradient('l', p),
+    createRadialGradient: (...p) => gradient('r', p),
     lineWidth: 1,
     font: '',
     textAlign: 'left',
-    save: () => stack.push([m, ctx.fillStyle, ctx.globalAlpha, 0]),
+    save: () => stack.push([m, ctx.fillStyle, ctx.globalAlpha, 0, ctx.globalCompositeOperation, ctx.shadowBlur]),
     restore() {
       if (!stack.length) return;
       let open;
-      [m, ctx.fillStyle, ctx.globalAlpha, open] = stack.pop();
+      [m, ctx.fillStyle, ctx.globalAlpha, open, ctx.globalCompositeOperation, ctx.shadowBlur] = stack.pop();
       if (open) flush();
       for (; open > 0; open--) out.push('</g>');
     },
@@ -55,12 +79,27 @@ export function createSvgContext(width, height) {
       const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
       const w = ctx.lineWidth * k;
       const cut = dash.length ? ` stroke-dasharray="${dash.map((v) => n(v * k)).join(' ')}"${ctx.lineDashOffset ? ` stroke-dashoffset="${n(ctx.lineDashOffset * k)}"` : ''}` : '';
-      out.push(`<path fill="none" stroke="${ctx.strokeStyle}" stroke-width="${n(w)}" stroke-linejoin="round" stroke-linecap="${ctx.lineCap}"${cut}${ctx.globalAlpha < 1 ? ` stroke-opacity="${n(ctx.globalAlpha)}"` : ''} d="${d}"/>`);
+      const body = (`<path fill="none"${mode()} stroke="${colour(ctx.strokeStyle)}" stroke-width="${n(w)}" stroke-linejoin="round" stroke-linecap="${ctx.lineCap}"${cut}${ctx.globalAlpha < 1 ? ` stroke-opacity="${n(ctx.globalAlpha)}"` : ''} d="${d}"/>`);
+      if (ctx.shadowBlur > 0) halo(body.replace(/<path/, '<path opacity=".8"'));
+      out.push(body);
     },
     // imagem pronta (o degradê liso não vira vetor)
     picture(url, x, y, w, h) {
       flush();
-      out.push(`<image href="${url}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="none" transform="matrix(${m.slice(0, 4).join(' ')} ${pt(x, y)})"/>`);
+      // a imagem entra uma vez só no arquivo, por mais peças que a usem
+      if (!pics.has(url)) pics.set(url, [`p${pics.size + 1}`, w, h]), out.push(`<defs><image id="p${pics.size}" href="${url}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="none"/></defs>`);
+      const [id, w0, h0] = pics.get(url);
+      out.push(`<use href="#${id}" transform="matrix(${[(m[0] * w) / w0, (m[1] * w) / w0, (m[2] * h) / h0, (m[3] * h) / h0].map((v) => Math.round(v * 1e4) / 1e4).join(' ')} ${pt(x, y)})"/>`);
+    },
+    // o contorno da letra é a mesma letra, atrás, com linha grossa
+    strokeText(text, x, y) {
+      const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+      const keep = ctx.fillStyle;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(text, x, y);
+      out.push(out.pop().replace('<text ', `<text stroke="${ctx.strokeStyle}" stroke-width="${n(ctx.lineWidth)}" stroke-linejoin="round" `));
+      ctx.fillStyle = keep;
+      void k;
     },
     // letra de verdade, editável no Figma e no Illustrator
     fillText(text, x, y) {
@@ -111,9 +150,12 @@ export function createSvgContext(width, height) {
     fill(rule) {
       const even = rule === 'evenodd';
       if (!d) return;
-      if (run && (run.color !== ctx.fillStyle || run.alpha !== ctx.globalAlpha || run.rule !== even || ctx.globalAlpha < 1)) flush();
+      const color = colour(ctx.fillStyle);
+      const how = mode();
+      if (ctx.shadowBlur > 0) flush(), halo(`<path fill="${ctx.shadowColor}" opacity="${n(ctx.globalAlpha * 0.7)}" d="${d}"/>`);
+      if (run && (run.color !== color || how || run.mode || run.alpha !== ctx.globalAlpha || run.rule !== even || ctx.globalAlpha < 1)) flush();
       if (run) run.d += d;
-      else run = { color: ctx.fillStyle, alpha: ctx.globalAlpha, rule: even, d };
+      else run = { color, mode: how, alpha: ctx.globalAlpha, rule: even, d };
     },
     fillRect(x, y, w, h) {
       const keep = d;
@@ -125,7 +167,7 @@ export function createSvgContext(width, height) {
     toBlob(drop = null) {
       flush();
       if (drop && out[0]?.startsWith(`<path fill="${drop}"`)) out[0] = out[0].replace(/d="M[^Z]*Z/, 'd="');
-      return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}" height="${n(height)}">\n${out.join('\n')}\n</svg>\n`], { type: 'image/svg+xml' });
+      return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}" height="${n(height)}">\n${defs.size || blurs.size ? `<defs>${[...defs].map(([b, id]) => b.replace('"@"', `"${id}"`)).join('')}${[...blurs].map((q) => `<filter id="b${q}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${q}"/></filter>`).join('')}</defs>\n` : ''}${out.join('\n')}\n</svg>\n`], { type: 'image/svg+xml' });
     },
   };
   return ctx;

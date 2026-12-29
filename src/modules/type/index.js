@@ -18,6 +18,7 @@ import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
+import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
@@ -454,7 +455,7 @@ export const typeModule = {
     const snap = () => ({
       state: structuredClone(S),
       theme: patternState.themeKey || null,
-      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       letterList: [], // só o link preenche (ver forLink)
     });
     function applySnap(p) {
@@ -467,6 +468,7 @@ export const typeModule = {
         if (p.pattern.background) patternState.background = p.pattern.background;
         patternState.colors = structuredClone(p.pattern.colors);
         if (Array.isArray(p.pattern.shapesAllowed) && p.pattern.shapesAllowed.length) patternState.shapesAllowed = [...p.pattern.shapesAllowed];
+        patternState.shapeForms = cleanForms(p.pattern.shapeForms);
       }
     }
     const restore = (p) => {

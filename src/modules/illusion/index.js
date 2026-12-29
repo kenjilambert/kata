@@ -13,6 +13,7 @@ import { createSection } from '../../ui/controls/section.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createStepper } from '../../ui/controls/stepper.js';
+import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
@@ -467,7 +468,7 @@ export const illusionModule = {
       state: structuredClone(S),
       theme: patternState.themeKey || null,
       // as cores vão junto: um tema editado abre igual em outro navegador
-      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])] },
+      pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       paint: engine?.getPaint?.() || null,
     });
     let pendingPaint = null;
@@ -502,6 +503,7 @@ export const illusionModule = {
         const defs = allShapeDefs();
         const shapes = Array.isArray(p.pattern.shapesAllowed) ? p.pattern.shapesAllowed.filter((k) => typeof k === 'string' && Object.hasOwn(defs, k)) : [];
         if (shapes.length) patternState.shapesAllowed = shapes;
+        patternState.shapeForms = cleanForms(p.pattern.shapeForms);
       }
       // o histórico guarda a pintura inteira (paintFull); link e preset, a curta
       const full = typeof p.paintFull === 'string';

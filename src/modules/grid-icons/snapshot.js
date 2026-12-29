@@ -1,4 +1,5 @@
 import { cleanLoose } from '../../core/loose.js';
+import { cleanForms } from '../../core/shapeForm.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { SHAPES } from './shapes.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
@@ -154,6 +155,7 @@ export function sanitizeSnapshot(raw, themeKeys = []) {
     if (typeof raw[key] === 'boolean') out[key] = raw[key];
   }
   out.loose = cleanLoose(raw.loose);
+  out.shapeForms = cleanForms(raw.shapeForms);
   // preset antigo (antes de fill/stroke separados) — só a comparação com 'outline' importa
   if (raw.fillMode === 'outline' || raw.fillMode === 'solid') out.fillMode = raw.fillMode;
   for (const key of ['background', 'strokeColor', 'grainColor']) {

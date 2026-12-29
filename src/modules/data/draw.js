@@ -1,16 +1,56 @@
 // Pinta as peças do gráfico com as formas do Kata. Serve pra tela, PNG e SVG:
 // o mesmo desenho sai num canvas ou num arquivo vetorial (core/svgContext.js).
 import { drawVideoShape } from '../video-tiles/shapes.js';
+import { formMatrices, formOf, formsNow, formValue } from '../../core/shapeForm.js';
+import { TWIN } from './state.js';
 import { outlineOf, wallsOf } from './space.js';
 import { heartOf } from './aid.js';
 import { blend } from './mix.js';
+import { renderOptic } from './optics.js';
+import { drawFigure, FIGURES } from '../../core/elastic.js';
 import { contrastRatio, relativeLuminance } from '../../core/color.js';
 
 const TAU = Math.PI * 2;
 const CORNER = ['tl', 'tr', 'br', 'bl'];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (t) => 1 - (1 - t) ** 3;
-export const FILLS = ['flat', 'shapes', 'stripes', 'dots', 'dither', 'mixed'];
+export const FILLS = ['flat', 'shapes', 'stripes', 'dots', 'dither', 'mixed', 'fade', 'gel', 'grain', 'lines', 'nest', 'photo', 'bayer', 'half', 'figs', 'knit', 'riot'];
+/** As que seguem o tamanho da peça em vez de repetir uma célula. */
+const RICH = new Set(['fade', 'gel', 'grain', 'lines', 'nest', 'photo', 'bayer', 'half', 'figs', 'knit']);
+/** Cada cor com uma matéria diferente. */
+const RIOT = ['bayer', 'figs', 'lines', 'half', 'knit', 'nest', 'grain'];
+// Bayer 8×8: a ordem em que os pixels acendem
+const BAYER8 = (() => {
+  let m = [[0]];
+  for (let n = 1; n < 8; n *= 2) m = Array.from({ length: n * 2 }, (_, y) => Array.from({ length: n * 2 }, (_, x) => m[y % n][x % n] * 4 + [0, 2, 3, 1][(y >= n ? 2 : 0) + (x >= n ? 1 : 0)]));
+  return m.map((l) => l.map((v) => (v + 0.5) / 64));
+})();
+const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+// pontos soltos, do ralo ao cheio: uma folha por cor, dez densidades
+const GRAIN = 10;
+const grains = new Map();
+function grainOf(color, px) {
+  const key = color + px;
+  let g = grains.get(key);
+  if (g) return g;
+  if (grains.size > 40) grains.clear();
+  const N = 96;
+  g = Array.from({ length: GRAIN }, (_, k) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = N * px;
+    const x = c.getContext('2d');
+    x.fillStyle = color;
+    const q = ((k + 0.5) / GRAIN) ** 1.35;
+    for (let i = 0; i < N * N; i++) {
+      // ruído azul de mentira: o vizinho nunca sorteia parecido
+      const v = (((i % N) * 0.7548776662 + Math.floor(i / N) * 0.5698402909) % 1) * 0.55 + (((Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1) + 1) % 1 * 0.45;
+      if (v < q) x.fillRect((i % N) * px, Math.floor(i / N) * px, px, px);
+    }
+    return c;
+  });
+  grains.set(key, g);
+  return g;
+}
 const MIX = ['shapes', 'flat', 'stripes', 'dots', 'dither'];
 const BASIC = ['quarterCircle', 'triangle', 'disc', 'square'];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -40,8 +80,8 @@ export function draw(ctx, S) {
   const { W, H, ink, u } = S;
   // o acabamento passa na arte; a letra pode vir depois, limpa, por cima
   const isText = (m) => m.k === 'text' || m.k === 'plate' || !!m.crisp;
-  const mine = (m) => !S.only || isText(m) === (S.only === 'text');
-  const marks = S.only ? S.marks.filter(mine) : S.marks;
+  const mine = (m) => !m.ghost && (!S.only || isText(m) === (S.only === 'text'));
+  const marks = S.marks.filter(mine);
   const svg = !ctx.getContextAttributes; // só o canvas de verdade tem
   const n = ink.list.length;
   const shapes = S.shapes?.length ? S.shapes : BASIC;
@@ -49,13 +89,20 @@ export function draw(ctx, S) {
   const made = new Map();
   const special = { fg: [ink.fg, 1], soft: [ink.fg, 0.72], axis: [ink.fg, 0.5], grid: [ink.fg, 0.15], bg: [ink.bg, 1], quiet: [ink.fg, 0.14] };
   const hush = blend(ink.bg, ink.fg, 0.14);
-  const colorOf = (c) => (typeof c === 'string' ? (c === 'bg' || c === 'ground' ? ink.bg : c === 'fg' ? ink.fg : c === 'quiet' ? hush : c) : ink.list[((c % n) + n) % n]);
+  const colorOf = (c) => (typeof c === 'string' ? (c === 'bg' || c === 'ground' ? ink.bg : c === 'fg' ? ink.fg : c === 'quiet' ? hush : c) : again(c));
+  // segunda volta de cores num preenchimento que não troca de desenho: a mesma cor, mais funda
+  const again = (c) => {
+    const hex = ink.list[((c % n) + n) % n];
+    const turn = Math.floor(c / n);
+    return turn > 0 && RICH.has(S.fill) ? blend(hex, ink.bg, Math.min(0.72, 0.46 * turn)) : hex;
+  };
   const styleOf = (c) => {
-    if (typeof c === 'string') return S.fill === 'mixed' ? 'flat' : S.fill;
+    if (typeof c === 'string') return S.fill === 'mixed' ? 'flat' : S.fill === 'riot' ? 'bayer' : S.fill;
+    if (S.fill === 'riot') return RIOT[((c % RIOT.length) + RIOT.length) % RIOT.length];
     // acabaram as cores: a próxima volta troca o desenho, não inventa cor
     const turn = Math.floor(c / n);
     if (S.fill === 'mixed') return MIX[c % MIX.length];
-    if (!turn) return S.fill;
+    if (!turn || RICH.has(S.fill)) return S.fill;
     const rest = FILLS.slice(0, 5).filter((f) => f !== S.fill);
     return [S.fill, ...rest][turn % 5];
   };
@@ -125,8 +172,10 @@ export function draw(ctx, S) {
     ctx.globalAlpha = (s ? s[1] : 1) * (m.see ?? 1) * (m.fade ?? 1);
     let style = s || m.solid ? 'flat' : styleOf(m.c);
     // peça pequena demais pra caber textura fica lisa
-    const small = Math.min(box.w, box.h) < (m.k === 'rect' ? 5 * u : S.cell * 1.7);
-    if (small) style = 'flat';
+    const small = Math.min(box.w, box.h) < (S.fill === 'photo' || S.fill === 'fade' ? 1.2 * u : m.k === 'rect' || RICH.has(style) ? 5 * u : S.cell * 1.7);
+    // fatia fina: a caixa é do círculo todo, mas ali não cabe textura nenhuma
+    const sliver = m.k === 'arc' && Math.abs(m.a1 - m.a0) * m.r1 < 3 * u;
+    if (small || sliver || (m.key && RICH.has(style))) style = 'flat';
     if (style !== 'flat' && ring && ring.r1 - ring.r0 < S.cell * 0.55) style = 'flat';
     // bola pequena da segunda volta de cores: vazada, pra não confundir com a primeira
     if (small && !s && m.k === 'dot' && m.c >= n && m.r > 5 * u) return hollow(m, trace);
@@ -137,6 +186,7 @@ export function draw(ctx, S) {
       ctx.fill(m.k === 'loops' ? 'evenodd' : 'nonzero');
       return style;
     }
+    if (RICH.has(style)) return rich(m, trace, box, ring, style);
     const thick = m.k === 'rect' || m.k === 'dot' ? Math.min(box.w, box.h) : 0;
     const size = thick ? thick / Math.max(1, Math.round(thick / S.cell)) : S.cell;
     if (!S.ground && style === 'shapes' && !svg) {
@@ -194,6 +244,305 @@ export function draw(ctx, S) {
     outline(m, trace);
     return style;
   };
+  const look = S.look || {};
+  const light = relativeLuminance(ink.bg) > 0.4;
+  /** A cor de onde o degradê sai: a de baixo na escala do tema, o fundo, ou um clarão. */
+  const lowOf = (m) => {
+    const c = colorOf(m.c);
+    if (look.fadeTo === 'ground') return [c, 0];
+    if (look.fadeTo === 'light') return [blend(c, light ? '#ffffff' : ink.fg, 0.82), 1];
+    const at = typeof m.c === 'number' ? ink.ramp.indexOf(((m.c % n) + n) % n) : -1;
+    return [at > 0 ? ink.list[ink.ramp[at - 1]] : blend(c, ink.bg, 0.78), 1];
+  };
+  const AXIS = { b: [0, -1], t: [0, 1], l: [1, 0], r: [-1, 0] };
+  /** De onde até onde a cor anda: do pé da peça até a ponta que marca o valor. */
+  const spanOf = (m, box, ring) => {
+    if (ring) return null;
+    let [dx, dy] = (m.k === 'rect' && AXIS[m.from]) || [0, -1];
+    const a = ((look.fadeTurn || 0) * Math.PI) / 180;
+    [dx, dy] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
+    const half = (Math.abs(dx) * box.w + Math.abs(dy) * box.h) / 2;
+    const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+    return { dx, dy, half, cx, cy, p: [cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half] };
+  };
+  const rule = (m) => (m.k === 'loops' ? 'evenodd' : 'nonzero');
+  const go = (trace) => (ctx.beginPath(), trace());
+  function rich(m, trace, box, ring, style) {
+    const c = colorOf(m.c);
+    const a = ctx.globalAlpha;
+    const at = spanOf(m, box, ring);
+    const move = beat == null ? 0 : beat;
+    if (style === 'fade' || (svg && style === 'grain')) {
+      const [low, see] = lowOf(m);
+      const g = at ? ctx.createLinearGradient(...at.p) : ctx.createRadialGradient(m.x, m.y, Math.max(0, ring.r0), m.x, m.y, Math.max(1, ring.r1));
+      const k = look.fadeAt ?? 0;
+      g.addColorStop(0, rgba(low, see));
+      // com a peça viva, o meio do degradê sobe e desce
+      g.addColorStop(clamp(k + (1 - k) * (0.5 + (beat == null ? 0 : 0.22 * Math.sin((move + (m.o || 0)) * TAU))), 0.02, 0.98), see ? blend(low, c, 0.55) : rgba(c, 0.5));
+      g.addColorStop(1, c);
+      ctx.fillStyle = g;
+      go(trace);
+      ctx.fill(rule(m));
+    } else if (style === 'gel') {
+      // gel: miolo quase transparente, borda acesa e um halo que escorre
+      const s = Math.min(box.w, box.h, S.cell * 6);
+      const many = marks.length > 500;
+      const breathe = beat == null ? 1 : 1 + 0.35 * Math.sin((move + (m.o || 0) * 0.7) * TAU);
+      ctx.save();
+      const g = at ? ctx.createLinearGradient(...at.p) : ctx.createRadialGradient(m.x, m.y, Math.max(0, ring.r0), m.x, m.y, Math.max(1, ring.r1));
+      const [low] = lowOf(m);
+      g.addColorStop(0, rgba(low, 0.12));
+      g.addColorStop(0.55, rgba(c, 0.34));
+      g.addColorStop(1, rgba(c, 0.86));
+      if (!many) (ctx.shadowColor = c), (ctx.shadowBlur = s * 0.42 * breathe * (S.scale || 1));
+      ctx.fillStyle = g;
+      go(trace);
+      ctx.fill(rule(m));
+      ctx.shadowBlur = many ? 0 : s * 0.2 * (S.scale || 1);
+      ctx.globalAlpha = a * 0.9;
+      ctx.strokeStyle = blend(c, light ? '#ffffff' : ink.fg, light ? 0.1 : 0.3);
+      ctx.lineWidth = Math.max(1.4 * u, s * 0.045);
+      ctx.lineJoin = 'round';
+      go(trace);
+      ctx.stroke();
+      ctx.restore();
+    } else if (style === 'photo') {
+      const pic = S.photo;
+      const [pw, ph] = pic ? [pic.videoWidth || pic.width, pic.videoHeight || pic.height] : [0, 0];
+      ctx.save();
+      if (!pw) return ctx.restore(), rich(m, trace, box, ring, 'fade');
+      go(trace);
+      ctx.clip(rule(m));
+      const B = look.photoHow === 'each' ? box : { x: 0, y: 0, w: W, h: H };
+      const k = Math.max(B.w / pw, B.h / ph) * (look.photoZoom || 1);
+      const [w, h] = [pw * k, ph * k];
+      const [x, y] = [B.x + (B.w - w) / 2, B.y + (B.h - h) / 2];
+      if (svg) ctx.picture(S.photoUrl, x, y, w, h);
+      else ctx.drawImage(pic, x, y, w, h);
+      const t = look.photoTint ?? 0.35;
+      if (t > 0) {
+        ctx.globalCompositeOperation = light ? 'screen' : 'multiply';
+        ctx.globalAlpha = a * Math.min(1, t * 1.25);
+        ctx.fillStyle = c;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.globalCompositeOperation = 'source-over';
+        if (t > 0.6) (ctx.globalAlpha = a * (t - 0.6) * 1.4), ctx.fillRect(box.x, box.y, box.w, box.h);
+      }
+      ctx.restore();
+    } else if (style === 'bayer' || style === 'half' || style === 'knit' || style === 'figs') {
+      ctx.save();
+      go(trace);
+      ctx.clip(rule(m));
+      tiled(m, box, ring, style, at, c, move);
+      ctx.restore();
+    } else if (style === 'nest') {
+      // encaixe: o contorno repetido pra dentro, uma cor sim outra não
+      const step = clamp(S.cell * 0.42, 1.6 * u, Math.min(box.w, box.h) / 3);
+      const lap = Math.min(24, Math.ceil(Math.min(box.w, box.h) / 2 / step));
+      const other = look.fadeTo === 'next' ? lowOf(m)[0] : ink.bg;
+      const slip = beat == null ? 0 : ((move * 2) % 1) * 2;
+      ctx.save();
+      go(trace);
+      ctx.clip(rule(m));
+      ctx.fillStyle = (lap + 1) % 2 ? other : c;
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.lineJoin = 'miter';
+      for (let i = lap + 2; i >= 0; i--) {
+        const w = (i + slip - 1) * step;
+        if (w <= 0) continue;
+        ctx.strokeStyle = i % 2 ? c : other;
+        ctx.lineWidth = w * 2;
+        go(trace);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (!look.fadeTo || look.fadeTo === 'ground') (ctx.strokeStyle = c), (ctx.lineWidth = 1.6 * u), go(trace), ctx.stroke();
+    } else {
+      ctx.save();
+      go(trace);
+      ctx.clip(rule(m));
+      if (style === 'lines') {
+        // traços que engordam até a ponta do valor
+        const step = Math.max(3 * u, S.cell * 0.55);
+        const q = at || { dx: 0, dy: -1, half: ring.r1, cx: m.x, cy: m.y };
+        ctx.fillStyle = c;
+        if (ring) {
+          for (let r = ring.r1; r > ring.r0; r -= step) {
+            const k = clamp((r - ring.r0) / (ring.r1 - ring.r0), 0.08, 1);
+            ctx.strokeStyle = c;
+            ctx.lineWidth = step * (0.12 + 0.8 * k);
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, Math.max(0.5, r - step / 2), 0, TAU);
+            ctx.stroke();
+          }
+        } else {
+          const cnt = Math.max(1, Math.round((q.half * 2) / step));
+          const g = (q.half * 2) / cnt;
+          const far = Math.hypot(box.w, box.h);
+          ctx.translate(q.cx, q.cy);
+          ctx.rotate(Math.atan2(q.dy, q.dx));
+          for (let i = 0; i < cnt; i++) {
+            const k = (i + 0.5) / cnt + (beat == null ? 0 : 0.18 * Math.sin((move * 2 - i / cnt) * TAU));
+            const w = g * clamp(0.1 + 0.88 * k, 0.05, 0.98);
+            ctx.fillRect(-q.half + i * g + (g - w) / 2, -far, w, far * 2);
+          }
+        }
+      } else {
+        // grão: pontinhos que se juntam até virar cor cheia
+        const px = clamp(Math.round(S.cell * 0.11 * (S.scale || 1)), 1, 12);
+        const list = grainOf(c, px);
+        const q = at || { dx: 0, dy: -1, half: box.h / 2, cx: box.x + box.w / 2, cy: box.y + box.h / 2 };
+        const N = clamp(Math.round((q.half * 2) / (2.5 * u)), 4, 40);
+        const g = (q.half * 2) / N;
+        const far = Math.hypot(box.w, box.h);
+        const shift = beat == null ? 0 : Math.floor(beat * 24) * px * 37;
+        const M = 1 / (S.scale || 1);
+        if (ring) (q.half = (ring.r1 - ring.r0) / 2), (q.r = ring.r0);
+        for (let i = 0; i < N; i++) {
+          const k = clamp((i + 0.5) / N, 0, 0.999);
+          const p = ctx.createPattern(list[Math.floor((0.06 + 0.93 * k) * GRAIN)], 'repeat');
+          ctx.save();
+          ctx.translate(q.cx, q.cy);
+          if (!ring) ctx.rotate(Math.atan2(q.dy, q.dx));
+          ctx.beginPath();
+          if (ring) {
+            const [a, b] = [ring.r0 + (i * (ring.r1 - ring.r0)) / N, ring.r0 + ((i + 1) * (ring.r1 - ring.r0)) / N + 0.5 * M];
+            ctx.arc(m.x - q.cx, m.y - q.cy, b, 0, TAU);
+            ctx.closePath();
+            ctx.moveTo(m.x - q.cx + a, m.y - q.cy);
+            ctx.arc(m.x - q.cx, m.y - q.cy, a, 0, TAU, true);
+          } else ctx.rect(-q.half + i * g, -far, g + 0.5 * M, far * 2);
+          ctx.restore();
+          p.setTransform(new DOMMatrix([M, 0, 0, M, box.x + (shift % 960) * M, box.y + ((shift * 7) % 960) * M]));
+          ctx.fillStyle = p;
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = a;
+    return style;
+  }
+  /** Matéria em quadradinhos: dither, retícula, tricô e figura. A densidade segue o valor até a ponta. */
+  function optic(m, e) {
+    const k = svg ? 2 : S.scale || 1;
+    const c = renderOptic(m, m.w * k, m.h * k, ink.bg, light);
+    if (!c) return;
+    ctx.globalAlpha = e;
+    if (svg) ctx.picture(c.toDataURL('image/png'), m.x, m.y, m.w, m.h);
+    else ctx.drawImage(c, m.x, m.y, m.w, m.h);
+  }
+  function tiled(m, box, ring, style, at, c, move) {
+    const [low, see] = lowOf(m);
+    const deep = see ? blend(low, ink.bg, 0.62) : ink.bg;
+    const bright = blend(c, light ? '#ffffff' : ink.fg, 0.55);
+    const alive = beat == null ? 0 : 1;
+    const k0 = look.fadeAt ?? 0;
+    // onde o ponto está entre o pé (0) e a ponta (1)
+    const far = ring ? Math.max(1, ring.r1 - ring.r0) : at.half * 2 || 1;
+    const along = (x, y) => {
+      const t = ring ? (Math.hypot(x - m.x, y - m.y) - ring.r0) / far : ((x - at.cx) * at.dx + (y - at.cy) * at.dy) / far + 0.5;
+      return clamp(k0 + (1 - k0) * t + alive * 0.09 * Math.sin((move * 2 - t * 1.4 + (m.o || 0)) * TAU), 0, 1);
+    };
+    const thin = Math.min(box.w, box.h);
+    const boxed = m.k === 'rect';
+    if (style === 'figs') {
+      // figuras do Kata: a peça é cortada em quadros, que abrem até a ponta
+      const long = boxed && Math.max(box.w, box.h) > thin * 1.3;
+      const side = long ? thin / Math.max(1, Math.round(thin / (S.cell * 3.2))) : clamp(S.cell * 2.2, 5 * u, Math.max(5 * u, thin));
+      const flat = box.w >= box.h;
+      const rows = Math.max(1, Math.round((flat ? box.h : box.w) / side));
+      const n = Math.max(1, Math.round((flat ? box.w : box.h) / side));
+      const w = Array.from({ length: n }, (_, i) => (long ? 0.45 + 1.1 * ((i + 0.5) / n) : 1) + alive * 0.3 * Math.sin((move + i / n) * TAU));
+      const all = w.reduce((a, b) => a + b, 0);
+      const back = long && ((flat && at.dx < 0) || (!flat && at.dy < 0));
+      for (let j = 0; j < rows; j++) for (let i = 0, p = 0; i < n; p += w[i++]) {
+        const [a, b] = [p / all, (p + w[i]) / all];
+        const [s0, s1] = back ? [1 - b, 1 - a] : [a, b];
+        const cut = flat ? [box.x + s0 * box.w, box.y + (j * box.h) / rows, (s1 - s0) * box.w, box.h / rows] : [box.x + (j * box.w) / rows, box.y + s0 * box.h, box.w / rows, (s1 - s0) * box.h];
+        const t = along(cut[0] + cut[2] / 2, cut[1] + cut[3] / 2);
+        const seed = Math.floor(Math.abs(Math.sin(i * 12.7 + j * 31.3 + (typeof m.c === 'number' ? m.c * 5.1 : 2)) * 9973));
+        const swap = (i + j) % 2;
+        drawFigure(ctx, FIGURES[seed % FIGURES.length], ...cut, { v: 0.25 + 0.7 * t, t: alive ? move + i * 0.13 : null, ink: swap ? (see ? low : ink.bg) : c, ink2: swap ? c : deep, ground: swap ? c : see && t < 0.5 ? low === c ? deep : low : deep, lap: svg ? 0 : 0.4 / (S.scale || 1) });
+      }
+      return;
+    }
+    if (style === 'knit') {
+      // tricô: cada ponto é um V, e a cor sobe pontilhada como num jacquard
+      const w = clamp(S.cell * 0.5, 3.2 * u, Math.max(3.2 * u, boxed ? thin / 2 : thin / 3));
+      const h = w * 0.8;
+      const [nx, ny] = [Math.ceil(box.w / w), Math.ceil(box.h / h) + 1];
+      ctx.fillStyle = blend(deep, '#000000', light ? 0 : 0.3);
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      const tones = [[], [], []];
+      for (let j = -1; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const t = along(box.x + (i + 0.5) * w, box.y + (j + 0.5) * h);
+        const d = BAYER8[(j + 8) % 8][i % 8];
+        tones[t * 1.15 > d ? (t > 0.72 && (t - 0.72) * 2.4 > BAYER8[(i + 3) % 8][(j + 9) % 8] ? 2 : 1) : 0].push([box.x + i * w, box.y + j * h]);
+      }
+      [see ? low : blend(c, ink.bg, 0.7), c, bright].forEach((col, z) => {
+        if (!tones[z].length) return;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        for (const [x, y] of tones[z]) for (const s of [0, 1]) {
+          const X = (q) => x + (s ? w - q : q);
+          ctx.moveTo(X(w * 0.04), y);
+          ctx.lineTo(X(w * 0.36), y + h * 0.12);
+          ctx.lineTo(X(w * 0.485), y + h * 1.22);
+          ctx.lineTo(X(w * 0.18), y + h * 0.92);
+          ctx.closePath();
+        }
+        ctx.fill();
+      });
+      return;
+    }
+    const q = clamp(style === 'bayer' ? S.cell * 0.3 : S.cell * 0.62, style === 'bayer' ? 2 * u : 3.4 * u, 60 * u);
+    const s = boxed ? thin / Math.max(1, Math.round(thin / q)) : q;
+    // fora do retângulo a malha é uma só na peça toda: vizinhos se encaixam
+    const [ox, oy] = boxed ? [box.x, box.y] : [Math.floor(box.x / s) * s, Math.floor(box.y / s) * s];
+    const [nx, ny] = [Math.ceil((box.x + box.w - ox) / s), Math.ceil((box.y + box.h - oy) / s)];
+    const [gx, gy] = [Math.round(ox / s), Math.round(oy / s)];
+    ctx.fillStyle = style === 'half' && see ? low : deep;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    if (style === 'half') {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      for (let j = -1; j <= ny; j++) for (let i = -1; i <= nx; i++) {
+        const [x, y] = [ox + (i + (j % 2 ? 1 : 0.5)) * s, oy + (j + 0.5) * s];
+        const r = s * (0.1 + 0.62 * along(x, y));
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TAU);
+      }
+      ctx.fill();
+      return;
+    }
+    // dither de quatro tons: fundo, cor de baixo, a cor e o brilho
+    const steps = [low, c, bright];
+    const lap = svg ? 0 : 0.35 / (S.scale || 1);
+    const runs = steps.map(() => []);
+    for (let j = 0; j < ny; j++) {
+      let [was, from] = [-1, 0];
+      for (let i = 0; i <= nx; i++) {
+        let z = -1;
+        if (i < nx) {
+          const t = along(ox + (i + 0.5) * s, oy + (j + 0.5) * s) * 2.62;
+          const f = Math.floor(t);
+          z = f - 1 + (t - f > BAYER8[(((j + gy) % 8) + 8) % 8][(((i + gx) % 8) + 8) % 8] ? 1 : 0);
+          z = Math.min(z, 2);
+        }
+        if (z === was && i < nx) continue;
+        if (was >= 0) runs[was].push([ox + from * s, oy + j * s, (i - from) * s + lap, s + lap]);
+        [was, from] = [z, i];
+      }
+    }
+    runs.forEach((l, z) => {
+      if (!l.length) return;
+      ctx.fillStyle = steps[z];
+      ctx.beginPath();
+      for (const r of l) ctx.rect(...r);
+      ctx.fill();
+    });
+  }
   // forma redonda ou solta: um fio da própria cor fecha o contorno
   const outline = (m, trace) => {
     if (m.k === 'rect' || m.rim || m.edge) return;
@@ -251,6 +600,7 @@ export function draw(ctx, S) {
   const enter = (o = 0) => (S.grow == null ? 1 : ease(clamp(S.grow * 1.6 - o * 0.6, 0, 1)));
 
   if (!S.clear && S.only !== 'text') (ctx.globalAlpha = 1), (ctx.fillStyle = ink.bg), ctx.fillRect(0, 0, W, H);
+  if (S.only !== 'text' && look.back && look.back !== 'none') backdrop();
   const shades = new Map();
   const mixed = (a, b, k) => {
     const key = a + b + k;
@@ -260,8 +610,17 @@ export function draw(ctx, S) {
   // fora da faixa escolhida: quase some, mas continua no lugar
   const faint = (c) => (c == null ? c : mixed((special[c]?.[0] ?? colorOf(c)) || ink.fg, ink.bg, 0.84));
   const dimmed = (m) => ({ ...m, dim: false, c: faint(m.c), g: faint(m.g) });
+  // onde duas peças se cruzam, as cores se somam: luz no escuro, tinta no claro
+  const adds = look.adds && !S.clear ? (light ? 'multiply' : 'screen') : '';
   const put = (m, e) => {
     if (m.dim) m = dimmed(m);
+    const mix = m.lit || (adds && ['rect', 'dot', 'arc', 'line', 'poly', 'loops', 'soft', 'fig'].includes(m.k) && !m.key && !special[m.c]);
+    if (!mix) return put1(m, e);
+    ctx.globalCompositeOperation = light ? 'multiply' : 'screen';
+    put1(m, e);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  const put1 = (m, e) => {
     if (m.k === 'lead') return lead(m, e);
     if (m.k === 'text') text(m, e);
     else if (m.k === 'rect') rect(m, e);
@@ -273,6 +632,9 @@ export function draw(ctx, S) {
     else if (m.k === 'plate') (ctx.globalAlpha = e), (ctx.fillStyle = ink.bg), ctx.fillRect(m.x, m.y, m.w, m.h);
     else if (m.k === 'cell') cell(m, e);
     else if (m.k === 'tile') tile(m, e);
+    else if (m.k === 'soft') soft(m, e);
+    else if (m.k === 'fig') fig(m, e);
+    else if (m.k === 'optic') optic(m, e);
   };
   const V = S.space && S.only ? { ...S.space, order: S.space.order.filter(mine) } : S.space;
   // símbolo maior que a célula: primeiro todos os chãos, depois os símbolos
@@ -436,6 +798,54 @@ export function draw(ctx, S) {
     }
     rest.filter((m) => m.on !== undefined || m.plate).forEach(stand);
   }
+  /** Uma luz redonda que some na beirada. */
+  function soft(m, e) {
+    const r = m.r * (0.5 + 0.5 * e);
+    if (r < 0.5) return;
+    const c = colorOf(m.c);
+    const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
+    g.addColorStop(0, rgba(c, 1));
+    g.addColorStop(0.35, rgba(c, 0.5));
+    g.addColorStop(1, rgba(c, 0));
+    ctx.globalAlpha = (m.see ?? 0.6) * e;
+    ctx.fillStyle = g;
+    ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+  }
+  /** Figura elástica: se refaz no tamanho que a célula der. */
+  function fig(m, e) {
+    let { x, y, w, h } = m;
+    if (e < 1) (x += (w * (1 - e)) / 2), (y += (h * (1 - e)) / 2), (w *= e), (h *= e);
+    ctx.globalAlpha = m.see ?? 1;
+    drawFigure(ctx, m.kind, x, y, w, h, { v: m.v, t: m.t, n: m.n, ink: colorOf(m.c), ink2: colorOf(m.c2 ?? 'bg'), ground: m.g == null ? null : colorOf(m.g), shape: m.shape, lap: svg ? 0 : 0.6 / (S.scale || 1) });
+  }
+  function backdrop() {
+    const s = 46 * u * (look.backSize || 1);
+    const c = blend(ink.bg, ink.fg, light ? 0.2 : 0.17);
+    const move = beat == null ? 0 : beat;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    if (look.back === 'haze') {
+      // manchas de luz do tema, longe uma da outra
+      ink.list.slice(0, 4).forEach((k, i) => {
+        const a = (i / Math.min(4, n) + move) * TAU;
+        soft({ x: W * (0.5 + 0.38 * Math.cos(a + i)), y: H * (0.5 + 0.4 * Math.sin(a * 1 + i * 2.1)), r: Math.max(W, H) * 0.5 * (look.backSize || 1), c: k, see: light ? 0.3 : 0.26 }, 1);
+      });
+    } else {
+      const [nx, ny] = [Math.floor(W / s), Math.floor(H / s)];
+      const [ox, oy] = [(W - nx * s) / 2, (H - ny * s) / 2];
+      ctx.fillStyle = c;
+      const w = 1.4 * u;
+      if (look.back === 'grid' || look.back === 'lines') {
+        if (look.back === 'grid') for (let i = 0; i <= nx; i++) ctx.fillRect(ox + i * s - w / 2, 0, w, H);
+        for (let j = 0; j <= ny; j++) ctx.fillRect(0, oy + j * s - w / 2, W, w);
+      } else for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+        const [x, y] = [ox + i * s, oy + j * s];
+        if (look.back === 'dots') ctx.fillRect(x - w, y - w, w * 2, w * 2);
+        else ctx.fillRect(x - s * 0.1, y - w / 2, s * 0.2, w), ctx.fillRect(x - w / 2, y - s * 0.1, w, s * 0.2);
+      }
+    }
+    ctx.restore();
+  }
   function text(m, e) {
     const s = m.s;
     const type = m.role === 'title' && S.titleFont ? S.titleFont : S.font;
@@ -449,9 +859,11 @@ export function draw(ctx, S) {
     ctx.translate(m.x, m.y);
     if (m.rot) ctx.rotate(m.rot);
     if (m.on !== undefined || m.plate) {
-      const c = m.on !== undefined ? colorOf(m.on) : ink.bg;
+      const under = m.on !== undefined ? styleOf(m.on) : 'flat';
+      const calm = under === 'fade' || under === 'gel';
+      const c = m.on === undefined ? ink.bg : under === 'gel' ? blend(ink.bg, colorOf(m.on), light ? 0.5 : 0.4) : under === 'fade' ? blend(lowOf({ c: m.on })[0], colorOf(m.on), 0.62) : colorOf(m.on);
       const lit = m.on === undefined ? ink.fg : [ink.bg, ink.fg, '#0a0a0a', '#f4efe4'].reduce((a, b) => (contrastRatio(b, c) > contrastRatio(a, c) * (a === ink.bg ? 1.6 : 1) ? b : a));
-      if (m.plate || styleOf(m.on) !== 'flat') {
+      if (m.plate || (under !== 'flat' && !calm)) {
         // letra em cima de textura ganha uma etiqueta lisa atrás
         const w = S.measure(m.t, s, m.w || 500);
         const p = s * 0.28;
@@ -464,6 +876,17 @@ export function draw(ctx, S) {
       ctx.globalAlpha = e;
     } else {
       ctx.fillStyle = col;
+      ctx.globalAlpha = al * e;
+    }
+    if (m.halo) {
+      // contorno da cor do fundo: lê em cima do mapa sem tapar o mapa
+      const paint = ctx.fillStyle;
+      ctx.strokeStyle = ink.bg;
+      ctx.lineWidth = s * 0.26;
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = e;
+      ctx.strokeText(m.t, 0, y);
+      ctx.fillStyle = paint;
       ctx.globalAlpha = al * e;
     }
     ctx.fillText(m.t, 0, y);
@@ -547,7 +970,12 @@ export function draw(ctx, S) {
   function line(m, e) {
     const s = special[m.c];
     ctx.globalAlpha = (s ? s[1] : 1) * (m.see ?? 1);
-    ctx.strokeStyle = s ? s[0] : colorOf(m.c);
+    if (m.c2 != null && !s) {
+      const g = ctx.createLinearGradient(...m.p[0], ...m.p.at(-1));
+      g.addColorStop(0, rgba(colorOf(m.c), m.see0 ?? 1));
+      g.addColorStop(1, rgba(colorOf(m.c2), m.see1 ?? 1));
+      ctx.strokeStyle = g;
+    } else ctx.strokeStyle = s ? s[0] : colorOf(m.c);
     ctx.lineWidth = m.w;
     ctx.lineJoin = m.sharp ? 'miter' : 'round';
     ctx.lineCap = m.flat || m.sharp ? 'butt' : 'round';
@@ -748,6 +1176,7 @@ export function draw(ctx, S) {
     // qualquer forma do catálogo do Kata serve de símbolo
     let own = null;
     if (kind.startsWith('k:')) (own = kind.slice(2)), (kind = 'kata0');
+    else if (TWIN[kind] && m.mine && formOf(TWIN[kind])) (own = TWIN[kind]), (kind = 'kata0');
     let { x, y, w, h } = m;
     const col = m.c === 'soft' ? special.soft[0] : colorOf(m.c);
     const lap = svg ? 0.15 : 1 / (S.scale || 1); // some com o fio entre células vizinhas
@@ -761,6 +1190,20 @@ export function draw(ctx, S) {
     if (z !== 1) (x += (w * (1 - z)) / 2), (y += (h * (1 - z)) / 2), (w *= z), (h *= z);
     if (w < 0.3 || h < 0.3) return;
     const [cx, cy] = [x + w / 2, y + h / 2];
+    // ajuste da pessoa num símbolo que não é do catálogo
+    const form = !m.formed && !own && formsNow()?.['s:' + kind];
+    if (form) {
+      const see = formValue('s:' + kind, form, 'see') / 100;
+      for (const q of formMatrices('s:' + kind, form)) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.transform(q[0], (q[1] * h) / w, (q[2] * w) / h, q[3], q[4] * w, q[5] * h);
+        ctx.translate(-cx, -cy);
+        glyph({ ...m, x, y, w, h, size: 1, formed: true, see: (m.see ?? 1) * see }, 1, 2);
+        ctx.restore();
+      }
+      return;
+    }
     if (m.rot) {
       ctx.save();
       ctx.translate(cx, cy);
@@ -970,7 +1413,7 @@ export function hitTest(marks, x, y, u, V = null) {
       const d = Math.hypot(m.x - x, m.y - y);
       if (d <= m.r) return near && near.d < d ? near.m : m;
       if (d <= (m.hit || 0) && (!near || d < near.d)) near = { m, d };
-    } else if (m.k === 'rect' || m.k === 'glyph' || m.k === 'plate' || m.k === 'cell' || m.k === 'tile') {
+    } else if (m.k === 'rect' || m.k === 'glyph' || m.k === 'plate' || m.k === 'cell' || m.k === 'tile' || m.k === 'fig') {
       const [w, h] = m.w != null ? [m.w, m.h] : [m.s * (m.part ?? 1), m.h ?? m.s];
       const p = m.k === 'rect' && !m.block ? 4 * u : 0;
       if (x >= m.x - p && x <= m.x + w + p && y >= m.y - p && y <= m.y + h + p) return near?.m || m;
@@ -981,7 +1424,8 @@ export function hitTest(marks, x, y, u, V = null) {
       if ((((a - m.a0) % TAU) + TAU) % TAU <= m.a1 - m.a0) {
         if (!m.raw || (a - m.a0) % TAU !== undefined) return near?.m || m;
       }
-    } else if (m.k === 'line') {
+    } else if (m.k === 'soft') continue;
+    else if (m.k === 'line') {
       for (let j = 1; j < m.p.length; j++) if (away(x, y, m.p[j - 1], m.p[j]) < m.w / 2 + 6 * u) return near?.m || m;
     } else {
       let inside = false;

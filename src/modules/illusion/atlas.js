@@ -4,6 +4,7 @@
 // (grid-icons/shapes.js), canto 'tl' nas formas orientadas: a rotação de
 // cada casa quem faz é o shader, igual ao Azulejo.
 import { SHAPES } from '../grid-icons/shapes.js';
+import { formDef, formsNow } from '../../core/shapeForm.js';
 
 export const ATLAS_CELL = 128;
 export const ATLAS_GRID = 4;
@@ -48,13 +49,13 @@ export async function maskCell(url, S) {
   return c;
 }
 
-export async function buildAtlas(keys, defs = SHAPES, S = ATLAS_CELL) {
+export async function buildAtlas(keys, defs = SHAPES, S = ATLAS_CELL, forms = formsNow()) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S * ATLAS_GRID;
   const ctx = canvas.getContext('2d');
   const imgs = await Promise.all(
     keys.map((k) => {
-      const def = defs[k] || SHAPES[k];
+      const def = formDef(k, defs[k] || SHAPES[k], forms);
       if (def.maskDataUrl) return maskCell(def.maskDataUrl, S).catch(() => null);
       return loadSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">${def.draw(S, '#ffffff', 'tl', {})}</svg>`).catch(() => null);
     })

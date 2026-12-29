@@ -1,6 +1,9 @@
 import { t } from '../../core/i18n.js';
+import { formDef } from '../../core/shapeForm.js';
+import { createFormEditor } from '../shapeForms.js';
 
-export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom }) {
+// forms: os sliders de cada forma, embaixo da grade (o 3D não usa)
+export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-shape-grid';
 
@@ -16,7 +19,19 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
   const selected = new Set(value);
   const ICON_SIZE = 26;
 
-  Object.entries(shapes).forEach(([key, def]) => {
+  const picture = (key) => {
+    const def = forms ? formDef(key, shapes[key]) : shapes[key];
+    const inner = def.maskDataUrl
+      ? `<defs><mask id="${def.maskId}-preview" maskContentUnits="objectBoundingBox"><image href="${def.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" /></mask></defs>` +
+        `<rect x="0" y="0" width="${ICON_SIZE}" height="${ICON_SIZE}" fill="currentColor" mask="url(#${def.maskId}-preview)" />`
+      : def.draw(ICON_SIZE, 'currentColor', 'tl');
+    return `<svg viewBox="0 0 ${ICON_SIZE} ${ICON_SIZE}" width="${ICON_SIZE}" height="${ICON_SIZE}">${inner}</svg>`;
+  };
+  const buttons = {};
+  let editor = null;
+  const nameOf = (key) => (key.startsWith('custom:') ? t('customShapeLabel') : t(`shape_${key}`));
+
+  Object.keys(shapes).forEach((key) => {
     const isCustom = key.startsWith('custom:');
 
     const chip = document.createElement('div');
@@ -27,11 +42,8 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
     btn.className = 'shape-toggle';
     btn.title = isCustom ? t('customShapeLabel') : t(`shape_${key}`);
     btn.classList.toggle('active', selected.has(key));
-    const previewInner = def.maskDataUrl
-      ? `<defs><mask id="${def.maskId}-preview" maskContentUnits="objectBoundingBox"><image href="${def.maskDataUrl}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" /></mask></defs>` +
-        `<rect x="0" y="0" width="${ICON_SIZE}" height="${ICON_SIZE}" fill="currentColor" mask="url(#${def.maskId}-preview)" />`
-      : def.draw(ICON_SIZE, 'currentColor', 'tl');
-    btn.innerHTML = `<svg viewBox="0 0 ${ICON_SIZE} ${ICON_SIZE}" width="${ICON_SIZE}" height="${ICON_SIZE}">${previewInner}</svg>`;
+    btn.innerHTML = picture(key);
+    buttons[key] = btn;
 
     btn.addEventListener('click', () => {
       if (selected.has(key)) {
@@ -42,6 +54,7 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
       }
       btn.classList.toggle('active', selected.has(key));
       onChange([...selected]);
+      editor?.refresh();
     });
 
     chip.appendChild(btn);
@@ -61,6 +74,23 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
 
     row.appendChild(chip);
   });
+
+  if (forms) {
+    editor = createFormEditor({
+      keys: () => Object.keys(shapes).filter((k) => selected.has(k)),
+      name: nameOf,
+      icon: (key) => {
+        const box = document.createElement('span');
+        box.innerHTML = picture(key);
+        return box.firstChild;
+      },
+      changed: () => {
+        for (const [k, b] of Object.entries(buttons)) b.innerHTML = picture(k);
+        onChange([...selected]);
+      },
+    });
+    wrap.appendChild(editor.el);
+  }
 
   return { el: wrap };
 }

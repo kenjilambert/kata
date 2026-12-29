@@ -239,6 +239,7 @@ export const gridIconsModule = {
         ];
       }
       if (!('loose' in snapshot)) state.loose = {};
+      if (!('shapeForms' in snapshot)) state.shapeForms = {};
       if (!('grainColor' in snapshot)) state.grainColor = '#000000';
       if ('fillEnabled' in snapshot) return;
       state.fillEnabled = true;
@@ -833,6 +834,7 @@ export const gridIconsModule = {
         grainColor: state.grainColor,
         rotation: state.rotation,
         loose: state.loose,
+        shapeForms: state.shapeForms,
         shapesAllowed: state.shapesAllowed,
         background: state.background,
         colors: state.colors,
@@ -1592,6 +1594,7 @@ export const gridIconsModule = {
         fillDensity: state.fillDensity,
         subdivisionChance: state.subdivisionChance,
         loose: { ...state.loose },
+        shapeForms: structuredClone(state.shapeForms || {}),
         detailGradient: state.detailGradient,
         fillEnabled: state.fillEnabled,
         strokeEnabled: state.strokeEnabled,

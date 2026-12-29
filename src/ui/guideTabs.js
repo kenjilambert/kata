@@ -29,7 +29,8 @@ export const TAB_STOPS = {
     ['grid', ['Do bloco ao grão', 'Resolução alta vira um pontilhado fino. Baixa, formas grandes.'], ['From blocks to grain', 'High resolution gives a fine dither. Low gives big shapes.']],
   ],
   data: [
-    ['art', ['Dados desenha a sua tabela', 'Cole uma planilha ou abra um CSV ou Excel e ela vira arte.'], ['Data draws your table', 'Paste a spreadsheet or open a CSV or Excel file and it turns into art.']],
+    ['art', ['Dataviz desenha a sua tabela', 'Cole uma planilha ou abra um CSV ou Excel e ela vira arte.'], ['Dataviz draws your table', 'Paste a spreadsheet or open a CSV or Excel file and it turns into art.']],
+    ['da-looks', ['Comece por um visual pronto', 'Cada um já vem com cor, luz e distorção. Depois dá pra mexer em tudo.'], ['Start from a ready look', 'Each one comes with color, light and distortion. Then you can change everything.']],
     ['da-chart', ['Escolha o gráfico', 'Do ponto cruz ao Sankey. Cada miniatura já usa os seus números.'], ['Pick the chart', 'From cross stitch to Sankey. Each thumbnail already uses your numbers.']],
     ['da-look', ['Cor, símbolo e tamanho pelo valor', 'Escolha como cada número aparece e clique nos textos da arte pra mexer.'], ['Color, symbol and size by value', 'Choose how each number shows up, and click any text on the artwork to edit it.']],
   ],

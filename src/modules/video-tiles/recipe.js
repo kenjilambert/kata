@@ -1,5 +1,6 @@
 // O que Som e Espelho fazem igual com a receita compartilhada: conferir o que
 // veio de um link (texto de fora, nada é confiável) e sortear no botão Sorte.
+import { cleanForms } from '../../core/shapeForm.js';
 import { FINISH_RANGES } from '../../core/finish.js';
 import { EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState } from '../../core/patternState.js';
@@ -47,6 +48,7 @@ export function cleanSettings(s, ranges, lists) {
 
 export function cleanPattern(p, themes) {
   if (!p) return p;
+  if ('shapeForms' in p) p.shapeForms = cleanForms(p.shapeForms);
   // formas da pessoa não viajam no link
   delete p.customShapes;
   delete p.customShapeCounter;

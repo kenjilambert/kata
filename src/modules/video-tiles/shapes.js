@@ -17,6 +17,7 @@
 // de desenho (ctx em vez de atributo SVG) muda. Sem contorno/degradê (o modo
 // Vídeo só usa preenchimento sólido — tempo real não sobra pra isso).
 import { SHAPE_KEYS } from '../grid-icons/shapes.js';
+import { formOf, formsNow, paintForm } from '../../core/shapeForm.js';
 
 export const VIDEO_SHAPES = SHAPE_KEYS;
 
@@ -322,15 +323,18 @@ const SHAPE_DRAWERS = {
 // forma grande, célula clara = forma pequena/nenhuma). Encolher a CAIXA (em
 // vez de só o traço) funciona igual pra formas cheias e formas com buraco
 // (anel, círculo, prisma...) — as duas escalam por igual.
-export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color) {
+// forms: os ajustes de cada forma; quem não quer nenhum passa null.
+export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color, forms = formsNow()) {
   const clamped = Math.min(1, Math.max(0, scale));
   if (clamped <= 0.02) return;
   const s = cellSize * clamped;
   const draw = SHAPE_DRAWERS[shapeKey] || SHAPE_DRAWERS.disc;
+  const form = forms && formOf(shapeKey, forms);
   ctx.fillStyle = color;
   ctx.save();
   ctx.translate(cx - s / 2, cy - s / 2);
-  draw(ctx, s, orientation);
+  if (form) paintForm(ctx, shapeKey, form, s, orientation);
+  else draw(ctx, s, orientation);
   ctx.restore();
 }
 

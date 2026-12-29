@@ -6,6 +6,7 @@
 import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+import { formDef, formsKey } from '../../core/shapeForm.js';
 import { shapeSegs, placeSegs, clipSegs } from '../../core/svgPath.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
 import { createFinish } from '../../core/finish.js';
@@ -902,7 +903,7 @@ export function createTextureEngine(canvas) {
   let atlasJob = 0;
   function ensureAtlas(allowed, defs) {
     const keys = atlasKeys(allowed, defs || undefined);
-    const key = keys.join(',');
+    const key = keys.join(',') + formsKey();
     if (key === atlasKey) return;
     atlasKey = key;
     const job = ++atlasJob;
@@ -1316,7 +1317,7 @@ export function createTextureEngine(canvas) {
   function svgSymbols() {
     const defs = opts.shapeDefs || {};
     const bodies = atlasKeysNow.map((k) => {
-        const def = defs[k];
+        const def = formDef(k, defs[k]);
         const body = def?.draw ? def.draw(SZ, 'currentColor', 'tl', {}) : `<circle cx="50" cy="50" r="45" fill="currentColor"/>`;
         return body.replace(/\s*\/>/g, '/>').trim();
     });

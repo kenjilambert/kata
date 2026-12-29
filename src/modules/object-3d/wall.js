@@ -160,7 +160,7 @@ function wallImage(w, h, p) {
         const k = i + j;
         ctx.fillStyle = cols[(k + 1) % cols.length];
         ctx.fillRect(i * cell, j * cell, cell, cell);
-        drawVideoShape(ctx, pick(p.mosaicShape + j), ORI[(i + 2 * j) % 4], i * cell + cell / 2, j * cell + cell / 2, cell, 1, k % 2 ? pal.ink : cols[k % cols.length]);
+        drawVideoShape(ctx, pick(p.mosaicShape + j), ORI[(i + 2 * j) % 4], i * cell + cell / 2, j * cell + cell / 2, cell, 1, k % 2 ? pal.ink : cols[k % cols.length], null);
       }
   } else {
     // uma forma grande, com moldura de outra cor
@@ -169,7 +169,7 @@ function wallImage(w, h, p) {
     const m = Math.max(1, Math.round(px / 12));
     ctx.fillStyle = pal.ink;
     ctx.fillRect(m, m, w - 2 * m, h - 2 * m);
-    drawVideoShape(ctx, pick(p.mosaicShape), 'tl', w / 2, h / 2, px - 2 * m, 1, cols[0]);
+    drawVideoShape(ctx, pick(p.mosaicShape), 'tl', w / 2, h / 2, px - 2 * m, 1, cols[0], null);
   }
   const data = ctx.getImageData(0, 0, w, h).data;
   const rgb = photoPalette(pal).map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));

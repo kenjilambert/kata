@@ -11,6 +11,7 @@ import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
 import { atlasKeys, buildAtlas } from './atlas.js';
+import { formsKey } from '../../core/shapeForm.js';
 // tamanho de cada forma na imagem: grande, pra curva seguir lisa bem de perto
 const ATLAS_PX = globalThis.matchMedia?.('(max-width: 768px)').matches ? 256 : 512;
 import { createFinish } from '../../core/finish.js';
@@ -1785,7 +1786,7 @@ export function createIllusionEngine(canvas) {
   let atlasJob = 0;
   function ensureAtlas(allowed, defs) {
     const keys = atlasKeys(allowed, defs || undefined);
-    const key = keys.join(',');
+    const key = keys.join(',') + formsKey();
     if (key === atlasKey) return;
     atlasKey = key;
     const job = ++atlasJob;

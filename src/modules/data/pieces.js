@@ -137,7 +137,9 @@ export function partition(L) {
   const { T, P } = k;
   const total = sum(leaves.map((x) => x.v));
   const node = (list, name, c, depth) => ({ list, name, c, depth, v: sum(list.map((x) => x.v)) });
-  const groups = by ? by.map((g) => node(leaves.filter((x) => x.g === g), g, 0, 1)) : [node(leaves, L.lang === 'en' ? 'Everything' : 'Tudo', 0, 1)];
+  const bins = new Map(kinds.map((g) => [g, []]));
+  if (by) for (const x of leaves) bins.get(x.g).push(x);
+  const groups = by ? by.map((g) => node(bins.get(g), g, 0, 1)) : [node(leaves, L.lang === 'en' ? 'Everything' : 'Tudo', 0, 1)];
   if (L.o.sort !== 'none') groups.sort((a, b) => b.v - a.v), groups.forEach((g) => g.list.sort((a, b) => b.v - a.v));
   groups.forEach((g, i) => (g.c = i));
   const levels = clamp(Math.ceil(Math.log2(Math.max(2, Math.min(all, most) / groups.length))) + (by ? 2 : 1), 3, Math.round(L.o.levels) + 4);

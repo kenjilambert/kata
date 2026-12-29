@@ -43,7 +43,7 @@ const PATTERN_KEYS = [
   'fillEnabled', 'strokeEnabled', 'strokeColor', 'strokeWidth', 'strokeOutlineWidth',
   'gradientFillEnabled', 'gradientFillAngle', 'gradientStops',
   'grainEnabled', 'grainIntensity', 'grainSize', 'grainColor',
-  'rotation', 'loose', 'symmetry', 'background', 'colors', 'shapesAllowed', 'customShapes', 'customShapeCounter',
+  'rotation', 'loose', 'symmetry', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter',
   'harmonyBaseColor', 'harmonyCount', 'harmonyKind', 'transparentBg', 'blackIcon', 'invertColors',
 ];
 // do mosaicState, só a imagem da máscara (elemento/URL) não entra

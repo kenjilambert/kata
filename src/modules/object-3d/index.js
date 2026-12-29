@@ -2223,6 +2223,7 @@ export const objectModule = {
         const catalog = Object.fromEntries(ICON_SHAPES.filter((k) => SHAPES[k]).map((k) => [k, SHAPES[k]]));
         const handDrawn = (patternState.shapesAllowed || []).filter((k) => !catalog[k]);
         const shapesGrid = createShapeToggleGrid({
+          forms: false,
           label: tl('bgShapes'),
           shapes: catalog,
           value: (patternState.shapesAllowed || []).filter((k) => catalog[k]),

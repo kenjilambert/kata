@@ -245,7 +245,7 @@ function shapeMasks() {
   GOOD.filter((k) => VIDEO_SHAPES.includes(k)).forEach((key) => {
     ORIENTS.slice(0, TURNS[key] || 4).forEach((o, oi) => {
       ctx.clearRect(0, 0, S, S);
-      drawVideoShape(ctx, key, o, S / 2, S / 2, S, 1, '#fff');
+      drawVideoShape(ctx, key, o, S / 2, S / 2, S, 1, '#fff', null);
       const d = ctx.getImageData(0, 0, S, S).data;
       const w = new Float32Array(SUB2);
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) w[Math.floor(y / 8) * SUB + Math.floor(x / 8)] += d[(y * S + x) * 4 + 3] / 255 / 64;

@@ -7,6 +7,7 @@
 // visualmente com o tempo.
 import { createRng } from '../../core/seed.js';
 import { stopAt } from '../../core/passage.js';
+import { oftenPool, useForms } from '../../core/shapeForm.js';
 import { meshAt } from './mesh.js';
 import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
@@ -236,7 +237,7 @@ export function createGradientPainter() {
   let smooth = null;
 
   function rebuildCellShapesIfNeeded(options) {
-    const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
+    const pool = oftenPool(options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES);
     // a seed entra na chave: "Outra mistura" precisa sortear as formas de novo
     const key = `${options.seed}|${options.cols}x${options.rows}|${pool.join(',')}`;
     if (cellAssignments && cellAssignmentsKey === key) return;
@@ -310,6 +311,7 @@ export function createGradientPainter() {
   // vídeo em loop. Funde o CAMPO, não a imagem — as formas crescem e encolhem
   // até o quadro inicial em vez de aparecerem duas, uma por cima da outra.
   function paint(ctx, outW, outH, options, time, blend = null) {
+    useForms(options.shapeForms);
     const { cols, rows } = options;
     const o = { ...TONE, ...options };
 

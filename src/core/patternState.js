@@ -1,4 +1,5 @@
 import { randomSeed } from './seed.js';
+import { bindForms } from './shapeForm.js';
 
 // Estado "receita de ícone" compartilhado entre módulos (hoje: Azulejo e
 // Mosaico). É um singleton de módulo ES (avaliado uma única vez, não importa
@@ -54,6 +55,8 @@ export const patternState = {
   background: '',
   colors: [],
   shapesAllowed: [],
+  // ajustes de cada forma (core/shapeForm.js): só o que saiu do padrão
+  shapeForms: {},
   customShapes: [],
   customShapeCounter: 0,
   harmonyBaseColor: '#f2601c',
@@ -79,6 +82,8 @@ export const patternState = {
   gridEditEnabled: false,
   gridOverride: null,
 };
+
+bindForms(() => patternState.shapeForms);
 
 // galeria de histórico ("regenerar"/trocar tema/variação/aplicar imagem) —
 // também um singleton de módulo, pelo mesmo motivo do objeto acima.

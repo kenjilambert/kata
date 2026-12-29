@@ -25,6 +25,20 @@ export const NEON = ({ r, n, s, b, d }) =>
           if($bits>0.){ float N=exp2(mix(6.,1.,$bits*.01)); c=floor(c*N+.5)/N; } c=mix(c,lum(c)+c0-lum(c0),$hold*.01); if($drop>0.) c+=(hash(vec2(floor(uv.x*uRes.x/line),y)+t)-.5)*$drop*.008; return vec4(clamp(c,0.,1.),1.); }`,
     },
     {
+      // cada fatia guarda um pedaço do claro ao escuro; juntas no lugar, a foto volta inteira
+      id: 'lightcut', n: ['Fatias de luz', 'Light slices'], mip: true,
+      p: [
+        n('count', 'Fatias', 'Slices', 2, 32, 1, 16, 5, 28), r('amt', 'Distância', 'Distance', 0, 1000, 1, 160, '%', 50, 320), r('angle', 'Direção', 'Direction', -180, 180, 1, -16, '°', -60, 60), r('spin', 'Giro por fatia', 'Turn per slice', -300, 300, 1, 0, '%', -40, 40), r('zoom', 'Tamanho por fatia', 'Scale per slice', -300, 300, 1, 0, '%', -50, 50),
+        r('bend', 'Curva do caminho', 'Path curve', -200, 200, 1, 0, '%', -80, 80), s('mode', 'Cor', 'Color', [['Da foto', 'From the photo'], ['Luz separada', 'Split light'], ['Do tema', 'From the theme']], 0), r('blur', 'Blur nas pontas', 'Blur at the ends', 0, 300, 1, 0, '%', 0, 80), r('loose', 'Fora de ordem', 'Out of order', 0, 100, 1, 0, '%', 0, 50), r('gain', 'Luz', 'Light', 20, 400, 1, 100, '%', 90, 150), d(),
+      ], ramp: 'order',
+      glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); float N=$count, sd=$seed*3.1, a=radians($angle), A=$amt*.0013*(1.+.4*uMv*sin(uPh)); vec2 dr=vec2(cos(a),sin(a)), nn=vec2(-dr.y,dr.x); vec3 z=vec3(0.); int R=max(2,uRn);
+        for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; t=mix(t,hash(vec2(k,sd))-.5,$loose*.01); vec2 e=rot(t*$spin*.006)*(p+dr*t*A+nn*(t*t-.08)*A*$bend*.02)*(1.+t*$zoom*.005);
+          vec3 c=SL(iQ(e),log2(1.+abs(t)*$blur*.16*uU)).rgb; vec3 v=clamp(c*N-k,0.,1.); float x=k/(N-1.);
+          if($mode==1.) v*=clamp(1.5-abs(4.*x-vec3(3.,2.,1.)),0.,1.)*2.67; else if($mode==2.) v=vec3(clamp(lum(c)*N-k,0.,1.))*mix(uRamp[int(x*float(R-1))],uRamp[min(R-1,int(x*float(R-1))+1)],fract(x*float(R-1)))*1.5;
+          z+=v; }
+        return vec4(clamp(z/N*$gain*.01,0.,1.),1.); }`,
+    },
+    {
       id: 'implant', n: ['Falha no implante', 'Implant failure'], icons: true, ramp: 'order', points: true,
       p: [
         r('amt', 'Força', 'Strength', 0, 300, 1, 100, '%', 60, 180), r('size', 'Tamanho dos blocos', 'Block size', 20, 400, 1, 100, '%', 50, 180), r('split', 'RGB split', 'RGB split', 0, 300, 1, 100, '%', 40, 180),

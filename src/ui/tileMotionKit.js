@@ -18,14 +18,14 @@ const L = {
   pt: {
     title: 'Movimento', on: 'Em movimento', move: 'O que as peças fazem', order: 'Ordem', seconds: 'Duração da volta', amount: 'Peças que se mexem',
     laps: 'Voltas por vez', spread: 'Espera entre as peças', snap: 'Arrancada', bounce: 'Passa do ponto e volta', grow: 'Cresce no caminho', mess: 'Bagunça a fila', alternate: 'Metade pro outro lado', reverse: 'Fila ao contrário', calm: 'Movimento de fábrica',
-    turn: 'Girar', flip: 'Virar', swap: 'Trocar', pulse: 'Pulsar', slide: 'Deslizar', build: 'Montar',
+    turn: 'Girar', flip: 'Virar', swap: 'Trocar', pulse: 'Pulsar', slide: 'Deslizar', build: 'Montar', elastic: 'Esticar', stretch: 'Quanto o grid estica',
     diag: 'Em diagonal', center: 'Do centro pra fora', rows: 'De cima pra baixo', random: 'Sorteada', together: 'Todas juntas',
     video: 'Vídeo', gif: 'GIF', recording: 'Gravando {n}%', making: 'Montando…', fail: 'Não deu pra gravar. Tenta de novo.',
   },
   en: {
     title: 'Motion', on: 'Moving', move: 'What the pieces do', order: 'Order', seconds: 'Loop length', amount: 'Pieces that move',
     laps: 'Turns each time', spread: 'Wait between pieces', snap: 'Kick', bounce: 'Overshoots and returns', grow: 'Grows on the way', mess: 'Mess up the queue', alternate: 'Half go the other way', reverse: 'Reverse the queue', calm: 'Reset motion',
-    turn: 'Turn', flip: 'Flip', swap: 'Swap', pulse: 'Pulse', slide: 'Slide', build: 'Build',
+    turn: 'Turn', flip: 'Flip', swap: 'Swap', pulse: 'Pulse', slide: 'Slide', build: 'Build', elastic: 'Stretch', stretch: 'How far the grid stretches',
     diag: 'Diagonal', center: 'From the center out', rows: 'Top to bottom', random: 'Random', together: 'All at once',
     video: 'Video', gif: 'GIF', recording: 'Recording {n}%', making: 'Building…', fail: "Couldn't record it. Try again.",
   },
@@ -101,12 +101,13 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
         createSegmented({ label: tl('move'), options: MOVES.map((v) => ({ value: v, label: tl(v) })), value: motionState.move, onChange: (move) => set({ move }, true) }).el,
         createSelect({ label: tl('order'), options: ORDERS.map((v) => ({ value: v, label: tl(v) })), value: motionState.order, onChange: (order) => set({ order }, true) }).el,
         createSlider({ label: tl('seconds'), min: 1, max: 20, step: 1, value: motionState.seconds, formatValue: (v) => `${v} s`, onChange: (v) => (motionState.seconds = v, changed(false)) }).el,
-        createSlider({ label: tl('amount'), min: 1, max: 100, step: 1, value: Math.round(motionState.amount * 100), formatValue: (v) => `${v}%`, onChange: (v) => (motionState.amount = v / 100, changed(false)) }).el
+        createSlider({ label: tl(motionState.move === 'elastic' ? 'stretch' : 'amount'), min: 1, max: 100, step: 1, value: Math.round(motionState.amount * 100), formatValue: (v) => `${v}%`, onChange: (v) => (motionState.amount = v / 100, changed(false)) }).el
       );
       items[1].classList.add('tile-moves');
       const mv = motionState.move;
       const pct = (k) => createSlider({ label: tl(k), min: Math.round(REACH[k][0] * 100), max: Math.round(REACH[k][1] * 100), step: 1, value: Math.round(motionState[k] * 100), soft: k === 'bounce', formatValue: (v) => `${k === 'grow' && v > 0 ? '+' : ''}${v}%`, onChange: (v) => (motionState[k] = v / 100, changed(false)) }).el;
       const flag = (k) => createToggleSwitch({ label: tl(k), value: motionState[k], onChange: (v) => set({ [k]: v }) }).el;
+      if (mv === 'elastic') return createSection(tl('title'), [...items, flag('reverse')], { ...options, id: 'tile-motion' });
       if (!['swap', 'build'].includes(mv)) items.push(createSlider({ label: tl('laps'), min: 1, max: 6, step: 1, value: motionState.laps, formatValue: (v) => `${v}`, onChange: (v) => (motionState.laps = v, changed(false)) }).el);
       if (motionState.order !== 'together') items.push(pct('spread'), pct('mess'));
       items.push(pct('snap'));

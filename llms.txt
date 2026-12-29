@@ -25,7 +25,7 @@
 - Object: Spin a 3D puzzle cube covered in your patterns, then download an image, GIF or video.
 - Gradient: Make animated gradients, as a mesh or with every dither dot as a shape.
 - Maze: Make spinning patterns and optical illusions, from kaleidoscopes to moiré.
-- Data: Paste a table from Excel and it turns into art. There are 75 designs, flat or 3D, still or animated.
+- Dataviz: Paste a table from Excel and it turns into art. There are 107 designs, from light posters to stretching maps, flat or 3D, still or animated.
 - Type: Write a word and watch each letter become a drawing made of shapes.
 - Sound: Upload audio or turn on the mic and the art moves with the music.
 - Mirror: Turn on your camera or upload a video and see yourself made of tiles.

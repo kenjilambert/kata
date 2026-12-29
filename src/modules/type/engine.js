@@ -15,6 +15,7 @@
 import { outlinePath } from '../../core/trace.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
+import { formsKey } from '../../core/shapeForm.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
 import { createFinish2D } from '../../core/finish.js';
 import { relativeLuminance } from '../../core/color.js';
@@ -65,7 +66,7 @@ export function createTypeEngine(canvas) {
   // ---------- formas ----------
   function ensureAtlas() {
     const keys = atlasKeys(opts.shapes, opts.shapeDefs);
-    const sig = keys.join('|') + '|' + keys.map((k) => opts.shapeDefs[k]?.maskDataUrl?.length || 0).join(',');
+    const sig = keys.join('|') + formsKey() + '|' + keys.map((k) => opts.shapeDefs[k]?.maskDataUrl?.length || 0).join(',');
     if (sig === atlasSig && atlas) return Promise.resolve();
     // o mesmo atlas já está saindo: espera esse em vez de montar outro
     if (sig === atlasSig && atlasJob) return atlasJob;

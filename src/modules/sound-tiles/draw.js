@@ -16,6 +16,7 @@
 // dessa barra reage ao som agora, subindo/descendo no lugar — igual a
 // qualquer visualizador de áudio clássico.
 import { stopAt } from '../../core/passage.js';
+import { oftenPool, useForms } from '../../core/shapeForm.js';
 import { finishOn } from '../../core/finish.js';
 import { createRng } from '../../core/seed.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
@@ -131,7 +132,7 @@ export function createSoundPainter() {
   let cellAssignmentsKey = '';
 
   function rebuildCellShapesIfNeeded(options) {
-    const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
+    const pool = oftenPool(options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES);
     const key = `${options.cols}x${options.rows}|${options.seed}|${pool.join(',')}`;
     if (cellAssignments && cellAssignmentsKey === key) return;
     const rng = createRng(options.seed);
@@ -146,6 +147,7 @@ export function createSoundPainter() {
   // ATUAL (0-1, já suavizado) de cada barra, na ordem das bandas.
   function paint(ctx, outW, outH, options, levels) {
     const { cols, rows } = options;
+    useForms(options.shapeForms);
 
     // rastro/eco: em vez de apagar o quadro anterior por completo, cobre
     // com o fundo em opacidade parcial — o que sobrar "por baixo" só desbota

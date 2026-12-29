@@ -1,5 +1,6 @@
 import { patternState } from './patternState.js';
 import { cleanLoose } from './loose.js';
+import { cleanForms } from './shapeForm.js';
 
 // Pedaço do patternState (a receita compartilhada) que uma aba usa, pronto
 // pro histórico dela (ui/history.js): só valores simples, copiados.
@@ -19,8 +20,13 @@ export function restorePattern(snap) {
   if (!snap || typeof snap !== 'object') return;
   // versão de antes das peças soltas: volta com tudo no lugar
   if ('resolution' in snap && !('loose' in snap)) patternState.loose = {};
+  if ('shapesAllowed' in snap && !('shapeForms' in snap)) patternState.shapeForms = {};
   for (const [k, v] of Object.entries(snap)) {
     if (!(k in patternState)) continue;
+    if (k === 'shapeForms') {
+      patternState.shapeForms = cleanForms(v);
+      continue;
+    }
     if (k === 'loose') {
       patternState.loose = cleanLoose(v);
       continue;

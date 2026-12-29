@@ -86,7 +86,7 @@ function buildAtlas() {
       const y0 = Math.floor(idx / ATLAS_N) * ATLAS_SLOT;
       const ix = x0 + P;
       const iy = y0 + P;
-      drawVideoShape(ctx, key, o, ix + C / 2, iy + C / 2, C, 1, '#ffffff');
+      drawVideoShape(ctx, key, o, ix + C / 2, iy + C / 2, C, 1, '#ffffff', null);
       // estica a última linha/coluna de pixels do ícone pra dentro da margem
       ctx.drawImage(c, ix, iy, C, 1, ix, y0, C, P); // cima
       ctx.drawImage(c, ix, iy + C - 1, C, 1, ix, iy + C, C, P); // baixo
@@ -2207,7 +2207,7 @@ export function createObjectEngine(outputCanvas) {
         seed: p.seed % 97,
         shapes: p.bgCubeShapes ? iconPool : null,
         shapeColor: sides[sides.length - 1] || p.palette.ink,
-        drawShape: (c, key, ori, color) => drawVideoShape(c, key, ori, 0.5, 0.5, 0.82, 1, color),
+        drawShape: (c, key, ori, color) => drawVideoShape(c, key, ori, 0.5, 0.5, 0.82, 1, color, null),
       });
       if (p.bgFade > 0) {
         ctx.globalAlpha = p.bgFade;

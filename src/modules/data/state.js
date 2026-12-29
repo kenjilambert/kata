@@ -6,18 +6,29 @@ import { OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
 import { openTable } from './parse.js';
 import { FINISH_RANGES, FINISH_ZERO } from '../../core/finish.js';
 import { SHAPES } from '../grid-icons/shapes.js';
+import { FIGURES, ELASTIC_MOVES } from '../../core/elastic.js';
+import { FORMS, SPECKS } from './swarm.js';
+import { PARTS, STATES, PROJECTIONS } from './geo.js';
 
 export const SETS = ['mix', 'kata', 'round', 'square', 'line', 'cross', 'leaf', 'star', 'stairs', 'digits', 'own'];
 export const BYS = ['value', 'row', 'col', 'centre', 'noise'];
 export const WAVES = ['wave', 'ripple', 'scan', 'twinkle', 'breathe'];
-export const FILLS = ['mixed', 'flat', 'shapes', 'stripes', 'dots', 'dither'];
+export const FILLS = ['auto', 'riot', 'bayer', 'figs', 'half', 'knit', 'lines', 'nest', 'grain', 'fade', 'gel', 'mixed', 'flat', 'shapes', 'stripes', 'dots', 'dither', 'photo'];
 /** Desenhos que servem de símbolo, fora as formas do Kata (k:nome). */
 export const GLYPHS = ['full', 'disc', 'dot', 'ring', 'eye', 'bit', 'frame', 'nest', 'plus', 'dash', 'bars', 'check', 'quarter', 'diamond', 'star0', 'star1', 'star2', 'star3', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'step0', 'step1', 'step2', 'digit'];
+// símbolos que são a mesma forma do catálogo: ajustados, viram ela
+export const TWIN = { disc: 'disc', full: 'square', diamond: 'diamond', plus: 'cross', quarter: 'quarterCircle' };
 export const SYMBOLS = [...Object.keys(SHAPES).filter((k) => !['disc', 'dot', 'ring', 'diamond', 'circle'].includes(k)).map((k) => 'k:' + k), ...GLYPHS];
 export const MAX_RUNGS = 12;
 
 /** Número: [menor, maior, casa]. Lista: opções. true: liga e desliga. */
 export const OPTS = {
+  cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
+  sheer: [0.1, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 60], orbit: true,
+  figure: ['mix', ...FIGURES], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
+  area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-80, 80, 1], glow: [0, 4],
+  fadeTo: ['next', 'ground', 'light'], fadeAt: [0, 0.9], fadeTurn: [-180, 180, 1], adds: true, back: ['none', 'dots', 'grid', 'lines', 'cross', 'haze'], backSize: [0.3, 5],
+  photoHow: ['whole', 'each'], photoTint: [0, 1], photoZoom: [1, 8],
   aid: ['none', 'side', 'foot', 'both'], aidLook: ['hud', 'clean'], aidSize: [0.15, 0.5], links: [0, 12, 1], linkBy: ['high', 'low', 'both', 'middle'], aidSum: true, aidDist: true, aidWave: true, aidDial: true, aidTrack: true, aidFrame: true, aidNet: true, aidCross: true, cutLo: [0, 1], cutHi: [0, 1],
   contrast: [0, 5], from: [0, 0.95], to: [0.05, 1], colorCurve: [0.1, 8], colorBy2: BYS, colorBy: ['auto', 'group', 'item', 'value', 'one'],
   tones: ['steps', 'blend', 'wash'], flip: true, even: true,
@@ -42,8 +53,8 @@ const PREP = { filters: [], period: 'none', join: 'sum', count: 'raw', gaps: 'ga
 export const fresh = () => ({
   sample: 'world', auto: true, data: '', title: null, sub: null, source: null,
   chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {},
-  prefix: '', suffix: '', space: { ...SPACE }, fill: 'mixed', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true,
-  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', ...FINISH_ZERO,
+  prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true,
+  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', photo: '', ...FINISH_ZERO,
 });
 export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
 
@@ -67,6 +78,7 @@ export function tidy(raw, FONT = /^$/) {
   for (const k of ['title', 'sub', 'source']) S[k] = word(r[k], 300);
   for (const k of ['prefix', 'suffix']) S[k] = word(r[k], 12) || '';
   for (const k of ['font', 'titleFont']) S[k] = FONT.test(r[k] || '') ? r[k] : '';
+  S.photo = /^photo:[0-9a-f]{20}$/.test(r.photo || '') ? r.photo : '';
   for (const [k, rule] of Object.entries(PLAIN)) S[k] = fit(r[k], rule, S[k]);
   for (const [k, rule] of Object.entries(OPTS)) {
     const v = r.opts?.[k];

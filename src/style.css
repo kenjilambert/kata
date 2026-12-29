@@ -4634,7 +4634,7 @@ body {
 }
 
 /* sem largura pros ícones do lado: fica só o botão e a grade */
-@media (max-width: 1279px) {
+@media (max-width: 1311px) {
   .mode-side {
     display: none;
   }
@@ -7416,6 +7416,13 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .da-act { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .da-act:hover:not(:disabled) { background: color-mix(in srgb, currentColor 16%, transparent); }
 .da-act:disabled { opacity: 0.35; cursor: default; }
+.sf { display: grid; gap: 8px; margin-top: 10px; }
+.sf > .sf-open { width: 100%; }
+.sf-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-strip[hidden] { display: none; }
+.sf-strip .da-rung svg { width: 24px; height: 24px; }
+.sf-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-acts > :not([hidden]) { flex: 1 1 40%; }
 .da-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 10px; }
 .da-sym { display: grid; place-items: center; min-height: 40px; padding: 0; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 72%, transparent); cursor: pointer; }
 .da-sym:hover { background: var(--bg); }

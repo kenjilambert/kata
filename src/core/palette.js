@@ -175,6 +175,88 @@ export const PRESETS = {
       { color: '#1a1a1a', weight: 1 },
     ],
   },
+  jacquard: {
+    label: 'Jacquard',
+    background: '#050417',
+    colors: [
+      { color: '#e53e46', weight: 3 },
+      { color: '#4a50b4', weight: 3 },
+      { color: '#7cc7dc', weight: 2 },
+      { color: '#aab2e4', weight: 2 },
+      { color: '#254879', weight: 2 },
+      { color: '#f3d9d2', weight: 1 },
+    ],
+  },
+  cianotipo: {
+    label: 'Cianótipo',
+    background: '#08131e',
+    colors: [
+      { color: '#1b9fdc', weight: 3 },
+      { color: '#0f6eb5', weight: 3 },
+      { color: '#e8eee2', weight: 2 },
+      { color: '#e6df86', weight: 2 },
+      { color: '#0d437c', weight: 2 },
+      { color: '#8fc9d6', weight: 1 },
+    ],
+  },
+  ameixa: {
+    label: 'Ameixa',
+    background: '#36062e',
+    colors: [
+      { color: '#fbfbd8', weight: 3 },
+      { color: '#cb3fa2', weight: 3 },
+      { color: '#e2324e', weight: 2 },
+      { color: '#f78fb0', weight: 2 },
+      { color: '#8fdcb8', weight: 2 },
+      { color: '#8a4fd6', weight: 1 },
+    ],
+  },
+  risografia: {
+    label: 'Risografia',
+    background: '#efe9df',
+    colors: [
+      { color: '#f59928', weight: 3 },
+      { color: '#f5589f', weight: 3 },
+      { color: '#2c2f6e', weight: 2 },
+      { color: '#462d27', weight: 2 },
+      { color: '#f9a9d2', weight: 2 },
+      { color: '#fadd9c', weight: 1 },
+    ],
+  },
+  brinquedo: {
+    label: 'Brinquedo',
+    background: '#17181b',
+    colors: [
+      { color: '#0a74f7', weight: 3 },
+      { color: '#2f9150', weight: 2 },
+      { color: '#f66840', weight: 2 },
+      { color: '#e6e4dc', weight: 2 },
+      { color: '#8a8c89', weight: 1 },
+    ],
+  },
+  fachada: {
+    label: 'Fachada',
+    background: '#0d0d10',
+    colors: [
+      { color: '#2c58d0', weight: 3 },
+      { color: '#ee5a4b', weight: 2 },
+      { color: '#f3f3f5', weight: 2 },
+      { color: '#a5dbe4', weight: 1 },
+      { color: '#152c7a', weight: 2 },
+    ],
+  },
+  gel: {
+    label: 'Gel',
+    background: '#f9faf6',
+    colors: [
+      { color: '#13b3c0', weight: 3 },
+      { color: '#ee5aa6', weight: 3 },
+      { color: '#f0503f', weight: 2 },
+      { color: '#e2a02f', weight: 2 },
+      { color: '#4a46b8', weight: 2 },
+      { color: '#94a63f', weight: 1 },
+    ],
+  },
 };
 
 export function pickWeighted(rng, entries) {

@@ -2,7 +2,7 @@
 // Vista isométrica (sem fuga), então sai em imagem, vídeo e SVG do mesmo jeito.
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const isSolid = (m) => m.k !== 'text' && m.k !== 'line' && m.k !== 'plate' && !m.key && typeof m.c !== 'undefined' && !['grid', 'axis', 'soft', 'fg', 'bg'].includes(m.c);
+const isSolid = (m) => m.k !== 'text' && m.k !== 'soft' && m.k !== 'line' && m.k !== 'plate' && !m.key && typeof m.c !== 'undefined' && !['grid', 'axis', 'soft', 'fg', 'bg'].includes(m.c);
 
 /** Contorno da peça em pontos, no sentido do relógio. */
 export function outlineOf(m, e = 1) {
@@ -55,6 +55,7 @@ export function spaceOf(marks, o, box, u, at = 0) {
   } else for (const m of inside) {
     const h = lift(m);
     if (m.k === 'line') m.p.forEach((p) => eat(...flat(...p), h));
+    else if (m.k === 'soft') continue;
     else if (m.k === 'text') {
       // a palavra inteira precisa caber, não só o começo dela
       const w = m.t.length * m.s * 0.56;

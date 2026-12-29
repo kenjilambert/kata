@@ -1,10 +1,11 @@
 // Azulejo e Mosaico em movimento. Os dois desenham em SVG; aqui cada peça é
 // recortada desse desenho e animada num canvas por cima dele. Uma volta sempre
 // termina como começou: o vídeo e o GIF fecham em loop.
-export const MOVES = ['turn', 'flip', 'swap', 'pulse', 'slide', 'build'];
+import { elasticCuts, elasticMap } from './elastic.js';
+export const MOVES = ['turn', 'flip', 'swap', 'pulse', 'slide', 'build', 'elastic'];
 export const ORDERS = ['diag', 'center', 'rows', 'random', 'together'];
 // quantos passos cada movimento dá até voltar ao começo
-const STEPS = { turn: 4, flip: 2, swap: 2, pulse: 1, slide: 2, build: 1 };
+const STEPS = { turn: 4, flip: 2, swap: 2, pulse: 1, slide: 2, build: 1, elastic: 1 };
 
 // laps: voltas por passo; spread: espera entre as peças; snap: arrancada;
 // bounce: passa do ponto e volta; grow: cresce (ou encolhe) no caminho; mess: bagunça a fila
@@ -24,6 +25,22 @@ export const chance = (i, salt) => {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
 
+// grid elástico: cada ordem é um jeito de a grade respirar
+const STRETCH = { diag: 'wave', center: 'focus', rows: 'steps', random: 'breathe', together: 'breathe' };
+function stretchOf(p, o, W, H, band) {
+  const line = (side, turn) => {
+    const n = Math.max(1, Math.round(side / band));
+    const map = elasticMap(elasticCuts(n, o.reverse ? 1 - p : p, { force: 1.5 * o.amount, move: STRETCH[o.order], seed: o.order === 'together' ? 2 : 5 + turn }));
+    return (v) => map(v / side) * side;
+  };
+  return [line(W, 0), line(H, 31)];
+}
+
+function stretched(c, [px, py]) {
+  const [x0, x1, y0, y1] = [px(c.x), px(c.x + c.s), py(c.y), py(c.y + c.s)];
+  return { a: 0, sx: (x1 - x0) / c.s, sy: (y1 - y0) / c.s, dx: (x0 + x1 - c.s) / 2 - c.x, dy: (y0 + y1 - c.s) / 2 - c.y };
+}
+
 // a vez de cada peça na onda, 0..1
 export function turnOf(cell, i, order, W, H) {
   const x = (cell.x + cell.s / 2) / W;
@@ -38,6 +55,7 @@ export function turnOf(cell, i, order, W, H) {
 /** Onde a peça está em `p` (0..1 da volta): deslocamento, giro e escala. */
 export function poseOf(cell, i, p, opts, W, H) {
   const o = { ...FEEL, ...opts };
+  if (o.move === 'elastic') return stretched(cell, stretchOf(p, o, W, H, cell.band || cell.s));
   // 0: velocidade constante; 0,5: suave; 1: parado, estalo, parado
   const n0 = o.snap <= 0.5 ? 1 + 4 * o.snap : 3 + 14 * (o.snap - 0.5);
   const ease = (t) => {
@@ -205,14 +223,16 @@ export function createTileMotion({ size, backdrop }) {
     const bare = svg.cloneNode(true);
     bare.querySelectorAll('.cell').forEach((el) => el.remove());
     svg.querySelectorAll('#background, svg > rect').forEach((el) => el.remove());
+    // esticada a peça cresce muito: a folha dela nasce maior pra borda não embaçar
+    const fine = motionState.move === 'elastic' ? Math.max(1, Math.min(2.5, Math.sqrt(7e6 / (W * H)))) : 1;
     const sheets = groups.map((ids) => {
       if (!ids.size) return null;
       const one = svg.cloneNode(true);
       one.querySelectorAll('.cell').forEach((el) => !ids.has(Number(el.dataset.i ?? -1)) && el.remove());
-      return raster(one, W, H);
+      return raster(one, Math.round(W * fine), Math.round(H * fine));
     });
     const [base, ...atlas] = await Promise.all([raster(bare, W, H), ...sheets]);
-    return { base, atlas, cells, W, H, wrap: again.length > 0 };
+    return { base, atlas, cells, W, H, fine, wrap: again.length > 0 };
   }
 
   // o desenho muda a cada passo de um slider: só o último pedido é montado
@@ -243,7 +263,7 @@ export function createTileMotion({ size, backdrop }) {
 
   function draw(p, g = ctx, w = canvas.width, h = canvas.height) {
     if (!art) return;
-    const { base, atlas, cells, W, H, wrap } = art;
+    const { base, atlas, cells, W, H, fine: z, wrap } = art;
     g.setTransform(w / W, 0, 0, h / H, 0, 0);
     g.clearRect(0, 0, W, H);
     const bg = backdrop?.();
@@ -252,6 +272,7 @@ export function createTileMotion({ size, backdrop }) {
       g.fillRect(0, 0, W, H);
     }
     g.drawImage(base, 0, 0);
+    const lines = motionState.move === 'elastic' && cells.length ? stretchOf(p, motionState, W, H, cells[0].band) : null;
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
       // 1 px de folga: a borda suave da peça vem inteira
@@ -261,7 +282,7 @@ export function createTileMotion({ size, backdrop }) {
       const sh = Math.ceil(c.y + c.s) + 1 - y;
       const pic = atlas[c.sheet];
       if (sw < 1 || sh < 1) continue;
-      const q = poseOf(c, i, p, motionState, W, H);
+      const q = lines ? stretched(c, lines) : poseOf(c, i, p, motionState, W, H);
       if (Math.abs(q.sx) < 0.004 || Math.abs(q.sy) < 0.004) continue;
       const mx = c.x + c.s / 2;
       const my = c.y + c.s / 2;
@@ -269,11 +290,11 @@ export function createTileMotion({ size, backdrop }) {
         const dx = Math.round(q.dx);
         const dy = Math.round(q.dy);
         const put = (tx, ty) => {
-          if (!c.loose) return g.drawImage(pic, x, y, sw, sh, x + tx, y + ty, sw, sh);
+          if (!c.loose) return g.drawImage(pic, x * z, y * z, sw * z, sh * z, x + tx, y + ty, sw, sh);
           g.save();
           g.translate(tx, ty);
           bend(g, c.loose);
-          g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
+          g.drawImage(pic, x * z, y * z, sw * z, sh * z, x, y, sw, sh);
           g.restore();
         };
         if (wrap) {
@@ -287,7 +308,7 @@ export function createTileMotion({ size, backdrop }) {
         continue;
       }
       if (!c.loose && !q.a && q.sx === 1 && q.sy === 1 && !q.dx && !q.dy) {
-        g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
+        g.drawImage(pic, x * z, y * z, sw * z, sh * z, x, y, sw, sh);
         continue;
       }
       const reach = c.far * Math.max(Math.abs(q.sx), Math.abs(q.sy));
@@ -301,8 +322,8 @@ export function createTileMotion({ size, backdrop }) {
           if (c.loose) {
             g.translate(-mx, -my);
             bend(g, c.loose);
-            g.drawImage(pic, x, y, sw, sh, x, y, sw, sh);
-          } else g.drawImage(pic, x, y, sw, sh, x - mx, y - my, sw, sh);
+            g.drawImage(pic, x * z, y * z, sw * z, sh * z, x, y, sw, sh);
+          } else g.drawImage(pic, x * z, y * z, sw * z, sh * z, x - mx, y - my, sw, sh);
           g.restore();
         }
     }

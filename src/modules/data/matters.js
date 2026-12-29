@@ -13,6 +13,9 @@ function print(r) {
   for (const m of r.marks) {
     if (m.key) continue; // a legenda sozinha não conta
     for (const f of FIELDS) if (m[f] != null && m[f] !== false) eat(m[f] === true ? 1 : m[f]);
+    if (m.q) m.q.forEach(eat);
+    if (m.pal) m.pal.forEach(eat);
+    for (const d of [m.data, m.more]) if (d?.length) for (let i = 0, by = Math.max(1, Math.floor(d.length / 900)); i < d.length; i += by) eat(d[i]);
     if (m.p) for (const p of m.k === 'loops' ? m.p.flat() : m.p) (eat(p[0]), eat(p[1]));
   }
   return h;
