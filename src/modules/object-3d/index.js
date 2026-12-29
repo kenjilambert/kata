@@ -5,6 +5,10 @@ import { arrangePanel } from '../../ui/steps.js';
 import { lastPhoto, lastPhotoId, rememberPhoto } from '../../core/lastPhoto.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
+import { createStageView, viewWord } from '../../ui/stageView.js';
+import { createOrbit } from '../../ui/controls/orbit.js';
+import { createDial } from '../../ui/controls/dial.js';
+import { createPad } from '../../ui/controls/pad.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
@@ -72,7 +76,7 @@ const L = {
     dither: 'Dither', blocks: 'Cor em blocos', mix: 'Quadrados trocados', invert: 'Inverter', light: 'Luz', ramp: 'Color ramp do objeto',
     bgTop: 'Fundo em cima', bgBottom: 'Fundo embaixo', ink: 'Tinta (linhas)', poster: 'Pôster', bgSplit: 'Corte do fundo',
     bgSoft: 'Suavidade do fundo', glow: 'Glow atrás', mirror: 'Espelhar o fundo', presetDefault: 'Padrão', presetCustom: 'Personalizado', presetEdited: 'editado', mNone: 'Sem', mH: 'Horizontal', mV: 'Vertical',
-    mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', framing: 'Enquadramento', az: 'Órbita', el: 'Altura da câmera',
+    mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', orbitBall: 'Girar a câmera', camPlace: 'Lugar', camTip: 'Na imagem: arraste pra girar, rodinha dá zoom, Shift muda de lugar.', camTouch: 'Na imagem: um dedo gira, dois dão zoom e mudam de lugar.', framing: 'Enquadramento', az: 'Órbita', el: 'Altura da câmera',
     fov: 'FOV', zoom: 'Zoom', roll: 'Inclinar', offX: 'Posição X', offY: 'Posição Y', yaw: 'Girar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Abrir e fechar', export: 'Exportar',
     png: 'PNG', record: 'Vídeo', stop: 'Parar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: deixe um movimento só. Pode ser embaralhar e desfazer, a câmera andando ou o giro sozinho (30°/s ou mais). Ele grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Seed',
@@ -106,7 +110,7 @@ const L = {
     dither: 'Dither', blocks: 'Blocky color', mix: 'Swapped squares', invert: 'Invert', light: 'Light', ramp: 'Object color ramp',
     bgTop: 'Background top', bgBottom: 'Background bottom', ink: 'Ink (lines)', poster: 'Poster', bgSplit: 'Background split',
     bgSoft: 'Background softness', glow: 'Glow behind', mirror: 'Mirror the background', presetDefault: 'Default', presetCustom: 'Custom', presetEdited: 'edited', mNone: 'None', mH: 'Horizontal', mV: 'Vertical',
-    mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', framing: 'Framing', az: 'Orbit', el: 'Camera height',
+    mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', orbitBall: 'Turn the camera', camPlace: 'Place', camTip: 'On the image: drag to turn, scroll to zoom, Shift moves it.', camTouch: 'On the image: one finger turns, two zoom and move it.', framing: 'Framing', az: 'Orbit', el: 'Camera height',
     fov: 'FOV', zoom: 'Zoom', roll: 'Tilt', offX: 'Position X', offY: 'Position Y', yaw: 'Rotate the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Open and close', export: 'Export',
     png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: leave a single motion on. It can be scramble and solve, the moving camera or auto spin (30°/s or more). It records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
@@ -512,6 +516,7 @@ export const objectModule = {
       queueMicrotask(() => (ok ? showToast(tl('presetLoaded')) : showToast(tl('linkBad'), { kind: 'error' })));
     }
     const sliders = {};
+    let orbit = null;
     // peças do painel que mudam sem refazer ele
     let exportSec = null;
     let pngBtn = null;
@@ -1164,7 +1169,8 @@ export const objectModule = {
 
     // --- helpers de controle ---
     function slider(key, min, max, step, { fmt, structural = true, scale = 1, label, soft = false } = {}) {
-      const s = createSlider({
+      // ângulo é um botão que gira
+      const s = (unit(fmt) && key !== 'fov' ? createDial : createSlider)({
         label: label ?? tl(key),
         soft,
         min,
@@ -1316,6 +1322,7 @@ export const objectModule = {
     }
     const pct = (v) => `${Math.round(v)}%`;
     const deg = (v) => `${v}°`;
+    const unit = (fmt) => fmt === deg;
 
     function selectedFaces() {
       return S.faceSel === 'all' ? FACE_KEYS.map((_, i) => i) : [FACE_KEYS.indexOf(S.faceSel)];
@@ -2112,12 +2119,38 @@ export const objectModule = {
       // ---- câmera e giro do objeto ----
       // isométrica não tem lente (nem vertigem)
       const isoWall = pzKind === 'mosaic' && S.wallView === 'iso';
+      const axis = (k) => ({ min: -100, max: 100, step: 1, value: Math.round(S[k] * 100), def: 0, unit: '%' });
+      const orbitRow = () => {
+        orbit = createOrbit({
+          label: tl('orbitBall'), turn: -S.az, elev: S.el, range: [-89, 89],
+          onStart: () => history.record(),
+          onChange: (a, e) => ((S.az = ((-a + 540) % 360) - 180), (S.el = e), showCam(), update(false)),
+          onEnd: () => history.record(),
+        });
+        const box = document.createElement('div');
+        box.className = 'da-cam';
+        const list = document.createElement('div');
+        list.className = 'da-views';
+        for (const id of Object.keys(VIEW)) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'da-chip';
+          b.textContent = viewWord(id);
+          b.classList.toggle('is-on', Math.round(S.az) === VIEW[id][0] && Math.round(S.el) === VIEW[id][1]);
+          b.addEventListener('click', () => (history.record(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })));
+          list.append(b);
+        }
+        box.append(orbit.el, list);
+        return box;
+      };
       const camEls = [
-        ...(still ? [] : [slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false })]),
-        slider('yaw', -180, 180, 1, { fmt: deg, structural: false }),
+        orbitRow(),
+        slider('zoom', 40, 300, 1, { fmt: pct, scale: 100, structural: false }),
+        hint(tl(matchMedia('(pointer: coarse)').matches ? 'camTouch' : 'camTip')),
         slider('az', -180, 180, 1, { fmt: deg, structural: false }),
         slider('el', -89, 89, 1, { fmt: deg, structural: false }),
-        slider('zoom', 40, 300, 1, { fmt: (v) => `${(v / 100).toFixed(2)}×`, scale: 100, structural: false }),
+        slider('yaw', -180, 180, 1, { fmt: deg, structural: false }),
+        ...(still ? [] : [slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false })]),
         ...(still || pzKind === 'mosaic' ? [] : [toggle('breathe', false)]),
         // à mão a câmera fica parada (quem gira é a pessoa)
         ...(handActive()
@@ -2131,8 +2164,10 @@ export const objectModule = {
       const frameEls = [
         ...(isoWall ? [] : [slider('fov', 10, 110, 1, { fmt: deg, structural: false })]),
         slider('roll', -180, 180, 1, { fmt: deg, structural: false }),
-        slider('offX', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
-        slider('offY', -100, 100, 1, { fmt: pct, scale: 100, structural: false }),
+        createPad({
+          label: tl('camPlace'), x: axis('offX'), y: axis('offY'),
+          onChange: (x, y) => ((S.offX = x / 100), (S.offY = y / 100), update(false)),
+        }).el,
       ];
       objPane.appendChild(createSection(tl('framing'), frameEls, { id: 'framing', collapsed: true }));
 
@@ -2403,6 +2438,58 @@ export const objectModule = {
       else usePhotos(files);
     });
 
+    // a mesma câmera na mão do Dataviz: rodinha, dois dedos, Shift e as vistas
+    const VIEW = { iso: [-45, 35], top: [0, 89], front: [0, 0], side: [-90, 0] };
+    const showCam = () => {
+      orbit?.set(-S.az, S.el);
+      for (const [k, scale] of [['az', 1], ['el', 1], ['yaw', 1], ['zoom', 100]]) if (sliders[k]) sliders[k].ctl.value = Math.round(S[k] * scale);
+      view.paint();
+    };
+    let flying = 0;
+    function flyTo(to) {
+      cancelAnimationFrame(flying);
+      const from = Object.fromEntries(Object.keys(to).map((k) => [k, S[k]]));
+      const t0 = performance.now();
+      const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const step = (now) => {
+        const p = quick ? 1 : Math.min(1, (now - t0) / 380);
+        const e = 1 - (1 - p) ** 3;
+        for (const k in to) {
+          const turns = k === 'az' || k === 'yaw';
+          const d = turns ? ((to[k] - from[k] + 540) % 360) - 180 : to[k] - from[k];
+          S[k] = turns ? ((from[k] + d * e + 540) % 360) - 180 : from[k] + d * e;
+          if (p === 1) S[k] = to[k];
+        }
+        showCam();
+        update(false);
+        if (p < 1) flying = requestAnimationFrame(step);
+        else (buildSidebar(), history.record());
+      };
+      flying = requestAnimationFrame(step);
+    }
+    const view = createStageView({
+      stage: previewWrap, area: () => canvas, range: [0.4, 3], history, views: ['iso', 'top', 'front'],
+      zoom: () => S.zoom,
+      setZoom: (z, u, v) => {
+        // o ponto embaixo do mouse não sai do lugar
+        const k = z / S.zoom;
+        const [mx, my] = [(u - 0.5) * 2, (0.5 - v) * 2];
+        S.offX = Math.max(-1, Math.min(1, mx - (mx - S.offX) * k));
+        S.offY = Math.max(-1, Math.min(1, my - (my - S.offY) * k));
+        S.zoom = z;
+        showCam();
+        update(false);
+      },
+      pan: (du, dv) => {
+        S.offX = Math.max(-1, Math.min(1, S.offX + du * 2));
+        S.offY = Math.max(-1, Math.min(1, S.offY - dv * 2));
+        update(false);
+      },
+      fly: (id) => flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 }),
+      home: () => flyTo({ az: DEFAULT_STATE.az, el: DEFAULT_STATE.el, yaw: DEFAULT_STATE.yaw, zoom: DEFAULT_STATE.zoom, offX: DEFAULT_STATE.offX, offY: DEFAULT_STATE.offY }),
+    });
+    previewWrap.classList.add('can-turn');
+
     // arrastar no preview gira a câmera (az/el), igual orbitar
     let drag = null;
     previewWrap.addEventListener('pointerdown', (e) => {
@@ -2415,8 +2502,7 @@ export const objectModule = {
       if (!drag) return;
       S.az = ((((drag.az - (e.clientX - drag.x) * 0.4 + 180) % 360) + 360) % 360) - 180;
       S.el = Math.max(-89, Math.min(89, drag.el + (e.clientY - drag.y) * 0.4));
-      if (sliders.az) sliders.az.ctl.value = Math.round(S.az);
-      if (sliders.el) sliders.el.ctl.value = Math.round(S.el);
+      showCam();
       update(false);
     });
     const endDrag = (e) => {
@@ -2427,6 +2513,7 @@ export const objectModule = {
     previewWrap.addEventListener('pointercancel', endDrag);
 
     buildSidebar();
+    view.paint();
     layout();
     update(true);
     engine.start();
@@ -2439,6 +2526,8 @@ export const objectModule = {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('fullscreenchange', onResize);
       offStage();
+      view.destroy();
+      cancelAnimationFrame(flying);
       window.removeEventListener('keydown', onHandKey);
     };
     cleanupLang = onLangChange(() => {

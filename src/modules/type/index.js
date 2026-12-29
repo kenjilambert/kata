@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
@@ -959,7 +960,7 @@ export const typeModule = {
               ? []
               : [
                   createStepper({ label: tl('echo'), min: 0, max: 6, step: 1, value: S.echo, onChange: (v) => { const flip = !S.echo !== !v; S.echo = v; update(); if (flip) buildSidebar(); } }).el,
-                  ...(S.echo ? [slider('echoGap', 5, 150, 5), createSlider({ label: tl('echoAngle'), min: 0, max: 355, step: 5, value: S.echoAngle, def: DEFAULT_STATE.echoAngle, formatValue: (v) => `${v}°`, onChange: (v) => ((S.echoAngle = v), update()) }).el] : []),
+                  ...(S.echo ? [slider('echoGap', 5, 150, 5), createDial({ label: tl('echoAngle'), min: 0, max: 355, step: 5, value: S.echoAngle, def: DEFAULT_STATE.echoAngle, onChange: (v) => ((S.echoAngle = v), update()) }).el] : []),
                 ]),
           ],
           { id: 'tp-layout' }

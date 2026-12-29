@@ -73,5 +73,9 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     put(fit(e.shiftKey ? Math.round(held.v / 15) * 15 : held.v));
   });
   for (const k of ['pointerup', 'pointercancel']) face.addEventListener(k, (e) => (held && e.stopPropagation(), done()));
-  return s;
+  return {
+    el,
+    get value() { return now; },
+    set value(v) { paint((now = v)); s.value = v; },
+  };
 }

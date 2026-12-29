@@ -7584,6 +7584,10 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .fx-line:hover .control-label { color: var(--text); }
 .fx-line:hover > .fx-pill, .fx-sw:hover > .fx-pill { border-color: var(--text); }
 .fx-line .control-label { margin: 0; font-size: 13px; font-weight: 600; }
+.da-fold.has-sw { position: relative; }
+.da-fold.has-sw > .da-fold-head { padding-left: 38px; }
+.da-fold.has-sw > .fx-sw { top: 9px; }
+.sw-row[hidden] { display: none; }
 .is-kid { margin-left: 13px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--accent-2) 60%, transparent); }
 .fx-head { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .ph-fold-box.has-sw { position: relative; }
@@ -7703,3 +7707,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .vt-canvas.can-turn.is-held, .vt-canvas.can-pan:active { cursor: grabbing; }
 .vt-canvas.can-pan { cursor: move; }
 @media (max-width: 768px) { .orbit { width: 128px; height: 128px; } .da-views { grid-template-columns: 1fr 1fr; } .da-views .da-chip { min-height: 44px; } .da-pill { right: 8px; top: 8px; bottom: auto; } .da-pill .is-view, .da-pill-set:last-child > button:not(.da-pill-now) { display: none; } .da-pill button { height: 40px; min-width: 44px; } }
+.vt-preview-wrap.can-turn { cursor: grab; touch-action: none; }
+.vt-preview-wrap.can-move { cursor: move; touch-action: none; }
+.vt-preview-wrap.is-panning, .vt-preview-wrap.can-turn:active { cursor: grabbing; }
+@media (max-width: 768px) { .vt-preview-wrap > .da-pill { top: auto; bottom: 8px; } }

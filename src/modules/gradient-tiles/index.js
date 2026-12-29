@@ -1,4 +1,6 @@
 import { cleanForms } from '../../core/shapeForm.js';
+import { switchOne } from '../../ui/switchList.js';
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_RANGES, FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
@@ -526,7 +528,7 @@ export const gradientTilesModule = {
       const p = G.mesh[i];
       const mine = [];
       if (p) {
-        const live = (key, label, min, max, get, set, unit) => createSlider({ label: tl(label), min, max, step: 1, value: get(p[key]), formatValue: (v) => v + unit, onChange: (v) => ((p[key] = set(v)), applyOptions()) }).el;
+        const live = (key, label, min, max, get, set, unit) => (unit === '°' ? createDial : createSlider)({ label: tl(label), min, max, step: 1, value: get(p[key]), formatValue: (v) => v + unit, onChange: (v) => ((p[key] = set(v)), applyOptions()) }).el;
         const inks = document.createElement('div');
         inks.className = 'gm-inks';
         [...G.colors.map((c, n) => [n, c.color]), [-1, patternState.background]].forEach(([n, hex]) => {
@@ -751,6 +753,8 @@ export const gradientTilesModule = {
 
       // desenhos com faixas têm quantidade e centro; as manchas têm tamanho
       const G = gradientState;
+      // zero é desligado: a linha é uma chave, e o controle abre com ela ligada
+      const some = (key, max, start) => switchOne('gradient-tiles:' + key, { label: tl(key), min: 0, max, unit: '%', def: 0, start }, () => Math.round(G[key] * 100), (v) => (G[key] = v / 100), applyOptions);
       const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(G[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { G[key] = v / 100; applyOptions(); }, ...more }).el;
       const whole = (key, min, max, formatValue = String) => createSlider({ label: tl(key), min, max, step: 1, value: G[key], formatValue, onChange: (v) => { G[key] = v; applyOptions(); } }).el;
       // fora das manchas, o tamanho delas só conta quando elas entortam a forma
@@ -791,13 +795,12 @@ export const gradientTilesModule = {
           },
         }).el,
         // no círculo não há lado: girar não muda nada
-        ...(['circle', 'mesh'].includes(G.form) ? [] : [createSlider({
+        ...(['circle', 'mesh'].includes(G.form) ? [] : [createDial({
           label: t('gradientDirectionLabel'),
           min: 0,
           max: 359,
           step: 1,
           value: gradientState.direction,
-          formatValue: (v) => `${v}°`,
           onChange: (value) => {
             gradientState.direction = value;
             applyOptions();
@@ -825,7 +828,7 @@ export const gradientTilesModule = {
         pct('contrast', 10, 600, { soft: true, def: 100 }),
         pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}` }),
         ...(G.form === 'mesh' ? [] : [whole('levels', 0, 12, (v) => (v < 2 ? tl('smooth') : String(v)))]),
-        ...(G.smooth ? [] : [pct('jitter', 0, 200, { soft: true, def: 0 }), pct('minSize', 0, 100), pct('empty', 0, 95)]),
+        ...(G.smooth ? [] : [some('jitter', 200, 40), pct('minSize', 0, 100), some('empty', 95, 25)]),
         ...(G.form === 'mesh' ? [] : [whole('colorLoop', 1, 12)]),
         ...(G.smooth ? [] : [createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el]),
       ], { id: 'gr-tone' }));

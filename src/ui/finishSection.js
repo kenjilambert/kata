@@ -1,14 +1,19 @@
-// A parte Acabamento do painel: a mesma em Textura, Fontes e Ilusão.
-import { createSlider } from './controls/slider.js';
+// A parte Acabamento do painel: a mesma em toda aba. Cada acabamento tem uma
+// chave de ligar; o que depende dele só aparece embaixo, com ele ligado.
+import { createSwitchList } from './switchList.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
+import { switchPill } from '../modules/studio/fxRows.js';
 import { getLang } from '../core/i18n.js';
-import { FINISH, FINISH_LIVE, FINISH_ZERO, FINISH_GROUPS, FINISH_READY, finishOn, finishNeeds } from '../core/finish.js';
+import { FINISH, FINISH_LIVE, FINISH_ZERO, FINISH_GROUPS, FINISH_READY, FINISH_NEEDS, finishOn, finishNeeds } from '../core/finish.js';
 
 const WORDS = {
   pt: { title: 'Acabamento', over: 'Por cima de tudo', clear: 'Limpar acabamento', ready: 'Prontos', move: 'Movimento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
   en: { title: 'Finishing', over: 'Over everything', clear: 'Clear finishing', ready: 'Ready-made', move: 'Motion', svg: 'SVG leaves without the finishing. PNG, GIF and video keep it.' },
 };
+// estes não são de ligar: zero é o lugar deles, e se acerta pros dois lados
+const PLAIN = new Set(['fZoom', 'fTurn', 'fLite', 'fCon', 'fSat', 'fHue']);
+const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
 let open = false; // fica como a pessoa deixou
 let group = '';
 
@@ -16,32 +21,35 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
   const w = WORDS[getLang()] || WORDS.pt;
   const en = getLang() === 'en' ? 1 : 0;
   let was = finishOn(state);
-  const rows = {};
   const LIVE = FINISH_LIVE.map(([k]) => k);
-  // o que se mexe só aparece com algo ligado e a arte em movimento
-  const shown = () => {
-    const live = finishOn(state) && moves();
-    for (const k in rows) rows[k].hidden = (LIVE.includes(k) && !live) || !finishNeeds(state, k);
-    for (const g of groups) g.paint(live);
-  };
-  const groups = [];
-  [...FINISH, ...FINISH_LIVE.filter(([k]) => hears || k !== 'fHear')].forEach(([k, ...names]) => {
-    const [, , min, max, unit] = names;
-    rows[k] = createSlider({
-      label: names[en], min, max, step: 1, soft: max > 200, value: state[k] ?? FINISH_ZERO[k], def: FINISH_ZERO[k], formatValue: (v) => `${v}${unit}`,
-      onChange: (v) => {
-        state[k] = v;
-        update();
-        shown();
-        // o aviso e o botão de limpar só existem com algo ligado
-        const on = finishOn(state);
-        if (on !== was) ((was = on), (foot.hidden = !on));
-        markReady();
-      },
-    }).el;
+  const isLive = () => finishOn(state) && moves();
+  const list = createSwitchList({
+    id: 'finish' + (over ? '-over' : ''),
+    defs: [...FINISH, ...FINISH_LIVE.filter(([k]) => hears || k !== 'fHear')].map(([k, pt, eng, min, max, unit, luck]) => ({
+      k, label: en ? eng : pt, min, max, unit, def: FINISH_ZERO[k],
+      // nasce no meio do que já fica bonito
+      start: luck ? Math.round((luck[0] + luck[1]) / 2) : Math.round(max / 2),
+      plain: PLAIN.has(k), kid: k in FINISH_NEEDS, flat: k === 'fFps', look: LOOK[k],
+    })),
+    get: (k) => state[k] ?? FINISH_ZERO[k],
+    put: (k, v) => (state[k] = v),
+    // o que se mexe só aparece com algo ligado e a arte em movimento
+    needs: (k) => (!LIVE.includes(k) || isLive()) && finishNeeds(state, k),
+    changed: () => (update(), shown()),
   });
+  const groups = [];
+  const shown = () => {
+    list.sync();
+    const live = isLive();
+    for (const g of groups) g.paint(live);
+    // o aviso e o botão de limpar só existem com algo ligado
+    const on = finishOn(state);
+    if (on !== was) ((was = on), (foot.hidden = !on));
+    markReady();
+  };
   // uma categoria aberta por vez; a fechada conta quantos ajustes tem ligados
-  for (const [id, pt, eng, keys] of [...FINISH_GROUPS, ['live', w.move, w.move, LIVE]]) {
+  for (const [id, pt, eng, all] of [...FINISH_GROUPS, ['live', w.move, w.move, LIVE]]) {
+    const keys = all.filter((k) => list.rows[k]);
     const wrap = document.createElement('div');
     wrap.className = 'da-fold';
     const head = document.createElement('button');
@@ -54,16 +62,25 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     head.append(name, count);
     const body = document.createElement('div');
     body.className = 'da-fold-body';
-    body.append(...keys.filter((k) => rows[k]).map((k) => rows[k]));
+    body.append(...keys.map((k) => list.rows[k]));
     wrap.append(head, body);
     const show = () => ((body.hidden = group !== id), head.setAttribute('aria-expanded', String(group === id)));
     head.addEventListener('click', () => ((group = group === id ? '' : id), groups.forEach((g) => g.show())));
+    let sw = null;
     groups.push({
       el: wrap, show,
       paint(live) {
         wrap.hidden = id === 'live' && !live;
-        const n = keys.filter((k) => state[k] && state[k] !== FINISH_ZERO[k] && finishNeeds(state, k)).length;
+        const n = list.count(keys);
         count.textContent = n ? String(n) : '';
+        // a chave do grupo apaga tudo dele e acende de novo o que estava
+        if (n) list.forget(keys);
+        const want = n > 0 || list.waiting(keys);
+        wrap.classList.toggle('has-sw', want);
+        if (!want) return (sw?.remove(), (sw = null));
+        const next = switchPill(n > 0, en ? eng : pt, (on) => (list.turnAll(keys, on), wrap.querySelector(':scope > .fx-sw')?.focus({ preventScroll: true })));
+        sw ? sw.replaceWith(next) : wrap.append(next);
+        sw = next;
       },
     });
     show();
@@ -94,9 +111,6 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     });
     ready.append(b);
   }
-  markReady();
-  const els = [ready, ...extra, ...groups.map((g) => g.el)];
-  shown();
   const foot = document.createElement('div');
   foot.className = 'ob-stack';
   foot.hidden = !was;
@@ -107,8 +121,10 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     foot.appendChild(p);
   }
   foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
+  const els = [ready, ...extra, ...groups.map((g) => g.el)];
+  shown();
   const box = createSection(over ? w.over : w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
   // o movimento pode ter sido ligado noutra parte do painel
-  for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, shown);
+  for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, () => list.sync());
   return box;
 }

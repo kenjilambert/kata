@@ -4204,7 +4204,9 @@ export const studioModule = {
       const wipe = createButton({ label: tl('clearAll'), onClick: clearAll }).el;
       const add = createButton({ label: tl('addNew'), variant: 'primary', onClick: () => (panels.show('main'), toPage('add')) }).el;
       const head = narrow.matches ? div('ph-top-head', labelOf(tl('layersT')), add) : div('ph-top-head', div('ph-top-t', panels.grip('layers', 'spMoveLayers'), labelOf(tl('layersT')), panels.foldBtn('fold')), add);
-      return div('ph-top', div('ph-top-a', head, foot), layerRows(), div('ph-top-b', ...manyEls(), isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100), wipe));
+      // ajustando efeito, o espaço é dos controles dele; clicou numa camada, a mistura volta
+      const tuning = !narrow.matches && sideTab === 'fx' && !lots && !picks;
+      return div('ph-top', div('ph-top-a', head, foot), layerRows(), tuning ? null : div('ph-top-b', ...manyEls(), isBase(l) ? null : blendPick(l), slider(l, 'op', tl('op'), 0, 100, 1, '%', 100), wipe));
     }
     function manyBtn() {
       const b = iconBtn('many', tl('many'), () => {

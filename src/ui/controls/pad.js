@@ -72,5 +72,7 @@ export function createPad({ label, x, y, down = false, flip = false, onChange })
   name.textContent = label;
   el.append(name, box, nums);
   paint();
-  return { el };
+  // de fora: mostra o lugar novo sem avisar ninguém
+  const set = (nx, ny) => (Object.assign(at, { x: fit(x, nx), y: fit(y, ny) }), (sx.value = at.x), (sy.value = at.y), paint());
+  return { el, set };
 }

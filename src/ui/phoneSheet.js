@@ -53,7 +53,7 @@ const I = {
 };
 const ICONS = {
   format: PHONE_ICON.format, theme: I.palette, reference: I.image, grid: I.grid, detail: I.detail, fill: I.fill, gradient: I.gradient, shapes: I.shapes, colors: PHONE_ICON.colors,
-  harmony: I.mix, appearance: I.eye, presets: PHONE_ICON.presets, source: I.image, 'type:source': I.text, 'sound:source': I.sound, effects: PHONE_ICON.fx, audio: PHONE_ICON.light, 'snd-look': I.bars, 'snd-detail': I.detail, finish: I.finish, loose: I.apart, 'vid-picture': I.half, 'vid-detail': I.detail, 'gr-tone': I.half,
+  harmony: I.mix, appearance: I.eye, presets: PHONE_ICON.presets, source: I.image, 'type:source': I.text, 'sound:source': I.sound, effects: PHONE_ICON.fx, audio: PHONE_ICON.light, 'snd-look': I.bars, 'snd-detail': I.detail, finish: I.finish, loose: I.apart, 'vid-crop': I.frame, 'vid-picture': I.half, 'vid-detail': I.detail, 'gr-tone': I.half,
   'tx-texture': PHONE_ICON.fx, 'tx-adjust': PHONE_ICON.light, 'tx-dist': I.wave, 'tx-paint': PHONE_ICON.brush, 'tx-mask': I.text, 'tx-motion': PHONE_ICON.motion,
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,

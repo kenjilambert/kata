@@ -82,12 +82,12 @@ export const FINISH = [
 /** Como as linhas se juntam no painel. */
 export const FINISH_GROUPS = [
   ['frame', 'Enquadrar', 'Framing', ['fZoom', 'fTurn', 'fFold', 'fFrom']],
-  ['bend', 'Distorcer', 'Distort', ['fElas', 'fElasC', 'fElasR', 'fElasStep', 'fElasS', 'fLiquid', 'fLiquidN', 'fSmear', 'fSmearN', 'fSmearTurn', 'fMelting', 'fMeltingN', 'fSwirl', 'fBulge', 'fSlice', 'fSliceN', 'fSliceTurn', 'fSliceSpin', 'fSliceZoom', 'fSliceHue', 'fWave', 'fShake', 'fPix', 'fSplit', 'fBlur']],
+  ['color', 'Cor', 'Color', ['fLite', 'fCon', 'fSat', 'fHue']],
   ['light', 'Luz', 'Light', ['fGlow', 'fStar', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
+  ['bend', 'Distorcer', 'Distort', ['fElas', 'fElasC', 'fElasR', 'fElasStep', 'fElasS', 'fLiquid', 'fLiquidN', 'fSmear', 'fSmearN', 'fSmearTurn', 'fMelting', 'fMeltingN', 'fSwirl', 'fBulge', 'fSlice', 'fSliceN', 'fSliceTurn', 'fSliceSpin', 'fSliceZoom', 'fSliceHue', 'fWave', 'fShake', 'fPix', 'fSplit', 'fBlur']],
   ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fMelt', 'fDot', 'fFps']],
   ['cloth', 'Tecido', 'Fabric', ['fLoom', 'fLoomN', 'fComb', 'fKnit']],
   ['old', 'Máquina antiga', 'Old machine', ['fBits', 'fTube', 'fTape', 'fAge', 'fDust']],
-  ['color', 'Cor', 'Color', ['fLite', 'fCon', 'fSat', 'fHue']],
 ];
 /** Acabamentos prontos: um clique, e os controles mostram do que é feito. */
 export const FINISH_READY = [

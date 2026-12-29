@@ -1,6 +1,8 @@
 // Aba Ilusão (ilusão de ótica): figuras de ilusão de ótica, animadas, nas cores do tema do
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
+import { switchOne } from '../../ui/switchList.js';
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
@@ -1206,7 +1208,7 @@ export const illusionModule = {
         if (S.mixWay !== 'invert')
           mixEls.push(createStepper({ label: tl('mn_' + S.mixWay), min: S.mixWay === 'shape' || S.mixWay === 'turns' ? 1 : 2, max: 12, step: 1, value: S.mixN, onChange: (v) => ((S.mixN = v), update()) }).el);
         if (S.mixWay === 'halves')
-          mixEls.push(createSlider({ label: tl('mixAngle'), min: 0, max: 180, step: 5, value: S.mixAngle, def: DEFAULT_STATE.mixAngle, formatValue: (v) => `${v}°`, onChange: (v) => ((S.mixAngle = v), update()) }).el);
+          mixEls.push(createDial({ label: tl('mixAngle'), min: 0, max: 180, step: 5, value: S.mixAngle, def: DEFAULT_STATE.mixAngle, onChange: (v) => ((S.mixAngle = v), update()) }).el);
         if (S.mixWay === 'shape') {
           const nS = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
           mixEls.push(createStepper({ label: tl('mixShape'), min: 1, max: nS, step: 1, value: Math.min(S.mixShape, nS), onChange: (v) => ((S.mixShape = v), update()) }).el);
@@ -1245,7 +1247,7 @@ export const illusionModule = {
         drawEls.push(
           createStepper({ label: tl('infCells'), min: 2, max: 10, step: 1, value: S.infCells, onChange: (v) => ((S.infCells = v), update()) }).el,
           seg('infStep', [{ value: 2, label: '½' }, { value: 3, label: '⅓' }, { value: 1.5, label: '⅔' }]),
-          createSlider({ label: tl('infTurn'), min: 0, max: 45, step: 1, value: S.infTurn, def: DEFAULT_STATE.infTurn, formatValue: (v) => `${v}°`, onChange: (v) => ((S.infTurn = v), update()) }).el,
+          createDial({ label: tl('infTurn'), min: 0, max: 45, step: 1, value: S.infTurn, def: DEFAULT_STATE.infTurn, onChange: (v) => ((S.infTurn = v), update()) }).el,
           hint(tl('infHint'))
         );
       } else {
@@ -1399,18 +1401,26 @@ export const illusionModule = {
       pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look' }));
 
       // efeitos: valem pra qualquer figura
-      const fxEls = [createSlider({ label: tl('trail'), min: 0, max: 100, step: 5, value: S.trail, def: DEFAULT_STATE.trail, formatValue: (v) => `${v}%`, onChange: (v) => ((S.trail = v), update(), (v > 0) !== fxEls.trailOn && buildSidebar()) }).el];
-      fxEls.trailOn = S.trail > 0;
-      if (S.trail > 0) fxEls.push(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) }))));
-      fxEls.push(createSlider({ label: tl('slices'), min: 0, max: 100, step: 5, value: S.slices, def: DEFAULT_STATE.slices, formatValue: (v) => `${v}%`, onChange: (v) => ((S.slices = v), update(), (v > 0) !== fxEls.slOn && buildSidebar()) }).el);
-      fxEls.slOn = S.slices > 0;
+      const some = (k, max, start, more) => switchOne('illusion:' + k, { label: tl(k), min: 0, max, unit: '%', def: 0, start }, () => S[k], (v) => (S[k] = v), () => {
+        update();
+        // o que depende dele aparece e some junto
+        if (more && S[k] > 0 !== more.on) buildSidebar();
+      });
+      const under = (...els) => {
+        const box = document.createElement('div');
+        box.className = 'is-kid ob-stack';
+        box.append(...els);
+        return box;
+      };
+      const fxEls = [some('trail', 100, 40, { on: S.trail > 0 })];
+      if (S.trail > 0) fxEls.push(under(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) })))));
+      fxEls.push(some('slices', 100, 50, { on: S.slices > 0 }));
       if (S.slices > 0)
-        fxEls.push(
+        fxEls.push(under(
           createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
           seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
-        );
-      fxEls.push(createSlider({ label: tl('warp'), min: 0, max: 600, step: 1, soft: true, value: S.warp, def: DEFAULT_STATE.warp, formatValue: (v) => `${v}%`, onChange: (v) => ((S.warp = v), update()) }).el);
-      fxEls.push(createSlider({ label: tl('misreg'), min: 0, max: 500, step: 1, soft: true, value: S.misreg, def: DEFAULT_STATE.misreg, formatValue: (v) => `${v}%`, onChange: (v) => ((S.misreg = v), update()) }).el, hint(tl('fxHint')));
+        ));
+      fxEls.push(some('warp', 600, 120), some('misreg', 500, 120), hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
       pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, moves: () => S.motion }));
 

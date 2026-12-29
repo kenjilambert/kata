@@ -1,4 +1,6 @@
 import { withWhy } from '../../core/whyFailed.js';
+import { switchOne } from '../../ui/switchList.js';
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
@@ -1038,6 +1040,8 @@ export const soundTilesModule = {
       // ver comentário grandão em engine.js sobre colorResponse), suavização
       // (repassada direto pro AnalyserNode.smoothingTimeConstant — sem isso
       // o padrão "treme" quadro a quadro) e o eixo das barras.
+      // zero é desligado: a linha é uma chave, e o controle abre com ela ligada
+      const some = (key, max, start) => switchOne('sound-tiles:' + key, { label: tl(key), min: 0, max, unit: '%', def: 0, start }, () => Math.round(soundState[key] * 100), (v) => (soundState[key] = v / 100), applyOptionsAndMaybePalette);
       const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(soundState[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { soundState[key] = v / 100; applyOptionsAndMaybePalette(); }, ...more }).el;
       const look = soundState.look;
       const striped = ['bars', 'middle', 'line'].includes(look);
@@ -1046,7 +1050,7 @@ export const soundTilesModule = {
         ...(striped ? [createSlider({ label: tl('gap'), min: 0, max: 8, step: 1, value: soundState.gap, formatValue: (v) => (v ? tl('every').replace('{n}', v + 1) : tl('none')), onChange: (v) => { soundState.gap = v; applyOptionsAndMaybePalette(); } }).el] : []),
         ...(look === 'scatter' ? [createSlider({ label: tl('block'), min: 1, max: 16, step: 1, value: soundState.block, onChange: (v) => { soundState.block = v; applyOptionsAndMaybePalette(); } }).el] : []),
         ...(look === 'line' ? [pct('thick', 1, 100)] : []),
-        ...(look === 'circle' ? [pct('hole', 0, 100), createSlider({ label: tl('spin'), min: 0, max: 360, step: 1, value: soundState.spin, formatValue: (v) => `${v}°`, onChange: (v) => { soundState.spin = v; applyOptionsAndMaybePalette(); } }).el] : []),
+        ...(look === 'circle' ? [pct('hole', 0, 100), createDial({ label: tl('spin'), min: 0, max: 360, step: 1, value: soundState.spin, onChange: (v) => { soundState.spin = v; applyOptionsAndMaybePalette(); } }).el] : []),
       ];
       sidebar.appendChild(createSection(tl('look'), lookElements, { id: 'snd-look' }));
       const audioElements = [
@@ -1105,21 +1109,10 @@ export const soundTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
-        createSlider({
-          label: t('videoTrailLabel'),
-          min: 0,
-          max: 95,
-          step: 1,
-          value: Math.round(soundState.trail * 100),
-          formatValue: (v) => `${v}%`,
-          onChange: (value) => {
-            soundState.trail = value / 100;
-            applyOptionsAndMaybePalette();
-          },
-        }).el,
+        switchOne('sound-tiles:trail', { label: t('videoTrailLabel'), min: 0, max: 95, unit: '%', def: 0, start: 50 }, () => Math.round(soundState.trail * 100), (v) => (soundState.trail = v / 100), applyOptionsAndMaybePalette),
         striped &&
           createSelect({
-          label: t('symmetryTypeLabel'),
+          label: t('symmetryLabel'),
           options: ['none', 'mirror-h', 'mirror-full'].map((value) => ({ value, label: t(`symmetry_${value}`) })),
           value: soundState.symmetry,
           onChange: (value) => {
@@ -1130,7 +1123,7 @@ export const soundTilesModule = {
       ];
       audioElements.splice(3, 0, pct('rise', 2, 100), pct('fall', 1, 100), pct('floor', 0, 100));
       sidebar.appendChild(createSection(t('soundAudioSection'), audioElements.filter(Boolean), { id: 'audio' }));
-      sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), ...(soundState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'snd-detail' }));
+      sidebar.appendChild(createSection(tl('detail'), [pct('contrast', 10, 600, { soft: true, def: 100 }), ...(soundState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), some('jitter', 200, 40), some('empty', 95, 25)], { id: 'snd-detail' }));
       const finishBox = createFinishSection({ state: soundState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true, hears: true });
 
       // o mesmo seletor de tema de todas as abas

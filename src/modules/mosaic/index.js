@@ -1,4 +1,5 @@
 import { showToast } from '../../ui/toast.js';
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { LOOSE, rollLoose } from '../../core/loose.js';
 import { createLooseSection } from '../../ui/looseSection.js';
@@ -988,13 +989,12 @@ export const mosaicModule = {
             );
           } else if (SHAPES_WITH_ANGLE.includes(state.densityMask.shape)) {
             maskElements.push(
-              createSlider({
+              createDial({
                 label: t('mosaicAngleLabel'),
                 min: 0,
                 max: 359,
                 step: 1,
                 value: state.densityMask.angleDeg,
-                formatValue: (v) => `${v}°`,
                 onChange: (value) => {
                   state.densityMask.angleDeg = value;
                   scheduleRender();

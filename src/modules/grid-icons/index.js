@@ -1,4 +1,5 @@
 import { rollLoose } from '../../core/loose.js';
+import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { createLooseSection } from '../../ui/looseSection.js';
 import { PRESETS, clonePreset } from '../../core/palette.js';
@@ -2591,13 +2592,12 @@ export const gridIconsModule = {
         fillElements.push(gradientFillToggle.el);
 
         if (state.gradientFillEnabled) {
-          const gradientFillAngleSlider = createSlider({
+          const gradientFillAngleSlider = createDial({
             label: t('gradientFillAngleLabel'),
             min: 0,
             max: 345,
             step: 15,
             value: state.gradientFillAngle,
-            formatValue: (v) => `${v}°`,
             onChange: (value) => {
               state.gradientFillAngle = value;
               render();

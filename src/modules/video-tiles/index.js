@@ -1,7 +1,10 @@
 import { withWhy } from '../../core/whyFailed.js';
+import { switchOne } from '../../ui/switchList.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
+import { createStageView } from '../../ui/stageView.js';
+import { createPad } from '../../ui/controls/pad.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
@@ -128,7 +131,7 @@ const L = {
   pt: {
     picture: 'Imagem', sees: 'O que vira forma', light: 'Luz', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
     bright: 'Brilho', contrast: 'Contraste', cut: 'Esconder o escuro', levels: 'Níveis de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Contínuo',
-    zoom: 'Zoom', panX: 'Posição X', panY: 'Posição Y',
+    zoom: 'Zoom', crop: 'Enquadrar', place: 'Lugar', cropTip: 'Na imagem: arraste pra mudar de lugar, rodinha dá zoom.', cropTouch: 'Na imagem: um dedo muda de lugar, dois dão zoom.',
     detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Grão', empty: 'Células vazias',
     camDenied: 'A câmera foi bloqueada. Libere o acesso nas permissões do navegador.',
     camNotFound: 'Nenhuma câmera encontrada.',
@@ -145,7 +148,7 @@ const L = {
   en: {
     picture: 'Picture', sees: 'What becomes shapes', light: 'Light', edges: 'Outline', motion: 'Movement', gain: 'Strength',
     bright: 'Brightness', contrast: 'Contrast', cut: 'Hide the darks', levels: 'Light levels', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'Smooth',
-    zoom: 'Zoom', panX: 'Position X', panY: 'Position Y',
+    zoom: 'Zoom', crop: 'Crop', place: 'Place', cropTip: 'On the image: drag to move it, scroll to zoom.', cropTouch: 'On the image: one finger moves it, two zoom.',
     detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
     camDenied: 'Camera blocked. Allow access in the browser permissions.',
     camNotFound: 'No camera found.',
@@ -213,6 +216,8 @@ export const videoTilesModule = {
     resultTitle.className = 'mo-result-title';
     resultTitle.textContent = t('videoResultTitle');
 
+    let zoomBar = null;
+    let placePad = null;
     const previewWrap = document.createElement('div');
     previewWrap.className = 'vt-preview-wrap';
     const canvas = document.createElement('canvas');
@@ -774,36 +779,32 @@ export const videoTilesModule = {
       });
       sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
 
+      // zero é desligado: a linha é uma chave, e o controle abre com ela ligada
+      const some = (key, max, start) => switchOne('video-tiles:' + key, { label: tl(key), min: 0, max, unit: '%', def: 0, start }, () => Math.round(videoState[key] * 100), (v) => (videoState[key] = v / 100), applyOptionsAndMaybePalette);
       const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(videoState[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { videoState[key] = v / 100; applyOptionsAndMaybePalette(); }, ...more }).el;
       const pictureElements = [
         createSegmented({ label: tl('sees'), options: SEES.map((v) => ({ value: v, label: tl(v) })), value: videoState.sees, onChange: (v) => { history.record(); videoState.sees = v; buildSidebar(); applyOptionsAndMaybePalette(); } }).el,
         ...(videoState.sees !== 'light' ? [pct('gain', 10, 800, { soft: true, def: 100 })] : []),
         pct('bright', -100, 100),
         pct('contrast', 10, 600, { soft: true, def: 100 }),
-        pct('cut', 0, 100),
+        some('cut', 100, 30),
         createSlider({ label: tl('levels'), min: 1, max: 12, step: 1, value: videoState.levels || 1, formatValue: (v) => (v > 1 ? String(v) : tl('smooth')), onChange: (v) => { videoState.levels = v > 1 ? v : 0; applyOptionsAndMaybePalette(); } }).el,
         pct('vivid', 0, 500, { soft: true, def: 100 }),
-        pct('sharp', 0, 500, { soft: true, def: 0 }),
-        pct('zoom', 100, 800, { soft: true, def: 100 }),
-        pct('panX', 0, 100),
-        pct('panY', 0, 100),
+        some('sharp', 500, 100),
       ];
+      // o enquadramento: na imagem, arrastar muda de lugar e a rodinha dá zoom
+      const spot = (k) => ({ min: 0, max: 100, step: 1, value: Math.round(videoState[k] * 100), def: 50, unit: '%' });
+      zoomBar = createSlider({ label: tl('zoom'), min: 100, max: 800, step: 1, soft: true, def: 100, value: Math.round(videoState.zoom * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.zoom = v / 100), view.paint(), applyOptionsAndMaybePalette()) });
+      placePad = createPad({ label: tl('place'), x: spot('panX'), y: spot('panY'), down: true, onChange: (x, y) => ((videoState.panX = x / 100), (videoState.panY = y / 100), applyOptionsAndMaybePalette()) });
+      const tip = document.createElement('p');
+      tip.className = 'control-hint';
+      tip.textContent = tl(matchMedia('(pointer: coarse)').matches ? 'cropTouch' : 'cropTip');
+      sidebar.appendChild(createSection(tl('crop'), [zoomBar.el, tip, placePad.el], { id: 'vid-crop' }));
       sidebar.appendChild(createSection(tl('picture'), pictureElements, { id: 'vid-picture' }));
       const effectsElements = [
-        createSlider({
-          label: t('videoTrailLabel'),
-          min: 0,
-          max: 95,
-          step: 1,
-          value: Math.round(videoState.trail * 100),
-          formatValue: (v) => `${v}%`,
-          onChange: (value) => {
-            videoState.trail = value / 100;
-            applyOptionsAndMaybePalette();
-          },
-        }).el,
+        switchOne('video-tiles:trail', { label: t('videoTrailLabel'), min: 0, max: 95, unit: '%', def: 0, start: 50 }, () => Math.round(videoState.trail * 100), (v) => (videoState.trail = v / 100), applyOptionsAndMaybePalette),
         createSelect({
-          label: t('symmetryTypeLabel'),
+          label: t('symmetryLabel'),
           options: SYMMETRY_VALUES.map((value) => ({ value, label: t(`symmetry_${value}`) })),
           value: videoState.symmetry,
           onChange: (value) => {
@@ -813,7 +814,7 @@ export const videoTilesModule = {
         }).el,
       ];
       sidebar.appendChild(createSection(t('videoEffectsSection'), effectsElements, { id: 'effects' }));
-      sidebar.appendChild(createSection(tl('detail'), [...(videoState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), pct('jitter', 0, 200, { soft: true, def: 0 }), pct('empty', 0, 95)], { id: 'vid-detail' }));
+      sidebar.appendChild(createSection(tl('detail'), [...(videoState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), some('jitter', 200, 40), some('empty', 95, 25)], { id: 'vid-detail' }));
       const finishBox = createFinishSection({ state: videoState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
 
       // "Tema" — mesmo dicionário/lógica do Azulejo (core/themes.js):
@@ -961,6 +962,40 @@ export const videoTilesModule = {
 
     stage.appendChild(resultTitle);
     stage.appendChild(previewWrap);
+    // quanto da imagem aparece em cada eixo com um zoom z (1 = inteira)
+    const shows = (z) => {
+      const { videoWidth: vw, videoHeight: vh } = engine.video;
+      const r = canvas.width / canvas.height;
+      const wide = vw && vh ? vw / vh : r;
+      return wide > r ? [r / wide / z, 1 / z] : [1 / z, wide / r / z];
+    };
+    const slide = (k, v) => (videoState[k] = Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000);
+    const showCrop = () => {
+      if (zoomBar) zoomBar.value = Math.round(videoState.zoom * 100);
+      placePad?.set(Math.round(videoState.panX * 100), Math.round(videoState.panY * 100));
+      view.paint();
+      applyOptionsAndMaybePalette();
+    };
+    const view = createStageView({
+      stage: previewWrap, area: () => canvas, range: [1, 8], history, drag: true,
+      zoom: () => videoState.zoom,
+      setZoom: (z, u, v) => {
+        const [was, now] = [shows(videoState.zoom), shows(z)];
+        // o ponto embaixo do mouse não sai do lugar
+        [['panX', u, 0], ['panY', v, 1]].forEach(([k, m, i]) => {
+          const at = (1 - was[i]) * videoState[k] + m * was[i];
+          if (now[i] < 0.999) slide(k, (at - m * now[i]) / (1 - now[i]));
+        });
+        videoState.zoom = z;
+        showCrop();
+      },
+      pan: (du, dv) => {
+        const s = shows(videoState.zoom);
+        [['panX', du, 0], ['panY', dv, 1]].forEach(([k, d, i]) => s[i] < 0.999 && slide(k, videoState[k] - (d * s[i]) / (1 - s[i])));
+        showCrop();
+      },
+      home: () => (Object.assign(videoState, { zoom: 1, panX: 0.5, panY: 0.5 }), showCrop()),
+    });
     root.appendChild(sidebar);
     root.appendChild(stage);
     container.appendChild(root);
@@ -991,6 +1026,7 @@ export const videoTilesModule = {
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onFullscreen);
     cleanupResize = () => {
+      view.destroy();
       window.removeEventListener('resize', onResize);
       document.removeEventListener('fullscreenchange', onFullscreen);
       if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
