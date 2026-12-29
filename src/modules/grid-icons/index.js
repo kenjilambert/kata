@@ -57,6 +57,7 @@ import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot, packBlocks, readBlocks } 
 import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
 import { setPiece } from '../../core/desktop.js';
 import { isFigma } from '../../core/figma.js';
+import { createMyPresets } from '../../ui/myPresets.js';
 import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
@@ -76,6 +77,7 @@ const HISTORY_THUMB_SIZE = 88;
 const HISTORY_LIMIT = 24;
 // quantas seeds o "Estou com sorte" compara antes de escolher (ver randomizeAll).
 const LUCKY_CANDIDATES = 12;
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const PRESETS_STORAGE_KEY = 'gpg-grid-icons-presets';
 
 function loadSavedPresets() {
@@ -99,7 +101,7 @@ function persistSavedPresets(list) {
   try {
     localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(list));
   } catch (err) {
-    // localStorage cheio ou indisponível — preset só não persiste, sem travar a UI
+    throw err; // quem chamou avisa que não coube
   }
 }
 
@@ -169,7 +171,6 @@ export const gridIconsModule = {
       presets: false,
       share: false,
     };
-    let savedPresets = loadSavedPresets();
     let selectedGradientStopIndex = 0;
     // formato de exportação do PNG (o SVG sempre sai quadrado) — só
     // interessa na hora de exportar, não faz parte da "receita" do ícone,
@@ -205,25 +206,14 @@ export const gridIconsModule = {
     // que os botões de exportar (SVG/PNG) usam de verdade.
     let currentFramedIconSvg = '';
 
-    function suggestedPresetName() {
+    function suggestedPresetName(list) {
       const theme = state.themeKey === 'custom' ? t('customThemeLabel') : t(`theme_${state.themeKey}`);
-      const base = `${theme} ${state.resolution}×${state.resolution} · ${Math.round(state.fillDensity * 100)}%`;
+      const base = `${theme} ${state.resolution}×${state.resolution}, ${Math.round(state.fillDensity * 100)}%`;
       // evita dois presets com o mesmo nome automático: "… 2", "… 3"...
       let name = base;
       let n = 2;
-      while (savedPresets.some((p) => p.name === name)) name = `${base} ${n++}`;
+      while (list.some((p) => p.name === name)) name = `${base} ${n++}`;
       return name;
-    }
-
-    function savePreset(name) {
-      const preset = {
-        id: `preset-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        name,
-        snapshot: wholePiece(),
-      };
-      savedPresets = [preset, ...savedPresets];
-      persistSavedPresets(savedPresets);
-      buildSidebar();
     }
 
     // presets salvos (localStorage) ou histórico de sessões antigas (antes do
@@ -288,15 +278,26 @@ export const gridIconsModule = {
       return true;
     }
 
-    function applyPreset(preset) {
-      applySnapshot(preset.snapshot);
-    }
-
-    function deletePreset(id) {
-      savedPresets = savedPresets.filter((p) => p.id !== id);
-      persistSavedPresets(savedPresets);
-      buildSidebar();
-    }
+    const mine = createMyPresets({
+      id: 'tile',
+      capture: wholePiece,
+      restore: applySnapshot,
+      before: () => {}, // vestir ou abrir um guardado já grava o de antes
+      rebuild: () => buildSidebar(),
+      suggest: suggestedPresetName,
+      box: {
+        load: () => loadSavedPresets().map((p) => ({ id: p.id, name: p.name, snap: p.snapshot })),
+        save: (l) => persistSavedPresets(l.map((p) => ({ id: p.id || `preset-${Date.now()}`, name: p.name, snapshot: p.snap }))),
+      },
+      wear([, , , theme, over]) {
+        pushToHistory();
+        state.useImageGuide = false;
+        applyTheme(theme);
+        Object.assign(state, { loose: {}, shapeForms: {}, transparentBg: false, densityGradient: 'none', gridOverride: null }, over);
+        refreshGridOverrideIfEditing();
+        render();
+      },
+    });
 
     function sectionOptions(id, onRandomize) {
       return {
@@ -556,7 +557,6 @@ export const gridIconsModule = {
       toggle.className = 'gi-gallery-toggle';
       const chevron = document.createElement('span');
       chevron.className = 'gi-gallery-chevron';
-      chevron.textContent = '▾';
       const label = document.createElement('span');
       label.className = 'gi-section-label';
       label.textContent = t(labelKey);
@@ -619,6 +619,7 @@ export const gridIconsModule = {
       variationsTabInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
     function handleLucky() {
+      mine.clear();
       randomizeAll();
     }
 
@@ -2259,8 +2260,9 @@ export const gridIconsModule = {
 
       const themePrevButton = document.createElement('button');
       themePrevButton.type = 'button';
-      themePrevButton.className = 'theme-arrow-button';
-      themePrevButton.textContent = '‹';
+      themePrevButton.className = 'theme-arrow-button is-back';
+      themePrevButton.innerHTML = ARROW;
+      themePrevButton.setAttribute('aria-label', t('previousTheme'));
       themePrevButton.title = t('previousTheme');
       themePrevButton.dataset.themeStep = '-1';
       themePrevButton.addEventListener('click', () => cycleTheme(-1));
@@ -2268,7 +2270,8 @@ export const gridIconsModule = {
       const themeNextButton = document.createElement('button');
       themeNextButton.type = 'button';
       themeNextButton.className = 'theme-arrow-button';
-      themeNextButton.textContent = '›';
+      themeNextButton.innerHTML = ARROW;
+      themeNextButton.setAttribute('aria-label', t('nextTheme'));
       themeNextButton.title = t('nextTheme');
       themeNextButton.dataset.themeStep = '1';
       themeNextButton.addEventListener('click', () => cycleTheme(1));
@@ -3046,65 +3049,7 @@ export const gridIconsModule = {
         )
       );
 
-      // --- Presets salvos ---
-      const presetNameInput = document.createElement('input');
-      presetNameInput.type = 'text';
-      presetNameInput.className = 'preset-name-input';
-      presetNameInput.placeholder = t('presetNamePlaceholder');
-      presetNameInput.setAttribute('aria-label', t('presetNamePlaceholder'));
-
-      // nome sugerido a partir da receita ("Terracota 6×6 · 70%") — aparece
-      // como placeholder e é o que vale se a pessoa salvar sem digitar nada.
-      presetNameInput.placeholder = suggestedPresetName();
-      const savePresetButton = createButton({
-        label: t('savePresetButton'),
-        onClick: () => {
-          const name = presetNameInput.value.trim() || suggestedPresetName();
-          savePreset(name);
-        },
-      });
-
-      const presetSaveRow = document.createElement('div');
-      presetSaveRow.className = 'preset-save-row';
-      presetSaveRow.appendChild(presetNameInput);
-      presetSaveRow.appendChild(savePresetButton.el);
-
-      const presetElements = [presetSaveRow];
-
-      if (savedPresets.length) {
-        const presetList = document.createElement('div');
-        presetList.className = 'preset-list';
-        savedPresets.forEach((preset) => {
-          const row = document.createElement('div');
-          row.className = 'preset-row';
-
-          const loadButton = document.createElement('button');
-          loadButton.type = 'button';
-          loadButton.className = 'preset-load-button';
-          loadButton.textContent = preset.name;
-          loadButton.addEventListener('click', () => applyPreset(preset));
-
-          const deleteButton = document.createElement('button');
-          deleteButton.type = 'button';
-          deleteButton.className = 'preset-delete-button';
-          deleteButton.textContent = '×';
-          deleteButton.title = t('deletePreset');
-          deleteButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            deletePreset(preset.id);
-          });
-
-          row.appendChild(loadButton);
-          row.appendChild(deleteButton);
-          presetList.appendChild(row);
-        });
-        presetElements.push(presetList);
-      }
-
       sidebar.appendChild(motion.section(sectionOptions('tile-motion')));
-      sidebar.appendChild(
-        createSection(t('presetsSectionTitle'), presetElements, sectionOptions('presets'))
-      );
 
       // --- Compartilhar (código copiável, mesmo "conteúdo" de um preset,
       // sem precisar salvar nada — bom pra mandar uma composição específica
@@ -3192,6 +3137,10 @@ export const gridIconsModule = {
       paintHistoryRow();
       const dock = createDock({
         history: historyWrap,
+        preset: mine.select(),
+        presetName: mine.nameField(),
+        savePreset: mine.saveButton(),
+        deletePreset: mine.deleteButton(),
         lucky: createButton({ label: t('luckyButton'), onClick: handleLucky }),
         make: [
               createButton({ label: t('regenerateButton'), onClick: handleRegenerate }),

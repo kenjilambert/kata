@@ -46,10 +46,17 @@ export const PARTS = {
   lens: { open: [5, 160, 100], hole: [0, 95, 0] },
   hourglass: { deep: [5, 200, 100] },
   twinPeaks: { arms: [1, 12, 2], tip: [0, 100, 50], deep: [5, 100, 100] },
+  stripes: { bars: [1, 24, 4], thick: [4, 96, 50], grow: [-100, 100, 0] },
+  stairs: { steps: [2, 16, 4] },
+  checker: { cells: [2, 14, 4] },
+  halftone: { cells: [1, 14, 5], thick: [10, 100, 80], grow: [-100, 100, 75] },
+  terrazzo: { pieces: [3, 80, 22], thick: [15, 100, 96], mix: [1, 60, 1] },
+  waves: { bars: [1, 12, 3], thick: [5, 95, 50], deep: [0, 100, 45] },
+  arch: { rings: [1, 10, 3], thick: [5, 100, 55] },
 };
 // os símbolos do Dataviz que não são do catálogo: o que dá sem mexer no traço
 export const PLAIN = ['size', 'wide', 'tall', 'turn', 'skew', 'x', 'y', 'copies', 'fan', 'step', 'apart', 'see'];
-const ORIENTED = new Set(['triangle', 'cornerNotch', 'quarterCircle', 'quarterCircleInverse']);
+const ORIENTED = new Set(['triangle', 'cornerNotch', 'quarterCircle', 'quarterCircleInverse', 'stripes', 'stairs', 'halftone', 'terrazzo', 'waves', 'arch']);
 const QUARTERS = { tl: 0, tr: 1, br: 2, bl: 3 };
 
 export const formRange = (key, k) => PARTS[key]?.[k] || FORM[k];
@@ -320,6 +327,104 @@ const DRAW = {
     for (let i = 0; i < n; i++) p.poly([[i * w, U], [(i + v('tip') / 100) * w, U - v('deep') * 10], [(i + 1) * w, U]]);
     return p;
   },
+  // cada listra no meio da vaga dela: encostadas, as casas continuam o ritmo
+  stripes(v) {
+    const p = pen();
+    const n = v('bars');
+    const w = U / n;
+    for (let i = 0; i < n; i++) {
+      const t = (w * Math.min(1, Math.max(0.03, (v('thick') / 100) * (1 + (v('grow') / 100) * ((2 * i + 1) / n - 1))))) / 2;
+      const m = (i + 0.5) * w;
+      p.poly([[m - t, 0], [m + t, 0], [m + t, U], [m - t, U]]);
+    }
+    return p;
+  },
+  stairs(v) {
+    const n = v('steps');
+    const w = U / n;
+    const list = [[0, 0], [U, 0]];
+    for (let i = 0; i < n; i++) list.push([U - i * w, (i + 1) * w], [U - (i + 1) * w, (i + 1) * w]);
+    return pen().poly(list);
+  },
+  checker(v) {
+    const p = pen();
+    const n = v('cells');
+    const w = U / n;
+    for (let j = 0; j < n; j++) for (let i = j % 2; i < n; i += 2) p.poly([[i * w, j * w], [(i + 1) * w, j * w], [(i + 1) * w, (j + 1) * w], [i * w, (j + 1) * w]]);
+    return p;
+  },
+  halftone(v) {
+    const p = pen();
+    const n = v('cells');
+    const w = U / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const r = (w / 2) * Math.min(1, Math.max(0.06, (v('thick') / 100) * (1 + (v('grow') / 100) * ((2 * j + 1) / n - 1))));
+      p.arc((i + 0.5) * w, (j + 0.5) * w, r, r, 0, TAU).z();
+    }
+    return p;
+  },
+  // pedra moída: cacos de tamanhos diferentes que nunca se encostam
+  terrazzo(v) {
+    const p = pen();
+    let s = v('mix') * 7919 + 13;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 5; i++) rnd();
+    const at = [];
+    for (let i = 0; i < v('pieces'); i++) {
+      let best = null;
+      // o caco ocupa o maior vão que achou, até um teto que muda de um pro outro
+      const most = (U * (0.34 + 0.5 * rnd())) / Math.sqrt(v('pieces'));
+      for (let t = 0; t < 40; t++) {
+        const [x, y] = [rnd() * U, rnd() * U];
+        const free = at.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y) - q[2]), Math.min(x, y, U - x, U - y));
+        const r = Math.min(free, most);
+        if (!best || r > best[2]) best = [x, y, r];
+      }
+      if (best[2] > 4) at.push(best);
+    }
+    at.forEach(([x, y, room]) => {
+      const n = 4 + Math.floor(rnd() * 3);
+      const from = rnd() * TAU;
+      const r = room * (v('thick') / 100);
+      p.poly(Array.from({ length: n }, (_, k) => {
+        const a = from + ((k + (rnd() - 0.5) * 0.55) / n) * TAU;
+        const q = r * (0.72 + 0.28 * rnd());
+        return [x + q * Math.cos(a), y + q * Math.sin(a)];
+      }));
+    });
+    return p;
+  },
+  waves(v) {
+    const p = pen();
+    const n = v('bars');
+    const h = v('deep') * 2.6;
+    const w = (U - 2 * h) / n;
+    const t = (w * v('thick')) / 200;
+    const N = 8;
+    const y = (u) => h * Math.sin(u * TAU);
+    const d = (u) => (h * TAU * Math.cos(u * TAU)) / N / 3;
+    for (let i = 0; i < n; i++) {
+      const m = h + (i + 0.5) * w;
+      p.m(0, m - t);
+      for (let k = 0; k < N; k++) p.c(((k + 1 / 3) * U) / N, m - t + y(k / N) + d(k / N), ((k + 2 / 3) * U) / N, m - t + y((k + 1) / N) - d((k + 1) / N), ((k + 1) * U) / N, m - t + y((k + 1) / N));
+      p.l(U, m + t);
+      for (let k = N; k > 0; k--) p.c(((k - 1 / 3) * U) / N, m + t + y(k / N) - d(k / N), ((k - 2 / 3) * U) / N, m + t + y((k - 1) / N) + d((k - 1) / N), ((k - 1) * U) / N, m + t + y((k - 1) / N));
+      p.z();
+    }
+    return p;
+  },
+  arch(v) {
+    const p = pen();
+    const n = v('rings');
+    for (let i = 0; i < n; i++) {
+      const r = (H * (n - i)) / n;
+      const q = r - (H / n) * (v('thick') / 100);
+      p.m(H - r, U).l(H - r, H).arc(H, H, r, r, Math.PI, TAU).l(H + r, U);
+      if (q > 0.5) p.l(H + q, U).l(H + q, H).arc(H, H, q, q, TAU, Math.PI).l(H - q, U);
+      p.z();
+    }
+    return p;
+  },
 };
 
 /** Cantos arredondados: corta as pontas dos dois lados e liga com uma curva. */
@@ -505,11 +610,13 @@ export function formDef(key, def, forms = formsNow()) {
       },
     };
   }
-  return {
-    ...def,
-    isGroup: true,
-    formed: true,
-    draw(size, color, orientation, style = {}) {
+  return { ...def, isGroup: true, formed: true, draw: formDraw(key, form) };
+}
+/** Quem não tem desenho à parte: a forma sai inteira dos ajustes dela. */
+export const hasForm = (key) => Object.hasOwn(DRAW, key);
+/** O desenho em SVG de uma forma com ajuste. */
+export function formDraw(key, form = {}) {
+  return (size, color, orientation, style = {}) => {
       const art = formArt(key, form, orientation || 'tl');
       const paint = style?.gradientFillId ? `url(#${style.gradientFillId})` : color;
       const fillOn = style?.fillEnabled ?? true;
@@ -524,7 +631,6 @@ export function formDef(key, def, forms = formsNow()) {
         body += `<path fill="none" stroke="${style?.strokeColor ?? color}" stroke-width="${r1(sw)}" stroke-linejoin="${art.join}" d="${art.d}"/>`;
       }
       return `<g transform="scale(${k})"${see}>${body}</g>`;
-    },
   };
 }
 /** Todas de uma vez. Sem ajuste nenhum, devolve a mesma lista. */

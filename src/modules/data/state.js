@@ -53,10 +53,10 @@ const PREP = { filters: [], period: 'none', join: 'sum', count: 'raw', gaps: 'ga
 export const fresh = () => ({
   sample: 'world', auto: true, data: '', title: null, sub: null, source: null,
   chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {},
-  prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true,
+  prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true, heads: true, tags: true,
   motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', photo: '', look: '', ...FINISH_ZERO,
 });
-export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
+export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, heads: true, tags: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
 
 const fit = (v, rule, or) => {
   if (rule === true) return typeof v === 'boolean' ? v : or;

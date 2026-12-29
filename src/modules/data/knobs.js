@@ -3,6 +3,14 @@
 import { getLang } from '../../core/i18n.js';
 
 export const PIECES = {
+  fans: { rills: ['Dobras', 'Folds', 2, 40], overlap: ['Um por cima do outro', 'Overlap'], tall: ['Distância da sombra', 'Shadow distance'], shine: ['Contraste da dobra', 'Fold contrast'] },
+  pleats: { tall: ['Altura do vinco', 'Crease height', 0, 3], bend: ['Inclinação', 'Slant', 0, 3], spin: ['De onde vem a luz', 'Light direction'], shine: ['Contraste da luz', 'Light contrast'], weight: ['Linha do vinco', 'Crease line'] },
+  pinwheels: { rills: ['Pás', 'Blades', 3, 16], weight: ['Tamanho', 'Size', 0.2, 2], bend: ['Curva da pá', 'Blade curl', 0, 2.5], tall: ['Distância da sombra', 'Shadow distance'], ground: ['Fundo colorido', 'Colored background'] },
+  plait: { weight: ['Largura da tira', 'Strip width', 0.2, 3], rills: ['Riscos na tira', 'Lines on the strip', 0, 10], tall: ['Distância da sombra', 'Shadow distance'], shine: ['Escuro embaixo', 'Darker underneath', 0, 2] },
+  torn: { bend: ['Rasgo irregular', 'Uneven tear'], weight: ['Beirada branca', 'White edge'], tall: ['Distância da sombra', 'Shadow distance'], overlap: ['Um por cima do outro', 'Overlap'], pull: ['Papel torto', 'Crooked paper'], ground: ['Desenho no papel', 'Drawing on paper'] },
+  corners: { tall: ['Quanto a folha vira', 'How far it turns', 0, 3], bend: ['Curva da dobra', 'Fold curve', 0, 2.5], shine: ['Sombra', 'Shadow'] },
+  quilling: { rills: ['Voltas', 'Turns', 1, 40], weight: ['Grossura da tira', 'Strip thickness', 0.2, 2], bend: ['Rolo apertado', 'Pinched coils', 0, 2.5], tall: ['Distância da sombra', 'Shadow distance'], shine: ['Brilho na beirada', 'Edge light'] },
+  kirigami: { rills: ['Folhas embaixo', 'Sheets underneath', 1, 12], tall: ['Abertura', 'Opening', 0, 3], gap: ['Papel entre cortes', 'Paper between cuts'], bend: ['Corte mais redondo', 'Rounder cut', 0, 3], shine: ['Sombra', 'Shadow'] },
   tunnel: { rills: ['Anéis', 'Rings', 3, 48], tall: ['Comprimento dos blocos', 'Block length', 0.1, 4], gap: ['Espaço entre blocos', 'Gap between blocks'], weight: ['Largura dos blocos', 'Block width'], bend: ['Torção', 'Twist'], blur: ['Névoa no fundo', 'Haze in the distance'] },
   vortex: { rills: ['Braços', 'Arms', 0, 24], hole: ['Olho do furacão', 'Eye of the storm'], weight: ['Grossura das faixas', 'Band thickness'], bend: ['Torção', 'Twist'], shine: ['Raios de luz', 'Light streaks'] },
   aurora: { tall: ['Altura da luz', 'Light height', 0.1, 5], rills: ['Raios', 'Rays'], bend: ['Ondas', 'Waves'], shine: ['Estrelas', 'Stars'] },

@@ -449,7 +449,7 @@ export const typeModule = {
       });
       previewWrap.classList.toggle('ob-transparent', S.noBg);
       history?.recordSoon();
-      resultTitle.textContent = `${t('tabType')} · ${tl('m_' + S.mode)} · ${S.mode === 'icons' ? '5×7' : fontLabel(S.font)} · ${themeName()}`;
+      resultTitle.textContent = `${t('tabType')}, ${tl('m_' + S.mode)}, ${S.mode === 'icons' ? '5×7' : fontLabel(S.font)}, ${themeName()}`;
     }
     // histórico: cada mudança vira uma versão, com tema, cores e formas (a
     // fonte enviada não vai junto: só o nome, que vale enquanto a página
@@ -1002,7 +1002,7 @@ export const typeModule = {
       sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion !== 'none' || S.marquee || S.curveMove || S.sliceMove }));
 
       // letra a letra
-      if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters' }));
+      if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters', lead: true }));
 
       // formas e cores: os blocos de todas as abas
       sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));

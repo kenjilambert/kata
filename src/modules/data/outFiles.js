@@ -143,10 +143,32 @@ export function stlOf({ pos, nor }) {
 }
 export const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 /** wide: a largura da peça pronta. base: a chapa embaixo de tudo. */
+const holds = (p, [x, y]) => {
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+  return inside;
+};
+/** Peça desenhada em cima de outra da mesma altura sobe um degrau: duas tampas no mesmo plano piscam. */
+function stackUp(list, step) {
+  const seen = [];
+  for (const b of list) {
+    const xs = b.p.map((q) => q[0]);
+    const ys = b.p.map((q) => q[1]);
+    const me = { b, z: b.h, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    me.mid = [(me.x0 + me.x1) / 2, (me.y0 + me.y1) / 2];
+    for (const a of seen) {
+      if (b.h > a.b.h + step * 0.5 || a.z > me.z + step * 0.5 || a.x0 >= me.x1 || a.x1 <= me.x0 || a.y0 >= me.y1 || a.y1 <= me.y0) continue;
+      if (holds(a.b.p, me.mid) || holds(b.p, a.mid)) b.h = a.b.h + step;
+    }
+    seen.push(me);
+    if (seen.length > 160) seen.shift();
+  }
+}
 export function blocksOf({ list, W, H, bg }, { wide, base = 0 }) {
   const k = wide / W;
   const top = wide * 0.22;
   const out = list.map(({ p, z, color }) => ({ p: p.map(([x, y]) => [(x - W / 2) * k, (H / 2 - y) * k]), h: base + Math.max(wide * 0.004, z * top), rgb: rgbOf(color) }));
+  stackUp(out, wide * 0.004);
   if (base) out.unshift({ p: [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]].map(([x, y]) => [x * k, y * k]), h: base, rgb: rgbOf(bg) });
   return out;
 }

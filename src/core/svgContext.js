@@ -2,6 +2,7 @@
 // abas usam pra desenhar as formas e devolve o arquivo vetorial.
 const n = (v) => String(Math.round(v * 100) / 100);
 
+const RGBA = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/;
 export function createSvgContext(width, height) {
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [];
@@ -20,7 +21,7 @@ export function createSvgContext(width, height) {
   const colour = (v) => {
     if (typeof v === 'string') return v;
     const at = `matrix(${m.map((q) => Math.round(q * 1e4) / 1e4).join(' ')})`;
-    const body = `${v.kind === 'r' ? `<radialGradient id="@" cx="${n(v.p[3])}" cy="${n(v.p[4])}" r="${n(v.p[5])}" fx="${n(v.p[0])}" fy="${n(v.p[1])}" fr="${n(v.p[2])}"` : `<linearGradient id="@" x1="${n(v.p[0])}" y1="${n(v.p[1])}" x2="${n(v.p[2])}" y2="${n(v.p[3])}"`} gradientUnits="userSpaceOnUse" gradientTransform="${at}">${v.stops.map(([o, c]) => { const q = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(c); return `<stop offset="${n(o)}" stop-color="${q ? `rgb(${q[1]},${q[2]},${q[3]})` : c}"${q && +q[4] < 1 ? ` stop-opacity="${n(+q[4])}"` : ''}/>`; }).join('')}</${v.kind === 'r' ? 'radial' : 'linear'}Gradient>`;
+    const body = `${v.kind === 'r' ? `<radialGradient id="@" cx="${n(v.p[3])}" cy="${n(v.p[4])}" r="${n(v.p[5])}" fx="${n(v.p[0])}" fy="${n(v.p[1])}" fr="${n(v.p[2])}"` : `<linearGradient id="@" x1="${n(v.p[0])}" y1="${n(v.p[1])}" x2="${n(v.p[2])}" y2="${n(v.p[3])}"`} gradientUnits="userSpaceOnUse" gradientTransform="${at}">${[...v.stops].sort((a, b) => a[0] - b[0]).map(([o, c]) => { const q = RGBA.exec(c); return `<stop offset="${n(o)}" stop-color="${q ? `rgb(${q[1]},${q[2]},${q[3]})` : c}"${q && +q[4] < 1 ? ` stop-opacity="${n(+q[4])}"` : ''}/>`; }).join('')}</${v.kind === 'r' ? 'radial' : 'linear'}Gradient>`;
     if (!defs.has(body)) defs.set(body, `g${defs.size + 1}`);
     return `url(#${defs.get(body)})`;
   };
@@ -150,12 +151,15 @@ export function createSvgContext(width, height) {
     fill(rule) {
       const even = rule === 'evenodd';
       if (!d) return;
-      const color = colour(ctx.fillStyle);
+      // cor com transparência: a opacidade vai à parte, que é o que os programas leem
+      const q = typeof ctx.fillStyle === 'string' && RGBA.exec(ctx.fillStyle);
+      const color = q ? `rgb(${q[1]},${q[2]},${q[3]})` : colour(ctx.fillStyle);
+      const alpha = ctx.globalAlpha * (q ? +q[4] : 1);
       const how = mode();
       if (ctx.shadowBlur > 0) flush(), halo(`<path fill="${ctx.shadowColor}" opacity="${n(ctx.globalAlpha * 0.7)}" d="${d}"/>`);
-      if (run && (run.color !== color || how || run.mode || run.alpha !== ctx.globalAlpha || run.rule !== even || ctx.globalAlpha < 1)) flush();
+      if (run && (run.color !== color || how || run.mode || run.alpha !== alpha || run.rule !== even || alpha < 1)) flush();
       if (run) run.d += d;
-      else run = { color, mode: how, alpha: ctx.globalAlpha, rule: even, d };
+      else run = { color, mode: how, alpha, rule: even, d };
     },
     fillRect(x, y, w, h) {
       const keep = d;

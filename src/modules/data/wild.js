@@ -546,7 +546,9 @@ export function lasers(L) {
     for (const q of [0.4, 0.7, 1]) { const p = at(q); L.push({ k: 'dot', x: p[0], y: p[1], r: 4 * L.u, hit: 8 * L.u, c: 'fg', see: 0, ghost: true, o: 0, tip: d.tip }); }
     const p = at(1 + (s * 1.5) / d.r);
     const w = k.wide(d.t, s, 700) / 2;
-    if (used.some((b) => Math.abs(b[0] - p[0]) < b[2] + w + s * 0.3 && Math.abs(b[1] - p[1]) < s * 2.3)) return;
+    // nome não encosta em nome, nem no clarão de onde os feixes saem
+    if (oy - p[1] < s * 5 && Math.abs(p[0] - ox) < w + s * 5) return;
+    if (used.some((b) => Math.abs(b[0] - p[0]) < b[2] + w + s * 1.2 && Math.abs(b[1] - p[1]) < s * 2.9)) return;
     used.push([p[0], p[1], w]);
     label(L, k, clamp(p[0], P.x + w, P.x + P.w - w), p[1], d, s);
   });

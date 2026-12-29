@@ -12,6 +12,12 @@ test('SVG leve: toda forma do Kata vira um path só', () => {
     assert.ok(!/NaN|undefined/.test(placeSegs(s.segs, [0.1, 0, 0, -0.1, 5, 5])), k);
   }
 });
+test('SVG leve: forma ajustada abre o grupo de escala', () => {
+  const s = shapeSegs('<g transform="scale(0.1)"><path fill="currentColor" fill-rule="evenodd" d="M0 0L1000 0L1000 1000Z"/></g>');
+  assert.equal(s.even, true);
+  assert.equal(placeSegs(s.segs, [1, 0, 0, 1, 0, 0]), placeSegs(shapeSegs('<path fill="currentColor" d="M0 0L100 0L100 100Z"/>').segs, [1, 0, 0, 1, 0, 0]));
+  assert.equal(shapeSegs('<g transform="scale(0.1)" opacity="0.5"><path fill="currentColor" d="M0 0L9 0L9 9Z"/></g>'), null);
+});
 test('SVG leve: põe no lugar, gira e espelha', () => {
   const sq = shapeSegs('<rect x="0" y="0" width="100" height="100" fill="currentColor"/>').segs;
   assert.equal(placeSegs(sq, [0.1, 0, 0, 0.1, 5, 7]), 'M5 7l10 0 0 10-10 0z');

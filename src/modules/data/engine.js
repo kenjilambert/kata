@@ -80,7 +80,7 @@ export function createDataEngine(canvas) {
     const ink = inks(q.background, q.colors);
     const r = layout({
       table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, cell: q.cell,
-      edits: q.edits, bare: q.bare, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
+      edits: q.edits, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
     });
     return { ...r, W, H, ink };
   }
@@ -247,8 +247,12 @@ export function createDataEngine(canvas) {
     const V = spaceOf(P.marks, { ...SPACE, ...o.space, sway: 0, full: false, zoom: 1, panX: 0, panY: 0 }, P.box, P.u);
     const n = P.ink.list.length;
     const list = [];
-    for (const k of V.order) {
-      if (!V.solid(k) || list.length >= 20000) continue;
+    // na ordem do desenho, que é a de quem está em cima de quem
+    const inside = new Set(V.order);
+    for (const k of P.marks) {
+      if (!inside.has(k) || !V.solid(k) || list.length >= 20000) continue;
+      // sombra e brilho são tinta por cima, não são peça
+      if (k.see < 0.95 && /^#(0{6}|f{6})$/i.test(k.c)) continue;
       const p = outlineOf(k);
       const color = typeof k.c === 'string' ? k.c : P.ink.list[((k.c % n) + n) % n];
       if (p?.length > 2 && /^#[0-9a-f]{6}$/i.test(color || '')) list.push({ p, z: o.space?.even ? 0.4 : V.high(k), color });

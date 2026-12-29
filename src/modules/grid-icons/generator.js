@@ -86,11 +86,11 @@ let globalClipCounter = 0;
 // Anéis 3 e 4 só existem em grades grandes (resolução ~8+) — qualquer forma
 // que devesse aparecer em grades pequenas também precisa estar num anel 0-2.
 const RING_FAMILIES = [
-  ['dot', 'cross', 'diamond', 'disc', 'sparkle', 'burst', 'circle', 'asterisk'],
-  ['triangle', 'quarterCircle', 'diamond', 'lens', 'prism'],
-  ['square', 'ring', 'quarterCircleInverse', 'cornerNotch', 'burst', 'twinPeaks', 'hourglass'],
-  ['triangle', 'square', 'quarterCircle', 'cornerNotch', 'burst', 'asterisk'],
-  ['diagonalCross', 'bowtie', 'diamond', 'dot', 'prism', 'hourglass'],
+  ['dot', 'cross', 'diamond', 'disc', 'sparkle', 'burst', 'circle', 'asterisk', 'halftone', 'checker'],
+  ['triangle', 'quarterCircle', 'diamond', 'lens', 'prism', 'stripes', 'stairs', 'arch', 'waves', 'terrazzo'],
+  ['square', 'ring', 'quarterCircleInverse', 'cornerNotch', 'burst', 'twinPeaks', 'hourglass', 'checker', 'halftone', 'terrazzo', 'stripes'],
+  ['triangle', 'square', 'quarterCircle', 'cornerNotch', 'burst', 'asterisk', 'stripes', 'stairs', 'arch', 'waves'],
+  ['diagonalCross', 'bowtie', 'diamond', 'dot', 'prism', 'hourglass', 'checker', 'halftone', 'terrazzo'],
 ];
 
 function pickFamily(ring, shapesAllowed, ringsCollapse) {

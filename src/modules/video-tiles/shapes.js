@@ -17,7 +17,7 @@
 // de desenho (ctx em vez de atributo SVG) muda. Sem contorno/degradê (o modo
 // Vídeo só usa preenchimento sólido — tempo real não sobra pra isso).
 import { SHAPE_KEYS } from '../grid-icons/shapes.js';
-import { formOf, formsNow, paintForm } from '../../core/shapeForm.js';
+import { formOf, formsNow, hasForm, paintForm } from '../../core/shapeForm.js';
 
 export const VIDEO_SHAPES = SHAPE_KEYS;
 
@@ -293,6 +293,7 @@ function circleHole(ctx, s) {
   ctx.fill('evenodd');
 }
 
+const NO_CHANGE = {};
 const SHAPE_DRAWERS = {
   square,
   disc,
@@ -329,7 +330,7 @@ export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, sca
   if (clamped <= 0.02) return;
   const s = cellSize * clamped;
   const draw = SHAPE_DRAWERS[shapeKey] || SHAPE_DRAWERS.disc;
-  const form = forms && formOf(shapeKey, forms);
+  const form = (forms && formOf(shapeKey, forms)) || (!SHAPE_DRAWERS[shapeKey] && hasForm(shapeKey) && NO_CHANGE);
   ctx.fillStyle = color;
   ctx.save();
   ctx.translate(cx - s / 2, cy - s / 2);

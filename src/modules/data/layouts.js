@@ -7,6 +7,7 @@ import * as art from './art.js';
 import * as more from './pieces.js';
 import * as maps from './maps.js';
 import * as living from './living.js';
+import * as paper from './paper.js';
 import * as light from './light.js';
 import * as glow from './glow.js';
 import * as wild from './wild.js';
@@ -710,7 +711,7 @@ function pie(L, { ring = false, rose = false } = {}) {
   }
 }
 
-function squares(list, x, y, w, h, put) {
+export function squares(list, x, y, w, h, put) {
   // treemap "squarified": blocos o mais quadrados possível
   const all = sum(list.map((d) => d.v));
   if (!all || w <= 0 || h <= 0) return;
@@ -1787,6 +1788,14 @@ export const CHARTS = {
   neon: { go: wild.neon, sample: 'planets', use: ['hole', 'weight', 'blur', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], set: { hole: 0.25 }, art: true, own3: true, lit: true },
   flakes: { go: wild.flakes, sample: 'states', use: ['rills', 'weight', 'bend', 'gap', 'blur', 'sheer', 'shine', 'glow', 'spin', 'zoom', 'panX', 'panY', 'top'], set: { rills: 6, top: 40 }, art: true, own3: true, lit: true },
   vitral: { go: wild.vitral, sample: 'states', use: ['weight', 'bend', 'sheer', 'shine', 'glow', 'zoom', 'panX', 'panY', 'top'], art: true, own3: true, lit: true },
+  fans: { go: paper.fans, sample: 'world', use: ['cell', 'rills', 'overlap', 'tall', 'shine', 'pull', 'stretch', 'order'], set: { rills: 9, pull: 0 }, art: true },
+  pleats: { go: paper.pleats, sample: 'world', use: ['cell', 'tall', 'bend', 'spin', 'shine', 'weight'], set: { pull: 0 }, art: true },
+  pinwheels: { go: paper.pinwheels, sample: 'world', use: ['cell', 'rills', 'weight', 'bend', 'tall', 'spin', 'ground', 'pull', 'stretch', 'order'], set: { rills: 4 }, art: true },
+  plait: { go: paper.plait, sample: 'world', use: ['cell', 'weight', 'rills', 'tall', 'shine'], set: { rills: 2, pull: 0 }, art: true },
+  torn: { go: paper.torn, sample: 'states', use: ['overlap', 'bend', 'weight', 'tall', 'pull', 'figure', 'ground', 'order', 'top'], art: true },
+  corners: { go: paper.corners, sample: 'world', use: ['cell', 'tall', 'bend', 'shine', 'figure', 'pull', 'stretch', 'order'], art: true },
+  quilling: { go: paper.quilling, sample: 'world', use: ['cell', 'rills', 'weight', 'bend', 'tall', 'shine', 'order', 'top'], set: { rills: 9, pull: 0 }, art: true },
+  kirigami: { go: paper.kirigami, sample: 'world', use: ['cell', 'rills', 'tall', 'gap', 'bend', 'shine', 'pull', 'stretch', 'order'], set: { rills: 4, gap: 0.06, pull: 0 }, art: true },
   elastic: { go: living.elastic, sample: 'world', use: ['cell', 'figure', 'pull', 'stretch', 'order', 'gap'], set: { gap: 0 }, art: true },
   rails: { go: living.rails, sample: 'states', use: ['weight', 'tie', 'order', 'sort', 'top'], art: true },
   gel: { go: living.gel, sample: 'states', use: ['gap', 'weight', 'glow'], art: true },
@@ -1879,6 +1888,7 @@ export const CHARTS = {
   totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
 };
 export const FAMILIES = [
+  ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
   ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
   ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
   ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
@@ -1932,11 +1942,16 @@ function factsOf(table, q, o, fmt, day, lang) {
   return list;
 }
 export function layout(q) {
+  // sem título, a capa vira só a arte, sangrando na página inteira
+  const alone = q.heads === false;
+  if (alone) q = { ...q, title: '', sub: '', source: '' };
   const { table, W, H, lang } = q;
   const chart = CHARTS[q.chart] || CHARTS.bars;
   // peça de arte usa a cor lisa: a trama já é o desenho
   const plain = chart.art && !chart.fills;
   const o = { ...DEFAULTS, ...chart.set, ...q.opts };
+  const full = alone && !q.bare && o.cover && o.cover !== 'none';
+  if (q.tags === false) Object.assign(o, { values: false, axis: false, legend: false, aid: 'none' });
   const u = Math.sqrt(W * H) / 1100;
   const marks = [];
   const loc = lang === 'en' ? 'en-US' : 'pt-BR';
@@ -2074,7 +2089,7 @@ export function layout(q) {
   const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
   const run = (box) => {
     const L = {
-      W, H, u, bleed: !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
+      W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
       out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
@@ -2091,7 +2106,7 @@ export function layout(q) {
       many: () => frameOf(table, { map: q.map, wide: 3, lang }).series.length,
       frame: (e = {}) => {
         // milhares de nomes não cabem numa fileira: ficam os maiores, e a legenda avisa
-        const cap = huge && !e.keep && !e.time && !o.top;
+        const cap = huge && !e.keep && !e.whole && !e.time && !o.top;
         const f = frameOf(table, { map: q.map, agg: o.agg, lang, ...e, sort: e.time ? 'none' : o.sort !== 'auto' ? o.sort : 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined, top: Math.min(o.top || e.top || 1e9, e.most || 1e9, cap ? 1200 : 1e9), others: e.others && o.agg !== 'mean' && o.agg !== 'max' });
         if (cap && f.names.length === 1200 && !L.note) L.note = lang === 'en' ? 'Highest 1,200' : '1.200 maiores';
         return f;
@@ -2184,7 +2199,8 @@ export function layout(q) {
   const off = (x) => lightOn && x.k === 'text' && (x.y < L.P.y - x.s * 1.2 || x.y > L.P.y + L.P.h + x.s * 0.6 || x.x < 0 || x.x > W || (L.bleed && x.x - (x.al === 'c' ? m(x.t, x.s, x.w || 500) / 2 : 0) < L.bleed.x));
   const lost = lightOn ? L.out.filter(off) : [];
   // nome e valor são linhas soltas: somem juntos
-  for (const x of L.out) if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
+  for (const x of L.out) if (q.tags === false && x.k === 'text') continue;
+  else if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
   for (const x of near) marks.push(x);
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
   const seen = new Map();

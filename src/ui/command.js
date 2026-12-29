@@ -175,7 +175,7 @@ async function putInStudio(id) {
 async function studioEffects() {
   const { EFFECTS, GROUPS } = await import('../modules/studio/effects.js');
   const nm = (n) => n?.[getLang() === 'en' ? 1 : 0] || '';
-  return EFFECTS.map((e) => ({ name: nm(e.n), note: `Studio · ${nm(GROUPS.find(([g]) => g === e.g)?.slice(1))}`, words: EFFECT_WORDS[e.id], run: () => putInStudio(e.id) }));
+  return EFFECTS.map((e) => ({ name: nm(e.n), note: `Studio, ${nm(GROUPS.find(([g]) => g === e.g)?.slice(1))}`, words: EFFECT_WORDS[e.id], run: () => putInStudio(e.id) }));
 }
 
 let modesOf = () => [];

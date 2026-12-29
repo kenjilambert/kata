@@ -9,8 +9,9 @@ import { idleOf } from '../src/modules/data/matters.js';
 import { chartName, tl } from '../src/modules/data/words.js';
 import { readFileSync } from 'node:fs';
 import { putGeo } from '../src/modules/data/geo.js';
-import { VISUALS, wear } from '../src/modules/data/visuals.js';
+import { VISUALS, LOOK_GROUPS, wear } from '../src/modules/data/visuals.js';
 import { PIECES } from '../src/modules/data/knobs.js';
+import { blocksOf } from '../src/modules/data/outFiles.js';
 import { FINISH_RANGES } from '../src/core/finish.js';
 import { PRESETS } from '../src/core/palette.js';
 import { OPTS, FILLS } from '../src/modules/data/state.js';
@@ -143,7 +144,7 @@ test('peças de luz aguentam tabela gigante, negativa, vazia e de um item', () =
     um: { cols: two, rows: [['a', 5]] },
     zeros: { cols: two, rows: [['a', 0], ['b', 0]] },
   };
-  for (const id of FAMILIES.find((f) => f[0] === 'wild')[1]) for (const [name, t] of Object.entries(tables)) {
+  for (const id of [...FAMILIES.find((f) => f[0] === 'wild')[1], ...FAMILIES.find((f) => f[0] === 'paper')[1]]) for (const [name, t] of Object.entries(tables)) {
     const r = run(id, t);
     assert.equal(bad(r), undefined, `${id} ${name}`);
     for (const m of r.marks) if (m.k === 'optic') for (const n of [...m.q, ...(m.data || [])]) assert.ok(Number.isFinite(n), `${id} ${name}: conta sem número`);
@@ -162,4 +163,20 @@ test('capa: o título cabe na largura e a arte não passa por baixo dele', () =>
     assert.ok(t.length >= 1 && t.length <= 3, title);
     for (const m of t) assert.ok(m.x + measure(m.t, m.s) <= 800 && m.y >= r.band[0], title);
   }
+});
+test('tabela enorme: a legenda conta todas as linhas e o grupo soma todas', () => {
+  const cols = [{ name: 'n', type: 'text' }, { name: 'v', type: 'num' }];
+  const r = run('lasers', { cols, rows: Array.from({ length: 5000 }, (_, i) => ['item ' + i, i % 997]) });
+  assert.match(JSON.stringify(r.marks) + (r.note || ''), /de 5\.000/);
+});
+test('todo visual pronto mora em uma categoria só, e toda categoria só tem visual que existe', () => {
+  const ids = LOOK_GROUPS.flatMap((g) => g[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual([...ids].sort(), VISUALS.map((v) => v[0]).sort());
+});
+test('3D: camada em cima de camada sobe um degrau, vizinho não sobe', () => {
+  const box = (x, y, s, color) => ({ p: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]], z: 0.5, color });
+  const h = blocksOf({ list: [box(0, 0, 10, '#111111'), box(2, 2, 6, '#222222'), box(3, 3, 4, '#333333'), box(10, 0, 10, '#444444')], W: 100, H: 100, bg: '#000000' }, { wide: 100 }).map((b) => b.h);
+  assert.ok(h[1] > h[0] && h[2] > h[1]);
+  assert.equal(h[3], h[0]);
 });

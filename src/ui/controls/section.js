@@ -12,7 +12,10 @@ const SHUFFLE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="tr
 // id único pro aria-controls do botão que abre/fecha
 let seq = 0;
 
-export function createSection(title, elements, { collapsed = false, onToggleCollapse, onRandomize, id } = {}) {
+// `lead`: o primeiro elemento é a chave que liga a seção inteira. Ela sobe pro
+// título, e desligada a seção é uma linha só.
+
+export function createSection(title, elements, { collapsed = false, onToggleCollapse, onRandomize, id, lead = false } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'control-section';
   // id estável usado no mobile pra montar a aba de categorias (ver
@@ -29,7 +32,6 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
 
   const chevron = document.createElement('span');
   chevron.className = 'control-section-chevron';
-  chevron.textContent = '▾';
 
   const heading = document.createElement('h2');
   heading.className = 'control-section-title';
@@ -52,6 +54,15 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
     });
     header.appendChild(randomizeBtn);
   }
+
+  const lever = lead ? elements[0]?.querySelector('.toggle-switch') : null;
+  if (lever) {
+    lever.setAttribute('aria-label', title);
+    header.appendChild(lever);
+    wrap.classList.add('has-lead');
+    elements = elements.slice(1);
+  }
+  const isOff = () => !!lever && !lever.classList.contains('on');
 
   const body = document.createElement('div');
   body.className = 'control-section-body';
@@ -84,14 +95,19 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
     // transição nenhuma. A classe sozinha já basta agora: quem "esconde"
     // de verdade é o CSS (grid-template-rows 0fr + overflow:hidden no
     // wrapper interno), com uma animação suave em vez de um corte seco.
-    wrap.classList.toggle('collapsed', isCollapsed);
+    const shut = isCollapsed || isOff();
+    wrap.classList.toggle('is-off', isOff());
+    wrap.classList.toggle('collapsed', shut);
     // fechada, só some na tela: inert tira os controles do Tab e do leitor
-    bodyInner.inert = isCollapsed;
-    toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    bodyInner.inert = shut;
+    toggleBtn.setAttribute('aria-expanded', String(!shut));
   }
   applyCollapsed();
 
+  // o módulo muda o estado primeiro; quase todos refazem o painel em seguida
+  lever?.addEventListener('click', () => ((isCollapsed = false), applyCollapsed()));
   toggleBtn.addEventListener('click', () => {
+    if (isOff()) return lever.click();
     isCollapsed = !isCollapsed;
     applyCollapsed();
     if (onToggleCollapse) onToggleCollapse(isCollapsed);

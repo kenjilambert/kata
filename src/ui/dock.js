@@ -81,6 +81,7 @@ function rowOf(items, className = '') {
  * @param {object} o
  * @param {any} [o.history]       a linha do histórico (createHistory ou createHistoryRow)
  * @param {any} [o.preset]        menu de presets
+ * @param {any} [o.presetName]    campo com o nome do preset guardado
  * @param {any} [o.savePreset]    botão Salvar do preset
  * @param {any} [o.deletePreset]  botão Apagar do preset
  * @param {any} [o.lucky]         botão Sorte (vira os brilhos, sempre o primeiro)
@@ -90,7 +91,7 @@ function rowOf(items, className = '') {
  * @param {any} [o.video]
  * @param {object} [o.studio]     o que mandar pro Studio (ver createStudioRow)
  */
-export function createDock({ history, preset, savePreset, deletePreset, lucky, make = [], other = [], png, video, studio }) {
+export function createDock({ history, preset, presetName, savePreset, deletePreset, lucky, make = [], other = [], png, video, studio }) {
   const keep = elOf(savePreset);
   if (keep) {
     keep.classList.add('dk-keep');
@@ -118,7 +119,7 @@ export function createDock({ history, preset, savePreset, deletePreset, lucky, m
     ...[
       studio && createStudioRow(studio),
       elOf(history),
-      rowOf([preset, keep, iconOnly(deletePreset, TRASH, 'dk-trash')], 'ob-dock-presets'),
+      rowOf([preset, presetName, keep, iconOnly(deletePreset, TRASH, 'dk-trash')], 'ob-dock-presets'),
       tail,
     ].filter(Boolean)
   );

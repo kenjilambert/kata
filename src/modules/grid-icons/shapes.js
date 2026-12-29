@@ -1,3 +1,4 @@
+import { formDraw } from '../../core/shapeForm.js';
 // fill e stroke são independentes (ver patternState.js) — cada um só entra
 // no atributo se estiver ligado, e os dois podem estar juntos na MESMA tag
 // (algo novo: antes "outline" era só stroke, nunca fill+stroke ao mesmo
@@ -410,6 +411,14 @@ export const SHAPES = {
     oriented: false,
     draw: (size, color, o, style) => twinPeaks(size, color, style),
   },
+  // estas nascem dos ajustes de forma: listra, degrau, retícula…
+  stripes: { label: 'Listras', oriented: true, isGroup: true, formed: true, draw: formDraw('stripes') },
+  stairs: { label: 'Escada', oriented: true, isGroup: true, formed: true, draw: formDraw('stairs') },
+  checker: { label: 'Xadrezinho', oriented: false, isGroup: true, formed: true, draw: formDraw('checker') },
+  halftone: { label: 'Retícula', oriented: true, isGroup: true, formed: true, draw: formDraw('halftone') },
+  terrazzo: { label: 'Granilite', oriented: true, isGroup: true, formed: true, draw: formDraw('terrazzo') },
+  waves: { label: 'Ondas', oriented: true, isGroup: true, formed: true, draw: formDraw('waves') },
+  arch: { label: 'Portal', oriented: true, isGroup: true, formed: true, draw: formDraw('arch') },
 };
 
 export const SHAPE_KEYS = Object.keys(SHAPES);

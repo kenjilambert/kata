@@ -216,6 +216,10 @@ function cleanMosaicLink(snap, themeKeys) {
 
 let mountedOnce = false;
 let cleanupPaste = null;
+// o começo da aba, de onde todo preset pronto parte
+const FRESH = { gap: 0, uniformDensity: 1, arrange: 'all', offset: 'none', cells: 0, shapeCount: 0, tileColors: 0, seamless: false };
+const MIX = [2016275657, 2025948376];
+const FRESH_MASK = structuredClone(mosaicState.densityMask);
 let cleanupLang = null;
 let cleanupGradientShapeSelect = null;
 let cleanupResize = null;
@@ -460,7 +464,21 @@ export const mosaicModule = {
         buildSidebar();
         render();
     };
-    const mine = createMyPresets({ id: 'mosaic', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
+    const mine = createMyPresets({
+      id: 'mosaic',
+      wear([id, , , theme, { area, mask, ...over }, pattern = {}]) {
+        applyTheme(theme, themes);
+        // os prontos têm número fixo: o que a pessoa escolheu abre sempre igual
+        const mix = id === 'mosaic' ? [randomSeed(), randomSeed()] : MIX;
+        [patternState.seed, state.mosaicSeed] = mix;
+        Object.assign(patternState, { loose: {}, shapeForms: {} }, pattern);
+        const box = state.format === 'full' ? computeFullBox() : null;
+        const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? 1);
+        Object.assign(state, FRESH, over, tilesForFormat(ratio, 1, 1, { minArea: area }));
+        Object.assign(state.densityMask, FRESH_MASK, mask);
+        rememberFullRatio(ratio);
+        render();
+      }, capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'mosaic',
       capture,
@@ -1036,7 +1054,7 @@ export const mosaicModule = {
         );
       }
 
-      sidebar.appendChild(createSection(t('mosaicMaskSection'), maskElements, { id: 'ms-mask' }));
+      sidebar.appendChild(createSection(t('mosaicMaskSection'), maskElements, { id: 'ms-mask', lead: true }));
 
       const seamlessElements = [
         createToggleSwitch({
@@ -1051,7 +1069,7 @@ export const mosaicModule = {
         aiHint.textContent = t('mosaicExportAiHint');
         seamlessElements.push(aiHint);
       }
-      sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam' }));
+      sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam', lead: true }));
 
       const themeSelect = createPatternTheme({ themes, onChange: () => (render(), buildSidebar()) });
       destroyTheme = themeSelect.destroy;
@@ -1100,6 +1118,7 @@ export const mosaicModule = {
         createDock({
           history,
           preset: mine.select(),
+          presetName: mine.nameField(),
           savePreset: mine.saveButton(),
           deletePreset: mine.deleteButton(),
           lucky: createButton({ label: t('luckyButton'), onClick: lucky }),

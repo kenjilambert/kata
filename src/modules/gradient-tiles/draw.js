@@ -9,6 +9,7 @@ import { createRng } from '../../core/seed.js';
 import { stopAt } from '../../core/passage.js';
 import { oftenPool, useForms } from '../../core/shapeForm.js';
 import { meshAt } from './mesh.js';
+import { FIELD, OWN, paintField } from './fields.js';
 import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
 // mesmo catálogo de desenho em Canvas 2D do Espelho (ver video-tiles/shapes.js
@@ -176,9 +177,9 @@ const CORNERS = ['tl', 'tr', 'br', 'bl'];
 
 // O desenho do gradiente. 'cloud' é o campo de manchas; os outros são contas
 // por casa, e o campo de manchas vira a mão que entorta (Turbulência).
-export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross', 'mesh'];
+export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross', 'mesh', ...OWN];
 // o que cada ajuste vale de fábrica (peça e link antigos abrem iguais)
-export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false, smooth: false, mesh: [], meshSoft: 0.45 };
+export const TONE = { ...FIELD, form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false, smooth: false, mesh: [], meshSoft: 0.45 };
 
 // de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
 export function formAt(form, x, y, o, time, bend) {
@@ -371,6 +372,25 @@ export function createGradientPainter() {
       const m = l + fw + 1;
       return (field[k - 1] * a0 + field[k] * a1 + field[k + 1] * a2) * 0.5 * (0.5 - q) * (0.5 - q) + (field[l - 1] * a0 + field[l] * a1 + field[l + 1] * a2) * (0.75 - q * q) + (field[m - 1] * a0 + field[m] * a1 + field[m + 1] * a2) * 0.5 * (0.5 + q) * (0.5 + q);
     };
+    if (OWN.includes(o.form)) {
+      if (!lutRgb) lutRgb = colorLut.map((c) => (c[0] === '#' ? hexToRgb(c) : c.match(/\d+/g).map(Number)));
+      return paintField(o.form, ctx, outW, outH, o, time, blend, {
+        rawAt,
+        toUrl: o.toUrl,
+        tone: (v) => {
+          const q = Math.min(1, Math.max(0, 0.5 + (v - 0.5) * 1.9 * o.contrast + o.balance * 0.5));
+          return lutRgb[Math.round(q * (COLOR_LUT_STEPS - 1))];
+        },
+        sheet: (w, h) => {
+          if (!smooth || smooth.cv.width !== w || smooth.cv.height !== h) {
+            const cv = sheet(w, h);
+            const g = cv.getContext('2d');
+            smooth = { cv, g, img: g.createImageData(w, h) };
+          }
+          return smooth;
+        },
+      });
+    }
     const mesh = o.form === 'mesh';
     const at = mesh && meshAt(o, cols / rows, time);
     const at2 = mesh && blend && meshAt(o, cols / rows, blend.time);

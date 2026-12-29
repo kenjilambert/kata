@@ -107,7 +107,7 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
       const mv = motionState.move;
       const pct = (k) => createSlider({ label: tl(k), min: Math.round(REACH[k][0] * 100), max: Math.round(REACH[k][1] * 100), step: 1, value: Math.round(motionState[k] * 100), soft: k === 'bounce', formatValue: (v) => `${k === 'grow' && v > 0 ? '+' : ''}${v}%`, onChange: (v) => (motionState[k] = v / 100, changed(false)) }).el;
       const flag = (k) => createToggleSwitch({ label: tl(k), value: motionState[k], onChange: (v) => set({ [k]: v }) }).el;
-      if (mv === 'elastic') return createSection(tl('title'), [...items, flag('reverse')], { ...options, id: 'tile-motion' });
+      if (mv === 'elastic') return createSection(tl('title'), [...items, flag('reverse')], { ...options, id: 'tile-motion', lead: true });
       if (!['swap', 'build'].includes(mv)) items.push(createSlider({ label: tl('laps'), min: 1, max: 6, step: 1, value: motionState.laps, formatValue: (v) => `${v}`, onChange: (v) => (motionState.laps = v, changed(false)) }).el);
       if (motionState.order !== 'together') items.push(pct('spread'), pct('mess'));
       items.push(pct('snap'));
@@ -117,7 +117,7 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
       if (motionState.order !== 'together') items.push(flag('reverse'));
       items.push(createButton({ label: tl('calm'), onClick: () => set({ ...FEEL }, true) }).el);
     }
-    return createSection(tl('title'), items, { ...options, id: 'tile-motion' });
+    return createSection(tl('title'), items, { ...options, id: 'tile-motion', lead: true });
   }
 
   // um palco à parte, no tamanho do arquivo: a prévia segue rodando

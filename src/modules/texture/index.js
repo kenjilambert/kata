@@ -396,7 +396,7 @@ export const textureModule = {
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
-      resultTitle.textContent = `${t('tabTexture')} · ${tl('m_' + S.mode)} · ${themeName()}`;
+      resultTitle.textContent = `${t('tabTexture')}, ${tl('m_' + S.mode)}, ${themeName()}`;
       history?.recordSoon();
     }
     // histórico: cada mudança vira uma versão (com tema, cores, formas e pintura).
@@ -999,7 +999,7 @@ export const textureModule = {
       if (S.paintOn) paintEls.push(createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el, toggle('eraser'));
       if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), buildSidebar(), history.record()) }).el);
       paintEls.push(hint(tl('paintHint')));
-      sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
+      sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', lead: !engine.hasPaint() }));
 
       // texto na imagem: a textura só dentro (ou só fora) das letras
       const maskEls = [toggle('maskOn', true)];
@@ -1025,7 +1025,7 @@ export const textureModule = {
         wrap.append(lab, area);
         maskEls.push(wrap, seg('maskSide', ['in', 'out'], { label: 'maskSide' }));
       }
-      sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', collapsed: !S.maskOn }));
+      sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', lead: true }));
 
       // formas e cores: os blocos de todas as abas
       if (S.mode !== 'lines')
@@ -1051,7 +1051,7 @@ export const textureModule = {
         );
         if (S.reveal !== 'none') motEls.push(hint(tl('revealHint')));
       }
-      sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
+      sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion', lead: true }));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture', clear: true });
       sidebar.appendChild(exportSec.el);
 

@@ -31,7 +31,6 @@ export function createSelect({ label, options, value, arrows = false, onChange }
 
   const chevron = document.createElement('span');
   chevron.className = 'control-select-chevron';
-  chevron.textContent = '▾';
 
   trigger.appendChild(triggerLabel);
   trigger.appendChild(chevron);

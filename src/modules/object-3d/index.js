@@ -90,7 +90,7 @@ const L = {
     field: 'Campo do Gradiente', bgTurb: 'Turbulência', bgFull: 'Formas coladas', bgColors: 'Cores do fundo', bgMono: 'Preto e branco', bgTheme: 'Cores do tema',
     bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
     finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontos', fStripes: 'Listras', fChecker: 'Xadrez', fPore: 'Poro',
-    finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: 'Ícones (até 6, um por lado)', netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
+    finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: (n, m) => `Ícones em ${n} de ${m} lados`, netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
   en: {
     photoOn: 'Photo on the cube', photoMode: 'How it goes on', pm_whole: 'Whole', pm_shapes: 'In shapes', photoSides: 'On the sides', ps_same: 'Same one', ps_each: 'One per side', photoSend: 'Upload photo', photoLast: 'Use the photo you just opened', photoSwap: 'Change photo', photoSendSide: 'Upload photo for this side', photoClear: 'Remove photo', photoClearSide: "Remove this side's photo", photoArt: 'Another Kata picture', photoZoom: 'Zoom', photoX: 'Position X', photoY: 'Position Y', photoHint: 'You can also paste (Ctrl+V) or drop the image. The photo stays only on this open page: it is not saved in the link or the gallery.', photoLost: "This piece used a photo that didn't come along. Upload or paste it again; a Kata picture is filling in for now.", photoEachHint: 'Tap a side of the unfolded cube to give it a photo, or upload several at once.', photoWholeHint: 'Each sticker carries its own piece: scrambling breaks the photo, solving rebuilds it.', photoShapesHint: 'Each sticker becomes a shape in the theme colors. More cubies across, more detail.', photoFail: "Couldn't open that image",
@@ -124,7 +124,7 @@ const L = {
     field: 'Gradient field', bgTurb: 'Turbulence', bgFull: 'Shapes touching', bgColors: 'Background colors', bgMono: 'Black and white', bgTheme: 'Theme colors',
     bgFade: 'Fade background', bgMove: 'Moving background',
     finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker', fPore: 'Pores',
-    finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: 'Icons (up to 6, one per side)', netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
+    finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: (n, m) => `Icons on ${n} of ${m} sides`, netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
 };
 macWords(L);
@@ -871,7 +871,7 @@ export const objectModule = {
         },
         { structural }
       );
-      resultTitle.textContent = `${t('tabObject')} · ${themeName()}`;
+      resultTitle.textContent = `${t('tabObject')}, ${themeName()}`;
       history.recordSoon();
       paintTimer();
       previewWrap.classList.toggle('ob-transparent', S.bgMode === 'none');
@@ -1056,7 +1056,7 @@ export const objectModule = {
       pick.className = 'control control-shape-grid';
       const pickLabel = document.createElement('span');
       pickLabel.className = 'control-label';
-      pickLabel.textContent = `${tl('sideIcons')} · ${chosen.length}/${FACE_KEYS.length}`;
+      pickLabel.textContent = tl('sideIcons')(chosen.length, FACE_KEYS.length);
       const row = document.createElement('div');
       row.className = 'shape-toggle-row';
       ICON_SHAPES.filter((k) => SHAPES[k]).forEach((k) => {

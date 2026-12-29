@@ -3,6 +3,16 @@
 import { FINISH_ZERO } from '../../core/finish.js';
 import { SPACE } from './state.js';
 
+/** As gavetas da lista, uma aberta por vez. Todo visual mora em uma só. */
+export const LOOK_GROUPS = [
+  ['paper', ['live', 'fan', 'kiri', 'quill', 'rip', 'pleat', 'mill', 'braid', 'ear', 'cut', 'fold', 'orb', 'ink', 'river', 'paint', 'bloom']],
+  ['light', ['sun', 'galaxy', 'flare', 'tunnel', 'jump', 'optic', 'prism', 'split', 'show', 'burst', 'iris', 'eclipse', 'nebula', 'lens', 'dusk', 'ring', 'mass', 'gene', 'downtown', 'seal', 'rosette', 'sign']],
+  ['liquid', ['acid', 'chrome', 'silk', 'melt', 'spikes', 'bubble', 'stain', 'ice', 'fluted', 'fever']],
+  ['nature', ['north', 'storm', 'pour', 'thunder', 'pyre', 'frost', 'deep', 'night', 'urchin', 'tissue', 'glow', 'stone', 'age', 'range', 'signal', 'tide']],
+  ['screen', ['loom', 'whirl', 'weave', 'tartan', 'dust', 'rain', 'lost', 'press', 'swing', 'chapel']],
+];
+export const groupOfLook = (id) => LOOK_GROUPS.find(([, l]) => l.includes(id))?.[0] || '';
+
 /** [id, português, inglês, { chart, theme, fill, cell, opts, fx, space }] */
 export const VISUALS = [
   ['sun', 'Anel de sol', 'Ring of sun', { chart: 'cosmos', theme: 'ameixa', opts: { cover: 'foot', form: 'disc', tall: 1.8, lean: 40, spin: 24, blur: 1.4 }, fx: { fChroma: 200, fGlow: 22, fHalo: 40, fStar: 30, fGrain: 24 } }],
@@ -49,6 +59,14 @@ export const VISUALS = [
   ['seal', 'Selo holográfico', 'Hologram seal', { chart: 'holo', theme: 'fachada', opts: { cover: 'foot', split: 3, bend: 1.8, gap: 0.03, axis: false }, fx: { fStar: 30, fChroma: 80, fGlow: 16, fGrain: 18 } }],
   ['pour', 'Chuva de dados', 'Data rain', { chart: 'rain', theme: 'cianotipo', opts: { cover: 'top', rills: 2, tall: 1.6, axis: false }, fx: { fChroma: 120, fGlow: 34, fHalo: 60, fTube: 24, fGrain: 24 } }],
   ['tartan', 'Tartan de luz', 'Tartan of light', { chart: 'plaid', theme: 'jacquard', opts: { cover: 'foot', bend: 1.2, weight: 1.2, axis: false }, fx: { fLoom: 40, fLoomN: 160, fGlow: 20, fHalo: 24, fGrain: 26 } }],
+  ['fan', 'Mil leques', 'A thousand fans', { chart: 'fans', theme: 'brinquedo', cell: 26, opts: { cover: 'foot', axis: false }, fx: { fPaper: 90, fGrain: 34 } }],
+  ['pleat', 'Sanfona', 'Accordion', { chart: 'pleats', theme: 'fachada', cell: 24, opts: { cover: 'foot', axis: false, tall: 1.4, bend: 1.3 }, fx: { fPaper: 90, fGrain: 34 } }],
+  ['mill', 'Cata-ventos', 'Pinwheels', { chart: 'pinwheels', theme: 'brinquedo', cell: 30, opts: { cover: 'top', axis: false, pull: 1.2 }, fx: { fPaper: 110, fGrain: 46, fInk: 10, fRough: 40, fBoil: 16, fFps: 10 } }],
+  ['braid', 'Papel trançado', 'Woven paper', { chart: 'plait', theme: 'jacquard', cell: 26, opts: { cover: 'foot', axis: false }, fx: { fPaper: 90, fGrain: 34 } }],
+  ['rip', 'Colagem rasgada', 'Torn collage', { chart: 'torn', theme: 'brinquedo', opts: { cover: 'top' }, fx: { fPaper: 110, fGrain: 46, fInk: 6, fRough: 12, fBoil: 16, fFps: 10 } }],
+  ['ear', 'Orelha de livro', 'Dog-eared', { chart: 'corners', theme: 'risografia', cell: 28, opts: { cover: 'foot', axis: false }, fx: { fPaper: 110, fGrain: 46, fInk: 10, fRough: 40, fBoil: 16, fFps: 10 } }],
+  ['quill', 'Papel enrolado', 'Rolled paper', { chart: 'quilling', theme: 'ameixa', cell: 30, opts: { cover: 'foot', axis: false }, fx: { fPaper: 90, fGrain: 34 } }],
+  ['kiri', 'Kirigami', 'Kirigami', { chart: 'kirigami', theme: 'brinquedo', cell: 26, opts: { cover: 'foot', axis: false }, fx: { fPaper: 90, fGrain: 34 } }],
   ['cut', 'Papel em camadas', 'Layered paper', { chart: 'papercut', theme: 'brinquedo', opts: { cover: 'foot', rills: 12, tall: 2.2, bend: 1.6, axis: false }, fx: { fPaper: 60, fGrain: 26 } }],
   ['fold', 'Papel dobrado', 'Folded paper', { chart: 'facets', sample: 'cities', theme: 'fachada', opts: { cover: 'foot', bend: 2.2, tall: 1.5, axis: false }, fx: { fPaper: 60, fGrain: 26 } }],
   ['paint', 'Tinta fresca', 'Wet paint', { chart: 'drip', theme: 'brinquedo', opts: { cover: 'top', tall: 1.5, weight: 1.15, bend: 1.4, axis: false }, fx: { fLiquid: 40, fLiquidN: 60, fGrain: 18 } }],

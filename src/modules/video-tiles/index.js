@@ -111,6 +111,7 @@ const videoState = {
   ...FINISH_ZERO,
 };
 
+const FRESH = structuredClone(videoState); // o começo da aba, de onde todo preset pronto parte
 let cleanupLang = null;
 let cleanupHistory = null;
 let engine = null;
@@ -384,7 +385,16 @@ export const videoTilesModule = {
       buildSidebar();
       applyOptionsAndMaybePalette();
     };
-    const mine = createMyPresets({ id: 'video', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
+    const mine = createMyPresets({
+      id: 'video',
+      wear([, , , theme, over, shapes]) {
+        const kept = Object.fromEntries(['format', 'ratio', 'seed', 'zoom', 'panX', 'panY', 'inkColor'].map((k) => [k, videoState[k]]));
+        applyTheme(theme, themes);
+        if (shapes) patternState.shapesAllowed = shapes;
+        Object.assign(videoState, structuredClone(FRESH), kept, over);
+        if (over.colorMode === 'gradient') videoState.gradientColors = themeGradient();
+        applyOptionsAndMaybePalette();
+      }, capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'video',
       capture,
@@ -572,11 +582,11 @@ export const videoTilesModule = {
     }
 
     function recordLabel() {
-      return engine?.isRecording() ? `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}` : t('videoRecordButton');
+      return engine?.isRecording() ? `${t('videoStopRecordButton')} ${formatSeconds(Date.now() - recordStartedAt)}` : t('videoRecordButton');
     }
 
     function gifLabel() {
-      return engine?.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
+      return engine?.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
     }
 
     // start e stop separados de propósito. Antes era uma função só e o timer
@@ -942,6 +952,7 @@ export const videoTilesModule = {
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
         make: [createButton({ label: tl('remix'), onClick: remix }), freezeButton],
         preset: mine.select(),
+        presetName: mine.nameField(),
         savePreset: mine.saveButton(),
         deletePreset: mine.deleteButton(),
         other: [svgButton, gifButton],

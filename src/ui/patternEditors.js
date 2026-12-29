@@ -154,9 +154,9 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
   const arrow = (d) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'theme-arrow-button';
+    b.className = 'theme-arrow-button' + (d < 0 ? ' is-back' : '');
     b.dataset.themeStep = String(d);
-    b.textContent = d < 0 ? '‹' : '›';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
     b.title = t(d < 0 ? 'previousTheme' : 'nextTheme');
     b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => {

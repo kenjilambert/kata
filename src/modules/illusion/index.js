@@ -614,7 +614,7 @@ export const illusionModule = {
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
-      resultTitle.textContent = `${t('tabIllusion')} · ${tl('k_' + S.kind)} · ${themeName()}`;
+      resultTitle.textContent = `${t('tabIllusion')}, ${tl('k_' + S.kind)}, ${themeName()}`;
       play?.sync();
       history?.recordSoon();
     }
@@ -1214,7 +1214,7 @@ export const illusionModule = {
           mixEls.push(createStepper({ label: tl('mixShape'), min: 1, max: nS, step: 1, value: Math.min(S.mixShape, nS), onChange: (v) => ((S.mixShape = v), update()) }).el);
         }
       }
-      pane.appendChild(createSection(tl('mix'), mixEls, { id: 'il-mix', collapsed: !S.mixOn }));
+      pane.appendChild(createSection(tl('mix'), mixEls, { id: 'il-mix', lead: true }));
 
       // formas (as opções só aparecem com elas ligadas; a Deriva não usa)
       if (!['drift', 'moire', 'truchet'].includes(S.kind)) {
@@ -1398,7 +1398,7 @@ export const illusionModule = {
         createButton({ label: tl('lookFront'), onClick: () => ((S.look = [0, 0]), engine.setLook(0, 0)) }).el,
         hint(tl('lookHint'))
       );
-      pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look' }));
+      pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look', lead: S.kind !== 'magnet' }));
 
       // efeitos: valem pra qualquer figura
       const some = (k, max, start, more) => switchOne('illusion:' + k, { label: tl(k), min: 0, max, unit: '%', def: 0, start }, () => S[k], (v) => (S[k] = v), () => {
@@ -1490,7 +1490,7 @@ export const illusionModule = {
       if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), buildSidebar(), history.record()) }).el);
       paintEls.push(hint(tl('paintHint')));
       if (S.kind === 'avesso') paintEls.push(hint(tl('paintHintAv')));
-      pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', collapsed: !S.paintOn && !engine.hasPaint() }));
+      pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', lead: !engine.hasPaint() }));
 
       // cores
       const colEls = [];

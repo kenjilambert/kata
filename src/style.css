@@ -1096,11 +1096,12 @@ body {
 
 .control-section-chevron {
   flex-shrink: 0;
-  font-size: 16px;
-  line-height: 1;
-  color: var(--text-faint);
+  color: var(--text-muted);
   transition: transform var(--dur-fast) var(--ease-smooth);
 }
+/* a mesma setinha em seção, menu e lista: dois traços, do tamanho de ler */
+:is(.control-section-chevron, .control-select-chevron, .icon-select-chevron, .gi-gallery-chevron) { display: grid; place-items: center; width: 12px; height: 12px; }
+:is(.control-section-chevron, .control-select-chevron, .icon-select-chevron, .gi-gallery-chevron)::before { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
 .control-section.collapsed .control-section-chevron {
   transform: rotate(-90deg);
@@ -1377,12 +1378,12 @@ body {
   /* desligado = neutro e vazado, ligado = azul cheio: o vermelho parecia ligado */
   flex-shrink: 0;
   position: relative;
-  width: 40px;
-  height: 22px;
+  width: 34px;
+  height: 20px;
   padding: 2px;
   border: 1px solid var(--text-muted);
   background: var(--bg);
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   cursor: pointer;
   transform: scale(1);
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s var(--ease-expressive);
@@ -1390,10 +1391,9 @@ body {
 
 .toggle-switch-knob {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   background: var(--text-muted);
-  border: 1px solid transparent;
   border-radius: 50%;
   /* mola leve em vez de deslizar seco — pequeno "estica e assenta"
      (--ease-expressive) toda vez que liga/desliga. Cor/borda também
@@ -1407,9 +1407,8 @@ body {
 }
 
 .toggle-switch.on .toggle-switch-knob {
-  transform: translateX(18px);
+  transform: translateX(14px);
   background: var(--text);
-  border-color: var(--accent-2);
 }
 
 .preset-save-row {
@@ -1498,25 +1497,22 @@ body {
 
 .theme-arrow-button {
   flex-shrink: 0;
-  width: 30px;
-  height: 34px;
+  width: 34px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--accent-2);
-  border-radius: var(--radius-md);
-  background: var(--accent-2);
-  color: var(--on-accent);
-  font-size: 16px;
-  font-weight: 700;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 12%, var(--panel));
+  color: var(--text);
   cursor: pointer;
   padding: 0;
-  transition: transform 0.15s var(--ease-expressive);
 }
-
-.theme-arrow-button:hover {
-  transform: scale(1.08);
-}
+.theme-arrow-button svg { width: 16px; height: 16px; }
+.theme-arrow-button.is-back svg { transform: scaleX(-1); }
+.theme-arrow-button:hover { background: var(--accent-2); }
+.theme-arrow-button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 .theme-combo-preview {
   flex-shrink: 0;
@@ -7569,24 +7565,30 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .gm-inks button { width: 36px; height: 36px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--dot); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); cursor: pointer; }
 .gm-inks button[aria-pressed='true'] { border-color: var(--text); outline: 2px solid var(--bg); outline-offset: -4px; }
 
-/* liga e desliga de cada parte do efeito, sempre na frente do nome */
-.fx-pill { flex: none; position: relative; display: block; width: 28px; height: 16px; border-radius: 8px; border: 1px solid var(--text-muted); background: var(--bg); transition: background 0.15s ease, border-color 0.15s ease; }
-.fx-pill i { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); transition: transform 0.18s ease, background 0.15s ease; }
+/* liga e desliga de cada parte do efeito: a mesma chave em todo lugar, sempre
+   na ponta direita da linha, pra todo nome começar na mesma margem */
+.fx-pill { flex: none; position: relative; display: block; width: 34px; height: 20px; border-radius: 10px; border: 1px solid var(--text-muted); background: var(--bg); transition: background 0.15s ease, border-color 0.15s ease; }
+.fx-pill i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-muted); transition: transform 0.18s ease, background 0.15s ease; }
 .is-on > .fx-pill { background: var(--accent-2); border-color: var(--accent-2); }
-.is-on > .fx-pill i { transform: translateX(12px); background: var(--text); }
-.fx-sw { position: absolute; left: 0; top: -4px; z-index: 1; display: grid; place-items: center start; width: 36px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+.is-on > .fx-pill i { transform: translateX(14px); background: var(--text); }
+.fx-sw { position: absolute; right: 0; top: -2px; z-index: 1; display: grid; place-items: center end; width: 44px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 .fx-sw:focus-visible, .fx-line:focus-visible, .fx-arrow:focus-visible, .fx-now:focus-visible, .fx-tile:focus-visible, .xy-box:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .ph-param.has-sw { position: relative; }
 .ph-param.is-solo { grid-template-columns: minmax(0, 1fr); }
-.has-sw > .control .rs-name, .has-sw > .control > .control-label { padding-left: 38px; }
-.fx-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.has-sw > .control .rs-layer, .has-sw > .control > .control-label { padding-right: 46px; }
+.has-sw > .rs-dial .rs-layer { padding-right: 0; }
+.has-sw > .rs-dial { padding-right: 92px; }
+.has-sw > .rs-dial .dial-face { right: 46px; }
+.has-sw:has(> .rs-dial) > .fx-sw { top: 50%; margin-top: -14px; }
+.fx-line { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .fx-line:not(.is-on) .control-label { color: var(--text-muted); }
 .fx-line:hover .control-label { color: var(--text); }
 .fx-line:hover > .fx-pill, .fx-sw:hover > .fx-pill { border-color: var(--text); }
 .fx-line .control-label { margin: 0; font-size: 13px; font-weight: 600; }
 .da-fold.has-sw { position: relative; }
-.da-fold.has-sw > .da-fold-head { padding-left: 38px; }
-.da-fold.has-sw > .fx-sw { top: 9px; }
+.da-fold.has-sw > .da-fold-head { padding-right: 0; }
+.da-fold.has-sw > .da-fold-head::after { margin-left: 44px; }
+.da-fold.has-sw > .fx-sw { top: 8px; right: 24px; }
 .sw-row[hidden] { display: none; }
 .is-kid { margin-left: 13px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--accent-2) 60%, transparent); }
 .fx-head { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 600; }
@@ -7652,12 +7654,14 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .nd-tog { flex-direction: row-reverse; justify-content: flex-end; gap: 8px; }
 .nd-tog[aria-checked=false] .nd-word { opacity: 0.7; }
 .nd-row.has-sw .rs-name { padding-left: 36px; }
-.nd-row > .fx-sw { left: 14px; top: 5px; width: 32px; height: 18px; }
+.nd-row.has-sw > .control .rs-layer { padding-right: 0; }
+.nd-row > .fx-sw { left: 14px; right: auto; top: 5px; width: 32px; height: 18px; place-items: center start; }
+.nd-row .fx-pill { width: 28px; height: 16px; }
+.nd-row .is-on > .fx-pill i { transform: translateX(12px); }
 .nd-row .fx-pill, .nd-row .fx-pill { border: 0; background: #55564a; }
 .nd-row .is-on > .fx-pill { background: #3aa1d8; }
 .nd-row .fx-pill i { width: 12px; height: 12px; background: #f1eec0; }
 .is-phone .nd-row > .fx-sw { left: 20px; top: 4px; height: 26px; }
-.ph-param.has-sw.is-kid > .fx-sw { left: 12px; }
 /* setas dos lados da lista: prova um por um sem abrir */
 .control-select-combo.has-arrows { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 6px; }
 .control-select-combo.has-arrows .control-select-panel { left: 40px; right: 40px; width: auto; }
@@ -7686,6 +7690,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .st-first { margin-top: 14px; }
 .st-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .st-presets > .control-select { flex: 1 1 100%; }
+.st-presets > .st-preset-name { flex: 1 1 100%; min-height: 36px; box-sizing: border-box; }
 .st-presets > .control-button { flex: none; min-height: 36px; }
 .st-presets > .dk-keep { flex: 1; }
 @media (max-width: 768px) { .st-nav { display: none; } .st-first { margin-top: 0; } }
@@ -7717,3 +7722,36 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .vt-preview-wrap.can-move { cursor: move; touch-action: none; }
 .vt-preview-wrap.is-panning, .vt-preview-wrap.can-turn:active { cursor: grabbing; }
 @media (max-width: 768px) { .vt-preview-wrap > .da-pill { top: auto; bottom: 8px; } }
+
+/* ---- a mesma régua em todo painel ------------------------------------------
+   Nome de controle é sempre claro e do mesmo peso; só fica apagado o nome de
+   uma chave desligada. Explicação é .control-hint. */
+.control-section .control > .control-label, .control-section .fx-pick > .control-label { font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--text); }
+.control-section .control-toggle-switch:has(> .toggle-switch:not(.on)) > .control-label { color: var(--text-muted); }
+.control-section .control-toggle-switch, .control-section .fx-line { min-height: 28px; }
+.control-section .control-toggle-switch:hover > .control-label { color: var(--text); }
+/* uma linha de chave atrás da outra anda junto, como os sliders */
+.control-section-body-inner > .control-toggle-switch + .control-toggle-switch, .control-section-body-inner > .sw-row + .sw-row { margin-top: -10px; }
+/* a chave da seção no título: desligada, a seção é só esta linha */
+.control-section.has-lead > .control-section-header { min-height: 28px; }
+/* título na mesma margem dos nomes; abrir, sortear e ligar moram à direita */
+.control-section-header { position: relative; }
+.control-section-toggle { flex-direction: row-reverse; justify-content: space-between; }
+.control-section-title { flex: 1; min-width: 0; }
+.control-section-chevron { margin-right: 2px; }
+.control-section-header:has(> .control-section-randomize) .control-section-chevron { position: absolute; right: 0; top: 50%; margin-top: -6px; }
+.control-section-header > .control-section-randomize { margin-right: 20px; }
+.control-section.is-off .control-section-chevron { display: none; }
+/* a explicação fica junto do controle que ela explica */
+.control-section-body-inner > .control + .control-hint, .control-section-body-inner > .rs + .control-hint { margin-top: -12px; }
+.control-section .stepper-value { font-size: 13px; font-weight: 700; }
+.control-section.is-off .control-section-title { color: var(--text-muted); }
+.control-section.is-off .control-section-toggle:hover .control-section-title { color: var(--text); }
+@media (max-width: 768px) {
+  .ps-panel .control-section.has-lead > .control-section-header { display: flex; min-height: 44px; }
+  .ps-panel .control-section.has-lead .control-section-toggle { display: flex; margin: 0; }
+  .ps-panel .control-section.has-lead .control-section-chevron { display: none; }
+  .ps-panel .control-section.has-lead .control-section-title { font-size: 14px; font-weight: 600; }
+  .ps-panel .control-section.has-lead.is-off > .control-section-body { display: none; }
+  .ps-panel .control-section.has-lead > .control-section-body { margin-top: 8px; }
+}

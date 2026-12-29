@@ -59,6 +59,14 @@ function move(segs, [a, b, c, d, e, f]) {
 /** O desenho de uma forma ("<path .../><rect .../>") em segmentos, ou null se
     ela tem contorno, máscara, transparência ou mais de uma cor. */
 export function shapeSegs(body, ink = 'currentColor') {
+  // forma com ajuste vem dentro de um grupo só de escala: abre e encolhe os pontos
+  const box = /^<g transform="scale\(([\d.]+)\)">(<[^<>]*\/>)<\/g>$/.exec(body);
+  if (box) {
+    const inner = shapeSegs(box[2], ink);
+    const k = Number(box[1]);
+    if (!inner || !(k > 0) || inner.segs.some(([c]) => c === 'A')) return null;
+    return { ...inner, segs: inner.segs.map(([c, ...p]) => [c, ...p.map((n) => n * k)]) };
+  }
   const segs = [];
   let even = false;
   const left = body.replace(/<(\w+)([^>]*?)\/>/g, (all, tag, a) => {

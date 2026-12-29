@@ -7,8 +7,8 @@ import { askGuide } from './guide.js';
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', theme: 'Change theme', pause: 'Pause and resume', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
 };
 const tl = (k) => (L[getLang()] || L.pt)[k];
 export const actionName = tl;
@@ -51,6 +51,7 @@ export function bindShortcuts(actions, skip) {
     else if (k === 's') run = actions.save;
     else if (k === 'e') run = actions.png;
     else if (k === 'p') run = actions.pause;
+    else if (k === 't') run = actions.words;
     else if (k === 'f') run = actions.stage && (() => toggleFullscreen(actions.stage()));
     else if (k === '[') run = () => step(-1);
     else if (k === ']') run = () => step(1);
@@ -80,6 +81,7 @@ export function openShortcuts() {
     [a.redo, ['Ctrl', 'Shift', 'Z'], 'redo'],
     [active, ['[', ']'], 'theme'],
     [a.pause, ['P'], 'pause'],
+    [a.words, ['T'], 'words'],
     [a.stage, ['F'], 'fullscreen'],
     [true, ['Ctrl', 'K'], 'find'],
     [true, ['?'], 'help'],

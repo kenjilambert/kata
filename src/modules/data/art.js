@@ -226,7 +226,8 @@ const scaled = (L, D) => (L.scale = { lo: L.fmt(D.lo), hi: L.fmt(D.hi), cuts: D.
 
 /** Um número por nome. Nomes demais: soma por grupo, ou fica com os maiores e avisa. */
 function oneOf(L, { top = 1e9, sort, others = false } = {}) {
-  let f = L.frame({ wide: 1, sort });
+  // a conta por grupo e o total da legenda olham a tabela inteira
+  let f = L.frame({ wide: 1, sort, whole: (L.o.top || top) <= 1200 });
   const pt = L.lang !== 'en';
   const day = (g) => (g.dated ? { ...g, names: g.names.map((d) => L.day(d)) } : g);
   if (f.names.length <= (L.o.top || top)) return day(f);

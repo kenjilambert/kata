@@ -131,6 +131,7 @@ const soundState = {
   ...FINISH_ZERO,
 };
 
+const FRESH = structuredClone(soundState); // o começo da aba, de onde todo preset pronto parte
 let cleanupLang = null;
 let cleanupHistory = null;
 let engine = null;
@@ -286,7 +287,16 @@ export const soundTilesModule = {
       buildSidebar();
       applyOptionsAndMaybePalette();
     };
-    const mine = createMyPresets({ id: 'sound', capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
+    const mine = createMyPresets({
+      id: 'sound',
+      wear([, , , theme, over, shapes]) {
+        const kept = Object.fromEntries(['format', 'ratio', 'seed', 'rise', 'fall', 'floor', 'sensitivity', 'smoothing', 'inkColor'].map((k) => [k, soundState[k]]));
+        applyTheme(theme, themes);
+        if (shapes) patternState.shapesAllowed = shapes;
+        Object.assign(soundState, structuredClone(FRESH), kept, over);
+        if (over.colorMode === 'gradient') soundState.gradientColors = themeGradient();
+        applyOptionsAndMaybePalette();
+      }, capture, restore, before: () => history.record(), rebuild: () => (buildSidebar(), history.record()) });
     const history = createHistory({
       id: 'sound',
       capture,
@@ -479,10 +489,10 @@ export const soundTilesModule = {
     function recordLabel() {
       if (!engine.isRecording()) return t('videoRecordButton');
       const total = engine.isRecordingWhole() ? ` / ${formatSeconds(engine.getDuration() * 1000)}` : '';
-      return `${t('videoStopRecordButton')} · ${formatSeconds(Date.now() - recordStartedAt)}${total}`;
+      return `${t('videoStopRecordButton')} ${formatSeconds(Date.now() - recordStartedAt)}${total}`;
     }
     function gifLabel() {
-      return engine.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} · ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
+      return engine.isGifRecording() || gifTimerId ? `${t('videoStopGifButton')} ${formatSeconds(Date.now() - gifStartedAt)}` : t('videoGifButton');
     }
     // os dois botões de gravar a partir do estado real do motor
     function syncRecordButtons() {
@@ -1234,6 +1244,7 @@ export const soundTilesModule = {
         lucky: createButton({ label: tl('lucky'), onClick: lucky }),
         make: [createButton({ label: tl('remix'), onClick: remix }), freezeButton],
         preset: mine.select(),
+        presetName: mine.nameField(),
         savePreset: mine.saveButton(),
         deletePreset: mine.deleteButton(),
         other: [svgButton, gifButton],

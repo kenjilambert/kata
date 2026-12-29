@@ -13,23 +13,21 @@ const tl = (k) => (L[getLang()] || L.pt)[k];
 export const STEPS = ['start', 'draw', 'color', 'move', 'end'];
 // dentro de cada passo, a ordem; o que não está aqui é desenho, na ordem da aba
 const IDS = {
-  start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference', 'da-prep'],
+  start: ['presets', 'da-words', 'da-looks', 'format', 'source', 'vid-crop', 'reference', 'da-prep'],
   color: ['theme', 'colors', 'da-look', 'harmony', 'gr-tone'],
   move: ['da-3d', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'moves', 'apart', 'camera', 'framing', 'audio'],
   end: ['effects', 'il-fx', 'appearance', 'da-light', 'poster', 'finish', 'share', 'export', 'record'],
 };
 const LATE = ['shapes', 'loose']; // fecham o desenho
 export const stepOf = (id) => STEPS.find((s) => IDS[s]?.includes(id)) || 'draw';
-// guardar preset só é o começo pra quem já tem algum; sem nenhum, é o fim
 const whichStep = (el) => {
   const id = el.dataset.sectionId;
   if (!id) return el.classList.contains('ob-quick') ? 'move' : el.classList.contains('ob-switch') ? 'draw' : 'start';
-  return id === 'presets' && !el.querySelector('.control-select, .preset-row') ? 'end' : stepOf(id);
+  return stepOf(id);
 };
 const rankOf = (el, i) => {
   const id = el.dataset.sectionId || '';
   const s = whichStep(el);
-  if (id === 'presets' && s === 'end') return 4000 + IDS.end.indexOf('share') - 0.5;
   // o que não é seção abre o passo: a chave Objeto e Fundo, o liga do movimento
   if (!id) return STEPS.indexOf(s) * 1000 - 1 + i * 0.001;
   const at = IDS[s] ? IDS[s].indexOf(id) : LATE.includes(id) ? 500 + LATE.indexOf(id) : i;

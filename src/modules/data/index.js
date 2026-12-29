@@ -37,7 +37,7 @@ import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { PRESETS } from '../../core/palette.js';
 import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
-import { VISUALS, wear } from './visuals.js';
+import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
 import { PIECES, pieceOption } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
 import { getPngSize, videoSize, sizeFor } from '../../core/exportSize.js';
@@ -62,7 +62,7 @@ const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shap
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
 let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
 let looksOpen = true;
-let open = { family: 'kata', channel: '', filters: false }; // o que está aberto no painel: não é da peça
+let open = { family: 'kata', looks: null, channel: '', filters: false }; // o que está aberto no painel: não é da peça
 let mounted = null;
 
 const make = (tag, cls = '', ...kids) => {
@@ -314,7 +314,7 @@ export const dataModule = {
       id: 'data', capture, restore,
       canvas: () => canvas,
       exportBlob: (long) => eng.exportPNG(long),
-      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => eng.setPaused(!eng.isPaused()) },
+      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => eng.setPaused(!eng.isPaused()), words: () => showWords('heads', !S.heads) },
       stage: () => wrap,
       forLink: (snap) => {
         const known = snap.p.shapesAllowed.filter((k) => Object.hasOwn(SHAPES, k));
@@ -674,9 +674,24 @@ export const dataModule = {
 
     // visuais prontos: a miniatura já sai com os dados da pessoa
     function looksSection() {
+      if (!looksOpen) return createSection(tl('looks'), [make('div')], { id: 'da-looks', collapsed: true, onToggleCollapse: (v) => ((looksOpen = !v), !v && buildSidebar()) });
+      const now = open.looks ?? (groupOfLook(S.look) || LOOK_GROUPS[0][0]);
+      const boxes = LOOK_GROUPS.map(([group, ids]) => {
+        const isOpen = now === group;
+        const box = make('div', 'da-family' + (isOpen ? ' is-open' : ''));
+        const worn = VISUALS.find(([id]) => id === S.look && ids.includes(id));
+        const head = make('button', 'da-fold-head', make('span', '', tl('lk_' + group)), make('span', 'da-fold-now', worn ? worn[getLang() === 'en' ? 2 : 1] : ''));
+        head.setAttribute('aria-expanded', String(isOpen));
+        head.addEventListener('click', () => ((open.looks = isOpen ? '' : group), buildSidebar()));
+        box.append(head);
+        if (isOpen) box.append(looksGrid(ids));
+        return box;
+      });
+      return createSection(tl('looks'), [hint(tl('looksTip')), ...boxes], { id: 'da-looks', collapsed: false, onToggleCollapse: (v) => (looksOpen = !v) });
+    }
+    function looksGrid(ids) {
       const grid = make('div', 'da-tiles da-looks');
-      if (!looksOpen) return createSection(tl('looks'), [grid], { id: 'da-looks', collapsed: true, onToggleCollapse: (v) => ((looksOpen = !v), !v && buildSidebar()) });
-      for (const [id, pt, en, v] of VISUALS) {
+      for (const [id, pt, en, v] of ids.map((k) => VISUALS.find(([x]) => x === k))) {
         const b = make('button', 'da-tile' + (S.look === id ? ' is-on' : ''));
         b.setAttribute('aria-pressed', String(S.look === id));
         const sample = v.sample || CHARTS[v.chart].sample;
@@ -705,7 +720,7 @@ export const dataModule = {
         });
         grid.append(b);
       }
-      return createSection(tl('looks'), [hint(tl('looksTip')), grid], { id: 'da-looks', collapsed: false, onToggleCollapse: (v) => (looksOpen = !v) });
+      return grid;
     }
 
     function symbolIcon(kind) {
@@ -868,6 +883,13 @@ export const dataModule = {
       return els.length ? createSection(tl('set'), els, { id: 'da-set' }) : null;
     }
 
+    const showWords = (k, v) => (history.record(), (S[k] = v), pickText(null), buildSidebar(), update());
+    /** O que se lê na peça, em duas chaves: some tudo e volta tudo, sem apagar nada. */
+    function wordsSection() {
+      const row = (k) => createToggleSwitch({ label: tl(k), value: S[k], onChange: (v) => showWords(k, v) }).el;
+      return createSection(tl('words'), [row('heads'), row('tags')], { id: 'da-words' });
+    }
+
     function textSection() {
       const field = (k, label, most = 300, area) => {
         const i = make(area ? 'textarea' : 'input', area ? 'control-textarea' : 'preset-name-input');
@@ -892,11 +914,11 @@ export const dataModule = {
         }
       });
       const els = [
-        field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit')),
+        ...(S.heads ? [field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit'))] : []),
         make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12)),
-        choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true),
-        ...(opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
-        hint(tl('textTip')),
+        ...(S.heads ? [choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true)] : []),
+        ...(S.heads && opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
+        ...(S.heads || S.tags ? [hint(tl('textTip'))] : []),
         fold('type', tl('titleFont').split(' ')[0], () => [
           createSelect({ label: tl('titleFont'), value: S.titleFont, options: fontList(tl('auto')), onChange: (v) => (history.record(), (S.titleFont = v), update()) }).el,
           createSelect({ label: tl('font'), value: S.font, options: fontList('Space Grotesk'), onChange: (v) => (history.record(), (S.font = v), update()) }).el,
@@ -908,7 +930,7 @@ export const dataModule = {
           tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
           slide('margin', tl('margin'), { soft: true }), createPad({ label: tl('shiftT'), x: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftX') * 100), def: 0, unit: '%' }, y: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftY') * 100), def: 0, unit: '%' }, down: true, onChange: (x, y) => ((S.opts.shiftX = x / 100), (S.opts.shiftY = y / 100), update()) }).el,
         ]),
-        flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')),
+        ...(S.tags ? [flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short'))] : []),
       ];
       if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
       return createSection(tl('text'), els, { id: 'da-text' });
@@ -1309,7 +1331,7 @@ export const dataModule = {
         sidebar.append(createSection(t('themeSectionTitle'), [theme.el], { id: 'theme' }));
       }
       const charts = chartSection();
-      sidebar.append(looksSection(), sourceSection(), charts, lookSection());
+      sidebar.append(wordsSection(), looksSection(), sourceSection(), charts, lookSection());
       startThumbs();
       if (usesGlyphs()) sidebar.append(symbolSection());
       const own = setSection();
@@ -1339,7 +1361,7 @@ export const dataModule = {
         },
       });
       const gifBtn = createGifButton({ canvas: () => canvas, name: () => `kata-dataviz-${S.chart}`, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
-      const dock = createDock({ history, preset: mine.select(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
+      const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
       sidebar.append(dock);
       arrangePanel(sidebar, createSection);
       exportSection = createExportSection({
