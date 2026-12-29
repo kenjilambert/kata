@@ -2,6 +2,7 @@
 // só repintado: tela, PNG, vídeo, GIF e SVG saem do mesmo desenho.
 import { layout, CHARTS, DEFAULTS } from './layouts.js';
 import { draw, hitTest, inks } from './draw.js';
+import { tuneInk } from './fine.js';
 import { rolesOf } from './frame.js';
 import { spaceOf, outlineOf } from './space.js';
 import { SPACE } from './state.js';
@@ -77,7 +78,7 @@ export function createDataEngine(canvas) {
   function build(q, at, t = null) {
     const W = PAPER * Math.sqrt(q.ratio);
     const H = PAPER / Math.sqrt(q.ratio);
-    const ink = inks(q.background, q.colors);
+    const ink = tuneInk(inks(q.background, q.colors), q.opts);
     const r = layout({
       table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, cell: q.cell,
       edits: q.edits, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
@@ -137,7 +138,7 @@ export function createDataEngine(canvas) {
     g.save();
     g.scale?.(w / P.W, h / P.H);
     draw(g, {
-      marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
+      marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, signs: q.opts?.icons === 'swap', fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
       grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only,
       look: { ...DEFAULTS, ...CHARTS[q.chart]?.set, ...q.opts }, photo: q.photo || null, photoUrl: q.photoUrl || '',
     });

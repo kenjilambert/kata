@@ -164,7 +164,7 @@ const sway = (L, x, y) => (L.t == null ? 0 : 0.075 * (L.o.force ?? 1) * (WAVES[L
  * Um valor vira ponto. Entre uma cor e a próxima há quatro passos: a cor nova
  * nasce pequena em cima da antiga, cresce, abre um furo e toma a célula.
  */
-const SETS = { round: ['dot', 'ring', 'eye', 'disc'], square: ['bit', 'frame', 'nest', 'full'], cross: ['bit', 'plus', 'frame', 'nest'], line: ['dash', 'bars', 'check', 'full'] };
+export const SETS = { round: ['dot', 'ring', 'eye', 'disc'], square: ['bit', 'frame', 'nest', 'full'], cross: ['bit', 'plus', 'frame', 'nest'], line: ['dash', 'bars', 'check', 'full'] };
 SETS.kata = ['kata0', 'kata1', 'kata2', 'kata3'];
 SETS.star = ['star0', 'star1', 'star2', 'star3'];
 SETS.stairs = ['step0', 'step1', 'step2', 'step3'].reverse();
@@ -189,6 +189,15 @@ export function looksOf(L, q, b) {
   let turn = go(o.turnBy, o.turnLo, o.turnHi, o.turnCurve);
   if (o.turnSnap) turn = Math.round(turn / o.turnSnap) * o.turnSnap;
   return { size: go(o.sizeBy, o.sizeLo, o.sizeHi, o.sizeCurve), rot: (turn * Math.PI) / 180, see: go(o.seeBy, o.seeLo, o.seeHi, o.seeCurve) };
+}
+/** O símbolo de um valor num gráfico que não é de símbolos: a mesma escada, do menor ao maior. */
+export function symbolOf(L, q, b, c = 0) {
+  const o = L.o;
+  const [x, y] = placeOf(L, b);
+  const s = clamp(drive(o.symbolBy, q, x, y) ** (o.symbolCurve || 1), 0, 0.9999);
+  const mine = o.glyphs === 'own' && !!o.own?.length;
+  const list = mine ? o.own : SETS[o.glyphs] || SETS[TURN[((typeof c === 'number' ? c : 0) + Math.round(o.order)) % TURN.length]];
+  return { kind: list[Math.floor(s * list.length)], mine, digit: Math.floor(clamp(q, 0, 0.9999) * 10) };
 }
 function stitch(L, q, box, { ground = true, set = L.o.glyphs, tip, o = 0 } = {}) {
   const n = L.ramp.length;
@@ -779,7 +788,7 @@ export function lens(L) {
     for (let c = 0; c < CC; c++) {
       const w = ws[c] * P.w;
       const q = val[r][c];
-      if (q != null) L.push({ k: 'glyph', x, y, w, h, mine: L.o.glyphs === 'own', kind: L.o.glyphs === 'own' && L.o.own?.length ? L.o.own[Math.min(L.o.own.length - 1, Math.floor(q ** (L.o.symbolCurve || 1) * L.o.own.length))] : L.o.glyphs === 'square' ? 'full' : 'disc', ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)) });
+      if (q != null) L.push({ k: 'glyph', x, y, w, h, mine: L.o.glyphs === 'own', kind: L.o.glyphs === 'own' && L.o.own?.length ? L.o.own[Math.min(L.o.own.length - 1, Math.floor(q ** (L.o.symbolCurve || 1) * L.o.own.length))] : L.o.glyphs === 'square' ? 'full' : 'disc', ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)), ...(['mix', 'square', 'own'].includes(L.o.glyphs) ? null : symbolOf(L, q, { x, y, w, h }, step(L, q, 0, 1))) });
       x += w;
     }
     y += h;

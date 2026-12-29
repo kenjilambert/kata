@@ -47,7 +47,9 @@ import { SHAPES } from '../grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../grid-icons/generator.js';
 import { createDataEngine, canRace, FONT } from './engine.js';
 import { CHARTS, FAMILIES } from './layouts.js';
-import { idleOf } from './matters.js';
+import { idleOf, partsNow } from './matters.js';
+import { tuneInk } from './fine.js';
+import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
 import { rolesOf } from './frame.js';
@@ -59,11 +61,12 @@ import * as D from './state.js';
 
 // zero apaga: estes ganham chave de ligar em vez de um slider que vai até o nada
 const LAMPS = ['glow', 'blur', 'split', 'shine', 'tint', 'pull'];
+const LIGHTS = new Set(['glow', 'blur', 'split', 'shine', 'tint', 'sheer', 'focus']); // nas peças de luz, isto é luz e não forma
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
 let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
 let looksOpen = true;
-let open = { family: 'kata', looks: null, channel: '', filters: false }; // o que está aberto no painel: não é da peça
+let open = { family: 'kata', looks: null, folds: new Set(), filters: false }; // o que está aberto no painel: não é da peça
 let mounted = null;
 
 const make = (tag, cls = '', ...kids) => {
@@ -106,7 +109,7 @@ function mapNow(chart = S.chart) {
 function tableNow() {
   const table = rawTable();
   const p = S.prep;
-  const plain = !p.filters.length && p.period === 'none' && p.count === 'raw' && p.gaps === 'gap' && !p.flip && !['min', 'median'].includes(p.join);
+  const plain = !p.filters.length && p.period === 'none' && p.count === 'raw' && p.gaps === 'gap' && !p.flip && !['min', 'median', 'each'].includes(p.join);
   if (plain) return table;
   const map = mapNow();
   return once(JSON.stringify([S.data ? S.data.length + S.data.slice(0, 200) : S.sample, getLang(), p, map]), () => prepare(table, p, rolesOf(table, map), getLang()));
@@ -197,7 +200,7 @@ export const dataModule = {
       const { on, ...space } = S.space;
       return {
         ...S, table, map: mapAfter(), background, colors, lang: getLang(),
-        opts: { ...S.opts, agg: ['min', 'median'].includes(S.prep.join) ? 'sum' : S.prep.join },
+        opts: { ...S.opts, agg: ['min', 'median', 'each'].includes(S.prep.join) ? 'sum' : S.prep.join },
         photo: photo.pic, photoUrl: photo.url, title: headNow('title'), sub: headNow('sub'), source: headNow('source'), suffix: S.suffix || table.unit || '',
         font: fontNow(S.font), titleFont: fontNow(S.titleFont || S.font), shapes: patternState.shapesAllowed,
         space: { on, ...space }, ratio: ratioNow(), box, density: Math.min(2, devicePixelRatio || 1),
@@ -430,11 +433,11 @@ export const dataModule = {
     function fold(key, title, build, summary = '') {
       const box = make('div', 'da-fold');
       const head = make('button', 'da-fold-head', make('span', '', title), make('span', 'da-fold-now', summary));
-      const isOpen = open.channel === key;
+      const isOpen = open.folds.has(key);
       head.setAttribute('aria-expanded', String(isOpen));
       box.classList.toggle('is-open', isOpen);
       head.addEventListener('click', () => {
-        open.channel = open.channel === key ? '' : key;
+        isOpen ? open.folds.delete(key) : open.folds.add(key);
         buildSidebar();
         sidebar.querySelector(`[data-fold="${key}"] .da-fold-head`)?.focus({ preventScroll: true });
       });
@@ -488,10 +491,16 @@ export const dataModule = {
         }
         els.push(make('div', 'control', make('span', 'control-label', tl('values')), chips));
       }
+      // várias colunas de número: o gráfico de um valor só precisa saber o que fazer com elas
+      if (roles.vals.length > 1 && alive('across')) els.push(choose('across', tl('across'), D.OPTS.across.map((v) => ({ value: v, label: tl('x_' + v) }))));
+      const names = roles.name >= 0 ? raw.rows.map((r) => String(r[roles.name] ?? '')) : [];
+      const again = names.length - new Set(names).size;
+      if (again || S.prep.period !== 'none') els.push(createSelect({ label: tl('join'), value: S.prep.join, options: JOINS.map((v) => ({ value: v, label: tl('j_' + v) })), onChange: (v) => (history.record(), (S.prep.join = v), buildSidebar(), update(), eng.replay()) }).el);
+      els.push(prepFold());
       return createSection(tl('source'), els, { id: 'source' });
     }
 
-    function prepSection() {
+    function prepFold() {
       const raw = rawTable();
       const p = S.prep;
       const put = (k, v) => (history.record(), (p[k] = v), buildSidebar(), update(), eng.replay());
@@ -518,9 +527,9 @@ export const dataModule = {
       if (p.filters.length < MAX_FILTERS) els.push(createButton({ label: tl('addFilter'), onClick: () => { const c = Math.max(0, raw.cols.findIndex((k) => k.type === 'num')); put('filters', [...p.filters, { c, op: OPS[raw.cols[c].type][0], v: '' }]); } }).el);
       const pick = (k, label, list, pre) => createSelect({ label, value: p[k], options: list.map((v) => ({ value: v, label: tl(pre + v) })), onChange: (v) => put(k, v) }).el;
       if (raw.cols.some((c) => c.type === 'date')) els.push(pick('period', tl('period'), PERIODS, 'p_'));
-      els.push(pick('join', tl('join'), JOINS, 'j_'), pick('count', tl('count'), COUNTS, 'c_'), pick('gaps', tl('gaps'), GAPS, 'g_'));
+      els.push(pick('count', tl('count'), COUNTS, 'c_'), pick('gaps', tl('gaps'), GAPS, 'g_'));
       els.push(createToggleSwitch({ label: tl('flipTable'), value: p.flip, onChange: (v) => put('flip', v) }).el);
-      return createSection(tl('prep'), els, { id: 'da-prep' });
+      return fold('prep', tl('prep'), () => els, p.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: raw.rows.length.toLocaleString(getLang()) }) : '');
     }
     const sizeNow = () => {
       const el = sidebar.querySelector('.da-size');
@@ -535,7 +544,7 @@ export const dataModule = {
     const later = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 30));
     const drop = globalThis.cancelIdleCallback || clearTimeout;
     function thumbKey(c) {
-      return JSON.stringify([c, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, colorsNow(), getLang(), patternState.shapesAllowed]);
+      return JSON.stringify([c, !CHARTS[c]?.geo || eng.geoReady(), S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, colorsNow(), getLang(), patternState.shapesAllowed]);
     }
     function nextThumb() {
       idle = 0;
@@ -607,44 +616,73 @@ export const dataModule = {
     const uses = (k) => CHARTS[S.chart]?.use.includes(k);
     const usesGlyphs = () => uses('glyphs') || S.chart === 'quilt';
     /** Os ajustes que não mudam nada neste gráfico, com estes dados. Ficam fora do painel. */
-    const LOOK = ['tones', 'contrast', 'colorCurve', 'from', 'to', 'flip', 'even', 'colorBy2', 'colorBy', 'cell', 'glyphs', 'climb', 'symbolBy', 'symbolCurve', 'steps', 'order', 'warp', 'sizeLo', 'sizeHi', 'turnLo', 'turnHi', 'seeLo', 'seeHi', 'sort', 'top'];
+    const LOOK = ['across', 'tones', 'contrast', 'colorCurve', 'from', 'to', 'flip', 'even', 'colorBy2', 'colorBy', 'cell', 'glyphs', 'climb', 'symbolBy', 'symbolCurve', 'steps', 'order', 'warp', 'sizeLo', 'sizeHi', 'turnLo', 'turnHi', 'seeLo', 'seeHi', 'sort', 'top'];
+    const partsMemo = new Map();
+    /** Do que o gráfico é feito agora: peças, linhas, símbolos. Decide quais ajustes finos aparecem. */
+    function parts() {
+      const key = JSON.stringify([thumbKey(S.chart), ...['plan', 'levels', 'bins', 'trend', 'glyphs'].map(opt)]);
+      if (!partsMemo.has(key)) {
+        if (partsMemo.size > 60) partsMemo.clear();
+        const q = optionsNow();
+        const ink = inks(q.background, q.colors);
+        partsMemo.set(key, q.table ? partsNow({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }) : {});
+      }
+      return partsMemo.get(key);
+    }
     const idleMemo = new Map();
     function idleNow() {
       // o pôster junta várias peças e usa quase tudo: conferir de novo só atrasaria
       if (CHARTS[S.chart].idle) return new Set(CHARTS[S.chart].idle);
       const own = CHARTS[S.chart].lit ? [] : CHARTS[S.chart].use.filter((k) => D.OPTS[k] && !['goal', 'ground', 'round', 'photo'].includes(k));
       // só o que pode ligar ou desligar outro ajuste entra na chave
-      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth'].map(opt), opt('own')?.length, opt('levels') > 0]);
+      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth', 'icons', 'iconC'].map(opt), opt('own')?.length, opt('levels') > 0]);
       if (!idleMemo.has(key)) {
         if (idleMemo.size > 60) idleMemo.clear();
         const q = optionsNow();
-        const ink = inks(q.background, q.colors);
+        const ink = tuneInk(inks(q.background, q.colors), q.opts);
         idleMemo.set(key, q.table ? idleOf({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }, [...new Set([...LOOK, ...own])]) : new Set());
       }
       return idleMemo.get(key);
     }
     const alive = (k) => !idleNow().has(k);
-    function lookSection() {
-      const els = [];
-      const add = (k, make1) => alive(k) && els.push(make1());
+    /** Tudo de cor num lugar: a paleta, a ordem dela e como o valor vira cor. */
+    function colorSection() {
+      const els = createPatternColors({ onChange: update, onRebuild: buildSidebar });
+      const add = (k, make1, to = els) => alive(k) && to.push(make1());
+      const many = new Set(colorsNow()[1].map((c) => (typeof c === 'string' ? c : c.color))).size;
+      if (many > 1) els.push(whole('colorShift', tl('colorShift'), (v) => String(v + 1), { rule: [0, many - 1, 1] }), whole('colorN', tl('colorN'), (v) => (v ? String(v) : tl('all')), { rule: [0, many, 1] }));
       add('colorBy', () => choose('colorBy', tl('colorBy'), D.OPTS.colorBy.map((v) => ({ value: v, label: tl('k_' + v) })), true));
       add('tones', () => tabs(tl('tones'), opt('tones'), ['steps', 'blend', 'wash'].map((v) => ({ value: v, label: tl(v) })), (v) => (history.record(), set('tones', v), buildSidebar())));
-      add('contrast', () => slide('contrast', tl('contrast'), { soft: true }));
-      add('colorCurve', () => slide('colorCurve', tl('colorCurve'), { soft: true }));
-      add('from', () => slide('from', tl('from')));
-      add('to', () => slide('to', tl('to')));
-      add('flip', () => flip('flip', tl('flip')));
-      if (isArt()) add('even', () => flip('even', tl('even')));
-      if (usesGlyphs()) add('colorBy2', () => choose('colorBy2', tl('colorBy2'), byList()));
-      const textured = !isArt() || !!CHARTS[S.chart].fills;
-      const own = (k, v) => ((S[k] = v), update());
-      if (!isArt() || CHARTS[S.chart].fills) els.push(createSelect({ label: tl('fill'), value: S.fill, options: D.FILLS.map((v) => ({ value: v, label: tl(v) })), onChange: (v) => (history.record(), own('fill', v), buildSidebar()) }).el);
-      if (textured ? S.fill !== 'flat' || alive('cell') : alive('cell')) els.push(createSlider({ label: tl('cell'), min: 4, max: 90, step: 1, value: S.cell, onChange: (v) => own('cell', v) }).el);
-      if (['heat', 'calendar', 'tiles', 'map'].includes(S.chart)) els.push(tabs(tl('cells'), S.cells, ['scale', 'full', 'tile'].map((v) => ({ value: v, label: tl(v) })), (v) => own('cells', v)));
-      // só as peças em formas têm fundo pra ligar
-      if (S.chart === 'letters' || (textured && (S.fill === 'shapes' || S.fill === 'mixed'))) els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
-      if (textured) els.push(...matterControls());
-      return els.length ? createSection(tl('look'), els, { id: 'da-look' }) : '';
+      const fine = [];
+      add('contrast', () => slide('contrast', tl('contrast'), { soft: true }), fine);
+      add('colorCurve', () => slide('colorCurve', tl('colorCurve'), { soft: true }), fine);
+      add('from', () => slide('from', tl('from')), fine);
+      add('to', () => slide('to', tl('to')), fine);
+      add('flip', () => flip('flip', tl('flip')), fine);
+      if (isArt()) add('even', () => flip('even', tl('even')), fine);
+      if (usesGlyphs()) add('colorBy2', () => choose('colorBy2', tl('colorBy2'), byList()), fine);
+      if (fine.length) els.push(fold('byval', tl('look'), () => fine));
+      return createSection(t('colorsSection'), els, { id: 'colors' });
+    }
+    const own = (k, v) => ((S[k] = v), update());
+    const isTextured = () => !isArt() || !!CHARTS[S.chart].fills;
+    const inCells = () => ['heat', 'calendar', 'tiles', 'map', 'mesh'].includes(S.chart);
+    const hasForms = () => inCells() || ['picto', 'waffle', 'letters'].includes(S.chart);
+    const canIcon = () => { const p = parts(); return !p.native && (p.body || p.line || p.hits > 0); };
+    const iconsOn = () => opt('icons') !== 'none' && canIcon();
+    const hasIcons = () => !!parts().native || iconsOn() || hasForms();
+    const cellSlider = () => createSlider({ label: tl('cell'), min: 4, max: 90, step: 1, value: S.cell, onChange: (v) => own('cell', v) }).el;
+    const formsGrid = () => createShapeToggleGrid({ label: t('shapesSection'), shapes: { ...SHAPES, ...buildCustomShapeDefs(patternState.customShapes) }, value: patternState.shapesAllowed, onChange: (v) => ((patternState.shapesAllowed = v), update()) }).el;
+    /** O que preenche as peças: material, degradê ou foto. */
+    function fillSection() {
+      if (!isTextured()) return '';
+      const els = [createSelect({ label: tl('fill'), value: S.fill, options: D.FILLS.map((v) => ({ value: v, label: tl(v) })), onChange: (v) => (history.record(), own('fill', v), buildSidebar()) }).el];
+      if (!hasIcons() && (S.fill !== 'flat' || alive('cell'))) els.push(cellSlider());
+      const shaped = S.fill === 'shapes' || S.fill === 'mixed';
+      if (shaped) els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
+      els.push(...matterControls());
+      if (shaped && !formsShown()) els.push(formsGrid());
+      return createSection(tl('texture'), els, { id: 'da-fill' });
     }
 
     /** O que só vale pra alguns preenchimentos: degradê e foto. */
@@ -666,8 +704,7 @@ export const dataModule = {
     }
     /** Luz e o que fica atrás da arte. */
     function lightSection() {
-      const els = [];
-      if (!CHARTS[S.chart].lit) els.push(flip('adds', tl('adds')));
+      const els = CHARTS[S.chart].lit ? setRows().filter(([k]) => LIGHTS.has(k)).map(([, go]) => go()) : [flip('adds', tl('adds'))];
       els.push(choose('back', tl('back2'), D.OPTS.back.map((v) => ({ value: v, label: tl('b_' + v) })), true));
       if (opt('back') !== 'none') els.push(slide('backSize', tl('backSize'), { soft: true }));
       return createSection(tl('lightT'), els, { id: 'da-light' });
@@ -795,44 +832,121 @@ export const dataModule = {
       });
       return make('div', 'control', make('div', 'da-filter-top', make('span', 'control-label', tl('ladder')), acts), row, all, editor.el);
     }
+    const formsShown = () => hasForms() || ((parts().native || iconsOn()) && ['kata', 'mix'].includes(opt('glyphs')) && alive('glyphs'));
+    /** Os símbolos de um conjunto, como a pessoa os escolheria um por um. */
+    const rungsOf = (set) => {
+      if (set === 'own') return S.opts.own?.length ? S.opts.own : ['bit', 'disc', 'k:asterisk', 'k:burst', 'full'];
+      const forms = patternState.shapesAllowed?.length ? patternState.shapesAllowed : ['circle'];
+      if (set === 'kata' || set === 'mix') return [0, 1, 2, 3].map((i) => 'k:' + forms[i % forms.length]);
+      return set === 'digits' ? ['digit'] : GLYPH_SETS[set];
+    };
+    /** Os conjuntos à mostra: cada um com os seus ícones, do menor ao maior valor. */
+    function setTiles(on, start) {
+      const grid = make('div', 'da-sets');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', tl('glyphs'));
+      for (const v of D.SETS) {
+        const list = v === 'mix' ? ['disc', 'nest', 'plus', 'star3'] : rungsOf(v).slice(0, 4);
+        const b = make('button', 'da-set' + (on && opt('glyphs') === v ? ' is-on' : ''), make('span', 'da-set-row', ...list.map((k) => symbolIcon(k))), make('span', 'da-set-name', tl(v === 'own' ? 'ownSet' : v)));
+        b.setAttribute('aria-pressed', String(on && opt('glyphs') === v));
+        b.addEventListener('click', () => {
+          history.record();
+          if (v === 'own' && !S.opts.own?.length) (S.opts.own = rungsOf('own')), (S.opts.climb = 'all');
+          if (!on) S.opts.icons = start; // escolher um conjunto já liga os ícones
+          set('glyphs', v);
+          buildSidebar();
+        });
+        grid.append(b);
+      }
+      return grid;
+    }
     function symbolSection() {
-      if (['glyphs', 'symbolBy', 'sizeLo', 'turnLo', 'seeLo'].every((k) => !alive(k))) return '';
-      const els = !alive('glyphs') ? [] : [
-        createSelect({
-          label: tl('glyphs'), value: opt('glyphs'), options: D.SETS.map((v) => ({ value: v, label: tl(v === 'own' ? 'ownSet' : v) })),
-          onChange: (v) => {
+      const p = parts();
+      if (!p.native && !canIcon() && !hasForms()) return '';
+      const els = [];
+      const swaps = (p.body || p.line) && !p.shade && !CHARTS[S.chart].lit;
+      if (!p.native && canIcon()) {
+        els.push(tabs(tl('iconsWhere'), swaps || opt('icons') !== 'swap' ? opt('icons') : 'over', ['none', ...(swaps ? ['swap'] : []), ...(p.hits ? ['over'] : [])].map((v) => ({ value: v, label: tl('ic_' + v) })), (v) => (history.record(), set('icons', v), buildSidebar())));
+      }
+      const on = p.native || iconsOn();
+      if (!on && canIcon()) els.push(setTiles(false, swaps ? 'swap' : 'over'));
+      if (on && (iconsOn() || alive('glyphs'))) {
+        els.push(setTiles(true));
+        if (opt('glyphs') === 'own') els.push(ladder());
+        else els.push(createButton({
+          label: tl('oneByOne'),
+          onClick: () => {
             history.record();
-            if (v === 'own' && !S.opts.own?.length) (S.opts.own = ['bit', 'disc', 'k:asterisk', 'k:burst', 'full']), (S.opts.climb = 'all');
-            set('glyphs', v);
+            // parte dos ícones que já estão na arte
+            S.opts.own = rungsOf(opt('glyphs')).filter((k) => D.SYMBOLS.includes(k)).slice(0, D.MAX_RUNGS);
+            if (!S.opts.own.length) S.opts.own = ['bit', 'disc', 'k:asterisk', 'k:burst', 'full'];
+            S.opts.climb = 'all';
+            set('glyphs', 'own');
             buildSidebar();
           },
-        }).el,
-      ];
-      if (alive('glyphs') && opt('glyphs') === 'own') els.push(ladder());
-      if (alive('climb')) els.push(tabs(tl('climb'), opt('climb'), ['color', 'all'].map((v) => ({ value: v, label: tl('climb_' + v) })), (v) => (history.record(), set('climb', v), buildSidebar())));
-      if (alive('symbolBy')) els.push(choose('symbolBy', tl('symbolBy'), byList()));
-      if (alive('symbolCurve')) els.push(slide('symbolCurve', tl('symbolCurve'), { soft: true }));
-      if (alive('steps')) els.push(whole('steps', tl('stepsN')));
-      if (alive('order')) els.push(whole('order', tl('order')));
-      if (alive('warp')) els.push(slide('warp', tl('warp')));
+        }).el);
+      }
+      if (formsShown()) els.push(formsGrid());
+      if (inCells()) els.push(tabs(tl('cells'), S.cells, ['scale', 'full', 'tile'].map((v) => ({ value: v, label: tl(v) })), (v) => own('cells', v)));
+      if (S.chart === 'letters') els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
+      if (iconsOn()) {
+        els.push(slide('iconSize', tl('iconSize'), { soft: true }));
+        if (opt('icons') === 'over' || CHARTS[S.chart].lit) els.push(whole('iconTop', tl('iconTop'), String, { soft: true }), choose('iconC', tl('iconC'), D.OPTS.iconC.map((v) => ({ value: v, label: tl('iC_' + v) }))));
+      }
+      if (hasIcons() && (alive('cell') || iconsOn())) els.push(cellSlider());
+      if (on) {
+        const more = [];
+        if (alive('climb')) more.push(tabs(tl('climb'), opt('climb'), ['color', 'all'].map((v) => ({ value: v, label: tl('climb_' + v) })), (v) => (history.record(), set('climb', v), buildSidebar())));
+        if (alive('symbolBy')) more.push(choose('symbolBy', tl('symbolBy'), byList()));
+        if (alive('symbolCurve')) more.push(slide('symbolCurve', tl('symbolCurve'), { soft: true }));
+        if (alive('steps')) more.push(whole('steps', tl('stepsN')));
+        if (alive('order')) more.push(whole('order', tl('order')));
+        if (alive('warp')) more.push(slide('warp', tl('warp')));
+        if (more.length) els.push(fold('which', tl('whichIcon'), () => more));
+        els.push(...spanFolds());
+      }
+      return els.length ? createSection(tl('iconsT'), els, { id: 'da-symbols' }) : '';
+    }
+    /** Tamanho, giro e opacidade, cada um do menor ao maior valor. */
+    function spanFolds() {
       const deg = (v) => `${v}°`;
-      /** Do menor ao maior valor. Quem manda e a curva só contam quando os dois são diferentes. */
+      /** Quem manda e a curva só contam quando as duas pontas são diferentes. */
       const span = (k, more) => {
         const kind = () => (opt(k + 'Lo') === opt(k + 'Hi') ? (opt(k + 'Lo') ? 1 : 0) : 2);
         let was = kind();
         const ends = [range(tl('loHi'), k + 'Lo', k + 'Hi', { ...more, done: () => kind() !== was && ((was = kind()), buildSidebarSoon()) })];
         return kind() === 2 ? [...ends, choose(k + 'By', tl('by'), byList()), slide(k + 'Curve', tl('curve'), { soft: true })] : ends;
       };
-      els.push(
-        ...[['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)], ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, unit: '°' }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], `${opt('turnLo')}° – ${opt('turnHi')}°`)], ['see', () => fold('see', tl('seeT'), () => span('see'), `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)]].filter(([k]) => alive(k + 'Lo') || alive(k + 'Hi')).map((x) => x[1]())
-      );
-      return createSection(tl('symbols'), els, { id: 'da-symbols' });
+      return [
+        ['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)],
+        ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, unit: '°' }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], `${opt('turnLo')}° – ${opt('turnHi')}°`)],
+        ['see', () => fold('see', tl('seeT'), () => span('see'), `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)],
+      ].filter(([k]) => alive(k + 'Lo') || alive(k + 'Hi')).map((x) => x[1]());
+    }
+    /** Contorno, linhas e desalinho: vale pra toda peça desenhada, não pras de luz. */
+    function strokeFolds() {
+      const p = parts();
+      const swapped = opt('icons') === 'swap' && iconsOn();
+      const els = [];
+      if (p.body && !swapped) els.push(fold('rim', tl('rimT'), () => [
+        whole('rimW', tl('rimW'), (v) => (v ? String(v) : tl('none'))),
+        choose('rimC', tl('rimC'), D.OPTS.rimC.map((v) => ({ value: v, label: tl('rc_' + v) }))),
+        flip('bare', tl('bare')),
+      ], opt('bare') ? tl('bare') : opt('rimW') ? String(Math.round(opt('rimW'))) : tl('none')));
+      if (p.line && !swapped) els.push(fold('lines', tl('lines'), () => [
+        slide('lineW', tl('weight'), { soft: true }),
+        tabs(tl('lineDash'), opt('lineDash'), D.OPTS.lineDash.map((v) => ({ value: v, label: tl('ld_' + v) })), (v) => (history.record(), set('lineDash', v), buildSidebar())),
+        slide('knots', tl('knots'), { show: (v) => (v ? `${v}%` : tl('none')) }),
+      ], tl('ld_' + opt('lineDash'))));
+      if ((p.body || p.line) && !swapped) els.push(slide('jitter', tl('jitter'), { show: (v) => (v ? `${v}%` : tl('none')) }));
+      return els;
     }
 
     /** A nuvem de pontos com pouca linha vira grupos soltos, vistos de frente. */
     const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
     const cam = () => cameraOf(S, isGroups() || (S.chart === 'strands' && ['fan', 'river'].includes(opt('strand'))) ? new Set(['spin', 'lean', 'orbit']) : undefined);
-    function setSection() {
+    /** Os ajustes que este gráfico tem, na ordem dele: [nome, monta]. */
+    function setRows() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
         plan: () => whole('plan', tl('plan'), (v) => String(v + 1)),
@@ -878,18 +992,22 @@ export const dataModule = {
       }
       // o que não vale nesta formação não aparece
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
-      const els = [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => list[k]());
+      return [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => [k, list[k]]);
+    }
+    function setSection() {
+      const lit = CHARTS[S.chart].lit;
+      const els = setRows().filter(([k]) => !lit || !LIGHTS.has(k)).map(([, go]) => go());
+      if (lit && alive('cell') && !iconsOn()) els.push(cellSlider());
       if ((uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart)) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
       if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
-      return els.length ? createSection(tl('set'), els, { id: 'da-set' }) : null;
+      if (!parts().native && !iconsOn() && !lit) els.push(...spanFolds());
+      els.push(...strokeFolds());
+      return els.length ? createSection(`${tl('set')}: ${chartName(S.chart)}`, els, { id: 'da-set' }) : null;
     }
 
     const showWords = (k, v) => (history.record(), (S[k] = v), pickText(null), buildSidebar(), update());
     /** O que se lê na peça, em duas chaves: some tudo e volta tudo, sem apagar nada. */
-    function wordsSection() {
-      const row = (k) => createToggleSwitch({ label: tl(k), value: S[k], onChange: (v) => showWords(k, v) }).el;
-      return createSection(tl('words'), [row('heads'), row('tags')], { id: 'da-words' });
-    }
+    const wordRows = () => ['heads', 'tags'].map((k) => createToggleSwitch({ label: tl(k), value: S[k], onChange: (v) => showWords(k, v) }).el);
 
     function textSection() {
       const field = (k, label, most = 300, area) => {
@@ -897,6 +1015,7 @@ export const dataModule = {
         i.maxLength = most;
         i.value = k === 'prefix' || k === 'suffix' ? S[k] : headNow(k);
         if (area) i.rows = 2;
+        if (k === 'prefix' || k === 'suffix') i.placeholder = k === 'prefix' ? 'R$' : '%';
         i.addEventListener('input', () => ((S[k] = i.value), update()));
         return make('label', 'control', make('span', 'control-label', label), i);
       };
@@ -915,23 +1034,24 @@ export const dataModule = {
         }
       });
       const els = [
+        ...wordRows(),
         ...(S.heads ? [field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit'))] : []),
         make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12)),
         ...(S.heads ? [choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true)] : []),
         ...(S.heads && opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
         ...(S.heads || S.tags ? [hint(tl('textTip'))] : []),
-        fold('type', tl('titleFont').split(' ')[0], () => [
+        fold('type', tl('fontsT'), () => [
           createSelect({ label: tl('titleFont'), value: S.titleFont, options: fontList(tl('auto')), onChange: (v) => (history.record(), (S.titleFont = v), update()) }).el,
           createSelect({ label: tl('font'), value: S.font, options: fontList('Space Grotesk'), onChange: (v) => (history.record(), (S.font = v), update()) }).el,
           createButton({ label: tl('addFont'), onClick: () => file.click() }).el, file,
           slide('titleSize', tl('titleSize'), { soft: true }), whole('titleWeight', tl('titleWeight'), String, { step: 100 }), slide('titleGap', tl('titleGap')),
           slide('subSize', tl('subSize'), { soft: true }), slide('textSize', tl('textSize'), { soft: true }), slide('legendSize', tl('legendSize'), { soft: true }), slide('sourceSize', tl('sourceSize'), { soft: true }),
         ]),
-        fold('place', tl('margin'), () => [
+        fold('place', tl('placeT'), () => [
           tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
           slide('margin', tl('margin'), { soft: true }), createPad({ label: tl('shiftT'), x: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftX') * 100), def: 0, unit: '%' }, y: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftY') * 100), def: 0, unit: '%' }, down: true, onChange: (x, y) => ((S.opts.shiftX = x / 100), (S.opts.shiftY = y / 100), update()) }).el,
         ]),
-        ...(S.tags ? [flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short'))] : []),
+        ...(S.tags ? [flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')), ...(parts().guide ? [slide('guide', tl('guide'), { show: (v) => (v ? `${v}%` : tl('none')) })] : [])] : []),
       ];
       if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
       return createSection(tl('text'), els, { id: 'da-text' });
@@ -1100,17 +1220,24 @@ export const dataModule = {
         ['top', '<path d="M5 5h14v14H5z"/>'],
         ['front', '<path d="M3 17h18M6 17V9h12v8"/>'],
       ].map(([id, d]) => btn('', ico(d), () => flyTo(id), 'is-view is-' + id)));
+      // um toque: a peça sem letra nenhuma, e outro traz tudo de volta
+      const words = btn('', '<b>Aa</b>', () => { const v = !(S.heads || S.tags); history.record(); S.heads = S.tags = v; pickText(null); buildSidebar(); update(); }, 'da-pill-3');
       const now = btn('', '100%', () => flyTo('home'), 'da-pill-now');
       const less = btn('', ico('<path d="M5 12h14"/>'), nudge(1 / 1.25));
       const plus = btn('', ico('<path d="M12 5v14M5 12h14"/>'), nudge(1.25));
       const zooms = make('span', 'da-pill-set', less, now, plus);
-      el.append(three, views, zooms);
+      el.append(words, three, views, zooms);
       return {
         el,
         paint() {
           const c = missing ? null : cam();
           const flat = !CHARTS[S.chart].own3;
-          el.hidden = !!missing || (!flat && !c);
+          el.hidden = !!missing;
+          const read = S.heads || S.tags;
+          words.classList.toggle('is-on', read);
+          words.setAttribute('aria-pressed', String(read));
+          words.title = tl('allText');
+          words.setAttribute('aria-label', tl('allText'));
           three.hidden = !flat;
           three.classList.toggle('is-on', S.space.on);
           three.setAttribute('aria-pressed', String(S.space.on));
@@ -1332,17 +1459,9 @@ export const dataModule = {
         sidebar.append(createSection(t('themeSectionTitle'), [theme.el], { id: 'theme' }));
       }
       const charts = chartSection();
-      sidebar.append(wordsSection(), looksSection(), sourceSection(), charts, lookSection());
+      // na ordem de quem faz: o gráfico, os ícones, a textura, o ajuste fino, a letra
+      sidebar.append(looksSection(), sourceSection(), charts, symbolSection(), fillSection(), setSection() || '', textSection(), aidSection(), colorSection(), lightSection(), spaceSection(), motionSection());
       startThumbs();
-      if (usesGlyphs()) sidebar.append(symbolSection());
-      const own = setSection();
-      if (own) sidebar.append(own);
-      sidebar.append(lightSection(), aidSection(), spaceSection(), motionSection(), textSection(), prepSection());
-      if (!isArt() || CHARTS[S.chart].fills || opt('glyphs') === 'kata') {
-        const shapes = createShapeToggleGrid({ label: t('shapesSection'), shapes: { ...SHAPES, ...buildCustomShapeDefs(patternState.customShapes) }, value: patternState.shapesAllowed, onChange: (v) => ((patternState.shapesAllowed = v), update()) });
-        sidebar.append(createSection(t('shapesSection'), [shapes.el], { id: 'shapes' }));
-      }
-      sidebar.append(createSection(t('colorsSection'), createPatternColors({ onChange: update, onRebuild: buildSidebar }), { id: 'colors' }));
       sidebar.append(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: isMoving, extra: [createToggleSwitch({ label: tl('crisp'), value: S.crisp, onChange: (v) => ((S.crisp = v), update()) }).el] }), picker);
 
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });

@@ -33,6 +33,17 @@ const join = (kind) => (list) => {
   return kind === 'mean' ? sum / v.length : kind === 'max' ? v.reduce((a, b) => Math.max(a, b)) : sum;
 };
 
+const MONTHS = 'jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|sept|out|oct|nov|dez|dec|janeiro|january|fevereiro|february|março|march|abril|april|maio|junho|june|julho|july|agosto|august|setembro|september|outubro|october|novembro|november|dezembro|december';
+const PERIOD = new RegExp(`^(?:(?:19|20)\\d\\d|\\d{4}-\\d\\d(?:-\\d\\d)?|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?|(?:\\d{1,2}(?: de)? )?(?:${MONTHS})\\.?(?:[ /-]+(?:de )?\\d{1,4})?|(?:semana|week|dia|day|mês|month|sem|q|t)\\.? ?\\d{1,3}(?:[ /-]\\d{2,4})?|\\d{1,2}[月日](?:\\d{1,2}日)?)$`, 'i');
+/** As colunas são dias, meses ou anos? Então o valor de cada nome é a soma delas, e não só a primeira. */
+export const areaOfTime = (names) => names.length > 1 && names.every((n) => PERIOD.test(String(n).trim()));
+/** Gráfico de um valor por nome, tabela com várias colunas: como elas viram um número só. */
+export function acrossOf(cols, vals, how = 'auto') {
+  if (vals.length < 2) return 'first';
+  return how === 'auto' ? (areaOfTime(vals.map((c) => cols[c].name)) ? 'sum' : 'first') : how;
+}
+const ACROSS = { sum: ['Soma', 'Sum'], mean: ['Média', 'Average'], max: ['Maior', 'Highest'] };
+
 /**
  * @param {object} table  { cols, rows }
  * @param {object} o      { map, agg, sort, top, lang, wide, pivot }
@@ -42,7 +53,7 @@ const join = (kind) => (list) => {
 export function frameOf(table, o = {}) {
   const lang = o.lang === 'en' ? 'en' : 'pt';
   const roles = rolesOf(table, o.map);
-  const { cols, rows } = table;
+  let { cols, rows } = table;
   const { name, group } = roles;
   let vals = roles.vals;
   if (!o.map?.vals?.length && vals.length > 1) {
@@ -51,7 +62,30 @@ export function frameOf(table, o = {}) {
     const first = top(vals[0]);
     vals = vals.filter((c) => ((q) => q > 0.1 && q < 10)(top(c) / first));
   }
-  vals = vals.slice(0, o.wide || 60);
+  let merged = null;
+  const across = o.wide === 1 || (o.pivot && group >= 0) ? acrossOf(cols, vals, o.across) : 'first';
+  if (across !== 'first' && o.agg !== 'count') {
+    const c = cols.length;
+    const one = join(across);
+    merged = { how: across, n: vals.length };
+    rows = rows.map((r) => [...r.slice(0, c), one(vals.map((v) => r[v]))]);
+    cols = [...cols, { name: ACROSS[across][lang === 'en' ? 1 : 0], type: 'num' }];
+    vals = [c];
+  }
+  // série que não cabe nunca some calada: no empilhado vira "Outros", no resto a legenda avisa
+  const all = vals.length;
+  const wide = o.wide || 60;
+  if (o.rest && wide > 1 && all > wide && !(o.pivot && group >= 0)) {
+    const heavy = (c) => rows.reduce((a, r) => a + Math.abs(r[c] || 0), 0);
+    const keep = new Set([...vals].sort((a, b) => heavy(b) - heavy(a)).slice(0, wide - 1));
+    const loose = vals.filter((c) => !keep.has(c));
+    const c = cols.length;
+    rows = rows.map((r) => [...r.slice(0, c), join('sum')(loose.map((v) => r[v]))]);
+    cols = [...cols, { name: `${LONG[lang]} (${loose.length})`, type: 'num' }];
+    vals = [...vals.filter((v) => keep.has(v)), c];
+  }
+  const cutCols = wide > 1 && vals.length > wide ? { shown: wide, all } : null;
+  vals = vals.slice(0, wide);
   const label = (r, i) => (name < 0 ? String(i + 1) : r[name] == null || r[name] === '' ? '–' : String(r[name]));
   // sem coluna de número: conta quantas vezes cada nome aparece
   const counting = !vals.length || o.agg === 'count';
@@ -111,6 +145,8 @@ export function frameOf(table, o = {}) {
     roles,
     counting,
     hidden: keys.length - order.length,
+    merged,
+    cutCols,
   };
   if (others) {
     f.names.push(`${LONG[lang]} (${others.n})`);
@@ -144,10 +180,12 @@ export function linksOf(table, o = {}) {
   const shared = rows.some((r) => from.has(r[b]));
   if (!shared && count(a) > count(b)) [a, b] = [b, a];
   const v = roles.vals[0];
+  const how = acrossOf(cols, roles.vals, o.across);
+  const one = how === 'first' ? (r) => r[v] : (r) => join(how)(roles.vals.map((c) => r[c]));
   const sum = new Map();
   for (const r of rows) {
     const k = `${r[a] || '–'}\u0001${r[b] || '–'}`;
-    sum.set(k, (sum.get(k) || 0) + (v === undefined || o.agg === 'count' ? 1 : Math.max(0, r[v] || 0)));
+    sum.set(k, (sum.get(k) || 0) + (v === undefined || o.agg === 'count' ? 1 : Math.max(0, one(r) || 0)));
   }
   let list = [...sum].map(([k, w]) => ({ a: k.split('\u0001')[0], b: k.split('\u0001')[1], w })).filter((l) => l.w > 0);
   list.sort((x, y) => y.w - x.w);

@@ -90,11 +90,11 @@ export function draw(ctx, S) {
   const special = { fg: [ink.fg, 1], soft: [ink.fg, 0.72], axis: [ink.fg, 0.5], grid: [ink.fg, 0.15], bg: [ink.bg, 1], quiet: [ink.fg, 0.14] };
   const hush = blend(ink.bg, ink.fg, 0.14);
   const colorOf = (c) => (typeof c === 'string' ? (c === 'bg' || c === 'ground' ? ink.bg : c === 'fg' ? ink.fg : c === 'quiet' ? hush : c) : again(c));
-  // segunda volta de cores num preenchimento que não troca de desenho: a mesma cor, mais funda
+  // segunda volta de cores num preenchimento que não troca de desenho, ou coberto pelos ícones: a mesma cor, mais funda
   const again = (c) => {
     const hex = ink.list[((c % n) + n) % n];
     const turn = Math.floor(c / n);
-    return turn > 0 && RICH.has(S.fill) ? blend(hex, ink.bg, Math.min(0.72, 0.46 * turn)) : hex;
+    return turn > 0 && (S.signs || RICH.has(S.fill)) ? blend(hex, ink.bg, Math.min(0.72, 0.46 * turn)) : hex;
   };
   const styleOf = (c) => {
     if (typeof c === 'string') return S.fill === 'mixed' ? 'flat' : S.fill === 'riot' ? 'bayer' : S.fill;
@@ -166,8 +166,23 @@ export function draw(ctx, S) {
     }
     return t;
   };
-  /** Pinta o caminho atual. box = onde a textura se apoia. */
+  /** O contorno que a pessoa pediu, com ou sem o miolo. */
   const paint = (m, trace, box, ring) => {
+    const got = m.bare ? 'flat' : fillIn(m, trace, box, ring);
+    if (!m.edgeW) return got;
+    ctx.save();
+    ctx.globalAlpha = clamp((m.see ?? 1) * (m.fade ?? 1), 0, 1);
+    ctx.strokeStyle = m.edgeC === 'fg' ? ink.fg : m.edgeC === 'self' ? colorOf(m.c) : m.edgeC === 'next' ? colorOf(typeof m.c === 'number' ? (m.c + 1) % n : 'fg') : ink.bg;
+    ctx.lineWidth = m.edgeW;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    trace();
+    ctx.stroke();
+    ctx.restore();
+    return got;
+  };
+  /** Pinta o caminho atual. box = onde a textura se apoia. */
+  const fillIn = (m, trace, box, ring) => {
     const s = special[m.c];
     ctx.globalAlpha = (s ? s[1] : 1) * (m.see ?? 1) * (m.fade ?? 1);
     let style = s || m.solid ? 'flat' : styleOf(m.c);
@@ -999,6 +1014,10 @@ export function draw(ctx, S) {
     // sem cor nova: a segunda volta de linhas é tracejada
     const turn = m.dash && !s ? Math.floor(m.c / n) : 0;
     if (m.dashed) ctx.setLineDash([m.w * 3, m.w * 2.6]);
+    if (m.dots) {
+      ctx.setLineDash(m.dots === 'dot' ? [0.01, m.w * 2.1] : [m.w * 3.2, m.w * 2.4]);
+      ctx.lineCap = m.dots === 'dot' ? 'round' : 'butt';
+    }
     if (turn) ctx.setLineDash(turn % 2 ? [m.w * 1.6, m.w * 2.2] : [m.w * 5, m.w * 2.2]);
     ctx.beginPath();
     let left = Infinity;
@@ -1016,7 +1035,7 @@ export function draw(ctx, S) {
       left -= d;
     }
     ctx.stroke();
-    if (turn || m.dashed) ctx.setLineDash([]);
+    if (turn || m.dashed || m.dots) ctx.setLineDash([]);
   }
   /** As ligações por cima da arte, e a letra que elas cruzarem volta por cima delas. */
   function wire() {

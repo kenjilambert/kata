@@ -4,7 +4,7 @@ import { dayOf, isoOf } from './parse.js';
 
 export const OPS = { num: ['min', 'max', 'is', 'not'], text: ['has', 'hasnt', 'is', 'not'], date: ['min', 'max', 'is'] };
 export const PERIODS = ['none', 'week', 'month', 'quarter', 'year', 'weekday'];
-export const JOINS = ['sum', 'mean', 'max', 'min', 'median', 'count'];
+export const JOINS = ['sum', 'mean', 'max', 'min', 'median', 'count', 'each'];
 export const COUNTS = ['raw', 'row', 'col', 'run', 'diff', 'change'];
 export const GAPS = ['gap', 'zero', 'carry', 'between'];
 export const MAX_FILTERS = 8;
@@ -91,7 +91,16 @@ export function prepare(table, p = {}, roles = {}, lang = 'pt') {
     const out = [...lots.values()].sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
     rows = out.map(({ k, r, list }) => cols.map((c, i) => (i === when ? (p.period === 'weekday' ? WEEK[lang === 'en' ? 'en' : 'pt'][k] : k) : c.type === 'num' ? joined(join, list.map((q) => q[i])) : i === group ? r[i] : null)));
     if (p.period === 'weekday') cols = cols.map((c, i) => (i === when ? { ...c, type: 'text' } : c));
-  } else if (p.join && !['sum', 'mean', 'max', 'count'].includes(p.join)) {
+  } else if (p.join === 'each' && roles.name >= 0) {
+    // cada linha é uma coisa: o nome repetido ganha um número
+    const seen = new Map();
+    rows = rows.map((r) => {
+      const k = String(r[roles.name] ?? '–');
+      const n = (seen.get(k) || 0) + 1;
+      seen.set(k, n);
+      return n > 1 ? r.map((v, i) => (i === roles.name ? `${k} ${n}` : v)) : r;
+    });
+  } else if (p.join && !['sum', 'mean', 'max', 'count', 'each'].includes(p.join)) {
     // mínimo e mediana não existem no desenho: junta aqui os nomes repetidos
     const name = roles.name;
     if (name >= 0) {

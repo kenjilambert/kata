@@ -7477,6 +7477,14 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .sf-strip .da-rung svg { width: 24px; height: 24px; }
 .sf-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sf-acts > :not([hidden]) { flex: 1 1 40%; }
+.da-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; }
+.da-set { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 9px 10px 8px; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
+.da-set:hover { background: var(--bg); }
+.da-set.is-on { background: var(--bg); box-shadow: 0 0 0 3px var(--text); }
+.da-set-row { display: flex; gap: 4px; height: 20px; }
+.da-set-row canvas { width: 20px; height: 20px; pointer-events: none; }
+/* no celular o 3D tem aba própria: nada fica por cima da arte */
+.phone-ui .da-wrap > .da-pill { display: none; }
 .da-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 10px; }
 .da-sym { display: grid; place-items: center; min-height: 40px; padding: 0; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 72%, transparent); cursor: pointer; }
 .da-sym:hover { background: var(--bg); }

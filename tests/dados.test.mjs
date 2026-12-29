@@ -7,6 +7,7 @@ import { SAMPLES, sampleTable, daylight } from '../src/modules/data/samples.js';
 import { tidy, pack, unpack, fresh } from '../src/modules/data/state.js';
 import { idleOf } from '../src/modules/data/matters.js';
 import { chartName, tl } from '../src/modules/data/words.js';
+import { frameOf, areaOfTime } from '../src/modules/data/frame.js';
 import { readFileSync } from 'node:fs';
 import { putGeo } from '../src/modules/data/geo.js';
 import { VISUALS, LOOK_GROUPS, wear } from '../src/modules/data/visuals.js';
@@ -179,4 +180,59 @@ test('3D: camada em cima de camada sobe um degrau, vizinho não sobe', () => {
   const h = blocksOf({ list: [box(0, 0, 10, '#111111'), box(2, 2, 6, '#222222'), box(3, 3, 4, '#333333'), box(10, 0, 10, '#444444')], W: 100, H: 100, bg: '#000000' }, { wide: 100 }).map((b) => b.h);
   assert.ok(h[1] > h[0] && h[2] > h[1]);
   assert.equal(h[3], h[0]);
+});
+
+test('ajuste fino: ícones, contorno, linha e desalinho valem em todo gráfico sem quebrar', () => {
+  const all = [{ icons: 'swap' }, { icons: 'over', iconSize: 2, iconTop: 8 }, { sizeLo: 0.3, sizeHi: 2, turnHi: 90, seeLo: 0.2, jitter: 1 }, { rimW: 6, bare: true, lineW: 3, lineDash: 'dot', knots: 2, guide: 0 }];
+  for (const [id, c] of Object.entries(CHARTS)) for (const opts of all) {
+    const r = run(id, sampleTable(c.sample, 'pt'), opts);
+    if (r.miss) continue;
+    assert.ok(r.marks.length, id);
+    assert.equal(bad(r), undefined, `${id} ${JSON.stringify(opts)}`);
+  }
+});
+test('ajuste fino: tamanho não muda o comprimento da barra nem a forma da área', () => {
+  const t = sampleTable('states', 'pt');
+  const bars = (o) => run('bars', t, o).marks.filter((m) => m.k === 'rect' && m.tip).map((m) => Math.round(m.w));
+  assert.deepEqual(bars({ sizeLo: 0.3, sizeHi: 2 }), bars({}));
+  const area = (o) => JSON.stringify(run('layers', sampleTable(CHARTS.layers.sample, 'pt'), o).marks.filter((m) => m.k === 'poly').map((m) => m.p));
+  assert.equal(area({ sizeLo: 0.3, sizeHi: 2, turnHi: 40 }), area({}));
+});
+test('ajuste fino: ícone por cima respeita quantos a pessoa pediu', () => {
+  const n = (o) => run('columns', sampleTable(CHARTS.columns.sample, 'pt'), o).marks.filter((m) => m.k === 'glyph' && m.icon).length;
+  assert.equal(n({ icons: 'over', iconTop: 3 }), 3);
+  assert.equal(n({}), 0);
+});
+test('várias colunas de dias ou meses viram soma, e o que não é tempo fica na primeira', () => {
+  const t = (heads, rows) => ({ cols: [{ name: 'Tela', type: 'text' }, { name: 'Lugar', type: 'text' }, ...heads.map((name) => ({ name, type: 'num' }))], rows });
+  const rows = [['a', 'x', 1, 2, 3], ['b', 'x', 10, 20, 30], ['c', 'y', 5, 5, 5], ['a', 'y', 100, 100, 100]];
+  const vals = (heads, more) => frameOf(t(heads, rows), { wide: 1, ...more }).series[0].vals;
+  assert.deepEqual(vals(['1 dez', '2 dez', '3 dez']), [306, 60, 15]);
+  assert.deepEqual(vals(['Habitantes', 'Casas', 'Ruas']), [101, 10, 5]);
+  assert.deepEqual(vals(['1 dez', '2 dez', '3 dez'], { across: 'first' }), [101, 10, 5]);
+  assert.deepEqual(vals(['jan/26', 'fev/26', 'mar/26'], { across: 'mean' }), [102, 20, 5]);
+  for (const h of [['2024', '2025'], ['01/12/2026', '02/12/2026'], ['Jan', 'Feb'], ['12月1日', '12月2日'], ['Semana 1', 'Semana 2']]) assert.ok(areaOfTime(h), h[0]);
+  assert.ok(!areaOfTime(['Área', 'Peso']) && !areaOfTime(['1 dez', 'Total']));
+  const each = prepare(t(['1 dez', '2 dez', '3 dez'], rows), { join: 'each' }, { name: 0 });
+  assert.deepEqual(each.rows.map((r) => r[0]), ['a', 'b', 'c', 'a 2']);
+});
+test('coluna que não cabe no gráfico vira Outros ou aviso, nunca some', () => {
+  const heads = Array.from({ length: 15 }, (_, i) => `Loja ${i + 1}`);
+  const t = { cols: [{ name: 'Dia', type: 'date' }, ...heads.map((name) => ({ name, type: 'num' }))], rows: ['2026-12-01', '2026-12-02', '2026-12-03'].map((d, k) => [d, ...heads.map((_, i) => 10 + i + k)]) };
+  const f = frameOf(t, { wide: 12, rest: true });
+  assert.equal(f.series.length, 12);
+  assert.equal(f.series.at(-1).name, 'Outros (4)');
+  assert.equal(f.series.reduce((a, s) => a + s.vals[0], 0), t.rows[0].slice(1).reduce((a, b) => a + b, 0));
+  assert.deepEqual(frameOf(t, { wide: 12 }).cutCols, { shown: 12, all: 15 });
+  assert.ok(run('layers', t).marks.some((m) => m.t === 'Outros (4)'));
+  assert.ok(run('line', t).marks.some((m) => String(m.t).includes('12 primeiras de 15')));
+});
+test('mais nomes do que cabem: ficam os maiores com o valor certo, nunca a média de dois', () => {
+  const t = { cols: [{ name: 'Loja', type: 'text' }, { name: '1 dez', type: 'num' }, { name: '2 dez', type: 'num' }], rows: Array.from({ length: 110 }, (_, i) => [`Loja ${i}`, 100 + i * 7, 50 + i * 3]) };
+  const L = run('soap', t);
+  const real = new Map(t.rows.map((r) => [r[0], r[1] + r[2]]));
+  const tips = L.marks.map((m) => m.tip).filter((x) => x && real.has(x[0]));
+  assert.ok(tips.length >= 80, String(tips.length));
+  for (const [name, , v] of tips) assert.equal(Number(String(v).replace(/\D/g, '')), real.get(name), name);
+  assert.ok(L.marks.some((m) => String(m.t).includes('90 maiores de 110')));
 });

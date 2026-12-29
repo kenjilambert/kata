@@ -30,7 +30,14 @@ export function items(L, most) {
     list = o.series[0].vals.map((v, i) => ({ v: v ?? 0, t: o.names[i], g: gs ? (gs.indexOf(o.groups[i]) + 0.5) / gs.length : null, tip: [o.names[i], o.groups?.[i] || '', L.fmt(v)] }));
   } else {
     // com colunas, cada item é a soma da linha
-    const o = f.names.length > most ? null : f.names.map((n, r) => ({ v: f.series.reduce((s, x) => s + (x.vals[r] || 0), 0), t: L.day(String(n)), g: null }));
+    let o = f.names.map((n, r) => ({ v: f.series.reduce((s, x) => s + (x.vals[r] || 0), 0), t: L.day(String(n)), g: null }));
+    // nome é gente, loja, lugar: média de dois vizinhos mentiria. Ficam os maiores, com o número certo
+    if (o.length > most && f.dated) o = null;
+    else if (o.length > most) {
+      L.note = L.lang === 'en' ? `Highest ${most} of ${o.length}` : `${most} maiores de ${o.length}`;
+      const keep = new Set([...o].sort((a, b) => b.v - a.v).slice(0, most));
+      o = o.filter((d) => keep.has(d));
+    }
     if (o) list = o.map((d) => ({ ...d, tip: [d.t, '', L.fmt(d.v)] }));
     else {
       const by = f.names.length / most;

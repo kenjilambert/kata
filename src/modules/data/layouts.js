@@ -13,6 +13,7 @@ import * as glow from './glow.js';
 import * as wild from './wild.js';
 import * as swarm from './swarm.js';
 import { roomOf, rangeOf, aidOf } from './aid.js';
+import { fineOf } from './fine.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -152,7 +153,8 @@ export const wait = (i, n) => (n > 1 ? i / (n - 1) : 0);
 // ---- comparar ---------------------------------------------------------------
 function bars(L, { stack = false, full = false, stick = false, drop = false, flat = false } = {}) {
   const across = flat;
-  const f = L.frame({ wide: stack || full ? 12 : drop ? 1 : 8, pivot: stack || full, others: true });
+  const f = L.frame({ wide: stack || full ? 12 : drop ? 1 : 8, pivot: stack || full, others: true, rest: stack || full });
+  f.names = f.names.map((n) => L.day(n)); // "1 dez", e não "2026-12-01"
   const color = tint(L, f);
   const k = kit(L);
   const { T, u, P } = k;
@@ -430,7 +432,7 @@ function gap(L) {
 
 // ---- tempo ------------------------------------------------------------------
 function lines(L, { area = false, stack = false, river = false } = {}) {
-  const f = L.frame({ wide: 12, sort: 'none', time: true });
+  const f = L.frame({ wide: 12, sort: 'none', time: true, rest: stack || river });
   const k = kit(L);
   const { T, u, P } = k;
   const n = f.names.length;
@@ -1901,7 +1903,7 @@ export const FAMILIES = [
   ['show', ['number', 'rings']],
 ];
 
-export const DEFAULTS = { cover: 'none', strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true };
+export const DEFAULTS = { cover: 'none', strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true, across: 'auto', icons: 'none', iconSize: 1, iconTop: 60, iconC: 'auto', jitter: 0, rimW: 0, rimC: 'bg', bare: false, lineW: 1, lineDash: 'solid', knots: 0, guide: 1, colorShift: 0, colorN: 0 };
 
 /**
  * A peça inteira em marcas.
@@ -1932,7 +1934,7 @@ function factsOf(table, q, o, fmt, day, lang) {
     const v = s.vals[r];
     if (v == null) return;
     n++;
-    const at = `${day(String(name))}${f.series.length > 1 ? ' ' + s.name : ''}`;
+    const at = `${day(String(name))}${f.series.length > 1 ? ' ' + (s.name.length < 12 ? s.name.replace(/ /g, '\u00a0') : s.name) : ''}`; // "4 dez" não quebra no meio
     if (!hi || v > hi.v) hi = { v, at };
     if (!lo || v < lo.v) lo = { v, at };
   }));
@@ -1986,7 +1988,7 @@ export function layout(q) {
   const side = { l: 0, c: 0.5, r: 1 }[o.align] ?? 0;
   const wrap = (text, size, weight, room, most, role) => {
     const out = [''];
-    for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    for (const word of String(text).split(/[ \n\t]+/).filter(Boolean)) {
       const t = out.at(-1) ? `${out.at(-1)} ${word}` : word;
       if (m(t, size, weight, role) <= room || !out.at(-1)) out[out.length - 1] = t;
       else out.push(word);
@@ -2032,7 +2034,10 @@ export function layout(q) {
       const tall = s * 0.86;
       const small = 20 * u * S;
       const facts = factsOf(table, q, o, fmt, day, lang);
-      const under = small * (wide ? 8.4 : 5.3);
+      const slim = (q.sub ? P.w * 0.34 : P.w / 3) - small * 0.8;
+      // crédito que não cabe na coluna ganha a linha inteira embaixo, em vez de sair cortado
+      const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, small, 500, slim, 2).at(-1).endsWith('…')));
+      const under = small * (wide ? 9.2 : below ? 6.4 : 5.3);
       const block = c.length * tall + s * 0.06;
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
       const row = (y0) => {
@@ -2041,9 +2046,14 @@ export function layout(q) {
         // a descrição é a mais comprida: ganha um terço da linha
         const first = wide || !q.sub ? each : P.w * 0.34;
         // o crédito sobe pra cá quando a arte ocupa o pé da página
-        const own = cover === 'top' && !wide && q.source ? wrap(q.source, small, 500, first - small * 0.8, 1) : [];
+        const up = cover === 'top' && !wide && q.source;
+        let own = up ? wrap(q.source, small, 500, first - small * 0.8, 1) : [];
         credit = !own.length;
-        cells.forEach((t, i) => (Array.isArray(t) ? t : wrap(t, small, i ? 600 : 500, (i ? each : first) - small * 0.8, own.length ? 2 : 3).concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0), y: y0 + (wide && i > 1 ? small * 4.2 : 0) + j * small * 1.25, t: l, s: small, w: i ? 600 : 500, al: 'l', b: 't', c: i ? 'fg' : 'soft', head: true })));
+        if (below) {
+          add({ k: 'text', role: 'sub', x: T.x, y: y0 + small * 4.25, t: wrap(q.source, small, 500, P.w, 1)[0], s: small, w: 500, al: 'l', b: 't', c: 'soft', head: true });
+          own = [];
+        }
+        cells.forEach((t, i) => (Array.isArray(t) ? [t[0], ...wrap(t[1], small, 600, each - small * 0.8, 2)] : wrap(t, small, i ? 600 : 500, (i ? each : first) - small * 0.8, own.length ? 2 : 3).concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0), y: y0 + (wide && i > 1 ? small * 4.2 : 0) + j * small * 1.25, t: l, s: small, w: i ? 600 : 500, al: 'l', b: 't', c: i ? 'fg' : 'soft', head: true })));
       };
       if (wide) {
         const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
@@ -2089,7 +2099,7 @@ export function layout(q) {
   const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
   const run = (box) => {
     const L = {
-      W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
+      chart: q.chart, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
       out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
@@ -2102,13 +2112,15 @@ export function layout(q) {
         CHARTS[name].go(I);
         return I;
       },
-      fo: () => ({ map: q.map, agg: o.agg, lang, top: o.top || 0 }),
+      fo: () => ({ map: q.map, agg: o.agg, across: o.across, lang, top: o.top || 0 }),
       many: () => frameOf(table, { map: q.map, wide: 3, lang }).series.length,
       frame: (e = {}) => {
         // milhares de nomes não cabem numa fileira: ficam os maiores, e a legenda avisa
         const cap = huge && !e.keep && !e.whole && !e.time && !o.top;
-        const f = frameOf(table, { map: q.map, agg: o.agg, lang, ...e, sort: e.time ? 'none' : o.sort !== 'auto' ? o.sort : 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined, top: Math.min(o.top || e.top || 1e9, e.most || 1e9, cap ? 1200 : 1e9), others: e.others && o.agg !== 'mean' && o.agg !== 'max' });
+        const f = frameOf(table, { map: q.map, agg: o.agg, across: o.across, lang, ...e, sort: e.time ? 'none' : o.sort !== 'auto' ? o.sort : 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined, top: Math.min(o.top || e.top || 1e9, e.most || 1e9, cap ? 1200 : 1e9), others: e.others && o.agg !== 'mean' && o.agg !== 'max' });
         if (cap && f.names.length === 1200 && !L.note) L.note = lang === 'en' ? 'Highest 1,200' : '1.200 maiores';
+        if (f.cutCols && !L.note && !(o.pivot && f.groups)) L.note = lang === 'en' ? `First ${f.cutCols.shown} of ${f.cutCols.all} columns` : `${f.cutCols.shown} primeiras de ${f.cutCols.all} colunas`;
+        if (f.merged && !L.note) L.note = lang === 'en' ? `${{ sum: 'Sum', mean: 'Average', max: 'Highest' }[f.merged.how]} of ${f.merged.n} columns` : `${{ sum: 'Soma', mean: 'Média', max: 'Maior' }[f.merged.how]} de ${f.merged.n} colunas`;
         return f;
       },
       // passar pelas colunas: cada quadro é um valor entre duas delas
@@ -2166,18 +2178,20 @@ export function layout(q) {
       const note = L.note;
       let scaleW = 0;
       L = run(box);
-      rows.forEach((r, j) => r.forEach((it) => (!it.note && it.kinds ? it.kinds.forEach((g, i) => (more.BUILT[g.kind] || [[0, 0, 1, 1, g.kind]]).forEach(([a, b, w, h, kind]) => add({ crisp: 1, k: 'glyph', x: P.x + it.x + i * s * 1.15 + a * s, y: ly + j * s * 1.6 + b * s, w: w * s, h: h * s, kind, c: g.c, g: null, size: 1, key: true }))) : add( L.keys === 'tile' ? { crisp: 1, k: 'tile', x: P.x + it.x, y: ly + j * s * 1.6, s, c: it.c, shape: it.c, turn: 0, part: 1 } : { crisp: 1, k: 'rect', x: P.x + it.x, y: ly + j * s * 1.6, w: s, h: s, c: it.c, key: true, solid: it.solid ?? plain }), add({ k: 'text', x: P.x + it.x + s * (1.35 + (it.kinds ? (it.kinds.length - 1) * 1.15 : 0)), y: ly + j * s * 1.6 + s * 0.5, t: it.name, s, w: 600, b: 'm', c: 'fg' }))));
+      rows.forEach((r, j) => r.forEach((it) => (it.note ? 0 : it.kinds ? it.kinds.forEach((g, i) => (more.BUILT[g.kind] || [[0, 0, 1, 1, g.kind]]).forEach(([a, b, w, h, kind]) => add({ crisp: 1, k: 'glyph', x: P.x + it.x + i * s * 1.15 + a * s, y: ly + j * s * 1.6 + b * s, w: w * s, h: h * s, kind, c: g.c, g: null, size: 1, key: true }))) : add( L.keys === 'tile' ? { crisp: 1, k: 'tile', x: P.x + it.x, y: ly + j * s * 1.6, s, c: it.c, shape: it.c, turn: 0, part: 1 } : { crisp: 1, k: 'rect', x: P.x + it.x, y: ly + j * s * 1.6, w: s, h: s, c: it.c, key: true, solid: it.solid ?? plain }), add({ k: 'text', x: P.x + it.x + s * (1.35 + (it.kinds ? (it.kinds.length - 1) * 1.15 : 0)), y: ly + j * s * 1.6 + s * 0.5, t: it.name, s, w: 600, b: 'm', c: 'fg' }))));
       if (scale) {
         let px = keyAt ? keyAt.x : P.x;
         add({ k: 'text', x: px, y: ly + s * 0.5, t: scale.lo, s, w: 600, b: 'm', c: 'fg' });
         px += m(scale.lo, s, 600) + s * 0.6;
+        // sem lugar pra todos os números, ficam só o menor e o maior
+        const roomy = (scale.cuts || []).reduce((w, t) => w + (t ? m(t, s, 600) + s * 0.66 : 0), q.ramp.length * s * 1.72 + m(scale.lo + scale.hi, s, 600) + s * 1.1) <= (keyAt?.w ?? P.w);
         if (o.tones !== 'steps' && q.colors) {
           for (let i = 0; i < 30; i++) add({ crisp: 1, k: 'rect', x: px + i * s * 0.2, y: ly, w: s * 0.2 + 0.8, h: s, c: shade(L, i / 29), key: true, solid: true });
           px += s * 6.1;
         } else (o.flip ? [...q.ramp].reverse() : q.ramp).forEach((c, i) => {
           add({ crisp: 1, k: 'rect', x: px, y: ly, w: s * 1.6, h: s, c, key: true, solid: plain });
           px += s * 1.6 + s * 0.12;
-          const cut = scale.cuts?.[i];
+          const cut = roomy && scale.cuts?.[i];
           if (cut) add({ k: 'text', x: px + s * 0.28, y: ly + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, 600) + s * 0.66);
         });
         add({ k: 'text', x: px + s * 0.5, y: ly + s * 0.5, t: scale.hi, s, w: 600, b: 'm', c: 'fg' });
@@ -2188,7 +2202,11 @@ export function layout(q) {
     }
     for (let i = keyed; i < marks.length; i++) (marks[i].head = true), (marks[i].role = 'legend');
   }
-  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * side : P.x + P.w * side, y: foot, t: q.source, s: 19 * u * S * (o.sourceSize ?? 1), w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
+  // deitado, o crédito cabe na coluna do texto em vez de entrar na arte
+  const tiny = 19 * u * S * (o.sourceSize ?? 1);
+  const slimBy = wide && q.source ? Math.min(1, (split - pad * 1.25) / m(q.source, tiny, 500)) : 1;
+  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * side : P.x + P.w * side, y: foot, t: q.source, s: tiny * slimBy, w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
+  if (!L.miss) fineOf(L, (t) => read.get(t) ?? null);
   if (!L.miss) rangeOf(o, L.out, (t) => read.get(t) ?? null);
   const near = !L.miss && (beside || under) ? aidOf(L, {
     o, main: L.P, side: beside, foot: under, u, S, measure: m, fmt, valueOf: (t) => read.get(t) ?? null, lang, day: (d) => day(String(d)), colorAt: (v) => shade(L, v),

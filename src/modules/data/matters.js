@@ -2,8 +2,9 @@
 // gráfico com o ajuste mexido e compara. O painel só mostra os que mudam.
 import { layout } from './layouts.js';
 import { OPTS, optOf } from './state.js';
+import { partsOf } from './fine.js';
 
-const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall'];
+const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall', 'edgeW', 'dots', 'icon'];
 function print(r) {
   let h = r.marks.length;
   const eat = (v) => {
@@ -19,6 +20,17 @@ function print(r) {
     if (m.p) for (const p of m.k === 'loops' ? m.p.flat() : m.p) (eat(p[0]), eat(p[1]));
   }
   return h;
+}
+/** Do que o gráfico é feito, sem nenhum ajuste fino por cima. */
+export function partsNow(q) {
+  const rows = q.table.rows;
+  const step = Math.ceil(rows.length / 160);
+  const table = step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
+  try {
+    return partsOf(layout({ ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', icons: 'none' } }).marks);
+  } catch {
+    return { body: true, line: true, guide: true, native: false, hits: 1, shade: false };
+  }
 }
 const others = (rule, now) => {
   if (rule === true) return [!now];
@@ -38,9 +50,13 @@ export function idleOf(q, keys) {
   const step = Math.ceil(rows.length / 160);
   const table = step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
   const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1 } };
-  const run = (more, cell) => print(layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell }));
+  const run = (more, cell) => {
+    const page = layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell });
+    return page.miss || print(page);
+  };
   try {
     const first = run({});
+    if (typeof first === 'string') return idle; // sem desenho não dá pra saber o que muda
     const S = { opts: q.opts, chart: q.chart };
     for (const k of keys) {
       const list = k === 'top' ? [2, 5] : k === 'cell' ? [0] : others(OPTS[k], optOf(S, k));

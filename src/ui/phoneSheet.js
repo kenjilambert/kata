@@ -14,12 +14,12 @@ const OWN = ['studio', 'gallery', 'camera'];
 const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
-    'da-prep': 'Filtrar', 'da-set': 'Ajustes', 'da-aid': 'Painéis', 'da-light': 'Luz', 'da-look': 'Por valor',
+    'da-set': 'Ajustes', 'da-aid': 'Painéis', 'da-light': 'Luz',
     loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
-    'da-prep': 'Filter', 'da-set': 'Adjust', 'da-aid': 'Panels', 'da-light': 'Light', 'da-look': 'By value',
+    'da-set': 'Adjust', 'da-aid': 'Panels', 'da-light': 'Light',
     loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
@@ -41,11 +41,9 @@ const I = {
   apart: svg('<path d="M9 9L4 4M4 8V4h4M15 9l5-5M16 4h4v4M9 15l-5 5M4 16v4h4M15 15l5 5M20 16v4h-4"/>'),
   many: svg('<path d="M3 11h10v10H3zM15 3h6v6h-6zM16.500 14.500h4.500v4.500h-4.500zM5.500 4h3.500v3.500H5.500z"/>'),
   table: svg('<path d="M3 4h18v16H3zM3 14.500h18M10 9v11"/><path d="M3 4h18v5H3z" fill="currentColor"/>'),
-  funnel: svg('<path d="M3 4h18l-7 8.500V20l-4-2.500v-5z"/>'),
   poster: svg('<path d="M5 3h14v18H5zM8 17.500h5"/><circle cx="12" cy="9.500" r="3.500" fill="currentColor"/>'),
   panels: svg('<path d="M3 4h18v16H3zM14 4v16M14 12h7"/>'),
   sun: svg('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700"/>'),
-  steps: svg('<path d="M4 20v-4h5v-5h5V6h6v14z"/>'),
   seam: svg('<path d="M10 4H4v16h6M14 4h6v16h-6M12 3v3M12 10.500v3M12 18v3"/>'),
   mask: svg('<path d="M4 4h16v16H4z"/><circle cx="12" cy="12" r="4.500" fill="currentColor"/>'),
   camera: svg('<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.8"/>'),
@@ -67,7 +65,7 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
-  'da-words': I.eye, 'da-looks': I.poster, 'da-chart': I.bars, 'da-look': I.steps, 'da-symbols': I.blocks, 'da-set': PHONE_ICON.light, 'da-3d': I.camera, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-prep': I.funnel, 'da-light': I.sun, 'da-aid': I.panels, 'data:source': I.table,
+  'da-looks': I.poster, 'da-chart': I.bars, 'da-fill': I.half, 'da-symbols': I.blocks, 'da-set': PHONE_ICON.light, 'da-3d': I.camera, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-light': I.sun, 'da-aid': I.panels, 'data:source': I.table,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
