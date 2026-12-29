@@ -15,6 +15,8 @@ export const MODE_WORDS = {
   gallery: 'salvos guardados saved bookmarks',
 };
 export const EFFECT_WORDS = {
+  track: 'tracking rastreio rastrear hud cyberpunk akira caixas mira alvo dados boxes target overlay',
+  camo: 'camuflado exercito militar tigre army tiger pixel camo splinter woodland',
   seams: 'encolher sem cortar content aware liquid rescale',
   ghosts: 'varios momentos dupla exposicao double exposure',
   smear: 'quem se mexe borra rastro motion blur',

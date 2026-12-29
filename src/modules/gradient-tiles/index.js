@@ -28,17 +28,23 @@ import { getPngSize } from '../../core/exportSize.js';
 import { randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
 import { FORMS, TONE } from './draw.js';
+import { KINDS, LOOK_IDS, meshOf, cleanMesh, lookOf, rollMesh, scatter, shuffleColors } from './mesh.js';
+import { createMeshEdit } from './meshEdit.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 
 const L = {
   pt: {
-    form: 'Tipo', cloud: 'Manchas', linear: 'Linear', circle: 'Radial', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado',
+    form: 'Tipo', cloud: 'Manchas', linear: 'Linear', circle: 'Radial', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado', mesh: 'Mesh',
+    smoothOn: 'Liso, sem formas', knots: 'Cores na imagem', knotHint: 'Arraste os pontos na imagem. Dois cliques no vazio criam outro.', look: 'Começar de', l_beams: 'Feixes', l_horizon: 'Horizonte', l_sun: 'Sol', l_silk: 'Seda', l_cross: 'Cruz de luz', l_spots: 'Manchas',
+    addKnot: 'Adicionar', dot: 'Ponto', line: 'Linha', arc: 'Arco', ring: 'Anel', beam: 'Feixe', kind: 'Desenho', reach: 'Alcance', turn: 'Ângulo', long: 'Comprimento', wide: 'Abertura', ringSize: 'Tamanho do anel', knotColor: 'Cor', ground: 'Fundo', del: 'Apagar', meshSoft: 'Suavidade', swap: 'Trocar as cores', spread: 'Espalhar', fromPhoto: 'Pegar de uma foto', showKnots: 'Mostrar os pontos', badPhoto: 'Não deu pra abrir essa foto',
     bands: 'Número de faixas', cx: 'Centro X', cy: 'Centro Y', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
     levels: 'Níveis', smooth: 'Contínuo', jitter: 'Grão', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Células vazias', soft: 'Misturar as cores',
     lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
-    form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed',
+    form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed', mesh: 'Mesh',
+    smoothOn: 'Smooth, no shapes', knots: 'Colors on the image', knotHint: 'Drag the points on the image. Double-click an empty spot to add one.', look: 'Start from', l_beams: 'Beams', l_horizon: 'Horizon', l_sun: 'Sun', l_silk: 'Silk', l_cross: 'Cross of light', l_spots: 'Spots',
+    addKnot: 'Add', dot: 'Point', line: 'Line', arc: 'Arc', ring: 'Ring', beam: 'Beam', kind: 'Shape', reach: 'Reach', turn: 'Angle', long: 'Length', wide: 'Spread', ringSize: 'Ring size', knotColor: 'Color', ground: 'Background', del: 'Delete', meshSoft: 'Softness', swap: 'Swap the colors', spread: 'Scatter', fromPhoto: 'Take from a photo', showKnots: 'Show the points', badPhoto: "Couldn't open that photo",
     bands: 'Number of bands', cx: 'Center X', cy: 'Center Y', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
     levels: 'Levels', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
     lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
@@ -162,6 +168,9 @@ function cleanGradientLink(snap, themes) {
       colorLoop: num('colorLoop', 1, 12, true),
       empty: num('empty', 0, 0.95),
       soft: g.soft === true,
+      smooth: g.smooth === true,
+      mesh: cleanMesh(g.mesh),
+      meshSoft: num('meshSoft', 0, 1),
       colors: palette(g.colors) || gradientState.colors,
     },
     p: {
@@ -180,6 +189,17 @@ let engine = null;
 let recordTimerId = null;
 let gifTimerId = null;
 let cleanupHistory = null;
+
+/** As cores de uma foto, no lugar onde elas estão. */
+async function meshFromPhoto(file) {
+  const bmp = await createImageBitmap(file);
+  const [w, h] = bmp.width >= bmp.height ? [48, Math.max(8, Math.round((48 * bmp.height) / bmp.width))] : [Math.max(8, Math.round((48 * bmp.width) / bmp.height)), 48];
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return meshOf(g.getImageData(0, 0, w, h).data, w, h);
+}
 
 function formatSeconds(totalMs) {
   const s = Math.floor(totalMs / 1000);
@@ -275,6 +295,15 @@ export const gradientTilesModule = {
     // proporção medida no último "Tela cheia" — o rótulo da Resolução
     // mostra a grade de verdade, não a do quadrado
     let lastFullRatio = 1;
+    // os pontos do mesh, por cima da imagem
+    let showKnots = true;
+    const meshEdit = createMeshEdit({
+      wrap: previewWrap,
+      get: () => ({ on: showKnots && gradientState.form === 'mesh' && !eng.isRecording() && document.fullscreenElement !== previewWrap, mesh: gradientState.mesh, colorOf: (c) => (c < 0 ? patternState.background : gradientState.colors[c % gradientState.colors.length]?.color) || '#0a0a0a' }),
+      change: () => applyOptions(),
+      done: () => (history.record(), buildSidebar()),
+      pick: () => buildSidebar(),
+    });
     let resolutionSlider = null;
     let exportSection = null;
     const currentRatio = () => (gradientState.format === 'full' ? lastFullRatio : gradientState.ratio);
@@ -293,6 +322,7 @@ export const gradientTilesModule = {
         background: patternState.background || '#0a0a0a',
         shapesAllowed: patternState.shapesAllowed,
       });
+      meshEdit.place();
       history.recordSoon();
       exportSection?.refresh();
       // em tela cheia o preview vira a tela, e gravando o canvas fica preso no
@@ -321,7 +351,8 @@ export const gradientTilesModule = {
     const capture = () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
       mine.clear();
-      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, snap.g);
+      // peça de antes do mesh não traz os pontos nem o liso
+      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, { smooth: false, meshSoft: TONE.meshSoft }, structuredClone(snap.g), { mesh: cleanMesh(snap.g.mesh) });
       restorePattern(snap?.p);
       buildSidebar();
       applyOptions();
@@ -342,6 +373,7 @@ export const gradientTilesModule = {
     cleanupHistory = () => {
       offHistoryKeys();
       history.destroy();
+      meshEdit.destroy();
     };
 
     let recordButton;
@@ -420,7 +452,7 @@ export const gradientTilesModule = {
       gradientState.direction = 15 * Math.floor(Math.random() * 24);
       gradientState.shapeScale = pick([0.9, 1, 1, 1.1, 1.2, 1.4]);
       Object.assign(gradientState, TONE, {
-        form: pick(['cloud', 'cloud', ...FORMS.slice(1)]),
+        form: pick(['cloud', 'cloud', 'mesh', 'mesh', ...FORMS.slice(1)]),
         bands: pick([1, 2, 2, 3, 4, 6, 9]),
         cx: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
         cy: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
@@ -431,7 +463,11 @@ export const gradientTilesModule = {
         flip: Math.random() < 0.15,
         colorLoop: Math.random() < 0.25 ? pick([2, 3]) : 1,
       });
-      rollFinish(gradientState, 0.25);
+      gradientState.smooth = Math.random() < (gradientState.form === 'mesh' ? 0.7 : 0.12);
+      gradientState.mesh = gradientState.form === 'mesh' ? rollMesh(Math.random, Math.max(2, gradientState.colors.length)) : [];
+      gradientState.meshSoft = between(0.25, 0.75);
+      if (gradientState.form === 'mesh') gradientState.levels = 0;
+      rollFinish(gradientState, gradientState.smooth ? 0.7 : 0.25);
       if (gradientState.form !== 'cloud') gradientState.turbulence = pick([0, 0, 0.1, 0.25, 0.5]);
       const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
       if (themeKeys.length) {
@@ -448,6 +484,79 @@ export const gradientTilesModule = {
       buildSidebar();
       if (hadFocus) luckyButton.el.focus({ preventScroll: true });
       applyOptions();
+    }
+
+    // ---- os pontos do mesh, no painel ----
+    const photoIn = Object.assign(document.createElement('input'), { className: 'gm-photo', type: 'file', accept: 'image/*', hidden: true });
+    photoIn.addEventListener('change', async () => {
+      const file = photoIn.files[0];
+      photoIn.value = '';
+      if (!file) return;
+      try {
+        const got = await meshFromPhoto(file);
+        if (!canvas.isConnected) return;
+        history.record();
+        Object.assign(gradientState, got, { form: 'mesh', smooth: true });
+        meshEdit.choose(-1);
+        buildSidebar();
+        applyOptions();
+        history.record();
+      } catch (err) {
+        console.warn('Foto do mesh', err);
+        showToast(tl('badPhoto'), { kind: 'error' });
+      }
+    });
+    root.append(photoIn);
+    function knotEls() {
+      const G = gradientState;
+      const again = () => (history.record(), applyOptions(), buildSidebar());
+      const row = (...els) => {
+        const d = document.createElement('div');
+        d.className = 'gm-row';
+        d.append(...els);
+        return d;
+      };
+      const btn = (label, onClick) => createButton({ label, onClick }).el;
+      const hint = Object.assign(document.createElement('p'), { className: 'control-hint', textContent: tl('knotHint') });
+      const i = meshEdit.sel();
+      const p = G.mesh[i];
+      const mine = [];
+      if (p) {
+        const live = (key, label, min, max, get, set, unit) => createSlider({ label: tl(label), min, max, step: 1, value: get(p[key]), formatValue: (v) => v + unit, onChange: (v) => ((p[key] = set(v)), applyOptions()) }).el;
+        const inks = document.createElement('div');
+        inks.className = 'gm-inks';
+        [...G.colors.map((c, n) => [n, c.color]), [-1, patternState.background]].forEach(([n, hex]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.style.setProperty('--dot', hex);
+          b.setAttribute('aria-label', n < 0 ? tl('ground') : `${tl('knotColor')} ${n + 1}`);
+          b.title = b.getAttribute('aria-label');
+          b.setAttribute('aria-pressed', String(p.c === n));
+          b.addEventListener('click', () => ((p.c = n), again()));
+          inks.append(b);
+        });
+        mine.push(
+          inks,
+          createSegmented({ label: tl('kind'), options: KINDS.map((v) => ({ value: v, label: tl(v) })), value: p.k, onChange: (v) => ((p.k = v), again()) }).el,
+          live('s', 'reach', 5, 600, (v) => Math.round(v * 100), (v) => v / 100, '%'),
+          ...(p.k === 'dot' ? [] : [...(p.k === 'ring' ? [] : [live('a', 'turn', 0, 359, (v) => v, (v) => v, '°')]), live('l', p.k === 'beam' ? 'wide' : p.k === 'ring' ? 'ringSize' : 'long', 1, 150, (v) => Math.round(v * 100), (v) => v / 100, '%')]),
+          ...(G.mesh.length > 1 ? [btn(tl('del'), () => meshEdit.remove(i))] : [])
+        );
+        const card = document.createElement('div');
+        card.className = 'gm-card';
+        card.append(...mine);
+        mine.splice(0, mine.length, card);
+      }
+      return [
+        hint,
+        ...mine,
+        createSegmented({ label: tl('addKnot'), options: KINDS.map((v) => ({ value: v, label: '+ ' + tl(v) })), value: '', onChange: (k) => meshEdit.add({ k, x: 0.2 + Math.random() * 0.6, y: 0.2 + Math.random() * 0.6, c: G.mesh.length % Math.max(1, G.colors.length), a: Math.floor(Math.random() * 360), l: k === 'beam' ? 0.12 : 0.28 }) }).el,
+        createSlider({ label: tl('meshSoft'), min: 0, max: 100, step: 1, value: Math.round(G.meshSoft * 100), formatValue: (v) => v + '%', onChange: (v) => ((G.meshSoft = v / 100), applyOptions()) }).el,
+        createSegmented({ label: tl('look'), options: LOOK_IDS.map((v) => ({ value: v, label: tl('l_' + v) })), value: '', onChange: (v) => { history.record(); G.mesh = lookOf(v); meshEdit.choose(-1); again(); } }).el,
+        row(btn(tl('swap'), () => ((G.mesh = shuffleColors(G.mesh, Math.random)), again())), btn(tl('spread'), () => ((G.mesh = scatter(G.mesh, Math.random, 0.3)), again()))),
+        btn(tl('fromPhoto'), () => photoIn.click()),
+        createToggleSwitch({ label: tl('showKnots'), value: showKnots, onChange: (v) => ((showKnots = v), meshEdit.place()) }).el,
+      ];
     }
 
     let savingPng = false;
@@ -621,7 +730,7 @@ export const gradientTilesModule = {
           },
         }).el,
       ];
-      sidebar.appendChild(createSection(t('videoGridSection'), gridElements, { id: 'grid' }));
+      if (!gradientState.smooth) sidebar.appendChild(createSection(t('videoGridSection'), gridElements, { id: 'grid' }));
 
       // EXATAMENTE o mesmo catálogo/mecanismo do Espelho — liga/desliga aqui
       // reflete no patternState compartilhado (Azulejo/Espelho também veem).
@@ -634,7 +743,7 @@ export const gradientTilesModule = {
           applyOptions();
         },
       });
-      sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
+      if (!gradientState.smooth) sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
 
       // desenhos com faixas têm quantidade e centro; as manchas têm tamanho
       const G = gradientState;
@@ -644,8 +753,9 @@ export const gradientTilesModule = {
       let scaleRow = null;
       const showScale = () => (scaleRow.hidden = G.form !== 'cloud' && !G.turbulence);
       const gradientElements = [
-        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; buildSidebar(); applyOptions(); } }).el,
-        ...(G.form === 'cloud' ? [] : [whole('bands', 1, 40)]),
+        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; if (v === 'mesh' && !G.mesh.length) Object.assign(G, { mesh: lookOf('beams'), smooth: true, soft: true, turbulence: 0, contrast: 1 }); buildSidebar(); applyOptions(); } }).el,
+        createToggleSwitch({ label: tl('smoothOn'), value: G.smooth, onChange: (v) => { history.record(); G.smooth = v; buildSidebar(); applyOptions(); } }).el,
+        ...(['cloud', 'mesh'].includes(G.form) ? [] : [whole('bands', 1, 40)]),
         ...(['circle', 'spiral', 'flower'].includes(G.form) ? [pct('cx', -50, 150), pct('cy', -50, 150)] : []),
         (scaleRow = createSlider({
           label: t('gradientScaleLabel'),
@@ -677,7 +787,7 @@ export const gradientTilesModule = {
           },
         }).el,
         // no círculo não há lado: girar não muda nada
-        ...(G.form === 'circle' ? [] : [createSlider({
+        ...(['circle', 'mesh'].includes(G.form) ? [] : [createSlider({
           label: t('gradientDirectionLabel'),
           min: 0,
           max: 359,
@@ -706,15 +816,14 @@ export const gradientTilesModule = {
       ];
       showScale();
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
+      if (G.form === 'mesh') sidebar.appendChild(createSection(tl('knots'), knotEls(), { id: 'gr-knots' }));
       sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
         pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}` }),
-        whole('levels', 0, 12, (v) => (v < 2 ? tl('smooth') : String(v))),
-        pct('jitter', 0, 200, { soft: true, def: 0 }),
-        pct('minSize', 0, 100),
-        pct('empty', 0, 95),
-        whole('colorLoop', 1, 12),
-        createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el,
+        ...(G.form === 'mesh' ? [] : [whole('levels', 0, 12, (v) => (v < 2 ? tl('smooth') : String(v)))]),
+        ...(G.smooth ? [] : [pct('jitter', 0, 200, { soft: true, def: 0 }), pct('minSize', 0, 100), pct('empty', 0, 95)]),
+        ...(G.form === 'mesh' ? [] : [whole('colorLoop', 1, 12)]),
+        ...(G.smooth ? [] : [createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el]),
       ], { id: 'gr-tone' }));
       const finishBox = createFinishSection({ state: G, update: applyOptions, rebuild: buildSidebar, svg: true, moves: () => G.speed > 0 });
 
@@ -726,7 +835,7 @@ export const gradientTilesModule = {
         onChange: applyOptions,
         onRebuild: buildSidebar,
       });
-      gradientColorEls.push(createToggleSwitch({ label: tl('soft'), value: G.soft, onChange: (v) => { G.soft = v; applyOptions(); } }).el);
+      if (!G.smooth) gradientColorEls.push(createToggleSwitch({ label: tl('soft'), value: G.soft, onChange: (v) => { G.soft = v; applyOptions(); } }).el);
       gradientColorEls.push(createPatternBackground({ onChange: applyOptions }));
       sidebar.appendChild(createSection(t('colorsSection'), gradientColorEls, { id: 'colors' }));
       sidebar.appendChild(finishBox);

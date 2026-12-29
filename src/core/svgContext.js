@@ -57,6 +57,11 @@ export function createSvgContext(width, height) {
       const cut = dash.length ? ` stroke-dasharray="${dash.map((v) => n(v * k)).join(' ')}"${ctx.lineDashOffset ? ` stroke-dashoffset="${n(ctx.lineDashOffset * k)}"` : ''}` : '';
       out.push(`<path fill="none" stroke="${ctx.strokeStyle}" stroke-width="${n(w)}" stroke-linejoin="round" stroke-linecap="${ctx.lineCap}"${cut}${ctx.globalAlpha < 1 ? ` stroke-opacity="${n(ctx.globalAlpha)}"` : ''} d="${d}"/>`);
     },
+    // imagem pronta (o degradê liso não vira vetor)
+    picture(url, x, y, w, h) {
+      flush();
+      out.push(`<image href="${url}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="none" transform="matrix(${m.slice(0, 4).join(' ')} ${pt(x, y)})"/>`);
+    },
     // letra de verdade, editável no Figma e no Illustrator
     fillText(text, x, y) {
       flush();

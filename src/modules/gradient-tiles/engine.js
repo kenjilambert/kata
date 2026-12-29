@@ -245,7 +245,7 @@ export function createGradientTilesEngine(outputCanvas) {
 
   // PNG de verdade (não a prévia ampliada) do instante que está na tela
   async function exportPNG(long, { clear = false } = {}) {
-    const snap = { ...snapshot(), clear };
+    const snap = { ...snapshot(), clear, fine: 1500 };
     const time = await backend.getTime();
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = sizeFor(snap.ratio, long);
@@ -261,7 +261,13 @@ export function createGradientTilesEngine(outputCanvas) {
   }
 
   async function exportSVG(clear = false) {
-    const snap = { ...snapshot(), clear };
+    // o degradê liso não tem forma pra virar vetor: vai como imagem dentro do SVG
+    const toUrl = (cv) => {
+      const page = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height });
+      page.getContext('2d').drawImage(cv, 0, 0);
+      return page.toDataURL('image/png');
+    };
+    const snap = { ...snapshot(), clear, fine: 1500, toUrl };
     const time = await backend.getTime();
     const [w, h] = sizeFor(snap.ratio, 1500);
     const pen = createSvgContext(w, h);
@@ -278,7 +284,7 @@ export function createGradientTilesEngine(outputCanvas) {
     const job = (loopJob = { cancel: null });
     let finish = null;
     try {
-      const snap = snapshot();
+      const snap = { ...snapshot(), fine: 540 };
       const [w, h] = recordSize();
       const t0 = await backend.getTime();
       if (destroyed) return null;

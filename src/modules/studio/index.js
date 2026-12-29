@@ -503,6 +503,7 @@ const ICON = {
   t_push: svg('<path d="M3 8c5 0 5 8 10 8h7M16 12l4 4-4 4"/>', 20),
   t_paint: svg('<path d="M20 3L10 13M9 14c-3 0-2.500 4-6 5 3 3 9 2 9-2 0-2-1-3-3-3z"/>', 20),
   t_erase: svg('<path d="M8 19L3.500 14.500 14 4l6 6-9 9zM8 19h12M9 9l6 6"/>', 20),
+  reel: svg('<path d="M3 6h18v12H3zM9 6v12M15 6v12"/><path d="M3 6h6v12H3z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.800" fill="currentColor" stroke="none"/><path d="M15 18l6-12v12z" fill="currentColor" stroke="none"/>'),
   undo: svg('<path d="M4 9h11a5 5 0 0 1 0 10H8M8 5 4 9l4 4"/>'),
   redo: svg('<path d="M20 9H9a5 5 0 0 0 0 10h7M16 5l4 4-4 4"/>'),
   nodes: svg('<circle cx="6" cy="6" r="3.500" fill="currentColor" stroke="none"/><path d="M14 14.500h7.500V22H14z" fill="currentColor" stroke="none"/><path d="M6 6h5.500a6.250 6.250 0 0 1 6.250 6.250V16" stroke-width="2.6"/>'),
@@ -2314,7 +2315,7 @@ export const studioModule = {
       guidesBtn.setAttribute('aria-label', tl('rlTitle'));
       guidesBtn.classList.toggle('is-on', P.ruler || S.grid.on || thirds);
       gearBtn.setAttribute('aria-label', tl('pfTitle'));
-      viewBar.replaceChildren(panels.menuBtn, iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), guidesBtn, compareBtn(tl('vBefore')), clockBtn(), nodesBtn(), gearBtn);
+      viewBar.replaceChildren(panels.menuBtn, iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), guidesBtn, compareBtn(tl('vBefore')), iconBtn('reel', tl('reel'), goReel), clockBtn(), nodesBtn(), gearBtn);
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
     }
     function nodesBtn() {
@@ -2354,6 +2355,16 @@ export const studioModule = {
         bar.onpointerup = bar.onpointercancel = () => ((bar.onpointermove = null), nodes.refit(), buildSidebar());
       });
       return bar;
+    }
+    /** Um estilo por frame: abre a mesa da fita. */
+    async function goReel() {
+      if (busyRec()) return;
+      const { openReel } = await import('./reel.js');
+      if (!here() || document.querySelector('.ph-reel')) return;
+      openReel({
+        eng, layer: (src) => newLayer(src), stack: () => S.stack.filter((f) => f.on && !f.l), clip: () => (S.layers.some((l) => l.src === 'video') && clipFile ? clip : null), openClip: openClipFile, use: (file) => useVideo(file),
+        palette: () => ({ bg: patternState.background || '#0a0a0a', colors: patternState.colors.map((c) => c.color) }),
+      });
     }
     function clockBtn() {
       const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
@@ -3256,7 +3267,7 @@ export const studioModule = {
       }
       if (e.shiftKey) {
         const run = {
-          KeyR: () => prefs.set('ruler', !P.ruler), KeyH: () => flipLayer(S.layers[sel], 'flip', 'cl', 'cr'), KeyV: () => flipLayer(S.layers[sel], 'flipV', 'ct', 'cb'),
+          KeyE: () => goReel(), KeyR: () => prefs.set('ruler', !P.ruler), KeyH: () => flipLayer(S.layers[sel], 'flip', 'cl', 'cr'), KeyV: () => flipLayer(S.layers[sel], 'flipV', 'ct', 'cb'),
           KeyF: () => useFit('fill'), KeyI: () => useFit('fit'), Digit1: () => seeAll(), Digit2: () => seeBox(),
           Digit0: () => {
             const f = S.stack.at(-1);
@@ -3352,7 +3363,7 @@ export const studioModule = {
         [tl('kyTools'), Object.values(KEYS).map((v) => [[LETTER[v]], tl('d_' + v).replace(/ \(.\)$/, '').split(':')[0]]).concat([[['[', ']'], tl('kyBrush')]])],
         [tl('kyCanvas'), [[[sp, dr], tl('kyPan')], [['Ctrl', wh], tl('kyZoom')], [['Ctrl', '+'], tl('vIn')], [['Ctrl', '-'], tl('vOut')], [['Ctrl', '0'], tl('kyFit')], [['Ctrl', '1'], tl('kyReal')], [['Shift', '2'], tl('kySel')], [['Shift', 'R'], tl('kyRuler')], [['Ctrl', ';'], tl('kyGuides')], [['Ctrl', 'Alt', ';'], tl('kyLock')], [['Ctrl', 'Shift', ';'], tl('kySnap')], [['Ctrl', "'"], tl('kyGrid')], [['\\'], tl('kyPanels')], [['Ctrl', ','], tl('kyPrefs')], [['Esc'], tl('kyEsc')]]],
         [tl('kyLayer'), [[['Ctrl', 'D'], tl('kyDup')], [['Alt', dr], tl('kyAltDrag')], [['Shift', dr], tl('kyShiftDrag')], [['Ctrl', dr], tl('kyCtrlDrag')], [['Ctrl', 'A'], tl('kyAll')], [['Ctrl', 'G'], tl('kyGroup')], [['Ctrl', 'Shift', 'G'], tl('kyUngroup')], [['Ctrl', ']'], tl('kyUp')], [['Ctrl', '['], tl('kyDown')], [['Shift', 'H'], tl('flip')], [['Shift', 'V'], tl('flipV')], [['Shift', 'F'], tl('cvFill')], [['Shift', 'I'], tl('cvFit')], ...['A', 'H', 'D', 'W', 'V', 'S'].map((x, i) => [['Alt', x], i === 1 || i === 4 ? tl('al' + i) : `${tl('kyAlign')} ${tl('al' + i).toLowerCase()}`]), [['← → ↑ ↓'], tl('kyMove')], [['Delete'], tl('kyDel')]]],
-        [tl('kyFx'), [...P.slots.map((id, i) => id && [[String(i + 1)], nm(FX[id].n)]).filter(Boolean), [['Shift', '0'], tl('kyOff')], [['Ctrl', 'K'], tl('kyMore')]]],
+        [tl('kyFx'), [...P.slots.map((id, i) => id && [[String(i + 1)], nm(FX[id].n)]).filter(Boolean), [['Shift', '0'], tl('kyOff')], [['Shift', 'E'], tl('reel')], [['Ctrl', 'K'], tl('kyMore')]]],
       ];
     };
     function showPrefs() {
@@ -4241,7 +4252,7 @@ export const studioModule = {
           main.push(l.mk ? createButton({ label: tl('dropMask'), onClick: () => ((l.mk = ''), update(), buildSidebar(), history.record()) }).el : createButton({ label: tl('person'), variant: 'primary', onClick: () => person('cut') }).el, ...(l.mk ? [] : [hint(tl('personHint'))]));
         main.push(div('ob-dock-row', createButton({ label: tl('video'), onClick: () => pickVid.click() }).el, createButton({ label: tl('camera'), onClick: () => useCamera(S.layers.indexOf(l)) }).el));
         if (l.src === 'video' && clip)
-          main.push(createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el, ...clipControls({ clip, busy: busyRec, reopen: reopenClip, changed: (all) => (eng.invalidate(), all && buildSidebar()) }));
+          main.push(createButton({ label: tl('reel'), onClick: goReel }).el, createButton({ label: tl(clip.isPlaying() ? 'pause' : 'play'), onClick: () => !busyRec() && (clip.setPlaying(!clip.isPlaying()), eng.invalidate(), buildSidebar()) }).el, ...clipControls({ clip, busy: busyRec, reopen: reopenClip, changed: (all) => (eng.invalidate(), all && buildSidebar()) }));
         main.push(div('control', labelOf(tl('examples')), ex));
       }
       if (phone.matches) main.push(textInput(tl('rename'), l.name, 40, 0, (v) => ((l.name = v.trim()), refreshRow(l), history.recordSoon())));
@@ -6149,6 +6160,7 @@ export const studioModule = {
         b.setAttribute('aria-pressed', String(timeOpen));
         els.push(b);
       }
+      els.push(createButton({ label: tl('reel'), onClick: goReel }).el);
       return [...els, ...soundControls()];
     }
 

@@ -138,7 +138,7 @@ const VERT = `#version 300 es
 out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform float F[${FINISH.length}]; uniform float ph,mv,fr;
+in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform float F[${FINISH.length}]; uniform float ph,mv,fr;
 ${FINISH.map(([k], i) => `#define ${k} F[${i}]`).join('\n')}
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
@@ -147,6 +147,8 @@ vec3 tint(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); 
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 vec4 S1(vec2 u,float l){ return textureLod(T,1.-abs(mod(u,2.)-1.),l); }
 // quatro toques giram em volta do ponto: o desfoque sai liso, sem quadrados
+// a cor do papel: a que a aba diz, ou a do canto da imagem
+vec4 pw(){ return Q.a>0.?Q:S1(vec2(.012,.988),0.); }
 vec4 S(vec2 u,float l){ if(l<=.01) return S1(u,0.); vec2 e=exp2(l)*.6/R; return (S1(u+e*vec2(.4,1.),l)+S1(u+e*vec2(-1.,.4),l)+S1(u+e*vec2(-.4,-1.),l)+S1(u+e*vec2(1.,-.4),l))*.25; }
 void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat=mv>0.?fr:0.; vec2 P=v*R/U;
   // malha: cada ponto pega a cor do meio dele
@@ -164,7 +166,7 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(.25,1.,d))-1.)*U), gl=log2(max(U,.25));
   vec4 c; if(fSplit>0.){ vec2 s=q*fSplit*.00028+vec2(fSplit*.00001,0.); vec4 a=S(u+s,l), b=S(u-s,l), g=S(u,l); c=vec4(a.r,g.g,b.b,max(g.a,max(a.a,b.a))); } else c=S(u,l);
   // cada tinta é uma chapa: as quentes vão pra um lado, as frias pro outro, e onde se cruzam a cor soma
-  if(fMis>0.){ float m=fMis*.00004; vec2 a=(vec2(hash(vec2(beat,1.)),hash(vec2(beat,2.)))-.5)*m*.7; vec4 A=S(u+vec2(m,-m*.45)+a,l), B=S(u-vec2(m*.8,-m*.7)-a,l), pq=S1(vec2(.012,.988),0.); vec3 q3=pq.a>.5?pq.rgb:vec3(1.);
+  if(fMis>0.){ float m=fMis*.00004; vec2 a=(vec2(hash(vec2(beat,1.)),hash(vec2(beat,2.)))-.5)*m*.7; vec4 A=S(u+vec2(m,-m*.45)+a,l), B=S(u-vec2(m*.8,-m*.7)-a,l), pq=pw(); vec3 q3=pq.a>.5?pq.rgb:vec3(1.);
     float wa=smoothstep(.07,.2,A.r-A.b), wb=smoothstep(.07,.2,B.b-B.r), wn=1.-smoothstep(.07,.2,abs(c.r-c.b)); vec3 k=max(q3,.02);
     vec3 mu=q3*clamp(mix(vec3(1.),c.rgb/k,wn),0.,1.2)*clamp(mix(vec3(1.),A.rgb/k,wa),0.,1.2)*clamp(mix(vec3(1.),B.rgb/k,wb),0.,1.2);
     vec3 li=max(q3,max(c.rgb*wn,1.-(1.-A.rgb*wa)*(1.-B.rgb*wb))); c.a=max(c.a,max(A.a*wa,B.a*wb)); c.rgb=min(mix(li,mu,smoothstep(.35,.55,dot(q3,vec3(.333)))),vec3(c.a)); }
@@ -182,7 +184,7 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   x*=knit;
   if(fRib>0.){ float e=smoothstep(.02,.34,.5-abs(rf)); x=x*mix(1.,.12+.98*e,fRib*.01)*(1.+fRib*.0022); }
   // o papel é a cor do canto da arte: é ela que aparece onde a tinta falha
-  vec4 pq=S1(vec2(.012,.988),0.); vec3 pp=pq.a>.01?pq.rgb/pq.a:vec3(1.);
+  vec4 pq=pw(); vec3 pp=pq.a>.01?pq.rgb/pq.a:vec3(1.);
   if(fWater>0.){ vec3 e=S(u,2.6+gl).rgb-c.rgb; float k=length(e), w=fWater*.01; x*=1.-min(.55,k*.75*w); x=mix(x,pp,clamp((fb(P*.022+9.)-.38)*.75*w,0.,.6)); x+=(vn(P*.9)-.5)*.05*w; }
   if(fChalk>0.){ vec2 g=rot(radians(fChalkTurn))*P; float n=vn(g*vec2(.05,.62)+beat*9.)*.5+vn(P*.75+beat*5.)*.34+vn(g*vec2(.012,.16))*.16; x=mix(x,pp,smoothstep(1.-fChalk*.0076-.1,1.-fChalk*.0076+.04,n+.12)*.94); }
   if(fInk>0.){ float n=fb(P*.035+beat*4.)*.55+vn(P*.95+beat*11.)*.45; x=mix(x,pp,smoothstep(.98-fInk*.006,1.02-fInk*.006+.06,n+.14)*.92); }
@@ -209,7 +211,7 @@ export function createFinish(gl) {
       failed = true;
       return;
     }
-    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr'].map((n) => [n, gl.getUniformLocation(P, n)]));
+    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr', 'Q'].map((n) => [n, gl.getUniformLocation(P, n)]));
     tex = gl.createTexture();
   };
   // from: de onde vem a imagem (um canvas), ou nada = o que acabou de ser desenhado aqui
@@ -244,6 +246,7 @@ export function createFinish(gl) {
     gl.uniform2f(P.u.R, c.width, c.height);
     gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && PLACE.includes(k) ? 0 : val(k))));
     gl.uniform1f(P.u.ph, (((phase % 1) + 1) % 1) * Math.PI * 2);
+    gl.uniform4f(P.u.Q, ...(opts.paperRgb ? [...opts.paperRgb, 1] : [0, 0, 0, 0]));
     gl.uniform1f(P.u.mv, moving ? 1 : 0);
     // a mão redesenha tantas vezes por segundo; a conta fecha na volta do loop
     gl.uniform1f(P.u.fr, Math.floor((((phase % 1) + 1) % 1) * Math.max(1, Math.round((opts.fFps || 10) * (opts.seconds > 0 ? opts.seconds : 4)))));

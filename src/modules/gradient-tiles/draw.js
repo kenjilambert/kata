@@ -7,6 +7,7 @@
 // visualmente com o tempo.
 import { createRng } from '../../core/seed.js';
 import { stopAt } from '../../core/passage.js';
+import { meshAt } from './mesh.js';
 import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
 // mesmo catálogo de desenho em Canvas 2D do Espelho (ver video-tiles/shapes.js
@@ -174,9 +175,9 @@ const CORNERS = ['tl', 'tr', 'br', 'bl'];
 
 // O desenho do gradiente. 'cloud' é o campo de manchas; os outros são contas
 // por casa, e o campo de manchas vira a mão que entorta (Turbulência).
-export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross'];
+export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross', 'mesh'];
 // o que cada ajuste vale de fábrica (peça e link antigos abrem iguais)
-export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false };
+export const TONE = { form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false, smooth: false, mesh: [], meshSoft: 0.45 };
 
 // de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
 export function formAt(form, x, y, o, time, bend) {
@@ -204,6 +205,12 @@ const dice = (i, salt) => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
+// o canvas pequeno do degradê liso
+function sheet(w, h) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  return Object.assign(document.createElement('canvas'), { width: w, height: h });
+}
+
 // "pintor": guarda os caches que só valem entre quadros (grade de formas
 // por célula, tabela de cores, buffer do campo) e expõe paint(). É um objeto
 // (não uma função solta) justamente por causa desses caches — quem desenha
@@ -225,6 +232,8 @@ export function createGradientPainter() {
   // parsing do navegador). 128 passos num gradiente é imperceptível a olho.
   let colorLut = null;
   let colorLutKey = '';
+  let lutRgb = null; // a mesma tabela em número, pro degradê liso
+  let smooth = null;
 
   function rebuildCellShapesIfNeeded(options) {
     const pool = options.shapesAllowed.length ? options.shapesAllowed : VIDEO_SHAPES;
@@ -247,6 +256,7 @@ export function createGradientPainter() {
     for (let i = 0; i < COLOR_LUT_STEPS; i++) {
       colorLut[i] = interpolateGradient(i / (COLOR_LUT_STEPS - 1), options.colors);
     }
+    lutRgb = null;
   }
 
   // preenche `target` com o campo no instante `time`
@@ -342,6 +352,96 @@ export function createGradientPainter() {
     const small = Math.max(1, Math.min(cols, rows));
     const contrast = (cloud ? 1.9 : 1) * o.contrast;
     const steps = Math.round(o.levels);
+    // o valor do campo em qualquer lugar da imagem (u, v de 0 a 1)
+    const rawAt = (u, v) => {
+      // curva entre as amostras (B-spline de 3 × 3): em linha reta a malha aparecia
+      const x = Math.min(fw, Math.max(0, u * fw));
+      const y = Math.min(fh, Math.max(0, v * fh));
+      const i = Math.min(fw - 1, Math.max(1, Math.round(x)));
+      const j = Math.min(fh - 1, Math.max(1, Math.round(y)));
+      const p = x - i;
+      const q = y - j;
+      const a0 = 0.5 * (0.5 - p) * (0.5 - p);
+      const a1 = 0.75 - p * p;
+      const a2 = 0.5 * (0.5 + p) * (0.5 + p);
+      const k = (j - 1) * (fw + 1) + i;
+      const l = k + fw + 1;
+      const m = l + fw + 1;
+      return (field[k - 1] * a0 + field[k] * a1 + field[k + 1] * a2) * 0.5 * (0.5 - q) * (0.5 - q) + (field[l - 1] * a0 + field[l] * a1 + field[l + 1] * a2) * (0.75 - q * q) + (field[m - 1] * a0 + field[m] * a1 + field[m + 1] * a2) * 0.5 * (0.5 + q) * (0.5 + q);
+    };
+    const mesh = o.form === 'mesh';
+    const at = mesh && meshAt(o, cols / rows, time);
+    const at2 = mesh && blend && meshAt(o, cols / rows, blend.time);
+    const pix = [0, 0, 0, 0];
+    const pix2 = [0, 0, 0, 0];
+    // a cor do mesh num lugar; a turbulência entorta o papel
+    const meshColor = (u, v) => {
+      const w = o.turbulence * 0.55;
+      const [x, y] = w ? [u + (rawAt(u, v) - 0.5) * w, v + (rawAt(v * 0.83 + 0.11, u * 0.91 + 0.05) - 0.5) * w] : [u, v];
+      at(x, y, pix);
+      if (at2) {
+        at2(x, y, pix2);
+        for (let i = 0; i < 3; i++) pix[i] += (pix2[i] - pix[i]) * blend.k;
+      }
+      return pix;
+    };
+    if (o.smooth) return paintSmooth();
+    // sem forma nenhuma: o degradê contínuo, feito pequeno e esticado
+    function paintSmooth() {
+      // na tela, pequeno basta: é tudo macio. Com muitos pontos, menor ainda
+      const long = (o.fine || (mesh ? 300 * Math.min(1, Math.sqrt(7 / Math.max(1, o.mesh.length))) : 420)) * (steps > 1 && !mesh ? 1.6 : 1);
+      const k = Math.min(1, long / Math.max(outW, outH));
+      const [w, h] = [Math.max(2, Math.round(outW * k)), Math.max(2, Math.round(outH * k))];
+      if (!smooth || smooth.cv.width !== w || smooth.cv.height !== h) {
+        const cv = sheet(w, h);
+        const g = cv.getContext('2d');
+        smooth = { cv, g, img: g.createImageData(w, h) };
+      }
+      const px = smooth.img.data;
+      if (!lutRgb) lutRgb = colorLut.map((c) => (c[0] === '#' ? hexToRgb(c) : c.match(/\d+/g).map(Number)));
+      for (let y = 0, i = 0; y < h; y++) {
+        const v = (y + 0.5) / h;
+        for (let x = 0; x < w; x++, i += 4) {
+          const u = (x + 0.5) / w;
+          let c;
+          if (mesh) {
+            c = meshColor(u, v);
+            if (o.contrast !== 1 || o.balance) for (let q = 0; q < 3; q++) c[q] = (c[q] - 128) * o.contrast + 128 + o.balance * 128;
+          } else {
+            const raw = rawAt(u, v);
+            let tone = raw;
+            if (!cloud) {
+              const [X, Y] = [((u - o.cx) * cols) / small, ((v - o.cy) * rows) / small];
+              const bend = (raw - 0.5) * o.turbulence * 0.7;
+              tone = formAt(o.form, X, Y, o, time, bend);
+              if (blend) tone += (formAt(o.form, X, Y, o, blend.time, bend) - tone) * blend.k;
+            }
+            let value = Math.min(1, Math.max(0, 0.5 + (tone - 0.5) * contrast + o.balance * 0.5));
+            if (steps > 1) value = Math.min(steps - 1, Math.floor(value * steps)) / (steps - 1);
+            const lap = value * o.colorLoop;
+            const hue = (o.colorLoop > 1 ? 1 - Math.abs(1 - (lap % 2)) : value) * (COLOR_LUT_STEPS - 1);
+            const [p, q] = [lutRgb[Math.floor(hue)], lutRgb[Math.min(COLOR_LUT_STEPS - 1, Math.floor(hue) + 1)]];
+            const f = hue - Math.floor(hue);
+            for (let z = 0; z < 3; z++) pix[z] = p[z] + (q[z] - p[z]) * f;
+            c = pix;
+          }
+          // um tiquinho de grão pra 8 bits não aparecer em degraus
+          const grit = dice(i, 3) - 0.5;
+          px[i] = c[0] + grit;
+          px[i + 1] = c[1] + grit;
+          px[i + 2] = c[2] + grit;
+          px[i + 3] = 255;
+        }
+      }
+      smooth.g.putImageData(smooth.img, 0, 0);
+      if (ctx.picture) return ctx.picture(o.toUrl(smooth.cv), 0, 0, outW, outH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(smooth.cv, 0, 0, outW, outH);
+    }
+    // no mesh, a forma cresce onde a cor se afasta do fundo
+    const ground = mesh ? hexToRgb(options.background) : null;
+    const inks = mesh ? o.colors.map((c) => hexToRgb(c.color)) : null;
     for (let r = 0; r < rows; r++) {
       // posição desta linha na grade de amostras + peso da interpolação
       const v = (r / rowSpan) * fh;
@@ -365,7 +465,22 @@ export function createGradientPainter() {
         const id = r * cols + c;
         if (o.empty && dice(id, 5) < o.empty) continue;
         let tone = raw;
-        if (!cloud) {
+        let ink = '';
+        if (mesh) {
+          const m = meshColor((c + 0.5) / cols, (r + 0.5) / rows);
+          const gap = (q) => Math.abs(m[0] - q[0]) * 0.3 + Math.abs(m[1] - q[1]) * 0.59 + Math.abs(m[2] - q[2]) * 0.11;
+          tone = Math.min(1, 0.12 + (gap(ground) / 255) * 1.5);
+          // sem misturar, a casa fica com a cor do tema mais parecida
+          if (o.soft || !inks.length) ink = `rgb(${m[0] | 0}, ${m[1] | 0}, ${m[2] | 0})`;
+          else {
+            let best = 1e9;
+            inks.forEach((q, i) => {
+              const d = (m[0] - q[0]) ** 2 + (m[1] - q[1]) ** 2 + (m[2] - q[2]) ** 2;
+              const e = Math.sqrt(d) + (dice(id, 21 + i) - 0.5) * 60;
+              if (e < best) (best = e), (ink = o.colors[i].color);
+            });
+          }
+        } else if (!cloud) {
           const x = (c + 0.5 - cols * o.cx) / small;
           const y = (r + 0.5 - rows * o.cy) / small;
           const bend = (raw - 0.5) * o.turbulence * 0.7;
@@ -380,7 +495,7 @@ export function createGradientPainter() {
         // as cores podem ir e voltar mais de uma vez do claro ao escuro
         const lap = value * o.colorLoop;
         const hue = o.colorLoop > 1 ? 1 - Math.abs(1 - (lap % 2)) : value;
-        const color = o.soft || !o.colors.length ? colorLut[(hue * (COLOR_LUT_STEPS - 1)) | 0] : o.colors[stopAt(hue, o.colors.length, c, r)].color;
+        const color = ink ? ink : o.soft || !o.colors.length ? colorLut[(hue * (COLOR_LUT_STEPS - 1)) | 0] : o.colors[stopAt(hue, o.colors.length, c, r)].color;
         const size = o.flip ? 1 - value : value;
         const scale = (o.minSize + (1 - o.minSize) * size) * options.shapeScale;
         if (scale <= 0.004) continue;
