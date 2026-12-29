@@ -97,7 +97,7 @@ const POST = {
   async carta({ request, env }) {
     if (!mailOn(env)) throw new Stop(404, 'rede');
     const d = await body(request);
-    const id = await sendLetter(env, { mail: cleanMail(d.email), lang: d.lingua === 'en' ? 'en' : 'pt', from: (await whoIs(env.CONTAS, request))?.id || '', ip: request.headers.get('CF-Connecting-IP') });
+    const id = await sendLetter(env, { mail: cleanMail(d.email), lang: ['en', 'ja'].includes(d.lingua) ? d.lingua : 'pt', from: (await whoIs(env.CONTAS, request))?.id || '', ip: request.headers.get('CF-Connecting-IP') });
     return json({ ok: true }, 200, { 'Set-Cookie': cookie('carta', id, 600) });
   },
   async abrir({ request, env }) {

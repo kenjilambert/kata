@@ -5,7 +5,7 @@ import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 
 const PAGE = location.pathname.replace(/^\/|\/$/g, '').replace(/\//g, '-');
-trackTab({ en: 'apresentacao-en', sobre: 'apresentacao' }[PAGE] || PAGE);
+trackTab({ en: 'apresentacao-en', ja: 'apresentacao-ja', sobre: 'apresentacao' }[PAGE] || PAGE);
 initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

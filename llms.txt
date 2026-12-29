@@ -1,6 +1,6 @@
 # Kata
 
-> Kata is a procedural generator of textures, patterns and dithering, with an editor to distort your photos and videos. It’s free and made by Kenji Lambert, a Brazilian designer. No account needed, no watermark, runs in the browser. Interface in English and Portuguese.
+> Kata is a procedural generator of textures, patterns and dithering, with an editor to distort your photos and videos. It’s free and made by Kenji Lambert, a Brazilian designer. No account needed, no watermark, runs in the browser. Interface in English, Portuguese and Japanese.
 
 ## Pages
 
@@ -37,6 +37,19 @@
 - Do I need to install anything? No. It runs in your browser, on a computer or a phone. If you prefer, there’s an app for Windows and Mac on this page.
 - Are my photos uploaded to a server? Only if you sign in and save the piece to your gallery. Without an account, your photos and your art stay on your device. The site only counts usage, without knowing who you are.
 - Which formats can I download? PNG in every mode. Some modes also export SVG, GIF or video, and Studio exports PDF for print.
+
+## 日本語
+
+- [Kataとは](https://kata.kenjilambert.com/ja/)
+- [オンラインでディザリング](https://kata.kenjilambert.com/ja/dither/): 写真や動画を開いて、少ない色のドットや線、形で描き直します。
+- [幾何学パターンジェネレーター](https://kata.kenjilambert.com/ja/pattern-generator/): シンプルな形でタイルを作り、繰り返して継ぎ目のないパターンにします。
+- [プロシージャルデザイン](https://kata.kenjilambert.com/ja/procedural-design/): ルールを決めるのはあなた、描くのはKata。一つ動かすだけで、作品全体がすぐに変わります。コードはいりません。
+- [ハーフトーンエフェクト](https://kata.kenjilambert.com/ja/halftone/): 昔の新聞やポスターのような網点を、自分の写真で。ドット、角度、色を選べます。
+- [グリッチエフェクト](https://kata.kenjilambert.com/ja/glitch/): 写真を切り、色をずらし、溶かします。シャッフルするたびに、違う壊れ方をします。
+- [オプアートとモアレ](https://kata.kenjilambert.com/ja/op-art/): 止まっているシンプルな形が、ふくらみ、波打ち、震えて見えます。
+- [VHSエフェクト](https://kata.kenjilambert.com/ja/vhs-effect/): 写真をテープに録画して、何度も見すぎたような質感に。
+- [形でできた文字](https://kata.kenjilambert.com/ja/shape-lettering/): 言葉を入力すると、一文字ずつ、円、四角、三角形で組み立てます。
+- [音楽ビジュアライザー](https://kata.kenjilambert.com/ja/music-visualizer/): 曲を開くと、低音から高音まで、音に合わせて形が大きくなります。
 
 ## Em português
 

@@ -311,7 +311,7 @@ def main() -> int:
     # usarem os módulos de /src sempre com ?v=, e os scripts delas também
     # (a lista vem do sitemap.xml; privacidade não tem script)
     pages = re.findall(r'<loc>https://[^/]+/([^<]+)/</loc>', read_text(ROOT / 'sitemap.xml'))
-    for page in (p for p in pages if p not in ('privacidade', 'en/privacy')):
+    for page in (p for p in pages if p not in ('privacidade', 'en/privacy', 'ja/privacy')):
         path = ROOT / page / 'index.html'
         text = replace_between(read_text(path), IMPORTMAP_START, IMPORTMAP_END, importmap_body, f'{page}/index.html')
         for name in ('pagina.js', 'contato.js', 'ferramenta.js'):

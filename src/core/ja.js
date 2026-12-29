@@ -4901,4 +4901,6 @@ export default {"Opening…":"起動中…",
 "Add layers":"レイヤーを重ねる",
 "Gallery keeps your pieces":"作品はギャラリーに",
 "previous":"前へ",
-"next":"次へ"};
+"next":"次へ",
+"/en/":"/ja/",
+"/en/privacy/":"/ja/privacy/"};

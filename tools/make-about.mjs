@@ -1,13 +1,14 @@
-// Gera sobre/index.html e en/index.html: a apresentação do Kata em texto, que
+// Gera sobre/index.html, en/index.html e ja/index.html: a apresentação do Kata em texto, que
 // é o que a busca consegue ler. Rodar com `node tools/make-about.mjs`.
 import fs from 'node:fs';
 import { TOPICS } from './busca.mjs';
+import * as JP from './ja.mjs';
 const SITE = 'https://kata.kenjilambert.com';
 // os instaladores passam do limite do Cloudflare: moram no projeto kata-baixar, e o _redirects leva até lá
 const GET = '/baixar/';
 const T = {
   pt: {
-    path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', other: ['/en/', 'English', 'en'],
+    path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', 
     title: 'O que é o Kata: gerador de padrões, dither e arte geométrica',
     desc: 'Onze modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.',
     open: 'Abrir o Kata', go: 'Abrir', modes: 'Onze jeitos de criar', alt: (n) => `Arte feita no modo ${n} do Kata`,
@@ -52,11 +53,11 @@ const T = {
     },
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
     f: { name: 'Nome', mail: 'Seu email', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
-    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["29 de dezembro de 2026","O Kata agora também fala japonês. O Objeto abre scan 3D: escaneie um lugar com o celular, no Polycam ou parecido, e ele vira pontos, blocos, ladrilhos ou dither nas suas cores. No Chrome do Android dá pra escanear direto pelo Kata, ainda em teste. A aba Dados agora se chama Dataviz e tem 107 desenhos. Chegaram peças de luz, vidro e partículas em que cada ponto é um dado, mapas que esticam conforme o número, capas de revista e 36 visuais prontos pra usar com a sua tabela. Dá pra salvar em PDF pra imprimir, PSD em camadas, modelo 3D, página que mostra o valor no mouse e a tabela já arrumada. O Studio ganhou 22 efeitos: Nuvem de pontos, Fatias de luz, Tijolo de vidro, Vidro quebrado, Chuva no vidro, Ferrofluido, Nanquim, Carvão, Neve, Fogo e mais. Cada forma da lista agora tem tamanho, giro e esticada só dela. O grid elástico, que abre e fecha em movimento, entrou em todas as abas. E chegaram sete temas de cor e acabamentos de tecido, papel vivo, gel e computador antigo."],["28 de dezembro de 2026","Aba nova: Dados. Cole uma tabela, até com milhares de linhas, e escolha entre 75 desenhos. Dá pra mudar cor, símbolo, tamanho, giro e texto, ver em 3D e ligar painéis de apoio com os números que importam. Oito abas ganharam acabamento de luz (halation, glow, aberração cromática, vidro) e de papel (riso, carimbo, giz, aquarela, tricô). No Studio, Um estilo por frame troca o efeito a cada frame do vídeo e junta tudo com o mesmo acabamento. Também chegaram Blob tracking e Camuflagem. O Gradiente ganhou Mesh, com pontos de cor que você arrasta na imagem, e pode ficar liso, sem formas. O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D. Em Objeto, seis figuras impossíveis, do triângulo de Penrose à escada sem fim. Cinco vídeos curtos mostram como usar. E tem um plugin que abre o Kata dentro do Figma, que ainda não está na Community."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
+    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["29 de dezembro de 2026","O Kata agora também fala japonês, no gerador e em todas as páginas. A Câmera virou um modo só dela: todos os efeitos rodam ao vivo, em cima do que ela vê, e VHS e TV de tubo se mexem de verdade. O Objeto abre scan 3D: escaneie um lugar com o celular, no Polycam ou parecido, e ele vira pontos, blocos, ladrilhos ou dither nas suas cores. No Chrome do Android dá pra escanear direto pelo Kata, ainda em teste. A aba Dados agora se chama Dataviz e tem 107 desenhos. Chegaram peças de luz, vidro e partículas em que cada ponto é um dado, mapas que esticam conforme o número, capas de revista e 36 visuais prontos pra usar com a sua tabela. Dá pra salvar em PDF pra imprimir, PSD em camadas, modelo 3D, página que mostra o valor no mouse e a tabela já arrumada. O Studio ganhou 22 efeitos: Nuvem de pontos, Fatias de luz, Tijolo de vidro, Vidro quebrado, Chuva no vidro, Ferrofluido, Nanquim, Carvão, Neve, Fogo e mais. Cada forma da lista agora tem tamanho, giro e esticada só dela. O grid elástico, que abre e fecha em movimento, entrou em todas as abas. E chegaram sete temas de cor e acabamentos de tecido, papel vivo, gel e computador antigo."],["28 de dezembro de 2026","Aba nova: Dados. Cole uma tabela, até com milhares de linhas, e escolha entre 75 desenhos. Dá pra mudar cor, símbolo, tamanho, giro e texto, ver em 3D e ligar painéis de apoio com os números que importam. Oito abas ganharam acabamento de luz (halation, glow, aberração cromática, vidro) e de papel (riso, carimbo, giz, aquarela, tricô). No Studio, Um estilo por frame troca o efeito a cada frame do vídeo e junta tudo com o mesmo acabamento. Também chegaram Blob tracking e Camuflagem. O Gradiente ganhou Mesh, com pontos de cor que você arrasta na imagem, e pode ficar liso, sem formas. O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D. Em Objeto, seis figuras impossíveis, do triângulo de Penrose à escada sem fim. Cinco vídeos curtos mostram como usar. E tem um plugin que abre o Kata dentro do Figma, que ainda não está na Community."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
   },
   en: {
-    path: '/en/', html: 'en', locale: 'en_US', other: ['/sobre/', 'Português', 'pt-BR'],
+    path: '/en/', html: 'en', locale: 'en_US', 
     title: 'Kata: free pattern generator, dither tool and art maker',
     desc: 'Free procedural generator of textures, patterns and dithering, with an editor to distort photos and video. No sign-up. Made by a Brazilian designer.',
     open: 'Open Kata', go: 'Open', modes: 'Eleven ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
@@ -101,14 +102,14 @@ const T = {
     },
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
-    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 29, 2026","Kata now speaks Japanese too. Object opens 3D scans: scan a place with your phone, using Polycam or a similar app, and it turns into points, voxels, tiles or dither in your colors. In Chrome on Android you can scan right inside Kata, still in testing. The Data tab is now called Dataviz and has 107 designs. There are pieces made of light, glass and particles where every dot is one value, maps that stretch with the numbers, magazine covers and 36 ready looks to use with your own table. You can save a PDF for print, a layered PSD, a 3D model, a page that shows each value on hover and the cleaned-up table. Studio got 22 effects: Point cloud, Light slices, Glass bricks, Broken glass, Rain on glass, Ferrofluid, Ink wash, Charcoal, Snow, Fire and more. Each shape in the list now has its own size, rotation and stretch. The elastic grid, which opens and closes as it moves, is in every tab. And there are seven new color themes, plus fabric, living paper, gel and old computer finishes."],["December 28, 2026","New tab: Data. Paste a table, even with thousands of rows, and pick from 75 designs. You can change color, symbol, size, rotation and text, see it in 3D and turn on side panels with the numbers that matter. Eight tabs got light finishes (halation, glow, chromatic aberration, glass) and paper finishes (riso, stamp, chalk, watercolor, knit). In Studio, One style per frame changes the effect on every frame of your video and ties it all together with one finish. Blob tracking and Camouflage are new too. Gradient got Mesh, with color points you drag on the image, and it can go smooth, with no shapes. Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D. In Object, six impossible figures, from the Penrose triangle to the endless staircase. Five short videos show how to use it. And there’s a plugin that opens Kata inside Figma, not in the Community yet."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
+    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 29, 2026","Kata now speaks Japanese too, in the app and on every page. Camera is now its own mode: every effect runs live on what the camera sees, and VHS and CRT really move. Object opens 3D scans: scan a place with your phone, using Polycam or a similar app, and it turns into points, voxels, tiles or dither in your colors. In Chrome on Android you can scan right inside Kata, still in testing. The Data tab is now called Dataviz and has 107 designs. There are pieces made of light, glass and particles where every dot is one value, maps that stretch with the numbers, magazine covers and 36 ready looks to use with your own table. You can save a PDF for print, a layered PSD, a 3D model, a page that shows each value on hover and the cleaned-up table. Studio got 22 effects: Point cloud, Light slices, Glass bricks, Broken glass, Rain on glass, Ferrofluid, Ink wash, Charcoal, Snow, Fire and more. Each shape in the list now has its own size, rotation and stretch. The elastic grid, which opens and closes as it moves, is in every tab. And there are seven new color themes, plus fabric, living paper, gel and old computer finishes."],["December 28, 2026","New tab: Data. Paste a table, even with thousands of rows, and pick from 75 designs. You can change color, symbol, size, rotation and text, see it in 3D and turn on side panels with the numbers that matter. Eight tabs got light finishes (halation, glow, chromatic aberration, glass) and paper finishes (riso, stamp, chalk, watercolor, knit). In Studio, One style per frame changes the effect on every frame of your video and ties it all together with one finish. Blob tracking and Camouflage are new too. Gradient got Mesh, with color points you drag on the image, and it can go smooth, with no shapes. Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D. In Object, six impossible figures, from the Penrose triangle to the endless staircase. Five short videos show how to use it. And there’s a plugin that opens Kata inside Figma, not in the Community yet."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
   },
 };
 // o que fica guardado: a mesma coisa que o servidor faz, em texto simples
 const P = {
   pt: {
-    path: '/privacidade/', h: 'Privacidade', title: 'Privacidade no Kata', desc: 'O que o Kata guarda, onde fica e como apagar.', lead: 'O Kata guarda o mínimo. Aqui está tudo, sem letra miúda.', other: ['/en/privacy/', 'English', 'en'],
+    path: '/privacidade/', h: 'Privacidade', title: 'Privacidade no Kata', desc: 'O que o Kata guarda, onde fica e como apagar.', lead: 'O Kata guarda o mínimo. Aqui está tudo, sem letra miúda.',
     rows: [
       ['Sem conta', 'O que você cria e as fotos que usa ficam só no seu navegador.'],
       ['Com conta', 'Fica guardado o nome que você escolheu e um número pra cada forma de entrar. Entrando com Google, seu primeiro nome vem de lá. Foto de perfil e senha não são pedidas.'],
@@ -123,7 +124,7 @@ const P = {
     when: 'Vale desde 24 de dezembro de 2026. Quem responde pelo Kata é Kenji Lambert.',
   },
   en: {
-    path: '/en/privacy/', h: 'Privacy', title: 'Privacy on Kata', desc: 'What Kata stores, where it lives and how to delete it.', lead: 'Kata stores as little as it can. Here is all of it, no fine print.', other: ['/privacidade/', 'Português', 'pt-BR'],
+    path: '/en/privacy/', h: 'Privacy', title: 'Privacy on Kata', desc: 'What Kata stores, where it lives and how to delete it.', lead: 'Kata stores as little as it can. Here is all of it, no fine print.',
     rows: [
       ['Without an account', 'What you make and the photos you use stay in your browser.'],
       ['With an account', 'Kata keeps the name you picked and one number for each way you sign in. With Google, your first name comes from them. It doesn’t ask for a profile picture or password.'],
@@ -139,6 +140,16 @@ const P = {
   },
 };
 const SUMS = JSON.parse(fs.readFileSync(new URL('./instaladores.json', import.meta.url)));
+// as três línguas: todo texto (T, P, TRY, assuntos) tem uma versão de cada
+const LANGS = { pt: ['Português', 'pt-BR'], en: ['English', 'en'], ja: ['日本語', 'ja'] };
+const key = (t) => (LANGS[t.html] ? t.html : 'pt');
+T.ja = JP.ABOUT;
+P.ja = JP.PRIVACY;
+for (const x of TOPICS) x.ja = JP.TOPICS[x.kind];
+/** Os links pras outras línguas da mesma página. `at`: { pt, en, ja } com os endereços. */
+const tongues = (at, lang) => Object.entries(LANGS).filter(([l]) => l !== lang).map(([l, [name, code]]) => `<a class="lang" href="${at[l]}" hreflang="${code}" lang="${code}">${name}</a>`).join('');
+const paths = (o) => ({ pt: o.pt.path, en: o.en.path, ja: o.ja.path });
+const alts = (at) => Object.entries(LANGS).map(([l, [, code]]) => `<xhtml:link rel="alternate" hreflang="${code}" href="${SITE}${at[l]}"/>`).join('');
 const MAIL = (t) => `mailto:kenjilambert@gmail.com?subject=${encodeURIComponent(t.subject)}`;
 const COOKIES = `.cookie-card{position:fixed;right:24px;bottom:24px;left:24px;z-index:9;display:flex;align-items:center;gap:24px;max-width:760px;margin-left:auto;padding:16px 16px 16px 20px;border-radius:16px;background:#f1eec0;color:#0a0a0a;box-shadow:0 0 0 4px #0a0a0a;font-size:15px;line-height:1.4}
 .cookie-card p{flex:1}.cookie-card div{display:flex;gap:8px}
@@ -298,6 +309,28 @@ footer{padding:16px 20px 24px}}
 @media(max-width:1100px){.films>div{grid-template-columns:1fr}.films a{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:16px;min-height:60px;padding:16px 2.4cqw}.films b{flex:none;width:6em;font-size:24px}.films span{font-size:17px}}
 @media(max-width:767px){.films a{flex-direction:column;gap:4px;padding:14px 20px}.films b{width:auto}}
 `;
+// japonês: letra do sistema (uma fonte de kanji pesa megabytes), quebra de
+// linha por palavra e títulos um pouco menores, porque cada letra é larga
+const JA_CSS = String.raw`:root:lang(ja) body{font-family:'Space Grotesk',"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,"Noto Sans JP","Noto Sans CJK JP",sans-serif;line-height:1.7;line-break:strict;word-break:auto-phrase}
+:lang(ja) :is(h1,h2,h3,dt,b,.word){letter-spacing:-.01em!important;line-height:1.2!important}
+:lang(ja) :is(p,dd,.how ol,.app ol,.films span,.ba span,.app-t p,.app-why){line-height:1.65!important;letter-spacing:0!important}
+:lang(ja) .intro h1{font-size:9.6cqw}
+:lang(ja) .topic .intro h1,:lang(ja).topic .intro h1{font-size:clamp(36px,5.2cqw,110px)}
+:lang(ja) :is(.txt,.faq,.keep,.steps,.ja,.play,.app) :is(p,dd,li){word-break:normal;text-wrap:pretty}
+.modes,.modes li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+:lang(ja) .intro p{max-width:26em;font-size:clamp(18px,1.55cqw,30px)}
+:lang(ja) h2{font-size:clamp(30px,4.6vw,76px)}
+:lang(ja) :is(.try h2,.talk h2){font-size:clamp(28px,3.4vw,60px)}
+:lang(ja) .faq h3{font-size:clamp(21px,1.85vw,34px)}
+:lang(ja) .txt h3{font-size:clamp(23px,2.2vw,40px)}
+:lang(ja) .txt p{font-size:clamp(14px,1.1vw,18px)}
+:lang(ja) .keep dt{font-size:clamp(24px,2.6vw,46px)}
+:lang(ja) .word{font-size:clamp(27px,4cqw,80px);line-height:1.4!important}
+:lang(ja) .ba b{font-size:clamp(21px,2.3cqw,46px)}
+:lang(ja) .films b{font-size:clamp(20px,1.8cqw,34px)}
+:lang(ja) .steps h3{font-size:clamp(21px,2cqw,36px)}
+@media(max-width:767px){.modes{grid-template-columns:minmax(0,1fr)}:lang(ja) .intro h1{font-size:19cqw}:lang(ja) .topic .intro h1,:lang(ja).topic .intro h1{font-size:10.4cqw}:lang(ja) .faq h3{font-size:22px}:lang(ja) .do .btn{padding-inline:12px}}
+`;
 // os dois jeitos de escrever kata, riscados com barras, quadrados e arcos: a
 // parte da esquerda é a mesma nos dois; a cor marca o que muda
 const JA = [
@@ -312,14 +345,14 @@ const FEATURES = {
 };
 // o que a busca lê: o nome do site, quem fez e o que é cada página
 const ld = (t) => {
-  const me = { '@type': 'Person', '@id': 'https://kenjilambert.com/#kenji', name: 'Kenji Lambert', jobTitle: 'Designer', nationality: { '@type': 'Country', name: t.html === 'en' ? 'Brazil' : 'Brasil' }, url: 'https://kenjilambert.com', sameAs: ['https://www.linkedin.com/in/kenjilambert/', 'https://www.instagram.com/kenjilambert/', 'https://www.behance.net/kenjilambert'] };
-  const site = { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Kata', alternateName: ['Kata by Kenji Lambert', 'kata.kenjilambert.com'], url: SITE + '/', inLanguage: ['pt-BR', 'en'], publisher: { '@id': me['@id'] } };
-  const app = { '@type': 'WebApplication', '@id': SITE + '/#app', name: 'Kata', url: SITE + '/', description: T[t.html === 'en' ? 'en' : 'pt'].more.lead, featureList: FEATURES[t.html === 'en' ? 'en' : 'pt'], image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web, Windows, macOS', inLanguage: ['pt-BR', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@id': me['@id'] }, creator: { '@id': me['@id'] } };
+  const me = { '@type': 'Person', '@id': 'https://kenjilambert.com/#kenji', name: 'Kenji Lambert', jobTitle: 'Designer', nationality: { '@type': 'Country', name: { pt: 'Brasil', en: 'Brazil', ja: 'ブラジル' }[key(t)] }, url: 'https://kenjilambert.com', sameAs: ['https://www.linkedin.com/in/kenjilambert/', 'https://www.instagram.com/kenjilambert/', 'https://www.behance.net/kenjilambert'] };
+  const site = { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Kata', alternateName: ['Kata by Kenji Lambert', 'kata.kenjilambert.com'], url: SITE + '/', inLanguage: ['pt-BR', 'en', 'ja'], publisher: { '@id': me['@id'] } };
+  const app = { '@type': 'WebApplication', '@id': SITE + '/#app', name: 'Kata', url: SITE + '/', description: T[key(t)].more.lead, featureList: FEATURES[key(t)], image: SITE + '/icons/kata-link.jpg', applicationCategory: 'DesignApplication', operatingSystem: 'Web, Windows, macOS', inLanguage: ['pt-BR', 'en', 'ja'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, author: { '@id': me['@id'] }, creator: { '@id': me['@id'] } };
   const here = { '@type': 'WebPage', '@id': SITE + t.path + '#page', url: SITE + t.path, name: t.title, description: t.desc, inLanguage: t.html, isPartOf: { '@id': site['@id'] }, about: { '@id': app['@id'] }, author: { '@id': me['@id'] } };
   return { '@context': 'https://schema.org', '@graph': t.path === '/' ? [site, app, me] : [site, app, me, here] };
 };
 const head = (t) => `<!doctype html>
-<html lang="${t.html}">
+<html lang="${t.html}" data-fixed="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -328,6 +361,7 @@ const head = (t) => `<!doctype html>
 <link rel="canonical" href="${SITE}${t.path}">
 <link rel="alternate" hreflang="pt-BR" href="${SITE}${t.pt}">
 <link rel="alternate" hreflang="en" href="${SITE}${t.en}">
+<link rel="alternate" hreflang="ja" href="${SITE}${t.ja}">
 <link rel="alternate" hreflang="x-default" href="${SITE}${t.en}">
 <meta name="theme-color" content="#0a0a0a">
 <meta property="og:type" content="website">
@@ -343,7 +377,7 @@ const head = (t) => `<!doctype html>
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">${JSON.stringify(ld(t))}</script>
-<style>${CSS}</style>
+<style>${CSS}${key(t) === 'ja' ? JA_CSS : ''}</style>
 <!-- assets:importmap:start --><!-- assets:importmap:end -->
 </head>
 `;
@@ -361,7 +395,7 @@ const talk = (t) => `<section class="talk" id="contato">
 const topics = (lang, but) => TOPICS.filter((x) => x !== but).map((x) => `<a href="${x[lang].path}">${x[lang].h}</a>`).join('');
 const foot = (t) => `</main>
 <canvas class="mural end" data-shift="2" aria-hidden="true"></canvas>
-<footer><a href="https://kenjilambert.com">${t.by}</a>${topics(t.html === 'en' ? 'en' : 'pt')}<a href="${P[t.html === 'en' ? 'en' : 'pt'].path}">${P[t.html === 'en' ? 'en' : 'pt'].h}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
+<footer><a href="https://kenjilambert.com">${t.by}</a>${topics(key(t))}<a href="${P[key(t)].path}">${P[key(t)].h}</a><a href="${MAIL(t)}">${t.mail}</a></footer>
 <canvas class="bug" aria-hidden="true"></canvas>
 </div>
 <script type="module" src="/sobre/pagina.js"></script>
@@ -370,8 +404,9 @@ const foot = (t) => `</main>
 </html>
 `;
 // os cinco vídeos: um player grande e a lista ao lado. Sem JS, cada um abre o arquivo
+const FILMS = ['pt', 'en', 'ja'].filter((l) => fs.existsSync(new URL(`../sobre/video/azulejo-${l}.mp4`, import.meta.url)));
 const films = (t) => {
-  const l = t.html === 'en' ? 'en' : 'pt';
+  const l = FILMS.includes(key(t)) ? key(t) : 'en';
   const all = Object.entries(t.vid.v);
   const file = (id, x) => `/sobre/video/${id}-${l}.${x}`;
   return `<section class="films" id="videos">
@@ -399,16 +434,17 @@ const PAIRS_CSS = String.raw`.ba{background:#0a0a0a;color:#f1eec0}
 @media(max-width:767px){.ba>div{grid-template-columns:1fr}.ba h2{padding:48px 20px 24px}.ba figcaption{padding:16px 20px}}
 `;
 // a mesma cena antes e depois: arrastar a barra mostra um lado ou o outro
-const pairs = (t) => `<section class="ba" id="${t.html === 'en' ? 'before-after' : 'antes-e-depois'}">
+const pairs = (t) => `<section class="ba" id="${t.html === 'pt-BR' ? 'antes-e-depois' : 'before-after'}">
 <h2>${t.ba.h}</h2>
 <div>${['blocks', 'cube', 'maze', 'waves'].map((id, i) => `<figure style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><div><img src="/sobre/arte/depois-${id}.webp" alt="${t.ba.after}: ${t.ba.v[i][0]}" width="1000" height="1000" loading="lazy"><img class="old" src="/sobre/arte/antes-${id}.webp" alt="${t.ba.before}" width="1000" height="1000" loading="lazy"><input type="range" min="0" max="100" value="50" aria-label="${t.ba.drag}: ${t.ba.v[i][0]}"></div><figcaption><b>${t.ba.v[i][0]}</b><span>${t.ba.v[i][1]}</span></figcaption></figure>`).join('')}</div>
 </section>
 `;
 // a página: o que é, como funciona, os onze modos, perguntas e contato
+const openIt = (t, name) => (key(t) === 'ja' ? `${name}を${t.go}` : `${t.go} ${name}`);
 const page = (t) => `${head(t).replace('</style>', () => PAIRS_CSS + '</style>')}<body>
 <div class="wrap">
 <header class="intro">
-<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="#videos">${t.vid.nav}</a><a class="lang" href="#baixar">${t.app.nav}</a><a class="lang" href="${t.other[0]}" hreflang="${t.other[2]}" lang="${t.other[2]}">${t.other[1]}</a></nav></div>
+<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a><a class="lang" href="#videos">${t.vid.nav}</a><a class="lang" href="#baixar">${t.app.nav}</a>${tongues(paths(T), key(t))}</nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -426,7 +462,7 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 ${films(t)}${pairs(t)}<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${t.html === 'en' ? 'en' : 'pt'}#${id}" aria-label="${t.go} ${name}">${t.go}</a></div></li>`).join('\n')}
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(t, name)}">${t.go}</a></div></li>`).join('\n')}
 </ul>
 <section class="app" id="baixar">
 <div class="app-t"><h2>${t.app.h}</h2><p>${t.app.lead}</p></div>
@@ -450,16 +486,16 @@ ${talk(t)}${foot(t)}`;
 const out = (path, html) => {
   const url = new URL(`..${path}`, import.meta.url);
   fs.mkdirSync(url, { recursive: true });
-  fs.writeFileSync(new URL('index.html', url), html);
+  // em japonês não vai espaço depois de ponto e vírgula
+  fs.writeFileSync(new URL('index.html', url), path.startsWith('/ja/') ? html.replace(/([、。！？）」：]) (?=\S)/g, '$1') : html);
 };
-for (const t of Object.values(T)) {
-  out(t.path, page({ ...t, pt: T.pt.path, en: T.en.path }));
-}
+for (const t of Object.values(T)) out(t.path, page({ ...t, ...paths(T) }));
 // a ferramenta que funciona dentro de cada página de busca (sobre/ferramenta.js)
 const TRY = {
   pt: { size: 'Tamanho dos pontos', hard: 'Contraste', look: 'Forma', looks: ['Pontos', 'Linhas', 'Formas', 'Losangos'], optics: ['Esfera', 'Ondas', 'Moiré'], angle: 'Ângulo', cut: 'Slices', split: 'RGB split', melt: 'Melt', sort: 'Pixel sort', count: 'Quantidade', force: 'Força', grid: 'Grid', times: 'Repetições', spin: 'Rotação', wild: 'Random', grow: 'Encolher nas bordas', ink: 'Cor do fundo', inks: ['Preto', 'Creme', 'Vermelho', 'Azul'], pick: 'Escolher foto', song: 'Escolher música', play: 'Tocar', stop: 'Pausar', word: 'Sua palavra', first: 'KATA', bleed: 'Color bleed', shake: 'Jitter', wear: 'Fita gasta', scan: 'Scanlines', kinds: ['Misturadas', 'Redondas', 'Retas'], views: ['Barras', 'Roda', 'Azulejos'], react: 'Reação', gap: 'Espaço', badSong: 'Não consegui abrir esse arquivo. Tente MP3, WAV ou M4A.', mix: 'Sortear', png: 'Baixar PNG', svg: 'Baixar SVG', bad: 'Não consegui abrir esse arquivo. Tente JPG, PNG ou WebP.', tip: { dither: 'A foto fica no seu aparelho.', tone: 'A foto fica no seu aparelho.', glitch: 'A foto fica no seu aparelho.', vhs: 'A foto fica no seu aparelho.', sound: 'A música fica no seu aparelho.', type: '', optic: '', tile: 'Clique numa forma pra trocar. O arquivo é um azulejo que repete sem emenda.', rules: '' }, art: 'Prévia da arte' },
   en: { size: 'Dot size', hard: 'Contrast', look: 'Shape', looks: ['Dots', 'Lines', 'Shapes', 'Diamonds'], optics: ['Sphere', 'Waves', 'Moiré'], angle: 'Angle', cut: 'Slices', split: 'RGB split', melt: 'Melt', sort: 'Pixel sort', count: 'Amount', force: 'Strength', grid: 'Grid', times: 'Repeats', spin: 'Rotation', wild: 'Random', grow: 'Shrink at the edges', ink: 'Background color', inks: ['Black', 'Cream', 'Red', 'Blue'], pick: 'Choose photo', song: 'Choose song', play: 'Play', stop: 'Pause', word: 'Your word', first: 'KATA', bleed: 'Color bleed', shake: 'Jitter', wear: 'Tape wear', scan: 'Scanlines', kinds: ['Mixed', 'Round', 'Straight'], views: ['Bars', 'Wheel', 'Tiles'], react: 'Reaction', gap: 'Space', badSong: 'I couldn’t open that file. Try MP3, WAV or M4A.', mix: 'Shuffle', png: 'Download PNG', svg: 'Download SVG', bad: 'I couldn’t open that file. Try JPG, PNG or WebP.', tip: { dither: 'Your photo stays on your device.', tone: 'Your photo stays on your device.', glitch: 'Your photo stays on your device.', vhs: 'Your photo stays on your device.', sound: 'Your song stays on your device.', type: '', optic: '', tile: 'Click a shape to change it. The file is one tile that repeats with no seams.', rules: '' }, art: 'Art preview' },
 };
+TRY.ja = JP.TRY;
 const tryIt = (x, lang) => {
   const w = TRY[lang];
   const next = (x.next ? TOPICS.find((y) => y.kind === x.next) : TOPICS[TOPICS.indexOf(x) + 1])[lang];
@@ -487,19 +523,18 @@ const tryIt = (x, lang) => {
 ${set}${pixel ? '' : ink}
 <div class="do">${list.map((k) => `<button class="btn" type="button" data-do="${k}"${k === 'play' ? ` data-stop="${w.stop}"` : ''}>${w[k]}</button>`).join('')}</div>
 ${photo || x.kind === 'sound' ? `<input type="file" accept="${photo ? 'image' : 'audio'}/*" hidden><p class="note" role="status" data-bad="${photo ? w.bad : w.badSong}"></p>` : ''}
-<p>${w.tip[x.kind]} ${x[lang].tool[1]} <a href="${next.path}">${x[lang].tool[2]}</a>.</p></div>
+<p>${w.tip[x.kind]} ${x[lang].tool[1]} <a href="${next.path}">${x[lang].tool[2]}</a>${x[lang].tool[3] || '.'}</p></div>
 </section>`;
 };
 // uma página por assunto que a pessoa procura (tools/busca.mjs)
 for (const x of TOPICS)
-  for (const lang of ['pt', 'en']) {
+  for (const lang of Object.keys(LANGS)) {
     const b = T[lang];
-    const o = lang === 'pt' ? 'en' : 'pt';
-    const t = { ...b, ...x[lang], pt: x.pt.path, en: x.en.path };
+    const t = { ...b, ...x[lang], ...paths(x) };
     out(t.path, `${head(t)}<body class="topic">
 <div class="wrap">
 <header class="intro" style="background:${x.bg}">
-<div><h1>${t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/?lang=${lang}#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a><a class="lang" href="${x[o].path}" hreflang="${T[o].html}" lang="${T[o].html}">${b.other[1]}</a></nav></div>
+<div><h1>${lang === 'ja' ? t.h.replace(/(ジェネレーター|デザイン|エフェクト|ビジュアライザー)$/, '<wbr>$1') : t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/?lang=${lang}#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a>${tongues(paths(x), lang)}</nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -507,7 +542,7 @@ ${tryIt(x, lang)}
 <section class="how"><h2>${t.how}</h2><ol>${t.steps.map((s) => `<li><span>${s}</span></li>`).join('')}</ol></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/?lang=${t.html === 'en' ? 'en' : 'pt'}#${id}" aria-label="${b.go} ${b.m[id][0]}">${b.go}</a></div></li>`).join('\n')}
+${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(b, b.m[id][0])}">${b.go}</a></div></li>`).join('\n')}
 </ul>
 <h2>${b.ask}</h2>
 <div class="faq">
@@ -532,11 +567,11 @@ ${t.faq.map(([q, a], i) => `<section style="--c:${['#ea4530', '#f1eec0', '#3aa1d
 // sem script: só texto e um azulejo do Kata
 const TILE = `<svg class="mural" viewBox="0 0 6 6" aria-hidden="true"><path fill="#0a0a0a" d="M0 0h6v6H0z"/><path fill="#f1eec0" d="M0 0h2v2a2 2 0 0 1-2-2zM4 2l2 2H4zM2 6a2 2 0 0 1 2-2v2z"/><path fill="#3aa1d8" d="M2 0h2v2zM0 4a2 2 0 0 1 2-2v2zM4 4h2a2 2 0 0 1-2 2z"/><path fill="#ea4530" d="M4 0h2L4 2zM3 2l1 1-1 1-1-1zM0 4l2 2H0z"/></svg>`;
 for (const [lang, p] of Object.entries(P)) {
-  const t = { ...T[lang], path: p.path, title: p.title, desc: p.desc, pt: P.pt.path, en: P.en.path };
+  const t = { ...T[lang], path: p.path, title: p.title, desc: p.desc, ...paths(P) };
   const html = `${head(t).replace(/<script type="application\/ld\+json">.*?<\/script>\n/s, '').replace('<!-- assets:importmap:start --><!-- assets:importmap:end -->\n', '')}<body>
 <div class="wrap">
 <header class="intro" style="background:#3aa1d8">
-<div><h1 style="font-size:clamp(52px,8cqw,150px)">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/?lang=${t.html === 'en' ? 'en' : 'pt'}">${t.open}</a><a class="lang" href="${p.other[0]}" hreflang="${p.other[2]}" lang="${p.other[2]}">${p.other[1]}</a></nav></div>
+<div><h1 style="font-size:${lang === 'ja' ? 'clamp(38px,6cqw,120px)' : 'clamp(52px,8cqw,150px)'}">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a>${tongues(paths(P), lang)}</nav></div>
 ${TILE}
 </header>
 <main>
@@ -552,22 +587,20 @@ ${p.rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}
 `;
   out(p.path, html);
 }
-const alt = `<xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}/sobre/"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/"/>`;
+const group = (o) => Object.values(paths(o)).map((p) => `  <url><loc>${SITE}${p}</loc>${alts(paths(o))}</url>`).join('\n');
 fs.writeFileSync(new URL('../sitemap.xml', import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>${SITE}/</loc></url>
-  <url><loc>${SITE}/sobre/</loc>${alt}</url>
-  <url><loc>${SITE}/en/</loc>${alt}</url>
-${TOPICS.flatMap((x) => [x.pt, x.en].map((p) => `  <url><loc>${SITE}${p.path}</loc><xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE}${x.pt.path}"/><xhtml:link rel="alternate" hreflang="en" href="${SITE}${x.en.path}"/></url>`)).join('\n')}
-  <url><loc>${SITE}/privacidade/</loc></url>
-  <url><loc>${SITE}/en/privacy/</loc></url>
+${group(T)}
+${TOPICS.map(group).join('\n')}
+${group(P)}
 </urlset>
 `);
 // resumo pra quem lê com um assistente. Não tem prova de que ajude a aparecer
 // em resposta de IA; custa pouco e só diz o que o site já diz.
 fs.writeFileSync(new URL('../llms.txt', import.meta.url), `# Kata
 
-> ${T.en.more.lead} No account needed, no watermark, runs in the browser. Interface in English and Portuguese.
+> ${T.en.more.lead} No account needed, no watermark, runs in the browser. Interface in English, Portuguese and Japanese.
 
 ## Pages
 
@@ -583,6 +616,11 @@ ${Object.values(T.en.m).map(([a, b]) => `- ${a}: ${b}`).join('\n')}
 ## Questions
 
 ${T.en.faq.map(([q, a]) => `- ${q} ${a}`).join('\n')}
+
+## 日本語
+
+- [${T.ja.more.h}](${SITE}${T.ja.path})
+${TOPICS.map((x) => `- [${x.ja.h}](${SITE}${x.ja.path}): ${x.ja.lead}`).join('\n')}
 
 ## Em português
 

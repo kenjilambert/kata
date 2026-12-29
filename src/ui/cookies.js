@@ -8,10 +8,11 @@ const GA_ID = 'G-KG2D9V5CCL'; // propriedade "Kata" no Google Analytics; vazio d
 const KEY = 'kata-cookies';
 const L = {
   pt: { text: 'Este site usa cookies do Google Analytics pra entender como o Kata é usado e melhorar.', yes: 'Aceitar cookies', no: 'Recusar', label: 'Cookies' },
+  ja: { text: 'Kataの使われ方を知って改善するため、Google アナリティクスのCookieを使います。', yes: 'Cookieを許可', no: '拒否', label: 'Cookie' },
   en: { text: 'This site uses Google Analytics cookies to understand how Kata is used and make it better.', yes: 'Accept cookies', no: 'Decline', label: 'Cookies' },
 };
-// as páginas de texto têm língua fixa: /en/… em inglês, as outras em português
-const fixed = location.pathname.startsWith('/en/') ? 'en' : location.pathname.length > 1 ? 'pt' : '';
+// as páginas de texto têm língua fixa: /en/… em inglês, /ja/… em japonês, as outras em português
+const fixed = location.pathname.startsWith('/ja/') ? 'ja' : location.pathname.startsWith('/en/') ? 'en' : location.pathname.length > 1 ? 'pt' : '';
 const tl = (k) => (L[fixed || getLang()] || L.pt)[k];
 const id = window.KATA_GA || GA_ID;
 const quiet = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || location.pathname.startsWith('/embed');

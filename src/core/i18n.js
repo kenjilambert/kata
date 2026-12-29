@@ -779,7 +779,8 @@ const listeners = new Set();
 // pt → pt-BR (o que o index.html já declarava); en → en.
 const HTML_LANG = { pt: 'pt-BR', en: 'en', ja: 'ja' };
 function syncDocumentLang(lang) {
-  if (typeof document !== 'undefined') document.documentElement.lang = HTML_LANG[lang] ?? lang;
+  // as páginas de texto têm língua própria: data-fixed avisa pra não trocar
+  if (typeof document !== 'undefined' && !document.documentElement.dataset?.fixed) document.documentElement.lang = HTML_LANG[lang] ?? lang;
 }
 syncDocumentLang(currentLang);
 

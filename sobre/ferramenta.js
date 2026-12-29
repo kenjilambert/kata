@@ -5,6 +5,33 @@
 import { K, C, R, B, hash } from '../src/ui/muralArt.js';
 import { glyphFor } from '../src/modules/type/glyphs.js';
 
+const WIDE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\uac00-\ud7af]/;
+const KANJI = 18;
+const stamps = new Map();
+/** Uma letra do sistema em casas ligadas e desligadas, no formato do glyphFor. */
+function stamp(ch) {
+  if (stamps.has(ch)) return stamps.get(ch);
+  const Z = 12; // pixels por casa
+  const c = Object.assign(document.createElement('canvas'), { width: KANJI * Z, height: KANJI * Z });
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.font = `700 ${KANJI * Z * 1.04}px "Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(ch, c.width / 2, c.height / 2);
+  const { data } = g.getImageData(0, 0, c.width, c.height);
+  const rows = Array.from({ length: KANJI }, (_, j) => Array.from({ length: KANJI }, (_, i) => {
+    let ink = 0;
+    for (let y = 0; y < Z; y += 2) for (let x = 0; x < Z; x += 2) ink += data[((j * Z + y) * c.width + i * Z + x) * 4 + 3];
+    return ink / (255 * (Z / 2) ** 2) > 0.42 ? '#' : '.';
+  }).join(''));
+  // letra latina no meio do japonês é estreita: tira as colunas vazias dos lados
+  const on = rows.flatMap((r) => [...r].flatMap((c2, i) => (c2 === '#' ? [i] : [])));
+  const thin = ch < '\u0250' && on.length ? [Math.min(...on), Math.max(...on) + 1] : [0, KANJI];
+  const made = { rows: rows.map((r) => r.slice(...thin)), top: null, bottom: null };
+  stamps.set(ch, made);
+  return made;
+}
+
 // as formas do mural num quadrado de lado 1
 const FORM = [
   'M0 0H1V1H0Z', 'M0 .5A.5 .5 0 0 1 1 .5A.5 .5 0 0 1 0 .5Z', 'M.5 0L1 .5L.5 1L0 .5Z',
@@ -219,26 +246,31 @@ const MAKE = {
   },
   // cada casa ligada da letra é uma forma
   type(w, h) {
-    const words = root.querySelector('[name="word"]').value.trim().split(/\s+/).filter(Boolean);
+    const said = root.querySelector('[name="word"]').value.trim();
+    // kana e kanji não cabem em 5×7: viram casas a partir da letra do sistema
+    const wide = WIDE.test(said);
+    // quebra em qualquer kana, mas uma palavra em letra latina fica inteira
+    const words = wide ? said.match(/[!-\u024f]+|\S/g) : said.split(/\s+/).filter(Boolean);
+    const [sep, high] = wide ? ['', KANJI] : [' ', 7];
     const [bg, inks] = INK[num('ink')];
     const [gap, wild] = [num('gap') / 100, num('wild') / 100];
     const look = val('look');
-    const marks = (l) => l.map((c) => glyphFor(c));
+    const marks = (l) => l.map((c) => (wide ? stamp(c) : glyphFor(c)));
     // quebra em linhas do jeito que deixa a letra maior
     let best = null;
     for (let n = 1; n <= words.length; n++) {
       const lines = [];
-      const goal = Math.ceil(words.join(' ').length / n);
+      const goal = Math.ceil(words.join(sep).length / n);
       for (const x of words) {
         const at = lines.length - 1;
-        if (at < 0 || (lines.length < n && (lines[at] + ' ' + x).length > goal)) lines.push(x);
-        else lines[at] += ' ' + x;
+        if (at < 0 || (lines.length < n && (lines[at] + sep + x).length > goal)) lines.push(x);
+        else lines[at] += sep + x;
       }
       const rows = lines.map((l) => {
         const g = marks([...l]);
-        return { g, wide: g.length * 6 - 1, top: g.some((x) => x.top) ? 3 : 0, bottom: g.some((x) => x.bottom) ? 2 : 0 };
+        return { g, wide: g.reduce((a, x) => a + x.rows[0].length + 1, -1), top: g.some((x) => x.top) ? 3 : 0, bottom: g.some((x) => x.bottom) ? 2 : 0 };
       });
-      const tall = rows.reduce((a, x) => a + x.top + 7 + x.bottom, 0) + (rows.length - 1) * 2;
+      const tall = rows.reduce((a, x) => a + x.top + high + x.bottom, 0) + (rows.length - 1) * 2;
       const s = Math.min((w * 0.86) / Math.max(...rows.map((x) => x.wide)), (h * 0.86) / tall);
       if (!best || s > best.s) best = { rows, tall, s };
     }
@@ -272,9 +304,9 @@ const MAKE = {
         id++;
         for (const [part, dy] of [[g.rows, 0], [g.top, -3], [g.bottom, 7]])
           part?.forEach((line, j) => [...line].forEach((c, i) => c === '#' && put(i, j + dy, x, y, id, (a, b) => +(part[b - dy]?.[a] === '#'))));
-        x += 6 * s;
+        x += (g.rows[0].length + 1) * s;
       }
-      y += (7 + row.bottom + 2) * s;
+      y += (high + row.bottom + 2) * s;
     }
     return { w, h, bg, list };
   },
