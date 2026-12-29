@@ -10,7 +10,7 @@ const make = (e) => ({ ...e, mip: true, ramp: 'order', glsl: keyed({ ...e, glsl:
 
 export const GROUND = ({ r, n, s, b, d }) => {
   const swap = () => n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1);
-  const pull = () => r('pull', 'Segue a foto', 'Follows the photo', 0, 100, 1, 0, '%', 0, 80);
+  const pull = (min = 0) => r('pull', 'Segue a foto', 'Follows the photo', min, 100, 1, 0, '%', 0, 80);
   return [
     {
       id: 'sheen', g: 'make', n: ['Luz arrastada', 'Dragged light'],
@@ -102,7 +102,7 @@ export const GROUND = ({ r, n, s, b, d }) => {
         r('mark', 'Tamanho do símbolo', 'Symbol size', 10, 100, 1, 88, '%', 70, 100),
         s('sym', 'Espelho', 'Mirror', [['Sem', 'None'], ['Dos lados', 'Sides'], ['Dos 4 lados', 'All 4 sides']], 1),
         s('back', 'Atrás', 'Behind', [['Cor do fundo', 'Background color'], ['A foto', 'The photo']], 0),
-        pull(), swap(), d(),
+        pull(-100), swap(), d(),
       ],
       glsl: `float sil(vec2 p,float f,float sd){ int F=int(f+.5); p/=max(.05,$size*.01); float a=atan(p.y,p.x), l=length(p), nz=(noise(p*3.+sd)-.5)*.34*$mess*.01; float asp=max(uRes.x,uRes.y)/min(uRes.x,uRes.y)*.5; vec2 hs=uRes/min(uRes.x,uRes.y)*.5;
           if(F==0) return .18+nz*2.4; if(F==1) return .36-l+nz*.5; if(F==2) return .085-abs(l-.33-.03*sin(a*6.+sd))+nz*.34; if(F==3){ vec2 q=abs(p)-hs+.13; return .075-abs(max(q.x,q.y))+nz*.4; }
@@ -111,7 +111,7 @@ export const GROUND = ({ r, n, s, b, d }) => {
           if(F==6) return .13-abs(p.y+(noise(vec2(p.x*3.,sd))-.5)*.3*$mess*.01)+nz*.6; return (noise(p*2.2+sd)*.6+noise(p*5.+sd)*.4-.5)*.9; }
         vec4 fx(vec2 uv){ float sd=$seed*4.9; vec3 col=ground(uv); float mn=min(uRes.x,uRes.y); vec2 lp=vec2(cos(uPh),sin(uPh))*.55*step(1e-4,uMv); int L=int($deep+.5);
           for(int l=0;l<5;l++){ if(l>=L) break; float fl=float(l), N=floor($count+.5); N=l==1?N*2.:l==3?max(3.,floor(N*.5)):N; float cs=uRes.x/N; vec2 g=(uv-.5)*uRes/cs; if(mod(N,2.)>.5) g+=.5; vec2 id=floor(g), f=fract(g); vec2 ce=(id+.5-(mod(N,2.)>.5?.5:0.))*cs/mn; vec2 m=ce; if($sym>.5){ if(m.x<0.) f.x=1.-f.x; m.x=abs(m.x); } if($sym>1.5){ if(m.y<0.) f.y=1.-f.y; m.y=abs(m.y); }
-            vec2 key=floor(m*mn/cs*2.+.5); float v=sil(m,$form,sd), k=$pull*.01; if(k>0.) v=mix(v,(.62-shade(unfield(ce),cs/uU))*.8,k);
+            vec2 key=floor(m*mn/cs*2.+.5); float v=sil(m,$form,sd), k=$pull*.01; if(k!=0.) v=mix(v,(k>0.?.62-shade(unfield(ce),cs/uU):shade(unfield(ce),cs/uU)-.42)*.8,abs(k));
             float ls=sd+fl*17.; float cl=6.5/($clump*.01); float grp=noise(m*cl+ls+lp), pick=noise(m*cl*1.35+ls+50.), h=hash(key+ls);
             v+=(grp-.5)*.24*$mess*.01+($fill-50.)*.004-(l==0?0.:l==1?.02:.05); if(v<0.) continue; if(h<$holes*.01*(1.1-smoothstep(0.,.16,v)*.7)) continue; if(l>0&&grp<.42+.05*fl) continue;
             float w=$what, S=$mark*.01; vec2 c=f-.5; float aa=1.2/cs, a=0.; int T=int(floor(fract(pick*3.1+hash(vec2(fl,sd+4.)))*8.)); if(w>.5&&w<1.5) T=T<4?0:T<6?1:3; else if(w>1.5&&w<2.5) T=T<4?2:T<6?6:8; else if(w>2.5&&w<3.5) T=T<3?5:T<6?7:3;

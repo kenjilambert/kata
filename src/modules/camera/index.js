@@ -30,6 +30,7 @@ import { newLayer } from '../studio/layer.js';
 import { newGrid } from '../studio/grid.js';
 import { switchRow } from '../studio/fxRows.js';
 import { effectRows, partsOf, bornAs, sameValues } from './controls.js';
+import { forCamera, overForCamera, followTheme } from './live.js';
 
 const L = {
   pt: {
@@ -75,7 +76,7 @@ const ICON = {
 };
 
 // o que só faz sentido com fios ou com um arquivo, e o que começa sem mudar nada
-const SKIP = new Set('lut math canais mixer place hsl join half blend range photo pass data formula photos formmosh swapmosh formtime curve levels tune mask value morph'.split(' '));
+const SKIP = new Set('lut math canais mixer place hsl join half blend range photo pass data formula photos formmosh swapmosh formtime curve levels tune mask value morph map'.split(' '));
 const FX_GROUPS = GROUPS.filter(([g]) => g !== 'node' && g !== 'field');
 const fxOf = (g) => EFFECTS.filter((e) => e.g === g && !SKIP.has(e.id));
 const MAX_ADD = 5;
@@ -95,7 +96,7 @@ const div = (cls, ...kids) => {
 };
 
 // continua igual entre idas e vindas de aba
-const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: false, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
+const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
 let born = []; // como cada efeito chegou, pra voltar ao início
 const styleOf = (id) => STYLES.find((s) => s.id === id);
 
@@ -115,6 +116,7 @@ export const cameraModule = {
     const full = window.matchMedia(FULL);
     const fine = window.matchMedia('(pointer: fine)');
     const shareable = canShareFiles();
+    const palette = () => paletteFromPattern(patternState, 'Kata');
     if (!C.sel) wear('style:' + STYLE_GROUPS[0][3].split(' ')[0]);
 
     // ---- a tela ----
@@ -159,7 +161,6 @@ export const cameraModule = {
     let open = ''; // folha aberta: adjust | colors | format
     let working = false;
     let shut = false; // a pessoa tocou na imagem: só ela e o disparador
-    const palette = () => paletteFromPattern(patternState, 'Kata');
     const live = () => !!cam?.isLive();
     const src = () => C.shot?.src || 'camera';
     const layers = (over = C.over) => {
@@ -171,7 +172,7 @@ export const cameraModule = {
     const ratio = () => FORMATS[format()];
     const options = () => ({
       layers: layers(), stack: C.stack, center: [0, 0], grid: newGrid(), letters: 'KATA', hidden: 'KATA', mesh: null, trail: null, secs: 0, loops: true,
-      sound: null, plan: null, motion: C.motion, held: false, mouse: null, speed: 1, amount: 60, drift: 30, palette: palette(), shapes: patternState.shapesAllowed || [], shapeDefs: allShapeDefs(),
+      sound: null, plan: null, motion: C.motion, held: false, mouse: null, speed: 1, amount: 60, drift: 0, palette: palette(), shapes: patternState.shapesAllowed || [], shapeDefs: allShapeDefs(),
     });
     const ready = () => eng.hasMedia(src());
     function update() {
@@ -223,9 +224,9 @@ export const cameraModule = {
       C.over = null;
       if (kind === 'style') {
         const s = styleOf(id);
-        C.stack = s.stack();
-        C.over = s.over || null;
-      } else C.stack = kind === 'fx' ? [makeFx(id)] : [];
+        C.stack = forCamera(s.stack(), palette(), id);
+        C.over = overForCamera(s.over, id);
+      } else C.stack = kind === 'fx' ? forCamera([makeFx(id)], palette()) : [];
       born = C.stack.map(bornAs);
     }
     let sayT = 0;
@@ -251,12 +252,12 @@ export const cameraModule = {
         const i = C.stack.findIndex((f) => f.id === id);
         if (i >= 0) (C.stack.splice(i, 1), born.splice(i, 1));
         else if (C.stack.length >= MAX_ADD) return showToast(tl('full'));
-        else (C.stack.push(makeFx(id)), born.push(bornAs(C.stack.at(-1))));
+        else (C.stack.push(...forCamera([makeFx(id)], palette())), born.push(bornAs(C.stack.at(-1))));
         C.sel = C.stack.length ? 'mine:' : 'none:';
       } else if (sel === 'mix:') {
         C.sel = sel;
         C.over = null;
-        C.stack = recipe();
+        C.stack = forCamera(recipe(), palette(), 'mix');
         born = C.stack.map(bornAs);
       } else wear(sel);
       at = Math.max(0, C.stack.length - 1);
@@ -365,7 +366,7 @@ export const cameraModule = {
         s.textContent = nameOf(sel);
         el.append(cv, s);
         el.dataset.sel = sel;
-        return { sel, el, cv, done: false, see: false, make: () => ({ stack: st ? st.stack() : [makeFx(id)], layers: layers(st?.over || null) }) };
+        return { sel, el, cv, done: false, see: false, make: () => ({ stack: forCamera(st ? st.stack() : [makeFx(id)], palette(), st ? id : ''), layers: layers(overForCamera(st?.over, id)) }) };
       });
       strip.replaceChildren(...tools, ...tiles.map((x) => x.el));
       strip.scrollLeft = 0;
@@ -461,6 +462,8 @@ export const cameraModule = {
         const name = themes[key].label && key.startsWith('brand') ? themes[key].label : t(`theme_${key}`);
         const b = button('cm-theme', name, '', () => {
           applyTheme(key, themes);
+          followTheme(C.stack, palette());
+          followTheme(born, palette());
           changed();
           freshThumbs();
           grid.querySelectorAll('.cm-theme').forEach((x) => press(x, x === b));
@@ -697,7 +700,7 @@ export const cameraModule = {
     // ---- guardar, salvar, compartilhar, Studio ----
     /** O mesmo formato de peça do Studio: ele abre inteira, com camada e efeitos soltos. */
     const snap = () => ({
-      state: { format: format(), layers: layers(), stack: structuredClone(C.stack), style: C.sel.startsWith('style:') ? C.sel.slice(6) : '', motion: C.motion },
+      state: { format: format(), layers: layers(), stack: structuredClone(C.stack), style: C.sel.startsWith('style:') ? C.sel.slice(6) : '', motion: C.motion, drift: 0 },
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       push: '', paint: '', stay: '',

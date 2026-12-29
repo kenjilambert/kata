@@ -34,7 +34,7 @@ export const WORN = ({ r, n, s, b, d }) => {
         n('dot', 'Tamanho do pixel', 'Pixel size', 1, 40, 1, 2, 1, 5),
         r('boil', 'Treme no loop', 'Jitters in the loop', 0, 100, 1, 40, '%', 20, 100),
         s('back', 'Atrás', 'Behind', [['Cor do fundo', 'Background color'], ['A foto', 'The photo']], 0),
-        r('pull', 'Segue a foto', 'Follows the photo', 0, 100, 1, 0, '%', 0, 80),
+        r('pull', 'Segue a foto', 'Follows the photo', -100, 100, 1, 0, '%', 0, 80),
         swap(), d(),
       ],
       show: { cover2: (v) => v.over > 0, size2: (v) => v.over > 0, ang2: (v) => v.over > 0, cross: (v) => v.over > 0 },
@@ -56,7 +56,7 @@ export const WORN = ({ r, n, s, b, d }) => {
           if(K==13){ vec2 q=P*30., g=floor(q), f=fract(q)-.5; float h=hash(g), m=fb(g*.06+3.); vec2 g2=floor(q/2.); if(hash(g2+5.)<.16*m*2.){ f=(fract(q/2.)-.5)*2.; h=0.; } return .5+min((m*1.15-.12-h)*3.,(.4-max(abs(f.x),abs(f.y)))*4.); }
           if(K==14){ vec2 q=(P+w*.1)*15.; q.x+=mod(floor(q.y),2.)*.5; vec2 f=fract(q)-.5; return .5+(length(f)-.2-.2*fb(P*2.6))*5.; }
           float a=fb(vec2(P.x*.8,P.y*2.4)+w*.8), y=P.y*22.+a*17.+w.y*5.; vec3 kn=cel(P*vec2(.9,1.6)); y+=9.*exp(-kn.x*kn.x*26.); return .5+.5*sin(y*1.6)*(.5+noise(P*vec2(3.,30.)))+(noise(P*vec2(7.,90.))-.5)*.6; }
-        float lay(int K,vec2 uv,float C,float z,float an,float sd,vec2 cell){ vec2 p=field(uv); if($pull>0.) C=mix(C,(1.-shade(uv,5.))*100.,$pull*.01); float J=uMv>0.?floor(uPh/6.2831853*8.):0.; p+=(vec2(hash(vec2(J,sd)),hash(vec2(J,sd+5.)))-.5)*.05*$boil*.01*step(1e-4,uMv); p=rot(-radians(an))*p*100./z; float t=tex(K,p,sd);
+        float lay(int K,vec2 uv,float C,float z,float an,float sd,vec2 cell){ vec2 p=field(uv); if($pull!=0.) C=mix(C,($pull>0.?1.-shade(uv,5.):shade(uv,5.))*100.,abs($pull)*.01); float J=uMv>0.?floor(uPh/6.2831853*8.):0.; p+=(vec2(hash(vec2(J,sd)),hash(vec2(J,sd+5.)))-.5)*.05*$boil*.01*step(1e-4,uMv); p=rot(-radians(an))*p*100./z; float t=tex(K,p,sd);
           float G=$grit*.01; t+=(C-50.)*.021+(hash(cell+sd+J*step(50.,$boil))-.5)*.5*G+(noise(cell*.31+sd)-.5)*.5*G; t-=smoothstep(.62-.2*min(1.,$wear*.01),.8,fb(field(uv)*3.1+sd+40.)+.16*hash(cell+3.))*$wear*.022; return C<.5?0.:C>99.5?1.:step(.5,t); }
         vec4 fx(vec2 uv){ float px=max(1.,floor($dot*uU+.5)); vec2 cell=floor(uv*uRes/px), u=(cell+.5)*px/uRes; float sd=fract($seed*.137)*19.; int R=max(1,uRn); vec3 bg=ground($back>.5?uv:u), A=uRamp[R-1], B=uRamp[R>2?1:0]; float a=lay(int($kind+.5),u,$cover,$size,$ang,sd,cell); vec3 c=mix(bg,A,a); int O=int($over+.5)-1;
           if(O>=0){ float e=lay(O,u,$cover2,$size2,$ang2,sd+8.7,cell+90.); vec3 X=$cross<.5?B:$cross<1.5?A*B*(.55+.45*(1.-A))+.02:bg; c=mix(c,a>.5?X:B,e); } return vec4(c,1.); }`,
