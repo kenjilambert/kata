@@ -4522,9 +4522,9 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
+  align-items: center;
+  gap: 4px;
+  padding: 10px;
   border: 1px solid transparent;
   border-radius: 16px;
   background: var(--bg);
@@ -4532,61 +4532,62 @@ body {
   font: inherit;
   font-size: 15px;
   font-weight: 600;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   transition: transform 0.3s var(--ease-expressive), border-color 0.2s ease, background-color 0.2s ease;
 }
 
-/* o nome grande, sozinho. No mouse (ou no foco) ele encolhe e sobe, e a
-   descrição aparece no lugar que já estava guardado: nada muda de tamanho */
+/* desenho grande e nome, no meio do quadro. No mouse (ou no foco) os dois
+   encolhem e sobem, e a descrição entra embaixo: o quadro não muda de tamanho */
+.mode-tile .mode-ico {
+  flex: none;
+  width: 82px;
+  height: 82px;
+  background: none;
+  transform-origin: 50% 0;
+  transition: transform 0.28s var(--ease-smooth);
+}
+.mode-tile .mode-ico svg {
+  width: 56px;
+  height: 56px;
+}
 .mode-tile-words {
   position: relative;
   display: block;
   width: 100%;
-  height: 54px;
+  height: 26px;
 }
 .mode-tile-name {
   position: absolute;
-  left: 0;
-  top: 0;
+  inset: 0 0 auto;
   font-size: 22px;
   font-weight: 700;
   line-height: 26px;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transform: translateY(28px);
-  transform-origin: 0 0;
+  transform-origin: 50% 0;
   transition: transform 0.28s var(--ease-smooth);
 }
 .mode-tile-line {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 22px;
+  inset: -16px 0 auto;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
   text-wrap: balance;
   opacity: 0;
   transform: translateY(8px);
-  transition: opacity 0.14s ease, transform 0.28s var(--ease-smooth);
+  transition: opacity 0.08s ease, transform 0.28s var(--ease-smooth);
 }
 @media (hover: hover) and (min-width: 769px) {
-  .mode-tile:is(:hover, :focus-visible, .is-linked) .mode-tile-name { transform: scale(0.68); }
+  .mode-tile:is(:hover, :focus-visible, .is-linked) .mode-ico { transform: scale(0.62); }
+  .mode-tile:is(:hover, :focus-visible, .is-linked) .mode-tile-name { transform: translateY(-37px) scale(0.72); }
   .mode-tile:is(:hover, :focus-visible, .is-linked) .mode-tile-line { opacity: 0.86; transform: none; transition-delay: 0.06s; }
   .mode-tile.active:is(:hover, :focus-visible, .is-linked) .mode-tile-line { opacity: 1; }
 }
-/* no toque não tem mouse em cima: fica só o nome */
+/* no toque não tem mouse em cima: fica só o desenho e o nome */
 @media (hover: none), (max-width: 768px) {
-  .mode-tile .mode-tile-words { height: auto; }
-  .mode-tile .mode-tile-name { position: static; display: block; font-size: 17px; line-height: 20px; transform: none; }
   .mode-tile .mode-tile-line { display: none; }
-}
-
-.mode-tile .mode-ico {
-  width: 40px;
-  height: 40px;
-  background: var(--panel);
 }
 
 /* mouse no quadrado OU no ícone do lado correspondente: o quadrado cresce */
@@ -4629,8 +4630,22 @@ body {
   }
 }
 
+/* notebook: os ícones do lado e os botões da direita se apertam um pouco pra
+   caber todo mundo na mesma linha */
+@media (min-width: 1351px) and (max-width: 1560px) {
+  .header-actions { gap: 4px; }
+  .mode-nav { gap: 2px; }
+  .mode-side { gap: 0; }
+}
+
+/* janela estreita: o botão do modo vai pra esquerda, senão encosta nos idiomas */
+@media (min-width: 769px) and (max-width: 940px) {
+  .brand { left: 28px; transform: translateY(-50%); }
+  .mode-panel { left: 298px; }
+}
+
 /* sem largura pros ícones do lado: fica só o botão e a grade */
-@media (max-width: 1311px) {
+@media (max-width: 1350px) {
   .mode-side {
     display: none;
   }
@@ -4668,14 +4683,20 @@ body {
     transform: none;
   }
   .mode-tile {
-    padding: 9px;
+    padding: 6px;
     font-size: 13px;
-    gap: 7px;
+    gap: 2px;
   }
   .mode-tile .mode-ico {
-    width: 34px;
-    height: 34px;
+    width: 46px;
+    height: 46px;
   }
+  .mode-tile .mode-ico svg {
+    width: 32px;
+    height: 32px;
+  }
+  .mode-tile .mode-tile-words { height: 20px; }
+  .mode-tile .mode-tile-name { font-size: 17px; line-height: 20px; }
   .mode-big {
     text-align: left;
   }
@@ -4697,6 +4718,7 @@ body {
   .mode-goo i,
   .mode-icon-tip,
   .mode-tile,
+  .mode-tile .mode-ico,
   .mode-tile-name,
   .mode-tile-line,
   .mode-panel,
@@ -7291,7 +7313,7 @@ html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !impo
   -webkit-backdrop-filter: var(--glass-fx);
   backdrop-filter: var(--glass-fx);
 }
-.mode-tile:not(.active), .mode-tile:not(.active) .mode-ico { background: var(--glass-in); }
+.mode-tile:not(.active) { background: var(--glass-in); }
 .mode-tile:not(.active):is(:hover, .is-linked) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
 .ph-start button:not([class*='primary']) { border-color: transparent; }
 dialog::backdrop { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
@@ -7778,7 +7800,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .lang-button[lang="ja"], .mode-langs [data-lang="ja"], .opening-langs [data-lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
 /* palavra comprida cabe no quadro do menu, no celular em japonês */
 @media (max-width: 768px) {
-  :root:lang(ja) .mode-tile-name { font-size: 13px; letter-spacing: -0.03em; }
+  :root:lang(ja) .mode-tile .mode-tile-name { font-size: 13px; letter-spacing: -0.03em; }
   :root:lang(ja) .mode-small { font-size: 13px; letter-spacing: -0.02em; }
 }
 /* escanear ao vivo: por cima da câmera do celular */
