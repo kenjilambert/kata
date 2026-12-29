@@ -8,7 +8,7 @@
 // Cor com função: só o que se baixa mais (PNG e Vídeo) tem o botão cheio. Nos
 // outros a cor fica no ícone: azul cria, vermelho = guardado ou gravando.
 import { createStudioRow } from './sendToStudio.js';
-import { getLang } from '../core/i18n.js';
+import { pick } from '../core/i18n.js';
 import { play } from './motion.js';
 import { imageName } from '../core/saveImage.js';
 
@@ -38,16 +38,16 @@ try {
   folded = (localStorage.getItem(FOLD) ?? (innerHeight < 1000 && innerWidth > 768 ? '1' : '0')) === '1';
 } catch {}
 function foldButton(dock) {
-  const en = getLang() === 'en';
+  const w = { save: pick(['Salvar e baixar', 'Save and download']), open: pick(['Abrir', 'Open']), fold: pick(['Recolher', 'Fold']) };
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'dk-fold';
-  btn.innerHTML = `<span>${en ? 'Save and download' : 'Salvar e baixar'}</span>${CHEVRON}`;
+  btn.innerHTML = `<span>${w.save}</span>${CHEVRON}`;
   const paint = () => {
     dock.classList.toggle('is-folded', folded);
     btn.setAttribute('aria-expanded', String(!folded));
-    btn.title = folded ? (en ? 'Open' : 'Abrir') : en ? 'Fold' : 'Recolher';
-    btn.setAttribute('aria-label', `${en ? 'Save and download' : 'Salvar e baixar'}: ${btn.title}`);
+    btn.title = folded ? w.open : w.fold;
+    btn.setAttribute('aria-label', `${w.save}: ${btn.title}`);
   };
   btn.addEventListener('click', () => {
     folded = !folded;

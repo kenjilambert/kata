@@ -1,5 +1,5 @@
 // Entrou uma foto: de que cor a arte sai? Três respostas, um clique cada.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { patternState } from '../core/patternState.js';
 import { PRESETS } from '../core/palette.js';
 import { activeBrand } from '../core/brand.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { title: 'Cores', photo: 'Da foto', mine: 'Minhas', kata: 'Do Kata', set: 'Escolher as minhas', close: 'Fechar' },
   en: { title: 'Colors', photo: 'From the photo', mine: 'Mine', kata: 'From Kata', set: 'Pick mine', close: 'Close' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const pack = (theme, background, colors) => ({ theme, background, colors: structuredClone(colors) });
 const sigOf = (p) => [p.background, ...p.colors.map((c) => c.color)].join().toLowerCase();
 const now = () => pack(patternState.themeKey, patternState.background, patternState.colors || []);

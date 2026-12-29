@@ -1,7 +1,7 @@
 // Atalhos de teclado iguais em toda aba, e a janelinha que lista todos.
 // Cada aba diz o que sabe fazer; tecla sem ação não faz nada nem aparece na lista.
 import { isDesktop } from '../core/desktop.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { leave } from './motion.js';
 import { askGuide } from './guide.js';
 import { macKeys } from '../core/keys.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
   en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 export const actionName = tl;
 export const currentActions = () => active;
 export const shortcutsLabel = () => tl('open');

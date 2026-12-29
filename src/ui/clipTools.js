@@ -1,6 +1,6 @@
 // Cortar, mudar a velocidade e fazer "vai e volta" num vídeo enviado. Vale na
 // Textura e no Studio: o corte é do arquivo e continua entre as trocas de aba.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { openVideo } from '../modules/texture/video.js';
 import { webm } from '../core/webm.js';
 import { createSegmented } from './controls/segmented.js';
@@ -11,7 +11,7 @@ const L = {
   pt: { cut: 'Cortar o vídeo', from: 'Começo', to: 'Fim', speed: 'Velocidade', bounce: 'Vai e volta', secs: '{a} s a {b} s', out: '{n} s', long: 'O vai e volta usa até {n} s do trecho, sem som.', no: 'Este navegador não monta o vai e volta.', fail: 'Não deu pra montar o vai e volta.' },
   en: { cut: 'Trim the video', from: 'Start', to: 'End', speed: 'Speed', bounce: 'Ping-pong', secs: '{a} s to {b} s', out: '{n} s', long: 'Ping-pong uses up to {n} s of the clip, without sound.', no: "This browser can't do ping-pong.", fail: "Couldn't make the ping-pong." },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const MAX_BOUNCE = 8;
 const SIDE = 960;
 const LEAST = 0.2;

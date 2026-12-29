@@ -1,7 +1,7 @@
 // No celular cada aba do painel mostra um assunto. Sombra é distância, altura e
 // lado da luz de uma vez, nunca uma aba por slider.
 import { FX } from './effects.js';
-import { getLang } from '../../core/i18n.js';
+import { getLang, langNow, say } from '../../core/i18n.js';
 
 // só daquele efeito: nomes em pt, separados por |
 const OWN = {
@@ -55,8 +55,9 @@ const SETS = [
 const kept = new Map();
 /** nome do ajuste na língua aberta → nome da aba onde ele mora com os parentes. */
 export function together(id) {
+  // as contas são no texto do código; quem lê recebe na língua aberta
   const lang = getLang() === 'en' ? 1 : 0;
-  const key = id + lang;
+  const key = id + langNow();
   if (kept.has(key)) return kept.get(key);
   const ps = FX[id].p.filter((p) => p.n);
   const home = new Map();
@@ -77,6 +78,7 @@ export function together(id) {
     if (c) home.set(p.n[lang], `${['Cor', 'Color'][lang]} ${c[1]}`);
   }
   for (const [pt, en, re] of SETS) put([pt, en][lang], ps.filter((p) => re.test(p.n[0])));
-  kept.set(key, home);
-  return home;
+  const seen = new Map([...home].map(([k, v]) => [say(k), say(v)]));
+  kept.set(key, seen);
+  return seen;
 }

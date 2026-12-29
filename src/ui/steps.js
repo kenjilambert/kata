@@ -2,14 +2,14 @@
 //   Início (o pronto, o formato, a foto), Desenho, Cores, Mexer, Final.
 // Em cima fica um atalho pra cada passo: quem escolheu um preset sabe pra onde
 // ir pra mudar, sem procurar na lista.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { play } from './motion.js';
 
 const L = {
   pt: { nav: 'Passos do painel', start: 'Início', draw: 'Desenho', color: 'Cores', move: 'Mexer', end: 'Final', presets: 'Presets' },
   en: { nav: 'Panel steps', start: 'Start', draw: 'Shape', color: 'Colors', move: 'Motion', end: 'Finish', presets: 'Presets' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 export const STEPS = ['start', 'draw', 'color', 'move', 'end'];
 // dentro de cada passo, a ordem; o que não está aqui é desenho, na ordem da aba
 const IDS = {

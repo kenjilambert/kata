@@ -2,7 +2,7 @@
 // imagem; Animado grava uma volta do que está na tela e manda como vídeo. A
 // peça voa do quadro até o botão do Studio no topo, e a aba abre.
 import { steadyRecorder } from '../core/film.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
 import { canMove } from './motion.js';
@@ -12,7 +12,7 @@ const L = {
   pt: { still: 'Levar pro Studio', moving: 'Levar animado', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
   en: { still: 'Send to Studio', moving: 'Send animated', movingFull: 'Send to Studio animated', at: '{a} of {b} s', busy: 'Sending…', fail: "Couldn't send it to Studio." },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const SIDE = 1500;
 const MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
 

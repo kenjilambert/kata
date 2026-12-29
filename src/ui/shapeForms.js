@@ -5,7 +5,7 @@ import { createDial } from './controls/dial.js';
 import { switchOne } from './switchList.js';
 import { createSegmented } from './controls/segmented.js';
 import { createButton } from './controls/button.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { patternState } from '../core/patternState.js';
 import { cleanForms, formKeys, formRange, formValue, PARTS, rollForm } from '../core/shapeForm.js';
 
@@ -41,7 +41,7 @@ let open = false;
  * ajustado. alone: sem botão de abrir, direto nos sliders (escada do Dataviz).
  */
 export function createFormEditor({ keys, icon, name = (k) => k, changed, touched, alone = false }) {
-  const w = WORDS[getLang()] || WORDS.pt;
+  const w = words(WORDS);
   const el = document.createElement('div');
   el.className = 'control sf';
   const form = (key) => patternState.shapeForms?.[key];

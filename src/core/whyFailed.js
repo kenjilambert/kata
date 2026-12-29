@@ -1,3 +1,4 @@
+import { say } from './i18n.js';
 // Por que deu errado, em palavras de gente. O erro cru fica só no console.
 const WHY = [
   [/ENOSPC|no space left|QuotaExceeded/i, 'acabou o espaço no disco', 'the disk is full'],
@@ -16,7 +17,7 @@ const WHY = [
 export function whyFailed(err, lang = 'pt') {
   const raw = `${err?.name || ''} ${err?.message || err || ''}`;
   const hit = WHY.find(([re]) => re.test(raw));
-  return hit ? hit[lang === 'en' ? 2 : 1] : '';
+  return hit ? (lang === 'en' ? say(hit[2]) : hit[1]) : '';
 }
 /** O aviso com o motivo entre parênteses, antes do ponto final. */
 export const withWhy = (text, err, lang) => {

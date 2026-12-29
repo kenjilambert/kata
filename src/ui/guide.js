@@ -2,7 +2,7 @@
 // (guideTabs.js): paradas curtas apontando pros botões de verdade. Não trava a página (dá pra mexer com ele aberto), pula a qualquer
 // hora e aparece uma vez só; quem pula não vê mais nenhum sozinho. Fica anotado no navegador da pessoa, sem cookie.
 import { isDesktop } from '../core/desktop.js';
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { TAB_STOPS, ART } from './guideTabs.js';
 import { track } from '../core/usage.js';
@@ -49,7 +49,7 @@ const L = {
     studio: ['Use your photos in Studio', 'Open a photo, then distort it, dither it and mix layers.'],
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 const STEPS = [
   ['modes', ['.mode-trigger']],
@@ -122,7 +122,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
 
   function paint() {
     const id = steps[i][0];
-    const [a, b] = steps[i][2]?.[getLang() === 'en' ? 'en' : 'pt'] || (phone.matches && tl(id + 'Touch')) || tl(id);
+    const [a, b] = (steps[i][2] && words(steps[i][2])) || (phone.matches && tl(id + 'Touch')) || tl(id);
     const lastOne = i === steps.length - 1;
     title.textContent = a;
     text.textContent = b;

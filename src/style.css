@@ -375,7 +375,7 @@ body {
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
-  padding: 6px 12px;
+  padding: 6px 8px;
   /* alvo de toque: WCAG 2.5.8 pede pelo menos 24x24px; com só o padding o
      botão ficava em ~26px aqui e 22px no mobile. */
   min-height: 32px;
@@ -4495,7 +4495,7 @@ body {
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 10px;
   border: 1px solid var(--border);
@@ -5836,7 +5836,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .mode-small .pin-ico { flex: none; color: var(--accent-2); }
   .mode-small.is-gallery { background: var(--text); color: var(--bg); }
   .mode-small.is-gallery .pin-ico { color: var(--accent); }
-  .mode-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg); }
+  .mode-langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 14px; background: var(--bg); }
   .mode-langs button { justify-content: center; height: 44px; padding: 0; border-radius: 10px; color: var(--text-muted); }
   .mode-langs button[aria-pressed='true'] { background: var(--accent-2); color: var(--bg); }
 }
@@ -7771,3 +7771,12 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .pp-panel:not(.pp-in-nodes):has(.pp-host > .pp-with) { height: auto; max-height: 46dvh; }
 .pp-panel:not(.pp-in-nodes):has(.pp-host > .pp-with) > .pp-host { flex: 0 1 auto; }
 .pp-panel.pp-in-presets:has(.pp-looks) { height: 262px; }
+/* japonês: a letra do Kata não tem kanji nem kana; entra a do sistema, no mesmo peso */
+:root:lang(ja) body, :root:lang(ja) :is(button, input, select, textarea) { font-family: "Space Grotesk", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
+:root:lang(ja) body { line-break: strict; word-break: normal; word-break: auto-phrase; overflow-wrap: anywhere; }
+.lang-button[lang="ja"], .mode-langs [data-lang="ja"], .opening-langs [data-lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
+/* palavra comprida cabe no quadro do menu, no celular em japonês */
+@media (max-width: 768px) {
+  :root:lang(ja) .mode-tile-name { font-size: 13px; letter-spacing: -0.03em; }
+  :root:lang(ja) .mode-small { font-size: 13px; letter-spacing: -0.02em; }
+}

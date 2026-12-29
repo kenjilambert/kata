@@ -1,11 +1,11 @@
-import { getLang } from '../../core/i18n.js';
+import { getLang, words } from '../../core/i18n.js';
 import { revealBody } from '../holdPlace.js';
 
 const L = {
   pt: { randomize: 'Sortear esta seção', short: 'Sortear', use: 'Usar' },
   en: { randomize: 'Shuffle this section', short: 'Shuffle', use: 'Use' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 const SHUFFLE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>';
 

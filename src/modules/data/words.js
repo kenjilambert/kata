@@ -1,5 +1,5 @@
 // Todo o texto da aba Dataviz, nas duas línguas.
-import { getLang } from '../../core/i18n.js';
+import { getLang, words, pick } from '../../core/i18n.js';
 
 export const L = {
   pt: {
@@ -64,7 +64,7 @@ export const L = {
   },
 };
 export const tl = (k, more = {}) => {
-  let s = (L[getLang()] || L.pt)[k] ?? k;
+  let s = words(L)[k] ?? k;
   for (const [a, b] of Object.entries(more)) s = s.replace(`{${a}}`, b);
   return s;
 };
@@ -79,7 +79,7 @@ const VALUES = {
   figure: { mix: ['Todas', 'All'], oval: ['Oval', 'Oval'], ring: ['Anel', 'Ring'], eggs: ['Ovos', 'Eggs'], tunnel: ['Túnel', 'Tunnel'], stairs: ['Escada', 'Stairs'], blinds: ['Persiana', 'Blinds'], comb: ['Pente', 'Comb'], dots: ['Pontos', 'Dots'], arch: ['Arco', 'Arch'], lens: ['Folha', 'Leaf'], eye: ['Olho', 'Eye'], pill: ['Pílula', 'Pill'], checker: ['Xadrez', 'Checker'], sheaf: ['Feixe', 'Sheaf'], cross: ['Cruz', 'Cross'], fold: ['Dobra', 'Fold'], target: ['Alvo', 'Target'], moon: ['Lua', 'Moon'] },
   area: { auto: ['Automática', 'Automatic'], world: ['Mundo', 'World'], africa: ['África', 'Africa'], asia: ['Ásia', 'Asia'], europe: ['Europa', 'Europe'], north: ['América do Norte', 'North America'], south: ['América do Sul', 'South America'], oceania: ['Oceania', 'Oceania'], BR: ['Estados do Brasil', 'Brazilian states'], US: ['Estados dos EUA', 'US states'], CA: ['Províncias do Canadá', 'Canadian provinces'], AU: ['Estados da Austrália', 'Australian states'], IN: ['Estados da Índia', 'Indian states'], CN: ['Províncias da China', 'Chinese provinces'], ID: ['Províncias da Indonésia', 'Indonesian provinces'], ZA: ['Províncias da África do Sul', 'South African provinces'], RU: ['Regiões da Rússia', 'Russian regions'] },
 };
-export const valueName = (k, v) => (typeof VALUES[k] === 'string' ? tl(VALUES[k] + v) : (VALUES[k]?.[v] || [v, v])[getLang() === 'en' ? 1 : 0]);
+export const valueName = (k, v) => (typeof VALUES[k] === 'string' ? tl(VALUES[k] + v) : pick((VALUES[k]?.[v] || [v, v])));
 
 const NAMES = {
   tunnel: ['Túnel', 'Tunnel'], vortex: ['Furacão', 'Hurricane'], aurora: ['Aurora', 'Aurora'], holo: ['Holograma', 'Hologram'], rain: ['Chuva', 'Rain'], plaid: ['Xadrez de luz', 'Light plaid'], papercut: ['Papel cortado', 'Paper cut'], facets: ['Dobradura', 'Origami'], drip: ['Tinta escorrida', 'Paint drips'], kaleido: ['Caleidoscópio', 'Kaleidoscope'], planet: ['Planeta', 'Planet'], torus: ['Pneu', 'Torus'], helix: ['Hélice', 'Helix'], city: ['Cidade à noite', 'City at night'], vinyl: ['Vinil', 'Vinyl'], harmonic: ['Pêndulos', 'Pendulums'], ferro: ['Ferrofluido', 'Ferrofluid'], bokeh: ['Bokeh', 'Bokeh'], gravity: ['Gravidade', 'Gravity'], soap: ['Bolhas de sabão', 'Soap bubbles'], flames: ['Chamas', 'Flames'], bolts: ['Raios', 'Lightning'], jelly: ['Medusas', 'Jellyfish'], agate: ['Ágata', 'Agate'], trunk: ['Tronco', 'Tree trunk'], prisma: ['Prisma', 'Prism'], lasers: ['Lasers', 'Lasers'], neon: ['Neon', 'Neon'], flakes: ['Flocos de neve', 'Snowflakes'], vitral: ['Vitral', 'Stained glass'],
@@ -96,4 +96,4 @@ const NAMES = {
   histogram: ['Histograma', 'Histogram'], swarm: ['Beeswarm', 'Beeswarm'], box: ['Boxplot', 'Boxplot'], violin: ['Violino', 'Violin'], ridge: ['Ridgeline', 'Ridgeline'], pyramid: ['Pirâmide', 'Pyramid'],
   number: ['Número grande', 'Big number'], rings: ['Anéis', 'Rings'], map: ['Brasil em blocos', 'Brazil in blocks'],
 };
-export const chartName = (id) => (NAMES[id] || [id, id])[getLang() === 'en' ? 1 : 0];
+export const chartName = (id) => pick((NAMES[id] || [id, id]));

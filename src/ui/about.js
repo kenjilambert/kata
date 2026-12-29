@@ -1,6 +1,6 @@
 // Rodapé do site: versão, quem fez e onde mandar sugestão. No computador é a
 // linha de baixo; no celular fica no pé do menu de modos.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { onLangChange, words, dateLang } from '../core/i18n.js';
 import { installButton } from './install.js';
 import { isDesktop } from '../core/desktop.js';
 import { usesCookies, askCookies } from './cookies.js';
@@ -9,11 +9,11 @@ import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
 const L = {
-  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a) => `${VERSION.n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', what: 'O que é o Kata', priv: 'Privacidade', privPage: '/privacidade/', page: '/sobre/', app: 'Baixar pra Windows e Mac', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
-  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a) => `${VERSION.n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', what: 'What is Kata', priv: 'Privacy', privPage: '/en/privacy/', page: '/en/', app: 'Download for Windows and Mac', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
+  pt: { last: (d, h) => `Último ajuste em ${d} às ${h}`, when: (a, n) => `${n} mudanças desde ${a}`, by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão', what: 'O que é o Kata', priv: 'Privacidade', privPage: '/privacidade/', page: '/sobre/', app: 'Baixar pra Windows e Mac', opening: 'Ver a abertura', use: 'Uso contado sem cookies e sem identificar você' },
+  en: { last: (d, h) => `Last update ${d} at ${h}`, when: (a, n) => `${n} changes since ${a}`, by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion', what: 'What is Kata', priv: 'Privacy', privPage: '/en/privacy/', page: '/en/', app: 'Download for Windows and Mac', opening: 'See the opening', use: 'Usage counted without cookies or identifying you' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
-const lang = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
+const tl = (k) => words(L)[k];
+const lang = () => dateLang();
 const day = (date, o) => date.toLocaleDateString(lang(), o);
 
 const svg = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
@@ -79,7 +79,7 @@ function build(cls, onOpening, onCookies, onGuide) {
     version.textContent = `alpha v0.${VERSION.n}`;
     if (!isDesktop) version.href = `${tl('page')}#novidades`;
     last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
-    when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }));
+    when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }), VERSION.n);
     use.textContent = usesCookies ? 'Cookies' : tl('use');
     opening.textContent = tl('opening');
     what.textContent = tl('what');

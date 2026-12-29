@@ -1,6 +1,6 @@
 // Um estilo por frame: o vídeo (ou as fotos) vira uma fita, cada frame ganha um
 // efeito diferente, e um acabamento só por cima junta tudo.
-import { getLang } from '../../core/i18n.js';
+import { getLang, words, pick } from '../../core/i18n.js';
 import { createFinish2D, FINISH_ZERO } from '../../core/finish.js';
 import { hexToRgb } from './dither.js';
 import { steadyRecorder } from '../../core/film.js';
@@ -36,7 +36,7 @@ const L = {
     cut: 'Only the first {n} frames are used.', hint: 'Click a frame in the strip to choose its style. Hold Shift to pick several.', count: '{n} frames, {s} s', frame: 'Frame {n}: {s}',
   },
 };
-const tl = (k, v = {}) => Object.entries(v).reduce((s, [a, b]) => s.replace(`{${a}}`, b), (L[getLang()] || L.pt)[k]);
+const tl = (k, v = {}) => Object.entries(v).reduce((s, [a, b]) => s.replace(`{${a}}`, b), words(L)[k]);
 // os que precisam de uma segunda foto ficam de fora
 const LIST = STYLES.filter((s) => !s.over);
 const FIRST = ['gouge', 'kata', 'papers', 'inks', 'swell', 'bands', 'topo', 'type'];
@@ -96,7 +96,7 @@ export function openReel(K) {
   let busy = '';
   let reading = 0;
 
-  const nameOf = (id) => (id === 'raw' || id === 'mine' || id === 'luck' ? tl(id) : LIST.find((s) => s.id === id)?.n[getLang() === 'en' ? 1 : 0] || id);
+  const nameOf = (id) => (id === 'raw' || id === 'mine' || id === 'luck' ? tl(id) : pick(LIST.find((s) => s.id === id)?.n) || id);
   const mineKey = () => JSON.stringify(K.stack());
   let mine = mineKey();
   const keyOf = (i) => {

@@ -3,7 +3,7 @@
 import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
-import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch, words, pick, langNow, dateLang, say } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -148,8 +148,8 @@ forTouch(L, {
   pt: { presetsHint: 'Exemplos prontos. Um toque troca os efeitos.', trailHint: 'Passe o dedo: a imagem distorce atrás dele. O rastro também sai no vídeo.', d_trail: 'Rastro do dedo', cloneHint: 'Pinte onde a cópia entra.', layHint: 'Só muda o lugar e o tamanho das suas camadas.', handHint: 'Arraste pra andar.', dragHint: 'Toque numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois toques num texto pra escrever.' },
   en: { presetsHint: 'Ready-made examples. One tap swaps the effects.', trailHint: 'Move your finger: the image distorts behind it. The trail also goes into the video.', d_trail: 'Finger trail', cloneHint: 'Paint where the copy goes.', layHint: 'Only the place and size of your layers change.', handHint: 'Drag to pan.', dragHint: 'Tap a photo, text or shape in the image to move, scale and rotate it. Double tap a text to write.' },
 });
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
-const nm = (pair) => pair[getLang() === 'en' ? 1 : 0];
+const tl = (k) => words(L)[k] ?? k;
+const nm = (pair) => pick(pair);
 
 export const BLENDS = [
   ['Normal', 'Normal'], ['Multiply', 'Multiply'], ['Screen', 'Screen'], ['Lighten', 'Lighten'], ['Darken', 'Darken'],
@@ -421,6 +421,7 @@ const GROUP_ICON = {
   grain: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="15" r="2.2"/><circle cx="8.5" cy="9.5" r="2"/><circle cx="14" cy="8" r="1.7"/><circle cx="18.5" cy="11" r="1.4"/><circle cx="21" cy="15.5" r="1.1"/><circle cx="9.5" cy="16.5" r="1.7"/><circle cx="14" cy="14.5" r="1.4"/><circle cx="17" cy="18.5" r="1.1"/></svg>',
   light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v3M12 18.500v3M2.5 12h3M18.5 12h3M5.3 5.300l2.1 2.100M16.6 16.600l2.1 2.100M18.7 5.300l-2.1 2.100M7.4 16.600l-2.1 2.1"/>'),
   image: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.500v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>',
+  device: svg('<path d="M3 4h18v12H3zM8 20.500h8M12 16v4.500M7 8h2M11 8h2M15 8h2M7 12h2M11 12h2M15 12h2"/>'),
   mine: svg('<path d="M6 3h12v18l-6-5-6 5z"/>'),
   focus: svg('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="3"/>'),
 };
@@ -795,7 +796,7 @@ export const studioModule = {
     function paintStart() {
       const blank = isBlank();
       if ((!blank && !isExample(S.layers)) || busyRec()) return startBar.remove();
-      const key = getLang() + blank;
+      const key = langNow() + blank;
       if (startBar.isConnected && startBar.dataset.key === key) return;
       startBar.dataset.key = key;
       startBar.classList.toggle('is-blank', blank);
@@ -1094,7 +1095,7 @@ export const studioModule = {
       return drawPlan(w, h, {
         ...planRead.data, sheet: o.sheet, hatch: o.hatch, dims: o.dims, cut: o.cut ? o.at : -1, px: [W, H],
         title: firstText() || what,
-        rows: [[tl('pSource'), what], [tl('pSize'), `${thin(W)} × ${thin(H)} px`], [tl('pRatio'), ratioName()], [tl('pDate'), new Date().toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR')]],
+        rows: [[tl('pSource'), what], [tl('pSize'), `${thin(W)} × ${thin(H)} px`], [tl('pRatio'), ratioName()], [tl('pDate'), new Date().toLocaleDateString(dateLang())]],
         words: { cut: tl('pCut'), center: tl('pCenter'), detail: tl('pDetail') },
       });
     }
@@ -1115,7 +1116,7 @@ export const studioModule = {
       const paper = o.paper || planPaper();
       const ink = o.ink || planInk(o.sheet ? paper : palette().bg);
       return {
-        key: JSON.stringify([planRead.key, o, paper, ink, firstText(), getLang(), outSize()]),
+        key: JSON.stringify([planRead.key, o, paper, ink, firstText(), langNow(), outSize()]),
         draw: (x, w, h) => paintPlan(x, planPrims(w, h), ink, o.sheet ? paper : null, w, h, o.sheet ? paper : palette().bg),
         svg: () => {
           const [w, h] = sizeFor(shownRatio, 2000);
@@ -1126,7 +1127,7 @@ export const studioModule = {
     function planSection() {
       const o = S.plan;
       const els = [createToggleSwitch({ label: tl('planOn'), value: o.on, onChange: (v) => ((o.on = v), update(), buildSidebar(), history.record()) }).el];
-      if (!o.on) return sec('Blueprint', [...els, hint(tl('planHint'))], 'ph-plan', true);
+      if (!o.on) return sec(say('Blueprint'), [...els, hint(tl('planHint'))], 'ph-plan', true);
       const defs = allShapeDefs();
       const keys = Object.keys(defs).filter((k) => !defs[k].maskDataUrl);
       els.push(
@@ -1144,7 +1145,7 @@ export const studioModule = {
       const theme = [palette().bg, ...themeHex()].map((c) => ({ value: c, color: c, name: c }));
       if (o.sheet) els.push(swatches(tl('planPaperC'), [{ value: '', color: planPaper(), name: tl('planBlue') }, ...theme], o.paper, (v) => ((o.paper = v), update())));
       els.push(swatches(tl('planInk'), [{ value: '', name: tl('planAuto') }, ...theme], o.ink, (v) => ((o.ink = v), update())), hint(tl('planSvg')));
-      return sec('Blueprint', els, 'ph-plan', true);
+      return sec(say('Blueprint'), els, 'ph-plan', true);
     }
     const styleName = () => (S.poster.id ? nm(POSTERS.find((x) => x.id === S.poster.id).n) : S.style ? nm(STYLES.find((x) => x.id === S.style).n) : tl('custom'));
     let lampAt = () => {};
@@ -2853,7 +2854,7 @@ export const studioModule = {
     const bar = div('ph-bar');
     let barFor = '';
     function paintBar() {
-      const key = [many.size, S.layers[sel].src, sel, S.layers.length, cropping, getLang(), S.layers[sel].lock].join('|');
+      const key = [many.size, S.layers[sel].src, sel, S.layers.length, cropping, langNow(), S.layers[sel].lock].join('|');
       if (key === barFor) return;
       barFor = key;
       const l = S.layers[sel];
@@ -3729,7 +3730,7 @@ export const studioModule = {
     }
     async function shareDaily() {
       const url = location.origin + '/' + DAILY_HASH;
-      const title = tl('daily') + ' ' + new Date(dayOf() + 'T12:00:00').toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'long' });
+      const title = tl('daily') + ' ' + new Date(dayOf() + 'T12:00:00').toLocaleDateString(dateLang(), { day: 'numeric', month: 'long' });
       try {
         if (navigator.share && phone.matches) {
           const blob = await makePng(1600);
@@ -6163,8 +6164,8 @@ export const studioModule = {
       if (nodesOpen && tab === 'fx') tab = 'nodes';
       nodesOpen = tab === 'nodes';
       root.classList.toggle('is-folded', folded_);
-      if (!topBar.firstChild || topBar.lang !== getLang()) {
-        topBar.lang = getLang();
+      if (!topBar.firstChild || topBar.lang !== langNow()) {
+        topBar.lang = langNow();
         const out = document.createElement('button');
         out.type = 'button';
         out.className = 'pp-out';

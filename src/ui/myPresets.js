@@ -1,6 +1,6 @@
 // "Salvar os meus presets" pras abas que não tinham: guarda a receita inteira
 // (a mesma do desfazer) neste navegador.
-import { getLang } from '../core/i18n.js';
+import { getLang, words, pick } from '../core/i18n.js';
 import { createSelect } from './controls/select.js';
 import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { pick: 'Meus presets', any: 'Preset', kata: 'Do Kata', mine: 'Meus', rename: 'Nome do preset', none: 'Escolher', save: 'Salvar', first: 'Salvar preset', del: 'Apagar', name: 'Meu preset {n}', saved: 'Preset salvo', full: 'Não coube. Apaga um preset antigo.' },
   en: { pick: 'My presets', any: 'Preset', kata: 'From Kata', mine: 'Mine', rename: 'Preset name', none: 'Choose', save: 'Save', first: 'Save preset', del: 'Delete', name: 'My preset {n}', saved: 'Preset saved', full: "It didn't fit. Delete an old preset." },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 /**
  * @param {object} o
@@ -47,7 +47,6 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
   const at = (v) => (/^m:\d+$/.test(v) ? list[Number(v.slice(2))] : null);
 
   const own = () => list.map((p, i) => ({ value: `m:${i}`, label: p.name }));
-  const pt = () => getLang() !== 'en';
 
   function apply(v) {
     const r = /^r:/.test(v) && ready.find(([k]) => `r:${k}` === v);
@@ -95,9 +94,9 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
     select() {
       if (!list.length && !ready.length) return null;
       const now = at(sel) || ready.some(([k]) => `r:${k}` === sel) ? sel : '';
-      const sets = (READY_GROUPS[id] || []).map(([p, e, ids]) => [pt() ? p : e, ids.split(' ')]);
+      const sets = (READY_GROUPS[id] || []).map(([p, e, ids]) => [pick([p, e]), ids.split(' ')]);
       const setOf = (k) => sets.findIndex(([, ids]) => ids.includes(k));
-      const kata = [...ready].sort((a, b) => setOf(a[0]) - setOf(b[0])).map(([k, p, e]) => ({ value: `r:${k}`, label: pt() ? p : e, group: sets[setOf(k)]?.[0] ?? (list.length ? tl('kata') : undefined) }));
+      const kata = [...ready].sort((a, b) => setOf(a[0]) - setOf(b[0])).map(([k, p, e]) => ({ value: `r:${k}`, label: pick([p, e]), group: sets[setOf(k)]?.[0] ?? (list.length ? tl('kata') : undefined) }));
       const mine = own().map((o) => (ready.length ? { ...o, group: tl('mine') } : o));
       return createSelect({
         arrows: true,

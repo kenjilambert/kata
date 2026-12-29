@@ -6,7 +6,7 @@ import { FINISH_RANGES, FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { activeBrand } from '../../core/brand.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
@@ -64,7 +64,7 @@ const L = {
     levels: 'Levels', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
     lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 const LOOP_SECONDS = 6;
 

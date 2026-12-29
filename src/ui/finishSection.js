@@ -4,7 +4,7 @@ import { createSwitchList } from './switchList.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
 import { switchPill } from '../modules/studio/fxRows.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words, say } from '../core/i18n.js';
 import { FINISH, FINISH_LIVE, FINISH_ZERO, FINISH_GROUPS, FINISH_READY, FINISH_NEEDS, finishOn, finishNeeds } from '../core/finish.js';
 
 const WORDS = {
@@ -18,7 +18,7 @@ let open = false; // fica como a pessoa deixou
 let group = '';
 
 export function createFinishSection({ state, update, rebuild, svg = false, over = false, extra = [], moves = () => true, hears = false }) {
-  const w = WORDS[getLang()] || WORDS.pt;
+  const w = words(WORDS);
   const en = getLang() === 'en' ? 1 : 0;
   let was = finishOn(state);
   const LIVE = FINISH_LIVE.map(([k]) => k);
@@ -26,7 +26,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
   const list = createSwitchList({
     id: 'finish' + (over ? '-over' : ''),
     defs: [...FINISH, ...FINISH_LIVE.filter(([k]) => hears || k !== 'fHear')].map(([k, pt, eng, min, max, unit, luck]) => ({
-      k, label: en ? eng : pt, min, max, unit, def: FINISH_ZERO[k],
+      k, label: say(en ? eng : pt), min, max, unit, def: FINISH_ZERO[k],
       // nasce no meio do que já fica bonito
       start: luck ? Math.round((luck[0] + luck[1]) / 2) : Math.round(max / 2),
       plain: PLAIN.has(k), kid: k in FINISH_NEEDS, flat: k === 'fFps', look: LOOK[k],
@@ -56,7 +56,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     head.type = 'button';
     head.className = 'da-fold-head';
     const name = document.createElement('span');
-    name.textContent = en ? eng : pt;
+    name.textContent = say(en ? eng : pt);
     const count = document.createElement('span');
     count.className = 'da-fold-now';
     head.append(name, count);
@@ -78,7 +78,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
         const want = n > 0 || list.waiting(keys);
         wrap.classList.toggle('has-sw', want);
         if (!want) return (sw?.remove(), (sw = null));
-        const next = switchPill(n > 0, en ? eng : pt, (on) => (list.turnAll(keys, on), wrap.querySelector(':scope > .fx-sw')?.focus({ preventScroll: true })));
+        const next = switchPill(n > 0, say(en ? eng : pt), (on) => (list.turnAll(keys, on), wrap.querySelector(':scope > .fx-sw')?.focus({ preventScroll: true })));
         sw ? sw.replaceWith(next) : wrap.append(next);
         sw = next;
       },
@@ -99,7 +99,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'da-chip';
-    b.textContent = en ? eng : pt;
+    b.textContent = say(en ? eng : pt);
     // clicar no que já está ligado desliga; o movimento da pessoa fica
     b.addEventListener('click', () => {
       const off = isReady(set);

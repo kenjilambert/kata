@@ -2,7 +2,7 @@
 // embaixo e um ajuste por vez, como nos apps de foto. Aqui só moram as peças
 // (faixa, fichas, folha); os controles são os mesmos do computador.
 
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 
 export const PHONE = '(max-width: 768px)';
 
@@ -103,7 +103,7 @@ export function pageTabs(bar, right = 0) {
   const paint = () => {
     const at = !b.hidden && end();
     b.classList.toggle('is-end', at);
-    b.setAttribute('aria-label', (MORE[getLang()] || MORE.pt)[+at]);
+    b.setAttribute('aria-label', (words(MORE))[+at]);
   };
   const fit = () => {
     if (!bar.isConnected) return;

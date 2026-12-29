@@ -26,7 +26,7 @@ import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { extractPaletteFromBlob } from '../../core/imagePalette.js';
 import { sampleImageGrid } from '../../core/imageSampling.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
@@ -64,7 +64,7 @@ const L = {
   pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem' },
   en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image" },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 // creme da marca: vai atrás do que sai sem fundo e sumiria no escuro
 const CREAM = '#f1eec0';

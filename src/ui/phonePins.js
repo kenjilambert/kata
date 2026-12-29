@@ -1,7 +1,7 @@
 // Studio sempre à vista no celular: um botão fixo no canto de baixo, ao alcance
 // do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
 // ficam a Galeria e o idioma, que se usam bem menos.
-import { t, getLang, onLangChange } from '../core/i18n.js';
+import { t, onLangChange, words, langNow, LANGS } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { studio: 'Studio', gallery: 'Galeria' },
   en: { studio: 'Studio', gallery: 'Gallery' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const SAVED = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
 
 const FIND = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5 5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>';
@@ -65,19 +65,19 @@ export function dressModePanel(panel, logo, close) {
   head.append(find);
   const langs = document.createElement('div');
   langs.className = 'mode-langs';
-  for (const id of ['pt', 'en']) {
+  for (const [id, short, name] of LANGS) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.lang = id;
-    b.textContent = id.toUpperCase();
-    b.setAttribute('aria-label', id === 'pt' ? 'Português' : 'English');
+    b.textContent = short;
+    b.setAttribute('aria-label', name);
     b.addEventListener('click', () => document.querySelector(`.lang-button[lang^="${id}"]`)?.click());
     langs.append(b);
   }
   const paint = () => {
     gallery.lastChild.textContent = tl('gallery');
     find.lastChild.textContent = findLabel();
-    for (const b of langs.children) b.setAttribute('aria-pressed', String(b.dataset.lang === (getLang() === 'en' ? 'en' : 'pt')));
+    for (const b of langs.children) b.setAttribute('aria-pressed', String(b.dataset.lang === langNow()));
   };
   paint();
   onLangChange(paint);

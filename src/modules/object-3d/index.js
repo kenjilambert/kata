@@ -12,7 +12,7 @@ import { createPad } from '../../ui/controls/pad.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
-import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -132,7 +132,7 @@ forTouch(L, {
   pt: { handHint: 'Arraste uma camada pra girar.', push: 'Empurrar com o dedo', pushHint: 'Arraste o dedo no objeto: as peças perto dele saem e voltam como mola.' },
   en: { handHint: 'Drag a layer to turn it.', push: 'Push with your finger', pushHint: 'Drag your finger over the object: the pieces near it pop out and spring back.' },
 });
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
+const tl = (k) => words(L)[k] ?? k;
 
 const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },

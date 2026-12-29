@@ -1,6 +1,6 @@
 // Tudo que o Dataviz sabe virar além de PNG, SVG, GIF e vídeo: papel, camadas,
 // objeto 3D, página que responde ao mouse e a tabela já arrumada.
-import { getLang } from '../../core/i18n.js';
+import { getLang, words } from '../../core/i18n.js';
 import { createButton } from '../../ui/controls/button.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -23,7 +23,7 @@ const L = {
     paper: 'Paper', save: 'Save', busy: 'Building…', fail: 'Couldn’t save it. Try again.', light: 'This look is made of light, so height followed brightness.', l_bg: 'Background', l_art: 'Drawing', l_text: 'Text', l_done: 'With finishing', wide: 'Width', table: 'See the table', more: 'Showing the first {n} of {all} rows.',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 /** Um mapa da imagem: em cada casinha, qual peça está ali. */

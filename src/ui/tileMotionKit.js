@@ -1,7 +1,7 @@
 // A seção Movimento do Azulejo e do Mosaico: as duas dividem o mesmo motor
 // (core/tileMotion.js), os mesmos ajustes e os mesmos botões de vídeo e GIF.
 import { steadyRecorder } from '../core/film.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { createTileMotion, motionState, MOVES, ORDERS, FEEL, REACH } from '../core/tileMotion.js';
 import { downloadBlob } from '../core/export.js';
 import { videoSize, sizeFor } from '../core/exportSize.js';
@@ -30,7 +30,7 @@ const L = {
     video: 'Video', gif: 'GIF', recording: 'Recording {n}%', making: 'Building…', fail: "Couldn't record it. Try again.",
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
 
 export const pickMotion = () => ({ ...motionState });

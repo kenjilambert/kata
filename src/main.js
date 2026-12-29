@@ -11,7 +11,7 @@ import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
 import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
-import { t, getLang, setLang, onLangChange, readStoredLang, AVAILABLE_LANGS } from './core/i18n.js';
+import { t, setLang, onLangChange, readStoredLang, LANGS, pick, langNow, readyLang } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator } from './core/gallery.js';
 import { watchGallery } from './core/folder.js';
@@ -30,6 +30,8 @@ import { initFigmaBar } from './ui/figmaBar.js';
 const openOpening = () => showOpening(answerGuide);
 if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a abertura dele
 
+// em japonês, o dicionário chega antes do primeiro texto
+await readyLang().catch(() => {});
 initCustomCursor();
 initPress();
 initHoldPlace();
@@ -248,7 +250,11 @@ setInterval(() => {
   updateLogoAndFavicon();
 }, 110);
 
-const nameTab = () => (document.title = getLang() === 'en' ? 'Kata: pattern, dither and geometric art generator' : 'Kata: gerador de padrões, dither e arte geométrica');
+const nameTab = () => {
+  document.title = pick(['Kata: gerador de padrões, dither e arte geométrica', 'Kata: pattern, dither and geometric art generator']);
+  const h = document.querySelector('h1.visually-hidden');
+  if (h) h.textContent = document.title;
+};
 // o título em português do HTML é o que a busca indexa pra este endereço (o robô
 // navega em inglês); a versão em inglês mora em /en/
 if (readStoredLang()) nameTab(); // já escolheu um idioma: não é robô
@@ -319,18 +325,20 @@ initAccount();
 function renderLangSwitcher() {
   const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));
   langSwitcherEl.innerHTML = '';
-  AVAILABLE_LANGS.forEach((lang) => {
+  LANGS.forEach(([lang, short, name]) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'lang-button';
-    btn.textContent = lang.toUpperCase();
-    btn.classList.toggle('active', lang === getLang());
-    btn.setAttribute('aria-pressed', String(lang === getLang()));
+    btn.textContent = short;
+    btn.title = name;
+    btn.setAttribute('aria-label', name);
+    btn.classList.toggle('active', lang === langNow());
+    btn.setAttribute('aria-pressed', String(lang === langNow()));
     btn.setAttribute('lang', lang === 'pt' ? 'pt-BR' : lang);
     btn.addEventListener('click', () => setLang(lang));
     langSwitcherEl.appendChild(btn);
   });
-  const [from, to] = [before, AVAILABLE_LANGS.indexOf(getLang())].map((i) => langSwitcherEl.children[i]);
+  const [from, to] = [before, LANGS.findIndex(([l]) => l === langNow())].map((i) => langSwitcherEl.children[i]);
   slidePill(from, to);
 }
 

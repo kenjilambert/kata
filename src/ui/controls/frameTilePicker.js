@@ -3,7 +3,7 @@
 // story...) em vez de só um texto num <select>, e o rótulo embaixo mostra
 // o tamanho final em pixels. Inspirado no seletor de formato do
 // playgrnd.tools, no estilo visual do Kata (pílulas, cores do tema).
-import { t, getLang } from '../../core/i18n.js';
+import { t, getLang, words } from '../../core/i18n.js';
 import { FILL_VALUE } from '../fillFormat.js';
 
 const TILE_BOX = 20;
@@ -18,7 +18,7 @@ const L = {
 // como label — aí tooltip e leitor de tela ficavam sem o nome
 function fullName(opt) {
   if (opt.label && opt.label !== opt.caption) return opt.label;
-  const local = (L[getLang()] || L.pt)[opt.value];
+  const local = words(L)[opt.value];
   if (local) return local;
   const key = opt.value === FILL_VALUE ? 'gradientFrameFull' : `exportFrame_${opt.value}`;
   const name = t(key);

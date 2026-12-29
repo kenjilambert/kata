@@ -2,7 +2,7 @@ import { askDaily } from '../../core/daily.js';
 // Aba Galeria: tudo o que a pessoa guardou nas outras abas (botão marcador
 // ao lado do Histórico; no Azulejo, ao lado de "Estou com sorte"). Clicar
 // numa peça abre ela de novo, editável, na aba de onde veio.
-import { getLang, onLangChange, t } from '../../core/i18n.js';
+import { onLangChange, t, words, dateLang } from '../../core/i18n.js';
 import { listGallery, removeFromGallery, onGalleryChange, renameInGallery, setPendingOpen, openTab } from '../../core/gallery.js';
 import { exportGallery, importGallery } from '../../core/galleryBackup.js';
 import { canFolder, folderState, pickFolder, allowFolder, dropFolder, onFolderChange, uncopied, markCopied } from '../../core/folder.js';
@@ -88,7 +88,7 @@ const L = {
     fail: "Couldn't open the gallery in this browser.",
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 // mesma ordem e mesmas cores das abas no topo (vermelho/azul revezando)
 const TABS = [
@@ -268,8 +268,8 @@ export const galleryModule = {
       search.placeholder = tl('find');
       search.setAttribute('aria-label', tl('find'));
       search.hidden = items.length < 4 && !query;
-      const fmt = new Intl.DateTimeFormat(getLang() === 'en' ? 'en' : 'pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const long = new Intl.DateTimeFormat(getLang() === 'en' ? 'en' : 'pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+      const fmt = new Intl.DateTimeFormat(dateLang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const long = new Intl.DateTimeFormat(dateLang(), { day: 'numeric', month: 'long', year: 'numeric' });
       const visible = (it) => (filter === 'all' || it.tab === filter) && (!query.trim() || matches(query, it.name, tabName(it.tab), fmt.format(it.createdAt), long.format(it.createdAt)));
       const shown = new Set(items.filter(visible).map((it) => String(it.id)));
       for (const card of grid.children) if (card.dataset.key && !shown.has(card.dataset.key)) ghostOut(card);

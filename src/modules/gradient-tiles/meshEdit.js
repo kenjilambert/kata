@@ -1,10 +1,10 @@
 // Os pontos do mesh por cima da imagem: arrasta, gira, estica, apaga. É só
 // página (não sai no PNG nem no vídeo).
-import { getLang } from '../../core/i18n.js';
+import { getLang, words } from '../../core/i18n.js';
 import { MAX_KNOTS, knot } from './mesh.js';
 
 const L = { pt: { dot: 'Ponto de cor', grip: 'Girar e esticar' }, en: { dot: 'Color point', grip: 'Turn and stretch' } };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 /**
  * @param {object} o

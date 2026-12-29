@@ -4,7 +4,7 @@ import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, words } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -72,7 +72,7 @@ const L = {
     pngFail: "Couldn't make the image. Try a smaller size.",
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
+const tl = (k) => words(L)[k] ?? k;
 
 // pedido que perdeu a vez (outro clique, troca de fonte, saiu da aba)
 const isAbort = (err) => err?.name === 'AbortError';

@@ -1,12 +1,12 @@
 // Os dois primeiros Tabs da página: pular o topo e cair direto nos controles
 // ou na arte. Só aparecem pra quem navega pelo teclado.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 
 const L = {
   pt: { panel: 'Ir pros controles', stage: 'Ir pra arte', panelName: 'Controles', stageName: 'Arte' },
   en: { panel: 'Skip to the controls', stage: 'Skip to the art', panelName: 'Controls', stageName: 'Artwork' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const STAGE = '#app :is(.mo-stage, .gi-stage)';
 const find = {
   stage: () => document.querySelector(STAGE),

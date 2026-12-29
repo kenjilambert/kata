@@ -1,14 +1,14 @@
 // Instalar o Kata como aplicativo. O botão só aparece onde dá: no Chrome, Edge
 // e Android abre a janela do navegador; no iPhone, que não tem essa janela,
 // diz onde fica a opção.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 import { showToast } from './toast.js';
 
 const L = {
   pt: { go: 'Instalar o Kata', ios: 'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.', done: 'Kata instalado' },
   en: { go: 'Install Kata', ios: 'In Safari, tap Share, then Add to Home Screen.', done: 'Kata installed' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const buttons = new Set();
 let offer = null;
 const inApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

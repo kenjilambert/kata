@@ -1,7 +1,7 @@
 // Abertura: um mural de quadrados grandes, cada um com uma arte viva de uma
 // aba. As artes trocam em corte seco, em onda, e clicar num deles abre aquela aba. Aparece uma vez,
 // pergunta se a pessoa já conhece o Kata, e fica anotado no navegador dela.
-import { getLang, setLang, onLangChange } from '../core/i18n.js';
+import { getLang, setLang, onLangChange, words, langNow, LANGS } from '../core/i18n.js';
 import { setPendingImage } from '../core/gallery.js';
 import { ART, INKS, C, R, hash } from './muralArt.js';
 
@@ -22,7 +22,7 @@ const L = {
     hint: 'Or click any piece on the wall to open it.', hintTouch: 'Or tap any piece on the wall to open it.',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 export function wantsOpening() {
   if (/^#[\w-]+(=|$)/.test(location.hash)) return false; // link: a pessoa veio ver a arte
@@ -46,10 +46,10 @@ export function showOpening(done) {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'opening-name');
-  root.innerHTML = '<canvas aria-hidden="true"></canvas><section class="opening-card"><h2 id="opening-name">Kata</h2><p class="opening-say"></p><p class="opening-free"></p><button type="button" class="opening-photo"></button><input type="file" accept="image/*,video/*" hidden><button type="button" class="opening-first"></button><button type="button" class="opening-known"></button><div class="opening-foot"><p><span></span> <a></a></p><div class="opening-langs" role="group" aria-label="Idioma / Language"><button type="button" lang="pt-BR">PT</button><button type="button" lang="en">EN</button></div></div></section>';
+  root.innerHTML = '<canvas aria-hidden="true"></canvas><section class="opening-card"><h2 id="opening-name">Kata</h2><p class="opening-say"></p><p class="opening-free"></p><button type="button" class="opening-photo"></button><input type="file" accept="image/*,video/*" hidden><button type="button" class="opening-first"></button><button type="button" class="opening-known"></button><div class="opening-foot"><p><span></span> <a></a></p><div class="opening-langs" role="group" aria-label="Idioma / Language">' + LANGS.map(([id, short, name]) => `<button type="button" lang="${id}" data-lang="${id}" aria-label="${name}">${short}</button>`).join('') + '</div></div></section>';
   const cv = root.firstChild;
   const card = root.lastChild;
-  const [photo, first, known, pt, en] = card.querySelectorAll('button');
+  const [photo, first, known, ...langs] = card.querySelectorAll('button');
   const what = card.querySelector('a');
   const file = card.querySelector('input');
   const g = cv.getContext('2d');
@@ -62,11 +62,9 @@ export function showOpening(done) {
     card.querySelector('.opening-foot span').textContent = tl(touch ? 'hintTouch' : 'hint');
     what.textContent = tl('what');
     what.href = tl('page');
-    pt.setAttribute('aria-pressed', String(getLang() !== 'en'));
-    en.setAttribute('aria-pressed', String(getLang() === 'en'));
+    for (const b of langs) b.setAttribute('aria-pressed', String(b.dataset.lang === langNow()));
   };
-  pt.addEventListener('click', () => setLang('pt'));
-  en.addEventListener('click', () => setLang('en'));
+  for (const b of langs) b.addEventListener('click', () => setLang(b.dataset.lang));
   words();
   const offLang = onLangChange(() => (words(), layout()));
   document.body.append(root);

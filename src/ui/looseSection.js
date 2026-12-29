@@ -2,7 +2,7 @@
 import { createSwitchList } from './switchList.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
-import { getLang } from '../core/i18n.js';
+import { getLang, words, say } from '../core/i18n.js';
 import { patternState } from '../core/patternState.js';
 import { LOOSE, looseOn, looseValue } from '../core/loose.js';
 
@@ -15,7 +15,7 @@ const PLAIN = ['size', 'turn', 'flat', 'grow'];
 const RANDOM = ['vary', 'tilt', 'slip', 'hole'];
 
 export function createLooseSection({ changed, rebuild, options = {} }) {
-  const w = WORDS[getLang()] || WORDS.pt;
+  const w = words(WORDS);
   const en = getLang() === 'en' ? 1 : 0;
   const get = (k) => looseValue(patternState.loose, k);
   const put = (patch) => (patternState.loose = { ...patternState.loose, ...patch });
@@ -24,7 +24,7 @@ export function createLooseSection({ changed, rebuild, options = {} }) {
   const list = createSwitchList({
     id: 'loose',
     defs: LOOSE.map(([k, pt, eng, def, min, max, unit, [lo, hi]]) => ({
-      k, label: en ? eng : pt, def, min, max, unit, start: Math.round((lo + hi) / 2),
+      k, label: say(en ? eng : pt), def, min, max, unit, start: Math.round((lo + hi) / 2),
       plain: PLAIN.includes(k), kid: k === 'waves' || k === 'aim', look: ['turn', 'aim'].includes(k) ? 'dial' : '',
     })),
     get,

@@ -1,7 +1,7 @@
 // Zoom, lugar e vistas direto na arte: rodinha dá zoom no ponto do mouse, dois
 // dedos também, arrastar muda de lugar, e uma barrinha de vidro no canto mostra
 // quanto de zoom tem. Cada aba diz como guarda isso.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 
 const WORDS = {
   pt: { less: 'Menos zoom', more: 'Mais zoom', home: 'Voltar ao começo', iso: 'Isométrica', top: 'De cima', front: 'De frente', side: 'De lado' },
@@ -12,7 +12,7 @@ const ICONS = {
   top: '<path d="M5 5h14v14H5z"/>',
   front: '<path d="M3 17h18M6 17V9h12v8"/>',
 };
-export const viewWord = (id) => (WORDS[getLang()] || WORDS.pt)[id];
+export const viewWord = (id) => (words(WORDS))[id];
 
 /**
  * @param {object} o

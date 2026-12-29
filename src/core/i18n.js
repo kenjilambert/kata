@@ -750,12 +750,13 @@ export function readStoredLang() {
 
 // Em que idioma abrir: o que a pessoa já escolheu, o do link (?lang=en, usado
 // pelas páginas em inglês), o do navegador. Quem não lê português cai no inglês.
+const known = (lang) => lang === 'ja' || !!STRINGS[lang];
 function firstLang() {
   const chosen = readStoredLang();
-  if (STRINGS[chosen]) return chosen;
+  if (known(chosen)) return chosen;
   if (typeof document === 'undefined') return 'pt'; // testes e workers
   const asked = new URLSearchParams(location.search).get('lang');
-  if (STRINGS[asked]) {
+  if (known(asked)) {
     try {
       localStorage.setItem(STORAGE_KEY, asked);
     } catch (err) {
@@ -763,7 +764,8 @@ function firstLang() {
     }
     return asked;
   }
-  return /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en';
+  const own = navigator.language || 'pt';
+  return /^pt/i.test(own) ? 'pt' : /^ja/i.test(own) ? 'ja' : 'en';
 }
 
 let currentLang = firstLang();
@@ -773,7 +775,7 @@ const listeners = new Set();
 // o sotaque certo, tradutor automático do navegador não oferece traduzir
 // inglês "pra inglês", e hifenização/aspas seguem a língua real da UI.
 // pt → pt-BR (o que o index.html já declarava); en → en.
-const HTML_LANG = { pt: 'pt-BR', en: 'en' };
+const HTML_LANG = { pt: 'pt-BR', en: 'en', ja: 'ja' };
 function syncDocumentLang(lang) {
   if (typeof document !== 'undefined') document.documentElement.lang = HTML_LANG[lang] ?? lang;
 }
@@ -790,18 +792,57 @@ forTouch(STRINGS, {
   en: { pasteHintStructure: 'The image becomes the icon.' },
 });
 
+// ---- japonês ----
+// Não tem tabela própria: é o texto em inglês procurado num dicionário só
+// (core/ja.js), que só baixa pra quem usa. Sem tradução, fica o inglês.
+let book = null;
+/** baixa o dicionário, se a língua aberta precisar dele. */
+export async function readyLang(lang = currentLang) {
+  if (lang === 'ja' && !book) book = (await import('./ja.js')).default;
+}
+/** um texto em inglês → como ele aparece na língua aberta. */
+export const say = (s) => (currentLang === 'ja' && book && typeof s === 'string' ? book[s] ?? s : s);
+/** [pt, en] → o texto na língua aberta. */
+export const pick = (pair) => (currentLang === 'pt' ? pair?.[0] : currentLang === 'ja' && book ? book[`@${pair?.[0]}|${pair?.[1]}`] ?? say(pair?.[1]) : pair?.[1]);
+// frase com número dentro: acha a tradução com marcadores e põe os números
+const phrase = (f) => (...a) => {
+  let key = '';
+  try {
+    key = f(...['{0}', '{1}', '{2}']);
+  } catch {}
+  const to = typeof key === 'string' && book?.[key];
+  return to ? to.replace(/\{(\d)\}/g, (_, i) => a[i] ?? '') : say(f(...a));
+};
+const deep = (v) => (typeof v === 'string' ? say(v) : typeof v === 'function' ? phrase(v) : Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v);
+const spoken = new WeakMap();
+/** { pt: {...}, en: {...} } → a tabela da língua aberta. */
+export function words(L) {
+  if (currentLang !== 'ja') return L[currentLang] || L.pt;
+  if (!book || typeof L.en === 'string' || Array.isArray(L.en)) return deep(L.en);
+  if (!spoken.has(L)) spoken.set(L, new Proxy(L.en, { get: (o, k) => (typeof o[k] === 'string' && book[`@${String(k)}|${o[k]}`]) || deep(o[k]) }));
+  return spoken.get(L);
+}
+
 export function t(key) {
-  return STRINGS[currentLang]?.[key] ?? STRINGS.pt[key] ?? key;
+  return words(STRINGS)[key] ?? STRINGS.pt[key] ?? key;
 }
 
+/** a língua em que os textos estão escritos no código: 'pt' ou 'en'. */
 export function getLang() {
-  return currentLang;
+  return currentLang === 'pt' ? 'pt' : 'en';
 }
+/** a língua que a pessoa escolheu: 'pt', 'en' ou 'ja'. */
+export const langNow = () => currentLang;
 
-export const AVAILABLE_LANGS = Object.keys(STRINGS);
+/** pra data e número por extenso. */
+export const dateLang = () => ({ pt: 'pt-BR', en: 'en-US', ja: 'ja-JP' })[currentLang];
+
+export const LANGS = [['pt', 'PT', 'Português'], ['en', 'EN', 'English'], ['ja', '日本', '日本語']];
 
 export function setLang(lang) {
-  if (!STRINGS[lang] || lang === currentLang) return;
+  if (!known(lang) || lang === currentLang) return;
+  // sem internet pra baixar o dicionário: continua na língua de antes
+  if (lang === 'ja' && !book) return readyLang(lang).then(() => setLang(lang), () => {});
   currentLang = lang;
   syncDocumentLang(lang);
   try {

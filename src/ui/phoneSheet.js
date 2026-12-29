@@ -3,7 +3,7 @@
 // novo recolhe. Vale pra toda aba com painel; o Studio tem a versão dele.
 // As abas refazem o painel inteiro a cada escolha: aqui nada sai do lugar, só
 // se marca o que está à mostra, e um observador remarca depois de cada volta.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { onLangChange, words, pick } from '../core/i18n.js';
 import { PHONE, PHONE_ICON, iconOnly, pageTabs } from './phone.js';
 
 const mq = window.matchMedia(PHONE);
@@ -22,7 +22,7 @@ const L = {
     loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 
 const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const I = {
@@ -151,7 +151,7 @@ function mountSheet(panel, id) {
   const press = (sel) => panel.querySelector('.ob-dock ' + sel)?.click();
   let undo, redo, saveBtn;
   function buildTop() {
-    grab.setAttribute('aria-label', getLang() === 'en' ? 'Close menu' : 'Fechar menu');
+    grab.setAttribute('aria-label', pick(['Fechar menu', 'Close menu']));
     undo = iconOnly(PHONE_ICON.undo, tl('undo'), () => press('.kh-back'));
     redo = iconOnly(PHONE_ICON.redo, tl('redo'), () => press('.kh-forward'));
     saveBtn = make('button', 'pp-out', tl('save'));

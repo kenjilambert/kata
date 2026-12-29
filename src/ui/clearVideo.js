@@ -1,6 +1,6 @@
 // Vídeo sem fundo: MP4 não guarda transparência, então sai um PNG por quadro,
 // num .zip, que o After e o Premiere abrem como um vídeo só.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { filmFrames } from '../core/film.js';
 import { downloadBlob } from '../core/export.js';
 import { createButton } from './controls/button.js';
@@ -21,7 +21,7 @@ const L = {
     fail: "Couldn't record it. Try again.",
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 let fps = 30;
 let busy = false;
 

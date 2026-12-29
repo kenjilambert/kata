@@ -1,7 +1,7 @@
 // Dois jeitos rápidos de fazer o que a aba já sabe: o botão direito em cima da
 // imagem (o que dá pra fazer com ela) e a busca geral (Ctrl+K), que acha modo,
 // ação, efeito e controle pelo nome.
-import { getLang } from '../core/i18n.js';
+import { getLang, words, pick } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
 import { isDesktop } from '../core/desktop.js';
@@ -14,7 +14,7 @@ const L = {
   pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
   en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 export const findLabel = () => tl('find');
 
 const make = (tag, cls, text) => {
@@ -174,7 +174,7 @@ async function putInStudio(id) {
 }
 async function studioEffects() {
   const { EFFECTS, GROUPS } = await import('../modules/studio/effects.js');
-  const nm = (n) => n?.[getLang() === 'en' ? 1 : 0] || '';
+  const nm = (n) => pick(n) || '';
   return EFFECTS.map((e) => ({ name: nm(e.n), note: `Studio, ${nm(GROUPS.find(([g]) => g === e.g)?.slice(1))}`, words: EFFECT_WORDS[e.id], run: () => putInStudio(e.id) }));
 }
 

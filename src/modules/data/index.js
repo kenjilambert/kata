@@ -11,7 +11,7 @@ import { CAMERA, VIEWS, ZOOM, cameraOf, panBy, zoomAt } from './camera.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { rollFinish, FINISH_ZERO } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, pick } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
@@ -115,7 +115,7 @@ function headNow(k) {
   if (S[k] != null) return S[k];
   if (S.data) return '';
   const c = CHARTS[S.chart];
-  if (k === 'sub' && c?.sub && c.sample === S.sample) return c.sub[getLang() === 'en' ? 1 : 0];
+  if (k === 'sub' && c?.sub && c.sample === S.sample) return pick(c.sub);
   return rawTable()[k] || '';
 }
 const fontNow = (f) => (f && hasFont(f) ? fontCss(f, FONT) : '');
@@ -452,7 +452,7 @@ export const dataModule = {
       const sampleSel = createSelect({
         label: tl('sample'),
         value: S.data ? 'own' : S.sample,
-        options: [...(S.data ? [{ value: 'own', label: tl('own') }] : []), ...Object.entries(SAMPLES).map(([k, s]) => ({ value: k, label: s.name[getLang() === 'en' ? 1 : 0] }))],
+        options: [...(S.data ? [{ value: 'own', label: tl('own') }] : []), ...Object.entries(SAMPLES).map(([k, s]) => ({ value: k, label: pick(s.name) }))],
         onChange: (v) => {
           if (v === 'own') return;
           history.record();
@@ -680,7 +680,7 @@ export const dataModule = {
         const isOpen = now === group;
         const box = make('div', 'da-family' + (isOpen ? ' is-open' : ''));
         const worn = VISUALS.find(([id]) => id === S.look && ids.includes(id));
-        const head = make('button', 'da-fold-head', make('span', '', tl('lk_' + group)), make('span', 'da-fold-now', worn ? worn[getLang() === 'en' ? 2 : 1] : ''));
+        const head = make('button', 'da-fold-head', make('span', '', tl('lk_' + group)), make('span', 'da-fold-now', worn ? pick([worn[1], worn[2]]) : ''));
         head.setAttribute('aria-expanded', String(isOpen));
         head.addEventListener('click', () => ((open.looks = isOpen ? '' : group), buildSidebar()));
         box.append(head);
@@ -705,7 +705,7 @@ export const dataModule = {
           const worn = wear(D.fresh(), id);
           queue.push({ c, b, key, more: { ...worn, background: bg, colors, opts: worn.opts, dressed: true, ...(S.data ? {} : { table: once(`${sample}|${getLang()}`, () => sampleTable(sample, getLang())), map: { name: -1, group: -1, vals: [], ...CHARTS[v.chart].map } }) } });
         } else b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : '');
-        b.append(c, make('span', '', getLang() === 'en' ? en : pt));
+        b.append(c, make('span', '', pick([pt, en])));
         b.addEventListener('click', () => {
           history.record();
           mine.clear();

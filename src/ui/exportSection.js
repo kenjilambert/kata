@@ -1,6 +1,6 @@
 // Seção "Exportar" igual em toda aba: tamanho da imagem, tamanho do vídeo e
 // "Levar pra Textura". Os botões PNG e Vídeo continuam na barra de baixo.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { createSection } from './controls/section.js';
 import { createSegmented } from './controls/segmented.js';
 import { createButton } from './controls/button.js';
@@ -16,7 +16,7 @@ const L = {
   pt: { sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda. Guarda o fundo transparente.', t_jpg: 'O mais leve pra mandar e postar. Não guarda transparência.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
   en: { sizeTop: 'The most this device can handle.', material: '3D material', type: 'Image type', t_png: 'No quality loss. Keeps a transparent background.', t_jpg: 'The lightest to send and post. No transparency.', t_webp: 'Light and transparent, good for websites.', clear: 'Transparent background', title: 'Export', yours: 'What you make is yours. Use it in paid work, no credit needed.', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 let collapsed = null; // a pessoa ainda não abriu nem fechou
 
 /**

@@ -1,7 +1,7 @@
 // A barra de baixo do Kata dentro do Figma. À esquerda, o que entra: a camada
 // selecionada, as cores dela ou a peça pra continuar. À direita, o que sai.
 import { isFigma, onFigma, toFigma, bytesToBlob, fitSize, target, initFigma } from '../core/figma.js';
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 import { rememberPhoto, lastPhoto } from '../core/lastPhoto.js';
 import { setBrand } from '../core/brand.js';
@@ -20,7 +20,7 @@ const L = {
     empty: 'This layer can’t become an image. Select another one.', fail: 'Couldn’t place it in Figma. Try again or use a smaller size.', video: 'Figma didn’t take the video. Video needs a paid Figma plan; GIF works on any plan.', size: 'Resize the window',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const make = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;

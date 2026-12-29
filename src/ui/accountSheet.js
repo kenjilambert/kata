@@ -1,6 +1,6 @@
 // Janela da conta: entrar com digital, rosto, PIN ou uma rede; ver o que está
 // guardado; sair e apagar. O botão do topo e o do menu do celular abrem ela.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { getLang, onLangChange, words } from '../core/i18n.js';
 import { account, onAccount, onEnter, loadAccount, sync, canPasskey, createPasskey, usePasskey, makeCode, useCode, askLetter, openLetter, openNet, rename, leaveAccount, eraseAccount, isIn, startLink, linkSign, approveLink } from '../core/account.js';
 import { showToast } from './toast.js';
 import { isDesktop } from '../core/desktop.js';
@@ -36,7 +36,7 @@ const L = {
   },
 };
 export const accountText = (k, ...a) => {
-  const v = (L[getLang()] || L.pt)[k];
+  const v = words(L)[k];
   return typeof v === 'function' ? v(...a) : v;
 };
 const tl = accountText;

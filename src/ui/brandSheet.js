@@ -1,5 +1,5 @@
 // Janela "Minha marca": cores, fonte e logo de uma vez, pra todas as abas.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { getBrand, setBrand } from '../core/brand.js';
 import { savePhoto, loadPhoto, shrinkPhoto } from '../core/photos.js';
 import { addFont, loadFonts, ownFonts, fontCss } from '../core/fonts.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { title: 'Minha marca', hint: 'Vale em todas as abas. Fica guardada só neste navegador.', name: 'Nome', colors: 'Cores', bg: 'Fundo', add: 'Adicionar cor', drop: 'Remover cor', color: 'Cor', font: 'Fonte dos textos', kata: 'A do Kata', sendFont: 'Enviar fonte', logo: 'Logo', sendLogo: 'Enviar logo', swapLogo: 'Trocar logo', take: 'Usar as cores da tela', save: 'Usar minha marca', off: 'Desligar a marca', cancel: 'Fechar', fontBad: 'Não consegui abrir essa fonte.', logoBad: 'Não consegui abrir esse logo.', done: 'Sua marca está em todas as abas' },
   en: { title: 'My brand', hint: 'Works in every tab. Kept only in this browser.', name: 'Name', colors: 'Colors', bg: 'Background', add: 'Add color', drop: 'Remove color', color: 'Color', font: 'Text font', kata: "Kata's own", sendFont: 'Upload font', logo: 'Logo', sendLogo: 'Upload logo', swapLogo: 'Change logo', take: 'Use the colors on screen', save: 'Use my brand', off: 'Turn brand off', cancel: 'Close', fontBad: "Couldn't open that font.", logoBad: "Couldn't open that logo.", done: 'Your brand is in every tab' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const make = (tag, cls = '', ...kids) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;

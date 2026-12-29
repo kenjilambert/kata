@@ -1,13 +1,13 @@
 // Modo palco: a arte na tela inteira, sem menu, trocando de cena na batida.
 // Manda nele o teclado, o toque ou uma controladora MIDI. A peça que estava
 // aberta volta igual na saída.
-import { getLang } from '../../core/i18n.js';
+import { getLang, words } from '../../core/i18n.js';
 
 const L = {
   pt: { touch: 'Deslize pro lado pra trocar a cena. Toque pra ver os botões.', scene: 'Cena', every: 'Troca a cada', beats: 'batidas', secs: 'segundos', auto: 'Trocar sozinho', prev: 'Cena anterior', next: 'Próxima cena', mic: 'Ouvir o microfone', music: 'Tocar uma música', mute: 'Parar o som', out: 'Sair do palco', midi: 'Controladora', noMidi: 'Ligar controladora MIDI', midiFail: 'Nenhuma controladora MIDI encontrada', keys: 'Setas trocam a cena. 1 a 9 vão direto. Espaço pausa a troca. Esc sai.', deaf: 'Não consegui abrir esse som' },
   en: { touch: 'Swipe sideways to change the scene. Tap to see the buttons.', scene: 'Scene', every: 'Changes every', beats: 'beats', secs: 'seconds', auto: 'Change by itself', prev: 'Previous scene', next: 'Next scene', mic: 'Listen to the mic', music: 'Play a song', mute: 'Stop the sound', out: 'Leave the stage', midi: 'Controller', noMidi: 'Connect a MIDI controller', midiFail: 'No MIDI controller found', keys: 'Arrows change the scene. 1 to 9 jump. Space holds the change. Esc leaves.', deaf: "Couldn't open that sound" },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const icon = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">${d}</svg>`;
 const ICON = {
   prev: icon('<path d="M15 5l-7 7 7 7"/>'),

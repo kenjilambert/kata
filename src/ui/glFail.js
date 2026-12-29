@@ -1,7 +1,7 @@
 // Aviso no lugar da imagem quando a placa de vídeo não desenha: o navegador
 // não liga o WebGL (ou bloqueou depois de uma queda), ou a placa desistiu no
 // meio. Em vez de tela vazia, diz o que houve e oferece recarregar.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { createButton } from './controls/button.js';
 
 const L = {
@@ -26,7 +26,7 @@ export function showGlFail(wrap, kind = 'fail') {
     setTimeout(() => wrap.isConnected && window.dispatchEvent(new Event('kata:remount')), 500);
     return;
   }
-  const tl = (k) => (L[getLang()] || L.pt)[k];
+  const tl = (k) => words(L)[k];
   wrap.classList.add('gl-fail');
   wrap.textContent = '';
   const msg = document.createElement('p');

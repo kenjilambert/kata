@@ -5,7 +5,7 @@ import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { createStageView } from '../../ui/stageView.js';
 import { createPad } from '../../ui/controls/pad.js';
-import { t, getLang, onLangChange } from '../../core/i18n.js';
+import { t, getLang, onLangChange, words } from '../../core/i18n.js';
 import { randomSeed } from '../../core/seed.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -164,7 +164,7 @@ const L = {
     pngFail: "Couldn't make the image. Try a smaller size.",
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
+const tl = (k) => words(L)[k] ?? L.pt[k] ?? k;
 
 function webcamErrorText(err) {
   const name = err?.name;

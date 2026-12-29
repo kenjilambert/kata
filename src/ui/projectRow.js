@@ -1,5 +1,5 @@
 // "Salvar projeto" e "Abrir projeto": a peça inteira num arquivo do computador.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { isDesktop } from '../core/desktop.js';
 import { withWhy } from '../core/whyFailed.js';
 import { downloadBlob } from '../core/export.js';
@@ -19,7 +19,7 @@ const L = {
     bad: 'This file isn’t a Kata project.', failS: 'Couldn’t save the project', failO: 'Couldn’t open the project',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 export const projectWord = tl;
 const fail = (k, err) => (console.error(err), showToast(withWhy(tl(k), err, getLang()), { kind: 'error', duration: 6000 }));
 

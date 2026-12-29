@@ -1,7 +1,7 @@
 // Espera com a cara do Kata: peças que giram, retícula que cresce em onda,
 // barras de som. Só transform e opacity, em divs: continua andando mesmo com a
 // página ocupada desenhando um PNG. Rápido demais não aparece (nada pisca).
-import { getLang } from '../core/i18n.js';
+import { pick } from '../core/i18n.js';
 
 const COUNT = { tiles: 4, dots: 9, bars: 4 };
 const KIND = { sound: 'bars', data: 'bars', video: 'dots', texture: 'dots', gradient: 'dots', studio: 'dots' };
@@ -31,7 +31,7 @@ export function showWhile(promise, host, kind = 'tiles', delay = 220) {
     box.setAttribute('role', 'status');
     const say = document.createElement('span');
     say.className = 'visually-hidden';
-    say.textContent = getLang() === 'en' ? 'Loading' : 'Carregando';
+    say.textContent = pick(['Carregando', 'Loading']);
     box.append(createLoader(kind), say);
     host.append(box);
   }, delay);
@@ -56,7 +56,7 @@ export async function loadHeavy(kind) {
     box = document.createElement('div');
     box.className = 'kl-over kl-late';
     box.setAttribute('role', 'status');
-    box.setAttribute('aria-label', getLang() === 'en' ? 'Loading' : 'Carregando');
+    box.setAttribute('aria-label', pick(['Carregando', 'Loading']));
     box.append(createLoader(kind));
     document.body.append(box);
     await frames(2);

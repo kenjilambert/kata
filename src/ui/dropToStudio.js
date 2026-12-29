@@ -1,6 +1,6 @@
 // Soltar uma foto ou vídeo em qualquer aba abre no Studio. As abas que já
 // sabem o que fazer com o arquivo (Textura, Objeto, Fontes, Studio) mandam nele.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 import { showToast } from './toast.js';
 import { bringProject, isProject } from './projectRow.js';
@@ -9,7 +9,7 @@ const L = {
   pt: { drop: 'Solte pra abrir no Studio', bad: 'Aqui entra foto ou vídeo.' },
   en: { drop: 'Drop to open in Studio', bad: 'Drop a photo or a video here.' },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const OWN = ['texture', 'object', 'type', 'studio'];
 
 /** @param {() => string} current  id da aba aberta */

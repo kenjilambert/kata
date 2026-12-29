@@ -1,7 +1,7 @@
 // Inclinar o celular muda o olhar, como o mouse no computador. O iPhone só
 // libera o sensor depois de um toque da pessoa: aí aparece um botão em cima da
 // imagem, uma vez.
-import { getLang } from '../../core/i18n.js';
+import { getLang, words } from '../../core/i18n.js';
 
 const KEY = 'kata-inclinar';
 const REACH = 22; // graus de cada lado até a borda da imagem
@@ -52,7 +52,7 @@ export function createTilt({ stage, wanted, move }) {
       button = document.createElement('button');
       button.type = 'button';
       button.className = 'ph-tilt';
-      button.textContent = L[getLang()] || L.pt;
+      button.textContent = words(L);
       button.addEventListener('pointerdown', (e) => e.stopPropagation());
       button.addEventListener('click', ask);
       stage.appendChild(button);

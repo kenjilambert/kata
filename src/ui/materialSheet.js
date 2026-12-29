@@ -1,6 +1,6 @@
 // "Material pra 3D": a arte vira cor, relevo, altura, aspereza, metal e sombra
 // dos vãos, com a prévia na luz, pra abrir no Blender, Unity, Unreal ou Godot.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { createSlider } from './controls/slider.js';
 import { createSegmented } from './controls/segmented.js';
 import { createToggleSwitch } from './controls/toggleSwitch.js';
@@ -33,7 +33,7 @@ const L = {
     readme: 'Material made in Kata, kata.kenjilambert.com\n\nBaseColor: color. Use as sRGB in your 3D app.\nNormal: relief ({gl}). Use as Non-Color.\nHeight: 16-bit height. Non-Color. For Displacement, start at 0.02.\nRoughness: Non-Color.\nMetallic: Non-Color.\nAO: shadow in the gaps. Non-Color.\n\nUse it however you like, paid work included.\n',
   },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 const make = (tag, cls = '', ...kids) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;

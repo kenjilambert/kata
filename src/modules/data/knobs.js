@@ -1,6 +1,6 @@
 // Cada peça de luz chama o ajuste pelo que ele faz nela, e vai só até onde muda alguma coisa.
 // [português, inglês, menor, maior]: sem limite, vale o de sempre.
-import { getLang } from '../../core/i18n.js';
+import { getLang, pick } from '../../core/i18n.js';
 
 export const PIECES = {
   fans: { rills: ['Dobras', 'Folds', 2, 40], overlap: ['Um por cima do outro', 'Overlap'], tall: ['Distância da sombra', 'Shadow distance'], shine: ['Contraste da dobra', 'Fold contrast'] },
@@ -45,5 +45,5 @@ export const PIECES = {
 /** Nome e limites de um ajuste nesta peça, ou null pra usar os de sempre. */
 export function pieceOption(chart, k) {
   const p = PIECES[chart]?.[k];
-  return p ? { name: p[getLang() === 'en' ? 1 : 0], range: p.length > 2 ? [p[2], p[3]] : null } : null;
+  return p ? { name: pick(p), range: p.length > 2 ? [p[2], p[3]] : null } : null;
 }

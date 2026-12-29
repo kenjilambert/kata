@@ -5,7 +5,7 @@ import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
-import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -144,7 +144,7 @@ forTouch(L, {
   pt: { reactHint: 'Um desenho que cresce sozinho. Arraste o dedo na imagem pra semear.', pasteHint: '', noImage: 'Envie ou desenhe uma imagem.', lens: 'Lente no dedo', lensHint: 'Passe o dedo na imagem: as formas embaixo dele crescem.' },
   en: { reactHint: 'A drawing that grows by itself. Drag your finger on the picture to seed it.', pasteHint: '', noImage: 'Upload or draw an image.', lens: 'Lens under your finger', lensHint: 'Move your finger over the picture: the shapes under it grow.' },
 });
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? L.pt[k] ?? k;
+const tl = (k) => words(L)[k] ?? L.pt[k] ?? k;
 
 const PHOTO_VALUE = 'photo'; // formato que segue a foto ou o vídeo aberto
 const FORMATS = [

@@ -5,7 +5,7 @@ import { switchOne } from '../../ui/switchList.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
-import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch, words, dateLang } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -237,7 +237,7 @@ forTouch(L, {
     h_magnet: 'The grid is pulled toward your finger and twists around it. Without it, the magnet wanders on its own.',
     lookHint: 'Move your finger over the picture: it tilts toward it and the back moves more than the front. Where it stops, the picture stays, and that is what goes into the PNG and video.' },
 });
-const tl = (k) => (L[getLang()] || L.pt)[k] ?? k;
+const tl = (k) => words(L)[k] ?? k;
 
 const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
@@ -354,7 +354,7 @@ const ZOOM_MAX = 1.6e6;
 const clampZoom = (z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 // separador de milhar do idioma da tela (em inglês, 1.600% leria 1,6%)
 const fmtZoom = (z) => {
-  const loc = getLang() === 'en' ? 'en-US' : 'pt-BR';
+  const loc = dateLang();
   return (z < 10 ? z.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(z).toLocaleString(loc)) + '%';
 };
 
@@ -1522,7 +1522,7 @@ export const illusionModule = {
       const lang = getLang();
       const presetOpts = [
         { value: 'default', label: tl('presetDefault') },
-        ...FIG_GROUPS.flatMap(([g], i) => PRESETS.filter((p) => figGroup(p.state.kind || 'tunnel') === i).map((p) => ({ value: p.id, label: p.name[lang] || p.name.pt, group: tl(g) }))),
+        ...FIG_GROUPS.flatMap(([g], i) => PRESETS.filter((p) => figGroup(p.state.kind || 'tunnel') === i).map((p) => ({ value: p.id, label: words(p.name), group: tl(g) }))),
         ...mine.map((p, i) => ({ value: 's:' + i, label: p.name, group: tl('presetMine') })),
       ];
       const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');

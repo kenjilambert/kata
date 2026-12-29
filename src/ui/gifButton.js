@@ -1,6 +1,6 @@
 // Botão GIF das abas que desenham direto na tela: lê uma volta do que está
 // passando e baixa. O fim funde com o começo, pra emendar.
-import { getLang } from '../core/i18n.js';
+import { getLang, words } from '../core/i18n.js';
 import { gifOfScreen } from '../core/gifMaker.js';
 import { downloadBlob } from '../core/export.js';
 import { createButton } from './controls/button.js';
@@ -10,7 +10,7 @@ const L = {
   pt: { at: 'GIF {n}%', making: 'Montando…', fail: 'Não deu pra fazer o GIF. Tenta de novo.' },
   en: { at: 'GIF {n}%', making: 'Building…', fail: "Couldn't make the GIF. Try again." },
 };
-const tl = (k) => (L[getLang()] || L.pt)[k];
+const tl = (k) => words(L)[k];
 let busy = false;
 
 /**

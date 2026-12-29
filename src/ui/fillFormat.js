@@ -1,7 +1,7 @@
 // Formato "Tela": a imagem ocupa toda a área livre do palco da aba (e segue
 // a janela quando ela muda de tamanho). Os outros formatos (4:5, 1:1...)
 // continuam como recortes fixos, mas também crescem até onde cabem.
-import { getLang } from '../core/i18n.js';
+import { pick } from '../core/i18n.js';
 import { sheetReserve } from './phoneSheet.js';
 
 export const FILL_VALUE = 'fill';
@@ -47,7 +47,7 @@ export function fillRatio(stage, previewWrap) {
 
 // opção pro seletor de formato (a proporção do ícone é a de agora)
 export function fillOption(stage, previewWrap) {
-  return { value: FILL_VALUE, ratio: stage ? fillRatio(stage, previewWrap) : 1.4, caption: getLang() === 'en' ? 'Screen' : 'Tela' };
+  return { value: FILL_VALUE, ratio: stage ? fillRatio(stage, previewWrap) : 1.4, caption: pick(['Tela', 'Screen']) };
 }
 
 // encaixa a prévia: largura máxima pra caber na altura livre do palco
