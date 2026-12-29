@@ -4096,8 +4096,16 @@ body {
   line-height: 1.5;
 }
 
-/* canto direito do topo: PT/EN e a Galeria (que não é um modo, por isso
-   fica fora da fileira de abas). Quem empurra pro canto é este grupo. */
+/* o topo tem dois lados: à esquerda o que é do site (idioma, busca, atalhos);
+   à direita o que é da pessoa (conta, Câmera, Galeria e Studio) */
+.header-side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .header-actions {
   margin-left: auto;
   position: relative;
@@ -4108,7 +4116,7 @@ body {
   flex-shrink: 0;
 }
 
-.header-actions .lang-switcher {
+.header-side .lang-switcher {
   margin-left: 0;
 }
 
@@ -4256,7 +4264,7 @@ body {
   background: none;
 }
 
-@media (max-width: 1399px) {
+@media (max-width: 1239px) {
   .gallery-button {
     width: 38px;
     padding: 0;
@@ -4268,8 +4276,11 @@ body {
 }
 
 @media (max-width: 768px) {
+  /* no celular fica tudo de um lado só, depois do botão do modo */
+  .header-side { order: 1; margin-left: auto; }
   .header-actions {
-    margin-left: 8px;
+    order: 2;
+    margin-left: 6px;
     gap: 6px;
   }
   .gallery-button {
@@ -4630,22 +4641,8 @@ body {
   }
 }
 
-/* notebook: os ícones do lado e os botões da direita se apertam um pouco pra
-   caber todo mundo na mesma linha */
-@media (min-width: 1351px) and (max-width: 1560px) {
-  .header-actions { gap: 4px; }
-  .mode-nav { gap: 2px; }
-  .mode-side { gap: 0; }
-}
-
-/* janela estreita: o botão do modo vai pra esquerda, senão encosta nos idiomas */
-@media (min-width: 769px) and (max-width: 940px) {
-  .brand { left: 28px; transform: translateY(-50%); }
-  .mode-panel { left: 298px; }
-}
-
 /* sem largura pros ícones do lado: fica só o botão e a grade */
-@media (max-width: 1350px) {
+@media (max-width: 1139px) {
   .mode-side {
     display: none;
   }
@@ -5303,7 +5300,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
    imagem livre em cima, faixa de ferramentas embaixo, um ajuste por vez */
 .pp-bar { display: none; }
 :is(.studio-phone, .phone-ui) .pp-bar { display: flex; align-items: center; gap: 2px; }
-:is(.studio-phone, .phone-ui) .header-actions > :not(.pp-bar) { display: none; }
+:is(.studio-phone, .phone-ui) :is(.header-side, .header-actions > :not(.pp-bar)) { display: none; }
 :is(.studio-phone, .phone-ui) .mode-trigger { padding-right: 8px; gap: 6px; font-size: 13.5px; overflow: hidden; }
 :is(.studio-phone, .phone-ui) .app-header { padding: 8px 12px; min-height: 60px; }
 :is(.studio-phone, .phone-ui) .module-content { padding: 0; }
@@ -6898,9 +6895,6 @@ label.acc-label { margin: 16px 0; }
 .acc-key + .acc-foot { margin-top: 12px; }
 .acc-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--bg); color: var(--text); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
 .acc-dialog h2 { padding-right: 48px; }
-@media (min-width: 769px) and (max-width: 1000px) {
-  .header-actions { gap: 3px; }
-}
 .acc-other { display: grid; gap: 8px; margin-bottom: 20px; }
 .acc-dialog .acc-other .control-button { width: 100%; }
 .acc-code { margin: 0; padding: 14px; border-radius: var(--radius-md); background: var(--text); font-size: 34px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; text-align: center; user-select: all; }
@@ -6911,7 +6905,7 @@ label.acc-label { margin: 16px 0; }
 .acc-dialog .acc-six:not(:placeholder-shown) { font-size: 28px; font-weight: 700; letter-spacing: 0.12em; }
 .acc-dialog .acc-line .control-button { width: auto; padding-inline: 18px; }
 /* com mais um botão no topo, a Galeria mostra só o ícone até ter espaço */
-@media (min-width: 1400px) and (max-width: 1599px) {
+@media (min-width: 1240px) and (max-width: 1599px) {
   #module-tab-gallery { width: 38px; padding: 0; justify-content: center; }
   #module-tab-gallery .gallery-button-label { display: none; }
 }
