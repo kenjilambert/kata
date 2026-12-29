@@ -1,7 +1,7 @@
 // Do zero: desenhos que nascem sem foto nenhuma, com as cores do tema. São
 // efeitos como os outros, então animam, ouvem o som, têm máscara e linha do
 // tempo. "Segue a foto" faz a imagem de baixo mandar no desenho.
-const INK = (back) => `
+export const INK = (back) => `
   vec3 ink(float t){ return uRamp[int(clamp(t,0.,.9999)*float(max(1,uRn)))]; }
   float shade(vec2 u,float px){ return lum(SL(clamp(u,.001,.999),log2(max(1.,uU*px))).rgb); }
   // a cor de um pedaço: sorteada, ou pelo tom da foto naquele lugar

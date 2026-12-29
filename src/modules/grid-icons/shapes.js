@@ -419,6 +419,13 @@ export const SHAPES = {
   terrazzo: { label: 'Granilite', oriented: true, isGroup: true, formed: true, draw: formDraw('terrazzo') },
   waves: { label: 'Ondas', oriented: true, isGroup: true, formed: true, draw: formDraw('waves') },
   arch: { label: 'Portal', oriented: true, isGroup: true, formed: true, draw: formDraw('arch') },
+  leafs: { label: 'Broto', oriented: true, isGroup: true, formed: true, draw: formDraw('leafs') },
+  drop: { label: 'Gota', oriented: true, isGroup: true, formed: true, draw: formDraw('drop') },
+  clover: { label: 'Trevo', isGroup: true, formed: true, draw: formDraw('clover') },
+  moon: { label: 'Lua', oriented: true, isGroup: true, formed: true, draw: formDraw('moon') },
+  pills: { label: 'Pílulas', oriented: true, isGroup: true, formed: true, draw: formDraw('pills') },
+  scales: { label: 'Escamas', oriented: true, isGroup: true, formed: true, draw: formDraw('scales') },
+  zigzag: { label: 'Ziguezague', oriented: true, isGroup: true, formed: true, draw: formDraw('zigzag') },
 };
 
 export const SHAPE_KEYS = Object.keys(SHAPES);

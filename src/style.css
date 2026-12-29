@@ -7755,3 +7755,19 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
   .ps-panel .control-section.has-lead.is-off > .control-section-body { display: none; }
   .ps-panel .control-section.has-lead > .control-section-body { margin-top: 8px; }
 }
+
+/* a chave fica no fim da linha dela, nunca em cima do botão de modular */
+.ph-param.has-sw:has(> .ph-mod):not(.is-solo) > .fx-sw { right: 34px; }
+.ph-param.has-sw.has-key:has(> .ph-mod):not(.is-solo) > .fx-sw { right: 68px; }
+.ph-style-cats .ph-cat { justify-content: flex-start; }
+/* celular: as categorias correm de lado e sobra tela pros presets */
+.is-phone .ph-style-cats { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+.is-phone .ph-style-cats::-webkit-scrollbar { display: none; }
+.is-phone .ph-style-cats .ph-cat { flex: none; padding: 0 14px; white-space: nowrap; }
+/* vários ajustes do mesmo assunto numa aba só, com o nome de cada um à vista */
+.pp-host > .pp-with { display: flex; flex-direction: column; gap: 14px; align-self: start; padding-block: 6px 10px; }
+.pp-host > .pp-looks { display: grid; gap: 10px; align-content: center; }
+/* o painel cresce até caber o assunto inteiro; a arte se ajusta ao que sobra */
+.pp-panel:not(.pp-in-nodes):has(.pp-host > .pp-with) { height: auto; max-height: 46dvh; }
+.pp-panel:not(.pp-in-nodes):has(.pp-host > .pp-with) > .pp-host { flex: 0 1 auto; }
+.pp-panel.pp-in-presets:has(.pp-looks) { height: 262px; }

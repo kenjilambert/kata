@@ -132,11 +132,30 @@ export function pageTabs(bar, right = 0) {
   return { fit, reveal, off: () => (ro.disconnect(), b.remove()) };
 }
 
+/** Ajustes que se mexem juntos dividem uma ficha: quem diz é data-with, no
+ *  controle, ou o mapa nome → assunto. Fica no lugar do primeiro deles. */
+export function bundle(items, home) {
+  const out = [];
+  const at = new Map();
+  for (const x of items) {
+    const name = x.el && (x.el.dataset.with || home?.get(x.name));
+    if (!name) out.push(x);
+    else if (at.has(name)) at.get(name).els.push(x.el);
+    else {
+      const set = { name, els: [x.el], alone: x };
+      at.set(name, set);
+      out.push(set);
+    }
+  }
+  return out.map((x) => (!x.els ? x : x.els.length < 2 ? x.alone : { name: x.name, el: make('div', 'pp-box pp-with', ...x.els) }));
+}
+
 /**
- * Fichas em cima, um controle embaixo. pick guarda a escolha de cada painel.
+ * Fichas em cima, um assunto embaixo. pick guarda a escolha de cada painel.
  * @param {{name: string, el?: HTMLElement, act?: HTMLElement}[]} items
  */
-export function createPager(id, items, pick, first = 0) {
+export function createPager(id, items, pick, first = 0, home) {
+  items = bundle(items, home);
   const shows = items.filter((x) => x.el);
   let now = shows.find((x) => x.name === pick[id]) || shows[Math.min(first, shows.length - 1)];
   const host = make('div', 'pp-host');

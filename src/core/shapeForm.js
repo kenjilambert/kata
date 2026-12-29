@@ -53,10 +53,17 @@ export const PARTS = {
   terrazzo: { pieces: [3, 80, 22], thick: [15, 100, 96], mix: [1, 60, 1] },
   waves: { bars: [1, 12, 3], thick: [5, 95, 50], deep: [0, 100, 45] },
   arch: { rings: [1, 10, 3], thick: [5, 100, 55] },
+  leafs: { arms: [1, 8, 2], thick: [10, 180, 100] },
+  moon: { cut: [5, 95, 45], thick: [20, 100, 78] },
+  clover: { thick: [30, 100, 100], hole: [0, 100, 0] },
+  scales: { cells: [1, 10, 3], thick: [20, 100, 94] },
+  pills: { bars: [1, 12, 3], thick: [20, 100, 84], mix: [1, 60, 4] },
+  zigzag: { bars: [1, 12, 3], thick: [5, 95, 50], deep: [0, 100, 60], steps: [1, 12, 2] },
+  drop: { hole: [0, 95, 0], pinch: [-100, 100, 0] },
 };
 // os símbolos do Dataviz que não são do catálogo: o que dá sem mexer no traço
 export const PLAIN = ['size', 'wide', 'tall', 'turn', 'skew', 'x', 'y', 'copies', 'fan', 'step', 'apart', 'see'];
-const ORIENTED = new Set(['triangle', 'cornerNotch', 'quarterCircle', 'quarterCircleInverse', 'stripes', 'stairs', 'halftone', 'terrazzo', 'waves', 'arch']);
+const ORIENTED = new Set(['triangle', 'cornerNotch', 'quarterCircle', 'quarterCircleInverse', 'stripes', 'stairs', 'halftone', 'terrazzo', 'waves', 'arch', 'leafs', 'moon', 'pills', 'scales', 'zigzag', 'drop']);
 const QUARTERS = { tl: 0, tr: 1, br: 2, bl: 3 };
 
 export const formRange = (key, k) => PARTS[key]?.[k] || FORM[k];
@@ -423,6 +430,104 @@ const DRAW = {
       if (q > 0.5) p.l(H + q, U).l(H + q, H).arc(H, H, q, q, TAU, Math.PI).l(H - q, U);
       p.z();
     }
+    return p;
+  },
+  // pares de folha saindo do mesmo caule, de baixo pra cima
+  leafs(v) {
+    const p = pen();
+    const n = v('arms');
+    const h = U / n;
+    const o = Math.min(0.98, (v('thick') / 100) * 0.55);
+    for (let i = 0; i < n; i++) for (const x of [0, U]) {
+      const [y0, y1] = [i * h, (i + 1) * h];
+      p.m(H, y1).c(H + (x - H) * o, y1, x, y0 + h * o, x, y0).c(x + (H - x) * o, y0, H, y1 - h * o, H, y1).z();
+    }
+    return p;
+  },
+  moon(v) {
+    const r = (H * v('thick')) / 100 / 0.78 * 0.92;
+    const d = (v('cut') / 100) * H * 1.1;
+    const x = (d * d + H * H - r * r) / (2 * d);
+    // o corte cabe inteiro dentro: vira um disco com furo
+    if (Math.abs(x) >= H) return pen().arc(H, H, H, H, 0, TAU).z().arc(H + Math.min(d, H - r), H, r, r, 0, TAU).z();
+    const a = Math.acos(x / H);
+    const b = Math.acos((x - d) / r);
+    return pen().arc(H, H, H, H, a, TAU - a).arc(H + d, H, r, r, TAU - b, b).z();
+  },
+  // quatro discos encostados e o miolo que sobra entre eles
+  clover(v) {
+    const p = pen();
+    const q = H / 2;
+    const r = (q * v('thick')) / 100;
+    for (const [x, y] of [[q, q], [U - q, q], [U - q, U - q], [q, U - q]]) p.arc(x, y, r, r, 0, TAU).z();
+    const k = 1 - v('hole') / 100;
+    if (k > 0.02) {
+      const c = q * k;
+      p.m(H, H - c).arc(H + c, H - c, c, c, Math.PI, Math.PI / 2).arc(H + c, H + c, c, c, -Math.PI / 2, -Math.PI).arc(H - c, H + c, c, c, 0, -Math.PI / 2).arc(H - c, H - c, c, c, Math.PI / 2, 0).z();
+    }
+    return p;
+  },
+  scales(v) {
+    const p = pen();
+    const n = v('cells');
+    const w = U / n;
+    const r = (w / 2) * (v('thick') / 100);
+    for (let j = 0; j < n * 2; j++) {
+      const y = (j * w) / 2;
+      const odd = j % 2;
+      for (let i = 0; i < n + odd; i++) {
+        const x = (i + (odd ? 0 : 0.5)) * w;
+        // a escama da beirada é meia: a outra metade está na casa do lado
+        const [a, b] = [odd && i === 0 ? TAU / 4 : 0.5 * TAU, odd && i === n ? TAU / 4 : 0];
+        p.m(x + r * Math.cos(b), y).arc(x, y, r, r, b, a);
+        if (odd && (i === 0 || i === n)) p.l(x, y);
+        p.z();
+      }
+    }
+    return p;
+  },
+  pills(v) {
+    const p = pen();
+    const n = v('bars');
+    const w = U / n;
+    const r = (w / 2) * (v('thick') / 100);
+    let s = v('mix') * 7919 + 29;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 4; i++) rnd();
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * w;
+      const many = Math.max(1, n);
+      const at = Math.floor(rnd() * many);
+      const parts = n === 1 ? [[0, 1]] : rnd() < 0.3 ? [[0, many]] : at === 0 ? [[0, 1], [1, many]] : [[0, at], [at, many]];
+      for (const [a, b] of parts) {
+        const [y0, y1] = [(a * U) / many + w / 2, (b * U) / many - w / 2];
+        p.m(x - r, y1).l(x - r, y0).arc(x, y0, r, r, Math.PI, TAU).l(x + r, y1).arc(x, y1, r, r, 0, Math.PI).z();
+      }
+    }
+    return p;
+  },
+  zigzag(v) {
+    const p = pen();
+    const n = v('bars');
+    const k = v('steps') * 2;
+    const h = (v('deep') / 100) * Math.min(260, U / k);
+    const w = (U - 2 * h) / n;
+    const t = (w * v('thick')) / 200;
+    for (let i = 0; i < n; i++) {
+      const m = h + (i + 0.5) * w;
+      const top = Array.from({ length: k + 1 }, (_, j) => [(j * U) / k, m - t + (j % 2 ? -h : h)]);
+      p.poly([...top, ...top.map(([x, y]) => [x, y + 2 * t]).reverse()]);
+    }
+    return p;
+  },
+  // disco com uma ponta viva: quatro delas fazem flor, cata-vento e folhagem
+  drop(v) {
+    const p = pen();
+    // positivo afina a ponta, negativo engorda os ombros
+    const e = v('pinch') / 100;
+    const [x, y] = [H / 2 - Math.min(0, e) * H * 0.4, Math.max(0, e) * H * 0.42];
+    p.m(0, 0).c(x * 0.67, y, x * 1.33, 0, H, 0).arc(H, H, H, H, -TAU / 4, TAU / 2).c(0, x * 1.33, y, x * 0.67, 0, 0).z();
+    if (v('hole')) p.arc(H, H, (H * v('hole')) / 100, (H * v('hole')) / 100, 0, TAU).z();
     return p;
   },
 };

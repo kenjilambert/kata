@@ -43,7 +43,7 @@ import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
 import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
-import { STYLES, recipe, mixLocked, mutate } from './styles.js';
+import { STYLES, STYLE_GROUPS, recipe, mixLocked, mutate } from './styles.js';
 import { openingLayers, openingStack, oldOpening, isOpeningStack, isExample } from './opening.js';
 import { isOff, isTwoWay, offOf, lookOf as knobLook, muted, pairs, parents, partOf, sideOf, turn as turnKnob, turnPart, workOrder } from './knobs.js';
 import { stepPick, swatchStrip, switchPill, switchRow, tileRow } from './fxRows.js';
@@ -97,6 +97,7 @@ import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../
 import { zipFiles } from '../../core/zip.js';
 import { showWhile } from '../../ui/loader.js';
 import { createCamera } from './camera.js';
+import { together } from './together.js';
 import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreScroll, createPager, createOptionStrip, createTabBar, openSheet } from '../../ui/phone.js';
 
 const L = {
@@ -4336,7 +4337,11 @@ export const studioModule = {
         ...(phone.matches || isPiece(l) ? [] : [histogram(l)]),
         ...(isPiece(l) ? [] : [toggle(l, 'auto', tl('auto'))]),
         ...(phone.matches ? [] : [createSegmented({ label: tl('sLight'), options: Object.keys(LIGHT_PARTS).map((v) => ({ value: v, label: tl('lp_' + v) })), value: lightPart, onChange: (v) => ((lightPart = v), buildSidebar()) }).el]),
-        ...LIGHT_ORDER.filter((k) => phone.matches || LIGHT_PARTS[lightPart].includes(k)).map((k) => tinted(k, slider(l, k, tl(LIGHT.find((x) => x[0] === k)[1]), FROM_ZERO.includes(k) ? 0 : -100, 100, 1, '', 0))),
+        ...LIGHT_ORDER.filter((k) => phone.matches || LIGHT_PARTS[lightPart].includes(k)).map((k) => {
+          const e = tinted(k, slider(l, k, tl(LIGHT.find((x) => x[0] === k)[1]), FROM_ZERO.includes(k) ? 0 : -100, 100, 1, '', 0));
+          if (phone.matches) e.dataset.with = tl('lp_' + Object.keys(LIGHT_PARTS).find((p) => LIGHT_PARTS[p].includes(k)));
+          return e;
+        }),
         ...(phone.matches || lightPart === 'color' ? [swatches(tl('tint'), [{ value: 0, name: tl('none') }, ...themeSwatches(1, false)], l.tint, (v) => ((l.tint = v), update())), toggle(l, 'neg', tl('neg'))] : []),
         ...(isPiece(l) ? [] : [lookTiles(l)]),
         createButton({ label: tl('resetLight'), onClick: () => (Object.assign(l, zeros(LIGHT.map(([k]) => k)), { tint: 0, neg: false }), update(), buildSidebar(), history.record()) }).el,
@@ -4352,12 +4357,14 @@ export const studioModule = {
         }),
       ];
 
-      const style = isText(l) ? [] : [slider(l, 'sk', tl('sk'), 0, 100, 1, '%', 0), inkPicker(tl('skc'), l.skc, (v) => ((l.skc = v), update()))];
-      style.push(slider(l, 'sop', tl('sop'), 0, 100, 1, '%', 0), inkPicker(tl('sc'), l.sc, (v) => ((l.sc = v), update())), slider(l, 'sdist', tl('sdist'), 0, 100, 1, '%', 12), slider(l, 'sang', tl('sang'), 0, 360, 1, '°', 45), slider(l, 'sblu', tl('sblu'), 0, 100, 1, '%', 20), hint(tl('styleHint')));
+      const style = isText(l) ? [] : [slider(l, 'sk', tl('sk'), 0, 100, 1, '%', 0), inkPicker(tl('skc'), l.skc, (v) => ((l.skc = v), update()))].map((e) => ((e.dataset.with = tl('sk')), e));
+      const shade = [slider(l, 'sop', tl('sop'), 0, 100, 1, '%', 0), inkPicker(tl('sc'), l.sc, (v) => ((l.sc = v), update())), slider(l, 'sdist', tl('sdist'), 0, 100, 1, '%', 12), slider(l, 'sang', tl('sang'), 0, 360, 1, '°', 45), slider(l, 'sblu', tl('sblu'), 0, 100, 1, '%', 20)];
+      shade.forEach((e) => (e.dataset.with = tl('sop')));
+      style.push(...shade, hint(tl('styleHint')));
 
       const cropped = cropping || CROPS.some((k) => l[k] > 0);
       const mask = [createToggleSwitch({ label: tl('crop'), value: cropped, onChange: (v) => ((cropping = v), v || Object.assign(l, zeros(CROPS)), v && stage.classList.add('ph-live'), update(), buildSidebar()) }).el];
-      if (cropped) mask.push(...CROPS.map((k) => num(k, tl(k), 0, 90)));
+      if (cropped) mask.push(...CROPS.map((k) => { const e = num(k, tl(k), 0, 90); e.dataset.with = tl('crop'); return e; }));
       if (!isPiece(l)) mask.push(createToggleSwitch({ label: tl('cut'), value: l.cut > 0, onChange: (v) => ((l.cut = v ? 35 : 0), update(), buildSidebar()) }).el);
       if (!isPiece(l)) {
         mask.push(createToggleSwitch({ label: tl('key'), value: !!l.kc, onChange: (v) => ((l.kc = v ? wallColor(l) : ''), update(), buildSidebar(), history.record()) }).el);
@@ -4544,15 +4551,36 @@ export const studioModule = {
       return sec(tl('posters'), phone.matches ? [grid, toggle(S.poster, 'colors', tl('posterColors'), true)] : [toggle(S.poster, 'colors', tl('posterColors'), true), grid, hint(tl('postersHint'))], 'ph-posters');
     }
 
+    let styleOnly = ''; // a categoria aberta
     function styleSection() {
       const grid = div('ph-grid');
+      const chips = div('ph-cats ph-style-cats');
+      const homeOf = (id) => STYLE_GROUPS.find((g) => g[3].split(' ').includes(id))?.[0];
+      styleOnly = styleOnly || homeOf(S.style) || STYLE_GROUPS[0][0];
+      const filter = () => {
+        for (const x of styleTiles) x.el.hidden = homeOf(x.id) !== styleOnly;
+        for (const c of chips.children) {
+          c.classList.toggle('is-on', c.dataset.look === styleOnly);
+          c.setAttribute('aria-pressed', String(c.dataset.look === styleOnly));
+        }
+      };
+      for (const [g, ...name] of STYLE_GROUPS) {
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'ph-cat';
+        c.dataset.look = g;
+        c.append(div('', nm(name)));
+        c.addEventListener('click', () => ((styleOnly = g), filter()));
+        chips.append(c);
+      }
       styleTiles = STYLES.map((st) => {
         const cv = thumbCanvas('style:' + st.id, 132, 132, () => ({ stack: st.stack(), layers: baseLayers(st.over), unit: 0.34 }));
         const el = tileButton({ label: nm(st.n), canvas: cv, on: S.style === st.id, onClick: () => useStyle(st) });
         grid.appendChild(el);
         return { id: st.id, el };
       });
-      return sec(tl('styles'), [grid], 'ph-styles');
+      filter();
+      return sec(tl('styles'), [chips, grid], 'ph-styles');
     }
 
     // ---- efeitos ----
@@ -6043,8 +6071,8 @@ export const studioModule = {
       if (!partsOf) {
         // o Acabamento é uma página à parte: um botão no fim da fila, e outro pra voltar
         const go = (label, k) => createButton({ label, onClick: () => (partAt.set(fx.id, k), buildSidebar()) }).el;
-        if (onFinish(fx)) return [strip, ...createPager(`fx-${fx.id}-fin`, toItems([go(tl('finBack'), 0), ...rest]), pick, 0)];
-        return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest, ...(FX[fx.id].p.some((p) => p.fin) ? [go(nm(FINISH_NAME), 1)] : [])]), pick, 1)];
+        if (onFinish(fx)) return [strip, ...createPager(`fx-${fx.id}-fin`, toItems([go(tl('finBack'), 0), ...rest]), pick, 0, together(fx.id))];
+        return [strip, ...createPager('fx-' + fx.id, toItems([tools, ...rest, ...(FX[fx.id].p.some((p) => p.fin) ? [go(nm(FINISH_NAME), 1)] : [])]), pick, 1, together(fx.id))];
       }
       const tabs = roll('parts-' + fx.id, 'pp-parts');
       [...partsOf, WORDS.pt && [WORDS.pt.ptAll, WORDS.en.ptAll]].forEach((x, k) => {
@@ -6056,7 +6084,7 @@ export const studioModule = {
         b.addEventListener('click', () => (partAt.set(fx.id, k), buildSidebar()));
         tabs.append(b);
       });
-      return [strip, tabs, ...createPager(`fx-${fx.id}-${nowPart(fx)}`, toItems(inPart ? rest : [tools, ...rest]), pick, inPart ? 0 : 1)];
+      return [strip, tabs, ...createPager(`fx-${fx.id}-${nowPart(fx)}`, toItems(inPart ? rest : [tools, ...rest]), pick, inPart ? 0 : 1, together(fx.id))];
     }
     function phonePanel() {
       const l = S.layers[sel];
@@ -6072,15 +6100,15 @@ export const studioModule = {
         const acts = named(tl('acts'), div('pp-acts', see, S.layers.length > 1 ? manyBtn() : null, l.lock ? null : lock, bar));
         return [layerStrip(), ...createPager('layers', toItems([acts, ...stack.children, ...loose(spot), createButton({ label: tl('clearAll'), onClick: clearAll }).el]), pick)];
       }
+      // a faixa das categorias e, embaixo, os presets da que está aberta
+      const looksOf = () => { const all = loose(styleSection()); return all.slice(0, all.findIndex((e) => e.matches?.('.ph-grid') || e.querySelector?.('.ph-tile')) + 1); };
       if (tab === 'cam') {
-        const [grid] = loose(styleSection());
-        return [div('pp-host pp-camlooks', grid), cam.el];
+        return [div('pp-host pp-camlooks', ...looksOf()), cam.el];
       }
       if (tab === 'presets' && isSimple()) return createPager('easy', toItems([named(tl('styles'), easyGrid()), ...easyKnobs()]), pick);
       if (tab === 'presets') {
-        const [grid] = loose(styleSection());
         const [posters, colors] = loose(posterSection());
-        return createPager('presets', toItems([named(tl('styles'), grid), named(tl('posters'), posters), colors]), pick);
+        return createPager('presets', toItems([named(tl('styles'), div('pp-looks', ...looksOf())), named(tl('posters'), posters), colors]), pick);
       }
       if (tab === 'brush') {
         const tools = makeSelect({ label: tl('drag'), options: ['fxbrush', 'push', 'mesh', 'path', 'trail', 'stay', 'center', 'draw', 'pen', 'clone', 'heal', ...AREA, 'pick'].map((v) => ({ value: v, label: tl('b_' + v) })), value: S.drag, onChange: useTool }).el;
@@ -6329,7 +6357,7 @@ export const studioModule = {
           createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
         ],
         motion: () => [div('ph-stack ph-motion', ...motionEls())],
-        presets: () => [dailyBox(), hint(tl('presetsHint')), styleSection(), posterSection()],
+        presets: () => [hint(tl('presetsHint')), styleSection(), posterSection(), dailyBox()],
         format: () => [createSection(t('formatSectionTitle'), [formatPick(), ...pageEls()], { id: 'format' }), sec(tl('gridT'), gridEls(), 'ph-gridsec', true), laySection()],
         export: () => [exportSec.el],
         ...(single ? { tune: tuneEls, layer: () => [layerTop(), ...layerPanes()] } : {}),

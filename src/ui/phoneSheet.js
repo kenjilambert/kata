@@ -28,7 +28,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden=
 const I = {
   image: svg('<path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/>'),
   grid: svg('<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>'),
-  detail: svg('<path d="M4 4h16v16H4zM12 4v16M12 12h8M16 12v8"/>'),
+  detail: svg('<path d="M4 4h16v16H4zM12 4v16M12 12h8M16 12v8"/><path d="M4 4h8v16H4z" fill="currentColor"/>'),
   fill: svg('<path d="M4 4h16v16H4z"/><path d="M4 13h16v7H4z" fill="currentColor"/>'),
   gradient: svg('<path d="M5 12h.01M10 12h.01" stroke-width="3"/><path d="M15 12h.01" stroke-width="5"/><path d="M20 12h.01" stroke-width="7"/>'),
   shapes: svg('<path d="M4 13h7v7H4zM12 3l4.5 7h-9z"/><circle cx="17" cy="16.5" r="3.5"/>'),
@@ -38,7 +38,15 @@ const I = {
   cube: svg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
   turn: svg('<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/>'),
   apart: svg('<path d="M9 9L4 4M4 8V4h4M15 9l5-5M16 4h4v4M9 15l-5 5M4 16v4h4M15 15l5 5M20 16v4h-4"/>'),
-  many: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'),
+  many: svg('<path d="M3 11h10v10H3zM15 3h6v6h-6zM16.500 14.500h4.500v4.500h-4.500zM5.500 4h3.500v3.500H5.500z"/>'),
+  table: svg('<path d="M3 4h18v16H3zM3 14.500h18M10 9v11"/><path d="M3 4h18v5H3z" fill="currentColor"/>'),
+  funnel: svg('<path d="M3 4h18l-7 8.500V20l-4-2.500v-5z"/>'),
+  poster: svg('<path d="M5 3h14v18H5zM8 17.500h5"/><circle cx="12" cy="9.500" r="3.500" fill="currentColor"/>'),
+  panels: svg('<path d="M3 4h18v16H3zM14 4v16M14 12h7"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700"/>'),
+  steps: svg('<path d="M4 20v-4h5v-5h5V6h6v14z"/>'),
+  seam: svg('<path d="M10 4H4v16h6M14 4h6v16h-6M12 3v3M12 10.500v3M12 18v3"/>'),
+  mask: svg('<path d="M4 4h16v16H4z"/><circle cx="12" cy="12" r="4.500" fill="currentColor"/>'),
   camera: svg('<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.8"/>'),
   sound: svg('<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>'),
   wave: svg('<path d="M3 8c3-4 6 4 9 0s6 4 9 0M3 16c3-4 6 4 9 0s6 4 9 0"/>'),
@@ -58,8 +66,8 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
-  'da-looks': PHONE_ICON.presets, 'da-chart': I.bars, 'da-look': I.fill, 'da-symbols': I.blocks, 'da-set': I.detail, 'da-3d': I.cube, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-prep': I.grid, 'da-light': PHONE_ICON.light, 'da-aid': I.frame, 'data:source': I.grid,
-  'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.image, 'ms-seam': I.many,
+  'da-words': I.eye, 'da-looks': I.poster, 'da-chart': I.bars, 'da-look': I.steps, 'da-symbols': I.blocks, 'da-set': PHONE_ICON.light, 'da-3d': I.camera, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-prep': I.funnel, 'da-light': I.sun, 'da-aid': I.panels, 'data:source': I.table,
+  'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];

@@ -17,6 +17,11 @@ export const READY = {
     ['terrazzo', 'Granilite', 'Terrazzo', 'terracota', { resolution: 5, symmetry: 'none', shapesAllowed: ['terrazzo', 'square', 'quarterCircle', 'halftone'], fillDensity: 1, subdivisionChance: 0, seed: 91 }],
     ['deco', 'Fachada antiga', 'Old facade', 'fachada', { resolution: 6, symmetry: 'mirror-full', shapesAllowed: ['arch', 'stripes', 'quarterCircle', 'stairs'], fillDensity: 1, subdivisionChance: 0, seed: 23 }],
     ['swiss', 'Retícula grande', 'Big halftone', 'risografia', { resolution: 3, symmetry: 'none', shapesAllowed: ['halftone', 'disc', 'stripes', 'quarterCircle'], fillDensity: 1, subdivisionChance: 0.15, grainEnabled: true, grainIntensity: 0.35, seed: 14 }],
+    ['garden', 'Jardim', 'Garden', 'tropical', { resolution: 5, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['leafs', 'drop', 'clover', 'disc', 'moon'], seed: 27 }],
+    ['samples', 'Cartela', 'Sample card', 'brinquedo', { resolution: 6, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['leafs', 'pills', 'clover', 'scales', 'drop', 'burst', 'stairs', 'ring', 'zigzag', 'moon'], seed: 63 }],
+    ['fins', 'Escamas', 'Fish scales', 'oceano', { resolution: 5, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['scales', 'drop', 'quarterCircle'], seed: 9 }],
+    ['chemist', 'Farmácia', 'Pharmacy', 'gel', { resolution: 5, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['pills', 'disc', 'drop', 'ring'], seed: 45 }],
+    ['nightfall', 'Noite', 'Night', 'cianotipo', { resolution: 5, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['moon', 'sparkle', 'disc', 'zigzag', 'drop'], seed: 38 }],
   ],
   gradient: [
     ['cloud', 'Padrão', 'Default', 'kata', {}],
@@ -63,6 +68,11 @@ export const READY = {
     ['hole', 'Sumindo no meio', 'Fading middle', 'ameixa', { area: 96, cells: 2, mask: { enabled: true, shape: 'radial', mode: 'edge-out', smoothness: 0.8 } }, { symmetry: 'mirror-full', fillDensity: 1, subdivisionChance: 0 }],
     ['tower', 'Prédio de peças', 'Block tower', 'brinquedo', { area: 12, cells: 4 }, { resolution: 4, symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['arch', 'stripes', 'stairs', 'quarterCircle', 'halftone', 'disc'] }],
     ['awning', 'Toldo', 'Awning', 'terracota', { area: 60, cells: 2, arrange: 'bands' }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['stripes', 'arch', 'waves', 'disc'] }],
+    ['foliage', 'Folhagem', 'Foliage', 'tropical', { area: 48, cells: 3, arrange: 'fold' }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['leafs', 'drop'] }],
+    ['luck', 'Trevos', 'Clovers', 'risografia', { area: 60, cells: 2, arrange: 'spin' }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['clover', 'leafs', 'clover', 'ring'] }],
+    ['tray', 'Papel de bala', 'Candy wrap', 'ameixa', { area: 96, cells: 2, arrange: 'spin' }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['drop', 'moon', 'disc'] }],
+    ['shoal', 'Cardume', 'Shoal', 'gel', { area: 60, cells: 2, arrange: 'bands' }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['scales', 'moon', 'zigzag', 'drop'] }],
+    ['pack', 'Embalagem', 'Packaging', 'brinquedo', { area: 24, cells: 3 }, { symmetry: 'none', fillDensity: 1, subdivisionChance: 0, shapesAllowed: ['leafs', 'pills', 'clover', 'scales', 'drop', 'burst', 'moon', 'stairs', 'ring'] }],
   ],
   sound: [
     ['bars', 'Padrão', 'Default', 'kata', {}],
