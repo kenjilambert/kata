@@ -49,7 +49,8 @@ import { buildFractal, createXray, createPush, springAt, drawIsoCubes } from './
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { buildWall } from './wall.js';
 import { PHOTO_VERT, photoUniforms, photoTexture, photoPalette, photoCells, sourceFor, cropRect } from './photo.js';
-import { PYRA_TIP, puzzleSolved, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, impossibleTriangle, impossibleCube, IMPOSSIBLE_VIEW, TETRA_V } from './puzzles.js';
+import { PYRA_TIP, puzzleSolved, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, TETRA_V } from './puzzles.js';
+import { impossibleFigure, IMPOSSIBLE_KINDS, screenAxes, loopAt, spotShift } from './impossible.js';
 
 export { FACE_KEYS, RUBIK_ALGOS, MIN_N, MAX_N, surfaceCount } from './rubik.js';
 // acabamentos de adesivo (o índice vai pro shader)
@@ -751,14 +752,10 @@ export function createObjectEngine(outputCanvas) {
   let carvedMesh = null;
   // figura impossível: o pedaço desenhado por cima de tudo (cena à parte,
   // depois de limpar a profundidade)
-  let overlayMesh = null;
-  const overlayScene = new THREE.Scene();
-  const overlayRoot = new THREE.Group();
-  overlayScene.add(overlayRoot);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
   let impView = null; // direção de quem olha a figura impossível
   let impCenter = new THREE.Vector3(); // meio da figura NA TELA (gira em volta dele)
-  let impWalk = null; // peças andando em volta do triângulo
+  let imp = null; // a figura, as regiões e a escala
   let puzzle = null; // Skewb / Pyraminx
   let mosaic = null; // Parede de cubos (wall.js)
   let wallStale = false; // a proporção do quadro mudou: a parede cheia refaz
@@ -1021,12 +1018,12 @@ export function createObjectEngine(outputCanvas) {
     mosaic = fractal = null;
     push.reset();
     disposeCarved(carvedMesh);
-    disposeCarved(overlayMesh);
-    carvedMesh = overlayMesh = null;
+    carvedMesh = null;
+    CU.uSpotN.value = 0;
     puzzle = null;
     impView = null;
-    // senão o plano do triângulo segue mexendo nas peças da cena seguinte
-    impWalk = null;
+    // senão a figura segue mexendo nas peças da cena seguinte
+    imp = null;
     disposeObject(tileMesh);
     disposeObject(coreMesh);
     disposeObject(baseMesh);
@@ -1657,19 +1654,27 @@ export function createObjectEngine(outputCanvas) {
     carvedMesh.instanceMatrix.needsUpdate = true;
   }
 
-  // ---- figuras impossíveis (triângulo e cubo), de cubinhos ----
+  // ---- figuras impossíveis, de cubinhos (geometria em impossible.js) ----
   function buildImpossible(p) {
-    const variant = p.impVariant === 'cube' ? 'cube' : 'triangle';
-    const n = Math.max(3, Math.round(p.impSize || 5));
-    const cells = variant === 'cube' ? impossibleCube(n + 1, IMPOSSIBLE_VIEW.cube) : impossibleTriangle(n);
-    impView = new THREE.Vector3(...IMPOSSIBLE_VIEW[variant]).normalize();
-    const u = 2 / (n + 1);
+    const kind = IMPOSSIBLE_KINDS.includes(p.impVariant) ? p.impVariant : 'triangle';
+    const fig = impossibleFigure(kind, p.impSize || 5);
+    const ax = screenAxes(fig.view);
+    impView = new THREE.Vector3(...ax.d);
+    const right = new THREE.Vector3(...ax.right);
+    const up = new THREE.Vector3(...ax.up);
+    // o maior lado da figura NA TELA mede sempre o mesmo
+    const span = [right, up].map((v) => {
+      const q = fig.cells.map((c) => v.x * c.p[0] + v.y * c.p[1] + v.z * c.p[2]);
+      return [Math.min(...q), Math.max(...q)];
+    });
+    const u = 2 / (Math.max(...span.map(([a, b]) => b - a)) / 1.3 + 1);
+    const k = u * (1 + p.explode);
     const rng = createRng(p.seed);
     const faceCols = FACE_BASIS.map((_, fi) => hexToLinear(faceColorHex(p, fi)));
     // só os 3 lados virados pra quem olha (de +x, +y, +z) aparecem
     const FACES = [0, 2, 4];
-    const mk = (cell) => {
-      const ctr = cell.p.map((v) => v * u * (1 + p.explode));
+    const pieces = fig.cells.map((cell) => {
+      const ctr = cell.p.map((v) => v * k);
       const planes = [];
       for (let a = 0; a < 3; a++) {
         planes.push({ n: [0, 1, 2].map((i) => (i === a ? 1 : 0)), d: ctr[a] + u / 2, face: a * 2 });
@@ -1683,82 +1688,81 @@ export function createObjectEngine(outputCanvas) {
         uv: [...ctr, u],
         stickers: FACES.map((fi) => ({ fi, icon: pickIcon(p.faces[fi], rng), iconScale: p.faces[fi].iconScale, finish: faceFinish(p, fi), color: faceCols[fi] })),
       };
-    };
+    });
     carvedCommon(p);
     setFaceFrames(FACE_BASIS);
     setShellUniforms(null, [1, 1, 1]);
-    // as peças podem andar em volta (só no caminho fechado): aí cada peça
-    // existe nas duas malhas e aparece numa só, conforme a casa onde está
-    const loop = variant === 'triangle' && cells.jump;
-    const main = (loop ? cells : cells.filter((c) => !c.top)).map(mk);
-    const top = (loop ? cells : cells.filter((c) => c.top)).map(mk);
-    impWalk = loop ? { cells, jump: cells.jump, topUpTo: cells.topUpTo, u } : null;
-    carvedMesh = createCarvedMesh(main, carvedMaterial);
+    // a figura inteira uma vez e, pra cada região, uma cópia com as peças de lá
+    const all = pieces.concat(...fig.spots.map((_, s) => pieces.map((pc) => ({ ...pc, spot: s + 1 }))));
+    carvedMesh = createCarvedMesh(all, carvedMaterial);
     root.add(carvedMesh);
-    if (top.length) {
-      overlayMesh = createCarvedMesh(top, carvedMaterial);
-      overlayRoot.add(overlayMesh);
-    }
-    const ident = new THREE.Matrix4();
-    [carvedMesh, overlayMesh].forEach((m) => {
-      if (!m) return;
-      for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ident);
-      m.instanceMatrix.needsUpdate = true;
+    CU.uSpotX.value.copy(right);
+    CU.uSpotY.value.copy(up);
+    const spots = fig.spots.map((s, i) => {
+      const at = new THREE.Vector3(...s.at).multiplyScalar(k);
+      CU.uSpot.value[i].set(at.dot(right), at.dot(up), s.r * k);
+      return CU.uSpot.value[i];
     });
+    imp = { fig, k, u, spots, right, up, count: pieces.length };
     // enquadra e gira em volta do meio do desenho na tela, não do meio do
     // bloco 3D (no triângulo os dois são bem diferentes: girava torto)
-    const d = impView;
-    const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
-    const up = d.clone().cross(right);
-    const k = u * (1 + p.explode);
-    const scr = cells.map((c) => {
-      const v = new THREE.Vector3(...c.p).multiplyScalar(k);
-      return [v.dot(right), v.dot(up)];
-    });
-    const lo = [Math.min(...scr.map((q) => q[0])), Math.min(...scr.map((q) => q[1]))];
-    const hi = [Math.max(...scr.map((q) => q[0])), Math.max(...scr.map((q) => q[1]))];
-    const cx = (lo[0] + hi[0]) / 2;
-    const cy = (lo[1] + hi[1]) / 2;
+    const [cx, cy] = span.map(([a, b]) => ((a + b) / 2) * k);
     impCenter = right.clone().multiplyScalar(cx).addScaledVector(up, cy);
-    boundRadius = Math.max(...scr.map((q) => Math.hypot(q[0] - cx, q[1] - cy))) + u;
-    if (impWalk) poseImpossible(p);
+    boundRadius = Math.max(...fig.cells.map((c) => {
+      const v = new THREE.Vector3(...c.p).multiplyScalar(k);
+      return Math.hypot(v.dot(right) - cx, v.dot(up) - cy);
+    })) + u;
+    poseImpossible(p);
   }
 
-  // triângulo com as peças andando: a peça k está na casa (k + passo); da
-  // última casa pra primeira ela anda até "primeira + (n,n,n)", que na tela
-  // é o mesmo lugar, e então vira a primeira (agora desenhada por cima)
+  const impWalks = (p) => !!(imp && imp.fig.loops.length && p && p.impWalk && p.motion !== false);
+  const IMP_PACE = 1.1; // casas por segundo
+  // peças andando: a peça i está na casa (i + passo); da última casa ela segue
+  // até "primeira + drift", que na tela é o mesmo lugar, e vira a primeira
   const _far = new THREE.Matrix4().makeTranslation(1e4, 1e4, 1e4);
   function poseImpossible(p) {
-    const W = impWalk;
-    if (!W || !carvedMesh) return;
-    const L = W.cells.length;
-    const walking = p.impWalk && p.motion !== false;
+    if (!imp || !carvedMesh) return;
+    const { fig, k, u, spots, right, up, count } = imp;
+    const walking = impWalks(p);
     // aos pulinhos: parada inteira na casa (a ilusão fica perfeita) e um
     // deslize rápido pra próxima; deslizando todas juntas, os cantos ficam
     // meio vazios, então quanto menos tempo nisso, melhor
-    const tt = walking ? time * 1.1 : 0;
+    const tt = walking ? time * IMP_PACE : 0;
     const fr = tt - Math.floor(tt);
     const sl = Math.min(1, Math.max(0, (fr - 0.72) / 0.28));
     const step = Math.floor(tt) + sl * sl * (3 - 2 * sl);
-    const k = W.u * (1 + p.explode);
-    const at = (i) => (i < L ? W.cells[i].p : W.cells[0].p.map((v, a) => v + W.jump[a]));
-    W.cells.forEach((c, i) => {
-      const s = (((i + step) % L) + L) % L;
-      const i0 = Math.floor(s);
-      const f = s - i0;
-      const a = at(i0);
-      const b = at(i0 + 1);
-      const pos = a.map((v, ax) => v + (b[ax] - v) * f);
-      _mw.makeTranslation((pos[0] - c.p[0]) * k, (pos[1] - c.p[1]) * k, (pos[2] - c.p[2]) * k);
-      const onTop = i0 <= W.topUpTo;
-      // andando: um vão por lado, pra dar pra ver a volta mesmo com todas as
-      // peças iguais (o vão é que anda)
-      const gap = walking && i % Math.max(3, Math.round(L / 3)) === 0;
-      carvedMesh.setMatrixAt(i, onTop || gap ? _far : _mw);
-      if (overlayMesh) overlayMesh.setMatrixAt(i, onTop && !gap ? _mw : _far);
+    // fora do ângulo certo as regiões não valem: aparece a figura como ela é
+    CU.uSpotN.value = impTilt(p) > 1e-3 ? 0 : spots.length;
+    fig.cells.forEach((c, i) => {
+      const loop = fig.loops[c.loop];
+      let at = c.p;
+      let s = c.i;
+      let gone = false;
+      if (loop && walking) {
+        const L = loop.path.length;
+        s = (((c.i + step) % L) + L) % L;
+        at = loopAt(loop, s).map((v, a) => v + c.o[a]);
+        // um vão por lado, pra dar pra ver a volta mesmo com todas as peças
+        // iguais (o vão é que anda). A escada anda inteira, como a rolante
+        gone = fig.cells.length === loop.path.length * fig.loops.length && c.i % impGap(L) === 0;
+      }
+      const put = (row, q) => carvedMesh.setMatrixAt(row, q ? _mw.makeTranslation((q[0] - c.p[0]) * k, (q[1] - c.p[1]) * k, (q[2] - c.p[2]) * k) : _far);
+      put(i, gone ? null : at);
+      const sx = (at[0] * right.x + at[1] * right.y + at[2] * right.z) * k;
+      const sy = (at[0] * up.x + at[1] * up.y + at[2] * up.z) * k;
+      spots.forEach((q, j) => {
+        // longe da região a cópia não aparece: nem desenha
+        const near = CU.uSpotN.value && !gone && Math.hypot(sx - q.x, sy - q.y) < q.z + u;
+        const sh = near && spotShift(fig, fig.spots[j], c, s);
+        put(count * (j + 1) + i, near ? (sh ? at.map((v, a) => v + sh[a]) : at) : null);
+      });
     });
     carvedMesh.instanceMatrix.needsUpdate = true;
-    if (overlayMesh) overlayMesh.instanceMatrix.needsUpdate = true;
+  }
+  // de quantas em quantas peças fica um vão: divide a volta em partes iguais
+  function impGap(L) {
+    for (let d = Math.max(3, Math.round(L / 3)); d < L; d++) if (L % d === 0) return d;
+    return L;
   }
 
   // estado do cubo depois de `done` giros de `seq` (cacheado: na animação o
@@ -2113,19 +2117,20 @@ export function createObjectEngine(outputCanvas) {
     camera.updateProjectionMatrix();
   }
 
+  // mostrar o truque: quanto saiu do ângulo certo (vai e volta)
+  function impTilt(p) {
+    if (!p.impReveal) return 0;
+    const ph = (time * 0.35) % 1;
+    return Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.35) / 0.65))) ** 2 * 0.62;
+  }
   // figura impossível: câmera ortográfica no ângulo exato. Girar em volta
   // da direção de quem olha não quebra a ilusão (a imagem só roda), então
   // o "girar sozinho" aqui vira esse giro.
   function placeOrtho(w, h) {
     const p = params;
-    // mostrar o truque: sai do ângulo certo e volta (a figura não fecha)
-    let d = impView;
-    if (p.impReveal) {
-      const ph = (time * 0.35) % 1;
-      const a = Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.35) / 0.65))) ** 2 * 0.62;
-      d = impView.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).normalize();
-    }
-    const dist = boundRadius * 4 + 2;
+    const tilt = impTilt(p);
+    const d = tilt ? impView.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), tilt).normalize() : impView;
+    const dist = boundRadius * 8 + 4;
     ortho.position.copy(d).multiplyScalar(dist).add(impCenter);
     ortho.up.set(0, 1, 0);
     ortho.lookAt(impCenter);
@@ -2374,12 +2379,6 @@ export function createObjectEngine(outputCanvas) {
     slots.forEach((q, i) => {
       root.rotation.y = base + i * spread;
       renderer.render(scene, camera);
-      if (overlayMesh) {
-        renderer.autoClear = false;
-        renderer.clearDepth();
-        renderer.render(overlayScene, camera);
-        renderer.autoClear = true;
-      }
       mc.drawImage(glCanvas, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s);
     });
     return manyCanvas;
@@ -2424,16 +2423,8 @@ export function createObjectEngine(outputCanvas) {
       CU.uOrtho.value = false;
       root.rotation.y = (params.yaw * Math.PI) / 180 + (time * params.speed * Math.PI) / 180 + cheerSpin();
     }
-    const paint = (over) => {
-      renderer.render(scene, cam);
-      if (!over) return;
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.render(overlayScene, cam);
-      renderer.autoClear = true;
-    };
-    const whole = (over) => {
-      if (parts < 2) return paint(over), glCanvas;
+    const whole = () => {
+      if (parts < 2) return renderer.render(scene, cam), glCanvas;
       const c = document.createElement('canvas');
       c.width = gw;
       c.height = gh;
@@ -2442,13 +2433,13 @@ export function createObjectEngine(outputCanvas) {
       for (let j = 0; j < parts; j++)
         for (let i = 0; i < parts; i++) {
           cam.setViewOffset(gw, gh, offsetX + i * tw, offsetY + j * th, tw, th);
-          paint(over);
+          renderer.render(scene, cam);
           x.drawImage(glCanvas, i * tw, j * th);
         }
       cam.setViewOffset(gw, gh, offsetX, offsetY, gw, gh);
       return c;
     };
-    shot = whole(!!overlayMesh);
+    shot = whole();
     // raio X: o objeto inteiro bem apagado e, por cima, as arestas de todas
     // as peças (até as de dentro: as linhas não se escondem)
     const xr = xrayTargets();
@@ -2458,7 +2449,7 @@ export function createObjectEngine(outputCanvas) {
       hidden.forEach((o) => (o.visible = false));
       const g = xray.group(xr);
       root.add(g);
-      shot = whole(false);
+      shot = whole();
       root.remove(g);
       hidden.forEach((o) => (o.visible = true));
     }
@@ -2777,7 +2768,7 @@ export function createObjectEngine(outputCanvas) {
       else if (params.turnAnim) animatePuzzle(p, time);
       else posePuzzle(p);
     }
-    if (impWalk && impView && params.impWalk) poseImpossible(params);
+    if (imp && (params.impWalk || params.impReveal)) poseImpossible(params);
     if (params.breathe && moved.length && tileMesh) {
       moved.forEach((mv) => setMovedMatrix(mv, 1 + 0.35 * Math.sin(time * 1.6 + mv.phase)));
       tileMesh.instanceMatrix.needsUpdate = true;
@@ -2807,11 +2798,21 @@ export function createObjectEngine(outputCanvas) {
     const cam = camOn() && !impView; // a figura impossível não usa essa câmera
     const spin = params.speed !== 0;
     // embaralhar e desfazer, com a câmera parada: uma volta inteira
-    const turn = turnPeriod();
+    const turn = impWalks(params) ? impPeriod() : turnPeriod();
     if (turn) return !cam && !spin && turn <= 40 ? turn : null;
     if (cam === spin) return null;
     const D = cam ? 8 : 360 / Math.abs(params.speed);
     return D <= 12 ? D : null;
+  }
+  // peças andando: de vão em vão é tudo igual, se os lados não têm ícone
+  // sorteado. Com ícone, só a volta inteira repete
+  function impPeriod() {
+    const L = imp.fig.loops[0].path.length;
+    const same = [0, 2, 4].every((fi) => {
+      const f = params.faces[fi];
+      return !f.icon || f.icon === 'none' || (f.icon !== 'random' && f.iconOrient !== 'random' && f.iconDensity >= 1);
+    });
+    return (same && imp.fig.cells.length === L * imp.fig.loops.length ? impGap(L) : same ? 1 : L) / IMP_PACE;
   }
   // segundos de uma volta do embaralhar e desfazer (null = nada girando)
   function turnPeriod() {
@@ -2833,7 +2834,7 @@ export function createObjectEngine(outputCanvas) {
     if (fractal && params.turnAnim && params.motion !== false) return true;
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
-    if (impWalk && impView && params && params.impWalk && params.motion !== false) return true;
+    if (!noTurn && impWalks(params)) return true;
     return !!params && (params.breathe || (!noTurn && params.shape === 'rubik' && params.turnAnim && params.puzzle !== 'impossible') || (!wallCovers() && (params.bgMode === 'field' || params.bgMode === 'cubes') && params.bgMove));
   }
 

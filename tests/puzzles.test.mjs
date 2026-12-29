@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSkewb, createPyraminx, applyTurns, invertTurns, planTurns, puzzleSolved, inTurn, resetPuzzle, impossibleTriangle, impossibleCube } from '../src/modules/object-3d/puzzles.js';
+import { createSkewb, createPyraminx, applyTurns, invertTurns, planTurns, puzzleSolved, inTurn, resetPuzzle } from '../src/modules/object-3d/puzzles.js';
+import { IMPOSSIBLE_KINDS, impossibleFigure, screenAxes, spotShift } from '../src/modules/object-3d/impossible.js';
 import { createRng } from '../src/core/seed.js';
 
 test('skewb: 8 cantos + 6 centros, cada giro leva 4 cantos e 3 centros', () => {
@@ -36,10 +37,23 @@ for (const [name, make] of [['skewb', createSkewb], ['pyraminx', createPyraminx]
     assert.equal(puzzleSolved(pz), true);
   });
 
-test('figuras impossíveis: triângulo tem canto por cima, cubo tem cruzamento por cima', () => {
-  const t = impossibleTriangle(5);
-  assert.ok(t.some((c) => c.top));
-  const c = impossibleCube(6);
-  assert.equal(c.length, 12 * 6 - 16);
-  assert.ok(c.some((x) => x.top));
+// na tela, a figura tem que fechar: o que falta pra fechar é sempre na direção
+// de quem olha. E cada região só adianta peça nessa mesma direção
+test('figuras impossíveis: fecham na tela e as regiões não mexem no desenho', () => {
+  for (const kind of IMPOSSIBLE_KINDS)
+    for (let n = 3; n <= 9; n++) {
+      const f = impossibleFigure(kind, n);
+      const ax = screenAxes(f.view);
+      const onScreen = (v) => Math.hypot(...[ax.right, ax.up].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]));
+      f.loops.forEach((l) => {
+        assert.ok(onScreen(l.drift) < 1e-9, `${kind} ${n} não fecha`);
+        assert.ok(Math.hypot(...l.drift) > 1, `${kind} ${n} fecha de verdade`);
+      });
+      assert.equal(f.spots.length, { star: 8, cube: 2 }[kind] || 1, `${kind} ${n}`);
+      f.spots.forEach((s) => {
+        const moved = f.cells.map((c) => spotShift(f, s, c, c.i)).filter(Boolean);
+        assert.ok(moved.length && moved.length < f.cells.length);
+        moved.forEach((v) => assert.ok(onScreen(v) < 1e-9));
+      });
+    }
 });

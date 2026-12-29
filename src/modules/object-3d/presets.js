@@ -422,7 +422,7 @@ const ENUMS = {
   shape: ['rubik', 'obj', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
-  impVariant: ['triangle', 'cube'],
+  impVariant: ['triangle', 'bars', 'hexagon', 'star', 'stairs', 'cube'],
   mosaicPic: ['one', 'pattern', 'photo', 'text'],
   wallView: ['front', 'iso'],
   wallOrder: ['together', 'wave', 'shuffle'],

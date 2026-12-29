@@ -54,7 +54,7 @@ const ALL = [
   { id: 'julia', n: ['Fractal', 'Fractal'], stack: () => [makeFx('julia', { photo: 95 })] },
   { id: 'moire', n: ['Vibração', 'Vibration'], stack: () => [makeFx('moire', { n: 52, push: 170 })] },
   { id: 'magic', n: ['Olho mágico', 'Autostereogram'], stack: () => [makeFx('magic')] },
-  { id: 'penrose', n: ['Cubos impossíveis', 'Impossible cubes'], stack: () => [makeFx('penrose', { fill: 2, deep: 6, bump: 90 })] },
+  { id: 'penrose', n: ['Losangos de Penrose', 'Penrose rhombs'], stack: () => [makeFx('penrose', { fill: 2, deep: 6, bump: 90 })] },
   { id: 'pool', n: ['Piscina', 'Pool'], stack: () => [makeFx('pool', { tile: 60, tint: 45 })] },
 ];
 // os do Kata abrem a lista

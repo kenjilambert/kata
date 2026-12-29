@@ -110,6 +110,7 @@ flat varying vec3 vCam;
 flat varying vec3 vDir;
 flat varying mat4 vMVP;
 flat varying mat3 vRot;
+flat varying vec3 vOff;
 void main() {
   vId = gl_InstanceID;
   vec4 b0 = texelFetch(uPieces, ivec2(0, gl_InstanceID), 0);
@@ -122,6 +123,7 @@ void main() {
   vDir = normalize(mat3(Mi) * uCamDir);
   vMVP = projectionMatrix * viewMatrix * M;
   vRot = mat3(M);
+  vOff = M[3].xyz;
   gl_Position = vMVP * vec4(ph, 1.0);
 }
 `;
@@ -155,6 +157,13 @@ flat varying vec3 vCam;
 flat varying vec3 vDir;
 flat varying mat4 vMVP;
 flat varying mat3 vRot;
+flat varying vec3 vOff;
+// figura impossível: regiões redondas na tela (x, y, raio), cada uma com a
+// própria cópia das peças. Fora delas vale a cópia 0
+uniform int uSpotN;
+uniform vec3 uSpot[8];
+uniform vec3 uSpotX;
+uniform vec3 uSpotY;
 
 vec4 px(int k) { return texelFetch(uPieces, ivec2(k, vId), 0); }
 
@@ -364,6 +373,18 @@ void main() {
     float lam = max(dot(nW, uLightDir), 0.0);
     col *= mix(1.0, 0.55 + 0.6 * lam, uLight);
   }
+  if (uSpotN > 0) {
+    vec3 w = vRot * p + vOff;
+    vec2 q = vec2(dot(w, uSpotX), dot(w, uSpotY));
+    int mine = 0;
+    float best = 1e9;
+    for (int i = 0; i < 8; i++) {
+      if (i >= uSpotN) break;
+      float e = distance(q, uSpot[i].xy);
+      if (e < uSpot[i].z && e < best) { best = e; mine = i + 1; }
+    }
+    if (mine != int(px(0).w + 0.5)) discard;
+  }
   vec4 clip = vMVP * vec4(p, 1.0);
   gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
   gl_FragColor = vec4(col, 1.0);
@@ -387,6 +408,10 @@ export function createCarvedMaterial(shared, ICON_GLSL, FINISH_GLSL, lightDir) {
     uSeam: { value: 0 },
     uLight: { value: 0.5 },
     uLightDir: { value: lightDir.clone() },
+    uSpotN: { value: 0 },
+    uSpot: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
+    uSpotX: { value: new THREE.Vector3(1, 0, 0) },
+    uSpotY: { value: new THREE.Vector3(0, 1, 0) },
   };
   return new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG(ICON_GLSL, FINISH_GLSL) });
 }
@@ -399,7 +424,7 @@ export function createCarvedMesh(pieces, material) {
   const data = new Float32Array(PIECE_W * Math.max(1, count) * 4);
   const put = (row, k, a, b, c, d) => data.set([a, b, c, d], (row * PIECE_W + k) * 4);
   pieces.forEach((pc, i) => {
-    put(i, 0, pc.box[0], pc.box[1], pc.box[2], 0);
+    put(i, 0, pc.box[0], pc.box[1], pc.box[2], pc.spot || 0);
     put(i, 1, pc.box[3], pc.box[4], pc.box[5], 0);
     put(i, 2, pc.planes.length, pc.ball ? 2 : pc.useShell ? 1 : 0, pc.ball || 0, 0);
     put(i, 3, pc.uv[0], pc.uv[1], pc.uv[2], pc.uv[3]);

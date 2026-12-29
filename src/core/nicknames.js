@@ -4,7 +4,7 @@ export const MODE_WORDS = {
   'grid-icons': 'icone logo geometrico bauhaus icon geometric tile',
   mosaic: 'estampa padrao sem emenda rapport papel de parede tecido seamless pattern repeat wallpaper fabric textile tijolo meio salto brick half drop',
   texture: 'dither dithering meio tom meio-tom halftone reticula pontilhado bitmap floyd atkinson bayer risografia riso newspaper jornal foto photo ascii',
-  object: 'cubo magico rubik cube 3d obj stl',
+  object: 'cubo magico rubik cube 3d obj stl figura impossivel impossible penrose escher triangulo triangle escada stairs necker',
   gradient: 'degrade gradient mesh malha',
   illusion: 'op art optica ilusao moire caleidoscopio kaleidoscope tunel tunnel espiral spiral escher optical illusion',
   type: 'tipografia letra texto palavra typography kinetic type lettering font',
