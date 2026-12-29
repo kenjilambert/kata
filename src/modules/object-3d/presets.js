@@ -344,6 +344,16 @@ export const BUILTIN_PRESETS = [
       state: { shape: 'rubik', cubeN: 5, cubeH: 5, puzzle: 'cube', faces: Array.from({ length: 6 }, (_, i) => side(['diamond', 'quarterCircle'][i % 2])), camMove: 'vertigo', fov: 28, speed: 0, burstOn: true, bgMode: 'field', bgCells: 6, format: 'square' },
     },
   },
+  // scans: a sala de exemplo (ou o scan que a pessoa abriu) em vários jeitos
+  ...[
+    ['scan-points', 'Sala em pontos', 'Room in points', { scanLook: 'points', scanN: 90, scanSize: 1.05, scanVary: 0.5, scanSweep: true }],
+    ['scan-dither', 'Sala em dither', 'Dithered room', { scanLook: 'skin', scanCell: 4, scanContrast: 1.25, scanDither: 1 }],
+    ['scan-blocks', 'Sala em blocos', 'Voxel room', { scanLook: 'blocks', scanRes: 44, scanShape: 'none', scanSize: 0.92, scanVary: 0, scanDither: 0.15, light: 0.9 }],
+    ['scan-stamps', 'Blocos com formas', 'Stamped voxels', { scanLook: 'blocks', scanRes: 15, scanShape: 'random', scanSize: 1, scanVary: 0, scanDither: 0.1 }],
+    ['scan-tiles', 'Sala de ladrilhos', 'Tiled room', { scanLook: 'tiles', scanN: 5, scanShape: 'random', scanSize: 1.25, scanVary: 0.5, scanDither: 0.3 }],
+    ['scan-slices', 'Sala em fatias', 'Sliced room', { scanLook: 'points', scanN: 150, scanSize: 0.75, scanSliceOn: true, scanSlices: 34, scanColor: 'height', scanDither: 0.5, scanWaveOn: true, scanWave: 0.45 }],
+    ['scan-dust', 'Desmanchando', 'Falling apart', { scanLook: 'points', scanN: 120, scanSize: 0.9, scanShape: 'random', scanVary: 1.4, scanScatter: 0.9 }],
+  ].map(([id, pt, en, state]) => ({ id, name: { pt, en }, preset: { v: 1, pattern: KATA_PATTERN, state: { shape: 'scan', az: 45, el: 30, zoom: 1.16, offY: 0.09, bgMode: 'solid', speed: 0, light: 0.6, scanShape: 'disc', scanDither: 0.6, ...state } } })),
 ];
 
 // campos que não entram num preset: derivados ou que dependem de arquivo;
@@ -389,6 +399,19 @@ const RANGES = {
   speed: [-60, 60],
   mosaicShape: [0, 1e6],
   seed: [0, 1e9],
+  scanN: [1, 200],
+  scanSize: [0.2, 5],
+  scanVary: [0, 2],
+  scanRes: [8, 90],
+  scanCell: [1, 14],
+  scanContrast: [0.2, 3],
+  scanDither: [0, 1],
+  scanLow: [0, 1],
+  scanHigh: [0, 1],
+  scanSlices: [3, 120],
+  scanScatter: [0, 2],
+  scanWave: [0.05, 2],
+  scanPace: [0.2, 4],
   cubeN: [MIN_N, MAX_N],
   cubeH: [MIN_N, MAX_N],
   scramble: [0, 60],
@@ -419,7 +442,7 @@ const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosai
 
 // opções conhecidas de cada seletor (as do painel e as de presets antigos)
 const ENUMS = {
-  shape: ['rubik', 'obj', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
+  shape: ['rubik', 'obj', 'scan', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
   impVariant: ['triangle', 'bars', 'hexagon', 'star', 'stairs', 'cube'],
@@ -440,7 +463,9 @@ const ENUMS = {
   liftAlgo: ['random', 'band', 'peel', 'burst'],
   algorithm: ['band', 'random', 'peel', 'burst', 'wave'],
   stickerMode: ['face', 'ramp'],
-  modelUp: ['y', 'z', '-z', 'x'],
+  modelUp: ['y', 'z', '-z', 'x', '-y'],
+  scanLook: ['skin', 'points', 'tiles', 'blocks'],
+  scanColor: ['photo', 'real', 'height', 'light'],
   faceSel: ['all', ...FACE_KEYS],
   bgMode: ['field', 'cubes', 'solid', 'none'],
   bgColors: ['mono', 'theme'],
@@ -529,6 +554,7 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     }
     if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
     if (k === 'mosaicText') v = v.slice(0, 60);
+    if (k === 'scanShape' && !okIcon(v)) continue;
     // tinta escolhida à mão: só hex
     if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;

@@ -14,12 +14,12 @@ const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
     'da-prep': 'Filtrar', 'da-set': 'Ajustes', 'da-aid': 'Painéis', 'da-light': 'Luz', 'da-look': 'Por valor',
-    loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
+    loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
     'da-prep': 'Filter', 'da-set': 'Adjust', 'da-aid': 'Panels', 'da-light': 'Light', 'da-look': 'By value',
-    loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
+    loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
 const tl = (k) => words(L)[k];
@@ -67,6 +67,7 @@ const ICONS = {
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
   'da-words': I.eye, 'da-looks': I.poster, 'da-chart': I.bars, 'da-look': I.steps, 'da-symbols': I.blocks, 'da-set': PHONE_ICON.light, 'da-3d': I.camera, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-prep': I.funnel, 'da-light': I.sun, 'da-aid': I.panels, 'data:source': I.table,
+  'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
 // moram no botão Salvar do topo, não na faixa

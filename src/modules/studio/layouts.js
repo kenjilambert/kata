@@ -20,6 +20,18 @@ export const LAYS = [
   { id: 'frame', n: ['Moldura', 'Frame'], photo: [0, 0, 1, 0.83], title: T([0, 0.84, 0.67, 1], 0, 1), small: [T([0.67, 0.85, 1, 1], 1, 1), T([0.67, 0.84, 1, 0.92], 1)], form: [0.84, 0.7, 1, 0.83] },
   { id: 'corner', n: ['Canto', 'Corner'], photo: [0, 0.5, 0.67, 1, 'eb'], title: T([0.17, 0, 1, 0.48], 1), small: [T([0.67, 0.52, 1, 0.75]), T([0.67, 0.75, 1, 1], 0, 1)], form: [0, 0, 0.17, 0.12] },
   { id: 'line', n: ['Quase nada', 'Almost nothing'], photo: [0.5, 0.25, 0.84, 0.62], title: T([0, 0.75, 0.67, 1], 0, 1), small: [T([0, 0, 0.5, 0.25]), T([0.67, 0.88, 1, 1], 1, 1)], form: [0, 0.38, 0.17, 0.5] },
+  { id: 'sky', n: ['Letra no alto', 'Type up top'], photo: [0, 0, 1, 1, 'edcb'], title: T([0, 0, 1, 0.5]), small: [T([0, 0.86, 0.5, 1], 0, 1), T([0.5, 0.86, 1, 1], 1, 1)], form: [0.84, 0.72, 1, 0.84] },
+  { id: 'heart', n: ['Letra no meio', 'Type in the middle'], photo: [0, 0, 1, 1, 'edcb'], title: T([0, 0.25, 1, 0.75], 0.5, 0.5), small: [T([0, 0, 0.5, 0.15]), T([0.5, 0.86, 1, 1], 1, 1)], form: [0, 0.88, 0.17, 1] },
+  { id: 'whisper', n: ['Letra pequena', 'Small type'], photo: [0, 0, 1, 1, 'edcb'], title: T([0, 0.75, 0.5, 1], 0, 1), small: [T([0, 0, 0.34, 0.15]), T([0.67, 0.86, 1, 1], 1, 1)], form: [0.84, 0, 1, 0.12] },
+  { id: 'ground', n: ['Foto embaixo', 'Photo below'], photo: [0, 0.5, 1, 1, 'edb'], title: T([0, 0, 1, 0.38]), small: [T([0, 0.37, 0.5, 0.5], 0, 1), T([0.5, 0.37, 1, 0.5], 1, 1)], form: [0.84, 0.88, 1, 1] },
+  { id: 'wall', n: ['Meia foto e letra', 'Half photo, type across'], photo: [0, 0, 0.5, 1, 'ecb'], title: T([0.17, 0.37, 1, 0.75], 1, 0.5), small: [T([0.5, 0, 1, 0.15], 1), T([0.5, 0.86, 1, 1], 1, 1)], form: [0.84, 0.75, 1, 0.86] },
+  { id: 'block', n: ['Bloco no canto', 'Corner block'], photo: [0, 0.37, 0.67, 0.87], title: T([0, 0, 1, 0.37]), small: [T([0.67, 0.37, 1, 0.62]), T([0, 0.88, 0.67, 1], 0, 1)], form: [0.84, 0.75, 1, 0.87] },
+  { id: 'lift', n: ['Bloco à direita', 'Block on the right'], photo: [0.34, 0.12, 1, 0.62, 'd'], title: T([0, 0.62, 1, 1], 0, 1), small: [T([0, 0.12, 0.34, 0.37]), T([0, 0.37, 0.34, 0.62], 0, 1)], form: [0, 0, 0.17, 0.12] },
+  { id: 'slit', n: ['Fresta', 'Slit'], photo: [0.34, 0, 0.67, 1, 'cb'], title: T([0, 0.5, 1, 0.87], 0, 0.5), small: [T([0, 0, 0.34, 0.25]), T([0.67, 0.87, 1, 1], 1, 1)], form: [0.84, 0, 1, 0.12] },
+  { id: 'horizon', n: ['Horizonte', 'Horizon'], photo: [0, 0.5, 1, 0.62, 'ed'], title: T([0, 0, 1, 0.48], 0, 1), small: [T([0, 0.65, 0.34, 1]), T([0.34, 0.65, 0.67, 1])], form: [0.67, 0.62, 1, 0.87] },
+  { id: 'spine', n: ['Lombada', 'Spine'], photo: [0.17, 0, 1, 1, 'dcb'], title: T([0, 0, 0.17, 1], 0, 0, 90), small: [T([0.5, 0.86, 1, 1], 1, 1), T([0.5, 0, 1, 0.15], 1)], form: [0.17, 0.88, 0.34, 1] },
+  { id: 'note', n: ['Bilhete', 'Note'], photo: [0.67, 0, 1, 0.25], title: T([0, 0.5, 0.5, 0.75]), small: [T([0, 0.75, 0.5, 1], 0, 1), T([0.67, 0.27, 1, 0.5])], form: [0, 0, 0.17, 0.12] },
+  { id: 'peak', n: ['Escada de três', 'Three steps'], photo: [0.5, 0.25, 1, 0.62, 'd'], title: T([0, 0.62, 1, 1], 1, 1), small: [T([0, 0, 0.5, 0.25]), T([0, 0.25, 0.5, 0.5])], form: [0.34, 0.5, 0.5, 0.62] },
 ];
 export const LAY = Object.fromEntries(LAYS.map((l) => [l.id, l]));
 const mirror = ([a, b, c, d, out = '']) => [1 - c, b, 1 - a, d, out.replace(/[ed]/g, (s) => (s === 'e' ? 'd' : 'e'))];

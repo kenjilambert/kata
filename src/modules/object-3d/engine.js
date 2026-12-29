@@ -48,6 +48,7 @@ import {
 import { buildFractal, createXray, createPush, springAt, drawIsoCubes } from './fx.js';
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { buildWall } from './wall.js';
+import { buildScan, prepareScan, dropScan, sampleRoom } from './scan.js';
 import { PHOTO_VERT, photoUniforms, photoTexture, photoPalette, photoCells, sourceFor, cropRect } from './photo.js';
 import { PYRA_TIP, puzzleSolved, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, TETRA_V } from './puzzles.js';
 import { impossibleFigure, IMPOSSIBLE_KINDS, screenAxes, loopAt, spotShift } from './impossible.js';
@@ -583,6 +584,7 @@ export function prepareModel(raw, up = 'y') {
   if (up === 'z') g.rotateX(-Math.PI / 2);
   else if (up === 'x') g.rotateZ(Math.PI / 2);
   else if (up === '-z') g.rotateX(Math.PI / 2);
+  else if (up === '-y') g.rotateX(Math.PI);
   return normalizeGeometry(g);
 }
 
@@ -760,6 +762,9 @@ export function createObjectEngine(outputCanvas) {
   let mosaic = null; // Parede de cubos (wall.js)
   let wallStale = false; // a proporção do quadro mudou: a parede cheia refaz
   let fractal = null; // Cubo dentro de cubo
+  let scan = null; // o scan montado (scan.js)
+  let scanSrc = null; // o scan lido, guardado enquanto a aba vive
+  let scanOwn = false; // veio de um arquivo da pessoa
   // foto: a textura fica guardada enquanto as imagens forem as mesmas, e as
   // formas escolhidas também (mudar a luz não refaz a conta)
   let photoTex = null;
@@ -1016,6 +1021,8 @@ export function createObjectEngine(outputCanvas) {
     mosaic?.dispose();
     fractal?.dispose();
     mosaic = fractal = null;
+    scan?.dispose();
+    scan = null;
     push.reset();
     disposeCarved(carvedMesh);
     carvedMesh = null;
@@ -2043,6 +2050,15 @@ export function createObjectEngine(outputCanvas) {
         if (params.fractal && rubik && !rubik.carved && !photoOnCube(params)) attachFractal(params);
       }
     }
+    else if (params.shape === 'scan') {
+      scanSrc ||= prepareScan(sampleRoom());
+      const keys = params.scanShape === 'random' ? iconPool : [params.scanShape];
+      const icons = params.scanShape === 'none' ? [-1] : keys.flatMap((k) => ORIENTS.map((o) => iconIndex(k, o)));
+      scan = buildScan(scanSrc, params, { icons, lightDir: LIGHT_DIR, atlas: { uAtlas: shared.uAtlas, uAtlasN: shared.uAtlasN, uAtlasPad: shared.uAtlasPad } });
+      root.add(scan.mesh);
+      boundRadius = scan.boundRadius;
+      scan.pose(time, params, params.motion === false);
+    }
     else if (params.shape === 'cube' || params.shape === 'tower') buildCube(params);
     else buildMesh(params);
   }
@@ -2753,6 +2769,7 @@ export function createObjectEngine(outputCanvas) {
     push.frame();
     if (mosaic && wallStale) rebuild();
     if (mosaic) mosaic.pose(time, params);
+    if (scan) scan.pose(time, params, params.motion === false);
     if (rubik) {
       // respirar no cubo: os cubinhos se afastam e voltam, devagar
       const p = withSpring(params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params);
@@ -2816,9 +2833,10 @@ export function createObjectEngine(outputCanvas) {
   }
   // segundos de uma volta do embaralhar e desfazer (null = nada girando)
   function turnPeriod() {
-    if (!params || !params.turnAnim || params.motion === false || params.handOn) return null;
+    if (!params || (!params.turnAnim && !scan) || params.motion === false || params.handOn) return null;
     const tps = Math.max(0.05, params.turnSpeed);
     if (mosaic) return mosaic.period(tps);
+    if (scan) return scan.moving(params) ? scan.period(params) : null;
     if (!rubik && !(puzzle && !impView)) return null;
     const M = Math.max(1, (rubik || puzzle).moves.length);
     return (HOLD_A + M + HOLD_B + M / SOLVE_K) / tps;
@@ -2831,6 +2849,7 @@ export function createObjectEngine(outputCanvas) {
     if (paused) return false;
     if (cheerT0) return true;
     if (mosaic && params.turnAnim && !noTurn) return true;
+    if (scan && !noTurn && scan.moving(params)) return true;
     if (fractal && params.turnAnim && params.motion !== false) return true;
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
@@ -3012,6 +3031,14 @@ export function createObjectEngine(outputCanvas) {
     hasObj() {
       return !!rawModel;
     },
+    // scan lido (core/scanFile.js); null volta pra sala de exemplo
+    setScan(src) {
+      const next = src ? prepareScan(src) : null;
+      dropScan(scanSrc);
+      scanSrc = next;
+      scanOwn = !!src;
+    },
+    scanInfo: () => ({ own: scanOwn, name: scanSrc?.name || '', mesh: !scanSrc || !!scanSrc.parts, color: !scanSrc || !!scanSrc.cloud.col, normals: !scanSrc?.cloud.flat, points: scanSrc?.cloud.n || 0 }),
     start() {
       if (running) return;
       running = true;
@@ -3138,6 +3165,8 @@ export function createObjectEngine(outputCanvas) {
       }
       this.stop();
       clearScene();
+      dropScan(scanSrc);
+      scanSrc = null;
       renderer.dispose();
       // devolve os contextos da placa de vídeo já (trocar de aba várias
       // vezes não acumula)

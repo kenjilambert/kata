@@ -14,8 +14,8 @@ export const STEPS = ['start', 'draw', 'color', 'move', 'end'];
 // dentro de cada passo, a ordem; o que não está aqui é desenho, na ordem da aba
 const IDS = {
   start: ['presets', 'da-words', 'da-looks', 'format', 'source', 'vid-crop', 'reference', 'da-prep'],
-  color: ['theme', 'colors', 'da-look', 'harmony', 'gr-tone'],
-  move: ['da-3d', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'moves', 'apart', 'camera', 'framing', 'audio'],
+  color: ['theme', 'colors', 'da-look', 'scan-color', 'harmony', 'gr-tone'],
+  move: ['da-3d', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
   end: ['effects', 'il-fx', 'appearance', 'da-light', 'poster', 'finish', 'share', 'export', 'record'],
 };
 const LATE = ['shapes', 'loose']; // fecham o desenho

@@ -43,6 +43,10 @@ import { createClearVideo } from '../../ui/clearVideo.js';
 import { createDock } from '../../ui/dock.js';
 import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { wallTextN } from './wall.js';
+import { createSpan } from '../../ui/controls/span.js';
+import { readScan } from '../../core/scanFile.js';
+import { scanSource, scanSections, scanWord, isScanFile } from './scanPanel.js';
+import { canScanLive, scanLive } from './live.js';
 import { photos, setPhoto, clearPhoto, hasPhotos, sourceFor, cropRect } from './photo.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, presetFromHash, HASH_KEY } from './presets.js';
@@ -53,6 +57,7 @@ import { macWords } from '../../core/keys.js';
 // categorias da lista de presets
 const PRESET_GROUPS = [
   { pt: 'Objetos', en: 'Objects', ids: 'totem egg column staircase many-ring cube-sign' },
+  { pt: 'Scan 3D', en: '3D scan', ids: 'scan-points scan-dither scan-blocks scan-stamps scan-tiles scan-slices scan-dust' },
   { pt: 'Desmontado', en: 'Taken apart', ids: 'apart fans cube-wall vertigo' },
   { pt: 'Com imagem', en: 'With an image', ids: 'picture-puzzle shape-cat mural' },
   { pt: 'Gráfico', en: 'Graphic', ids: 'cutout ink-echo shape-screen flat-poster floor-mirror xray-glow' },
@@ -328,6 +333,26 @@ export const objectState = {
   breathe: false,
   format: 'fill',
   seed: 7,
+  // scan 3D (scan.js): a sala de exemplo ou o arquivo da pessoa
+  scanLook: 'points',
+  scanColor: 'photo',
+  scanShape: 'disc',
+  scanN: 60,
+  scanSize: 1,
+  scanVary: 0.3,
+  scanRes: 42,
+  scanCell: 3,
+  scanContrast: 1.1,
+  scanDither: 0.6,
+  scanLow: 0,
+  scanHigh: 1,
+  scanSliceOn: false,
+  scanSlices: 28,
+  scanScatter: 0,
+  scanWaveOn: false,
+  scanWave: 0.4,
+  scanSweep: false,
+  scanPace: 1,
   ...FINISH_ZERO,
 };
 
@@ -1493,7 +1518,7 @@ export const objectModule = {
           buildSidebar();
         }),
         // montado esconde o que ele anula (giros, afastar, soltar): refaz o painel
-        toggle('assembled', true, () => buildSidebar())
+        ...(S.shape === 'scan' ? [] : [toggle('assembled', true, () => buildSidebar())])
       );
       // pausar: um botão (não liga/desliga) que congela do jeitinho que está
       pauseBtn = null;
@@ -1528,28 +1553,21 @@ export const objectModule = {
       const isLayers = pzKind === 'cube';
       const isImp = pzKind === 'impossible';
       const isObj = S.shape === 'obj';
+      const isScan = S.shape === 'scan';
       // parado ou à mão: update() anula giro, velocidade, respirar e mola;
       // esses controles somem em vez de ficarem mortos no painel
       const still = S.motion === false || handActive();
 
       // ---- forma ----
-      const fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.accept = '.obj,.stl';
-      fileInput.hidden = true;
-      fileInput.addEventListener('change', () => {
-        const f = fileInput.files?.[0];
-        if (f) loadObjFile(f);
-        fileInput.value = '';
-      });
       const formEls = [];
-      if (engine.hasObj())
-        formEls.push(
-          seg('shape', [
-            { value: 'rubik', label: tl('rubik') },
-            { value: 'obj', label: tl('obj') },
-          ], { after: () => buildSidebar() })
-        );
+      formEls.push(
+        createSegmented({
+          label: scanWord('kind'),
+          options: ['rubik', 'scan', ...(engine.hasObj() ? ['obj'] : [])].map((v) => ({ value: v, label: scanWord('k_' + v) })),
+          value: isScan || isObj ? S.shape : 'rubik',
+          onChange: (v) => goShape(v),
+        }).el
+      );
       if (isRubik) {
         formEls.push(
           createSegmented({
@@ -1752,18 +1770,47 @@ export const objectModule = {
         formEls.push(toggle('voidCube', true, () => buildSidebar()));
       }
       if (isRubik && pzKind !== 'mosaic' && !S.assembled) formEls.push(slider('explode', 0, 500, 1, { soft: true, fmt: pct, scale: 100 }));
-      if (isObj)
+      if (isScan || isObj)
         formEls.push(
           seg('modelUp', [
             { value: 'y', label: 'Y' },
             { value: 'z', label: 'Z' },
             { value: '-z', label: '−Z' },
+            { value: '-y', label: '−Y' },
             { value: 'x', label: 'X' },
-          ]),
+          ])
+        );
+      if (isObj)
+        formEls.push(
           slider('meshDensity', 2, 30, 0.5, { label: tl('density') }),
           slider('twist', -360, 360, 1, { fmt: deg })
         );
-      formEls.push(createButton({ label: tl('importObj'), onClick: () => fileInput.click() }).el, fileInput, hint(tl('importHint')));
+      const kitScan = {
+        button: (label, onClick) => createButton({ label, onClick }).el,
+        hint,
+        slider,
+        seg: (key, options, o = {}) => createSegmented({ label: o.label, options, value: o.value ?? S[key], onChange: (v) => ((S[key] = v), update(true), o.after?.()) }).el,
+        toggle: (key, label, after) => createToggleSwitch({ label, value: S[key], onChange: (v) => ((S[key] = v), update(false), after?.()) }).el,
+        icon: (key, label) => {
+          const sel = createIconSelect({ label, options: iconOptions(), value: S[key], onChange: (v) => ((S[key] = v), update(true)) });
+          destroyers.push(sel.destroy);
+          return sel.el;
+        },
+        span: (a, b, label, na, nb) =>
+          createSpan({
+            label, min: 0, max: 100, unit: '%',
+            from: { value: Math.round(S[a] * 100), label: na, def: 0 },
+            to: { value: Math.round(S[b] * 100), label: nb, def: 100 },
+            onChange: (x, y) => (Object.assign(S, { [a]: Math.min(x, y) / 100, [b]: Math.max(x, y) / 100 }), update(false)),
+          }).el,
+      };
+      const source = scanSource({
+        S, h: kitScan, engine, canLive: liveOk, onFiles: loadScanFiles, onLive: goLive,
+        onRoom: () => (engine.setScan(null), (S.modelUp = 'y'), update(true), buildSidebar()),
+      });
+      // no scan, abrir o arquivo é a primeira coisa; nos outros, a última
+      if (isScan) formEls.splice(1, 0, ...source);
+      else formEls.push(...source);
       objPane.appendChild(createSection(tl('form'), formEls, { id: 'shape' }));
 
       // ---- lados (cubo aberto) + o que vale pro lado escolhido ----
@@ -1871,6 +1918,8 @@ export const objectModule = {
         sideEls.push(sub);
         objPane.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
         }
+      } else if (isScan) {
+        for (const [title, els, id] of scanSections({ S, h: kitScan, engine, still, rebuild: () => buildSidebar() })) objPane.appendChild(createSection(title, els, { id }));
       } else if (!isRubik) {
         // modelo importado: um ícone só, espalhado pela malha. O motor só
         // usa o lado 0 (faces[0]), então lê e grava sempre ele
@@ -1912,7 +1961,7 @@ export const objectModule = {
             { value: 'ramp', label: tl('byRamp') },
           ], { after: () => buildSidebar() })
         );
-      if (!isRubik || (S.stickerMode === 'ramp' && pzKind !== 'mosaic' && !photoCube)) {
+      if (isObj || (S.stickerMode === 'ramp' && isRubik && pzKind !== 'mosaic' && !photoCube)) {
         const g = document.createElement('div');
         g.className = 'ob-sub';
         g.append(
@@ -2051,7 +2100,7 @@ export const objectModule = {
         apEls.push(toggle('push', false, () => buildSidebar()));
         if (S.push) apEls.push(hint(tl('pushHint')));
       }
-      if (!isRubik || isLayers || springPz) objPane.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !(S.apart || S.spring || S.push) }));
+      if (isObj || isLayers || springPz) objPane.appendChild(createSection(tl(isRubik ? 'takeApart' : 'frag'), apEls, { id: 'apart', collapsed: !(S.apart || S.spring || S.push) }));
 
       // ---- efeitos de imagem (valem pra qualquer forma) ----
       const fxEls = [];
@@ -2333,6 +2382,23 @@ export const objectModule = {
       if (isTouch() && S.cubeN > 8) S.cubeN = S.cubeH = 8;
       if (isTouch() && S.bgMode === 'cubes' && pieces(S.cubeN, S.cubeH) * S.manyN > 150) S.bgMode = 'field';
     }
+    // a Sorte no scan: outro jeito, outra cor, outro ângulo. O arquivo fica
+    function rollScan(rng, pick, r) {
+      const info = engine.scanInfo();
+      Object.assign(S, {
+        scanLook: pick([...(info.mesh ? ['skin'] : []), 'points', 'points', 'blocks', ...(info.normals ? ['tiles'] : [])]),
+        scanColor: info.color ? pick(['photo', 'photo', 'photo', 'height', 'light']) : pick(['height', 'light']),
+        scanShape: pick(['disc', 'random', 'none', 'diamond', 'triangle']),
+        scanN: Math.round(r(20, 160)), scanSize: r(0.7, 1.5), scanVary: r(0, 1.2), scanRes: Math.round(r(16, 70)), scanCell: Math.round(r(2, 7)),
+        scanContrast: r(0.9, 1.6), scanDither: r(0.2, 1), scanLow: 0, scanHigh: 1, scanSliceOn: rng() < 0.25, scanSlices: Math.round(r(12, 60)),
+        scanScatter: rng() < 0.2 ? r(0.1, 0.8) : 0, scanWaveOn: rng() < 0.25, scanWave: r(0.2, 0.8), scanSweep: rng() < 0.3, scanPace: r(0.6, 1.4),
+        az: Math.round(r(20, 70)), el: Math.round(r(15, 50)), zoom: r(1, 1.4), fov: Math.round(r(20, 60)), bgMode: 'solid', speed: 0, manyN: 1, flatOn: false, camMove: rng() < 0.2 ? 'orbit' : 'none', seed: Math.floor(r(1, 999)),
+      });
+      if (S.scanLook === 'tiles') S.scanN = Math.round(r(6, 30));
+      rollFinish(S, 0.2, rng);
+      update(true);
+      layout();
+    }
     function rollLucky() {
       presetSel = '';
       // o que a peça impossível e a parede desligam não sobra pro próximo
@@ -2343,6 +2409,7 @@ export const objectModule = {
       const r = (a, b) => a + rng() * (b - a);
       applyTheme(rng() < 0.5 ? 'kata' : pick(themeKeys.filter((k) => k !== 'blank')), themes);
       S.inkOverride = null;
+      if (S.shape === 'scan') return rollScan(rng, pick, r);
       if (S.shape !== 'obj') S.shape = 'rubik';
       S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
       // metade das vezes cubo; senão uma das silhuetas; às vezes torre
@@ -2428,13 +2495,67 @@ export const objectModule = {
       }
     }
 
-    // arrastar .obj direto no preview
+    // sai do quebra-cabeça pro scan: fundo liso e parado, que o lugar já é cheio
+    let beforeScan = null;
+    function goShape(v) {
+      history.record();
+      const from = S.shape;
+      if (v === 'scan' && from !== 'scan') {
+        beforeScan = { bgMode: S.bgMode, az: S.az, el: S.el, zoom: S.zoom, speed: S.speed, light: S.light };
+        Object.assign(S, { bgMode: S.bgMode === 'none' ? 'none' : 'solid', az: 45, el: 30, zoom: 1.2, yaw: 0, roll: 0, speed: 0, light: 0.6 });
+        engine.setPaused(false);
+      } else if (v !== 'scan' && from === 'scan' && beforeScan) {
+        Object.assign(S, beforeScan);
+        beforeScan = null;
+      }
+      S.shape = v;
+      S.faceSel = 'all';
+      update(true);
+      layout();
+      buildSidebar();
+      history.record();
+    }
+    let liveOk = false;
+    canScanLive().then((ok) => ok && engine && ((liveOk = true), buildSidebar()));
+    async function openScan(read) {
+      try {
+        const src = await read();
+        if (!engine || !src) return src === null && showToast(scanWord('live_empty'), { kind: 'error' });
+        engine.setScan(src);
+        // mancha de splat costuma vir de ponta-cabeça
+        S.modelUp = src.points?.splat ? '-y' : 'y';
+        if (!src.parts && S.scanLook === 'skin') S.scanLook = 'points';
+        if (S.shape === 'scan') (update(true), buildSidebar());
+        else goShape('scan');
+      } catch (err) {
+        console.warn(err);
+        if (engine) showToast(scanWord(err?.code && scanWord(err.code) ? err.code : 'scan_bad'), { kind: 'error' });
+      }
+    }
+    const goLive = () =>
+      openScan(async () => {
+        const got = await scanLive({ colors: S.palette.colors, words: scanWord });
+        // quem escaneia de dentro do quarto pega o teto: já abre sem ele
+        if (got) Object.assign(S, { scanLow: 0, scanHigh: 0.86 });
+        return got;
+      });
+    async function loadScanFiles(list) {
+      // .stl, e .obj sem foto nem cor: seguem no Modelo de sempre
+      const stl = list.find((f) => /\.stl$/i.test(f.name));
+      if (stl) return loadObjFile(stl);
+      showToast(scanWord('reading'));
+      await new Promise((ok) => setTimeout(ok, 60)); // o aviso aparece antes da conta
+      const obj = list.length === 1 && /\.obj$/i.test(list[0].name) ? list[0] : null;
+      await openScan(() => readScan(list));
+      if (obj && engine && !engine.scanInfo().color) await loadObjFile(obj);
+    }
+
+    // arrastar o arquivo direto no preview
     previewWrap.addEventListener('dragover', (e) => e.preventDefault());
     previewWrap.addEventListener('drop', (e) => {
       e.preventDefault();
       const files = [...(e.dataTransfer?.files || [])];
-      const f = files.find((x) => /\.(obj|stl)$/i.test(x.name));
-      if (f) loadObjFile(f);
+      if (files.some(isScanFile)) loadScanFiles(files);
       else usePhotos(files);
     });
 
@@ -2536,7 +2657,7 @@ export const objectModule = {
     });
 
     // atalho pra testes/automação: window.__kataObject
-    window.__kataObject = { state: S, engine, update, buildSidebar, layout, loadModelFile: loadObjFile };
+    window.__kataObject = { state: S, engine, update, buildSidebar, layout, loadModelFile: loadObjFile, loadScanFiles };
     cleanupCombos = () => destroyers.forEach((d) => d());
   },
 

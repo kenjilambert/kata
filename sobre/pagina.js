@@ -404,3 +404,10 @@ if (box) {
     });
   }
 }
+
+// antes e depois: a barra segue o dedo, o mouse ou as setas do teclado
+for (const bar of document.querySelectorAll('.ba input')) {
+  const show = () => bar.parentElement.style.setProperty('--at', bar.value + '%');
+  bar.addEventListener('input', show);
+  show();
+}

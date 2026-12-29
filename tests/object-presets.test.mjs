@@ -36,7 +36,7 @@ test('modelo .obj não viaja no preset: sem modelo vira cubo mágico', () => {
 test('presets de fábrica têm nome e estado completo', () => {
   for (const b of BUILTIN_PRESETS) {
     assert.ok(b.name.pt && b.name.en);
-    assert.equal(b.preset.state.shape, 'rubik');
-    assert.equal(b.preset.state.faces.length, 6);
+    assert.ok(['rubik', 'scan'].includes(b.preset.state.shape));
+    if (b.preset.state.shape === 'rubik') assert.equal(b.preset.state.faces.length, 6);
   }
 });

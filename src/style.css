@@ -7780,3 +7780,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
   :root:lang(ja) .mode-tile-name { font-size: 13px; letter-spacing: -0.03em; }
   :root:lang(ja) .mode-small { font-size: 13px; letter-spacing: -0.02em; }
 }
+/* escanear ao vivo: por cima da câmera do celular */
+.xr-panel { position: fixed; inset: auto 16px max(20px, env(safe-area-inset-bottom)); z-index: 999; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 18px; background: rgb(10 10 10 / 0.72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: var(--text); font-weight: 600; }
+.xr-panel p { margin: 0; }
+.xr-panel button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font: inherit; }
