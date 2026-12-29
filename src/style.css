@@ -6467,6 +6467,8 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   border: 3px solid var(--accent);
   box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--bg) 54%, transparent);
   pointer-events: none;
+}
+.guide-ring.is-going {
   transition: left 0.2s var(--ease-smooth), top 0.2s var(--ease-smooth), width 0.2s var(--ease-smooth), height 0.2s var(--ease-smooth);
 }
 .guide-ring[hidden] { display: none; }
@@ -6474,6 +6476,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
   position: fixed;
   z-index: 7001;
   width: min(320px, calc(100vw - 24px));
+  box-sizing: border-box;
   padding: 20px;
   border-radius: 16px;
   background: var(--text);
@@ -6492,7 +6495,9 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .guide-marks i:nth-child(6) { border-radius: 0 50% 50% 0; }
 .guide-marks i.is-on { background: var(--accent); }
 .guide-marks i.is-on:nth-child(even) { background: var(--accent-2); }
-.guide-row { display: flex; justify-content: space-between; gap: 8px; }
+.guide-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.guide-row > .guide-btn { flex: none; white-space: nowrap; }
+.guide-card:lang(ja) { width: min(344px, calc(100vw - 24px)); word-break: auto-phrase; }
 .guide-btn {
   min-height: 44px;
   padding: 0 16px;
@@ -6507,7 +6512,7 @@ button.ph-fx-line:focus-visible { outline: 2px solid var(--text); outline-offset
 .guide-btn.is-main { margin-left: auto; background: var(--accent); color: var(--bg); }
 .guide-btn.is-quiet { margin-left: -12px; padding: 0 12px; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 4px; }
 .guide-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .guide-ring { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .guide-ring.is-going { transition: none; } }
 
 /* aviso de cookies (ui/cookies.js): barra embaixo da arte, sem tapar o painel */
 .cookie-card { position: fixed; right: 28px; bottom: 44px; z-index: 390; box-sizing: border-box; display: flex; align-items: center; gap: 24px; width: min(760px, calc(100vw - 420px)); padding: 16px 16px 16px 20px; border-radius: 16px; background: var(--text); color: var(--bg); }
@@ -7745,7 +7750,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .st-presets > .st-preset-name { flex: 1 1 100%; min-height: 36px; box-sizing: border-box; }
 .st-presets > .control-button { flex: none; min-height: 36px; }
 .st-presets > .dk-keep { flex: 1; }
-@media (max-width: 768px) { .st-nav { display: none; } .st-first { margin-top: 0; } }
+.st-nav ~ .ob-switch { top: calc(47px - var(--ob-pad)); }
+@media (max-width: 768px) { .st-nav ~ .ob-switch { top: calc(-1 * var(--ob-pad)); } .st-nav { display: none; } .st-first { margin-top: 0; } }
 
 /* câmera: o cubinho do painel e a barrinha em cima da arte */
 .orbit { flex: none; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 72%, transparent); cursor: grab; touch-action: none; }

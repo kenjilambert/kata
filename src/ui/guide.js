@@ -88,6 +88,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   const steps = all.filter(([, sels]) => [...document.querySelectorAll(sels.join())].some((e) => e.getClientRects().length));
   if (!steps.length) return;
   let i = 0;
+  let going = 0;
   const from = document.activeElement;
   const ring = make('div', 'guide-ring');
   const card = make('section', 'guide-card');
@@ -131,6 +132,10 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     next.textContent = lastOne ? tl(tab ? 'done' : 'studioGo') : tl('next');
     open();
     bring();
+    // desliza só de uma parada pra outra; na rolagem o anel anda grudado
+    ring.classList.add('is-going');
+    clearTimeout(going);
+    going = setTimeout(() => ring.classList.remove('is-going'), 260);
     // a seção que acabou de abrir ainda está crescendo
     const at = i;
     for (const ms of [300, 700]) setTimeout(() => close === end && at === i && bring(), ms);
@@ -148,26 +153,39 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   // a seção pode estar lá embaixo no painel: traz pra vista, acima da barra azul
   function bring() {
     const el = steps[i][1].flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getClientRects().length);
-    const box = el?.closest('.gi-controls, .mo-controls, .pp-tabs');
-    if (!box || el === box || el.closest('.ob-dock')) return;
+    const panel = el?.closest('.gi-controls, .mo-controls, .pp-tabs');
+    if (!panel || el === panel || el.closest('.ob-dock')) return;
+    const box = scroller(el, panel);
     if (box.matches('.pp-tabs')) return el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
     box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 24 - lid(box, el), behavior: 'instant' });
   }
-  // abas presas no alto do painel (Objeto e Fundo, Efeitos e Ajustar)
+  // quem rola de verdade: no Studio é uma lista dentro do painel
+  const scroller = (el, panel) => {
+    for (let e = el.parentElement; e && e !== panel; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+    return panel;
+  };
+  // barras presas no alto do painel: os passos (Início, Desenho, Cores), Objeto
+  // e Fundo, Efeitos e Ajustar. Só contam as que vêm antes do que se mostra
+  const bars = (box, el) => [...box.querySelectorAll('.st-nav, .ob-switch, .ph-tabs, .ph-lefttabs, .ph-fxs')].filter((e) => !e.contains(el) && !el.contains(e) && e.getClientRects().length && getComputedStyle(e).position === 'sticky' && e.compareDocumentPosition(el) & 4);
+  // até onde elas descem quando o painel está rolado
   const lid = (box, el) => {
-    const bar = [...box.querySelectorAll('.ob-switch, .ph-lefttabs')].find((e) => !e.contains(el) && e.getClientRects().length && getComputedStyle(e).position === 'sticky');
-    return bar && bar.compareDocumentPosition(el) & 4 ? bar.offsetHeight : 0;
+    const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
+    return Math.max(0, ...bars(box, el).map((e) => pad + (parseFloat(getComputedStyle(e).top) || 0) + e.offsetHeight));
   };
   // só o pedaço que aparece: a seção pode passar por baixo da barra
   function seen(el) {
     const r = el.getBoundingClientRect();
-    const box = el.closest('.gi-controls, .mo-controls');
-    if (!box || el === box || el.closest('.ob-dock')) return r;
+    const panel = el.closest('.gi-controls, .mo-controls');
+    if (!panel || el === panel || el.closest('.ob-dock')) return r;
+    const box = scroller(el, panel);
     const b = box.getBoundingClientRect();
-    const dock = box.querySelector('.ob-dock')?.getBoundingClientRect();
-    const top = Math.max(r.top, b.top + lid(box, el) + 6);
-    const bottom = Math.min(r.bottom, b.bottom, dock?.height && dock.top > b.top ? dock.top - 12 : b.bottom);
-    return new DOMRect(r.left, top, r.width, Math.max(0, bottom - top));
+    const dock = panel.querySelector('.ob-dock')?.getBoundingClientRect();
+    // sobra o anel dos dois lados: ele nunca encosta na barra nem sai do painel
+    const top = Math.max(r.top, b.top + 10, ...bars(box, el).map((e) => e.getBoundingClientRect().bottom + 10));
+    const bottom = Math.min(r.bottom, (dock?.height && dock.top > b.top ? dock.top : b.bottom) - 12);
+    const wide = panel.getBoundingClientRect();
+    const left = Math.max(r.left, wide.left + 10);
+    return bottom - top < 24 ? null : new DOMRect(left, top, Math.min(r.right, wide.right - 10) - left, bottom - top);
   }
 
   // anel e cartão seguem o botão de verdade: o painel rola, a janela muda

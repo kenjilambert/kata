@@ -82,7 +82,7 @@ function navOf(sidebar) {
       if (el.classList.contains('collapsed')) el.querySelector('.control-section-toggle')?.click();
       held = s;
       const was = sidebar.scrollTop;
-      const to = sidebar.scrollTop + el.getBoundingClientRect().top - sidebar.getBoundingClientRect().top - nav.offsetHeight - 8;
+      const to = sidebar.scrollTop + el.getBoundingClientRect().top - sidebar.getBoundingClientRect().top - lid(el) - 8;
       // vai direto (o painel é comprido demais pra deslizar) e a seção chega
       sidebar.scrollTop = to;
       play(el, [{ transform: `translateY(${to > was ? 18 : -18}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
@@ -93,6 +93,11 @@ function navOf(sidebar) {
     nav.append(b);
     return b;
   });
+  // a chave Objeto e Fundo fica presa logo abaixo dos passos
+  const lid = (el) => {
+    const pair = sidebar.querySelector(':scope > .ob-switch');
+    return nav.offsetHeight + (pair && pair !== el && pair.compareDocumentPosition(el) & 4 ? pair.offsetHeight : 0);
+  };
   let held = '';
   let heldAt = 0;
   let until = 0;
@@ -102,7 +107,7 @@ function navOf(sidebar) {
     if (held && Math.abs(sidebar.scrollTop - heldAt) < 12) return held;
     held = '';
     if (sidebar.scrollTop < 5) return btns[0]?.dataset.to;
-    const line = sidebar.getBoundingClientRect().top + nav.offsetHeight + 60;
+    const line = sidebar.getBoundingClientRect().top + nav.offsetHeight + (sidebar.querySelector(':scope > .ob-switch')?.offsetHeight || 0) + 60;
     // no fim da lista, o último passo não chega até em cima
     if (sidebar.scrollTop > 4 && sidebar.scrollHeight - sidebar.clientHeight - sidebar.scrollTop < 6) return btns.at(-1)?.dataset.to;
     let s = btns[0]?.dataset.to;
