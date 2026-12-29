@@ -420,6 +420,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   const offGallery = onGalleryChange(checkSaved);
 
   // veio da Galeria ou de um link: aplica assim que a aba terminar de montar
+  let gone = false;
   let incoming = takePendingOpen(id);
   const incomingId = incoming ? takeOpenedId() : null;
   let openedMsg = 'opened';
@@ -454,7 +455,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   }
   if (incoming) {
     setTimeout(() => {
-      if (!el.isConnected) return;
+      // no celular a barra só entra na tela em Salvar: o que vale é a aba ainda estar aberta
+      if (gone) return;
       restoring = true;
       try {
         restore(incoming);
@@ -531,6 +533,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     // depois de reconstruir o painel, devolve o mesmo elemento atualizado
     refresh: render,
     destroy() {
+      gone = true;
       offGallery();
       flush();
       if (keepTimer) keepWork(true);

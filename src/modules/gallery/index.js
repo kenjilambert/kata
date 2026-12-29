@@ -103,6 +103,7 @@ const TABS = [
   ['type', 'tabType'],
   ['sound', 'tabSound'],
   ['video', 'tabVideo'],
+  ['camera', 'tabCamera'],
 ];
 const tabName = (id) => t(TABS.find(([k]) => k === id)?.[1] || id);
 const tabColor = (id) => (TABS.findIndex(([k]) => k === id) % 2 === 0 ? 'var(--accent)' : 'var(--accent-2)');

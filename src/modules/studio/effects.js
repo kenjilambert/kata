@@ -285,8 +285,8 @@ export const EFFECTS = [
   {
     id: 'tunnel', g: 'kata', n: ['Labirinto da foto', 'Photo maze'], mip: true, icons: true,
     p: [n('n', 'Camadas', 'Layers', 2, 16, 1, 7, 4, 12), r('step', 'Encolhe', 'Shrinks', 50, 95, 1, 76, '%', 70, 88), r('turn', 'Rotação', 'Rotation', -45, 45, 1, 9, '°', 7, 30), n('shape', 'Forma', 'Shape', 1, 16, 1, 1, 1, 6), s('odd', 'Alternar', 'Alternate', [['Igual', 'Same'], ['Negativo', 'Negative'], ['Tinta', 'Tinted'], ['Espelhada', 'Mirrored']], 2), b('zoom', 'Foto encolhe junto', 'Photo shrinks too', 1)],
-    glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int L=int(mod(uP[3]-1.,float(max(1,uIn)))), n=int(uP[0]); float st=uP[1]*.01, sh=uMv*fract(uPh/6.2831853)*2.; vec2 hit=p; float hk=-1.,sc=1.,aa=1.;
-      for(int i=0;i<16;i++){ if(i>=n) break; float e=float(i)-sh+(uMv>0.?1.:0.); float z=pow(st,e)*.98; vec2 q=rot(radians(uP[2])*e)*p/z; if(any(greaterThan(abs(q),vec2(.5)))) continue; float v=icon(q+.5,L); if(v<uCov[L]){ hk=float(i); hit=q; sc=z; aa=clamp((uCov[L]-v)*z*max(uRes.x,uRes.y)*.8,0.,1.); } }
+    glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int L=int(mod(uP[3]-1.,float(max(1,uIn)))), n=int(uP[0]); float st=uP[1]*.01, cyc=int(uP[4])==2?2.*float(max(1,uPn)):2., sh=fract(TURN*fract(uPh/6.2831853))*cyc, top=uMv>0.?-ceil(1.1/-log(st)):0.; vec2 hit=p; float hk=-1.,sc=1.,aa=1.;
+      for(int i=0;i<56;i++){ float e=float(i)+top-sh; if(e>float(n)-(uMv>0.?0.:.5)) break; if(e<top) continue; float z=pow(st,e)*.98*(uMv>0.?min(1.,float(n)-e):1.); if(z<.001) continue; vec2 q=rot(radians(uP[2])*e)*p/z; if(any(greaterThan(abs(q),vec2(.5)))) continue; float v=icon(q+.5,L); if(v<uCov[L]){ hk=float(i); hit=q; sc=z; aa=clamp((uCov[L]-v)*z*max(uRes.x,uRes.y)*.8,0.,1.); } }
       if(hk<0.) return SL(uv,0.); vec2 q=uP[5]>.5?hit*.98:p; float o=mod(hk,2.); int m=int(uP[4]); if(o<.5&&m==3) q.x=-q.x;
       vec3 c=SL(iQ(q),uP[5]>.5?max(0.,-log2(sc)):0.).rgb; if(o<.5){ if(m==1) c=1.-c; if(m==2){ int k=int(mod(hk*.5,float(max(1,uPn)))); c=mix(uPal[k]*.06,uPal[k],smoothstep(.05,.85,lum(c))); } } return vec4(c*mix(.25,1.,aa),1.); }`,
   },
@@ -490,7 +490,7 @@ export const EFFECTS = [
     id: 'tv', g: 'break', n: ['Tela de TV', 'TV screen'],
     p: [r('lines', 'Linhas', 'Lines', 0, 100, 5, 45, '%', 20, 80), r('curve', 'Curva', 'Curve', 0, 100, 5, 30, '%', 0, 60), r('jit', 'Sinal ruim', 'Bad signal', 0, 100, 5, 25, '%', 0, 80), r('size', 'Espessura', 'Thickness', 2, 20, 1, 4, 'px', 3, 9)],
     glsl: `vec4 fx(vec2 uv){ vec2 p=uv*2.-1.; p*=1.+dot(p.yx,p.yx)*vec2(1.)*uP[1]*.0022; vec2 u=p*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return vec4(uBg,1.);
-      float t=floor(TURN*uPh/6.2831853*24.); float y=floor(u.y*uRes.y/(uP[3]*uU)); float j=(hash(vec2(y,t+3.))-.5)*.02+(noise(vec2(y*.03,t*.37+7.))-.5)*.16*smoothstep(.45,.9,noise(vec2(y*.012,t*.2+1.))); u.x+=j*uP[2]*.01;
+      float t=floor(TURN*uPh/6.2831853*24.), al=TURN>0.?t/(TURN*24.)*6.2831853:0., R=TURN*24./6.2831853; vec2 go=vec2(cos(al)-1.,sin(al))*R; float y=floor(u.y*uRes.y/(uP[3]*uU)); float j=(hash(vec2(y,t+3.))-.5)*.02+(noise(vec2(y*.03,7.)+go*.37)-.5)*.16*smoothstep(.45,.9,noise(vec2(y*.012,1.)+go*.2)); u.x+=j*uP[2]*.01;
       vec3 c; c.r=SL(u+vec2(.002*uP[2]*.02,0.),0.).r; c.g=SL(u,0.).g; c.b=SL(u-vec2(.002*uP[2]*.02,0.),0.).b; float l=fract(u.y*uRes.y/(uP[3]*uU)); c*=1.-uP[0]*.01*step(.55,l); return vec4(c,1.); }`,
   },
 

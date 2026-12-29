@@ -10,6 +10,18 @@ export const SCAN_COLORS = ['photo', 'real', 'height', 'light'];
 export const SCAN_MAX = 200000;
 const MAX_PAL = 9;
 
+/**
+ * O escuro, o meio e o claro de um modelo → [chão, teto, curva]. Modelo de uma
+ * cor só quase não tem diferença de luz: abrir esse tiquinho até o fim jogava
+ * tudo no preto. Aqui o meio dele cai sempre no meio do tema.
+ */
+export function exposure(low, mid, high) {
+  const span = Math.max(0.5, high - low);
+  const lo = high - low >= 0.5 ? low : mid - span * 0.55;
+  const at = Math.min(0.95, Math.max(0.05, (mid - lo) / span));
+  return [lo, lo + span, Math.min(1.25, Math.max(0.4, Math.log(0.55) / Math.log(at)))];
+}
+
 // ---- da malha ou da lista de pontos pra uma nuvem só, já no tamanho 1 ----
 function toCloud(src) {
   const rng = createRng(7);
@@ -123,12 +135,12 @@ function toCloud(src) {
   // luz do scan: o escuro e o claro dele viram o escuro e o claro do tema
   let lo = 0;
   let hi = 1;
+  let lift = 1;
   if (col) {
     const l = Float32Array.from({ length: some }, (_, i) => (0.299 * col[i * 3] + 0.587 * col[i * 3 + 1] + 0.114 * col[i * 3 + 2]) / 255).sort();
-    lo = l[Math.floor(some * 0.02)];
-    hi = Math.max(lo + 0.1, l[Math.floor(some * 0.98)]);
+    [lo, hi, lift] = exposure(l[Math.floor(some * 0.02)], l[Math.floor(some * 0.5)], l[Math.floor(some * 0.98)]);
   }
-  return { n, pos, nor, col, mid, half, levels: [lo, hi], flat: !!src.points && !src.points.nor };
+  return { n, pos, nor, col, mid, half, levels: [lo, hi], lift, flat: !!src.points && !src.points.nor };
 }
 
 const TURN = { y: [1, 0, 0, 0, 1, 0, 0, 0, 1], z: [1, 0, 0, 0, 0, 1, 0, -1, 0], '-z': [1, 0, 0, 0, 0, -1, 0, 1, 0], x: [0, -1, 0, 1, 0, 0, 0, 0, 1], '-y': [1, 0, 0, 0, -1, 0, 0, 0, -1] };
@@ -147,6 +159,7 @@ const COLOR_GLSL = /* glsl */ `
 uniform vec3 uPal[${MAX_PAL}];
 uniform float uPalN;
 uniform vec2 uLevels;
+uniform float uLift;
 uniform float uContrast;
 uniform float uMix;
 uniform float uMode;
@@ -159,7 +172,8 @@ vec3 themed(vec3 c, float dice) {
   for (int i = 0; i < ${MAX_PAL}; i++) {
     if (float(i) >= uPalN) break;
     vec3 e = c - uPal[i];
-    float d = sqrt(dot(e * e, vec3(0.9, 1.3, 0.8)));
+    // a tinta (a última) é pra sombra funda, não pra meia-luz
+    float d = sqrt(dot(e * e, vec3(0.9, 1.3, 0.8))) + (float(i) > uPalN - 1.5 ? 0.16 : 0.0);
     if (d < d0) { d1 = d0; b = a; d0 = d; a = uPal[i]; } else if (d < d1) { d1 = d; b = uPal[i]; }
   }
   float t = d0 / max(0.0001, d0 + d1);
@@ -176,6 +190,9 @@ vec3 paint(vec3 raw, vec3 n, float h, float dice) {
   if (uMode > 2.5) return rampAt(lam, dice);
   if (uMode > 1.5) return rampAt(h, dice) * mix(1.0, shade, 0.6);
   vec3 c = (raw - uLevels.x) / (uLevels.y - uLevels.x);
+  // clareia pelo meio, sem mexer na cor
+  float y = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.001, 1.0);
+  c *= pow(y, (uMode > 0.5 ? mix(1.0, uLift, 0.5) : uLift) - 1.0);
   c = (c - 0.5) * uContrast + 0.5;
   float g = dot(c, vec3(0.299, 0.587, 0.114));
   c = clamp(mix(vec3(g), c, uMode > 0.5 ? 1.0 : 1.35) * shade, 0.0, 1.0);
@@ -429,6 +446,7 @@ export function buildScan(scan, p, { atlas, lightDir, icons }) {
     uPal: { value: Array.from({ length: MAX_PAL }, () => new THREE.Vector3()) },
     uPalN: { value: 1 },
     uLevels: { value: new THREE.Vector2(...cloud.levels) },
+    uLift: { value: cloud.lift },
     uContrast: { value: 1 },
     uMix: { value: 1 },
     uMode: { value: 0 },

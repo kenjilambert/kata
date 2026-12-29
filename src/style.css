@@ -5650,7 +5650,6 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
     cursor: pointer;
   }
   .pp-more.is-end svg { transform: scaleX(-1); }
-  .ps-bar + .pp-more { --more-r: 74px; }
 }
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
   .ps-sheet, .ps-sheet::before, .phone-ui :is(.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap) { transition: none; }
@@ -7576,6 +7575,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .ph-param.has-sw { position: relative; }
 .ph-param.is-solo { grid-template-columns: minmax(0, 1fr); }
 .has-sw > .control .rs-layer, .has-sw > .control > .control-label { padding-right: 46px; }
+.has-sw > .control-stepper { padding-right: 46px; }
+.has-sw:has(> .control-stepper) > .fx-sw { top: 50%; margin-top: -14px; }
 .has-sw > .rs-dial .rs-layer { padding-right: 0; }
 .has-sw > .rs-dial { padding-right: 92px; }
 .has-sw > .rs-dial .dial-face { right: 46px; }
@@ -7784,3 +7785,174 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .xr-panel { position: fixed; inset: auto 16px max(20px, env(safe-area-inset-bottom)); z-index: 999; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 18px; background: rgb(10 10 10 / 0.72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: var(--text); font-weight: 600; }
 .xr-panel p { margin: 0; }
 .xr-panel button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font: inherit; }
+
+/* ==== Câmera (modules/camera) ====
+   No celular ela toma a tela inteira, como a câmera do aparelho; no computador
+   fica embaixo do topo. A imagem é a peça, o resto é vidro por cima. */
+.camera-button { width: 38px; height: 38px; padding: 5px; border: 1px solid var(--border); border-radius: 50%; background: transparent; cursor: pointer; transition: border-color 0.2s ease; }
+.camera-button[hidden] { display: none; }
+.camera-button svg { display: block; width: 100%; height: 100%; }
+.camera-button .iris-leaves, .pin-ico .iris-leaves { transform-box: view-box; transform-origin: center; transition: transform 0.5s var(--ease-smooth); }
+.camera-button:hover { border-color: var(--text); }
+.camera-button:hover .iris-leaves { transform: rotate(90deg); }
+.camera-button.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-2); }
+.camera-button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+@media (max-width: 768px) { .camera-button { display: none; } }
+
+.cm { --cm-pad: 14px; position: relative; display: flex; flex-direction: column; height: calc(100dvh - var(--cm-off, 118px)); min-height: 420px; overflow: clip; border-radius: var(--radius-lg, 18px); background: #050505; color: var(--text); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cm-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cm-view { position: absolute; touch-action: none; cursor: grab; }
+.cm-canvas { display: block; width: 100%; height: 100%; }
+.is-idle .cm-view { visibility: hidden; }
+.cm-round { position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--bg) 58%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform 0.14s ease, background-color 0.16s ease; }
+.cm-round:active { transform: scale(0.92); }
+.cm-round.is-on { background: var(--accent-2); color: var(--bg); }
+.cm-round > b { position: absolute; right: -2px; bottom: -2px; min-width: 20px; padding: 0 4px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 12px; line-height: 20px; text-align: center; }
+.cm :is(.cm-round, .cm-shutter, .cm-tile, .cm-chip, .cm-kind, .cm-seg button, .cm-parts button, .cm-theme):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cm-top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) var(--cm-pad) 0; pointer-events: none; }
+.cm-topside { display: flex; gap: 8px; pointer-events: auto; }
+.cm-clock { padding: 6px 14px; border-radius: 20px; background: var(--accent); color: var(--bg); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.is-rec .cm-topside { visibility: hidden; }
+
+.cm-panel { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 0 14px; background: var(--panel); }
+.cm-lists { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.cm-cats { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: var(--cm-pad); }
+.cm-seg { display: flex; flex: none; padding: 3px; border-radius: 20px; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.cm-seg button { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; color: color-mix(in srgb, var(--text) 78%, transparent); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cm-seg button.is-on { background: var(--text); color: var(--bg); }
+.cm-chips { position: relative; display: flex; flex: 1; gap: 4px; min-width: 0; padding-right: var(--cm-pad); overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.cm-chips::-webkit-scrollbar, .cm-strip::-webkit-scrollbar, .cm-body::-webkit-scrollbar { display: none; }
+.cm-chip { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 20px; background: none; color: color-mix(in srgb, var(--text) 78%, transparent); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.cm-chip:hover { color: var(--text); }
+.cm-chip.is-on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.cm-strip { position: relative; display: flex; gap: 8px; min-width: 0; padding: 3px var(--cm-pad); overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.cm-tile { display: grid; flex: none; gap: 5px; width: 72px; padding: 0; border: 0; border-radius: 14px; background: none; color: color-mix(in srgb, var(--text) 80%, transparent); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; cursor: pointer; touch-action: manipulation; }
+.cm-tile :is(canvas, i) { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 14px; background: color-mix(in srgb, var(--text) 9%, transparent); transition: border-radius 0.2s var(--ease-smooth), box-shadow 0.16s ease; }
+.cm-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-tile.is-on { color: var(--text); }
+.cm-tile.is-on :is(canvas, i) { border-radius: 26px; box-shadow: 0 0 0 3px var(--accent); }
+.cm-tile.is-tool.is-on i { box-shadow: none; background: var(--accent-2); color: var(--bg); }
+
+.cm-bar { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 6px; width: min(420px, 100%); min-height: 80px; margin-inline: auto; padding-inline: 18px; }
+.is-rec .cm-bar { justify-content: center; }
+.cm-gap { width: 48px; }
+.cm-panel .cm-round { background: color-mix(in srgb, var(--text) 12%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cm-panel .cm-round.is-on { background: var(--accent-2); }
+.cm-panel .cm-last { border-radius: 14px; background-position: center; background-size: cover; }
+/* o disparador é o diafragma: aperta e ele fecha */
+.cm-shutter { width: 80px; height: 80px; padding: 5px; border: 3px solid var(--text); border-radius: 50%; background: none; cursor: pointer; touch-action: manipulation; transition: transform 0.14s ease, border-color 0.2s ease; }
+.cm-iris { display: block; width: 100%; height: 100%; }
+.cm-iris :is(.iris-leaves, .iris-hole) { transform-box: view-box; transform-origin: center; transition: transform 0.24s var(--ease-smooth); }
+.cm-shutter:active { transform: scale(0.95); }
+.cm-shutter:active .iris-leaves { transform: rotate(60deg); }
+.cm-shutter:active .iris-hole, .cm-shutter.is-busy .iris-hole { transform: scale(0.12); }
+.cm-shutter.is-film { border-color: var(--accent); }
+.cm-shutter.is-film .iris-hole { fill: var(--accent); }
+.is-rec .cm-shutter .iris-leaves { animation: cm-turn 2.4s linear infinite; }
+.is-rec .cm-shutter .iris-hole { transform: scale(1.5); }
+@keyframes cm-turn { to { transform: rotate(360deg); } }
+.cm-foot { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding-inline: var(--cm-pad); }
+.cm-kind { height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: none; color: color-mix(in srgb, var(--text) 76%, transparent); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.cm-kind.is-on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.is-shot .cm-foot { box-sizing: border-box; width: min(420px, 100%); margin-inline: auto; }
+.is-shot .cm-foot .control-button { flex: 1; min-width: 0; min-height: 46px; padding-inline: 8px; }
+.cm-bar .cm-save { flex: 0 1 136px; width: auto; min-width: 0; padding-inline: 10px; min-height: 56px; border-radius: 28px; font-size: 17px; }
+
+.cm-say { position: absolute; z-index: 2; inset: 30% 0 auto; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; text-align: center; pointer-events: none; opacity: 0; }
+.cm-say span { padding: 6px 18px; border-radius: 26px; background: var(--bg); }
+.cm-say.is-on { animation: cm-say 0.9s ease both; }
+@keyframes cm-say { 0% { opacity: 0; transform: translateY(8px); } 14%, 62% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.cm-count { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font-size: min(46vw, 300px); font-weight: 700; letter-spacing: -0.06em; pointer-events: none; }
+.cm-count:empty { display: none; }
+.cm-flash { position: absolute; z-index: 2; inset: 0; background: var(--text); opacity: 0; pointer-events: none; }
+.cm-flash.is-on { animation: cm-flash 0.32s ease-out; }
+@keyframes cm-flash { from { opacity: 0.85; } to { opacity: 0; } }
+.cm-gate { position: absolute; z-index: 2; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px 24px 40px; text-align: center; }
+.cm-gate:empty { display: none; }
+.cm-gate-iris { width: min(46vw, 24vh, 210px); margin-bottom: 14px; }
+.cm-gate-iris .iris-leaves { animation: cm-turn 16s linear infinite; }
+.cm-gate h2 { max-width: 14em; margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.cm-gate p { max-width: 30em; margin: 0 0 10px; color: color-mix(in srgb, var(--text) 78%, transparent); font-size: 16px; line-height: 1.45; text-wrap: balance; }
+.cm-gate-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cm-gate-acts .control-button { width: auto; min-height: 52px; padding-inline: 24px; border-radius: 26px; font-size: 16px; }
+.is-idle .cm-panel { display: none; }
+
+.cm-sheet { position: absolute; z-index: 4; top: 12px; right: 12px; display: flex; flex-direction: column; width: 340px; max-height: calc(100% - 270px); border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity 0.18s ease, transform 0.24s var(--ease-smooth), visibility 0s 0.24s; }
+.cm-sheet.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.cm-head { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 8px 4px 16px; }
+.cm-head h2 { flex: 1; margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+.cm-head .cm-chips { padding: 0; }
+.cm-sheet .cm-x { width: 44px; height: 44px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cm-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 4px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.cm-body > * { flex: none; }
+.cm-parts { display: flex; gap: 4px; margin-inline: -16px; padding-inline: 16px; overflow: auto hidden; scrollbar-width: none; }
+.cm-parts button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cm-parts button.is-on { background: var(--text); color: var(--bg); }
+.cm-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.cm-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cm-theme { display: grid; gap: 8px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.cm-theme.is-on { box-shadow: inset 0 0 0 2px var(--accent-2); }
+.cm-dots { display: flex; height: 26px; overflow: hidden; border-radius: 8px; }
+.cm-dots i { flex: 1; }
+
+.cm .pp-options { display: flex; gap: 6px; margin-inline: -16px; padding-inline: 16px; overflow: auto hidden; scrollbar-width: none; }
+.cm .pp-options::-webkit-scrollbar { display: none; }
+.cm .pp-options .pp-chip { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.cm .pp-options .pp-chip.is-on { background: var(--accent); color: var(--accent-text); }
+/* no computador, Foto e Vídeo e os botões de guardar ficam na linha do disparador */
+@media (min-width: 1180px) and (min-height: 521px) {
+  .cm-foot { position: absolute; bottom: 31px; left: var(--cm-pad); padding: 0; }
+  .is-shot .cm-foot { right: var(--cm-pad); left: auto; width: auto; margin: 0; }
+  .is-shot .cm-foot .control-button { padding-inline: 18px; white-space: nowrap; }
+}
+
+/* celular: a tela inteira */
+.cam-full .cm { position: fixed; inset: 0; z-index: 45; height: auto; min-height: 0; border-radius: 0; }
+.cam-full .phone-pins { display: none; }
+.cam-full .cm-stage { position: absolute; inset: 0; }
+.cam-full .cm-panel { position: absolute; inset: auto 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 58%, transparent)); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+.cam-full .cm-sheet { inset: auto 0 0; z-index: 5; width: auto; max-height: min(56dvh, 460px); padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 22px 22px 0 0; transform: translateY(24px); }
+.cam-full .cm-sheet.is-open { transform: none; }
+/* tocou na imagem: fica só ela e o disparador */
+.cam-full .is-shut .cm-lists, .cam-full .is-shut:not(.is-shot) .cm-foot { display: none; }
+.cam-full .is-shut .cm-panel { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cam-full .is-shut .cm-panel .cm-round:not(.cm-last) { background: color-mix(in srgb, var(--bg) 58%, transparent); }
+.cam-full .is-rec .cm-lists, .cam-full .is-rec .cm-foot { display: none; }
+/* deitado: imagem à esquerda, comandos à direita */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .cam-full .cm-stage { inset: 0 300px 0 0; }
+  .cam-full .cm-panel { inset: 0 0 0 auto; align-content: center; width: 300px; padding: 10px env(safe-area-inset-right, 0px) 10px 0; background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cam-full .cm-top { right: 300px; }
+  .cam-full .cm-sheet { inset: 0 0 0 auto; width: 300px; max-height: none; border-radius: 0; }
+  .cam-full .cm-shutter { width: 64px; height: 64px; }
+  .cam-full .cm-bar { padding-inline: 10px; }
+  .cam-full .is-shot .cm-foot .control-button { padding-inline: 4px; font-size: 13px; }
+  .cam-full .cm-panel .cm-round { width: 44px; height: 44px; }
+  .cam-full .cm-tile, .cam-full .cm-tile :is(canvas, i) { width: 60px; }
+  .cam-full .cm-tile :is(canvas, i) { height: 60px; }
+  .cam-full .cm-gate-iris { display: none; }
+  .cam-full .cm.is-idle .cm-stage { right: 0; }
+  .cam-full .cm.is-idle .cm-top { right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-say.is-on, .cm-flash.is-on, .cm-gate-iris .iris-leaves, .is-rec .cm-shutter .iris-leaves { animation-duration: 0.01s; animation-iteration-count: 1; }
+  .cm-say.is-on { animation: none; opacity: 1; }
+}
+
+/* a Câmera no menu e no rodapé do celular: redonda, um disparador */
+@media (max-width: 768px) {
+  .ps-bar { padding-right: var(--bar-r, 138px); }
+  .pin.is-camera { width: 50px; background: none; color: var(--text); }
+  .pin.is-camera .pin-ico svg { width: 30px; height: 30px; }
+  :has(> .mode-big.is-camera) { gap: 6px; }
+  :has(> .mode-big.is-camera) > * { flex: 1 1 0; min-width: 0; gap: 7px; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
+  @media (max-width: 380px) {
+    :has(> .mode-big.is-camera) > * { gap: 5px; padding-inline: 7px; font-size: 14px; }
+    :has(> .mode-big.is-camera) .pin-ico svg { width: 22px; height: 22px; }
+    [lang^=ja] .mode-panel .mode-small { gap: 5px; padding-inline: 7px; font-size: 12px; }
+    [lang^=ja] .mode-panel .foot-help :is(a, button) { font-size: 12px; letter-spacing: -0.02em; }
+    .mode-panel .foot-help > * { min-width: 0; }
+  }
+  .mode-big.is-camera { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+  .mode-head:has(.is-camera) .mode-tile-line, .mode-big:has(~ .is-camera) .mode-tile-line, .mode-big.is-camera .mode-tile-line { display: none; }
+}

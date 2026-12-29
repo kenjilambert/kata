@@ -9,11 +9,11 @@ import { tabOpened, answerGuide } from './ui/guide.js';
 import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderCameraLogo, irisSvg, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, setLang, onLangChange, readStoredLang, LANGS, pick, langNow, readyLang } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
-import { setTabNavigator } from './core/gallery.js';
+import { setTabNavigator, noteTab } from './core/gallery.js';
 import { watchGallery } from './core/folder.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
@@ -126,6 +126,13 @@ const MODULES = [
     load: () => import('./modules/video-tiles/index.js').then((m) => m.videoTilesModule),
   },
   {
+    id: 'camera',
+    aside: true,
+    asideButton: document.getElementById('module-tab-camera'),
+    label: () => t('tabCamera'),
+    load: () => import('./modules/camera/index.js').then((m) => m.cameraModule),
+  },
+  {
     id: 'studio',
     aside: true,
     asideButton: document.getElementById('module-tab-studio'),
@@ -163,6 +170,7 @@ function logoSvgFor(id) {
   if (id === 'illusion') return renderIllusionLogo();
   if (id === 'texture') return renderTextureLogo();
   if (id === 'studio') return renderStudioLogo();
+  if (id === 'camera') return renderCameraLogo();
   if (id === 'gradient') return renderGradientLogo();
   if (id === 'data') return renderDataLogo();
   if (id === 'type') return renderTypeLogo();
@@ -235,6 +243,11 @@ setInterval(() => {
 }, 140);
 
 setInterval(() => {
+  if (currentModuleId !== 'camera' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 140);
+
+setInterval(() => {
   if (currentModuleId !== 'gradient' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 120);
@@ -280,6 +293,17 @@ onLangChange(labelStudioButton);
 let studioTick = 0;
 studioButton.addEventListener('pointerenter', () => (clearInterval(studioTick), (studioTick = setInterval(paintStudioIcon, 90))));
 studioButton.addEventListener('pointerleave', () => clearInterval(studioTick));
+
+// botão da Câmera: o disparador, redondo, diferente dos modos
+const cameraButton = document.getElementById('module-tab-camera');
+cameraButton.innerHTML = irisSvg('cam-iris');
+cameraButton.hidden = isFigma; // o Figma não empresta a câmera a um plugin
+function labelCameraButton() {
+  cameraButton.setAttribute('aria-label', t('tabCamera'));
+  cameraButton.title = t('line_camera');
+}
+labelCameraButton();
+onLangChange(labelCameraButton);
 
 // botão da Galeria (fora da fileira de modos, ao lado do PT/EN)
 const GALLERY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="currentColor"/></svg>';
@@ -356,6 +380,7 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
     updateLogoAndFavicon(id);
     if (!isFigma) tabOpened(id);
     trackTab(id);
+    noteTab(id);
   },
   iconFor: logoSvgFor,
   logoEl,

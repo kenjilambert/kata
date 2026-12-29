@@ -4,7 +4,7 @@
 import { pick } from '../core/i18n.js';
 
 const COUNT = { tiles: 4, dots: 9, bars: 4 };
-const KIND = { sound: 'bars', data: 'bars', video: 'dots', texture: 'dots', gradient: 'dots', studio: 'dots' };
+const KIND = { sound: 'bars', data: 'bars', video: 'dots', texture: 'dots', gradient: 'dots', studio: 'dots', camera: 'dots' };
 export const loaderFor = (tab) => KIND[tab] || 'tiles';
 
 /** @param {'tiles'|'dots'|'bars'} kind */

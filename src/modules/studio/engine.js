@@ -1437,8 +1437,10 @@ export function createPhotoEngine(canvas) {
     fence = null;
     return false;
   };
+  let drawn = 0;
   const drawLive = (now) => {
     lastDraw = now;
+    drawn++;
     draw(time());
     cost = cost * 0.7 + (performance.now() - now) * 0.3;
     if (fence) gl.deleteSync(fence);
@@ -1844,6 +1846,7 @@ export function createPhotoEngine(canvas) {
     setOptions, setSize, setMedia, dropMedia, sample, sampleReady, mediaThumb, mini, toCanvas, invalidate,
     media: (key) => media.get(key),
     hasMedia: (key) => media.has(key),
+    frames: () => drawn, // quantos quadros já saíram: a Câmera mede a velocidade
     renderNow: () => draw(time(), true),
     onBaked: (fn) => (onBaked = fn),
     baking: () => baking.size,

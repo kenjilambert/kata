@@ -184,6 +184,21 @@ export function renderStudioLogo({ bare = false } = {}) {
   );
 }
 
+// Câmera: um diafragma feito de quatro quartos de círculo, que abre e fecha.
+const LEAVES = [['M12 12V1A11 11 0 0 1 23 12Z', CREAM], ['M12 12H23A11 11 0 0 1 12 23Z', BLUE], ['M12 12V23A11 11 0 0 1 1 12Z', CREAM], ['M12 12H1A11 11 0 0 1 12 1Z', RED]];
+export const irisSvg = (cls = '', hole = 4.6, turn = 0) =>
+  `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><g class="iris-leaves" transform="rotate(${turn} 12 12)">${LEAVES.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('')}</g><circle class="iris-hole" cx="12" cy="12" r="${hole}" fill="#0a0a0a"/></svg>`;
+let cameraLogoStep = 0;
+export function renderCameraLogo() {
+  cameraLogoStep += 1;
+  const u = LOGO_ICON_SIZE / 24;
+  const t = cameraLogoStep * 0.11;
+  const hole = 4.4 + 2.4 * Math.sin(t);
+  return wrapSvg(
+    `<rect width="${LOGO_ICON_SIZE}" height="${LOGO_ICON_SIZE}" fill="#0a0a0a"/><g transform="scale(${u})"><g transform="rotate(${(26 * Math.sin(t)).toFixed(1)} 12 12)">${LEAVES.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('')}</g><circle cx="12" cy="12" r="${hole.toFixed(2)}" fill="#0a0a0a"/></g>`
+  );
+}
+
 // Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade
 // e as formas crescem e mudam por onde ela passa: ponto, disco, losango e,
 // no miolo, quadrado.

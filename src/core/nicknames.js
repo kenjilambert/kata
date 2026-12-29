@@ -11,6 +11,7 @@ export const MODE_WORDS = {
   type: 'tipografia letra texto palavra typography kinetic type lettering font',
   sound: 'musica audio visualizador microfone music visualizer equalizer spectrum reactive mic',
   video: 'webcam camera video selfie',
+  camera: 'foto selfie filtro webcam ao vivo tirar foto photo filter live take picture',
   studio: 'editor foto photo camadas layers photoshop',
   gallery: 'salvos guardados saved bookmarks',
 };

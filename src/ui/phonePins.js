@@ -1,10 +1,12 @@
-// Studio sempre à vista no celular: um botão fixo no canto de baixo, ao alcance
-// do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
+// Câmera e Studio sempre à vista no celular: dois botões fixos no canto de baixo,
+// ao alcance do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
 // ficam a Galeria e o idioma, que se usam bem menos.
 import { t, onLangChange, words, langNow, LANGS } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
+import { irisSvg } from './dynamicLogo.js';
+import { isFigma } from '../core/figma.js';
 
 const L = {
   pt: { studio: 'Studio', gallery: 'Galeria' },
@@ -42,11 +44,23 @@ function studioButton(cls, logo, done) {
   return b;
 }
 
-/** O botão fixo. Quem mostra e esconde é o CSS (só no celular). */
+// a Câmera não é um modo como os outros: é um disparador
+function cameraButton(cls, done) {
+  const b = make(`${cls} is-camera`, irisSvg('cam-iris'), () => (done?.(), openTab('camera')));
+  const name = () => {
+    b.lastChild.textContent = t('tabCamera');
+    b.title = t('line_camera');
+  };
+  name();
+  onLangChange(name);
+  return b;
+}
+
+/** Os botões fixos. Quem mostra e esconde é o CSS (só no celular). */
 export function mountPins(logo) {
   const box = document.createElement('div');
   box.className = 'phone-pins';
-  box.append(studioButton('pin', logo));
+  box.append(...(isFigma ? [] : [cameraButton('pin')]), studioButton('pin', logo));
   document.body.append(box);
 }
 
@@ -54,7 +68,7 @@ export function mountPins(logo) {
 export function dressModePanel(panel, logo, close) {
   const head = document.createElement('div');
   head.className = 'mode-head';
-  head.append(studioButton('mode-big', logo, close));
+  head.append(studioButton('mode-big', logo, close), ...(isFigma ? [] : [cameraButton('mode-big', close)]));
   const foot = document.createElement('div');
   foot.className = 'mode-foot';
   const gallery = make('mode-small is-gallery', SAVED, () => (close(), openTab('gallery')));

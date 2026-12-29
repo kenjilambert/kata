@@ -25,8 +25,9 @@ const touch = () => window.matchMedia('(pointer: coarse)').matches;
  * @param {() => void} o.onClose   fechou na mão
  * @param {(e: Error) => void} o.onFail
  * @param {() => void} o.onState   ligou, desligou, começou ou parou de gravar
+ * @param {() => void} [o.onPaint] quem desenha os botões é a aba (a Câmera): daqui sai só o funcionamento
  */
-export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onFail, onState }) {
+export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onFail, onState, onPaint }) {
   const el = document.createElement('div');
   el.className = 'cam-bar';
   el.setAttribute('role', 'group');
@@ -41,11 +42,12 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
   let opening = false;
   let busy = false;
   let taken = false; // acabou de tirar: oferece outra
-  let wait = false; // 3 segundos antes
+  let wait = 0; // segundos antes
   let mic = false;
   let clip = null; // { recorder, sound, start, tick }
   let count = 0;
   let countTimer = 0;
+  let torch = null; // a luz da câmera de trás, quando ela tem
 
   async function open() {
     const r = ++req;
@@ -72,6 +74,7 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
       video = v;
       const track = stream.getVideoTracks()[0];
       const side = track.getSettings?.().facingMode;
+      torch = track.getCapabilities?.().torch ? false : null;
       device = track.getSettings?.().deviceId || device;
       if (side) facing = side === 'environment' ? 'environment' : 'user';
       // cabo solto, outra janela pegou a câmera
@@ -113,13 +116,21 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
     stopAll(stream);
     const was = !!stream;
     stream = video = null;
+    torch = null;
     paint();
     if (was) onState();
     if (byItself) onClose();
   }
 
+  async function light() {
+    if (torch === null || !stream) return;
+    const on = !torch;
+    await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }).then(() => (torch = on), () => (torch = null));
+    paint();
+  }
+
   function flip() {
-    if (busy || clip) return;
+    if (busy || clip || count) return;
     if (touch()) {
       facing = facing === 'environment' ? 'user' : 'environment';
       device = '';
@@ -138,7 +149,7 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
       return paint();
     }
     if (!wait) return fn();
-    count = 3;
+    count = wait;
     paint();
     countTimer = setInterval(() => {
       if (--count) return paint();
@@ -238,10 +249,12 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   const paintTime = () => {
+    if (onPaint) return onPaint();
     const t = el.querySelector('.cam-time');
     if (t && clip) t.textContent = time();
   };
   function paint() {
+    if (onPaint) return onPaint();
     const focus = el.contains(document.activeElement) ? document.activeElement.className.split(' ')[1] : '';
     el.setAttribute('aria-label', tl('camera'));
     el.classList.toggle('is-rec', !!clip);
@@ -267,7 +280,7 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
         ...(clip
           ? [t, rec]
           : [
-              button('cam-wait', tl('camWait'), ICON.timer, () => ((wait = !wait), paint()), wait),
+              button('cam-wait', tl('camWait'), ICON.timer, () => ((wait = wait ? 0 : 3), paint()), !!wait),
               canClip() && button('cam-mic', tl('camMic'), ICON.mic, () => ((mic = !mic), paint()), mic),
               shot,
               canClip() && rec,
@@ -280,5 +293,14 @@ export function createCamera({ tl, onLive, onShot, onClip, onAgain, onClose, onF
     if (focus) (el.querySelector('.' + focus) || el.querySelector('button'))?.focus({ preventScroll: true });
   }
   paint();
-  return { el, open, close, paint, isLive: () => !!stream, isOn: () => !!stream || opening || taken, isClip: () => !!clip };
+  const bare = {
+    flip, light,
+    shoot: () => after(shoot),
+    clip: () => (clip ? endClip() : after(startClip)),
+    setWait: (v) => ((wait = v), paint()),
+    setMic: (v) => ((mic = v), paint()),
+    /** O que a aba precisa pra desenhar os botões. */
+    look: () => ({ live: !!stream, opening, busy, count, wait, mic, torch, time: clip ? time() : '', many: touch() || devices.length > 1, canClip: canClip() }),
+  };
+  return { ...bare, el, open, close, paint, isLive: () => !!stream, isOn: () => !!stream || opening || taken, isClip: () => !!clip };
 }

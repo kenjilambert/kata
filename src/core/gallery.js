@@ -200,3 +200,9 @@ export function setTabNavigator(fn) {
 export function openTab(id) {
   navigate?.(id);
 }
+// de onde a pessoa veio: sair da Câmera volta pra lá
+let [nowTab, beforeTab] = ['', ''];
+export function noteTab(id) {
+  if (id !== nowTab) [beforeTab, nowTab] = [nowTab, id];
+}
+export const prevTab = () => beforeTab;

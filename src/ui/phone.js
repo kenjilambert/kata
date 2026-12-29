@@ -99,6 +99,7 @@ const MORE = { pt: ['Mais ajustes', 'Voltar aos primeiros'], en: ['More adjustme
 export function pageTabs(bar, right = 0) {
   const b = make('button', 'pp-more');
   b.innerHTML = NEXT;
+  if (right) b.style.setProperty('--more-r', right + 'px');
   const end = () => bar.scrollWidth - bar.clientWidth - bar.scrollLeft < 8;
   const paint = () => {
     const at = !b.hidden && end();

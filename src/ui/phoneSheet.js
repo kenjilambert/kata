@@ -4,11 +4,12 @@
 // As abas refazem o painel inteiro a cada escolha: aqui nada sai do lugar, só
 // se marca o que está à mostra, e um observador remarca depois de cada volta.
 import { onLangChange, words, pick } from '../core/i18n.js';
+import { isFigma } from '../core/figma.js';
 import { PHONE, PHONE_ICON, iconOnly, pageTabs } from './phone.js';
 
 const mq = window.matchMedia(PHONE);
 const BAR = 60; // a faixa de baixo, sem a área do gesto do iPhone (ver .ps-bar)
-const OWN = ['studio', 'gallery'];
+const OWN = ['studio', 'gallery', 'camera'];
 
 const L = {
   pt: {
@@ -145,7 +146,7 @@ function mountSheet(panel, id) {
   panel.classList.add('ps-panel');
   sheet.inert = true;
   document.body.append(bar);
-  const pages = pageTabs(bar, 74);
+  const pages = pageTabs(bar, isFigma ? 74 : 130);
 
   // ---- o topo: voltar, avançar, sorte, salvar ----
   const top = make('div', 'pp-bar');

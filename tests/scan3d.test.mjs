@@ -103,3 +103,14 @@ test('preset de scan: vem limpo de um link, e campo estranho não passa', async 
   assert.ok(S.scanN <= 200 && S.scanHigh >= 0);
   assert.equal(S.scanShape, 'disc');
 });
+test('modelo de uma cor só não cai no preto', async () => {
+  const { exposure } = await import('../src/modules/object-3d/scan.js');
+  for (const v of [0.05, 0.2, 0.36, 0.7, 0.95]) {
+    const [lo, hi, lift] = exposure(v, v, v);
+    const at = ((v - lo) / (hi - lo)) ** lift;
+    assert.ok(at > 0.45 && at < 0.65, `${v} → ${at}`);
+  }
+  // foto normal, bem aberta: chão e teto são os dela
+  const [lo, hi] = exposure(0.02, 0.4, 0.96);
+  assert.deepEqual([lo, +hi.toFixed(2)], [0.02, 0.96]);
+});

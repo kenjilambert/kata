@@ -82,6 +82,7 @@ import { listMine, saveMine, dropMine } from './mine.js';
 import { createCurve } from './curve.js';
 import { CURVE_FLAT } from './effects-more.js';
 import { MOD_WAYS, canMod, wayOf, isTimed } from './modulate.js';
+import { LIGHT, STYLE, CROPS, zeros, newLayer } from './layer.js';
 import { MASK, WARPS, toLayer, maskForLayer, packMask } from './place.js';
 import { createHandles, turn, inside, snapFrame, fitFrame } from './handles.js';
 import { createPrefs, paintBack, cleanGuides, showUnit, fromUnit } from './prefs.js';
@@ -184,18 +185,13 @@ const TOOLS = [['photo', 'hand'], ['push', 'mesh', 'path', 'trail', 'stay', 'cen
 const DRAGS = TOOLS.flat();
 const AREA = TOOLS[2];
 const MAX_LAYERS = 24;
-// ajustes de cada foto: 0 = como veio
-const LIGHT = [['br', 'light'], ['co', 'contrast'], ['sh', 'shadows'], ['hi', 'highlights'], ['sa', 'sat'], ['te', 'temp'], ['shp', 'sharp'], ['blu', 'blurry'], ['ex', 'ex'], ['gm', 'gm'], ['vi', 'vi'], ['fd', 'fd'], ['cla', 'cla'], ['gra', 'gra'], ['vig', 'vig'], ['hue', 'hue']];
 // na ordem de quem trata foto: luz, cor, detalhe
 const LIGHT_ORDER = ['ex', 'br', 'co', 'hi', 'sh', 'fd', 'te', 'gm', 'sa', 'vi', 'hue', 'cla', 'shp', 'blu', 'gra', 'vig'];
 const FROM_ZERO = ['shp', 'blu', 'fd', 'gra'];
-const STYLE = { sk: 0, sop: 0, sdist: 12, sang: 45, sblu: 20 };
-const CROPS = ['cl', 'cr', 'ct', 'cb'];
-const zeros = (list) => Object.fromEntries(list.map((k) => [k, 0]));
 const REC_MAX = 60;
 const START = 'waves'; // a imagem de abertura
 
-export const newLayer = (src, over = {}) => ({ src, x: 0, y: 0, zoom: 100, rot: 0, flip: false, op: 100, blend: 0, tint: 0, auto: true, neg: false, cut: 0, kc: '', kt: 30, ks: 25, shape: 0, copy: false, top: false, set: false, hole: '', on: true, lock: false, flipV: false, sx: 100, sy: 100, ...zeros(CROPS), ...zeros(LIGHT.map(([k]) => k)), ...zeros(WARPS), ...STYLE, skc: 1, sc: 0, clip: false, cv: null, mk: '', name: '', id: '', g: '', a: null, ...over });
+export { newLayer } from './layer.js';
 const newText = () => ({ on: false, text: 'KATA', mode: 0, ink: 0, size: 100, x: 0, y: 0, rot: 0, font: 'kata', fit: true, lead: 40, turn: 0, band: 0, under: true });
 // bars vazio = as cores do tema, na ordem
 const newPoster = () => ({ id: '', layout: 0, name: '', jp: '', num: '', facts: '', font: 'kata', jpFont: 'gothic', bars: [], stamp: '', colors: true, base: true, move: {} });
@@ -385,6 +381,8 @@ function cleanLink(p, themes) {
 let engine = null;
 let cleanup = [];
 let clipFile = null; // o vídeo enviado continua entre trocas de aba
+/** O vídeo que a Câmera gravou: a camada 'video' da peça que vem abre com ele. */
+export const lendClip = (file) => (clipFile = file);
 const blobs = new Map(); // fotos já abertas nesta visita, por número
 let swept = false;
 const print = { paper: 'a3', trap: 2 };
