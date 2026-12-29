@@ -1,24 +1,26 @@
 // A ordem do painel é a mesma em toda aba, e segue quem está fazendo a peça:
-//   Início (o pronto, o formato, a foto), Desenho, Cores, Mexer, Final.
-// Em cima fica um atalho pra cada passo: quem escolheu um preset sabe pra onde
-// ir pra mudar, sem procurar na lista.
+//   Início (o pronto, o formato, a foto), Desenho, Cores, Animar, Efeitos, Exportar.
+// Cada passo é uma aba com ícone e nome, como no Dataviz: uma coisa por vez, e
+// quem escolheu um preset sabe pra onde ir pra mudar.
 import { getLang, words } from '../core/i18n.js';
 import { play } from './motion.js';
+import { sectionFace, stepIcon } from './phoneSheet.js';
 
 const L = {
-  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Desenho', color: 'Cores', move: 'Mexer', end: 'Final', presets: 'Presets' },
-  en: { nav: 'Panel steps', start: 'Start', draw: 'Shape', color: 'Colors', move: 'Motion', end: 'Finish', presets: 'Presets' },
+  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Desenho', color: 'Cores', move: 'Animar', fx: 'Efeitos', end: 'Exportar', presets: 'Presets' },
+  en: { nav: 'Panel steps', start: 'Start', draw: 'Shape', color: 'Colors', move: 'Motion', fx: 'Effects', end: 'Export', presets: 'Presets' },
 };
 const tl = (k) => words(L)[k];
-export const STEPS = ['start', 'draw', 'color', 'move', 'end'];
+export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'end'];
 // dentro de cada passo, a ordem; o que não está aqui é desenho, na ordem da aba
 const IDS = {
   start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference'],
-  color: ['theme', 'colors', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
-  move: ['da-3d', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
-  end: ['effects', 'il-fx', 'appearance', 'poster', 'finish', 'share', 'export', 'record'],
+  color: ['theme', 'colors', 'appearance', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
+  move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
+  fx: ['effects', 'il-fx', 'loose', 'poster', 'finish'],
+  end: ['share', 'export', 'record'],
 };
-const LATE = ['shapes', 'loose']; // fecham o desenho
+const LATE = ['shapes']; // fecham o desenho
 export const stepOf = (id) => STEPS.find((s) => IDS[s]?.includes(id)) || 'draw';
 const whichStep = (el) => {
   const id = el.dataset.sectionId;
@@ -33,6 +35,63 @@ const rankOf = (el, i) => {
   const at = IDS[s] ? IDS[s].indexOf(id) : LATE.includes(id) ? 500 + LATE.indexOf(id) : i;
   return STEPS.indexOf(s) * 1000 + at;
 };
+
+/**
+ * Painel em abas, um assunto por vez, com ícone e nome em cima. No celular quem
+ * faz isso é a folha (phoneSheet.js), com as mesmas seções e os mesmos nomes.
+ * @param {HTMLElement} sidebar as seções já na ordem
+ * @param {{ id: string, now: string, onShow: (k: string) => void }} o
+ */
+export function tabPanel(sidebar, { id, now, onShow }) {
+  const secs = [...sidebar.querySelectorAll(':scope > .control-section[data-section-id]')];
+  const nav = document.createElement('div');
+  nav.className = 'st-nav st-tabs';
+  nav.setAttribute('role', 'tablist');
+  nav.setAttribute('aria-label', tl('nav'));
+  sidebar.classList.add('st-tabbed');
+  const tabs = secs.map((sec) => {
+    const k = sec.dataset.sectionId;
+    const { icon, name } = sectionFace(id, k, sec.querySelector('.control-section-title').textContent);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'st-tab';
+    b.dataset.tab = k;
+    b.setAttribute('role', 'tab');
+    b.innerHTML = icon;
+    b.append(Object.assign(document.createElement('span'), { textContent: name }));
+    b.addEventListener('click', () => show(k, true));
+    sec.addEventListener('kata:show', () => show(k, true));
+    // a aba já é o abrir e fechar: a seção dela nunca fica recolhida
+    if (sec.classList.contains('collapsed')) sec.querySelector('.control-section-toggle')?.click();
+    nav.append(b);
+    return b;
+  });
+  function show(k, moved) {
+    tabs.forEach((b, i) => {
+      const on = b.dataset.tab === k;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      secs[i].classList.toggle('is-shown', on);
+    });
+    if (!moved) return;
+    onShow(k);
+    sidebar.querySelector(':scope > .hold-room')?.remove();
+    sidebar.scrollTop = 0;
+    const sec = secs.find((x) => x.dataset.sectionId === k);
+    play(sec, [{ transform: 'translateY(10px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
+  }
+  nav.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(document.activeElement) + d + tabs.length) % tabs.length];
+    next.click();
+    next.focus();
+  });
+  sidebar.prepend(nav);
+  show(secs.some((x) => x.dataset.sectionId === now) ? now : secs[0].dataset.sectionId);
+}
 
 /** Arruma o painel já montado. A barra azul (.ob-dock) continua no pé. */
 export function arrangePanel(sidebar, createSection) {
@@ -61,68 +120,66 @@ export function arrangePanel(sidebar, createSection) {
     sidebar.insertBefore(el, dock || null);
   }
   sidebar.querySelector(':scope > .st-nav')?.remove();
-  sidebar.prepend(navOf(sidebar));
+  const nav = navOf(sidebar);
+  sidebar.prepend(nav);
+  // Objeto ou Fundo: a chave fica logo abaixo das abas em que ela escolhe algo
+  const pair = sidebar.querySelector(':scope > .ob-switch');
+  if (pair) nav.after(pair);
 }
 
+// a aba aberta em cada modo: o painel é refeito a cada escolha e volta nela
+const kept = new Map();
+
 function navOf(sidebar) {
-  const nav = document.createElement('nav');
-  nav.className = 'st-nav';
+  const nav = document.createElement('div');
+  nav.className = 'st-nav st-tabs is-steps';
+  nav.setAttribute('role', 'tablist');
   nav.setAttribute('aria-label', tl('nav'));
-  const first = (s) => sidebar.querySelector(`:scope > [data-step="${s}"]:is(.control-section, .ob-switch, .ob-quick)`);
-  const btns = STEPS.filter(first).map((s) => {
+  sidebar.classList.add('st-tabbed', 'st-steps');
+  const parts = [...sidebar.querySelectorAll(':scope > [data-step]:not(.ob-switch)')];
+  const list = STEPS.filter((s) => parts.some((el) => el.dataset.step === s && !el.hidden));
+  const key = parts.map((el) => el.dataset.sectionId).filter((k) => k && !['presets', 'format', 'theme', 'colors', 'export', 'finish'].includes(k)).slice(0, 2).join();
+  nav.style.setProperty('--tabs', String(list.length));
+  const pair = sidebar.querySelector(':scope > .ob-switch');
+  const tabs = list.map((s) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'st-b';
+    b.className = 'st-tab';
     b.dataset.to = s;
-    b.textContent = tl(s);
-    b.addEventListener('click', () => {
-      const el = first(s);
-      if (!el) return;
-      // fechada, ela abre: quem veio até aqui quer mexer
-      if (el.classList.contains('collapsed')) el.querySelector('.control-section-toggle')?.click();
-      held = s;
-      const was = sidebar.scrollTop;
-      const to = sidebar.scrollTop + el.getBoundingClientRect().top - sidebar.getBoundingClientRect().top - lid(el) - 8;
-      // vai direto (o painel é comprido demais pra deslizar) e a seção chega
-      sidebar.scrollTop = to;
-      play(el, [{ transform: `translateY(${to > was ? 18 : -18}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
-      heldAt = sidebar.scrollTop;
-      until = performance.now() + 900;
-      paint();
-    });
+    b.setAttribute('role', 'tab');
+    b.innerHTML = stepIcon(s);
+    b.append(Object.assign(document.createElement('span'), { textContent: tl(s) }));
+    b.addEventListener('click', () => show(s, true));
     nav.append(b);
     return b;
   });
-  // a chave Objeto e Fundo fica presa logo abaixo dos passos
-  const lid = (el) => {
-    const pair = sidebar.querySelector(':scope > .ob-switch');
-    return nav.offsetHeight + (pair && pair !== el && pair.compareDocumentPosition(el) & 4 ? pair.offsetHeight : 0);
-  };
-  let held = '';
-  let heldAt = 0;
-  let until = 0;
-  const now = () => {
-    // o passo clicado fica aceso até a pessoa rolar por conta própria
-    if (held && performance.now() < until) heldAt = sidebar.scrollTop; // a seção ainda está abrindo
-    if (held && Math.abs(sidebar.scrollTop - heldAt) < 12) return held;
-    held = '';
-    if (sidebar.scrollTop < 5) return btns[0]?.dataset.to;
-    const line = sidebar.getBoundingClientRect().top + nav.offsetHeight + (sidebar.querySelector(':scope > .ob-switch')?.offsetHeight || 0) + 60;
-    // no fim da lista, o último passo não chega até em cima
-    if (sidebar.scrollTop > 4 && sidebar.scrollHeight - sidebar.clientHeight - sidebar.scrollTop < 6) return btns.at(-1)?.dataset.to;
-    let s = btns[0]?.dataset.to;
-    for (const b of btns) if (first(b.dataset.to)?.getBoundingClientRect().top <= line) s = b.dataset.to;
-    return s;
-  };
-  function paint() {
-    const s = now();
-    for (const b of btns) {
-      b.classList.toggle('is-on', b.dataset.to === s);
-      b.setAttribute('aria-current', b.dataset.to === s ? 'step' : 'false');
+  for (const el of parts) el.addEventListener('kata:show', () => show(el.dataset.step, false));
+  function show(s, moved) {
+    kept.set(key, s);
+    for (const b of tabs) {
+      const on = b.dataset.to === s;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
     }
+    pair?.classList.toggle('is-away', s === 'start' || s === 'end');
+    const mine = parts.filter((el) => (el.classList.toggle('is-shown', el.dataset.step === s), el.dataset.step === s));
+    if (!moved) return;
+    sidebar.querySelector(':scope > .hold-room')?.remove();
+    sidebar.scrollTop = 0;
+    // toda fechada, a primeira abre: quem veio até aqui quer mexer
+    const secs = mine.filter((el) => el.classList.contains('control-section'));
+    if (secs.length && secs.every((el) => el.classList.contains('collapsed'))) secs[0].querySelector('.control-section-toggle')?.click();
+    for (const el of mine) play(el, [{ transform: 'translateY(10px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
   }
-  sidebar.stPaint && sidebar.removeEventListener('scroll', sidebar.stPaint);
-  sidebar.addEventListener('scroll', (sidebar.stPaint = () => nav.isConnected && paint()), { passive: true });
-  requestAnimationFrame(() => nav.isConnected && paint());
+  nav.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(document.activeElement) + d + tabs.length) % tabs.length];
+    next.click();
+    next.focus();
+  });
+  show(list.includes(kept.get(key)) ? kept.get(key) : list[0]);
   return nav;
 }

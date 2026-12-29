@@ -1,5 +1,6 @@
 // O estado da aba Dados: valores de fábrica, limites de cada ajuste, e o que
 // vai e volta num link. Link é texto de fora: tudo passa por aqui antes.
+import { TEXTS, TYPE_BASE, TYPE_OPTS, fontKey } from './type.js';
 import { CHARTS, DEFAULTS } from './layouts.js';
 import { SAMPLES } from './samples.js';
 import { OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
@@ -23,6 +24,7 @@ export const MAX_RUNGS = 12;
 
 /** Número: [menor, maior, casa]. Lista: opções. true: liga e desliga. */
 export const OPTS = {
+  ...TYPE_OPTS,
   cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
   sheer: [0.1, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 60], orbit: true,
   figure: ['mix', ...FIGURES], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
@@ -43,9 +45,9 @@ export const OPTS = {
   icons: ['none', 'swap', 'over'], iconSize: [0.1, 6], iconTop: [1, 600, 1], iconC: ['auto', 'value', 'fg', 'bg'],
   jitter: [0, 3], rimW: [0, 24], rimC: ['bg', 'fg', 'self', 'next'], bare: true, lineW: [0.1, 8], lineDash: ['solid', 'dash', 'dot'], knots: [0, 5], guide: [0, 5],
   colorShift: [0, 7, 1], colorN: [0, 8, 1],
-  goal: [0, 1e12], textSize: [0.4, 3], titleSize: [0.3, 3.5], titleWeight: [300, 700, 100], titleGap: [-0.08, 0.5], align: ['l', 'c', 'r'], subSize: [0.4, 3], sourceSize: [0.4, 3], legendSize: [0.4, 3], shiftX: [-0.5, 0.5], shiftY: [-0.5, 0.5], margin: [0, 3],
+  perRow: [0, 60, 1], goal: [0, 1e12], textSize: [0.4, 3], titleSize: [0.3, 3.5], titleWeight: [300, 700, 100], titleGap: [-0.08, 0.5], align: ['l', 'c', 'r'], subSize: [0.4, 3], sourceSize: [0.4, 3], legendSize: [0.4, 3], shiftX: [-0.5, 0.5], shiftY: [-0.5, 0.5], margin: [0, 3],
 };
-const LATE = { short: true, titleSize: 1, titleWeight: 700, titleGap: 0, align: 'l', subSize: 1, sourceSize: 1, legendSize: 1, shiftX: 0, shiftY: 0, margin: 1 };
+const LATE = { ...TYPE_BASE, short: true, titleSize: 1, titleWeight: 700, titleGap: 0, align: 'l', subSize: 1, sourceSize: 1, legendSize: 1, shiftX: 0, shiftY: 0, margin: 1, perRow: 0 };
 /** O valor de um ajuste agora: o da pessoa, o do gráfico ou o de fábrica. */
 export const optOf = (S, k) => S.opts[k] ?? CHARTS[S.chart]?.set?.[k] ?? LATE[k] ?? DEFAULTS[k];
 
@@ -53,11 +55,12 @@ export const SPACE = { on: false, tilt: 52, turn: 35, height: 1, contrast: 1, cu
 export const SPACE_OPTS = { on: true, tilt: [0, 84, 1], turn: [0, 359, 1], height: [0, 4], contrast: [0, 5], curve: [0.1, 8], even: true, wall: ['blend', 'fade', 'none', 'block'], glass: [0, 1], fog: [0, 1], blur: [0, 200, 1], focus: [0, 1], move: ['none', 'sway', 'full'], swing: [1, 180, 1], zoom: [0.2, 8], panX: [-1, 1], panY: [-1, 1] };
 const PREP = { filters: [], period: 'none', join: 'sum', count: 'raw', gaps: 'gap', flip: false };
 
+export const FONTS = ['font', ...TEXTS.map(fontKey)];
 export const fresh = () => ({
   sample: 'world', auto: true, data: '', title: null, sub: null, source: null,
   chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {},
   prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true, heads: true, tags: true,
-  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', photo: '', look: '', ...FINISH_ZERO,
+  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', ...Object.fromEntries(FONTS.map((k) => [k, ''])), photo: '', look: '', ...FINISH_ZERO,
 });
 export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, heads: true, tags: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
 
@@ -81,7 +84,7 @@ export function tidy(raw, FONT = /^$/) {
   if (typeof r.data === 'string' && r.data && openTable(r.data)) S.data = r.data;
   for (const k of ['title', 'sub', 'source']) S[k] = word(r[k], 300);
   for (const k of ['prefix', 'suffix']) S[k] = word(r[k], 12) || '';
-  for (const k of ['font', 'titleFont']) S[k] = FONT.test(r[k] || '') ? r[k] : '';
+  for (const k of FONTS) S[k] = FONT.test(r[k] || '') ? r[k] : '';
   S.photo = /^photo:[0-9a-f]{20}$/.test(r.photo || '') ? r.photo : '';
   for (const [k, rule] of Object.entries(PLAIN)) S[k] = fit(r[k], rule, S[k]);
   for (const [k, rule] of Object.entries(OPTS)) {
@@ -103,7 +106,9 @@ export function tidy(raw, FONT = /^$/) {
     if (!e || typeof e !== 'object' || id.length > 300 || id === '__proto__') continue;
     const out = {};
     const num = (k, a, b) => Number.isFinite(e[k]) && (out[k] = Math.min(b, Math.max(a, e[k])));
-    (num('x', -2, 2), num('y', -2, 2), num('s', 0.2, 8), num('r', -360, 360));
+    (num('x', -2, 2), num('y', -2, 2), num('s', 0.2, 8), num('r', -360, 360), num('w', 300, 700), num('g', -0.12, 0.8));
+    if (FONT.test(e.f || '') && e.f) out.f = e.f;
+    if (['l', 'c', 'r'].includes(e.al)) out.al = e.al;
     if (e.c === 'fg' || e.c === 'soft' || (Number.isInteger(e.c) && e.c >= 0 && e.c < 24)) out.c = e.c;
     if (e.hide === true) out.hide = true;
     if (typeof e.t === 'string') out.t = e.t.slice(0, 300);
@@ -125,14 +130,14 @@ export function pack(S) {
   for (const k of ['title', 'sub', 'source', 'prefix', 'suffix']) rest[k] = calm(rest[k]);
   rest.prep.filters.forEach((f) => (f.v = calm(f.v)));
   rest.parts = Array.from({ length: Math.ceil(safe.length / CHUNK) }, (_, i) => safe.slice(i * CHUNK, (i + 1) * CHUNK));
-  rest.texts = Object.entries(edits).slice(0, 64).map(([id, e]) => ({ id: calm(id), x: 0, y: 0, s: 1, r: 0, c: '', t: '', ...e, c: e.c == null ? '' : String(e.c), t: calm(e.t || ''), hide: !!e.hide }));
+  rest.texts = Object.entries(edits).slice(0, 64).map(([id, e]) => ({ id: calm(id), x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', ...e, f: '', g: e.g ?? 9, c: e.c == null ? '' : String(e.c), t: calm(e.t || ''), hide: !!e.hide }));
   return rest;
 }
 export function unpack(p) {
   const { parts, texts, ...rest } = p || {};
   const edits = {};
   for (const { id, ...e } of texts || []) {
-    const out = { ...(e.x && { x: e.x }), ...(e.y && { y: e.y }), ...(e.s !== 1 && { s: e.s }), ...(e.r && { r: e.r }), ...(e.hide && { hide: true }), ...(e.t && { t: e.t }) };
+    const out = { ...(e.x && { x: e.x }), ...(e.y && { y: e.y }), ...(e.s !== 1 && { s: e.s }), ...(e.r && { r: e.r }), ...(e.w && { w: e.w }), ...(e.al && { al: e.al }), ...(Number.isFinite(e.g) && e.g < 9 && { g: e.g }), ...(e.hide && { hide: true }), ...(e.t && { t: e.t }) };
     if (e.c) out.c = /^\d+$/.test(e.c) ? +e.c : e.c;
     if (id) edits[id] = out;
   }
@@ -140,7 +145,7 @@ export function unpack(p) {
 }
 /** Tudo o que um link pode trazer, com um exemplo de cada tipo. */
 export const shape = () => ({
-  ...pack(fresh()), title: '', sub: '', source: '', parts: [''], texts: [{ id: '', x: 0, y: 0, s: 1, r: 0, c: '', t: '', hide: false }],
+  ...pack(fresh()), title: '', sub: '', source: '', parts: [''], texts: [{ id: '', x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', f: '', g: 0.5, hide: false }],
   opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''] },
   map: { name: 0, group: 0, vals: [0] }, prep: { ...PREP, filters: [{ c: 0, op: '', v: '' }] },
 });

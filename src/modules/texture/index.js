@@ -16,6 +16,7 @@ import { FINISH_ZERO, FINISH_RANGES, rollFinish, finishPoint } from '../../core/
 import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
+import { withIcons } from '../../ui/optionIcons.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
@@ -68,7 +69,7 @@ const L = {
     videoHint: 'O botão Vídeo grava do começo ao fim ({n} s), com o som se ele tiver.', videoLong: 'O botão Vídeo grava os primeiros {n} s, com o som se ele tiver.',
     videoFail: 'Este navegador não abre esse vídeo. Tente um MP4 comum (H.264) ou WebM.', recAt: 'Gravando {a}/{b} s',
     cameraOn: 'Ligar a câmera', cameraOff: 'Desligar a câmera', cameraFail: 'Não deu pra abrir a câmera',
-    texture: 'Textura', mode: 'Modo', m_tone: 'Forma por tom', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Linhas', m_fit: 'Encaixe', m_contour: 'Curvas de nível', m_ink: 'Camadas de tinta',
+    tryPhoto: 'Fotos de exemplo', texture: 'Textura', mode: 'Modo', m_tone: 'Forma por tom', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Linhas', m_fit: 'Encaixe', m_contour: 'Curvas de nível', m_ink: 'Camadas de tinta',
     h_ink: 'A imagem vira tintas do tema, uma impressa por cima da outra, cada uma com a sua forma e o seu ângulo.',
     inks: 'Quantas tintas', inkSlip: 'Fora de registro', inkAngle: 'Ângulo das tintas', inkBy: 'Separar tintas por', by_palette: 'Tom', by_image: 'Cor',
     h_fit: 'Cada célula escolhe a forma e a rotação que mais parecem com aquele pedaço da imagem. As bordas viram desenho, como em ASCII art.',
@@ -110,7 +111,7 @@ const L = {
     videoHint: 'The Video button records from start to end ({n} s), with sound if it has any.', videoLong: 'The Video button records the first {n} s, with sound if it has any.',
     videoFail: "This browser can't open that video. Try a regular MP4 (H.264) or WebM.", recAt: 'Recording {a}/{b} s',
     cameraOn: 'Turn on the camera', cameraOff: 'Turn off the camera', cameraFail: "Couldn't open the camera",
-    texture: 'Texture', mode: 'Mode', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_contour: 'Contour map', m_ink: 'Ink layers',
+    tryPhoto: 'Example photos', texture: 'Texture', mode: 'Mode', m_tone: 'Shape by tone', m_halftone: 'Halftone', m_dither: 'Dither', m_lines: 'Lines', m_fit: 'Fit', m_contour: 'Contour map', m_ink: 'Ink layers',
     h_ink: 'The picture becomes theme inks printed one over the other, each with its own shape and angle.',
     inks: 'How many inks', inkSlip: 'Misregistration', inkAngle: 'Ink angle', inkBy: 'Split inks by', by_palette: 'Tone', by_image: 'Color',
     h_fit: 'Each cell picks the shape and rotation that look most like that piece of the picture. Edges become drawing, like in ASCII art.',
@@ -702,7 +703,7 @@ export const textureModule = {
     function seg(key, values, { rebuild = false, label } = {}) {
       return createSegmented({
         label: tl(label || key),
-        options: values.map((v) => ({ value: v, label: tl(key === 'speed' ? v : key === 'maskSide' ? `ms_${v}` : `${(label || key).slice(0, 1)}_${v}`) })),
+        options: withIcons(key === 'mode' || key === 'mode2' ? 'texture' : '', values.map((v) => ({ value: v, label: tl(key === 'speed' ? v : key === 'maskSide' ? `ms_${v}` : `${(label || key).slice(0, 1)}_${v}`) }))),
         value: S[key],
         onChange: (v) => {
           S[key] = v;
@@ -883,7 +884,27 @@ export const textureModule = {
           createButton({ label: tl('upload'), onClick: () => file.click() }).el,
           createButton({ label: tl('draw'), onClick: () => openDrawCanvas({ onConfirm: (blob) => useImage(blob), initialImageEl: srcImage || undefined }) }).el
         );
-        srcEls.push(file, row, hint(srcImage ? tl('pasteHint') : tl('noImage') + ' ' + tl('pasteHint')));
+        // sem foto na mão: as mesmas de exemplo do Studio
+        const tries = document.createElement('div');
+        tries.className = 'ph-examples';
+        for (const id of ['cube', 'waves', 'blocks', 'mural', 'maze']) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'tx-try';
+          const img = new Image();
+          img.alt = `${tl('tryPhoto')} ${id}`;
+          img.src = `/src/modules/studio/samples/${id}-s1.webp`;
+          b.append(img);
+          b.addEventListener('click', () => fetch(`/src/modules/studio/samples/${id}-1.webp`).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then(useImage));
+          tries.append(b);
+        }
+        const triesName = document.createElement('span');
+        triesName.className = 'control-label';
+        triesName.textContent = tl('tryPhoto');
+        const triesBox = document.createElement('div');
+        triesBox.className = 'control';
+        triesBox.append(triesName, tries);
+        srcEls.push(file, row, triesBox, hint(srcImage ? tl('pasteHint') : tl('noImage') + ' ' + tl('pasteHint')));
         if (srcImage) srcEls.push(choice.view());
       }
       if (S.source === 'video') {
@@ -1053,7 +1074,7 @@ export const textureModule = {
         if (S.reveal !== 'none') motEls.push(hint(tl('revealHint')));
       }
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion', lead: true }));
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture', clear: true });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture', clear: true, seconds: () => (S.source === 'video' && clip ? clipDur() : engine.turn()) });
       sidebar.appendChild(exportSec.el);
 
       // dock

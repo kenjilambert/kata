@@ -40,7 +40,7 @@ test('sem navegador o idioma é português', () => assert.equal(getLang(), 'pt')
 test('apelidos da busca apontam pra efeito que existe, sem acento nem maiúscula', () => {
   const ids = new Set(EFFECTS.map((e) => e.id));
   for (const id of Object.keys(EFFECT_WORDS)) assert.ok(ids.has(id), id);
-  for (const w of [...Object.values(EFFECT_WORDS), ...Object.values(MODE_WORDS)]) assert.match(w, /^[a-z0-9 -]+$/);
+  for (const w of [...Object.values(EFFECT_WORDS), ...Object.values(MODE_WORDS)]) assert.match(w, /^[a-z0-9 \u3040-\u30ff\u4e00-\u9fff-]+$/);
 });
 
 test('toda página do sitemap existe, fecha com a lista de publicação e tem título e resumo do tamanho da busca', () => {

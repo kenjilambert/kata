@@ -3,6 +3,8 @@
 // embaixo, o que depende dele. É a lista do Acabamento e das Peças soltas.
 import { createSlider } from './controls/slider.js';
 import { createDial } from './controls/dial.js';
+import { createPad } from './controls/pad.js';
+import { aimButton } from './aimOnArt.js';
 import { switchPill, switchRow } from '../modules/studio/fxRows.js';
 
 const kept = new Map(); // o valor que cada um tinha quando foi desligado
@@ -37,6 +39,14 @@ export function createSwitchList({ id, defs, get, put, needs = () => true, chang
     const box = rows[d.k];
     const live = d.plain || d.kid || isOn(d);
     if (!live) return box.replaceChildren(switchRow(false, d.label, () => flip(d, true)));
+    if (d.look === 'none') return;
+    // dois números que são um lugar: um ponto pra arrastar, ou um clique na própria arte
+    if (d.look === 'pad') {
+      const mate = defs[defs.indexOf(d) + 1];
+      const axis = (x) => ({ min: x.min, max: x.max, step: 1, value: get(x.k), def: x.def, unit: x.unit || '' });
+      const set = (x, y) => (put(d.k, Math.round(x)), put(mate.k, Math.round(y)), changed());
+      return box.replaceChildren(createPad({ label: d.label, x: axis(d), y: axis(mate), onChange: set }).el, aimButton((x, y) => (set(x * 100, 100 - y * 100), draw(d))));
+    }
     const dial = d.look === 'dial';
     const el = (dial ? createDial : createSlider)({
       label: d.label, min: d.min, max: d.max, step: 1, value: get(d.k), def: d.home ?? d.def,

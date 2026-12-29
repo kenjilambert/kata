@@ -1,3 +1,5 @@
+import './ui/recTime.js';
+import './ui/keepFocus.js';
 import { initAccount } from './core/account.js';
 import { openAccount, dressAccountButton, initAccountSheet, PERSON } from './ui/accountSheet.js';
 import { mountPins, dressModePanel } from './ui/phonePins.js';
@@ -17,6 +19,7 @@ import { showToast } from './ui/toast.js';
 import { setTabNavigator, noteTab } from './core/gallery.js';
 import { watchGallery } from './core/folder.js';
 import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js';
+import { initWhy } from './ui/why.js';
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
 import { slidePill } from './ui/motion.js';
@@ -29,10 +32,10 @@ import { isFigma } from './core/figma.js';
 import { initFigmaBar } from './ui/figmaBar.js';
 
 const openOpening = () => showOpening(answerGuide);
+// em japonês, o dicionário chega antes do primeiro texto, até o da abertura
+if (langNow() === 'ja') await readyLang().catch(() => {});
 if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a abertura dele
 
-// em japonês, o dicionário chega antes do primeiro texto
-await readyLang().catch(() => {});
 initCustomCursor();
 initPress();
 initHoldPlace();
@@ -338,6 +341,7 @@ const labelFindButton = () => {
 labelFindButton();
 onLangChange(labelFindButton);
 findButton.addEventListener('click', openFind);
+initWhy(document.querySelector('#app') || document.body);
 initFind(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label, icon: logoSvgFor(m.id), words: MODE_WORDS[m.id] })));
 listenRightClick();
 // conta: a galeria que acompanha a pessoa entre aparelhos

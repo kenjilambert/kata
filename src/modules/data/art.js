@@ -788,7 +788,7 @@ export function lens(L) {
     for (let c = 0; c < CC; c++) {
       const w = ws[c] * P.w;
       const q = val[r][c];
-      if (q != null) L.push({ k: 'glyph', x, y, w, h, mine: L.o.glyphs === 'own', kind: L.o.glyphs === 'own' && L.o.own?.length ? L.o.own[Math.min(L.o.own.length - 1, Math.floor(q ** (L.o.symbolCurve || 1) * L.o.own.length))] : L.o.glyphs === 'square' ? 'full' : 'disc', ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)), ...(['mix', 'square', 'own'].includes(L.o.glyphs) ? null : symbolOf(L, q, { x, y, w, h }, step(L, q, 0, 1))) });
+      if (q != null) L.push({ k: 'glyph', x, y, w, h, ...(L.o.glyphs === 'mix' ? { kind: 'disc' } : symbolOf(L, q, { x, y, w, h }, step(L, q, 0, 1))), ...((k) => ({ ...k, size: k.size * 0.94 }))(looksOf(L, q, { x, y, w, h })), z: q, c: step(L, q, 0, 1), o: (r / RR + c / CC) / 2, tip: tell(L, D, Math.floor(r / ky), Math.floor(c / kx)), ...(['mix', 'square', 'own'].includes(L.o.glyphs) ? null : symbolOf(L, q, { x, y, w, h }, step(L, q, 0, 1))) });
       x += w;
     }
     y += h;
@@ -896,8 +896,8 @@ export function quilt(L) {
     const c = gi % L.n;
     // o menor tem ponto miúdo, o maior tem ponto grande
     const size = 2 ** ((rank.get(i) ?? 0) * 3);
-    const mine = L.o.glyphs === 'own' && L.o.own?.length ? L.o.own : null;
-    const kind = mine ? mine[Math.min(mine.length - 1, Math.floor((rank.get(i) ?? 0) ** (L.o.symbolCurve || 1) * mine.length))] : KINDS[(gi + Math.floor(gi / L.n) * 3) % KINDS.length];
+    const picked = L.o.glyphs !== 'mix' ? symbolOf(L, rank.get(i) ?? 0, { x: P.x + x * g.w, y: P.y + y * g.h, w: w * g.w, h: h * g.h }, c) : null;
+    const kind = picked ? picked.kind : KINDS[(gi + Math.floor(gi / L.n) * 3) % KINDS.length];
     const tip = [f.names[i], f.groups?.[i] || '', L.fmt(f.series[0].vals[i])];
     const box = { x: P.x + x * g.w, y: P.y + y * g.h, w: w * g.w, h: h * g.h };
     const o = (x / g.c + y / g.r) / 2;
@@ -912,7 +912,7 @@ export function quilt(L) {
     L.push({ k: 'rect', ...box, w: box.w + 0.6, h: box.h + 0.6, c: under, solid: true, from: 'c', o, tip });
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
       const turn = Math.floor(luck(a * 7 + b * 31 + i, 1) * 4);
-      L.push({ k: 'glyph', x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny, kind, mine: L.o.glyphs === 'own', z, ...looksOf(L, rank.get(i) ?? 0, { x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny }), c, g: under, turn: L.t == null ? turn : turn + Math.floor(((L.t + luck(a + b * 9 + i, 7)) % 1) * 4), o, tip });
+      L.push({ k: 'glyph', x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny, kind, mine: !!picked?.mine, digit: picked?.digit, z, ...looksOf(L, rank.get(i) ?? 0, { x: box.x + (a * box.w) / nx, y: box.y + (b * box.h) / ny, w: box.w / nx, h: box.h / ny }), c, g: under, turn: L.t == null ? turn : turn + Math.floor(((L.t + luck(a + b * 9 + i, 7)) % 1) * 4), o, tip });
     }
     const t = k.block(f.names[i], box.w * 0.7, box.h * 0.34, k.T * 1.3, k.T * 0.7);
     if (t && L.o.values && w * h >= 6) {

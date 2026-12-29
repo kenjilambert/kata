@@ -92,34 +92,47 @@ export const roll = (id, cls, ...kids) => {
   return e;
 };
 
-const NEXT = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
-const MORE = { pt: ['Mais ajustes', 'Voltar aos primeiros'], en: ['More adjustments', 'Back to the first ones'] };
-/** A faixa de abas mostra só abas inteiras; a seta passa pras outras e, no fim, volta.
+const NEXT = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>';
+const MORE = { pt: { all: 'Todos', title: 'Todos os ajustes', shut: 'Fechar' }, en: { all: 'All', title: 'All adjustments', shut: 'Close' } };
+const WIDE = 46; // o botão Todos
+/** A faixa de abas mostra só abas inteiras e rola com o dedo; o botão Todos abre a lista completa.
  *  right: quanto já está ocupado à direita (o botão do Studio). */
 export function pageTabs(bar, right = 0) {
   const b = make('button', 'pp-more');
   b.innerHTML = NEXT;
+  const say = make('span', '');
+  b.append(say);
+  b.setAttribute('aria-haspopup', 'dialog');
   if (right) b.style.setProperty('--more-r', right + 'px');
-  const end = () => bar.scrollWidth - bar.clientWidth - bar.scrollLeft < 8;
   const paint = () => {
-    const at = !b.hidden && end();
-    b.classList.toggle('is-end', at);
-    b.setAttribute('aria-label', (words(MORE))[+at]);
+    say.textContent = words(MORE).all;
+    b.setAttribute('aria-label', words(MORE).title);
   };
   const fit = () => {
     if (!bar.isConnected) return;
     if (b.previousElementSibling !== bar) bar.after(b);
     const n = bar.children.length;
     const all = window.innerWidth - right;
-    b.hidden = n * 64 <= all;
-    const room = all - (b.hidden ? 0 : 28);
-    const shown = b.hidden ? n : Math.max(2, Math.floor(room / 66));
-    bar.style.setProperty('--bar-r', right + (b.hidden ? 0 : 28) + 'px');
+    b.hidden = n * 58 <= all;
+    const room = all - (b.hidden ? 0 : WIDE);
+    const shown = b.hidden ? n : Math.max(2, Math.floor(room / 58));
+    bar.style.setProperty('--bar-r', right + (b.hidden ? 0 : WIDE) + 'px');
     bar.style.setProperty('--tab-w', Math.min(110, room / shown) + 'px');
     paint();
   };
-  b.addEventListener('click', () => bar.scrollTo({ left: end() ? 0 : bar.scrollLeft + bar.clientWidth - (parseFloat(bar.style.getPropertyValue('--bar-r')) || 0), behavior: 'smooth' }));
-  bar.addEventListener('scroll', paint, { passive: true });
+  b.addEventListener('click', () => {
+    let sheet = null;
+    const cells = [...bar.children].map((tab) => {
+      const c = make('button', 'pp-all-b' + (tab.classList.contains('is-on') ? ' is-on' : ''), ...[...tab.childNodes].map((k) => k.cloneNode(true)));
+      c.addEventListener('click', () => {
+        sheet?.();
+        const now = bar.querySelector(`[data-tab="${CSS.escape(tab.dataset.tab)}"]`);
+        if (now && !now.classList.contains('is-on')) now.click();
+      });
+      return c;
+    });
+    sheet = openSheet(words(MORE).title, [make('div', 'pp-all', ...cells)], words(MORE).shut);
+  });
   const ro = new ResizeObserver(fit);
   ro.observe(bar);
   queueMicrotask(fit);

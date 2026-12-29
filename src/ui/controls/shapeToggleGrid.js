@@ -1,9 +1,14 @@
-import { t } from '../../core/i18n.js';
+import { t, words } from '../../core/i18n.js';
+import { createSegmented } from './segmented.js';
 import { formDef } from '../../core/shapeForm.js';
 import { createFormEditor } from '../shapeForms.js';
 
+const HOW = { pt: { how: 'Quantas formas', one: 'Uma só', many: 'Várias' }, en: { how: 'How many shapes', one: 'Just one', many: 'Several' } };
+
+// art, names, formOf: de quem tem desenho próprio (Dataviz): a figura pronta, o
+// nome e de que forma são os sliders. A grade, o clique e o editor são os mesmos.
 // forms: os sliders de cada forma, embaixo da grade (o 3D não usa)
-export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true }) {
+export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true, art, names, formOf = (k) => k }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-shape-grid';
 
@@ -17,6 +22,30 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
   wrap.appendChild(row);
 
   const selected = new Set(value);
+  // uma só: o clique troca; várias: o clique põe e tira
+  let single = selected.size === 1;
+  const w = words(HOW);
+  const paint = () => {
+    for (const [k, b] of Object.entries(buttons)) {
+      b.classList.toggle('active', selected.has(k));
+      b.setAttribute('aria-pressed', String(selected.has(k)));
+    }
+  };
+  const how = createSegmented({
+    label: w.how, options: [{ value: 'one', label: w.one }, { value: 'many', label: w.many }], value: single ? 'one' : 'many',
+    onChange: (v) => {
+      single = v === 'one';
+      if (!single || selected.size < 2) return;
+      const [first] = selected;
+      selected.clear();
+      selected.add(first);
+      paint();
+      onChange([first]);
+      editor?.refresh();
+    },
+  }).el;
+  how.classList.add('is-how');
+  wrap.insertBefore(how, row);
   const ICON_SIZE = 26;
 
   const picture = (key) => {
@@ -29,7 +58,7 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
   };
   const buttons = {};
   let editor = null;
-  const nameOf = (key) => (key.startsWith('custom:') ? t('customShapeLabel') : t(`shape_${key}`));
+  const nameOf = (key) => names?.(key) ?? (key.startsWith('custom:') ? t('customShapeLabel') : t(`shape_${key}`));
 
   Object.keys(shapes).forEach((key) => {
     const isCustom = key.startsWith('custom:');
@@ -40,19 +69,24 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'shape-toggle';
-    btn.title = isCustom ? t('customShapeLabel') : t(`shape_${key}`);
+    btn.title = nameOf(key);
+    btn.setAttribute('aria-pressed', String(selected.has(key)));
     btn.classList.toggle('active', selected.has(key));
-    btn.innerHTML = picture(key);
+    art ? btn.append(art(key)) : (btn.innerHTML = picture(key));
     buttons[key] = btn;
 
     btn.addEventListener('click', () => {
-      if (selected.has(key)) {
+      if (single) {
+        if (selected.has(key)) return;
+        selected.clear();
+        selected.add(key);
+      } else if (selected.has(key)) {
         if (selected.size <= 1) return;
         selected.delete(key);
       } else {
         selected.add(key);
       }
-      btn.classList.toggle('active', selected.has(key));
+      paint();
       onChange([...selected]);
       editor?.refresh();
     });
@@ -77,15 +111,16 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
 
   if (forms) {
     editor = createFormEditor({
-      keys: () => Object.keys(shapes).filter((k) => selected.has(k)),
-      name: nameOf,
+      keys: () => Object.keys(shapes).filter((k) => selected.has(k)).map(formOf),
+      name: (key) => nameOf(Object.keys(shapes).find((k) => formOf(k) === key) ?? key),
       icon: (key) => {
+        if (art) return art(Object.keys(shapes).find((k) => formOf(k) === key) ?? key);
         const box = document.createElement('span');
         box.innerHTML = picture(key);
         return box.firstChild;
       },
       changed: () => {
-        for (const [k, b] of Object.entries(buttons)) b.innerHTML = picture(k);
+        for (const [k, b] of Object.entries(buttons)) art ? b.replaceChildren(art(k)) : (b.innerHTML = picture(k));
         onChange([...selected]);
       },
     });

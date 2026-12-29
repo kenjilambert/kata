@@ -42,7 +42,7 @@ import { withViewTransition } from '../../ui/viewTransition.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
 import { scoreComposition } from '../../core/composition.js';
-import { brandButton, harmonyParts } from '../../ui/patternEditors.js';
+import { brandButton, harmonyParts, colorChip } from '../../ui/patternEditors.js';
 import { SHAPES } from './shapes.js';
 import {
   generateIcon,
@@ -314,11 +314,11 @@ export const gridIconsModule = {
       };
     }
 
-    function applyTheme(themeKey) {
+    function applyTheme(themeKey, keepShapes = false) {
       // lógica de verdade mora em core/themes.js (compartilhada com o
       // Espelho) — só o que é específico do Azulejo (o override de grade do
       // modo de edição manual) continua aqui.
-      applyThemeShared(themeKey, themes);
+      applyThemeShared(themeKey, themes, { keepShapes });
       refreshGridOverrideIfEditing();
     }
 
@@ -1425,7 +1425,7 @@ export const gridIconsModule = {
       // categorias sempre visível (fechada), não o painel inteiro; isso
       // já é reservado sozinho por causa do overlay, não precisa de mais
       // altura reservada aqui.
-      const controlsMinHeight = sheetReserve(false);
+      const controlsMinHeight = sheetReserve();
       const maxH = Math.max(160, window.innerHeight - top - belowReserved - controlsMinHeight - (isFigma ? 60 : 0));
       let w = maxW;
       let h = w / ratio;
@@ -2255,7 +2255,7 @@ export const gridIconsModule = {
         const baseIndex = themeKeys.indexOf(state.themeKey);
         const nextIndex = (baseIndex + direction + themeKeys.length) % themeKeys.length;
         pushToHistory();
-        applyTheme(themeKeys[nextIndex]);
+        applyTheme(themeKeys[nextIndex], true);
         buildSidebar();
         render();
       }
@@ -2289,7 +2289,7 @@ export const gridIconsModule = {
         onChange: (key) => {
           if (key === 'custom') return;
           pushToHistory();
-          applyTheme(key);
+          applyTheme(key, true);
           buildSidebar();
           render();
         },
@@ -2781,6 +2781,7 @@ export const gridIconsModule = {
         value: state.shapesAllowed,
         onChange: (value) => {
           state.shapesAllowed = value;
+          state.shapesByHand = true;
           render();
         },
         onRemoveCustom: removeCustomShape,
@@ -2886,7 +2887,7 @@ export const gridIconsModule = {
         render();
       });
       backgroundColorWrap.appendChild(backgroundColorLabel);
-      backgroundColorWrap.appendChild(backgroundColorInput);
+      backgroundColorWrap.appendChild(colorChip(backgroundColorInput));
 
       const colorsSectionElements = [
         paletteSwapSelect.el,
@@ -3046,7 +3047,7 @@ export const gridIconsModule = {
       sidebar.appendChild(
         createSection(
           t('appearanceSection'),
-          [transparentBgToggle.el, blackIconToggle.el, invertColorsToggle.el],
+          [blackIconToggle.el, invertColorsToggle.el],
           sectionOptions('appearance', () => randomizeSection(randomizeAppearanceSettings))
         )
       );
@@ -3158,7 +3159,7 @@ export const gridIconsModule = {
         video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
-        extra: [],
+        extra: [transparentBgToggle.el],
       });
       sidebar.appendChild(exportSection.el);
       sidebar.appendChild(dock);

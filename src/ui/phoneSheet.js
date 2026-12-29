@@ -7,20 +7,20 @@ import { onLangChange, words, pick } from '../core/i18n.js';
 import { isFigma } from '../core/figma.js';
 import { PHONE, PHONE_ICON, iconOnly, pageTabs } from './phone.js';
 
-const mq = window.matchMedia(PHONE);
+const mq = globalThis.matchMedia?.(PHONE) || { matches: false, addEventListener() {} };
 const BAR = 60; // a faixa de baixo, sem a área do gesto do iPhone (ver .ps-bar)
 const OWN = ['studio', 'gallery', 'camera'];
 
 const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
-    'da-set': 'Ajustes', 'da-aid': 'Painéis', 'da-light': 'Luz',
-    loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
+    'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Desenho', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
+    loose: 'Variar', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
-    'da-set': 'Adjust', 'da-aid': 'Panels', 'da-light': 'Light',
-    loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
+    'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Shape', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
+    loose: 'Vary', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
 const tl = (k) => words(L)[k];
@@ -56,6 +56,7 @@ const I = {
   letters: svg('<path d="M3 18l4-12 4 12M4.5 14h5"/><circle cx="17" cy="14.5" r="3.5"/><path d="M20.5 10.5V18"/>'),
   blocks: svg('<path d="M4 4h7v7H4z" fill="currentColor"/><path d="M20 4v7h-7a7 7 0 0 1 7-7zM4 13h7v7a7 7 0 0 1-7-7z"/><circle cx="16.5" cy="16.5" r="3.5"/>'),
   blend: svg('<path d="M4 4h11v11H4z"/><path d="M9 9h11v11H9z"/>'),
+  save: svg('<path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/>'),
   mix: svg('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),
 };
 const ICONS = {
@@ -65,10 +66,12 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
-  'da-looks': I.poster, 'da-chart': I.bars, 'da-fill': I.half, 'da-symbols': I.blocks, 'da-set': PHONE_ICON.light, 'da-3d': I.camera, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-light': I.sun, 'da-aid': I.panels, 'data:source': I.table,
+  'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.bars, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
-  'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
+  'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
+/** O ícone de cada passo do painel no computador (steps.js). */
+export const stepIcon = (s) => ({ start: I.poster, draw: I.shapes, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, end: I.save })[s];
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];
 // estas vão pro fim da faixa: primeiro o que é próprio da aba
@@ -86,15 +89,15 @@ const make = (tag, cls, ...kids) => {
   return e;
 };
 
-let sheetRoom = 0; // o que a folha aberta tira da imagem
-
-/** Quanto da tela a faixa de baixo e a folha aberta ocupam: no formato Tela a
- *  peça nasce na medida do que sobra. follow false: só a faixa (na aba em que
- *  mudar a proporção mudaria a grade que a pessoa escolheu). */
-export function sheetReserve(follow = true) {
-  if (!document.body.classList.contains('phone-ui')) return 0;
-  return (document.querySelector('.ps-bar')?.offsetHeight || BAR) + (follow ? sheetRoom : 0);
+/** Quanto da tela a faixa de baixo ocupa: no formato Tela a peça nasce na medida
+ *  do que sobra. A folha aberta não entra na conta: ela só afasta a peça (fit),
+ *  senão abrir um menu mudaria a proporção do arquivo. */
+export function sheetReserve() {
+  return document.body.classList.contains('phone-ui') ? document.querySelector('.ps-bar')?.offsetHeight || BAR : 0;
 }
+
+/** O ícone e o nome de uma seção, os mesmos no celular e no computador. */
+export const sectionFace = (id, k, fallback) => ({ icon: ICONS[`${id}:${k}`] || ICONS[k] || I.grid, name: tl(`${id}:${k}`) || tl(k) || fallback });
 
 /** Liga a folha numa aba já montada. prepare() vem antes do mount: a aba mede a tela. */
 export function createPhoneSheet() {
@@ -132,6 +135,7 @@ function mountSheet(panel, id) {
   const image = stage.querySelector('.gi-preview-wrap, .vt-preview-wrap, .mo-preview-wrap');
   let open = null; // a seção aberta, ou 'save'
   let last = null;
+  let seen = null; // a aba que a faixa já mostrou
   let sig = '';
   const tops = new Map(); // rolagem de cada seção
 
@@ -144,7 +148,7 @@ function mountSheet(panel, id) {
   panel.classList.add('ps-panel');
   sheet.inert = true;
   document.body.append(bar);
-  const pages = pageTabs(bar, isFigma ? 74 : 130);
+  const pages = pageTabs(bar, isFigma ? 60 : 108);
 
   // ---- o topo: voltar, avançar, sorte, salvar ----
   const top = make('div', 'pp-bar');
@@ -190,8 +194,10 @@ function mountSheet(panel, id) {
       const on = b.dataset.tab === open;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-expanded', String(on));
-      if (on) pages.reveal(b);
+      // só quando a aba muda: o painel se refaz a cada ajuste e puxava a faixa debaixo do dedo
+      if (on && seen !== open) pages.reveal(b);
     }
+    seen = open;
     saveBtn.classList.toggle('is-on', open === 'save');
     saveBtn.setAttribute('aria-expanded', String(open === 'save'));
   }
@@ -240,20 +246,7 @@ function mountSheet(panel, id) {
     // recolhendo, o conteúdo fica até a folha sair da tela
     if (open) apply();
     else paintBar(sections().filter((s) => !SAVE.includes(keyOf(s))).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))));
-    settle();
     fit();
-  }
-
-  // Salvar e a folha puxada pra cima não mexem na peça. As outras contam todas
-  // a mesma altura, senão a peça mudaria a cada seção; só a baixinha conta a dela.
-  function settle() {
-    if (open === 'save' || sheet.classList.contains('is-tall')) return;
-    const full = Math.min(window.innerHeight * 0.34, 280);
-    const own = open ? sheet.offsetHeight : 0;
-    const room = !own ? 0 : Math.round(own < full * 0.6 ? own : full) + AIR;
-    if (room === sheetRoom) return;
-    sheetRoom = room;
-    window.dispatchEvent(new Event('resize'));
   }
 
   // ---- a imagem inteira acima da folha: só encolhe na tela, a peça não muda ----
@@ -342,7 +335,6 @@ function mountSheet(panel, id) {
   if (START[id]) show(START[id]);
 
   return () => {
-    sheetRoom = 0;
     mo.disconnect();
     ro.disconnect();
     offLang();

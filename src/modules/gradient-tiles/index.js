@@ -29,7 +29,7 @@ import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { showToast } from '../../ui/toast.js';
-import { getPngSize } from '../../core/exportSize.js';
+import { getPngChoice, setPngSize, getPngSize } from '../../core/exportSize.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
 import { FORMS, TONE } from './draw.js';
@@ -51,7 +51,7 @@ const L = {
     addKnot: 'Adicionar', dot: 'Ponto', line: 'Linha', arc: 'Arco', ring: 'Anel', beam: 'Feixe', kind: 'Desenho', reach: 'Alcance', turn: 'Ângulo', long: 'Comprimento', wide: 'Abertura', ringSize: 'Tamanho do anel', knotColor: 'Cor', ground: 'Fundo', del: 'Apagar', meshSoft: 'Suavidade', swap: 'Trocar as cores', spread: 'Espalhar', fromPhoto: 'Pegar de uma foto', showKnots: 'Mostrar os pontos', badPhoto: 'Não deu pra abrir essa foto',
     bands: 'Número de faixas', cx: 'Centro X', cy: 'Centro Y', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
     levels: 'Níveis', smooth: 'Contínuo', jitter: 'Grão', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Células vazias', soft: 'Misturar as cores',
-    lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
+    motion: 'Movimento', lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
     form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed', mesh: 'Mesh',
     bars: 'Stripes', blocks: 'Blocks', mist: 'Mist',
@@ -63,7 +63,7 @@ const L = {
     addKnot: 'Add', dot: 'Point', line: 'Line', arc: 'Arc', ring: 'Ring', beam: 'Beam', kind: 'Shape', reach: 'Reach', turn: 'Angle', long: 'Length', wide: 'Spread', ringSize: 'Ring size', knotColor: 'Color', ground: 'Background', del: 'Delete', meshSoft: 'Softness', swap: 'Swap the colors', spread: 'Scatter', fromPhoto: 'Take from a photo', showKnots: 'Show the points', badPhoto: "Couldn't open that photo",
     bands: 'Number of bands', cx: 'Center X', cy: 'Center Y', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
     levels: 'Levels', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
-    lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
+    motion: 'Motion', lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => words(L)[k];
 
@@ -91,6 +91,7 @@ function frameOptions() {
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
     { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -726,6 +727,7 @@ export const gradientTilesModule = {
         value: gradientState.format,
         onChange: (value) => {
           gradientState.format = value;
+          if (value === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
           // "full" não está na tabela: mantém a última proporção fixa (a de verdade é medida)
           gradientState.ratio = EXPORT_FRAME_RATIOS[value] ?? gradientState.ratio;
           buildSidebar();
@@ -840,6 +842,10 @@ export const gradientTilesModule = {
             applyOptions();
           },
         }).el]),
+      ].filter(Boolean);
+      showScale();
+      sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
+      sidebar.appendChild(createSection(tl('motion'), [
         createSlider({
           label: t('gradientSpeedLabel'),
           min: 0,
@@ -854,9 +860,7 @@ export const gradientTilesModule = {
             applyOptions();
           },
         }).el,
-      ].filter(Boolean);
-      showScale();
-      sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
+      ], { id: 'gr-motion' }));
       if (G.form === 'mesh') sidebar.appendChild(createSection(tl('knots'), knotEls(), { id: 'gr-knots' }));
       if (!['bars', 'mist'].includes(G.form)) sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
@@ -918,9 +922,9 @@ export const gradientTilesModule = {
       });
       const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
       sidebar.appendChild(dock);
-      arrangePanel(sidebar, createSection);
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el] });
       sidebar.appendChild(exportSection.el);
+      arrangePanel(sidebar, createSection);
       history.refresh();
       
       sidebar.scrollTop = scrollTop;

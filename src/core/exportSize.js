@@ -32,10 +32,22 @@ function askLimit() {
 }
 export const PNG_MAX = askLimit();
 export const PNG_SIZES = ALL.filter((v) => v <= PNG_MAX);
+/** Papel em pé ou deitado, 300 dpi: [nome, lado maior, lado menor] da folha em px. */
+export const PRINT_SIZES = [['A5', 2480, 1748], ['A4', 3508, 2480], ['A3', 4961, 3508], ['A2', 7016, 4961]].filter(([, v]) => v <= PNG_MAX);
+const fits = (v) => PNG_SIZES.includes(v) || PRINT_SIZES.some((p) => p[0] === v);
+let ratioNow = () => 1;
+/** A aba conta a proporção da arte, pro papel saber qual lado encosta na folha. */
+export const setPrintRatio = (fn) => (ratioNow = fn);
+/** O lado maior da imagem que cabe inteira na folha. */
+export function longFor(name, ratio) {
+  const p = PRINT_SIZES.find((q) => q[0] === name);
+  const r = ratio > 0 ? Math.max(ratio, 1 / ratio) : 1;
+  return p ? Math.min(p[1], Math.round(p[2] * r)) : 3000;
+}
 const state = { png: 3000, video: 'hd' };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-  if (PNG_SIZES.includes(s.png)) state.png = s.png;
+  if (fits(s.png)) state.png = s.png;
   if (s.video === 'hd' || s.video === 'preview') state.video = s.video;
 } catch {
   /* navegador sem armazenamento: vale só nesta visita */
@@ -48,9 +60,10 @@ function save() {
   }
 }
 
-export const getPngSize = () => state.png;
+export const getPngChoice = () => state.png;
+export const getPngSize = () => (typeof state.png === 'string' ? longFor(state.png, ratioNow()) : state.png);
 export function setPngSize(v) {
-  if (PNG_SIZES.includes(v)) state.png = v;
+  if (fits(v)) state.png = v;
   save();
 }
 export const getVideoMode = () => state.video;

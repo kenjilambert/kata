@@ -38,7 +38,7 @@ const L = {
     studio: ['Use suas fotos no Studio', 'Abra uma foto e use distorção, dither e camadas.'],
   },
   en: {
-    label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start', studioGo: 'Open Studio', all: 'Full tutorial', done: 'Got it', step: (a, b) => `Step ${a} of ${b}`,
+    label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start now', studioGo: 'Open Studio', all: 'Full tutorial', done: 'Got it', step: (a, b) => `Step ${a} of ${b}`,
     modes: ['Switch modes here', 'Each icon makes a different kind of art. Click the name to see the full list.'],
     modesTouch: ['Switch modes here', 'Each mode makes a different kind of art. Tap to see them all.'],
     panel: ['Change it and see it', 'Everything in this panel changes the art as you go.'],
@@ -56,7 +56,7 @@ const STEPS = [
   ['panel', ['.pp-tabs', '#app :is(.gi-controls, .mo-controls)']],
   ['lucky', ['.pp-star', '.dk-star']],
   ['save', ['.pp-out', '.ob-dock']],
-  ['studio', ['.phone-pins .pin', '#module-tab-studio']],
+  ['studio', ['.phone-pins .is-studio', '#module-tab-studio']],
 ];
 const phone = matchMedia('(max-width: 768px)');
 const shown = (el) => {
@@ -85,7 +85,9 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   const all = tab ? tabStops(tab) : [...(withIntro && intro && current !== 'gallery' ? [intro] : []), ...STEPS];
   if (!tab) write(KEY, '1');
   markTab(tab || current);
-  const steps = all.filter(([, sels]) => [...document.querySelectorAll(sels.join())].some((e) => e.getClientRects().length));
+  // a seção de outra aba do painel conta: na vez dela, a aba abre
+  const inTab = (e) => !phone.matches && e.matches('.st-tabbed > .control-section');
+  const steps = all.filter(([, sels]) => [...document.querySelectorAll(sels.join())].some((e) => e.getClientRects().length || inTab(e)));
   if (!steps.length) return;
   let i = 0;
   let going = 0;
@@ -108,14 +110,16 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     b.addEventListener('click', run);
     return b;
   };
+  // o botão grande fica sempre no mesmo lugar: no fim ele termina o tutorial,
+  // e o pequeno oferece o que vem depois (o Studio, ou o tutorial geral)
   const skip = btn('is-quiet', () => {
     const last = i === steps.length - 1;
     track('guia', `${tab || 'geral'} ${last ? 'terminou' : `pulou no passo ${i + 1}`}`);
     end();
     if (!last && !asked) write(KEY_TABS, 'off');
-    if (last && tab) startGuide(undefined, { intro: false }); // a aba ele acabou de ver
+    if (last) tab ? startGuide(undefined, { intro: false }) : openTab('studio'); // a aba ele acabou de ver
   });
-  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (track('guia', `${tab || 'geral'} terminou`), end(), !tab && openTab('studio'))));
+  const next = btn('is-main', () => (i < steps.length - 1 ? (i++, paint()) : (track('guia', `${tab || 'geral'} terminou`), end())));
   const row = make('div', 'guide-row');
   row.append(skip, next);
   card.append(marks, title, text, row);
@@ -127,9 +131,9 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     const lastOne = i === steps.length - 1;
     title.textContent = a;
     text.textContent = b;
-    skip.textContent = lastOne ? tl(tab ? 'all' : 'start') : tl('skip');
+    skip.textContent = lastOne ? tl(tab ? 'all' : 'studioGo') : tl('skip');
     skip.hidden = lastOne && !!tab && !asked;
-    next.textContent = lastOne ? tl(tab ? 'done' : 'studioGo') : tl('next');
+    next.textContent = lastOne ? tl(tab ? 'done' : 'start') : tl('next');
     open();
     bring();
     // desliza só de uma parada pra outra; na rolagem o anel anda grudado
@@ -145,8 +149,20 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     place(true);
   }
 
+  // a barra de salvar dobrada: abre no passo dela e volta a dobrar depois
+  let unfolded = false;
+  const dockAt = (want) => {
+    if (want === unfolded) return;
+    const fold = document.querySelector(want ? '.ob-dock.is-folded .dk-fold' : '.ob-dock:not(.is-folded) .dk-fold');
+    if (want && !fold) return;
+    unfolded = want;
+    fold?.click();
+  };
   // seção fechada: abre, pra mostrar do que o texto fala
   function open() {
+    dockAt(steps[i][0] === 'save');
+    const away = [...document.querySelectorAll(steps[i][1].join())].find((e) => inTab(e) && !e.getClientRects().length);
+    away?.dispatchEvent(new CustomEvent('kata:show'));
     const el = steps[i][1].flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getClientRects().length);
     if (el?.matches('.control-section')) el.querySelector('.control-section-toggle[aria-expanded="false"]')?.click();
   }
@@ -191,6 +207,9 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   // anel e cartão seguem o botão de verdade: o painel rola, a janela muda
   let was = '';
   function place(jump) {
+    // menu aberto: o cartão espera ele fechar
+    const busy = !!document.querySelector('.mode-panel.open, .pp-sheet, dialog[open]');
+    card.style.visibility = ring.style.visibility = busy ? 'hidden' : '';
     const el = targetOf(steps[i][1]);
     const r = el && seen(el);
     const sig = r ? [r.left, r.top, r.width, r.height, innerWidth, innerHeight, card.offsetHeight].map(Math.round).join() : 'none';
@@ -245,6 +264,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey, true);
     offLang();
+    dockAt(false);
     ring.remove();
     leave(card, card, () => card.remove());
     if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });

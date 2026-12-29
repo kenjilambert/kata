@@ -12,6 +12,7 @@ import { buildCustomShapeDefs } from '../modules/grid-icons/generator.js';
 import { createColorSwatches } from './controls/colorSwatches.js';
 import { createShapeToggleGrid } from './controls/shapeToggleGrid.js';
 import { createButton } from './controls/button.js';
+import { createHexField } from './controls/hexField.js';
 import { createSelect } from './controls/select.js';
 import { createStepper } from './controls/stepper.js';
 import { createSection } from './controls/section.js';
@@ -40,6 +41,7 @@ export function createPatternShapes({ label = t('shapesSection'), shapes = allSh
       // as formas que esta grade não mostra continuam como estavam
       const hidden = (patternState.shapesAllowed || []).filter((k) => !shapes[k]);
       patternState.shapesAllowed = [...value, ...hidden];
+      patternState.shapesByHand = true;
       onChange?.(patternState.shapesAllowed);
     },
   }).el;
@@ -102,8 +104,15 @@ export function createPatternBackground({ onChange, custom = markCustom, label =
     custom();
     onChange?.();
   });
-  row.append(lab, input);
+  row.append(lab, colorChip(input));
   return row;
+}
+/** A bolinha com o código do lado, igual às da paleta. */
+export function colorChip(input) {
+  const chip = document.createElement('span');
+  chip.className = 'swatch-chip';
+  chip.append(input, createHexField(input));
+  return chip;
 }
 
 // tema: o mesmo seletor (com as bolinhas das cores) em todas as abas
@@ -145,7 +154,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
     value: patternState.themeKey ?? keys[0],
     onChange: (v) => {
       if (v === 'custom') return;
-      applyTheme(v, themes);
+      applyTheme(v, themes, { keepShapes: true });
       onChange?.(v);
     },
   });
@@ -163,7 +172,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
       const at = keys.indexOf(patternState.themeKey);
       const next = at < 0 ? (d > 0 ? 0 : keys.length - 1) : (at + d + keys.length) % keys.length;
       const hadFocus = document.activeElement === b;
-      applyTheme(keys[next], themes);
+      applyTheme(keys[next], themes, { keepShapes: true });
       sel.value = keys[next];
       onChange?.(keys[next]);
       // a aba costuma refazer o painel: o foco segue na seta nova

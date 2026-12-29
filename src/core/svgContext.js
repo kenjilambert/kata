@@ -53,6 +53,7 @@ export function createSvgContext(width, height) {
     lineWidth: 1,
     font: '',
     textAlign: 'left',
+    letterSpacing: '0px',
     save: () => stack.push([m, ctx.fillStyle, ctx.globalAlpha, 0, ctx.globalCompositeOperation, ctx.shadowBlur]),
     restore() {
       if (!stack.length) return;
@@ -107,7 +108,7 @@ export function createSvgContext(width, height) {
       flush();
       const f = ctx.font.match(/^(\d+) ([\d.]+)px (.+)$/) || [0, '400', '16', 'sans-serif'];
       const a = { center: 'middle', right: 'end' }[ctx.textAlign];
-      out.push(`<text transform="matrix(${[m[0], m[1], m[2], m[3]].map((v) => String(Math.round(v * 1e4) / 1e4)).join(' ')} ${pt(x, y)})" fill="${ctx.fillStyle}"${ctx.globalAlpha < 1 ? ` fill-opacity="${n(ctx.globalAlpha)}"` : ''} font-family="${f[3].replace(/"/g, "'")}" font-weight="${f[1]}" font-size="${n(+f[2])}"${a ? ` text-anchor="${a}"` : ''} xml:space="preserve">${esc(text)}</text>`);
+      out.push(`<text transform="matrix(${[m[0], m[1], m[2], m[3]].map((v) => String(Math.round(v * 1e4) / 1e4)).join(' ')} ${pt(x, y)})" fill="${ctx.fillStyle}"${ctx.globalAlpha < 1 ? ` fill-opacity="${n(ctx.globalAlpha)}"` : ''} font-family="${f[3].replace(/"/g, "'")}" font-weight="${f[1]}" font-size="${n(+f[2])}"${a ? ` text-anchor="${a}"` : ''}${parseFloat(ctx.letterSpacing) ? ` letter-spacing="${n(parseFloat(ctx.letterSpacing))}"` : ''} xml:space="preserve">${esc(text)}</text>`);
     },
     translate: (x, y) => mul([1, 0, 0, 1, x, y]),
     scale: (x, y) => mul([x, 0, 0, y, 0, 0]),

@@ -83,7 +83,7 @@ function countFor(kind, shapes, d, N, q) {
 
 const L = {
   pt: {
-    themeFormat: 'Tema e formato', format: 'Formato', motionOn: 'Em movimento', figure: 'Figura', drawing: 'Desenho', colors: 'Cores', motion: 'Movimento',
+    themeFormat: 'Tema e formato', format: 'Formato', motionOn: 'Em movimento', figure: 'Tipo de ilusão', drawing: 'Desenho', colors: 'Cores', motion: 'Movimento',
     k_tunnel: 'Túnel', k_spiral: 'Espiral', k_wave: 'Onda', k_squares: 'Quadrados', k_bulge: 'Bolha', k_shimmer: 'Tremor', k_drift: 'Deriva',
     h_tunnel: 'Anéis que vêm na sua direção. Com xadrez, vira um tubo de quadradinhos.',
     h_spiral: 'Braços que giram pra dentro. Olhe pro meio uns segundos e depois pra outra coisa.',
@@ -118,23 +118,32 @@ const L = {
     paintHintAv: 'No Avesso, Inverte vira os cubos onde você pinta.',
     tc_light: 'Clara', tc_n: 'Cor',
     variations: 'Variações', varTitle: 'Variações', varHint: 'Clique numa pra usar. Variar de novo sorteia outras nove.', varAgain: 'Variar de novo',
-    frame: 'Moldura', cut: 'Recorte', cutNone: 'Sem', cutShape: 'Forma', cutSize: 'Tamanho do recorte', cutInvert: 'Figura fora da forma',
+    frame: 'Moldura', cut: 'Recorte', cutNone: 'Sem', cutShape: 'Forma', cutSize: 'Tamanho do recorte', cutInvert: 'Mostrar fora da forma',
     margin: 'Margem', grid: 'Grid', gridNone: 'Sem', frameHint: 'O recorte usa as formas ligadas em Formas, na ordem delas.',
-    textSec: 'Texto', textInput: 'O que escrever', textPh: 'Um título pro pôster', textOp: 'O texto', to_over: 'Por cima', to_inside: 'Figura dentro', to_cut: 'Recortado', to_invert: 'Inverte',
+    textSec: 'Texto', textInput: 'O que escrever', textPh: 'Um título pro pôster', textOp: 'O texto', to_over: 'Por cima', to_inside: 'Desenho dentro', to_cut: 'Recortado', to_invert: 'Inverte',
     textColor: 'Cor do texto', textSize: 'Tamanho', textPos: 'Posição', tp_top: 'Em cima', tp_middle: 'No meio', tp_bottom: 'Embaixo', textAlign: 'Alinhar', ta_left: 'Esquerda', ta_center: 'Centro', ta_right: 'Direita',
-    textHint: 'Figura dentro: a ilusão só aparece dentro das letras. Recortado: as letras vazam a figura.',
+    textHint: 'Desenho dentro: a ilusão só aparece nas letras. Recortado: as letras viram buracos nela.',
+    k_bloom: 'Flor', k_well: 'Poço no grid', k_fans: 'Leques de linha', k_weave: 'Trama amassada', k_floor: 'Chão sem fim', k_burst: 'Explosão de barras',
+    openAmt: 'Abertura', ringsIn: 'Anéis em cada casa', depthAmt: 'Profundidade', threads: 'Quantidade de fios', crumple: 'Amassado', gapAmt: 'Espaço entre elas', hills: 'Curvas no caminho', uneven: 'Diferença entre as barras',
+    h_bloom: 'Cada casa corta um alvo que foge do meio. De longe, todas juntas abrem uma flor.',
+    h_well: 'Um lençol de linhas afunda no meio, e as cores escorrem pra dentro.',
+    h_fans: 'Só tem fio reto. A curva aparece onde eles se cruzam.',
+    h_weave: 'Fitas por cima e por baixo, num pano que ondula sem parar.',
+    h_floor: 'Os ladrilhos fogem pro horizonte, em cima e embaixo ao mesmo tempo.',
+    h_burst: 'Cada barra cresce e encolhe no próprio tempo.',
+    vidSecs: 'Duração do vídeo',
     h_magnet: 'O grid é puxado pra onde o mouse está e torce em volta dele. Sem o mouse, o ímã passeia sozinho.',
     h_fraser: 'Só tem círculos, um dentro do outro. A corda torcida e o xadrez do fundo fazem parecer uma espiral.',
     h_stairs: 'Degraus em volta de um pátio que sobem pra sempre: as células acesas dão a volta subindo e nunca chegam no alto.',
     pull: 'Força', ropeTilt: 'Twist da corda', rings: 'Círculos', steps: 'Degraus', diskP: 'Célula', p_3: 'Triângulo', p_4: 'Quadrado', p_6: 'Hexágono', diskQ2: 'Células em cada canto',
-    effects: 'Efeitos', trailMode: 'Rastro de', tm_time: 'Tempo', tm_zoom: 'Zoom', tm_turn: 'Rotação', slices: 'Fatias no tempo', sliceN: 'Quantas fatias', sliceMix: 'Fatias', sm_steps: 'Em degrau', sm_mess: 'Bagunçadas', misreg: 'Fora de registro',
+    effects: 'Rastro e fatias', trailMode: 'Rastro de', tm_time: 'Tempo', tm_zoom: 'Zoom', tm_turn: 'Rotação', slices: 'Fatias no tempo', sliceN: 'Quantas fatias', sliceMix: 'Fatias', sm_steps: 'Em degrau', sm_mess: 'Bagunçadas', misreg: 'Fora de registro',
     fxHint: 'Valem pra qualquer figura. Rastro deixa ecos; Fatias põe cada faixa num momento diferente; Fora de registro imprime a figura duas vezes, deslocada.',
     diskQ: 'Quadrados em cada canto', diskMove: 'Deslize', bendAmt: 'Dobra', relief: 'Relevo', hidden: 'Forma escondida', stripes: 'Faixas', lineW: 'Espessura', trail: 'Rastro', trailHint: 'Cada quadro deixa um eco dos anteriores.',
     h_droste: 'O Infinito enrolado nele mesmo: dar uma volta no centro leva pra dentro da própria imagem.',
     h_cubes: 'Cada hexágono é um cubo. O mesmo desenho visto de cima ou de baixo: os cubos viram do avesso.',
     h_cafe: 'As juntas entre as fileiras são retas, mas parecem inclinadas.',
     g_solid: 'Cubos e caminhos', g_depth: 'Túneis', g_lines: 'Linhas', g_volume: 'Volume', g_move: 'Que se mexem',
-    look: 'Olhar', lookOn: 'Seguir o mouse', tilt: 'Inclinação', depth: 'Profundidade', lookFront: 'Olhar de frente',
+    look: 'Ponto de vista', lookOn: 'Seguir o mouse', tilt: 'Inclinação', depth: 'Profundidade', lookFront: 'Olhar de frente',
     lookHint: 'Passe o mouse na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde o mouse para, a imagem fica (é assim que sai no PNG e no vídeo).',
     arms: 'Voltas até repetir', cubeFlip: 'Virar', f_wave: 'Em onda', f_all: 'Todos', f_checker: 'Alternados', f_still: 'Parados', waveWidth: 'Largura da onda', shift: 'Offset', mortar: 'Junta',
     shapesOn: 'Formas do Kata', shapesHint: 'As mesmas formas do Azulejo: o que você liga aqui vale lá também (até 16 de uma vez). Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
@@ -155,7 +164,7 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
   en: {
-    themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Figure', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
+    themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Illusion type', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
     k_tunnel: 'Tunnel', k_spiral: 'Spiral', k_wave: 'Wave', k_squares: 'Squares', k_bulge: 'Bubble', k_shimmer: 'Shimmer', k_drift: 'Drift',
     h_tunnel: 'Rings coming toward you. With checker on, it turns into a tube of squares.',
     h_spiral: 'Arms turning inward. Look at the middle for a few seconds, then at something else.',
@@ -195,18 +204,27 @@ const L = {
     textSec: 'Text', textInput: 'What to write', textPh: 'A title for the poster', textOp: 'The text', to_over: 'On top', to_inside: 'Figure inside', to_cut: 'Cut out', to_invert: 'Inverts',
     textColor: 'Text color', textSize: 'Size', textPos: 'Position', tp_top: 'Top', tp_middle: 'Middle', tp_bottom: 'Bottom', textAlign: 'Align', ta_left: 'Left', ta_center: 'Center', ta_right: 'Right',
     textHint: 'Figure inside: the figure only shows inside the letters. Cut out: the letters punch through the figure.',
+    k_bloom: 'Flower', k_well: 'Grid well', k_fans: 'Line fans', k_weave: 'Crumpled weave', k_floor: 'Endless floor', k_burst: 'Burst of bars',
+    openAmt: 'Opening', ringsIn: 'Rings per cell', depthAmt: 'Depth', threads: 'Number of threads', crumple: 'Crumple', gapAmt: 'Space between', hills: 'Bends in the way', uneven: 'Difference between bars',
+    h_bloom: 'Each cell cuts a target that runs from the center. From afar, together they open a flower.',
+    h_well: 'A sheet of lines sinks in the middle, and the colors run into it.',
+    h_fans: 'Every thread is straight. The curve shows up where they cross.',
+    h_weave: 'Ribbons over and under, on a cloth that never stops waving.',
+    h_floor: 'The tiles run to the horizon, above and below at the same time.',
+    h_burst: 'Each bar grows and shrinks in its own time.',
+    vidSecs: 'Video length',
     h_magnet: 'The grid is pulled toward the mouse and twists around it. Without the mouse, the magnet wanders on its own.',
     h_fraser: 'There are only circles, one inside the other. The twisted cord and the checkered back make it look like a spiral.',
     h_stairs: 'Steps around a courtyard that climb forever: the lit cells go around climbing and never reach the top.',
     pull: 'Strength', ropeTilt: 'Cord twist', rings: 'Circles', steps: 'Steps', diskP: 'Cell', p_3: 'Triangle', p_4: 'Square', p_6: 'Hexagon', diskQ2: 'Cells at each corner',
-    effects: 'Effects', trailMode: 'Trail of', tm_time: 'Time', tm_zoom: 'Zoom', tm_turn: 'Rotation', slices: 'Time slices', sliceN: 'How many slices', sliceMix: 'Slices', sm_steps: 'Stepped', sm_mess: 'Scrambled', misreg: 'Misregistration',
+    effects: 'Trails and slices', trailMode: 'Trail of', tm_time: 'Time', tm_zoom: 'Zoom', tm_turn: 'Rotation', slices: 'Time slices', sliceN: 'How many slices', sliceMix: 'Slices', sm_steps: 'Stepped', sm_mess: 'Scrambled', misreg: 'Misregistration',
     fxHint: 'They work on any figure. Trail leaves echoes; Slices puts each strip at a different moment; Misregistration prints the figure twice, shifted.',
     diskQ: 'Squares at each corner', diskMove: 'Glide', bendAmt: 'Bend', relief: 'Relief', hidden: 'Hidden shape', stripes: 'Strips', lineW: 'Thickness', trail: 'Trail', trailHint: 'Each frame leaves an echo of the previous ones.',
     h_droste: 'The Endless zoom rolled into itself: one turn around the center takes you inside the picture.',
     h_cubes: 'Each hexagon is a cube. The same drawing seen from above or below: the cubes turn inside out.',
     h_cafe: 'The joints between the rows are straight, but they look slanted.',
     g_solid: 'Cubes and paths', g_depth: 'Tunnels', g_lines: 'Lines', g_volume: 'Volume', g_move: 'Moving',
-    look: 'Look', lookOn: 'Follow the mouse', tilt: 'Tilt', depth: 'Depth', lookFront: 'Look straight on',
+    look: 'Viewpoint', lookOn: 'Follow the mouse', tilt: 'Tilt', depth: 'Depth', lookFront: 'Look straight on',
     lookHint: 'Move the mouse over the picture: it tilts toward it and the back moves more than the front. Where the mouse stops, the picture stays (that is what goes into the PNG and video).',
     arms: 'Turns before it repeats', cubeFlip: 'Flip', f_wave: 'In a wave', f_all: 'All', f_checker: 'Alternating', f_still: 'Still', waveWidth: 'Wave width', shift: 'Offset', mortar: 'Joint',
     shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Tile: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
@@ -328,6 +346,7 @@ export const illusionState = {
   mixShape: 1,
   mixKind3: 'none',
   mixKind4: 'none',
+  vidSecs: 6,
   ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(illusionState);
@@ -335,12 +354,12 @@ const DEFAULT_STATE = structuredClone(illusionState);
 const FIRST = 'cubes';
 // as figuras pelo que se vê nelas; os presets usam as mesmas categorias
 const FIG_GROUPS = [
-  ['g_solid', ['cubes', 'avesso', 'maze', 'stairs', 'truchet']],
-  ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl']],
-  ['g_lines', ['wave', 'bend', 'cafe', 'fraser', 'moire']],
-  ['g_volume', ['bulge', 'swell', 'magnet', 'stereo']],
-  ['g_move', ['kaleido', 'pulse', 'drift', 'shimmer']],
-];;
+  ['g_solid', ['cubes', 'avesso', 'maze', 'stairs', 'truchet', 'weave']],
+  ['g_depth', ['tunnel', 'spiral', 'squares', 'infinite', 'droste', 'disk', 'swirl', 'floor']],
+  ['g_lines', ['wave', 'bend', 'cafe', 'fraser', 'moire', 'fans']],
+  ['g_volume', ['bulge', 'swell', 'magnet', 'stereo', 'well', 'bloom']],
+  ['g_move', ['kaleido', 'pulse', 'drift', 'shimmer', 'burst']],
+];
 const figGroup = (kind) => FIG_GROUPS.findIndex(([, ...rows]) => rows.flat().includes(kind));
 Object.assign(illusionState, { twist: 0.5 }, structuredClone(PRESETS.find((p) => p.id === FIRST).state));
 
@@ -440,6 +459,12 @@ const FIG_ICONS = {
   stairs: '<path d="M1.5 16.5v-4h4v-4h4v-4h4v-3h3v15Z"/>',
   avesso: '<path d="M5 1.5 9 3.8 5 6.1 1 3.8Z"/><path d="M9 6.2v4.6l-4 2.3V8.5Z"/><path d="M13 4.9 17 7.2v4.6l-4-2.3Z"/><path d="M13 11.9l4 2.3-4 2.3-4-2.3Z"/><path d="M1 10.6l4 2.3v3.6L1 14.2Z"/>',
   maze: '<path d="M1.5 1.5h15v15h-9v-2.4h6.6V3.9H3.9v12.6H1.5Zm4.8 4.8h5.4v5.4H6.3V9.3h3V8.7h-3Z"/>',
+  bloom: '<path d="M9 9a3.700 3.700 0 0 1-3.700-3.700A3.700 3.700 0 0 1 9 1.500a3.700 3.700 0 0 1 3.700 3.800A3.700 3.700 0 0 1 9 9Zm0 0a3.700 3.700 0 0 1 3.700 3.700A3.700 3.700 0 0 1 9 16.500a3.700 3.700 0 0 1-3.700-3.800A3.700 3.700 0 0 1 9 9Z"/><path d="M9 9a3.700 3.700 0 0 1-3.700 3.700A3.700 3.700 0 0 1 1.500 9a3.700 3.700 0 0 1 3.800-3.700A3.700 3.700 0 0 1 9 9Zm0 0a3.700 3.700 0 0 1 3.700-3.700A3.700 3.700 0 0 1 16.500 9a3.700 3.700 0 0 1-3.800 3.700A3.700 3.700 0 0 1 9 9Z" opacity=".6"/>',
+  well: '<path d="M1.500 4q7.500 0 7.500 11 0-11 7.500-11M1.500 8q5 0 6 8m9-8q-5 0-6 8M4.500 2.500v3m9-3v3M9 2.500v12" fill="none" stroke="currentColor" stroke-width="1.400"/>',
+  fans: '<path d="M2 2v14h14M2 5l3 11M2 8l6 8M2 11l9 5M2 2l1.500 14" fill="none" stroke="currentColor" stroke-width="1.200"/><path d="M16 13 10 2M16 9l-9-7m9 3-12-3" fill="none" stroke="currentColor" stroke-width="1.200"/>',
+  weave: '<path d="M3 1.500h3v4H3Zm0 7h3v8H3Zm4.500-7h3v8h-3Zm0 11h3v4h-3ZM12 1.500h3v4h-3Zm0 7h3v8h-3Z"/><path d="M1.500 6h15v2h-4.700v-.5H6.600V8H1.500Zm0 4.500h5.300v2H1.500Zm9.800 0h5.200v2h-5.200Z" opacity=".6"/>',
+  floor: '<path d="M1.500 8 6 8 1.500 3ZM8 8h2l1.500-6h-5ZM12 8h4.500V3ZM1.500 10H6l-4.500 5ZM8 10h2l1.500 6h-5ZM12 10h4.500v5Z"/>',
+  burst: '<path d="M8.200 1h1.600v5H8.200Zm0 11h1.600v3H8.200ZM2.500 8.200H6v1.600H2.500Zm9.500 0h5v1.600h-5ZM3.500 4.600l1.100-1.100L7 5.900 5.900 7Zm7.600 7.500 1-1 3 3-1 1ZM4.600 14.500l-1.100-1.100L5.900 11 7 12.100Zm7.500-7.600-1-1 2-2 1 1Z"/>',
   drift: '<circle cx="5" cy="5" r="3"/><circle cx="13" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="13" cy="13" r="3"/>',
 };
 function figIcon(k) {
@@ -1217,7 +1242,7 @@ export const illusionModule = {
       pane.appendChild(createSection(tl('mix'), mixEls, { id: 'il-mix', lead: true }));
 
       // formas (as opções só aparecem com elas ligadas; a Deriva não usa)
-      if (!['drift', 'moire', 'truchet'].includes(S.kind)) {
+      if (!['drift', 'moire', 'truchet', 'bloom', 'well', 'fans', 'weave', 'burst'].includes(S.kind)) {
         const shEls = [
           createToggleSwitch({ label: tl('shapesOn'), value: S.shapesOn, onChange: (v) => ((S.shapesOn = v), update(), buildSidebar()) }).el,
         ];
@@ -1336,6 +1361,8 @@ export const illusionModule = {
       }
       if (S.kind === 'magnet') drawEls.push(pct('twist', 'pull'));
       if (S.kind === 'fraser') drawEls.push(pct('twist', 'ropeTilt'));
+      const own = { bloom: ['openAmt', 'ringsIn'], well: ['depthAmt', 'lineW'], fans: ['threads', 'lineW'], weave: ['crumple', 'gapAmt'], floor: ['hills'], burst: ['uneven', 'gapAmt'] }[S.kind];
+      if (own) drawEls.push(pct('twist', own[0]), ...(own[1] ? [pct('mortar', own[1], 5)] : []));
       if (S.kind === 'stairs') drawEls.push(createStepper({ label: tl('steps'), min: 6, max: 10, step: 1, value: S.steps, onChange: (v) => ((S.steps = v), update()) }).el);
       if (S.kind === 'bend') drawEls.push(pct('twist', 'bendAmt'));
       if (S.kind === 'stereo') {
@@ -1514,7 +1541,10 @@ export const illusionModule = {
             { id: 'il-motion' }
           )
         );
-      exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true });
+      // o Labirinto e a troca de figuras têm a própria volta; as outras duram o que a pessoa pedir
+      const secs = () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 });
+      const free = S.kind !== 'maze' && !(S.mixOn && (S.mixWay === 'turns' || S.mixKind === 'maze'));
+      exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true, seconds: secs, length: free ? createStepper({ label: tl('vidSecs'), min: 2, max: 30, step: 1, value: S.vidSecs, formatValue: (v) => `${v} s`, onChange: (v) => ((S.vidSecs = v), history.record(), exportSec.refresh?.()) }).el : null });
       pane.appendChild(exportSec.el);
       sidebar.appendChild(pane);
 

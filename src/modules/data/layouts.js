@@ -1,7 +1,9 @@
 // Cada gráfico é uma conta: recebe os dados e o espaço e devolve peças soltas
 // (retângulos, arcos, pontos, caminhos, textos). Quem pinta é o draw.js.
 // Peça: { k, c: número da cor, tip: [nome, série, valor], o: vez na entrada (0 a 1) }
-import { frameOf as readFrame, rawOf, linksOf, setsOf, daysOf, placesOf, rolesOf } from './frame.js';
+import { TYPE_BASE, dressText, sideOf, textKind } from './type.js';
+import { dressPieces } from './single.js';
+import { frameOf as readFrame, rawOf, linksOf, setsOf, daysOf, placesOf, rolesOf, areaOfTime } from './frame.js';
 import { blend } from './mix.js';
 import * as art from './art.js';
 import * as more from './pieces.js';
@@ -46,7 +48,9 @@ export function kit(L) {
   const { u, P } = L;
   const T = 21 * u * L.o.textSize; // letra dos rótulos
   const text = (x, y, t, m = {}) => t !== '' && t != null && L.push({ k: 'text', x, y, t: String(t), s: T, al: 'l', c: 'soft', ...m });
-  const wide = (t, s = T, w = 500) => L.measure(String(t), s, w);
+  const plain = (t, s = T, w = 500) => L.measure(String(t), s, w);
+  // a letra que a pessoa aumentou pede mais espaço
+  const wide = (t, s = T, w = 500) => plain(t, s, w) * (L.grow?.(String(t)) || 1);
   /** Corta com reticências pra caber. */
   const fit = (t, room, s = T, w = 500) => {
     t = String(t);
@@ -75,15 +79,15 @@ export function kit(L) {
     for (let n = 1; n <= Math.min(3, words.length); n++) {
       // reparte as palavras em n linhas parecidas
       const lines = [];
-      const goal = wide(t, 100, 700) / n;
+      const goal = plain(t, 100, 700) / n;
       let cur = '';
       for (const x of words) {
         const y = cur ? cur + ' ' + x : x;
-        if (cur && lines.length < n - 1 && wide(y, 100, 700) > goal * 1.12) lines.push(cur), (cur = x);
+        if (cur && lines.length < n - 1 && plain(y, 100, 700) > goal * 1.12) lines.push(cur), (cur = x);
         else cur = y;
       }
       lines.push(cur);
-      const s = Math.min(top, (w / maxOf(lines.map((l) => wide(l, 100, 700)))) * 100, h / (lines.length * 1.08));
+      const s = Math.min(top, (w / maxOf(lines.map((l) => plain(l, 100, 700)))) * 100, h / (lines.length * 1.08));
       if (!best || s > best.s * 1.08) best = { s, lines };
     }
     return best.s >= low ? best : null;
@@ -111,13 +115,14 @@ function tint(L, f) {
   const by = L.o.colorBy;
   const one = f.series.length === 1;
   const vals = f.series[0].vals;
-  const kind = by !== 'auto' ? by : !one ? 'series' : f.groups && f.groupNames.length > 1 ? 'group' : f.names.length <= 9 ? 'item' : 'value';
+  // meses não são categorias: na tabela da pessoa, uma cor só
+  const kind = by !== 'auto' ? by : one && f.inTime ? 'one' : !one ? 'series' : f.groups && f.groupNames.length > 1 ? 'group' : f.names.length <= 9 ? 'item' : 'value';
   if (kind === 'group' && f.groups) {
     L.legend = f.groupNames.map((n, i) => ({ name: n, c: i }));
     return (i) => f.groupNames.indexOf(f.groups[i]);
   }
   if (!one) L.legend = f.series.map((s) => ({ name: s.name, c: s.ci }));
-  if (kind === 'item') return (i) => i % L.n;
+  if (kind === 'item') return (i) => (f.home ? f.home[i] : i) % L.n;
   if (kind === 'value') {
     const [lo, hi] = [minOf(vals), maxOf(vals)];
     return (i) => step(L, vals[i], lo, hi);
@@ -151,6 +156,15 @@ export function hueAt(L, q) {
 export const wait = (i, n) => (n > 1 ? i / (n - 1) : 0);
 
 // ---- comparar ---------------------------------------------------------------
+/** Uma linha na meta que a pessoa escreveu, com o número do lado. */
+const goalOn = (L, off) => !off && L.o.goal > 0;
+function goalLine(L, k, [x0, y0, x1, y1]) {
+  const { T, u } = k;
+  const tall = x0 === x1;
+  L.push({ k: 'line', p: [[x0, y0], [x1, y1]], w: 3 * u, c: 'fg', o: 0.6, from: tall ? 't' : 'l' });
+  const t = `${L.lang === 'pt' ? 'Meta' : L.ja ? '目標' : 'Goal'} ${L.fmt(L.o.goal)}`;
+  k.text(tall ? x0 + T * 0.4 : x1, tall ? y0 : y0 - T * 0.35, t, { al: tall ? 'l' : 'r', b: tall ? 't' : 'b', w: 700, c: 'fg', plate: true });
+}
 function bars(L, { stack = false, full = false, stick = false, drop = false, flat = false } = {}) {
   const across = flat;
   const f = L.frame({ wide: stack || full ? 12 : drop ? 1 : 8, pivot: stack || full, others: true, rest: stack || full });
@@ -168,6 +182,7 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
   const falls = drop ? f.series[0].vals.map((v) => [run, (run += v || 0)]) : null;
   const totals = f.names.map((_, i) => sum(S.map((s) => Math.abs(s.vals[i] || 0))));
   let [lo, hi] = full ? [0, 1] : drop ? span(falls.flat()) : stack ? [Math.min(0, minOf(f.names.map((_, i) => sum(S.map((s) => Math.min(0, s.vals[i] || 0)))))), Math.max(0, maxOf(f.names.map((_, i) => sum(S.map((s) => Math.max(0, s.vals[i] || 0))))))] : race ? span(f.series.flatMap((s) => s.vals)) : span(S.flatMap((s) => s.vals));
+  if (goalOn(L, full || drop)) [lo, hi] = [Math.min(lo, L.o.goal), Math.max(hi, L.o.goal)];
   if (lo === hi) hi = lo + 1;
   const say = (v) => (full ? L.pct(v) : L.fmt(v));
   const colorAt = (i, s) => (drop ? (f.series[0].vals[i] < 0 ? 1 : 0) : race || S.length === 1 ? color(i, 0) : S[s].ci);
@@ -210,6 +225,7 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
       });
       if (valued && stack) k.text(X(pos) + T * 0.4, y + thick / 2, say(sum(S.map((s) => s.vals[i]))), { b: 'm', w: 700, c: 'fg', o: wait(i, n) });
     }
+    if (goalOn(L, full || drop)) goalLine(L, k, [X(L.o.goal), P.y, X(L.o.goal), y1]);
     if (race) k.text(P.x + P.w, P.y + P.h, race.name, { s: Math.min(P.h * 0.26, 150 * u), al: 'r', b: 'b', w: 700, c: 'fg', big: true });
     return;
   }
@@ -245,6 +261,7 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
     });
     if (valued && stack) k.text(x + thick / 2, Y(pos) - T * 0.3, say(sum(S.map((s) => s.vals[i]))), { al: 'c', b: 'b', w: 700, c: 'fg', o: wait(i, n) });
   }
+  if (goalOn(L, full || drop)) goalLine(L, k, [box.x0, Y(L.o.goal), box.x1, Y(L.o.goal)]);
   k.names(f.names, (i) => box.x0 + (i + 0.5) * w, box.y1 + T * 0.6, w);
 }
 
@@ -382,11 +399,13 @@ function picto(L) {
   const top = maxOf(vals) || 1;
   const left = Math.min(P.w * 0.34, maxOf(f.names.map((t) => k.wide(t, T, 600))) + T * 0.9);
   const row = P.h / n;
-  const s = Math.max(4 * u, row * (1 - L.o.gap));
+  const tallest = Math.max(4 * u, row * (1 - L.o.gap));
   const room = P.w - left - (L.o.values ? maxOf(vals.map((v) => k.wide(L.fmt(v), T, 700))) + T : 0);
-  const many = clamp(Math.floor(room / s), 1, 200);
+  const s = L.o.perRow ? Math.min(tallest, room / L.o.perRow) : tallest;
+  const many = L.o.perRow || clamp(Math.floor(room / s), 1, 200);
   const unit = ticks(0, top / many, 1).at(-1) || top / many;
-  const each = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(top / many))).find((v) => v >= (top / many) * 0.999) || unit;
+  // quantos cabem na maior linha é escolha da pessoa; sem escolha, um número redondo
+  const each = L.o.perRow ? Number((top / many).toPrecision(3)) : [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(top / many))).find((v) => v >= (top / many) * 0.999) || unit;
   vals.forEach((v, i) => {
     const y = P.y + i * row + (row - s) / 2;
     if (row > T * 0.9 || i % k.every(f.names, row, false) === 0) k.text(P.x + left - T * 0.7, y + s / 2, k.fit(f.names[i], left - T * 0.8, T, 600), { al: 'r', b: 'm', c: 'fg', w: 600 });
@@ -439,7 +458,8 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
   if (n < 2) return L.no('points');
   const S = f.series;
   const tot = f.names.map((_, i) => sum(S.map((s) => Math.max(0, s.vals[i] || 0))));
-  const [lo, hi] = river ? [-maxOf(tot) / 2, maxOf(tot) / 2] : stack ? [0, maxOf(tot) || 1] : span(S.flatMap((s) => s.vals), area || L.o.zero);
+  let [lo, hi] = river ? [-maxOf(tot) / 2, maxOf(tot) / 2] : stack ? [0, maxOf(tot) || 1] : span(S.flatMap((s) => s.vals), area || L.o.zero);
+  if (goalOn(L, river)) [lo, hi] = [Math.min(lo, L.o.goal), Math.max(hi, L.o.goal * 1.04)];
   const left = river ? 0 : k.axisRoom(lo, hi);
   const ends = S.length > 1 && S.length <= 6 && !stack && !river && P.w > 500 * u;
   const right = ends ? Math.min(P.w * 0.22, maxOf(S.map((s) => k.wide(s.name, T, 700))) + T * 1.7) : T * 0.5;
@@ -472,6 +492,8 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       const dots = n <= 40;
       s.vals.forEach((v, i) => v != null && L.push({ k: 'dot', x: X(i), y: Y(v), r: dots ? 11 * u * L.o.weight : 0, hit: 16 * u, c: s.ci, o: i / n, solid: true, tip: [f.names[i], S.length > 1 ? s.name : '', L.fmt(v)] }));
     });
+    if (L.o.values && n * S.length <= 60) order.forEach((s) => s.vals.forEach((v, i) => v != null && k.text(X(i), Y(v) - 11 * u * L.o.weight - T * 0.35, L.fmt(v), { al: i === 0 ? 'l' : i === n - 1 ? 'r' : 'c', b: 'b', w: 700, c: 'fg', o: i / n })));
+    if (goalOn(L)) goalLine(L, k, [box.x0, Y(L.o.goal), box.x1, Y(L.o.goal)]);
     if (ends) {
       // nomes na ponta da linha, sem encostar
       const list = S.map((s) => ({ s, y: Y(s.vals.findLast((v) => v != null) ?? lo) })).sort((a, b) => a.y - b.y);
@@ -1832,19 +1854,19 @@ export const CHARTS = {
   letters: { go: more.letters, sample: 'cities', use: ['top', 'ground'], art: true },
   dashes: { go: more.dashes, sample: 'primes', use: ['weight'], set: { weight: 1 }, art: true, fills: true },
   splits: { go: more.splits, sample: 'pi', use: ['tidy', 'weight'], set: { tidy: 0.4, even: true }, art: true },
-  bars: { fill: 'figs', go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race'], set: { gap: 0.14 } },
-  columns: { fill: 'bayer', go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top'], set: { gap: 0.08 } },
+  bars: { fill: 'figs', go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race', 'goal'], set: { gap: 0.14 } },
+  columns: { fill: 'bayer', go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top', 'goal'], set: { gap: 0.08 } },
   stacked: { fill: 'riot', go: (L) => bars(L, { stack: true }), sample: 'months', use: ['gap', 'round', 'sort', 'top'], set: { gap: 0.05 } },
   full: { fill: 'bayer', go: (L) => bars(L, { full: true, flat: true }), sample: 'cities', use: ['gap', 'sort', 'top'], set: { gap: 0.06 } },
   lollipop: { fill: 'riot', go: (L) => bars(L, { stick: true, flat: true }), sample: 'states', use: ['gap', 'sort', 'top', 'race'] },
   steps: { fill: 'figs', go: (L) => bars(L, { drop: true }), sample: 'apollo', use: ['gap', 'round'], set: { gap: 0.06 } },
   before: { fill: 'riot', go: gap, sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['gap', 'top'] },
-  picto: { go: picto, sample: 'apollo', use: ['gap', 'sort', 'top'] },
+  picto: { go: picto, sample: 'apollo', use: ['perRow', 'gap', 'sort', 'top'] },
   bubbles: { fill: 'riot', go: bubbles, sample: 'states', use: ['gap', 'top'] },
   radar: { fill: 'half', go: radar, sample: 'months', use: ['scale'] },
   radial: { fill: 'bayer', go: radial, sample: 'planets', use: ['gap', 'hole', 'top'], set: { gap: 0.1, hole: 0.22 } },
-  line: { go: (L) => lines(L), sample: 'months', use: ['weight', 'curve', 'zero'] },
-  area: { fill: 'bayer', go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve'] },
+  line: { go: (L) => lines(L), sample: 'months', use: ['weight', 'curve', 'zero', 'goal'], set: { values: false } },
+  area: { fill: 'bayer', go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve', 'goal'], set: { values: false } },
   layers: { fill: 'riot', go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve'] },
   river: { fill: 'bayer', go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve'] },
   calendar: { go: calendar, sample: 'moon', use: ['cell'] },
@@ -1890,11 +1912,11 @@ export const CHARTS = {
   totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
 };
 export const FAMILIES = [
+  ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
   ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
   ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
   ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
   ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
-  ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
   ['time', ['line', 'area', 'layers', 'river', 'calendar', 'events', 'rank', 'slope', 'spiral']],
   ['parts', ['pie', 'donut', 'rose', 'treemap', 'waffle', 'funnel', 'sunburst', 'mekko', 'venn']],
   ['relate', ['scatter', 'heat', 'flow', 'network', 'chord', 'arcs', 'parallel']],
@@ -1924,11 +1946,23 @@ function frameOf(table, args) {
 
 // três fatos da tabela, pra capa: quantos valores, o maior e o menor
 const FACTS = new WeakMap();
+/** Os avisos da legenda em japonês. */
+const NOTE_JA = [
+  [/^Each cell is an average$/, () => '各セルは平均値'], [/^Averaged to fit$/, () => '収まるように平均しています'], [/^Highest ([\d,]+)$/, (n) => `上位${n}件`],
+  [/^(?:Highest|Top) (\S+) of (\S+)$/, (a, b) => `${b}件中 上位${a}件`], [/^First (\S+) of (\S+) columns$/, (a, b) => `${b}列中 最初の${a}列`], [/^First (\S+) of (\S+)$/, (a, b) => `${b}件中 最初の${a}件`],
+  [/^(\S+) of (\S+)$/, (a, b) => `${b}件中${a}件`], [/^Sum of (\S+) columns$/, (n) => `${n}列の合計`], [/^Average of (\S+) columns$/, (n) => `${n}列の平均`], [/^Highest of (\S+) columns$/, (n) => `${n}列の最大`],
+  [/^Each piece is (.+)$/, (v) => `1個 = ${v}`], [/^One dot is worth (.+)$/, (v) => `点1つ = ${v}`], [/^1 of every (\S+) of (\S+)$/, (a, b) => `${b}件から${a}件ごとに1件`], [/^(\S+) names not found on the map$/, (n) => `地図にない名前: ${n}件`],
+  [/^Size ignores the minus sign$/, () => '大きさはマイナス記号を無視します'], [/^(\S+) values, one symbol each$/, (n) => `${n}件、1件に1つの記号`], [/^(\S+) items, one group per row$/, (n) => `${n}件、1行に1グループ`],
+];
+const noteJa = (t) => {
+  for (const [re, go] of NOTE_JA) if (re.test(t)) return t.replace(re, (_, ...a) => go(...a));
+  return t;
+};
 function factsOf(table, q, o, fmt, day, lang) {
-  const key = JSON.stringify([q.map, o.agg, lang, q.prefix, q.suffix]);
+  const key = JSON.stringify([q.map, o.agg, lang, q.ja, q.prefix, q.suffix]);
   const was = FACTS.get(table);
   if (was?.key === key) return was.list;
-  const f = frameOf(table, { map: q.map, agg: o.agg, lang, keep: true, sort: 'none', wide: 60 });
+  const f = frameOf(table, { map: q.map, agg: o.agg, lang, keep: true, sort: 'none', wide: 60, spread: true });
   let [n, hi, lo] = [0, null, null];
   f.names.forEach((name, r) => f.series.forEach((s) => {
     const v = s.vals[r];
@@ -1939,7 +1973,7 @@ function factsOf(table, q, o, fmt, day, lang) {
     if (!lo || v < lo.v) lo = { v, at };
   }));
   const en = lang === 'en';
-  const list = n ? [`${n.toLocaleString(en ? 'en-US' : 'pt-BR')} ${en ? 'values' : 'valores'}`, [`${en ? 'Highest' : 'Maior'}: ${fmt(hi.v)}`, hi.at], [`${en ? 'Lowest' : 'Menor'}: ${fmt(lo.v)}`, lo.at]] : [];
+  const list = n && q.ja ? [`${n.toLocaleString('ja-JP')}件`, [`最大: ${fmt(hi.v)}`, hi.at], [`最小: ${fmt(lo.v)}`, lo.at]] : n ? [`${n.toLocaleString(en ? 'en-US' : 'pt-BR')} ${en ? 'values' : 'valores'}`, [`${en ? 'Highest' : 'Maior'}: ${fmt(hi.v)}`, hi.at], [`${en ? 'Lowest' : 'Menor'}: ${fmt(lo.v)}`, lo.at]] : [];
   FACTS.set(table, { key, list });
   return list;
 }
@@ -1951,12 +1985,12 @@ export function layout(q) {
   const chart = CHARTS[q.chart] || CHARTS.bars;
   // peça de arte usa a cor lisa: a trama já é o desenho
   const plain = chart.art && !chart.fills;
-  const o = { ...DEFAULTS, ...chart.set, ...q.opts };
+  const o = { ...DEFAULTS, ...TYPE_BASE, ...chart.set, ...q.opts };
   const full = alone && !q.bare && o.cover && o.cover !== 'none';
   if (q.tags === false) Object.assign(o, { values: false, axis: false, legend: false, aid: 'none' });
   const u = Math.sqrt(W * H) / 1100;
   const marks = [];
-  const loc = lang === 'en' ? 'en-US' : 'pt-BR';
+  const loc = q.ja ? 'ja-JP' : lang === 'en' ? 'en-US' : 'pt-BR';
   const nf = new Map();
   const num = (v, d, compact) => {
     const key = d + (compact ? 'c' : '');
@@ -1964,6 +1998,9 @@ export function layout(q) {
   };
   // o texto de um valor volta a ser número: é assim que o apoio acha cada peça
   const read = new Map();
+  const called = new Set();
+  const isValue = (t) => read.has(t);
+  const isName = (t) => called.has(String(t)) && !(read.has(t) && !/\p{L}/u.test(String(t)));
   const fmt = (v) => {
     if (v == null || !Number.isFinite(v)) return '–';
     const a = Math.abs(v);
@@ -1982,17 +2019,23 @@ export function layout(q) {
   const month = (iso) => (dfm.get('m') || dfm.set('m', new Intl.DateTimeFormat(loc, { month: 'short', timeZone: 'UTC' })).get('m')).format(dateOf(iso)).replace('.', '');
   // ---- moldura: título em cima, fonte embaixo, legenda entre os dois
   const pad = (q.bare ? 0.03 : 0.055) * Math.sqrt(W * H) * (o.margin ?? 1);
-  const P = { x: pad + (o.shiftX || 0) * W, y: pad + (o.shiftY || 0) * H, w: W - pad * 2, h: H - pad * 2 };
+  const P = { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 };
   const [titleW, track] = [o.titleWeight || 700, o.titleGap || 0];
-  const m = (t, s, w, role) => q.measure(t, s, w, role) + (role === 'title' ? track * s * String(t).length : 0);
-  const side = { l: 0, c: 0.5, r: 1 }[o.align] ?? 0;
+  const m = (t, s, w, role) => q.measure(t, s, w, role) + (role === 'title' ? track : o[role + 'Gap'] || 0) * s * String(t).length;
+  const side = sideOf(o.align);
+  const [subSide, sourceSide] = [sideOf(o.subAlign, o.align), sideOf(o.sourceAlign, o.align)];
+  const paras = (t) => String(t).trim().split(/\s*\n\s*/).length;
   const wrap = (text, size, weight, room, most, role) => {
     const out = [''];
-    for (const word of String(text).split(/[ \n\t]+/).filter(Boolean)) {
-      const t = out.at(-1) ? `${out.at(-1)} ${word}` : word;
-      if (m(t, size, weight, role) <= room || !out.at(-1)) out[out.length - 1] = t;
-      else out.push(word);
-    }
+    // Enter no texto é quebra de linha de verdade
+    String(text).trim().split(/\s*\n\s*/).forEach((para, i) => {
+      if (i) out.push('');
+      for (const word of para.split(/[ \t]+/).filter(Boolean)) {
+        const t = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+        if (m(t, size, weight, role) <= room || !out.at(-1)) out[out.length - 1] = t;
+        else out.push(word);
+      }
+    });
     if (out.length > most) {
       out.length = most;
       let t = out[most - 1];
@@ -2017,13 +2060,14 @@ export function layout(q) {
     const track0 = track - 0.035;
     const wideOf = (t, s) => q.measure(t, s, titleW, 'title') + track0 * s * String(t).length;
     let best = null;
-    for (let lines = 1; lines <= Math.min(wide ? 5 : 3, words); lines++) {
+    const forced = paras(q.title) > 1 ? String(q.title).trim().split(/\s*\n\s*/) : null;
+    for (let lines = forced?.length || 1; lines <= (forced?.length || Math.min(wide ? 5 : 3, words)); lines++) {
       // quebra que deixa as linhas do tamanho mais parecido
       const parts = String(q.title).split(/\s+/);
       const cut = (from, left) => (left === 1 ? [[parts.slice(from).join(' ')]] : Array.from({ length: parts.length - from - left + 1 }, (_, i) => cut(from + i + 1, left - 1).map((r) => [parts.slice(from, from + i + 1).join(' '), ...r])).flat());
-      if (parts.length > 9) continue;
-      for (const c of cut(0, lines)) {
-        const s = Math.min(T.w / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
+      if (parts.length > 9 && !forced) continue;
+      for (const c of forced ? [forced] : cut(0, lines)) {
+        const s = Math.min((T.w * o.titleWide) / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
         const w = c.map((t) => wideOf(t, 1));
         const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8 * (lines > 1 && c.some((t) => t.length < 3) ? 0.6 : 1); // artigo sozinho numa linha, só em último caso
         if (!best || area > best.area) best = { area, s: s * Math.min(1.4, o.titleSize ?? 1), c };
@@ -2031,13 +2075,16 @@ export function layout(q) {
     }
     if (best) {
       const { s, c } = best;
-      const tall = s * 0.86;
+      const tall = s * 0.86 * o.titleLead;
       const small = 20 * u * S;
+      const [subS, factS] = [small * o.subSize, small * o.factSize];
+      const big = Math.max(subS, factS);
+      const more3 = (Math.max(0, o.subLead - 1) * 3.75 + Math.max(0, o.subLines - 3) * 1.25 * o.subLead) * subS;
       const facts = factsOf(table, q, o, fmt, day, lang);
       const slim = (q.sub ? P.w * 0.34 : P.w / 3) - small * 0.8;
       // crédito que não cabe na coluna ganha a linha inteira embaixo, em vez de sair cortado
-      const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, small, 500, slim, 2).at(-1).endsWith('…')));
-      const under = small * (wide ? 9.2 : below ? 6.4 : 5.3);
+      const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, subS, o.subWeight, slim, 2, 'sub').at(-1).endsWith('…')));
+      const under = big * (wide ? 9.2 : below ? 6.4 : 5.3) + more3;
       const block = c.length * tall + s * 0.06;
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
       const row = (y0) => {
@@ -2050,10 +2097,10 @@ export function layout(q) {
         let own = up ? wrap(q.source, small, 500, first - small * 0.8, 1) : [];
         credit = !own.length;
         if (below) {
-          add({ k: 'text', role: 'sub', x: T.x, y: y0 + small * 4.25, t: wrap(q.source, small, 500, P.w, 1)[0], s: small, w: 500, al: 'l', b: 't', c: 'soft', head: true });
+          add({ k: 'text', role: 'source', x: T.x, y: y0 + big * 4.25 + more3, t: wrap(q.source, small, 500, P.w, 1)[0], s: small, w: 500, al: 'l', b: 't', c: 'soft', head: true });
           own = [];
         }
-        cells.forEach((t, i) => (Array.isArray(t) ? [t[0], ...wrap(t[1], small, 600, each - small * 0.8, 2)] : wrap(t, small, i ? 600 : 500, (i ? each : first) - small * 0.8, own.length ? 2 : 3).concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0), y: y0 + (wide && i > 1 ? small * 4.2 : 0) + j * small * 1.25, t: l, s: small, w: i ? 600 : 500, al: 'l', b: 't', c: i ? 'fg' : 'soft', head: true })));
+        cells.forEach((t, i) => (Array.isArray(t) ? [t[0], ...wrap(t[1], factS, o.factWeight, each - small * 0.8, 2, 'fact')] : wrap(t, i ? factS : subS, i ? o.factWeight : o.subWeight, ((i ? each : first) - small * 0.8) * (i ? 1 : o.subWide), own.length ? 2 : Math.max(3, o.subLines), i ? 'fact' : 'sub').concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0) + (i || o.subAlign === 'auto' ? 0 : (first - small * 0.8) * subSide), y: y0 + (wide && i > 1 ? big * 4.2 + more3 : 0) + j * (i ? factS : subS * o.subLead) * 1.25, t: l, s: i ? factS : subS, w: i ? 600 : 500, al: i || o.subAlign === 'auto' ? 'l' : o.subAlign, b: 't', c: i ? 'fg' : 'soft', head: true })));
       };
       if (wide) {
         const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
@@ -2080,14 +2127,14 @@ export function layout(q) {
   } else if (q.title) {
     let s = 78 * u * (o.titleSize ?? 1);
     // título comprido encolhe até caber em duas linhas
-    while (s > 30 * u && (wrap(q.title, s, titleW, P.w, 9, 'title').length > 2 || String(q.title).split(/\s+/).some((w) => m(w, s, titleW, 'title') > P.w))) s *= 0.94;
-    for (const line of wrap(q.title, s, titleW, P.w, 3, 'title')) (add({ k: 'text', role: 'title', x: P.x + P.w * side - (side ? 0 : s * 0.03), y: P.y, t: line, s, w: titleW, gap: track, al: o.align || 'l', b: 't', c: 'fg', head: true }), (P.y += s * 1.02), (P.h -= s * 1.02));
+    while (s > 30 * u && (wrap(q.title, s, titleW, P.w * o.titleWide, 9, 'title').length > Math.max(2, paras(q.title)) || String(q.title).split(/\s+/).some((w) => m(w, s, titleW, 'title') > P.w))) s *= 0.94;
+    for (const line of wrap(q.title, s, titleW, P.w * o.titleWide, Math.max(3, paras(q.title)), 'title')) (add({ k: 'text', role: 'title', x: P.x + P.w * side - (side ? 0 : s * 0.03), y: P.y, t: line, s, w: titleW, gap: track, al: o.align || 'l', b: 't', c: 'fg', head: true }), (P.y += s * 1.02 * o.titleLead), (P.h -= s * 1.02 * o.titleLead));
     P.y += s * 0.12;
     P.h -= s * 0.12;
   }
   if (q.sub && !cover) {
     const s = 27 * u * S * (o.subSize ?? 1);
-    for (const line of wrap(q.sub, s, 500, P.w, 2)) (add({ k: 'text', role: 'sub', x: P.x + P.w * side, y: P.y, t: line, s, w: 500, al: o.align || 'l', b: 't', c: 'soft', head: true }), (P.y += s * 1.25), (P.h -= s * 1.25));
+    for (const line of wrap(q.sub, s, o.subWeight, P.w * o.subWide, Math.max(o.subLines, paras(q.sub)), 'sub')) (add({ k: 'text', role: 'sub', x: P.x + P.w * subSide, y: P.y, t: line, s, w: 500, al: 'lcr'[subSide * 2], b: 't', c: 'soft', head: true }), (P.y += s * 1.25 * o.subLead), (P.h -= s * 1.25 * o.subLead));
   }
   if (!cover && (q.title || q.sub)) (P.y += 22 * u), (P.h -= 22 * u);
   const foot = cover === 'foot' || wide ? H - pad : P.y + P.h;
@@ -2099,7 +2146,7 @@ export function layout(q) {
   const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
   const run = (box) => {
     const L = {
-      chart: q.chart, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
+      chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
       out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
@@ -2117,7 +2164,22 @@ export function layout(q) {
       frame: (e = {}) => {
         // milhares de nomes não cabem numa fileira: ficam os maiores, e a legenda avisa
         const cap = huge && !e.keep && !e.whole && !e.time && !o.top;
+        // meses, dias e anos da pessoa ficam na ordem do tempo
+        if (q.own && o.sort === 'auto' && e.sort !== 'none' && areaOfTime([...new Set(table.rows.map((r) => r[rolesOf(table, q.map).name]))])) e = { ...e, sort: 'none', inTime: true };
+        const auto = 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined;
         const f = frameOf(table, { map: q.map, agg: o.agg, across: o.across, lang, ...e, sort: e.time ? 'none' : o.sort !== 'auto' ? o.sort : 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined, top: Math.min(o.top || e.top || 1e9, e.most || 1e9, cap ? 1200 : 1e9), others: e.others && o.agg !== 'mean' && o.agg !== 'max' });
+        if (o.sort !== 'auto' && !e.time && f.names.length <= 60) {
+          const was = new Map(frameOf(table, { map: q.map, agg: o.agg, across: o.across, lang, ...e, sort: auto }).names.map((n, i) => [n, i]));
+          f.home = f.names.map((n, i) => was.get(n) ?? i);
+        }
+        if (e.inTime) f.inTime = true;
+        if (f.names.length <= 400) for (const n of f.names) called.add(String(n));
+        // um valor por nome numa tabela com grupos: os grupos entram somados, e a arte conta isso
+        if (q.own && e.wide === 1 && f.series.length === 1) {
+          const { name, group } = rolesOf(table, q.map);
+          const n = name >= 0 && group >= 0 && f.names.length < table.rows.length ? new Set(table.rows.map((r) => r[group])).size : 0;
+          if (n > 1) L.summed = q.ja ? `${n}グループの合計（${table.cols[group].name}）` : lang === 'en' ? `Sum of ${n} groups (${table.cols[group].name})` : `Soma de ${n} grupos (${table.cols[group].name})`;
+        }
         if (cap && f.names.length === 1200 && !L.note) L.note = lang === 'en' ? 'Highest 1,200' : '1.200 maiores';
         if (f.cutCols && !L.note && !(o.pivot && f.groups)) L.note = lang === 'en' ? `First ${f.cutCols.shown} of ${f.cutCols.all} columns` : `${f.cutCols.shown} primeiras de ${f.cutCols.all} colunas`;
         if (f.merged && !L.note) L.note = lang === 'en' ? `${{ sum: 'Sum', mean: 'Average', max: 'Highest' }[f.merged.how]} of ${f.merged.n} columns` : `${{ sum: 'Soma', mean: 'Média', max: 'Maior' }[f.merged.how]} de ${f.merged.n} colunas`;
@@ -2142,11 +2204,18 @@ export function layout(q) {
       },
     };
     L.big = ['bars', 'lollipop', 'picto'].includes(q.chart);
+    const [dx, dy] = [(o.shiftX || 0) * W, (o.shiftY || 0) * H];
+    if (dx || dy) {
+      L.P = { ...L.P, x: L.P.x + dx, y: L.P.y + dy };
+      if (L.bleed) L.bleed = { ...L.bleed, x: L.bleed.x + dx, y: L.bleed.y + dy };
+    }
     chart.go(L);
     return L;
   };
   let L = run(inner);
   // a legenda só existe depois da conta: se houver, refaz com o espaço dela
+  if (q.about || L.summed) L.note = [q.about, L.summed, L.note].filter(Boolean).join(', ');
+  if (q.ja && L.note) L.note = noteJa(L.note);
   if (!L.miss && o.legend && (L.legend?.length > 1 || L.scale || L.note)) {
     const s = 20 * u * S * (o.legendSize ?? 1);
     const keyed = marks.length;
@@ -2155,14 +2224,14 @@ export function layout(q) {
     let x = 0;
     for (const it of list) {
       const name = it.name.length > 28 ? it.name.slice(0, 27) + '…' : it.name;
-      const w = s * 1.35 + (it.kinds ? (it.kinds.length - 1) * s * 1.15 : 0) + m(name, s, 600) + s * 1.1;
+      const w = s * 1.35 + (it.kinds ? (it.kinds.length - 1) * s * 1.15 : 0) + m(name, s, o.legendWeight, 'legend') + s * 1.1;
       if (x + w > (keyAt?.w ?? P.w) && x) (rows.push([]), (x = 0));
       rows.at(-1).push({ ...it, name, x });
       x += w;
     }
     // o aviso de média ou corte entra no fim da legenda
     if (L.note && list.length) {
-      const w = m(L.note, s, 600) + s;
+      const w = m(L.note, s, o.legendWeight, 'legend') + s;
       if (x + w > (keyAt?.w ?? P.w) && x) (rows.push([]), (x = 0));
       rows.at(-1).push({ note: true, name: L.note, x: x - s * 1.35 });
     }
@@ -2182,9 +2251,9 @@ export function layout(q) {
       if (scale) {
         let px = keyAt ? keyAt.x : P.x;
         add({ k: 'text', x: px, y: ly + s * 0.5, t: scale.lo, s, w: 600, b: 'm', c: 'fg' });
-        px += m(scale.lo, s, 600) + s * 0.6;
+        px += m(scale.lo, s, o.legendWeight, 'legend') + s * 0.6;
         // sem lugar pra todos os números, ficam só o menor e o maior
-        const roomy = (scale.cuts || []).reduce((w, t) => w + (t ? m(t, s, 600) + s * 0.66 : 0), q.ramp.length * s * 1.72 + m(scale.lo + scale.hi, s, 600) + s * 1.1) <= (keyAt?.w ?? P.w);
+        const roomy = (scale.cuts || []).reduce((w, t) => w + (t ? m(t, s, o.legendWeight, 'legend') + s * 0.66 : 0), q.ramp.length * s * 1.72 + m(scale.lo + scale.hi, s, o.legendWeight, 'legend') + s * 1.1) <= (keyAt?.w ?? P.w);
         if (o.tones !== 'steps' && q.colors) {
           for (let i = 0; i < 30; i++) add({ crisp: 1, k: 'rect', x: px + i * s * 0.2, y: ly, w: s * 0.2 + 0.8, h: s, c: shade(L, i / 29), key: true, solid: true });
           px += s * 6.1;
@@ -2192,22 +2261,22 @@ export function layout(q) {
           add({ crisp: 1, k: 'rect', x: px, y: ly, w: s * 1.6, h: s, c, key: true, solid: plain });
           px += s * 1.6 + s * 0.12;
           const cut = roomy && scale.cuts?.[i];
-          if (cut) add({ k: 'text', x: px + s * 0.28, y: ly + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, 600) + s * 0.66);
+          if (cut) add({ k: 'text', x: px + s * 0.28, y: ly + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, o.legendWeight, 'legend') + s * 0.66);
         });
         add({ k: 'text', x: px + s * 0.5, y: ly + s * 0.5, t: scale.hi, s, w: 600, b: 'm', c: 'fg' });
-        scaleW = px - (keyAt ? keyAt.x : P.x) + s * 1.6 + m(scale.hi, s, 600);
+        scaleW = px - (keyAt ? keyAt.x : P.x) + s * 1.6 + m(scale.hi, s, o.legendWeight, 'legend');
       }
-      const drop = keyAt && scaleW && scaleW + m(note || '', s, 600) > keyAt.w;
+      const drop = keyAt && scaleW && scaleW + m(note || '', s, o.legendWeight, 'legend') > keyAt.w;
       if (note && !list.length) add({ k: 'text', x: (keyAt ? keyAt.x : P.x) + (drop ? 0 : scaleW), y: ly + s * 0.5 + (drop ? (cover === 'top' ? 1.5 : -1.5) * s : 0), t: note, s, w: 600, b: 'm', c: 'fg' });
     }
     for (let i = keyed; i < marks.length; i++) (marks[i].head = true), (marks[i].role = 'legend');
   }
   // deitado, o crédito cabe na coluna do texto em vez de entrar na arte
   const tiny = 19 * u * S * (o.sourceSize ?? 1);
-  const slimBy = wide && q.source ? Math.min(1, (split - pad * 1.25) / m(q.source, tiny, 500)) : 1;
-  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * side : P.x + P.w * side, y: foot, t: q.source, s: tiny * slimBy, w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
+  const slimBy = wide && q.source ? Math.min(1, (split - pad * 1.25) / m(q.source, tiny, o.sourceWeight, 'source')) : 1;
+  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * sourceSide : P.x + P.w * sourceSide, y: foot, t: q.source, s: tiny * slimBy, w: 500, al: 'lcr'[sourceSide * 2], b: 'b', c: 'soft', head: true });
   if (!L.miss) fineOf(L, (t) => read.get(t) ?? null);
-  if (!L.miss) rangeOf(o, L.out, (t) => read.get(t) ?? null);
+  const said = L.miss ? null : rangeOf(o, L.out, (t) => read.get(t) ?? null);
   const near = !L.miss && (beside || under) ? aidOf(L, {
     o, main: L.P, side: beside, foot: under, u, S, measure: m, fmt, valueOf: (t) => read.get(t) ?? null, lang, day: (d) => day(String(d)), colorAt: (v) => shade(L, v),
     ...((f) => ({ flow: f.dated || f.series.length > 2 || f.names.every((n) => n !== '' && !Number.isNaN(+n)), names: f.names, series: f.series, numbers: f.series.flatMap((s) => s.vals) }))(L.frame({ keep: true, sort: 'none', wide: 60, top: 0 })),
@@ -2220,6 +2289,8 @@ export function layout(q) {
   for (const x of L.out) if (q.tags === false && x.k === 'text') continue;
   else if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
   for (const x of near) marks.push(x);
+  if (q.edits) dressPieces(marks, q.edits, q.symbols || []);
+  dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName });
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
   const seen = new Map();
   const edits = q.edits || {};
@@ -2237,6 +2308,10 @@ export function layout(q) {
     if (e.x) x.x += e.x * W;
     if (e.y) x.y += e.y * H;
     if (e.s) x.s *= e.s;
+    if (e.f) x.f = e.f;
+    if (e.w) x.w = e.w;
+    if (e.g != null) x.gap = e.g;
+    if (e.al && !whole) x.al = e.al;
     if (e.c != null) (x.c = e.c), (x.on = undefined);
     if (e.t && !whole) x.t = e.t;
     if (e.r) x.rot = (x.rot || 0) + (e.r * Math.PI) / 180;
@@ -2245,6 +2320,6 @@ export function layout(q) {
   if (chart.own3 && ((o.zoom ?? 1) > 1 || o.panX || o.panY)) for (const m of marks) if (m.k === 'optic') m.soft = m.x > 1 ? 'l' : m.y > 1 ? 't' : m.y + m.h < H - 1 ? 'b' : '';
   // luz que ocupa a página toda fica embaixo do título
   if (marks.some((m) => m.under)) marks.sort((a, b) => (b.under ? 1 : 0) - (a.under ? 1 : 0));
-  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band };
-  return { marks, miss: L.miss, u, box: L.P, band };
+  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band, said };
+  return { marks, miss: L.miss, u, box: L.P, band, said };
 }

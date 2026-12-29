@@ -73,7 +73,7 @@ export function createDataEngine(canvas) {
     });
   }
 
-  const measure = (text, s, w = 500, role) => ((pen.font = `${w} ${s}px ${(role === 'title' && o.titleFont) || o.font || FONT}`), pen.measureText(text).width);
+  const measure = (text, s, w = 500, role, f) => ((pen.font = `${w} ${s}px ${f || o.fonts?.[role] || (role === 'title' && o.titleFont) || o.font || FONT}`), pen.measureText(text).width);
 
   function build(q, at, t = null) {
     const W = PAPER * Math.sqrt(q.ratio);
@@ -81,7 +81,7 @@ export function createDataEngine(canvas) {
     const ink = tuneInk(inks(q.background, q.colors), q.opts);
     const r = layout({
       table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, cell: q.cell,
-      edits: q.edits, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
+      ja: q.ja, own: q.own, about: q.about, edits: q.edits, symbols: q.symbols, fonts: q.fonts, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
     });
     return { ...r, W, H, ink };
   }
@@ -197,7 +197,7 @@ export function createDataEngine(canvas) {
       canvas.height = h;
     }
     // só refaz a conta do gráfico quando o que ele mostra mudou
-    const sig = JSON.stringify([next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.cell, next.background, next.colors, next.font]);
+    const sig = JSON.stringify([next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font]);
     if (sig !== key || before?.table !== next.table) (key = sig), (page = null);
     if (before && (before.motion !== next.motion || before.chart !== next.chart || before.table !== next.table)) replay();
     wake();
@@ -387,6 +387,38 @@ export function createDataEngine(canvas) {
       if (!page || page.miss) return null;
       return hitTest(page.marks, x * page.W, y * page.H, page.u, page.space);
     },
+    /** O valor que fica naquela altura da fila, do menor (0) ao maior (1), como está escrito na arte. */
+    said: (q) => page?.said?.(q) ?? null,
+    /** Que foco deixa nítido o que está naquele ponto: 0 é o fundo, 1 é a frente. */
+    focusAt(x, y) {
+      if (!page || page.miss) return null;
+      const [X, Y] = [x * page.W, y * page.H];
+      const V = page.space;
+      if (V) {
+        const list = V.order.filter((m) => V.solid(m) || m.k === 'line');
+        const m = hitTest(page.marks, X, Y, page.u, V);
+        const i = m ? list.indexOf(m) : -1;
+        return i < 0 ? Math.min(1, Math.max(0, (Y - page.box.y) / page.box.h)) : (i + 0.5) / list.length;
+      }
+      const m = page.marks.find((k) => k.k === 'optic' && k.kind === 'swarm');
+      if (!m) return null;
+      const [spin, lean, fit, cx, cy, , , , , , , far] = m.q;
+      const [ca, sa, sl, cl] = [Math.cos(spin), Math.sin(spin), Math.sin(lean), Math.cos(lean)];
+      const [ax, ay] = [((X - m.x) / m.w) * 2 - 1, 1 - ((Y - m.y) / m.h) * 2];
+      let best = null;
+      for (let i = 0; i < m.count; i++) {
+        const [px, py, pz] = [m.data[i * 4], m.data[i * 4 + 1], m.data[i * 4 + 2]];
+        const g = px * sa + py * ca;
+        const z = g * cl - pz * sl;
+        const d = 1 / (1 + far * z);
+        const dx = (px * ca - py * sa) * d * fit * (m.h / m.w) * 2 + cx - ax;
+        const dy = (g * sl + pz * cl) * d * fit * 2 + cy - ay;
+        // perto do clique ganha; entre os do mesmo lugar, o da frente
+        const cost = Math.round(Math.hypot(dx * (m.w / m.h), dy) * 40) + z * 0.4;
+        if (!best || cost < best[0]) best = [cost, z];
+      }
+      return best && Math.min(1, Math.max(0, (1 - best[1] / 0.9) / 2));
+    },
     /** A mesma pergunta pra uma grade inteira: em cada casinha só entram as peças que passam por ela. */
     hitGrid(cols, rows) {
       if (!page || page.miss) return () => null;
@@ -410,14 +442,21 @@ export function createDataEngine(canvas) {
       };
     },
     /** O texto embaixo do ponteiro, com os quatro cantos dele (0 a 1 na imagem). */
-    textAt(x, y, id = null) {
+    /** Que textos existem na peça agora. */
+    textKinds: () => new Set((page?.marks || []).filter((m) => m.k === 'text').map((m) => m.tk)),
+    /** O contorno de cada linha de um texto. */
+    linesOf(id) {
+      const list = (page?.marks || []).filter((m) => m.k === 'text' && m.id === id);
+      return list.map((m) => this.textAt(0, 0, id, m)?.corners).filter(Boolean);
+    },
+    textAt(x, y, id = null, only = null) {
       if (!page || page.miss) return null;
       const V = page.space;
       const [X, Y] = [x * page.W, y * page.H];
       for (let i = page.marks.length - 1; i >= 0; i--) {
         const m = page.marks[i];
-        if (m.k !== 'text' || (id && m.id !== id)) continue;
-        const w = measure(m.t, m.s, m.w, m.role) + (m.gap || 0) * m.s * m.t.length;
+        if (m.k !== 'text' || (id && m.id !== id) || (only && m !== only)) continue;
+        const w = measure(m.t, m.s, m.w, m.role, m.f) + (m.gap || 0) * m.s * m.t.length;
         const a = m.al === 'r' ? -w : m.al === 'c' ? -w / 2 : 0;
         const b = m.b === 't' ? 0 : m.b === 'm' ? -m.s * 0.45 : -m.s * 0.95;
         const flat = !V || m.head;
@@ -432,7 +471,7 @@ export function createDataEngine(canvas) {
           const [sx, sy] = flat ? [gx, gy] : V.go(gx, gy);
           return [sx / page.W, (sy - h) / page.H];
         });
-        return { id: m.id, role: m.role || 'label', t: m.t, head: !!m.head, corners };
+        return { id: m.id, role: m.role || 'label', kind: m.tk, al: m.al || 'l', w: m.w || 500, gap: m.gap || 0, c: m.c, t: m.t, head: !!m.head, corners };
       }
       return null;
     },

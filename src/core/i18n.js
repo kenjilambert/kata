@@ -128,7 +128,7 @@ const STRINGS = {
     rotateColorsButton: 'Trocar ordem das cores',
     pastePalette: 'Colar paleta',
     copyPalette: 'Copiar cores',
-    savePalette: 'Baixar .ase',
+    savePalette: 'Baixar paleta (.ase)',
     copiedPalette: 'Cores copiadas',
     pasteHint: 'Link do Coolors ou códigos de cor',
     pasteNone: 'Não achei nenhuma cor nesse texto.',
@@ -167,7 +167,7 @@ const STRINGS = {
     exportFrameLabel: 'Formato',
     exportFrame_square: 'Quadrado (1:1)',
     exportFrame_portrait: 'Retrato (4:5)',
-    exportFrame_poster: 'Pôster (2:3)',
+    exportFrame_poster: 'Pôster (2:3)', exportFrame_paper: 'Folha (A4, A3)',
     exportFrame_story: 'Story (9:16)',
     exportFrame_landscape: 'Paisagem (16:9)',
     variationsLabel: 'Variações',
@@ -248,8 +248,8 @@ const STRINGS = {
     mosaicRowsLabel: 'Linhas',
     mosaicGapLabel: 'Espaçamento',
     mosaicDensitySection: 'Densidade',
-    mosaicUniformDensityLabel: 'Densidade dos ícones',
-    mosaicMaskSection: 'Máscara de densidade',
+    mosaicUniformDensityLabel: 'Densidade das peças',
+    mosaicMaskSection: 'Imagem que guia as peças',
     mosaicEnableGradientLabel: 'Gradiente de densidade',
     mosaicUseImageMaskLabel: 'Usar imagem como máscara',
     mosaicImageMaskHint: 'Cole (Ctrl+V) ou envie uma imagem em preto e branco. O branco fica cheio e o preto fica vazio.',
@@ -287,7 +287,7 @@ const STRINGS = {
     mosaicSeamlessMaskSourceHint: 'Com imagem ou desenho a emenda pode aparecer, então eles ficam desligados no modo Seamless.',
     mosaicSeamlessMaskShapeHint: 'O Linear dá um salto na emenda, então some no modo Seamless. Use Refletido ou Radial.',
     mosaicWorn: 'Ver em', mosaicWorn_flat: 'Repetição', mosaicWorn_cloth: 'Tecido', mosaicWorn_gift: 'Papel', mosaicWorn_wall: 'Parede', mosaicWornFail: 'Este aparelho não consegue mostrar essa cena.',
-    mosaicPrint: 'Tamanho pra imprimir', mosaicPrintWide: 'Largura de uma repetição', mosaicPrintDpi: 'DPI', mosaicPrintNote: 'Uma repetição sai com {a} × {b} cm, em {d} dpi.', mosaicPrintCut: 'Uma repetição sai com {a} × {b} cm. O navegador só chega a {d} dpi nesse tamanho. O SVG não tem limite.',
+    mosaicPrint: 'Medida exata em cm', mosaicPrintWide: 'Largura de uma repetição', mosaicPrintDpi: 'DPI', mosaicPrintNote: 'A estampa inteira que você vê (1 rapport) sai com {a} × {b} cm, em {d} dpi.', mosaicPrintCut: 'A estampa inteira que você vê (1 rapport) sai com {a} × {b} cm. O navegador só chega a {d} dpi nesse tamanho. O SVG não tem limite.',
     mosaicExportAiHint: 'Baixa um PDF que abre no Illustrator com o padrão pronto pra virar swatch.',
     mosaicExportAiButton: 'Illustrator',
     mosaicSeamlessAxisLabel: 'Eixo',
@@ -500,7 +500,7 @@ const STRINGS = {
     rotateColorsButton: 'Shift color order',
     pastePalette: 'Paste palette',
     copyPalette: 'Copy colors',
-    savePalette: 'Download .ase',
+    savePalette: 'Download palette (.ase)',
     copiedPalette: 'Colors copied',
     pasteHint: 'Coolors link or color codes',
     pasteNone: 'I couldn’t find any colors in that text.',
@@ -536,7 +536,7 @@ const STRINGS = {
     exportFrameLabel: 'Format',
     exportFrame_square: 'Square (1:1)',
     exportFrame_portrait: 'Portrait (4:5)',
-    exportFrame_poster: 'Poster (2:3)',
+    exportFrame_poster: 'Poster (2:3)', exportFrame_paper: 'Paper (A4, A3)',
     exportFrame_story: 'Story (9:16)',
     exportFrame_landscape: 'Landscape (16:9)',
     variationsLabel: 'Variations',
@@ -617,8 +617,8 @@ const STRINGS = {
     mosaicRowsLabel: 'Rows',
     mosaicGapLabel: 'Spacing',
     mosaicDensitySection: 'Density',
-    mosaicUniformDensityLabel: 'Icon density',
-    mosaicMaskSection: 'Density mask',
+    mosaicUniformDensityLabel: 'Shape density',
+    mosaicMaskSection: 'Image that places the pieces',
     mosaicEnableGradientLabel: 'Density gradient',
     mosaicUseImageMaskLabel: 'Use an image as mask',
     mosaicImageMaskHint: 'Paste (Ctrl+V) or upload a black and white image. White gets filled, black stays empty.',
@@ -656,7 +656,7 @@ const STRINGS = {
     mosaicSeamlessMaskSourceHint: 'An image or a drawing can show the seam, so both stay off in Seamless.',
     mosaicSeamlessMaskShapeHint: 'Linear jumps at the seam, so it hides in Seamless. Use Reflected or Radial.',
     mosaicWorn: 'See it on', mosaicWorn_flat: 'Repeat', mosaicWorn_cloth: 'Fabric', mosaicWorn_gift: 'Paper', mosaicWorn_wall: 'Wall', mosaicWornFail: 'This device can’t show this scene.',
-    mosaicPrint: 'Print size', mosaicPrintWide: 'Width of one repeat', mosaicPrintDpi: 'DPI', mosaicPrintNote: 'One repeat is {a} × {b} cm at {d} dpi.', mosaicPrintCut: 'One repeat is {a} × {b} cm. The browser only reaches {d} dpi at this size. SVG has no limit.',
+    mosaicPrint: 'Exact size in cm', mosaicPrintWide: 'Width of one repeat', mosaicPrintDpi: 'DPI', mosaicPrintNote: 'The whole pattern you see (1 repeat) is {a} × {b} cm at {d} dpi.', mosaicPrintCut: 'The whole pattern you see (1 repeat) is {a} × {b} cm. The browser only reaches {d} dpi at this size. SVG has no limit.',
     mosaicExportAiHint: 'Downloads a PDF that opens in Illustrator with the pattern ready to become a swatch.',
     mosaicExportAiButton: 'Illustrator',
     mosaicSeamlessAxisLabel: 'Axis',
@@ -840,7 +840,7 @@ export const langNow = () => currentLang;
 /** pra data e número por extenso. */
 export const dateLang = () => ({ pt: 'pt-BR', en: 'en-US', ja: 'ja-JP' })[currentLang];
 
-export const LANGS = [['pt', 'PT', 'Português'], ['en', 'EN', 'English'], ['ja', '日本', '日本語']];
+export const LANGS = [['pt', 'PT', 'Português'], ['en', 'EN', 'English'], ['ja', '日本語', '日本語']];
 
 export function setLang(lang) {
   if (!known(lang) || lang === currentLang) return;

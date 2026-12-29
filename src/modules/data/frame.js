@@ -101,7 +101,12 @@ export function frameOf(table, o = {}) {
   });
   let series;
   let groups = null;
-  if (o.pivot && group >= 0) {
+  // o mesmo nome em vários grupos (Jan em três bairros): somar tudo num só esconderia
+  // o grupo. Quem desenha várias séries ganha uma por grupo; quem desenha uma só fica
+  // com o total, sem dizer que ele é de um grupo.
+  const mixed = group >= 0 && name >= 0 && bins.some((b) => b.length > 1 && b.some((i) => rows[i][group] !== rows[b[0]][group]));
+  const pivot = group >= 0 && (o.pivot || (mixed && o.wide !== 1 && (!o.keep || o.spread)));
+  if (pivot) {
     const gs = uniq(rows.map((r) => r[group] || '–'));
     series = gs.map((g) => ({ name: String(g), vals: bins.map((b) => {
       const mine = b.filter((i) => (rows[i][group] || '–') === g);
@@ -117,7 +122,7 @@ export function frameOf(table, o = {}) {
   } else {
     const list = counting ? [-1] : vals;
     series = list.map((c) => ({ name: c < 0 ? (lang === 'pt' ? 'Quantidade' : 'Count') : cols[c].name, vals: bins.map((b) => agg(b.map((i) => (c < 0 ? 1 : rows[i][c])))) }));
-    if (group >= 0) groups = bins.map((b) => String(rows[b[0]][group] || '–'));
+    if (group >= 0 && !mixed) groups = bins.map((b) => String(rows[b[0]][group] || '–'));
   }
   let order = keys.map((_, i) => i);
   const size = (i) => Math.abs(series.reduce((a, s) => a + (s.vals[i] || 0), 0));
@@ -147,6 +152,7 @@ export function frameOf(table, o = {}) {
     hidden: keys.length - order.length,
     merged,
     cutCols,
+    pivot,
   };
   if (others) {
     f.names.push(`${LONG[lang]} (${others.n})`);

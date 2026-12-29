@@ -4,7 +4,7 @@ import { ASSET_VERSIONS } from '../../generated/asset-versions.js';
 
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const plain = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'e').replace(/[^a-z0-9]/g, '');
+const plain = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'e').replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]/g, '');
 /** Países com estados prontos, e o mundo em pedaços. */
 export const STATES = ['BR', 'US', 'CA', 'AU', 'IN', 'CN', 'ID', 'ZA', 'RU'];
 export const PARTS = ['africa', 'asia', 'europe', 'north', 'south', 'oceania'];
@@ -71,7 +71,7 @@ function open(raw, key) {
   });
   if (key === 'world') {
     // o nome que o navegador dá a cada código, nas duas línguas
-    for (const l of ['pt-BR', 'pt-PT', 'en']) try {
+    for (const l of ['pt-BR', 'pt-PT', 'en', 'ja']) try {
       const say = new Intl.DisplayNames([l], { type: 'region' });
       for (const s of shapes) if (s && /^[A-Z]{2}$/.test(s.id)) ((n) => find.has(n) || find.set(n, s.i))(plain(say.of(s.id)));
     } catch {}

@@ -322,6 +322,7 @@ export async function readFile(file, lang = 'pt') {
   let text = new TextDecoder('utf-8').decode(buf);
   if (head[0] === 0xff && head[1] === 0xfe) text = new TextDecoder('utf-16le').decode(buf);
   else if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf); // CSV do Excel antigo
+  if (/\u0000/.test(text.slice(0, 4000))) return []; // arquivo que não é texto
   const table = readText(text, lang);
   return table ? [{ name: '', table }] : [];
 }

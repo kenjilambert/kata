@@ -28,7 +28,7 @@ export const PIECES = {
   vinyl: { rills: ['Sulcos', 'Grooves', 1, 60], bend: ['Onda dos sulcos', 'Groove wobble'] },
   harmonic: { rills: ['Voltas do pêndulo', 'Pendulum swings', 1, 40], weight: ['Grossura do traço', 'Line thickness'], bend: ['Perda de força', 'Losing momentum'], gap: ['Espaço', 'Spacing'], shine: ['Troca de cor no traço', 'Color change along the line'], blur: ['Luz em volta', 'Light around it'] },
   ferro: { rills: ['Quantidade de espinhos', 'Number of spikes', 1, 14], tall: ['Altura dos espinhos', 'Spike height'], bend: ['Espinhos mais cheios', 'Fuller spikes', 0, 2] },
-  bokeh: { rills: ['Lados', 'Sides', 3, 16], weight: ['Contorno', 'Outline'] },
+  bokeh: { rills: ['Lados', 'Sides', 3, 16], weight: ['Grossura do contorno', 'Outline thickness'] },
   gravity: { bend: ['Força da gravidade', 'Pull'], rills: ['Linhas do grid', 'Grid lines', 4, 60], weight: ['Grossura do grid', 'Grid thickness'], blur: ['Largura do anel', 'Ring width'], shine: ['Estrelas', 'Stars'] },
   soap: { bend: ['Redemoinho da película', 'Film swirl'] },
   flames: { tall: ['Altura do fogo', 'Flame height', 0.1, 5], weight: ['Largura do fogo', 'Flame width'], bend: ['Turbulência', 'Turbulence'] },

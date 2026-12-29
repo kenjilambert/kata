@@ -6,13 +6,13 @@ import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
 import { isDesktop } from '../core/desktop.js';
 import { keepProject, askProject, projectWord } from './projectRow.js';
-import { EFFECT_WORDS } from '../core/nicknames.js';
+import { EFFECT_WORDS, CHART_WORDS, alike } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
-  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
+  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', charts: 'Gráficos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
+  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', charts: 'Charts', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
 };
 const tl = (k) => words(L)[k];
 export const findLabel = () => tl('find');
@@ -124,6 +124,9 @@ const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerC
 
 // leva até um controle do painel: abre a seção, rola e acende
 function goTo(sec, el) {
+  sec?.dispatchEvent(new CustomEvent('kata:show')); // pode estar em outra aba do painel
+  const lid = el.closest('.da-fold')?.querySelector(':scope > .da-fold-head[aria-expanded="false"]');
+  if (lid) lid.click();
   if (sec?.classList.contains('collapsed')) sec.querySelector('.control-section-toggle')?.click();
   setTimeout(() => {
     if (!el.isConnected) return;
@@ -134,7 +137,7 @@ function goTo(sec, el) {
     void spot.offsetWidth;
     spot.classList.add('cm-spot');
     setTimeout(() => spot.classList.remove('cm-spot'), 1600);
-    spot.querySelector('button, input, select, [tabindex="0"]')?.focus({ preventScroll: true });
+    (el.matches('button') ? el : spot.querySelector('[aria-checked="true"], [aria-pressed="true"], .segmented-option.active') || spot.querySelector('button, input, select, [tabindex="0"]'))?.focus({ preventScroll: true });
   }, 60);
 }
 function controlsHere() {
@@ -145,13 +148,20 @@ function controlsHere() {
   for (const sec of document.querySelectorAll('#app .control-section')) {
     const title = sec.querySelector('.control-section-title');
     const tname = title?.textContent.trim();
-    if (!tname || !sec.offsetParent) continue;
+    if (!tname || !(sec.offsetParent || sec.matches('.st-tabbed > .control-section'))) continue;
     if (!seen.has(tname)) seen.add(tname), out.push({ name: tname, run: () => goTo(sec, title) });
-    for (const lab of sec.querySelectorAll('.control-label:not(.visually-hidden), .rs-layer:first-child > .rs-name')) {
+    for (const lab of sec.querySelectorAll('.control-label:not(.visually-hidden), .rs-layer:first-child > .rs-name, .da-fold-head > span:first-child')) {
       const name = lab.textContent.trim();
       if (!name || seen.has(name + tname) || name === tname) continue;
       seen.add(name + tname);
       out.push({ name, note: tname, run: () => goTo(sec, lab) });
+    }
+    // os botões da seção: SVG, Inverter, Escolher na arte...
+    for (const b of sec.querySelectorAll('.control-button, .toggle-group button')) {
+      const name = (b.querySelector('.control-button-label')?.textContent || b.textContent || b.getAttribute('aria-label') || '').trim();
+      if (!name || seen.has(name + tname) || b.disabled) continue;
+      seen.add(name + tname);
+      out.push({ name, note: tname, late: true, run: () => goTo(sec, b) });
     }
     // as opções de cada escolha também: "Curvas de nível" já troca o jeito
     for (const b of sec.querySelectorAll('.segmented-option')) {
@@ -159,6 +169,11 @@ function controlsHere() {
       const of = b.closest('.control')?.querySelector('.control-label')?.textContent.trim() || tname;
       if (name && !b.disabled) out.push({ name, note: of, late: true, run: () => b.click() });
     }
+  }
+  // o que mora na barra de baixo (SVG, GIF, copiar): a busca faz direto
+  for (const b of document.querySelectorAll('#app .ob-dock .control-button')) {
+    const name = (b.querySelector('.control-button-label')?.textContent || '').trim();
+    if (name && !b.disabled && !out.some((o) => o.name === name)) out.push({ name, note: tl('doing'), late: true, run: () => b.click() });
   }
   return out;
 }
@@ -176,6 +191,20 @@ async function studioEffects() {
   const { EFFECTS, GROUPS } = await import('../modules/studio/effects.js');
   const nm = (n) => pick(n) || '';
   return EFFECTS.map((e) => ({ name: nm(e.n), note: `Studio, ${nm(GROUPS.find(([g]) => g === e.g)?.slice(1))}`, words: EFFECT_WORDS[e.id], run: () => putInStudio(e.id) }));
+}
+
+// gráfico achado de qualquer aba: abre o Dataviz nele
+async function putChart(id) {
+  openTab('data');
+  for (let i = 0; i < 100; i++) {
+    const go = currentActions()?.chart;
+    if (go) return go(id);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+async function allCharts() {
+  const [{ FAMILIES }, { chartName, tl: say }] = await Promise.all([import('../modules/data/layouts.js'), import('../modules/data/words.js')]);
+  return FAMILIES.flatMap(([fam, ids]) => ids.map((id) => ({ name: chartName(id), note: `Dataviz, ${say('f_' + fam)}`, words: `${id} ${CHART_WORDS[id] || ''}`, run: () => putChart(id) })));
 }
 
 let modesOf = () => [];
@@ -203,6 +232,7 @@ export function openFind() {
     [tl('doing'), [...doable(), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
     [tl('here'), controlsHere()],
     // só aparecem depois de escrever: são dezenas
+    [tl('charts'), [], true],
     [tl('effects'), currentActions()?.effects?.() || [], true],
   ];
   const d = make('dialog', 'cm-find');
@@ -241,8 +271,16 @@ export function openFind() {
       const n = plain(o.name);
       return n.startsWith(words[0]) ? 0 : n.split(/\s+/).some((w) => w.startsWith(words[0])) ? 1 : 2;
     };
+    // o nome escrito vale mais que o parecido: só sem nada igual entram as irmãs
+    const same = words.map((w) => [w]);
+    const kin = words.map(alike);
+    const has = (list) => (o) => {
+      const text = plain(`${o.name} ${o.note || ''} ${o.words || ''}`);
+      return list.every((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : text.includes(w))));
+    };
     for (const [title, all, late] of groups) {
-      let hits = words.length ? all.filter((o) => words.every((w) => plain(`${o.name} ${o.note || ''} ${o.words || ''}`).includes(w))) : late ? [] : all.filter((o) => !o.late);
+      const hit = words.length && !all.some(has(same)) ? has(kin) : has(same);
+      let hits = words.length ? all.filter((o) => hit(o)) : late ? [] : all.filter((o) => !o.late);
       if (words.length) hits = hits.map((o) => [rank(o), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 24);
       if (!hits.length) continue;
       const g = make('div', 'cm-group' + (hits[0].icon ? ' has-icons' : ''));
@@ -295,6 +333,12 @@ export function openFind() {
   paint();
   d.showModal();
   input.focus();
+  allCharts()
+    .then((list) => {
+      groups.at(-2)[1] = list;
+      if (input.value && d.isConnected) paint();
+    })
+    .catch((err) => console.warn('Kata: busca sem os gráficos', err));
   // fora do Studio os efeitos dele chegam depois, sem segurar a janela
   if (!currentActions()?.effects)
     studioEffects()

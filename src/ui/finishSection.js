@@ -5,19 +5,21 @@ import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
 import { switchPill } from '../modules/studio/fxRows.js';
 import { getLang, words, say } from '../core/i18n.js';
+import { paintFinishThumbs } from './finishThumbs.js';
 import { FINISH, FINISH_LIVE, FINISH_ZERO, FINISH_GROUPS, FINISH_READY, FINISH_NEEDS, finishOn, finishNeeds } from '../core/finish.js';
 
 const WORDS = {
-  pt: { title: 'Acabamento', over: 'Por cima de tudo', clear: 'Limpar acabamento', ready: 'Prontos', move: 'Movimento', svg: 'O SVG sai sem o acabamento. PNG, GIF e vídeo saem com ele.' },
-  en: { title: 'Finishing', over: 'Over everything', clear: 'Clear finishing', ready: 'Ready-made', move: 'Motion', svg: 'SVG leaves without the finishing. PNG, GIF and video keep it.' },
+  pt: { title: 'Efeitos', over: 'Por cima de tudo', clear: 'Tirar todos os efeitos', peek: 'Segure pra ver sem efeitos', ready: 'Prontos', move: 'Movimento', svg: 'O SVG sai sem os efeitos. PNG, GIF e vídeo saem com eles.' },
+  en: { title: 'Effects', over: 'Over everything', clear: 'Remove all effects', peek: 'Hold to see it without effects', ready: 'Ready-made', move: 'Motion', svg: 'SVG leaves without the effects. PNG, GIF and video keep them.' },
 };
 // estes não são de ligar: zero é o lugar deles, e se acerta pros dois lados
 const PLAIN = new Set(['fZoom', 'fTurn', 'fLite', 'fCon', 'fSat', 'fHue']);
-const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
+const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fBlurX: 'pad', fBlurY: 'none', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
 let open = false; // fica como a pessoa deixou
 let group = '';
+const before = new WeakMap(); // o acabamento que estava antes de provar um pronto
 
-export function createFinishSection({ state, update, rebuild, svg = false, over = false, extra = [], moves = () => true, hears = false }) {
+export function createFinishSection({ state, update, rebuild, svg = false, over = false, extra = [], moves = () => true, hears = false, title = '', always = false }) {
   const w = words(WORDS);
   const en = getLang() === 'en' ? 1 : 0;
   let was = finishOn(state);
@@ -34,7 +36,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     get: (k) => state[k] ?? FINISH_ZERO[k],
     put: (k, v) => (state[k] = v),
     // o que se mexe só aparece com algo ligado e a arte em movimento
-    needs: (k) => (!LIVE.includes(k) || isLive()) && finishNeeds(state, k),
+    needs: (k) => LOOK[k] !== 'none' && (!LIVE.includes(k) || isLive()) && finishNeeds(state, k),
     changed: () => (update(), shown()),
   });
   const groups = [];
@@ -86,7 +88,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     show();
   }
   const ready = document.createElement('div');
-  ready.className = 'da-chips';
+  ready.className = 'fin-tiles';
   ready.setAttribute('role', 'group');
   ready.setAttribute('aria-label', w.ready);
   const isReady = (set) => FINISH.every(([k]) => (state[k] ?? FINISH_ZERO[k]) === (set[k] ?? FINISH_ZERO[k]));
@@ -98,19 +100,28 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
   for (const [, pt, eng, set] of FINISH_READY) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'da-chip';
-    b.textContent = say(en ? eng : pt);
+    b.className = 'da-tile';
+    b.append(document.createElement('canvas'), Object.assign(document.createElement('span'), { textContent: say(en ? eng : pt) }));
     // clicar no que já está ligado desliga; o movimento da pessoa fica
     b.addEventListener('click', () => {
       const off = isReady(set);
       const live = Object.fromEntries(FINISH_LIVE.map(([k]) => [k, state[k] ?? FINISH_ZERO[k]]));
-      Object.assign(state, FINISH_ZERO, live, off ? {} : set);
+      // provar um pronto não apaga o que já estava: desligar devolve
+      if (!off && !FINISH_READY.some(([, , , s]) => isReady(s))) before.set(state, Object.fromEntries(FINISH.map(([k]) => [k, state[k] ?? FINISH_ZERO[k]])));
+      Object.assign(state, FINISH_ZERO, live, off ? before.get(state) || {} : set);
       open = true;
       update();
       rebuild();
     });
     ready.append(b);
   }
+  // as prévias só se pintam quando a lista aparece de verdade
+  const eye = new IntersectionObserver((seen) => {
+    if (!seen.some((s) => s.isIntersecting)) return;
+    eye.disconnect();
+    paintFinishThumbs(FINISH_READY.map(([id, , , set], i) => [id, set, ready.children[i].firstChild]));
+  });
+  eye.observe(ready);
   const foot = document.createElement('div');
   foot.className = 'ob-stack';
   foot.hidden = !was;
@@ -120,10 +131,34 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     p.textContent = w.svg;
     foot.appendChild(p);
   }
+  // antes e depois: enquanto o botão está apertado, a arte aparece sem nada por cima
+  const peek = createButton({ label: w.peek, onClick: () => {} }).el;
+  let kept = null;
+  const hide = () => {
+    if (kept) return;
+    kept = Object.fromEntries(Object.keys(FINISH_ZERO).map((k) => [k, state[k] ?? FINISH_ZERO[k]]));
+    Object.assign(state, FINISH_ZERO);
+    update();
+    for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, back);
+  };
+  const back = () => {
+    for (const e of ['pointerup', 'pointercancel', 'blur']) window.removeEventListener(e, back);
+    if (!kept) return;
+    Object.assign(state, kept);
+    kept = null;
+    update();
+  };
+  peek.style.touchAction = 'none';
+  peek.addEventListener('pointerdown', (e) => e.button === 0 && hide());
+  peek.addEventListener('contextmenu', (e) => e.preventDefault());
+  peek.addEventListener('keydown', (e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), hide()));
+  peek.addEventListener('keyup', back);
+  peek.addEventListener('blur', back);
+  foot.appendChild(peek);
   foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
   const els = [ready, ...extra, ...groups.map((g) => g.el)];
   shown();
-  const box = createSection(over ? w.over : w.title, [...els, foot], { id: 'finish', collapsed: !open && !was, onToggleCollapse: (c) => (open = !c) });
+  const box = createSection(title || (over ? w.over : w.title), [...els, foot], { id: 'finish', collapsed: !always && !open && !was, onToggleCollapse: (c) => (open = !c) });
   // o movimento pode ter sido ligado noutra parte do painel
   for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, () => list.sync());
   return box;

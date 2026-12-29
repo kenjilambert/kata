@@ -8,7 +8,7 @@ export const LOOSE = [
   ['vary', 'Tamanhos misturados', 'Mixed sizes', 0, 0, 200, '%', [40, 130]],
   ['turn', 'Gira cada peça', 'Turns each piece', 0, -180, 180, '°', [-45, 45]],
   ['tilt', 'Giros misturados', 'Mixed turns', 0, 0, 180, '°', [8, 60]],
-  ['slip', 'Fora do lugar', 'Out of place', 0, 0, 400, '%', [15, 70]],
+  ['slip', 'Deslocar', 'Nudge', 0, 0, 400, '%', [15, 70]],
   ['flat', 'Achata ou estica', 'Flattens or stretches', 0, -95, 95, '%', [-50, 50]],
   ['grow', 'Cresce no meio ou na beira', 'Grows in the middle or edge', 0, -100, 100, '%', [-90, 90]],
   ['wave', 'Onda de tamanho', 'Size wave', 0, 0, 100, '%', [40, 90]],

@@ -107,6 +107,7 @@ const videoState = {
   ],
   invert: false,
   trail: 0,
+  speed: 1,
   symmetry: 'none',
   ...TONE,
   ...FINISH_ZERO,
@@ -131,7 +132,7 @@ let cleanupResize = null;
 // nome técnico do erro (NotAllowedError...) em inglês
 const L = {
   pt: {
-    picture: 'Imagem', sees: 'O que vira forma', light: 'Luz', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
+    dark: 'Crescer no escuro', speed: 'Velocidade', picture: 'Imagem', sees: 'O que vira forma', light: 'Claros e escuros', edges: 'Contorno', motion: 'Movimento', gain: 'Força',
     bright: 'Brilho', contrast: 'Contraste', cut: 'Esconder o escuro', levels: 'Níveis de luz', vivid: 'Cores vivas', sharp: 'Nitidez', smooth: 'Contínuo',
     zoom: 'Zoom', crop: 'Enquadrar', place: 'Lugar', cropTip: 'Na imagem: arraste pra mudar de lugar, rodinha dá zoom.', cropTouch: 'Na imagem: um dedo muda de lugar, dois dão zoom.',
     detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Grão', empty: 'Células vazias',
@@ -148,7 +149,7 @@ const L = {
     pngFail: 'Não deu pra gerar a imagem. Tente um tamanho menor.',
   },
   en: {
-    picture: 'Picture', sees: 'What becomes shapes', light: 'Light', edges: 'Outline', motion: 'Movement', gain: 'Strength',
+    dark: 'Grow in the darks', speed: 'Speed', picture: 'Picture', sees: 'What becomes shapes', light: 'Lights and darks', edges: 'Outline', motion: 'Motion', gain: 'Strength',
     bright: 'Brightness', contrast: 'Contrast', cut: 'Hide the darks', levels: 'Light levels', vivid: 'Vivid colors', sharp: 'Sharpness', smooth: 'Smooth',
     zoom: 'Zoom', crop: 'Crop', place: 'Place', cropTip: 'On the image: drag to move it, scroll to zoom.', cropTouch: 'On the image: one finger moves it, two zoom.',
     detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells',
@@ -449,6 +450,7 @@ export const videoTilesModule = {
         showToast(tl('pngFail'), { kind: 'error' });
       }
     }
+    const setPace = () => (engine.video.playbackRate = Math.min(4, Math.max(0.1, videoState.speed || 1)));
     async function downloadPng() {
       if (pngBusy) return;
       pngBusy = true;
@@ -762,7 +764,7 @@ export const videoTilesModule = {
           },
         }).el,
         createToggleSwitch({
-          label: t('invertColorsLabel'),
+          label: tl('dark'),
           value: videoState.invert,
           onChange: (checked) => {
             videoState.invert = checked;
@@ -813,7 +815,6 @@ export const videoTilesModule = {
       sidebar.appendChild(createSection(tl('crop'), [zoomBar.el, tip, placePad.el], { id: 'vid-crop' }));
       sidebar.appendChild(createSection(tl('picture'), pictureElements, { id: 'vid-picture' }));
       const effectsElements = [
-        switchOne('video-tiles:trail', { label: t('videoTrailLabel'), min: 0, max: 95, unit: '%', def: 0, start: 50 }, () => Math.round(videoState.trail * 100), (v) => (videoState.trail = v / 100), applyOptionsAndMaybePalette),
         createSelect({
           label: t('symmetryLabel'),
           options: SYMMETRY_VALUES.map((value) => ({ value, label: t(`symmetry_${value}`) })),
@@ -824,6 +825,14 @@ export const videoTilesModule = {
           },
         }).el,
       ];
+      // o ritmo do arquivo; a câmera é ao vivo, não tem o que acelerar
+      const pace = createSlider({ label: tl('speed'), min: 10, max: 400, step: 5, soft: true, def: 100, value: Math.round((videoState.speed || 1) * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.speed = v / 100), setPace()) });
+      pace.el.hidden = Boolean(engine.isWebcamActive?.());
+      setPace();
+      sidebar.appendChild(createSection(tl('motion'), [
+        pace.el,
+        switchOne('video-tiles:trail', { label: t('videoTrailLabel'), min: 0, max: 95, unit: '%', def: 0, start: 50 }, () => Math.round(videoState.trail * 100), (v) => (videoState.trail = v / 100), applyOptionsAndMaybePalette),
+      ], { id: 'vid-motion' }));
       sidebar.appendChild(createSection(t('videoEffectsSection'), effectsElements, { id: 'effects' }));
       sidebar.appendChild(createSection(tl('detail'), [...(videoState.colorMode === 'gradient' ? [] : [pct('minSize', 0, 100)]), some('jitter', 200, 40), some('empty', 95, 25)], { id: 'vid-detail' }));
       const finishBox = createFinishSection({ state: videoState, update: applyOptionsAndMaybePalette, rebuild: buildSidebar, svg: true });
@@ -962,11 +971,10 @@ export const videoTilesModule = {
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
-      arrangePanel(sidebar, createSection);
-      history.refresh();
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true });
       sidebar.appendChild(exportSection.el);
-      
+      arrangePanel(sidebar, createSection);
+      history.refresh();
     }
 
     buildSidebar();

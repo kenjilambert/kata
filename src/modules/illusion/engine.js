@@ -18,7 +18,7 @@ import { createFinish } from '../../core/finish.js';
 import { sizeFor } from '../../core/exportSize.js';
 import { buildMaze, mazeDims, MAZE_PERIOD } from './maze.js';
 
-export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso', 'maze'];
+export const KINDS = ['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'drift', 'swell', 'infinite', 'kaleido', 'moire', 'pulse', 'swirl', 'droste', 'cubes', 'cafe', 'disk', 'bend', 'stereo', 'truchet', 'magnet', 'fraser', 'stairs', 'avesso', 'maze', 'bloom', 'well', 'fans', 'weave', 'floor', 'burst'];
 const MAX_SEQ = 8;
 
 const VERT = `#version 300 es
@@ -679,6 +679,174 @@ vec3 truchet(vec2 p) {
   return mix(c, uMean, smoothstep(0.3, 0.9, f));
 }
 
+
+// as três cores de quem desenha em faixas: clara, tinta e as do tema em ordem
+vec3 bandCol(float i) {
+  if (uMode == 0) return mod(i, 2.0) < 0.5 ? uLight : uInk;
+  if (uMode == 1) return mod(i, 2.0) < 0.5 ? col(floor(i * 0.5)) : uInk;
+  return col(i);
+}
+vec3 backCol() { return uInvert == 1 ? uLight : uInk; }
+
+// Flor: cada casa corta um alvo que foge do meio; juntas, abrem uma flor
+vec3 bloom(vec2 p) {
+  float k = max(2.0, uDensity * 0.2);
+  vec2 g = p * k;
+  vec2 id = floor(g) + 0.5;
+  vec2 l = g - id;
+  float far = length(id) / k;
+  vec2 dir = id / max(length(id), 0.001);
+  float push = (0.15 + uTwist * 0.75) * sin(far * 4.2 - tm * 0.55);
+  float n = 2.0 + floor(uMortar * 5.0);
+  float d = length(l - dir * push) * n * 1.25;
+  float i = floor(d);
+  float par = mod(floor(id.x) + floor(id.y), 2.0);
+  float f = ps * k * n * 1.25;
+  vec3 c = bandCol(i + par);
+  c = mix(bandCol(i + par - 1.0), c, smoothstep(0.0, f, fract(d)) * step(0.5, i) + step(i, 0.5));
+  return mix(c, uMean, smoothstep(0.5, 1.4, f));
+}
+
+// Poço no grid: um lençol de linhas afundando no meio
+vec3 well(vec2 p) {
+  float k = max(3.0, uDensity * 0.17);
+  vec2 hole = 0.35 * vec2(cos(tm * 0.21), sin(tm * 0.17));
+  vec3 ro = vec3(0.0, 2.05, -1.95);
+  vec3 rd = normalize(vec3(p.x, p.y * 0.8 - 1.45, 1.5));
+  float deep = 0.35 + uTwist * 2.2;
+  float t = 0.4;
+  float h = 0.0;
+  deep = min(deep, 2.6);
+  vec2 q = vec2(0.0);
+  for (int i = 0; i < 120; i++) {
+    vec3 a = ro + rd * t;
+    q = a.xz - hole;
+    h = -deep / (1.0 + dot(q, q) * 7.0);
+    float gap = a.y - h;
+    if (gap < 0.0015 * t) break;
+    t += gap * mix(0.42, 0.2, clamp(deep / 2.6, 0.0, 1.0) * step(dot(q, q), 1.2));
+    if (t > 14.0) break;
+  }
+  if (t > 13.5 || rd.y > -0.02) return backCol();
+  float r = length(q);
+  vec2 g = (q + hole) * k;
+  float f = ps * k * t / 1.6;
+  float slope = 1.0 + 14.0 * deep * r / pow(1.0 + r * r * 7.0, 2.0);
+  slope = min(slope, 2.6);
+  vec2 e = abs(fract(g) - 0.5);
+  float line = 0.5 - max(e.x, e.y);
+  float w = 0.02 + uMortar * 0.16;
+  float on = 1.0 - smoothstep(w - f * slope * 0.5, w + f * slope * 0.5, line);
+  // o anel de cor escorre pro fundo do poço
+  float ring = floor(log(r + 0.12) * 3.2 + tm * 0.35);
+  vec3 ink = uMode == 0 ? (uInvert == 1 ? uInk : uLight) : col(ring);
+  on = mix(on, min(1.0, w * 4.0), smoothstep(0.35, 1.2, f * slope));
+  vec3 c = mix(backCol(), ink, on);
+  // no fundo as linhas se juntam: vira uma boca lisa, sem borrão
+  float mouth = 0.13 + 0.05 * deep;
+  c = mix(c, r < mouth * 0.86 ? backCol() : ink, 1.0 - smoothstep(mouth - f * 0.04, mouth + f * 0.04, r));
+  return mix(c, backCol(), smoothstep(5.0, 11.0, t));
+}
+
+// Leques de linha: fios retos que, juntos, desenham curvas
+vec3 fans(vec2 p) {
+  float k = max(1.0, uDensity * 0.07);
+  vec2 g = p * k;
+  vec2 id = floor(g);
+  vec2 l = fract(g);
+  if (mod(id.x, 2.0) > 0.5) l.x = 1.0 - l.x;
+  if (mod(id.y, 2.0) > 0.5) l.y = 1.0 - l.y;
+  float n = 6.0 + floor(uTwist * 14.0);
+  float w = 0.004 + uMortar * 0.03;
+  float f = ps * k;
+  vec3 c = backCol();
+  float slip = fract(tm * 0.12);
+  for (int i = 0; i < 21; i++) {
+    float s = (float(i) + slip) / n;
+    if (s > 1.0) break;
+    // do ponto s no chão até o ponto 1-s na parede
+    for (int m = 0; m < 2; m++) {
+      vec2 v = m == 0 ? l : 1.0 - l;
+      vec2 a = vec2(s, 0.0), b = vec2(0.0, 1.0 - s);
+      vec2 ab = b - a;
+      float h = clamp(dot(v - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0);
+      float d = length(v - a - ab * h);
+      float on = 1.0 - smoothstep(w - f * 0.6, w + f * 0.6, d);
+      vec3 ink = uMode == 0 ? (uInvert == 1 ? uInk : uLight) : col(float(m) + floor(s * float(uColN) * 0.999));
+      c = mix(c, ink, on);
+    }
+  }
+  return c;
+}
+
+// Trama amassada: fitas por cima e por baixo, num pano que ondula
+vec3 weave(vec2 p) {
+  float k = max(2.0, uDensity * 0.24);
+  float a = uTwist * 0.32;
+  vec2 q = p;
+  q += a * vec2(sin(p.y * 3.1 + tm * 0.31), sin(p.x * 2.7 - tm * 0.27));
+  q += a * 0.55 * vec2(sin(q.y * 6.3 - tm * 0.41 + q.x * 2.0), cos(q.x * 5.7 + tm * 0.37));
+  vec2 g = q * k;
+  vec2 id = floor(g);
+  vec2 l = abs(fract(g) - 0.5);
+  float par = mod(id.x + id.y, 2.0);
+  float w = 0.5 - uMortar * 0.24;
+  float f = ps * k * (1.0 + a * 6.0);
+  // em pé e deitada: quem está por cima troca a cada casa
+  float V = 1.0 - smoothstep(w - f, w + f, l.x);
+  float H = 1.0 - smoothstep(w - f, w + f, l.y);
+  vec3 cv = bandCol(id.x * 2.0), ch = uMode == 0 ? uMid : uMode == 1 ? uLight : bandCol(id.y * 2.0 + 1.0);
+  vec3 c = backCol();
+  // a fita de baixo escurece perto da de cima, em três degraus chapados
+  float dip = par < 0.5 ? l.y : l.x;
+  float shade = floor(dip * 6.0) / 6.0;
+  if (par < 0.5) { c = mix(c, mix(ch, uInk, 0.55 - shade * 0.5), H); c = mix(c, cv, V); }
+  else { c = mix(c, mix(cv, uInk, 0.55 - shade * 0.5), V); c = mix(c, ch, H); }
+  return mix(c, uMean, smoothstep(0.35, 1.0, f));
+}
+
+// Chão sem fim: os ladrilhos do Kata fugindo pro horizonte, em cima e embaixo
+vec3 floorTiles(vec2 p) {
+  float bend = uTwist * 0.55;
+  float y = p.y - 0.18 * bend * sin(p.x * 2.2 + tm * 0.3);
+  float ay = max(abs(y), 0.004);
+  float k = max(2.0, uDensity * 0.13);
+  float z = 1.0 / ay;
+  float x = p.x * z + bend * sin(z * 0.55 - tm * 0.4) * 1.4;
+  vec2 g = vec2(x, z + tm * 0.5) * k * 0.6;
+  if (y < 0.0) g.x += 37.0;
+  float s = k * 0.6 * ps;
+  J = vec4(z, 0.0, -p.x * z * z, -z * z) * s;
+  float f = s * z * max(1.0, 0.6 * z);
+  vec3 c = tileAt(g, 0.0, min(f, 1.2));
+  // longe demais pra ler um ladrilho: fileiras de uma cor só, e o horizonte limpo
+  float row = z * k * 0.6 + tm * 0.5;
+  float far = smoothstep(9.0, 26.0, z * k * 0.12 + z * 0.4);
+  c = mix(c, uMode == 0 ? uMid : col(floor(row / 6.0)), smoothstep(0.35, 0.8, f) * (1.0 - far));
+  return mix(c, backCol(), max(far, smoothstep(0.9, 2.4, f)));
+}
+
+// Explosão de barras: cada raio cresce e encolhe no seu tempo
+vec3 burst(vec2 p) {
+  float n = max(12.0, floor(uDensity * 2.0));
+  float r = length(p);
+  float a = (atan(p.y, p.x) / TAU + 0.5) * n;
+  float id = mod(floor(a), n);
+  float th = id / n * TAU;
+  float hole = 0.2;
+  float amp = 0.25 + uTwist * 0.75;
+  float wavy = sin(th * 3.0 + tm * 0.5) * 0.5 + sin(th * 7.0 - tm * 0.73) * 0.3 + (hash(vec2(id, 3.0)) - 0.5) * 0.9;
+  float len = hole + 0.5 * max(0.14, 1.0 + amp * wavy * 0.62);
+  float w = 0.5 - uMortar * 0.4;
+  float fa = ps * n / (TAU * max(r, 0.02));
+  float on = 1.0 - smoothstep(w - fa, w + fa, abs(fract(a) - 0.5));
+  on *= smoothstep(hole - ps, hole + ps, r) * (1.0 - smoothstep(len - ps, len + ps, r));
+  float part = floor((r - hole) / max(len - hole, 0.01) * 4.0);
+  vec3 ink = uMode == 0 ? (uInvert == 1 ? uInk : uLight) : col(part + floor(id / n * 3.0));
+  if (uMode == 0 && mod(part, 2.0) > 0.5) ink = uMid;
+  return mix(backCol(), ink, on);
+}
+
 // Ímã: a grade é puxada pra onde o mouse está (sem mouse, o ímã passeia)
 vec3 magnet(vec2 p) {
   vec2 L = dot(uLook, uLook) > 1e-4 ? uLook * uRes / min(uRes.x, uRes.y) - uCenter : 0.38 * vec2(cos(tm * 0.37), sin(tm * 0.29));
@@ -1157,6 +1325,12 @@ vec3 shade(vec2 frag) {
   if (uKind == 22) return stairs(p);
   if (uKind == 23) return avesso(p);
   if (uKind == 24) return maze(p);
+  if (uKind == 25) return bloom(p);
+  if (uKind == 26) return well(p);
+  if (uKind == 27) return fans(p);
+  if (uKind == 28) return weave(p);
+  if (uKind == 29) return floorTiles(p);
+  if (uKind == 30) return burst(p);
   return swirl(p);
 }
 
@@ -1467,7 +1641,7 @@ export const mazeSize = (density) => Math.max(4, Math.round(density * 0.5));
 // mistura Inverte, elas trocam a tinta pela clara
 // (nas de listra lisa, a ordem das cores; nas de casas, a forma pelo fundo)
 const SEQ_KINDS = new Set(['tunnel', 'spiral', 'wave', 'squares', 'bulge', 'shimmer', 'bend']);
-const FLIP_INK = new Set(['stairs', 'fraser', 'cubes', 'truchet', 'avesso', 'moire', 'maze', 'drift']);
+const FLIP_INK = new Set(['stairs', 'fraser', 'cubes', 'truchet', 'avesso', 'moire', 'maze', 'drift', 'bloom', 'well', 'fans', 'weave', 'burst']);
 
 // um programa por figura: com as 23 juntas num shader só, o compilador do
 // Windows levava ~15 s pra abrir a aba (cresce muito mais rápido que o
@@ -1494,7 +1668,7 @@ const TWISTS = new Set(['tunnel', 'spiral', 'wave', 'squares', 'kaleido', 'swirl
 export function loopSeconds(o) {
   if (o.mixOn && o.mixWay === 'turns') return (turnKinds(o).length * TURN_SECS) / o.speed;
   if (o.kind === 'maze' || (o.mixOn && o.mixKind === 'maze')) return MAZE_PERIOD / o.speed;
-  return 6;
+  return o.vidSecs || 6;
 }
 
 export function createIllusionEngine(canvas) {

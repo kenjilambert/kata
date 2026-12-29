@@ -1,6 +1,8 @@
 // Começo e fim numa barra só, com um pegador em cada ponta. No meio, anda os dois.
 // Os dois números se digitam. soft: o começo da barra anda mais devagar.
-export function createSpan({ label, from, to, min, max, step = 1, unit = '', soft = false, onChange }) {
+import { rulerSvg, ticksOf } from './ruler.js';
+
+export function createSpan({ label, from, to, min, max, step = 1, unit = '', soft = false, say = null, onChange }) {
   const el = document.createElement('div');
   el.className = 'control span';
   el.dataset.name = label;
@@ -28,7 +30,8 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
   const nB = num(to, (v) => put(a, v));
   const dash = document.createElement('span');
   dash.textContent = '–';
-  val.append(nA, dash, nB);
+  // say: em vez da porcentagem, o que as duas pontas querem dizer
+  if (!say) val.append(nA, dash, nB);
   head.append(name, val);
   const track = document.createElement('div');
   track.className = 'span-track';
@@ -65,6 +68,7 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
       i.value = `${v}${unit}`;
       i.size = Math.max(2, i.value.length);
     }
+    if (say) val.textContent = say(a, b);
     kA.setAttribute('aria-valuenow', String(a));
     kB.setAttribute('aria-valuenow', String(b));
   }
@@ -114,6 +118,8 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
       const n = d * step * (e.shiftKey ? 10 : 1);
       who === 'a' ? put(a + n, b) : put(a, b + n);
     });
+  const ruler = () => rulerSvg(ticksOf({ min, max, step, ratio: (v) => p(v) / 100, soft }));
+  track.prepend(ruler());
   paint();
-  return { el };
+  return { el, paint };
 }

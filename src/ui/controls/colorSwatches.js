@@ -1,5 +1,6 @@
 import { t } from '../../core/i18n.js';
 import { hslToHex } from '../../core/color.js';
+import { createHexField } from './hexField.js';
 import { readPalette } from '../../core/palettePaste.js';
 import { showToast } from '../toast.js';
 import { aseFile } from '../../core/ase.js';
@@ -107,7 +108,7 @@ export function createColorSwatches({ label, colors, onChange }) {
         input.title = input.value;
         onChange(currentColors);
       });
-      chip.appendChild(input);
+      chip.append(input, createHexField(input));
 
       if (currentColors.length > 1) {
         const removeBtn = document.createElement('button');

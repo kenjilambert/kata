@@ -24,6 +24,15 @@ const run = async (mode, fn) => {
 };
 
 export const OWN_FONT = /^own:[\p{L}\p{N} ._+&()-]{1,60}$/u;
+/** Letras que todo aparelho já tem: o nome muda de um sistema pro outro, o jeito não. */
+export const SYSTEM_FONTS = {
+  serif: 'Georgia, "Times New Roman", "Noto Serif", serif',
+  sans: '"Helvetica Neue", Helvetica, Arial, Roboto, sans-serif',
+  round: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI", Nunito, sans-serif',
+  tight: 'Impact, "Haettenschweiler", "Arial Narrow", "Roboto Condensed", sans-serif-condensed, sans-serif',
+  mono: 'ui-monospace, Menlo, Consolas, "Roboto Mono", monospace',
+};
+export const ANY_FONT = /^(own:[\p{L}\p{N} ._+&()-]{1,60}|sys:(serif|sans|round|tight|mono))$/u;
 const cleanName = (s) => s.replace(/\.(ttf|otf|ttc|woff2?)$/i, '').replace(/[^\p{L}\p{N} ._+&()-]/gu, ' ').trim().slice(0, 60) || 'Fonte';
 const cssName = (name) => `kata-own ${name}`;
 
@@ -52,5 +61,23 @@ export const loadFonts = () =>
 export const fontFile = async (name) => (await run('readonly', (s) => s.get(name)))?.buf || null;
 export const ownFonts = () => [...loaded].sort((a, b) => a.localeCompare(b));
 export const hasFont = (value) => !OWN_FONT.test(value) || loaded.has(value.slice(4));
+/** As fontes instaladas no computador: só onde o navegador deixa, e só depois do clique. */
+export const canListFonts = () => typeof window !== 'undefined' && 'queryLocalFonts' in window;
+let here = null;
+export const localFonts = () => (here ? [...here.keys()] : []);
+export async function findLocalFonts() {
+  const list = await window.queryLocalFonts();
+  here = new Map();
+  for (const f of list) (here.get(f.family) || here.set(f.family, []).get(f.family)).push(f);
+  return localFonts();
+}
+/** Traz uma delas pra dentro do Kata, no peso mais perto do pedido. */
+export async function takeLocalFont(family, weight = 400) {
+  const list = here?.get(family) || [];
+  const upright = list.filter((f) => !/italic|oblique/i.test(f.style));
+  const pool = upright.length ? upright : list;
+  const best = pool.find((f) => (weight >= 600 ? /^(bold|semibold|demi)/i : /^(regular|roman|book|normal|medium)/i).test(f.style)) || pool[0];
+  return addFont(await best.blob(), best.fullName || family);
+}
 /** "own:Nome" → família pro CSS, com reserva se a fonte não estiver aqui. */
-export const fontCss = (value, fallback) => `"${cssName(value.slice(4))}", ${fallback}`;
+export const fontCss = (value, fallback) => value.startsWith('sys:') ? SYSTEM_FONTS[value.slice(4)] : `"${cssName(value.slice(4))}", ${fallback}`;

@@ -69,9 +69,9 @@ const farBetween = (a, b) => {
   const h = Math.sin(((b[2] - a[2]) * R) / 2) ** 2 + Math.cos(a[2] * R) * Math.cos(b[2] * R) * Math.sin(((b[3] - a[3]) * R) / 2) ** 2;
   return Math.round(12742 * Math.asin(Math.sqrt(h)));
 };
-const country = (code, e) => {
+const country = (code, e, ja) => {
   try {
-    return new Intl.DisplayNames([e ? 'en' : 'pt-BR'], { type: 'region' }).of(code);
+    return new Intl.DisplayNames([ja ? 'ja' : e ? 'en' : 'pt-BR'], { type: 'region' }).of(code);
   } catch {
     return code;
   }
@@ -153,7 +153,7 @@ export const SAMPLES = {
   },
   countries: {
     name: ['Países do mundo', 'Countries'], title: ['Quanta gente', 'How many people'], sub: ['Milhões de habitantes em cada país', 'Millions of people in each country'], source: ['Natural Earth, estimativas de 2017 a 2020', 'Natural Earth, 2017 to 2020 estimates'],
-    make: (e) => ({ cols: [text(e ? 'Country' : 'País'), text(e ? 'Continent' : 'Continente'), num(e ? 'Millions of people' : 'Milhões de habitantes')], rows: COUNTRIES.split(' ').map((t) => [country(t.slice(0, 2), e), PARTS[+t[2]][e], +t.slice(3)]) }),
+    make: (e, ja) => ({ cols: [text(e ? 'Country' : 'País'), text(e ? 'Continent' : 'Continente'), num(e ? 'Millions of people' : 'Milhões de habitantes')], rows: COUNTRIES.split(' ').map((t) => [country(t.slice(0, 2), e, ja), PARTS[+t[2]][e], +t.slice(3)]) }),
   },
   places: {
     name: ['Distâncias de São Paulo', 'Distances from São Paulo'], title: ['Longe de São Paulo', 'Far from São Paulo'], sub: ['Distância em km, em linha reta', 'Distance in km, in a straight line'], source: ['Calculado aqui', 'Worked out here'],
@@ -164,8 +164,11 @@ export const SAMPLES = {
     make: (e) => ({ cols: [text(e ? 'Number' : 'Número'), ...[2, 3, 5].map((n) => num((e ? 'By ' : 'Por ') + n))], rows: Array.from({ length: 100 }, (_, i) => [String(i + 1), ...[2, 3, 5].map((n) => ((i + 1) % n ? 0 : 1))]) }),
   },
 };
-export const sampleTable = (id, lang) => {
+/** `say`: em japonês, o texto em inglês vira o do dicionário. */
+export const sampleTable = (id, lang, say = null) => {
   const s = SAMPLES[id] || SAMPLES.states;
   const e = lang === 'en' ? 1 : 0;
-  return { ...s.make(e), title: s.title[e], sub: s.sub[e], source: s.source[e], cut: 0 };
+  const made = { ...s.make(e, !!say), title: s.title[e], sub: s.sub[e], source: s.source[e], cut: 0 };
+  if (!say) return made;
+  return { ...made, title: say(made.title), sub: say(made.sub), source: say(made.source), cols: made.cols.map((c) => ({ ...c, name: say(c.name) })), rows: made.rows.length > 2000 ? made.rows : made.rows.map((r) => r.map((v, i) => (made.cols[i].type === 'text' ? say(v) : v))) };
 };

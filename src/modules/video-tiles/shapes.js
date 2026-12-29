@@ -93,12 +93,14 @@ function quarterCircleInverse(ctx, s, orientation = 'tl') {
   const cx = fx * s;
   const cy = fy * s;
   const [a0, a1] = CORNER_ANGLES[orientation];
+  // um contorno só: tirar o arco de um quadrado inteiro deixava um fio nas
+  // duas bordas em que os dois se encostam
   ctx.beginPath();
-  ctx.rect(0, 0, s, s);
-  ctx.moveTo(cx, cy);
+  ctx.moveTo(s - cx, s - cy);
+  ctx.lineTo(cx + Math.cos(a0) * s, cy + Math.sin(a0) * s);
   ctx.arc(cx, cy, s, a0, a1, false);
   ctx.closePath();
-  ctx.fill('evenodd');
+  ctx.fill();
 }
 
 function cross(ctx, s) {
@@ -178,13 +180,16 @@ const CORNER_TRIANGLE_PTS = {
 };
 function cornerNotch(ctx, s, orientation = 'tl') {
   const [p0, p1, p2] = CORNER_TRIANGLE_PTS[orientation](s);
+  // um contorno só, de um lado do corte ao outro, dando a volta pelos três cantos
+  const far = (p) => (p[0] === p0[0] ? [p[0], s - p0[1]] : [s - p0[0], p[1]]);
   ctx.beginPath();
-  ctx.rect(0, 0, s, s);
-  ctx.moveTo(p0[0], p0[1]);
-  ctx.lineTo(p1[0], p1[1]);
+  ctx.moveTo(p1[0], p1[1]);
+  ctx.lineTo(...far(p1));
+  ctx.lineTo(s - p0[0], s - p0[1]);
+  ctx.lineTo(...far(p2));
   ctx.lineTo(p2[0], p2[1]);
   ctx.closePath();
-  ctx.fill('evenodd');
+  ctx.fill();
 }
 
 // estrela de 4 pontas com cintura côncava — bezier cúbica idêntica à do

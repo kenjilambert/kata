@@ -150,39 +150,44 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     tiles.find((x) => x.mod.id === id)?.b.classList.toggle('is-linked', on);
   }
 
-  // Os outros modos, metade de cada lado do botão. Depois de montados, ninguém
-  // mais se mexe: o modo escolhido vai pro botão e o que estava no botão entra
-  // no lugar dele. (Refazer a fileira a cada troca embaralhava os oito ícones
-  // e repetia a animação de entrada.)
+  // A ordem dos modos é sempre a mesma, a da grade: quem vem antes do aberto fica
+  // à esquerda do botão, quem vem depois fica à direita. O aberto só cresce no
+  // lugar dele, como uma aba. (Trocar de lugar com o escolhido fazia a pessoa
+  // procurar o mesmo ícone num canto diferente a cada clique.)
   let hub = null; // o modo que está no botão
   function layoutSides() {
     if (!shown || shown === hub) return;
+    const at = modes.indexOf(shown);
+    modes.forEach((m, i) => {
+      const el = sideIcons.get(m.id);
+      if (i === at) return el.remove();
+      const side = i < at ? sideL : sideR;
+      // distância até o botão = atraso da entrada, que só roda ao abrir o site
+      el.style.setProperty('--d', String(Math.abs(i - at)));
+      el.style.setProperty('--dir', i < at ? '1' : '-1');
+      side.append(el);
+    });
     if (!hub) {
-      const others = modes.filter((m) => m !== shown);
-      const half = Math.ceil(others.length / 2);
-      others.forEach((m, i) => {
-        const el = sideIcons.get(m.id);
-        // distância até o botão = atraso da entrada, que só roda ao abrir o site
-        el.style.setProperty('--d', String(i < half ? half - i : i - half + 1));
-        el.style.setProperty('--dir', i < half ? '1' : '-1');
-        (i < half ? sideL : sideR).appendChild(el);
-      });
       nav.classList.add('intro');
       setTimeout(() => nav.classList.remove('intro'), 1000);
     } else {
       const el = sideIcons.get(hub.id);
-      sideIcons.get(shown.id).replaceWith(el);
       // o mouse ainda está ali: o ícone que entrou só responde quando ele sair
       el.classList.add('is-quiet');
       const quiet = () => el.matches(':hover') || el.classList.remove('is-quiet');
       setTimeout(quiet, 60);
     }
     hub = shown;
+    restIcons();
   }
 
   // ---- logos animados enquanto aberto ou com o mouse em cima do menu ----
   let tickTimer = 0;
   const lastTick = new Map();
+  const rest = new Map(); // o desenho de cada um quando ninguém está mexendo no menu
+  function restIcons() {
+    for (const [id, els] of icoEls) if (rest.has(id) && shown?.id !== id) els.forEach((el) => el.innerHTML !== rest.get(id) && (el.innerHTML = rest.get(id)));
+  }
   function paintIcons(force = false) {
     const now = performance.now();
     modes.forEach((mod) => {
@@ -196,7 +201,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
         const every = ICON_TICK[mod.id] ?? ICON_TICK_DEFAULT;
         if (!force && now - (lastTick.get(mod.id) ?? 0) < every) return;
         lastTick.set(mod.id, now);
-        svg = iconFor ? iconFor(mod.id) : '';
+        svg = iconFor ? (force && rest.get(mod.id)) || iconFor(mod.id) : '';
+        if (svg && !rest.has(mod.id)) rest.set(mod.id, svg);
       }
       els.forEach((el) => {
         if (el.innerHTML !== svg) el.innerHTML = svg;
@@ -265,6 +271,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (!want && tickTimer) {
       clearInterval(tickTimer);
       tickTimer = 0;
+      restIcons();
     }
   }
   nav.addEventListener('pointerenter', () => ((hovering = true), syncTick()));
@@ -301,6 +308,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     const name = resolveLabel(mod);
     if (triggerLabel.textContent && triggerLabel.textContent !== name) swapIn(triggerLabel);
     triggerLabel.textContent = name;
+    // o foco não fica marcado no ícone de um modo que já não é o aberto
+    if (document.activeElement !== trigger && nav.contains(document.activeElement)) trigger.focus({ preventScroll: true });
     // os ícones dos lados são sempre os OUTROS modos (o aberto está no botão)
     if (!mod.aside) {
       shown = mod;

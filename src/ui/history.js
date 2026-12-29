@@ -238,7 +238,12 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       restore(JSON.parse(st.list[i].snap));
     } finally {
       // o restore costuma disparar update() → recordSoon; ignora até assentar
-      setTimeout(() => (restoring = false), 50);
+      setTimeout(() => {
+        restoring = false;
+        // a aba completa o que faltava na versão antiga: sem isto, um clique que não muda
+        // nada virava versão nova e apagava o Avançar
+        if (st.index === i && st.list[i]) try { st.list[i].snap = JSON.stringify(capture()); } catch { /* fica como estava */ }
+      }, 50);
     }
     render();
   }

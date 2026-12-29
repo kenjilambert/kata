@@ -7,8 +7,8 @@ import { patternState } from '../core/patternState.js';
 import { LOOSE, looseOn, looseValue } from '../core/loose.js';
 
 const WORDS = {
-  pt: { title: 'Peças soltas', mix: 'Outra mistura', clear: 'Juntar tudo de novo' },
-  en: { title: 'Loose pieces', mix: 'Another mix', clear: 'Put it back together' },
+  pt: { title: 'Variar as peças', mix: 'Outra mistura', clear: 'Voltar ao normal' },
+  en: { title: 'Vary the pieces', mix: 'Another mix', clear: 'Back to normal' },
 };
 // tamanho, giro, achatar e crescer se acertam pros dois lados: não são de ligar
 const PLAIN = ['size', 'turn', 'flat', 'grow'];

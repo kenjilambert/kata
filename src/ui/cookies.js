@@ -1,6 +1,6 @@
 // Google Analytics, só depois do sim. Sem resposta ou com não, nada do Google
 // carrega. A medição sem cookie (core/usage.js) não depende disto.
-import { getLang, onLangChange } from '../core/i18n.js';
+import { langNow, onLangChange } from '../core/i18n.js';
 import { onTrack } from '../core/usage.js';
 import { DUR, EASE, play, leave } from './motion.js';
 
@@ -13,7 +13,7 @@ const L = {
 };
 // as páginas de texto têm língua fixa: /en/… em inglês, /ja/… em japonês, as outras em português
 const fixed = location.pathname.startsWith('/ja/') ? 'ja' : location.pathname.startsWith('/en/') ? 'en' : location.pathname.length > 1 ? 'pt' : '';
-const tl = (k) => (L[fixed || getLang()] || L.pt)[k];
+const tl = (k) => (L[fixed || langNow()] || L.pt)[k];
 const id = window.KATA_GA || GA_ID;
 const quiet = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || location.pathname.startsWith('/embed');
 export const usesCookies = !!id && !quiet;
@@ -76,7 +76,7 @@ export function askCookies() {
       const el = card;
       card = null;
       off();
-      leave(el, el, () => el.remove());
+      leave(el, el, () => (el.remove(), dispatchEvent(new Event('resize'))));
     });
     return b;
   };
@@ -93,6 +93,7 @@ export function askCookies() {
   const off = onLangChange(paint);
   paint();
   document.body.append(card);
+  dispatchEvent(new Event('resize')); // a página abriu espaço pro aviso: a arte se mede de novo
   play(card, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: EASE.out });
 }
 

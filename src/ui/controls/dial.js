@@ -5,7 +5,7 @@ import { createSlider } from './slider.js';
 export function createDial({ label, min, max, step = 1, value, def, onChange }) {
   let now = value;
   const s = createSlider({
-    label, min, max, step, value, def,
+    label, min, max, step, value, def, fine: 10,
     formatValue: (v) => `${v}°`,
     onChange: (v) => (paint((now = v)), onChange?.(v)),
   });
@@ -54,13 +54,15 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     e.preventDefault();
     el.focus({ preventScroll: true });
     face.setPointerCapture?.(e.pointerId);
-    held = { at: angle(e), v: now, from: now };
+    held = { at: angle(e), v: now, from: now, x: e.clientX, y: e.clientY, still: true };
     el.classList.add('dragging');
     addEventListener('keydown', undo, true);
   });
   face.addEventListener('pointermove', (e) => {
     if (!held) return;
     e.stopPropagation();
+    if (held.still && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 4) return;
+    held.still = false;
     const a = angle(e);
     let d = a - held.at;
     if (d > 180) d -= 360;
@@ -72,7 +74,15 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     // Shift encaixa de 15 em 15
     put(fit(e.shiftKey ? Math.round(held.v / 15) * 15 : held.v));
   });
-  for (const k of ['pointerup', 'pointercancel']) face.addEventListener(k, (e) => (held && e.stopPropagation(), done()));
+  for (const k of ['pointerup', 'pointercancel']) face.addEventListener(k, (e) => {
+    if (!held) return;
+    e.stopPropagation();
+    // o dedo estava rolando o painel: o ângulo volta pro que era
+    if (k === 'pointercancel') put(held.from);
+    // clique sem arrastar: aponta pra lá
+    else if (held.still) put(fit(e.shiftKey ? Math.round(angle(e) / 15) * 15 : angle(e)));
+    done();
+  });
   return {
     el,
     get value() { return now; },

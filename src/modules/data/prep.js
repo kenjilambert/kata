@@ -94,11 +94,12 @@ export function prepare(table, p = {}, roles = {}, lang = 'pt') {
   } else if (p.join === 'each' && roles.name >= 0) {
     // cada linha é uma coisa: o nome repetido ganha um número
     const seen = new Map();
+    const g = roles.group >= 0 && roles.group !== roles.name ? roles.group : -1;
     rows = rows.map((r) => {
-      const k = String(r[roles.name] ?? '–');
+      const k = [r[roles.name] ?? '–', ...(g >= 0 && r[g] != null ? [r[g]] : [])].join(', ');
       const n = (seen.get(k) || 0) + 1;
       seen.set(k, n);
-      return n > 1 ? r.map((v, i) => (i === roles.name ? `${k} ${n}` : v)) : r;
+      return n > 1 || g >= 0 ? r.map((v, i) => (i === roles.name ? (n > 1 ? `${k} ${n}` : k) : v)) : r;
     });
   } else if (p.join && !['sum', 'mean', 'max', 'count', 'each'].includes(p.join)) {
     // mínimo e mediana não existem no desenho: junta aqui os nomes repetidos

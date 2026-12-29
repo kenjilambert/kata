@@ -68,6 +68,7 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
   return {
     options: own,
     clear: () => (sel = ''), // Sorte, Voltar: já não é o preset escolhido
+    snap: (v) => at(v)?.snap, // pra miniatura
     apply, // false: não é um dos meus
     get value() {
       return at(sel) ? sel : '';

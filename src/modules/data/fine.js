@@ -24,8 +24,12 @@ const isNative = (m) => m.k === 'glyph' && 'size' in m && 'see' in m;
 
 /** Do que este gráfico é feito: é o que decide quais controles aparecem. */
 export function partsOf(marks) {
-  const has = { body: false, line: false, guide: false, native: false, hits: 0, shade: false };
+  const has = { body: false, line: false, guide: false, native: false, hits: 0, shade: false, texts: [], inks: 0 };
+  const inks = new Set();
+  const texts = new Set();
   for (const m of marks) {
+    if (m.tk) texts.add(m.tk);
+    if ((isBody(m) || isLine(m)) && typeof m.c === 'number') inks.add(m.c);
     if (isBody(m)) has.body = true;
     else if (isLine(m)) has.line = true;
     else if (isGuide(m)) has.guide = true;
@@ -33,6 +37,8 @@ export function partsOf(marks) {
     if (isShade(m) || m.k === 'fig') has.shade = true;
     if (m.tip) has.hits += 1;
   }
+  has.texts = [...texts];
+  has.inks = inks.size;
   return has;
 }
 
@@ -55,10 +61,17 @@ export function fineOf(L, valueOf) {
   const boxAt = ([x, y], s = 0) => ({ x: x - s / 2, y: y - s / 2, w: s, h: s });
   const body = [];
   const tops = [];
-  const cell = L.cell;
+  let cell = L.cell;
   const swap = o.icons === 'swap' && !lit;
   const over = o.icons === 'over' || (o.icons === 'swap' && lit);
   let room = MOST;
+  // ícones demais pra folha: todos crescem um pouco juntos, senão as últimas peças ficariam sem nenhum
+  if (swap) for (let i = 0; i < 24; i++) {
+    let n = 0;
+    for (const m of L.out) if ((isBody(m) || isLine(m)) && n <= MOST) n += spots(m, cell, MOST).length;
+    if (n <= MOST) break;
+    cell *= 1.12;
+  }
 
   /** Um ícone na caixa s×s em volta do ponto. */
   const icon = (m, q, x, y, s, c, more = {}) => {
@@ -189,9 +202,12 @@ function spots(m, cell, room) {
   if (m.k === 'rect') {
     if (m.w <= 0.5 || m.h <= 0.5) return out;
     const thin = Math.min(m.w, m.h);
-    let s = thin < cell * 2.6 ? thin : cell;
-    while ((m.w / s) * (m.h / s) > Math.min(room, 2500)) s *= 1.25;
-    const [nx, ny] = [Math.max(1, Math.round(m.w / s)), Math.max(1, Math.round(m.h / s))];
+    // quantas fileiras cabem na espessura; com ícone pedido maior que ela, uma fileira só e mais espaço entre eles
+    let s = thin < cell * 1.5 ? thin : thin / Math.round(thin / cell);
+    while ((m.w / s) * (m.h / s) > Math.min(room, 2500)) s *= 1.12;
+    const step = Math.max(s, thin < cell * 0.8 ? cell * 1.25 : 0);
+    const wide = m.w >= m.h;
+    const [nx, ny] = [Math.max(1, Math.round(m.w / (wide ? step : s))), Math.max(1, Math.round(m.h / (wide ? s : step)))];
     const [a, b] = [m.w / nx, m.h / ny];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([m.x + (i + 0.5) * a, m.y + (j + 0.5) * b, Math.min(a, b) * 0.94, 0]);
     return out;

@@ -880,7 +880,7 @@ export function draw(ctx, S) {
   }
   function text(m, e) {
     const s = m.s;
-    const type = m.role === 'title' && S.titleFont ? S.titleFont : S.font;
+    const type = m.f || (m.role === 'title' && S.titleFont ? S.titleFont : S.font);
     ctx.font = `${m.w || 500} ${s}px ${type}`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(m.gap || 0) * s}px`;
     ctx.textAlign = { l: 'left', c: 'center', r: 'right' }[m.al || 'l'];
@@ -897,7 +897,7 @@ export function draw(ctx, S) {
       const lit = m.on === undefined ? ink.fg : [ink.bg, ink.fg, '#0a0a0a', '#f4efe4'].reduce((a, b) => (contrastRatio(b, c) > contrastRatio(a, c) * (a === ink.bg ? 1.6 : 1) ? b : a));
       if (m.plate || (under !== 'flat' && !calm)) {
         // letra em cima de textura ganha uma etiqueta lisa atrás
-        const w = S.measure(m.t, s, m.w || 500);
+        const w = S.measure(m.t, s, m.w || 500, m.role, m.f) + (m.gap || 0) * s * m.t.length;
         const p = s * 0.28;
         const x = m.al === 'c' ? -w / 2 : m.al === 'r' ? -w : 0;
         ctx.globalAlpha = e;
@@ -1215,7 +1215,7 @@ export function draw(ctx, S) {
     else if (TWIN[kind] && m.mine && formOf(TWIN[kind])) (own = TWIN[kind]), (kind = 'kata0');
     let { x, y, w, h } = m;
     const col = m.c === 'soft' ? special.soft[0] : colorOf(m.c);
-    const lap = svg ? 0.15 : 1 / (S.scale || 1); // some com o fio entre células vizinhas
+    const lap = m.alone ? 0 : svg ? 0.15 : 1 / (S.scale || 1); // some com o fio entre células vizinhas
     ctx.globalAlpha = 1;
     if (part !== 2 && m.bed && m.g != null && (kind !== 'full' || m.size !== 1 || m.rot)) {
       ctx.fillStyle = colorOf(m.g);
@@ -1250,11 +1250,22 @@ export function draw(ctx, S) {
       return;
     }
     const back = m.bed && m.g != null ? colorOf(m.g) : ink.bg;
-    const at = (a, b, c, d) => ctx.fillRect(x + a * w, y + b * h, c * w + (c === 1 ? lap : 0), d * h + (d === 1 ? lap : 0));
+    const at = (a, b, c, d) => ctx.fillRect(x + a * w, y + b * h, c * w + (a + c > 0.999 ? lap : 0), d * h + (b + d > 0.999 ? lap : 0));
     const round = (r) => {
       ctx.beginPath();
       if (Math.abs(w - h) < 0.02 * w || !ctx.ellipse) ctx.arc(cx, cy, Math.min(w, h) * r, 0, TAU);
       else ctx.ellipse(cx, cy, w * r, h * r, 0, 0, TAU);
+      ctx.fill();
+    };
+    // anel vazado de verdade: o que está atrás aparece no furo
+    const hoop = (...rs) => {
+      ctx.beginPath();
+      rs.forEach((r, i) => {
+        ctx.moveTo(cx + w * r, cy);
+        if (Math.abs(w - h) < 0.02 * w || !ctx.ellipse) ctx.arc(cx, cy, Math.min(w, h) * r, 0, TAU, i % 2 === 1);
+        else ctx.ellipse(cx, cy, w * r, h * r, 0, 0, TAU, i % 2 === 1);
+        ctx.closePath();
+      });
       ctx.fill();
     };
     ctx.fillStyle = col;
@@ -1314,8 +1325,8 @@ export function draw(ctx, S) {
     else if (kind === 'disc') round(0.47);
     else if (kind === 'dot') round(0.26);
     else if (kind === 'speck') (ctx.globalAlpha = 0.34 * (m.see ?? 1)), round(0.09);
-    else if (kind === 'ring') round(0.46), (ctx.fillStyle = back), round(0.25);
-    else if (kind === 'eye') round(0.47), (ctx.fillStyle = back), round(0.33), (ctx.fillStyle = col), round(0.17);
+    else if (kind === 'ring') hoop(0.46, 0.25);
+    else if (kind === 'eye') hoop(0.47, 0.33, 0.17);
     else if (kind === 'nestdot') round(0.47), (ctx.fillStyle = colorOf(m.c2 ?? m.c + 1)), round(0.22);
     else if (kind === 'bit') at(0.3, 0.3, 0.4, 0.4);
     else if (kind === 'frame') at(0, 0, 1, 0.26), at(0, 0.74, 1, 0.26), at(0, 0, 0.26, 1), at(0.74, 0, 0.26, 1);

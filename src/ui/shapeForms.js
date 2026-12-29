@@ -11,12 +11,12 @@ import { cleanForms, formKeys, formRange, formValue, PARTS, rollForm } from '../
 
 const WORDS = {
   pt: {
-    open: 'Ajustar cada forma', shape: 'Traço', place: 'Lugar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', times: (n) => `${n}×`,
-    size: 'Tamanho', wide: 'Largura', tall: 'Altura', turn: 'Giro', skew: 'Inclinação', x: 'Pro lado', y: 'Pra baixo', round: 'Cantos redondos', fat: 'Engorda', line: 'Só o contorno', copies: 'Quantas cópias', fan: 'Giro de cada cópia', step: 'Cópias menores', apart: 'Espaço entre elas', see: 'Opacidade', often: 'Aparece mais',
+    open: 'Ajustar cada forma', shape: 'Forma', place: 'Tamanho e lugar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', times: (n) => `${n}×`,
+    size: 'Tamanho', wide: 'Largura', tall: 'Altura', turn: 'Giro', skew: 'Inclinação', x: 'Pro lado', y: 'Pra baixo', round: 'Cantos redondos', fat: 'Engrossar', line: 'Só o contorno', copies: 'Quantas cópias', fan: 'Giro de cada cópia', step: 'Cópias menores', apart: 'Espaço entre elas', see: 'Opacidade', often: 'Aparece mais',
     sides: 'Lados', pinch: 'Lados pra dentro', slice: 'Fatia', hole: 'Furo', tip: 'Lugar da ponta', notch: 'Entalhe', waist: 'Cintura', cut: 'Corte', rings: 'Anéis', thick: 'Espessura', flare: 'Ponta larga', arms: 'Pontas', deep: 'Profundidade', swirl: 'Torção', bars: 'Quantas listras', grow: 'Vai engrossando', steps: 'Degraus', cells: 'Quantos por lado', pieces: 'Quantos cacos', mix: 'Outra mistura', open_: 'Abertura',
   },
   en: {
-    open: 'Adjust each shape', shape: 'Outline', place: 'Place', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', times: (n) => `${n}×`,
+    open: 'Adjust each shape', shape: 'Shape', place: 'Size and position', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', times: (n) => `${n}×`,
     size: 'Size', wide: 'Width', tall: 'Height', turn: 'Rotation', skew: 'Skew', x: 'Sideways', y: 'Down', round: 'Round corners', fat: 'Thicken', line: 'Stroke only', copies: 'How many copies', fan: 'Turn per copy', step: 'Smaller copies', apart: 'Space between', see: 'Opacity', often: 'Shows up more',
     sides: 'Sides', pinch: 'Sides inward', slice: 'Slice', hole: 'Hole', tip: 'Tip position', notch: 'Notch', waist: 'Waist', cut: 'Cut', rings: 'Rings', thick: 'Thickness', flare: 'Wide tip', arms: 'Points', deep: 'Depth', swirl: 'Twist', bars: 'How many stripes', grow: 'Gets thicker', steps: 'Steps', cells: 'How many per side', pieces: 'How many chips', mix: 'Another mix', open_: 'Opening',
   },

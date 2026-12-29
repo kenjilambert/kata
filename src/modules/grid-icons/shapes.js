@@ -131,9 +131,10 @@ function quarterCircleInverse(size, color, orientation = 'tl', style) {
   let markup = '';
   if (fillOn) {
     const fillPaint = style?.gradientFillId ? `url(#${style.gradientFillId})` : color;
-    const outer = `M 0 0 L ${size} 0 L ${size} ${size} L 0 ${size} Z`;
-    const inner = QUARTER_ARC[orientation](size);
-    markup += `<path d="${outer} ${inner}" fill-rule="evenodd" fill="${fillPaint}" />`;
+    // o arco e o canto de fora, num contorno só: sem fio nas bordas
+    const far = { tl: [size, size], tr: [0, size], br: [0, 0], bl: [size, 0] }[orientation];
+    const arc = QUARTER_ARC[orientation](size).replace(/^M \S+ \S+ L (\S+ \S+) (A .+) Z$/, `M ${far.join(' ')} L $1 $2 Z`);
+    markup += `<path d="${arc}" fill="${fillPaint}" />`;
   }
   if (strokeOn) {
     const strokeColor = style?.strokeColor ?? color;
@@ -245,6 +246,11 @@ const CORNER_TRIANGLE = {
 function cornerNotch(size, color, orientation = 'tl', style) {
   const outer = `M 0 0 L ${size} 0 L ${size} ${size} L 0 ${size} Z`;
   const bite = CORNER_TRIANGLE[orientation](size);
+  if (!style?.strokeEnabled) {
+    const [s, h] = [size, size * 0.5];
+    const pts = { tl: [h, 0, s, 0, s, s, 0, s, 0, h], tr: [s, h, s, s, 0, s, 0, 0, h, 0], br: [h, s, 0, s, 0, 0, s, 0, s, h], bl: [0, h, 0, 0, s, 0, s, s, h, s] }[orientation];
+    return `<path d="M ${pts[0]} ${pts[1]}${[1, 2, 3, 4].map((i) => ` L ${pts[i * 2]} ${pts[i * 2 + 1]}`).join('')} Z" ${paintAttrs(size, color, style)} />`;
+  }
   return `<path d="${outer} ${bite}" fill-rule="evenodd" ${paintAttrs(size, color, style)} />`;
 }
 

@@ -49,13 +49,17 @@ export function roomOf(o, P, u, S = 1) {
 /** Escurece quem está fora da faixa escolhida. */
 export function rangeOf(o, marks, valueOf) {
   const [a, b] = [o.cutLo ?? 0, o.cutHi ?? 1];
-  if (a <= 0 && b >= 1) return;
   const got = marks.map((m) => (m.tip ? valueOf(m.tip[2]) : null));
   const all = got.filter((v) => v != null).sort((x, y) => x - y);
-  if (!all.length) return;
+  // do menor ao maior, como estão escritos: o painel mostra de onde até onde vai o destaque
+  const names = new Map(marks.map((m, i) => [got[i], m.tip?.[2]]));
+  const said = (q) => names.get(all[clamp(Math.round(q * (all.length - 1)), 0, all.length - 1)]);
+  if (!all.length) return null;
+  if (a <= 0 && b >= 1) return said;
   const at = (q) => all[clamp(Math.round(q * (all.length - 1)), 0, all.length - 1)];
   const [lo, hi] = [at(Math.min(a, b)), at(Math.max(a, b))];
   marks.forEach((m, i) => got[i] != null && (got[i] < lo || got[i] > hi) && (m.dim = true));
+  return said;
 }
 
 /**

@@ -30,9 +30,9 @@ export const TAB_STOPS = {
   ],
   data: [
     ['art', ['Dataviz desenha a sua tabela', 'Cole uma planilha ou abra um CSV ou Excel e ela vira arte.'], ['Dataviz draws your table', 'Paste a spreadsheet or open a CSV or Excel file and it turns into art.']],
-    ['da-looks', ['Comece por um visual pronto', 'Cada um já vem com cor, luz e distorção. Depois dá pra mexer em tudo.'], ['Start from a ready look', 'Each one comes with color, light and distortion. Then you can change everything.']],
-    ['da-chart', ['Escolha o gráfico', 'Do ponto cruz ao Sankey. Cada miniatura já usa os seus números.'], ['Pick the chart', 'From cross stitch to Sankey. Each thumbnail already uses your numbers.']],
-    ['da-symbols', ['Escolha os ícones', 'Entram no lugar das peças ou por cima, e mudam com o valor. Logo abaixo ficam textura, ajustes e textos.'], ['Pick the icons', 'They replace the pieces or go on top, and change with the value. Texture, settings and text come right below.']],
+    ['da-model', ['Comece por um modelo', 'Cada um já vem com gráfico, cor e efeito. Depois dá pra mexer em tudo.'], ['Start from a template', 'Each one comes with chart, color and effect. Then you can change everything.']],
+    ['source', ['Troque pelos seus dados', 'Abra um CSV ou Excel, cole a tabela ou digite. Título e nomes também ficam aqui.'], ['Swap in your own data', 'Open a CSV or Excel file, paste a table or type it. Title and names live here too.']],
+    ['da-symbols', ['Um assunto por aba', 'Layout, desenho, ícones, cores, textos, efeitos e movimento: cada coisa num lugar só.'], ['One subject per tab', 'Layout, shape, icons, colors, text, effects and motion: each in its own place.']],
   ],
   illusion: [
     ['art', ['Labirinto faz ilusão de óptica', 'Túneis, espirais e figuras que parecem não ter fim.'], ['Maze makes optical illusions', 'Tunnels, spirals and figures that seem to never end.']],

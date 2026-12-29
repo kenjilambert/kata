@@ -9,16 +9,19 @@ import { switchOne } from '../../ui/switchList.js';
 import { createOrbit } from '../../ui/controls/orbit.js';
 import { optional } from '../../ui/optional.js';
 import { CAMERA, VIEWS, ZOOM, cameraOf, panBy, zoomAt } from './camera.js';
-import { arrangePanel } from '../../ui/steps.js';
+import { tabPanel } from '../../ui/steps.js';
+import { plain as plainText } from '../../core/find.js';
+import { CHART_WORDS } from '../../core/nicknames.js';
 import { rollFinish, FINISH_ZERO } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
-import { t, getLang, onLangChange, pick } from '../../core/i18n.js';
+import { t, getLang, langNow, onLangChange, pick, say } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
+import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFormEditor } from '../../ui/shapeForms.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
@@ -41,8 +44,9 @@ import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
 import { PIECES, pieceOption } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
-import { getPngSize, videoSize, sizeFor } from '../../core/exportSize.js';
-import { OWN_FONT, addFont, loadFonts, ownFonts, hasFont, fontCss } from '../../core/fonts.js';
+import { getPngSize, getPngChoice, setPngSize, videoSize, sizeFor } from '../../core/exportSize.js';
+import { OWN_FONT, ANY_FONT, SYSTEM_FONTS, addFont, loadFonts, ownFonts, hasFont, fontCss, canListFonts, localFonts, findLocalFonts, takeLocalFont } from '../../core/fonts.js';
+import { pieceId, oneOf, canTint, infoOf } from './single.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../grid-icons/generator.js';
 import { createDataEngine, canRace, FONT } from './engine.js';
@@ -52,12 +56,13 @@ import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
-import { rolesOf } from './frame.js';
+import { rolesOf, frameOf } from './frame.js';
 import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
 import { draw, inks } from './draw.js';
 import { openSheet } from './sheet.js';
 import { tl, chartName, valueName } from './words.js';
 import * as D from './state.js';
+import { TEXTS, HAS, fontKey } from './type.js';
 
 // zero apaga: estes ganham chave de ligar em vez de um slider que vai até o nada
 const LAMPS = ['glow', 'blur', 'split', 'shine', 'tint', 'pull'];
@@ -65,8 +70,8 @@ const LIGHTS = new Set(['glow', 'blur', 'split', 'shine', 'tint', 'sheer', 'focu
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
 let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
-let looksOpen = true;
-let open = { family: 'kata', looks: null, folds: new Set(), filters: false }; // o que está aberto no painel: não é da peça
+// no computador o primeiro grupo de cada aba já vem aberto; no celular a lista cabe inteira na folha
+let open = { tab: '', pick: 'looks', text: 'title', item: false, family: 'kata', looks: null, folds: new Set(innerWidth > 768 ? ['d-table', 'l-cam', 'l-head', 'e-light'] : []), filters: false }; // o que está aberto no painel: não é da peça
 let mounted = null;
 
 const make = (tag, cls = '', ...kids) => {
@@ -86,6 +91,8 @@ function frameOptions() {
     { value: 'full', ratio: Math.max(0.4, Math.min(2.5, innerWidth / Math.max(1, innerHeight))), label: t('gradientFrameFull'), caption: t('frameFullShort') },
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
+    { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ].filter((o) => o.value === 'full' || EXPORT_FRAME_RATIOS[o.value]);
@@ -100,7 +107,23 @@ function once(key, build) {
   }
   return kept.get(key);
 }
-const rawTable = () => (S.data ? once(S.data, () => openTable(S.data)) : once(`${S.sample}|${getLang()}`, () => sampleTable(S.sample, getLang())));
+const demo = (id) => once(`${id}|${langNow()}`, () => sampleTable(id, getLang(), langNow() === 'ja' ? say : null));
+const rawTable = () => (S.data ? once(S.data, () => openTable(S.data)) : demo(S.sample));
+/** O que a arte precisa contar pra não enganar: média, contagem, filtro. */
+function aboutNow() {
+  const p = S.prep;
+  const raw = rawTable();
+  const list = [];
+  if (p.period === 'none' && p.filters.some((f) => f.v !== '' && f.v != null)) {
+    const n = tableNow().rows.length;
+    if (n < raw.rows.length) list.push(tl('kept', { n: n.toLocaleString(getLang()), all: raw.rows.length.toLocaleString(getLang()) }));
+  }
+  if (S.data && ['mean', 'max', 'min', 'median', 'count'].includes(p.join)) {
+    const at = rolesOf(raw, mapNow()).name;
+    if (at >= 0 && new Set(raw.rows.map((r) => r[at])).size < raw.rows.length) list.push(tl('j_' + p.join));
+  }
+  return list.join(', ');
+}
 const isOwnMap = () => S.map.name !== -1 || S.map.group !== -1 || S.map.vals.length > 0;
 function mapNow(chart = S.chart) {
   const c = CHARTS[chart];
@@ -136,7 +159,7 @@ export const dataModule = {
       applyTheme(keys.find((k) => k !== 'blank') ?? keys[0], themes);
       patternState.resolution = 3;
     }
-    loadFonts().then(() => (S.font || S.titleFont) && mounted === me && update());
+    loadFonts().then(() => D.FONTS.some((k) => S[k]) && mounted === me && update());
 
     const root = make('div', 'mo-layout da-layout');
     const sidebar = make('div', 'mo-controls vt-controls');
@@ -174,9 +197,11 @@ export const dataModule = {
       const w = Math.max(160, (stage.clientWidth || innerWidth) - px('paddingLeft') - px('paddingRight'));
       const top = wrap.getBoundingClientRect().top;
       const free = matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - px('paddingBottom') - top : Infinity;
-      const h = Math.max(160, Math.min(free, innerHeight - top - sheetReserve() - px('paddingBottom') - 12));
+      const h = Math.max(160, Math.min(free, innerHeight - top - sheetReserve() - px('paddingBottom') - 12) - pillRoom());
       return { w: Math.round(w), h: Math.round(h) };
     }
+    /** A barrinha de vista fica embaixo da peça, no computador: guarda o lugar dela. */
+    const pillRoom = () => (matchMedia('(min-width: 769px)').matches ? 53 : 0);
     const isFull = () => S.format === 'full' || !EXPORT_FRAME_RATIOS[S.format];
     const ratioNow = () => (isFull() ? fullRatio : EXPORT_FRAME_RATIOS[S.format]);
 
@@ -188,7 +213,7 @@ export const dataModule = {
         Object.assign(wrap.style, { aspectRatio: '', maxWidth: '', width: `${box.w}px`, height: `${box.h}px` });
       } else {
         const r = ratioNow();
-        Object.assign(wrap.style, { width: '', height: '', aspectRatio: String(r), maxWidth: `${Math.round(innerHeight * 0.78 * r)}px` });
+        Object.assign(wrap.style, { width: '', height: '', aspectRatio: String(r), maxWidth: `${Math.round((innerHeight * 0.78 - pillRoom()) * r)}px` });
         const b = wrap.getBoundingClientRect();
         box = { w: Math.max(80, b.width), h: Math.max(80, b.width / r) };
       }
@@ -199,8 +224,9 @@ export const dataModule = {
       const table = tableNow();
       const { on, ...space } = S.space;
       return {
-        ...S, table, map: mapAfter(), background, colors, lang: getLang(),
+        ...S, table, own: !!S.data, map: mapAfter(), background, colors, lang: getLang(),
         opts: { ...S.opts, agg: ['min', 'median', 'each'].includes(S.prep.join) ? 'sum' : S.prep.join },
+        symbols: D.SYMBOLS, ja: langNow() === 'ja', about: aboutNow(), fonts: Object.fromEntries(TEXTS.map((k) => [k, fontNow(S[fontKey(k)])])), edits: Object.fromEntries(Object.entries(S.edits).map(([k, e]) => [k, e.f ? { ...e, f: fontNow(e.f) } : e])),
         photo: photo.pic, photoUrl: photo.url, title: headNow('title'), sub: headNow('sub'), source: headNow('source'), suffix: S.suffix || table.unit || '',
         font: fontNow(S.font), titleFont: fontNow(S.titleFont || S.font), shapes: patternState.shapesAllowed,
         space: { on, ...space }, ratio: ratioNow(), box, density: Math.min(2, devicePixelRatio || 1),
@@ -236,6 +262,13 @@ export const dataModule = {
       pickText(null);
       const p = make('p', '', tl('no_' + why));
       need.replaceChildren(p);
+      // a tabela tem as colunas, só não estão escolhidas: um clique resolve
+      const nums = S.data && ['two', 'points', 'sets', 'three'].includes(why) ? rolesOf(tableNow(), mapAfter()).nums : [];
+      if (nums.length > Math.max(1, S.map.vals.length || (why === 'two' ? 1 : 0)) && S.map.vals.length) {
+        const all = make('button', 'control-button control-button-primary', tl('useNums')(nums.length));
+        all.addEventListener('click', () => (history.record(), (S.map.vals = []), buildSidebar(), update()));
+        need.append(all);
+      }
       if (why !== 'rows') {
         const b = make('button', 'control-button control-button-primary', tl('tryIt'));
         b.addEventListener('click', () => {
@@ -299,7 +332,7 @@ export const dataModule = {
     }
 
     // ---- histórico, presets, link
-    const cleanFont = { test: (v) => !v || OWN_FONT.test(v) };
+    const cleanFont = { test: (v) => !v || ANY_FONT.test(v) };
     const capture = () => ({ d: structuredClone(S), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
       mine.clear();
@@ -318,13 +351,13 @@ export const dataModule = {
       id: 'data', capture, restore,
       canvas: () => canvas,
       exportBlob: (long) => eng.exportPNG(long),
-      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => eng.setPaused(!eng.isPaused()), words: () => showWords('heads', !S.heads) },
+      actions: { lucky: () => lucky(), png: () => savePng(), pause: () => eng.setPaused(!eng.isPaused()), words: () => showWords('heads', !S.heads), chart: (id) => ((open.pick = 'charts'), (open.family = familyOf(id)), (open.tab = 'da-model'), id === S.chart ? buildSidebar() : pickChart(id)) },
       stage: () => wrap,
       forLink: (snap) => {
         const known = snap.p.shapesAllowed.filter((k) => Object.hasOwn(SHAPES, k));
         const { themeKey, background, colors } = snap.p;
         // fonte do computador da pessoa não viaja num link
-        return { d: D.pack({ ...snap.d, font: '', titleFont: '' }), p: { themeKey, background, colors, shapesAllowed: known.length ? known : ['disc'] } };
+        return { d: D.pack({ ...snap.d, ...Object.fromEntries(D.FONTS.map((k) => [k, ''])) }), p: { themeKey, background, colors, shapesAllowed: known.length ? known : ['disc'] } };
       },
       linkShape: (snap) => ({ ...snap, d: D.shape() }),
       cleanLink: ({ d, p = {} }) => {
@@ -342,6 +375,8 @@ export const dataModule = {
 
     // ---- a tabela da pessoa
     // desenhos de campo: precisam de linhas e colunas pra dizer alguma coisa
+    const CROWD = new Set(Object.keys(CHARTS).filter((k) => ['sun', 'world', 'moon', 'primes'].includes(CHARTS[k].sample) || CHARTS[k].lit));
+    const OWN_FILL = 'lines'; // a cor de cada grupo inteira, igual à legenda
     const FIELD = ['poster', 'stitch', 'terrain', 'globe', 'lens', 'currents', 'kinship', 'letters', 'mesh', 'relief', 'fan', 'heat'];
     /** name: nome do arquivo ('' quando foi colado). null = a mesma tabela, só editada. */
     function useTable(table, name = '') {
@@ -349,11 +384,25 @@ export const dataModule = {
       if (name !== null) Object.assign(S, { title: name, sub: '', source: '' });
       S.data = writeTable(table);
       S.map = { name: -1, group: -1, vals: [] };
+      if (name) ((v) => v.length === 1 && (S.sub = String(table.cols[v[0]].name || '')))(rolesOf(table, S.map).vals); // o que está sendo contado
       S.prep = D.fresh().prep;
       S.edits = {};
       S.auto = false;
-      const nums = table.cols.filter((c) => c.type === 'num').length;
-      if (name !== null && FIELD.includes(S.chart) && nums < 2 && table.rows.length < 60) S.chart = table.cols[0].type === 'date' ? 'spiral' : 'quilt';
+      for (const k of ['sort', 'top', 'cutLo', 'cutHi', 'goal', 'pivot']) delete S.opts[k];
+      // tabela pequena num desenho feito pra milhares de valores vira meia dúzia de
+      // peças soltas: entra num que fica cheio com poucos e mostra os nomes
+      const roles = rolesOf(table, S.map);
+      const names = roles.name >= 0 ? new Set(table.rows.map((r) => r[roles.name])).size : table.rows.length;
+      const many = names * Math.max(1, roles.vals.length);
+      if (name !== null && many < 80 && (CROWD.has(S.chart) || FIELD.includes(S.chart))) {
+        // o primeiro desenho da tabela da pessoa é um que se lê: nomes e números na arte
+        S.chart = roles.name >= 0 && table.cols[roles.name].type === 'date' ? 'columns' : 'bars';
+        S.opts = { values: true };
+        S.look = '';
+        // e limpo: brilho, granulado e textura são escolha da pessoa, nos Visuais prontos e em Efeitos
+        S.fill = OWN_FILL;
+        Object.assign(S, FINISH_ZERO);
+      }
       // o gráfico de agora não serve pra esta tabela: vai pro primeiro que serve
       if (tryChart(S.chart)) S.chart = ['stitch', 'dotrows', 'quilt', 'ribbons', 'bars', 'swarm', 'number'].find((c) => !tryChart(c)) || S.chart;
       open.family = familyOf(S.chart);
@@ -373,6 +422,16 @@ export const dataModule = {
     const paintOptionsOnly = () => eng.setOptions(optionsNow());
     async function useFile(file) {
       try {
+        // fonte solta na arte ou escolhida por engano: vira a letra do título
+        if (/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+          const font = await addFont(file);
+          history.record();
+          S.titleFont = font;
+          open.text = 'title';
+          openTab('da-fonts');
+          buildSidebar();
+          return void (update(), showToast(tl('fontIn'), { kind: 'success' }));
+        }
         const list = await readFile(file, getLang());
         if (!list.length) throw new Error('sem tabela');
         const name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
@@ -410,18 +469,41 @@ export const dataModule = {
     const set = (k, v) => ((S.opts[k] = v), update());
     const pc = (v) => `${v}%`;
     /** Slider de uma opção guardada de 0 a 1 (ou mais) e mostrada de 0 a 100. */
-    const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = D.OPTS[k], show = pc, soft, def, step = 1 } = {}) =>
-      createSlider({ label, min: Math.round(rule[0] * by), max: Math.round(rule[1] * by), step, value: Math.round(get() * by), formatValue: show, ...(soft && { soft: true, def: def ?? Math.round((D.optOf({ opts: {}, chart: S.chart }, k) ?? 1) * by) }), onChange: (v) => put(v / by) }).el;
+    /** O valor de onde o ajuste saiu: o do visual escolhido, senão o do gráfico. */
+    const homeOf = (k) => D.optOf({ opts: VISUALS.find(([id]) => id === S.look)?.[3].opts || {}, chart: S.chart }, k);
+    const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = D.OPTS[k], show = pc, soft, def, step = 1, single } = {}) =>
+      createSlider({ label, single, min: Math.round(rule[0] * by), max: Math.round(rule[1] * by), step, value: Math.round(get() * by), formatValue: show, soft: !!soft, def: def ?? Math.round((homeOf(k) ?? (soft ? 1 : NaN)) * by), onChange: (v) => put(v / by) }).el;
     /** Um efeito que se liga e desliga: desligado é zero, e o valor volta ao ligar. */
     const lamp = (k, label, { rule = D.OPTS[k] } = {}) => {
       const usual = Math.round((D.optOf({ opts: {}, chart: S.chart }, k) || 1) * 100);
       return switchOne(`dv:${S.chart}:${k}`, { label, min: 0, max: Math.round(rule[1] * 100), unit: '%', def: 0, start: usual, home: usual }, () => Math.round(opt(k) * 100), (v) => (S.opts[k] = v / 100), update);
     };
     /** Do menor ao maior numa barra só. */
-    const range = (label, ka, kb, { by = 100, unit = '%', soft = false, names = [tl('lo'), tl('hi')], done = () => {} } = {}) => {
+    const range = (label, ka, kb, { by = 100, unit = '%', soft = false, say = null, names = [tl('lo'), tl('hi')], done = () => {} } = {}) => {
       const end = (k, name) => ({ value: Math.round(opt(k) * by), def: Math.round(D.optOf({ opts: {}, chart: S.chart }, k) * by), label: name });
-      return createSpan({ label, from: end(ka, names[0]), to: end(kb, names[1]), min: Math.round(D.OPTS[ka][0] * by), max: Math.round(D.OPTS[ka][1] * by), unit, soft, onChange: (a, b) => ((S.opts[ka] = a / by), (S.opts[kb] = b / by), update(), done()) }).el;
+      return createSpan({ label, from: end(ka, names[0]), to: end(kb, names[1]), min: Math.round(D.OPTS[ka][0] * by), max: Math.round(D.OPTS[ka][1] * by), unit, soft, say, onChange: (a, b) => ((S.opts[ka] = a / by), (S.opts[kb] = b / by), update(), done()) }).el;
     };
+    /** O foco se escolhe na arte: clica no que deve ficar nítido. Três atalhos pra quem não quer mirar. */
+    let aiming = null;
+    function focusEls(get, put) {
+      const near = (v) => (v > 0.66 ? 'near' : v > 0.33 ? 'mid' : 'far');
+      const aim = createButton({
+        label: tl(aiming ? 'aimNow' : 'aim'),
+        onClick: () => {
+          aiming = aiming ? null : (x, y) => {
+            const v = eng.focusAt(x, y);
+            aiming = null;
+            if (v != null) (history.record(), put(v));
+            canvas.classList.remove('is-aiming');
+            (buildSidebar(), update());
+          };
+          canvas.classList.toggle('is-aiming', !!aiming);
+          buildSidebar();
+        },
+      }).el;
+      aim.classList.toggle('control-button-primary', !!aiming);
+      return [tabs(tl('sharp'), near(get()), ['near', 'mid', 'far'].map((v) => ({ value: v, label: tl('fo_' + v) })), (v) => (history.record(), put({ near: 1, mid: 0.5, far: 0 }[v]), update())), aim];
+    }
     const turnOf = (k, label, rule = D.OPTS[k]) => createDial({ label, min: rule[0], max: rule[1], value: Math.round(opt(k)), def: D.optOf({ opts: {}, chart: S.chart }, k) || 0, onChange: (v) => set(k, v) }).el;
     const whole = (k, label, show = String, more = {}) => slide(k, label, { by: 1, show, ...more });
     const space = (k, label, more = {}) => slide(k, label, { get: () => S.space[k], put: (v) => ((S.space[k] = v), update()), rule: D.SPACE_OPTS[k], def: Math.round(D.SPACE[k] * (more.by ?? 100)), ...more });
@@ -447,8 +529,20 @@ export const dataModule = {
       return box;
     }
 
-    // ---- seções
+    // ---- seções: cada aba é um assunto, e tudo daquele assunto mora nela
+    /** Tabela, textos, números, escala e filtro. */
     function sourceSection() {
+      const els = [
+        fold('d-table', tl('table'), tableEls, S.data ? tl('own') : pick(SAMPLES[S.sample].name)),
+        fold('d-text', tl('heads'), wordEls, S.heads ? headNow('title') : tl('hidden')),
+        fold('d-nums', tl('tags'), numberEls, S.tags ? '' : tl('hidden')),
+      ];
+      const scale = scaleEls();
+      if (scale.length) els.push(fold('d-scale', tl('scaleT'), () => scale));
+      els.push(fold('d-order', tl('orderT'), orderEls, S.prep.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: rawTable().rows.length.toLocaleString(getLang()) }) : ''));
+      return createSection(tl('source'), els, { id: 'source' });
+    }
+    function tableEls() {
       const raw = rawTable();
       const now = tableNow();
       const cols = raw.cols.map((c, i) => ({ value: i, label: c.name || `${tl('column')} ${i + 1}` }));
@@ -478,7 +572,8 @@ export const dataModule = {
         const chips = make('div', 'da-chips');
         chips.setAttribute('role', 'group');
         chips.setAttribute('aria-label', tl('values'));
-        const on = new Set(roles.vals);
+        const used = frameOf(raw, { map: mapNow(), wide: 60, lang });
+        const on = new Set(mapNow().vals.length ? roles.vals : used.pivot ? roles.vals.slice(0, 1) : roles.vals.filter((c) => used.series.some((s) => s.name === raw.cols[c].name)));
         for (const c of roles.nums) {
           const b = make('button', 'da-chip' + (on.has(c) ? ' is-on' : ''), raw.cols[c].name);
           b.setAttribute('aria-pressed', String(on.has(c)));
@@ -496,15 +591,24 @@ export const dataModule = {
       const names = roles.name >= 0 ? raw.rows.map((r) => String(r[roles.name] ?? '')) : [];
       const again = names.length - new Set(names).size;
       if (again || S.prep.period !== 'none') els.push(createSelect({ label: tl('join'), value: S.prep.join, options: JOINS.map((v) => ({ value: v, label: tl('j_' + v) })), onChange: (v) => (history.record(), (S.prep.join = v), buildSidebar(), update(), eng.replay()) }).el);
-      els.push(prepFold());
-      return createSection(tl('source'), els, { id: 'source' });
+      return els;
+    }
+    /** Os ajustes do gráfico que falam de número e de linha, não de desenho. */
+    function scaleEls() {
+      const els = setRows().filter(([k]) => ofData(k)).map(([, go]) => go());
+      if (S.tags && parts().guide) els.push(slide('guide', tl('guide'), { show: (v) => (v ? `${v}%` : tl('none')) }));
+      const ends = (a, b) => (a <= 0 && b >= 100 ? tl('all') : [a, b].map((v) => eng.said(v / 100) ?? `${v}%`).join(' – '));
+      els.push(range(tl('cutT'), 'cutLo', 'cutHi', { names: [tl('cutLo'), tl('cutHi')], say: ends }));
+      return els;
     }
 
-    function prepFold() {
+    function orderEls() {
       const raw = rawTable();
       const p = S.prep;
       const put = (k, v) => (history.record(), (p[k] = v), buildSidebar(), update(), eng.replay());
       const els = [];
+      if ((uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart)) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
+      if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
       p.filters.forEach((f, i) => {
         const kind = raw.cols[f.c]?.type || 'text';
         const val = make('input', 'preset-name-input da-filter-in');
@@ -529,7 +633,7 @@ export const dataModule = {
       if (raw.cols.some((c) => c.type === 'date')) els.push(pick('period', tl('period'), PERIODS, 'p_'));
       els.push(pick('count', tl('count'), COUNTS, 'c_'), pick('gaps', tl('gaps'), GAPS, 'g_'));
       els.push(createToggleSwitch({ label: tl('flipTable'), value: p.flip, onChange: (v) => put('flip', v) }).el);
-      return fold('prep', tl('prep'), () => els, p.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: raw.rows.length.toLocaleString(getLang()) }) : '');
+      return els;
     }
     const sizeNow = () => {
       const el = sidebar.querySelector('.da-size');
@@ -553,7 +657,7 @@ export const dataModule = {
       if (job.c.isConnected) {
         const def = CHARTS[job.chart];
         const own = !!S.data;
-        const why = eng.thumb(job.c, job.more || { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: once(`${def.sample}|${getLang()}`, () => sampleTable(def.sample, getLang())), map: { name: -1, group: -1, vals: [], ...def.map } }) });
+        const why = eng.thumb(job.c, job.more || { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } }) });
         job.b.classList.toggle('is-off', !!why);
         job.b.title = why ? tl('no_' + why) : '';
         // o mapa ainda está chegando: tenta de novo quando ele chegar
@@ -563,9 +667,53 @@ export const dataModule = {
       }
       if (queue.length) idle = later(nextThumb);
     }
-    function chartSection() {
-      queue = [];
-      const els = FAMILIES.map(([fam, list]) => {
+    function chartTile(id) {
+      const b = make('button', 'da-tile' + (S.chart === id ? ' is-on' : ''));
+      b.dataset.chart = id;
+      b.setAttribute('aria-pressed', String(S.chart === id));
+      const key = thumbKey(id);
+      const had = thumbs.get(key);
+      const c = had?.c || make('canvas');
+      if (had) (b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : ''));
+      else {
+        c.width = 240;
+        c.height = 148;
+        queue.push({ c, b, chart: id, key });
+      }
+      b.append(c, make('span', '', chartName(id)));
+      b.addEventListener('click', () => pickChart(id));
+      return b;
+    }
+    /** Digitar acha qualquer gráfico ou visual pronto, sem abrir grupo por grupo. */
+    function findChart(rest) {
+      const field = make('input', 'da-find');
+      Object.assign(field, { type: 'search', placeholder: tl('findChart'), value: open.find || '', spellcheck: false, autocomplete: 'off' });
+      field.setAttribute('aria-label', tl('findChart'));
+      const found = make('div', 'da-found');
+      const paint = () => {
+        const q = plainText(open.find || '').split(/\s+/).filter(Boolean);
+        for (const el of rest) el.classList.toggle('is-gone', q.length > 0);
+        found.replaceChildren();
+        if (!q.length) return;
+        const fits = (text) => q.every((w) => plainText(text).includes(w));
+        const charts = FAMILIES.flatMap(([fam, ids]) => ids.filter((id) => fits(`${id} ${chartName(id)} ${tl('f_' + fam)} ${CHART_WORDS[id] || ''}`)));
+        const looks = LOOK_GROUPS.flatMap(([, ids]) => ids).filter((id) => fits(VISUALS.find(([x]) => x === id).slice(0, 3).join(' ')));
+        if (charts.length) found.append(make('span', 'control-label', tl('pk_charts')), make('div', 'da-tiles', ...charts.map(chartTile)));
+        if (looks.length) found.append(make('span', 'control-label', tl('pk_looks')), looksGrid(looks));
+        if (!charts.length && !looks.length) found.append(hint(tl('findNone')));
+      };
+      field.addEventListener('input', () => ((open.find = field.value), (queue = []), paint(), startThumbs()));
+      field.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !field.value) return;
+        e.stopPropagation();
+        field.value = '';
+        field.dispatchEvent(new Event('input'));
+      });
+      paint();
+      return [field, found];
+    }
+    function chartEls() {
+      return FAMILIES.map(([fam, list]) => {
         const box = make('div', 'da-family' + (open.family === fam ? ' is-open' : ''));
         const head = make('button', 'da-fold-head', make('span', '', tl('f_' + fam)), make('span', 'da-fold-now', list.includes(S.chart) ? chartName(S.chart) : ''));
         head.setAttribute('aria-expanded', String(open.family === fam));
@@ -573,26 +721,45 @@ export const dataModule = {
         box.append(head);
         if (open.family !== fam) return box;
         const grid = make('div', 'da-tiles');
-        for (const id of list) {
-          const b = make('button', 'da-tile' + (S.chart === id ? ' is-on' : ''));
-          b.setAttribute('aria-pressed', String(S.chart === id));
-          const key = thumbKey(id);
-          const had = thumbs.get(key);
-          const c = had?.c || make('canvas');
-          if (had) (b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : ''));
-          else {
-            c.width = 240;
-            c.height = 148;
-            queue.push({ c, b, chart: id, key });
-          }
-          b.append(c, make('span', '', chartName(id)));
-          b.addEventListener('click', () => pickChart(id));
-          grid.append(b);
-        }
+        for (const id of list) grid.append(chartTile(id));
         box.append(grid);
         return box;
       });
-      return createSection(tl('chart'), els, { id: 'da-chart' });
+    }
+    /** O único lugar de escolher: visual pronto, só o gráfico, ou um que a pessoa salvou. */
+    function modelSection() {
+      queue = [];
+      const which = tabs(tl('pickT'), open.pick, ['looks', 'charts', 'mine'].map((v) => ({ value: v, label: tl('pk_' + v) })), (v) => ((open.pick = v), buildSidebar()));
+      which.querySelector('.control-label')?.classList.add('visually-hidden');
+      const els = { looks: lookEls, charts: chartEls, mine: mineEls }[open.pick]();
+      return createSection(tl('modelT'), [...(open.pick === 'mine' ? [which, hint(tl('pt_mine')), ...els] : [...findChart([which, ...els]), which, hint(tl('pt_' + open.pick)), ...els])], { id: 'da-model' });
+    }
+    function mineEls() {
+      const save = mine.saveButton(true).el;
+      save.classList.add('control-button-primary');
+      const els = [save];
+      const grid = make('div', 'da-tiles');
+      mine.options().forEach(({ value, label }) => {
+        const b = make('button', 'da-tile' + (mine.value === value ? ' is-on' : ''));
+        b.setAttribute('aria-pressed', String(mine.value === value));
+        const snap = mine.snap(value);
+        const key = 'mine' + JSON.stringify([label, snap]).slice(0, 4000);
+        const had = thumbs.get(key);
+        const c = had?.c || make('canvas');
+        if (!had) {
+          c.width = 240;
+          c.height = 170;
+          const d = D.tidy(snap.d, cleanFont);
+          const table = d.data ? openTable(d.data) : demo(d.sample);
+          queue.push({ c, b, key, chart: d.chart, more: { ...d, table, background: snap.p?.background || '#0a0a0a', colors: (snap.p?.colors || []).map((x) => x.color), dressed: true } });
+        }
+        b.append(c, make('span', '', label));
+        b.addEventListener('click', () => mine.apply(value));
+        grid.append(b);
+      });
+      if (grid.children.length) els.push(grid);
+      if (mine.value) els.push(make('div', 'st-presets', mine.nameField(), mine.deleteButton().el));
+      return els;
     }
     const startThumbs = () => (drop(idle), (idle = queue.length ? later(nextThumb) : 0));
     function pickChart(id) {
@@ -645,23 +812,51 @@ export const dataModule = {
       return idleMemo.get(key);
     }
     const alive = (k) => !idleNow().has(k);
+    /** Por qual cor da paleta começar: clica nela. */
+    function firstColor() {
+      const list = [...new Set(colorsNow()[1].map((c) => (typeof c === 'string' ? c : c.color)))];
+      const row = make('div', 'da-bar-colors');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', tl('colorShift'));
+      list.slice(0, 8).forEach((color, i) => {
+        const on = opt('colorShift') % list.length === i;
+        const b = make('button', 'da-dot' + (on ? ' is-on' : ''));
+        b.style.background = color;
+        b.setAttribute('aria-label', `${tl('colorShift')} ${color}`);
+        b.setAttribute('aria-pressed', String(on));
+        b.addEventListener('click', () => (history.record(), set('colorShift', i), buildSidebar()));
+        row.append(b);
+      });
+      return make('div', 'control', make('span', 'control-label', tl('colorShift')), row);
+    }
     /** Tudo de cor num lugar: a paleta, a ordem dela e como o valor vira cor. */
     function colorSection() {
-      const els = createPatternColors({ onChange: update, onRebuild: buildSidebar });
+      const els = [];
+      if (themes) {
+        const theme = createPatternTheme({ themes, onChange: () => (buildSidebar(), update()) });
+        cleanTheme = theme.destroy;
+        els.push(theme.el);
+      }
+      els.push(...createPatternColors({ onChange: update, onRebuild: buildSidebar }));
       const add = (k, make1, to = els) => alive(k) && to.push(make1());
       const many = new Set(colorsNow()[1].map((c) => (typeof c === 'string' ? c : c.color))).size;
-      if (many > 1) els.push(whole('colorShift', tl('colorShift'), (v) => String(v + 1), { rule: [0, many - 1, 1] }), whole('colorN', tl('colorN'), (v) => (v ? String(v) : tl('all')), { rule: [0, many, 1] }));
+      // tudo de uma cor só: a quantidade não mudaria nada
+      const single = !isArt() && ['flat', 'fade'].includes(fillKind()) && parts().inks === 1 && !parts().native;
+      if (many > 1) els.push(firstColor(), single ? '' : whole('colorN', tl('colorN'), (v) => (v ? String(v) : String(many)), { rule: [1, many, 1], get: () => opt('colorN') || many, put: (v) => set('colorN', v === many ? 0 : v), def: many, soft: true }));
       add('colorBy', () => choose('colorBy', tl('colorBy'), D.OPTS.colorBy.map((v) => ({ value: v, label: tl('k_' + v) })), true));
       add('tones', () => tabs(tl('tones'), opt('tones'), ['steps', 'blend', 'wash'].map((v) => ({ value: v, label: tl(v) })), (v) => (history.record(), set('tones', v), buildSidebar())));
       const fine = [];
       add('contrast', () => slide('contrast', tl('contrast'), { soft: true }), fine);
       add('colorCurve', () => slide('colorCurve', tl('colorCurve'), { soft: true }), fine);
-      add('from', () => slide('from', tl('from')), fine);
-      add('to', () => slide('to', tl('to')), fine);
+      if (alive('from') || alive('to')) fine.push(range(tl('colorSpan'), 'from', 'to', { names: [tl('from'), tl('to')] }));
       add('flip', () => flip('flip', tl('flip')), fine);
       if (isArt()) add('even', () => flip('even', tl('even')), fine);
       if (usesGlyphs()) add('colorBy2', () => choose('colorBy2', tl('colorBy2'), byList()), fine);
       if (fine.length) els.push(fold('byval', tl('look'), () => fine));
+      els.push(fold('back', tl('back2'), () => [
+        choose('back', tl('back2'), D.OPTS.back.map((v) => ({ value: v, label: tl('b_' + v) })), true),
+        ...(opt('back') !== 'none' ? [slide('backSize', tl('backSize'), { soft: true })] : []),
+      ], tl('b_' + opt('back'))));
       return createSection(t('colorsSection'), els, { id: 'colors' });
     }
     const own = (k, v) => ((S[k] = v), update());
@@ -671,23 +866,31 @@ export const dataModule = {
     const canIcon = () => { const p = parts(); return !p.native && (p.body || p.line || p.hits > 0); };
     const iconsOn = () => opt('icons') !== 'none' && canIcon();
     const hasIcons = () => !!parts().native || iconsOn() || hasForms();
-    const cellSlider = () => createSlider({ label: tl('cell'), min: 4, max: 90, step: 1, value: S.cell, onChange: (v) => own('cell', v) }).el;
-    const formsGrid = () => createShapeToggleGrid({ label: t('shapesSection'), shapes: { ...SHAPES, ...buildCustomShapeDefs(patternState.customShapes) }, value: patternState.shapesAllowed, onChange: (v) => ((patternState.shapesAllowed = v), update()) }).el;
+    // a pergunta é "mais ou menos": pra direita sempre entra mais
+    const cellSlider = (icons = false) => createSlider({ label: tl(icons ? 'iconMany' : 'cellMany'), min: 0, max: 100, step: 1, value: Math.round(100 * Math.log(90 / S.cell) / Math.log(22.5)), onChange: (v) => own('cell', Math.max(4, Math.round(90 / 22.5 ** (v / 100)))) }).el;
+    const formsGrid = () => createShapeToggleGrid({ label: t('shapesSection'), shapes: { ...SHAPES, ...buildCustomShapeDefs(patternState.customShapes) }, value: patternState.shapesAllowed, onChange: (v) => {
+      patternState.shapesAllowed = v;
+      patternState.shapesByHand = true;
+      // escolheu na mão: daqui em diante só entram as escolhidas, sem as do conjunto misturado
+      if (opt('glyphs') === 'mix' && (parts().native || iconsOn())) set('glyphs', 'kata');
+      buildSidebarSoon();
+      update();
+    } }).el;
     /** O que preenche as peças: material, degradê ou foto. */
-    function fillSection() {
+    function fillFold() {
       if (!isTextured()) return '';
       const els = [createSelect({ label: tl('fill'), value: S.fill, options: D.FILLS.map((v) => ({ value: v, label: tl(v) })), onChange: (v) => (history.record(), own('fill', v), buildSidebar()) }).el];
-      if (!hasIcons() && (S.fill !== 'flat' || alive('cell'))) els.push(cellSlider());
       const shaped = S.fill === 'shapes' || S.fill === 'mixed';
       if (shaped) els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
       els.push(...matterControls());
       if (shaped && !formsShown()) els.push(formsGrid());
-      return createSection(tl('texture'), els, { id: 'da-fill' });
+      return fold('fill', tl('texture'), () => els, tl(S.fill));
     }
 
+    const fillKind = () => (S.fill === 'auto' ? CHARTS[S.chart].fill || (isArt() ? 'flat' : 'riot') : S.fill);
     /** O que só vale pra alguns preenchimentos: degradê e foto. */
     function matterControls() {
-      const kind = S.fill === 'auto' ? CHARTS[S.chart].fill || (isArt() ? 'flat' : 'riot') : S.fill;
+      const kind = fillKind();
       const els = [];
       if (kind === 'fade' || kind === 'riot') els.push(choose('fadeTo', tl('fadeTo'), D.OPTS.fadeTo.map((v) => ({ value: v, label: tl('t_' + v) }))), slide('fadeAt', tl('fadeAt')));
       if (kind === 'fade') els.push(turnOf('fadeTurn', tl('fadeTurn')));
@@ -703,18 +906,15 @@ export const dataModule = {
       return els;
     }
     /** Luz e o que fica atrás da arte. */
-    function lightSection() {
+    function lightFold() {
       const els = CHARTS[S.chart].lit ? setRows().filter(([k]) => LIGHTS.has(k)).map(([, go]) => go()) : [flip('adds', tl('adds'))];
-      els.push(choose('back', tl('back2'), D.OPTS.back.map((v) => ({ value: v, label: tl('b_' + v) })), true));
-      if (opt('back') !== 'none') els.push(slide('backSize', tl('backSize'), { soft: true }));
-      return createSection(tl('lightT'), els, { id: 'da-light' });
+      return els.length ? fold('e-light', tl('lightT'), () => els) : '';
     }
 
     // visuais prontos: a miniatura já sai com os dados da pessoa
-    function looksSection() {
-      if (!looksOpen) return createSection(tl('looks'), [make('div')], { id: 'da-looks', collapsed: true, onToggleCollapse: (v) => ((looksOpen = !v), !v && buildSidebar()) });
+    function lookEls() {
       const now = open.looks ?? (groupOfLook(S.look) || LOOK_GROUPS[0][0]);
-      const boxes = LOOK_GROUPS.map(([group, ids]) => {
+      return LOOK_GROUPS.map(([group, ids]) => {
         const isOpen = now === group;
         const box = make('div', 'da-family' + (isOpen ? ' is-open' : ''));
         const worn = VISUALS.find(([id]) => id === S.look && ids.includes(id));
@@ -725,7 +925,6 @@ export const dataModule = {
         if (isOpen) box.append(looksGrid(ids));
         return box;
       });
-      return createSection(tl('looks'), [hint(tl('looksTip')), ...boxes], { id: 'da-looks', collapsed: false, onToggleCollapse: (v) => (looksOpen = !v) });
     }
     function looksGrid(ids) {
       const grid = make('div', 'da-tiles da-looks');
@@ -741,7 +940,7 @@ export const dataModule = {
           c.width = 240;
           c.height = 170;
           const worn = wear(D.fresh(), id);
-          queue.push({ c, b, key, more: { ...worn, background: bg, colors, opts: worn.opts, dressed: true, ...(S.data ? {} : { table: once(`${sample}|${getLang()}`, () => sampleTable(sample, getLang())), map: { name: -1, group: -1, vals: [], ...CHARTS[v.chart].map } }) } });
+          queue.push({ c, b, key, more: { ...worn, background: bg, colors, opts: worn.opts, dressed: true, ...(S.data ? {} : { table: demo(sample), map: { name: -1, group: -1, vals: [], ...CHARTS[v.chart].map } }) } });
         } else b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : '');
         b.append(c, make('span', '', pick([pt, en])));
         b.addEventListener('click', () => {
@@ -766,71 +965,73 @@ export const dataModule = {
       c.width = c.height = 56;
       const fg = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#f4efe4';
       try {
-        draw(c.getContext('2d'), { marks: [{ k: 'glyph', mine: true, x: 6, y: 6, w: 44, h: 44, kind, c: 0, g: null, size: 1, digit: 8, o: 0, tip: null }], W: 56, H: 56, ink: { ...inks('#0a0a0a', [fg]), bg: '#0a0a0a' }, u: 1, fill: 'flat', cell: 10, shapes: patternState.shapesAllowed, ground: false, round: 0, grow: null, beat: null, font: FONT, clear: true, cells: 'full', measure: () => 0, scale: 1 });
+        draw(c.getContext('2d'), { marks: [{ k: 'glyph', mine: true, alone: true, x: 6, y: 6, w: 44, h: 44, kind, c: 0, g: null, size: 1, digit: 8, o: 0, tip: null }], W: 56, H: 56, ink: { ...inks('#0a0a0a', [fg]), bg: '#0a0a0a' }, u: 1, fill: 'flat', cell: 10, shapes: patternState.shapesAllowed, ground: false, round: 0, grow: null, beat: null, font: FONT, clear: true, cells: 'full', measure: () => 0, scale: 1 });
       } catch (err) {
         console.warn('símbolo', kind, err);
       }
       return c;
     }
     let slot = 0;
-    function ladder() {
-      const own = S.opts.own?.length ? S.opts.own : ['dot', 'ring', 'disc', 'full'];
-      const save = (list) => (history.record(), (S.opts.own = list), buildSidebar(), update());
+    const formOf = (k) => (k.startsWith('k:') ? k.slice(2) : D.TWIN[k] || 's:' + k);
+    const symbolName = (k) => (k.startsWith('k:') || SHAPES[k] || D.TWIN[k] ? t('shape_' + (k.startsWith('k:') ? k.slice(2) : D.TWIN[k] || k)) : tl('g_' + k));
+    /** Os ícones em uso, na mesma grade das outras abas: clica pra usar, clica pra tirar. */
+    function iconGrid() {
+      const now = rungsOf(opt('glyphs')).filter((k) => D.SYMBOLS.includes(k)).slice(0, D.MAX_RUNGS);
+      const keep = now.length ? now : ['disc'];
+      let own = keep;
+      return createShapeToggleGrid({
+        label: tl('pick'),
+        shapes: Object.fromEntries(D.SYMBOLS.map((k) => [k, {}])),
+        value: keep,
+        art: symbolIcon,
+        names: symbolName,
+        formOf,
+        onChange: (list) => {
+          // na ordem em que já estavam; o novo entra no fim, no maior valor
+          const next = [...own.filter((k) => list.includes(k)), ...list.filter((k) => !own.includes(k))].slice(0, D.MAX_RUNGS);
+          const same = next.join() === own.join();
+          own = next;
+          if (same) return update(); // só mexeu na forma
+          history.record();
+          const fresh = opt('glyphs') !== 'own';
+          S.opts.own = next;
+          S.opts.climb = 'all';
+          set('glyphs', 'own');
+          if (fresh || next.length < 3) buildSidebarSoon();
+        },
+      }).el;
+    }
+    /** A ordem deles, do menor pro maior valor. */
+    function orderRow() {
+      const own = S.opts.own || [];
+      if (opt('glyphs') !== 'own' || own.length < 2) return '';
       slot = Math.min(slot, own.length - 1);
       const row = make('div', 'da-ladder');
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', tl('ladder'));
       own.forEach((k, i) => {
         const b = make('button', 'da-rung' + (i === slot ? ' is-on' : ''), symbolIcon(k));
-        b.setAttribute('aria-label', `${tl('ladder')}: ${i + 1}`);
+        b.setAttribute('aria-label', `${symbolName(k)}, ${i + 1}`);
         b.setAttribute('aria-pressed', String(i === slot));
         b.addEventListener('click', () => ((slot = i), buildSidebar()));
         row.append(b);
       });
-      if (own.length < D.MAX_RUNGS) {
-        const plus = make('button', 'da-rung da-plus', '+');
-        plus.title = tl('addStep');
-        plus.setAttribute('aria-label', tl('addStep'));
-        plus.addEventListener('click', () => ((slot = own.length), save([...own, D.SYMBOLS[(D.SYMBOLS.indexOf(own.at(-1)) + 1) % D.SYMBOLS.length]])));
-        row.append(plus);
-      }
-      const act = (text, label, off, go) => {
+      const act = (d, text, label) => {
         const b = make('button', 'da-act', text);
         b.title = label;
         b.setAttribute('aria-label', label);
-        b.disabled = off;
-        b.addEventListener('click', go);
+        b.disabled = !own[slot + d];
+        b.addEventListener('click', () => {
+          const list = [...own];
+          [list[slot], list[slot + d]] = [list[slot + d], list[slot]];
+          slot += d;
+          history.record();
+          S.opts.own = list;
+          (buildSidebar(), update());
+        });
         return b;
       };
-      const move = (d) => () => {
-        const list = [...own];
-        [list[slot], list[slot + d]] = [list[slot + d], list[slot]];
-        slot += d;
-        save(list);
-      };
-      const acts = make('div', 'da-acts', act('‹', tl('left'), slot === 0, move(-1)), act('›', tl('right'), slot === own.length - 1, move(1)), act('×', tl('dropStep'), own.length < 2, () => save(own.filter((_, i) => i !== slot))));
-      const all = make('div', 'da-symbols');
-      all.setAttribute('role', 'group');
-      all.setAttribute('aria-label', tl('pick'));
-      for (const k of D.SYMBOLS) {
-        const b = make('button', 'da-sym' + (own[slot] === k ? ' is-on' : ''), symbolIcon(k));
-        b.setAttribute('aria-label', k.replace('k:', ''));
-        b.addEventListener('click', () => save(own.map((v, i) => (i === slot ? k : v))));
-        all.append(b);
-      }
-      // os sliders do degrau escolhido
-      const formKey = own[slot].startsWith('k:') ? own[slot].slice(2) : D.TWIN[own[slot]] || 's:' + own[slot];
-      const editor = createFormEditor({
-        alone: true,
-        keys: () => [formKey],
-        name: (k) => (k.startsWith('s:') ? tl('ladder') + ' ' + (slot + 1) : t('shape_' + k)),
-        icon: () => symbolIcon(own[slot]),
-        changed: () => {
-          [...row.children].forEach((b, i) => own[i] && b.replaceChildren(symbolIcon(own[i])));
-          update();
-        },
-      });
-      return make('div', 'control', make('div', 'da-filter-top', make('span', 'control-label', tl('ladder')), acts), row, all, editor.el);
+      return make('div', 'control', make('div', 'da-filter-top', make('span', 'control-label', tl('ladder')), make('div', 'da-acts', act(-1, '‹', tl('left')), act(1, '›', tl('right')))), row);
     }
     const formsShown = () => hasForms() || ((parts().native || iconsOn()) && ['kata', 'mix'].includes(opt('glyphs')) && alive('glyphs'));
     /** Os símbolos de um conjunto, como a pessoa os escolheria um por um. */
@@ -840,69 +1041,56 @@ export const dataModule = {
       if (set === 'kata' || set === 'mix') return [0, 1, 2, 3].map((i) => 'k:' + forms[i % forms.length]);
       return set === 'digits' ? ['digit'] : GLYPH_SETS[set];
     };
-    /** Os conjuntos à mostra: cada um com os seus ícones, do menor ao maior valor. */
-    function setTiles(on, start) {
-      const grid = make('div', 'da-sets');
-      grid.setAttribute('role', 'group');
-      grid.setAttribute('aria-label', tl('glyphs'));
-      for (const v of D.SETS) {
-        const list = v === 'mix' ? ['disc', 'nest', 'plus', 'star3'] : rungsOf(v).slice(0, 4);
-        const b = make('button', 'da-set' + (on && opt('glyphs') === v ? ' is-on' : ''), make('span', 'da-set-row', ...list.map((k) => symbolIcon(k))), make('span', 'da-set-name', tl(v === 'own' ? 'ownSet' : v)));
-        b.setAttribute('aria-pressed', String(on && opt('glyphs') === v));
-        b.addEventListener('click', () => {
-          history.record();
-          if (v === 'own' && !S.opts.own?.length) (S.opts.own = rungsOf('own')), (S.opts.climb = 'all');
-          if (!on) S.opts.icons = start; // escolher um conjunto já liga os ícones
-          set('glyphs', v);
-          buildSidebar();
-        });
-        grid.append(b);
-      }
-      return grid;
-    }
+    /** Conjuntos prontos: marcam os ícones na grade de uma vez. */
+    const setPick = () =>
+      createIconSelect({
+        label: tl('glyphs'),
+        value: opt('glyphs'),
+        options: D.SETS.filter((v) => v !== 'own' || opt('glyphs') === 'own').map((v) => ({
+          value: v,
+          label: tl(v === 'own' ? 'ownSet' : v),
+          renderIcon: () => make('span', 'da-set-row', ...(v === 'mix' ? ['disc', 'nest', 'plus', 'star3'] : rungsOf(v).slice(0, 4)).map((k) => symbolIcon(k))),
+        })),
+        onChange: (v) => (history.record(), set('glyphs', v), buildSidebarSoon()),
+      }).el;
     function symbolSection() {
       const p = parts();
       if (!p.native && !canIcon() && !hasForms()) return '';
       const els = [];
       const swaps = (p.body || p.line) && !p.shade && !CHARTS[S.chart].lit;
-      if (!p.native && canIcon()) {
-        els.push(tabs(tl('iconsWhere'), swaps || opt('icons') !== 'swap' ? opt('icons') : 'over', ['none', ...(swaps ? ['swap'] : []), ...(p.hits ? ['over'] : [])].map((v) => ({ value: v, label: tl('ic_' + v) })), (v) => (history.record(), set('icons', v), buildSidebar())));
-      }
+      // o desenho do ponto da própria peça vem antes de qualquer ícone
+      els.push(...setRows().filter(([k]) => ofIcon(k)).map(([, go]) => go()));
+      // uma chave só: liga e as peças viram ícones (ou ganham um, nas peças de luz)
+      if (!p.native && canIcon() && (!hasForms() || opt('icons') !== 'none')) els.push(createToggleSwitch({ label: tl(swaps ? 'useIcons' : 'addIcons'), value: opt('icons') !== 'none', onChange: (v) => (history.record(), set('icons', v ? (swaps ? 'swap' : 'over') : 'none'), buildSidebar()) }).el);
       const on = p.native || iconsOn();
-      if (!on && canIcon()) els.push(setTiles(false, swaps ? 'swap' : 'over'));
       if (on && (iconsOn() || alive('glyphs'))) {
-        els.push(setTiles(true));
-        if (opt('glyphs') === 'own') els.push(ladder());
-        else els.push(createButton({
-          label: tl('oneByOne'),
-          onClick: () => {
-            history.record();
-            // parte dos ícones que já estão na arte
-            S.opts.own = rungsOf(opt('glyphs')).filter((k) => D.SYMBOLS.includes(k)).slice(0, D.MAX_RUNGS);
-            if (!S.opts.own.length) S.opts.own = ['bit', 'disc', 'k:asterisk', 'k:burst', 'full'];
-            S.opts.climb = 'all';
-            set('glyphs', 'own');
-            buildSidebar();
-          },
-        }).el);
+        els.push(setPick());
+        if (!formsShown()) els.push(iconGrid());
       }
       if (formsShown()) els.push(formsGrid());
       if (inCells()) els.push(tabs(tl('cells'), S.cells, ['scale', 'full', 'tile'].map((v) => ({ value: v, label: tl(v) })), (v) => own('cells', v)));
       if (S.chart === 'letters') els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
+      const amount = [];
+      if (S.chart !== 'picto' && hasIcons() && (alive('cell') || iconsOn())) amount.push(cellSlider(true));
       if (iconsOn()) {
-        els.push(slide('iconSize', tl('iconSize'), { soft: true }));
-        if (opt('icons') === 'over' || CHARTS[S.chart].lit) els.push(whole('iconTop', tl('iconTop'), String, { soft: true }), choose('iconC', tl('iconC'), D.OPTS.iconC.map((v) => ({ value: v, label: tl('iC_' + v) }))));
+        if (opt('icons') === 'over' || CHARTS[S.chart].lit) amount.unshift(whole('iconTop', tl('iconTop'), String, { soft: true }));
+        amount.push(slide('iconSize', tl('iconSize'), { soft: true }));
+        if (opt('icons') === 'over' || CHARTS[S.chart].lit) amount.push(choose('iconC', tl('iconC'), D.OPTS.iconC.map((v) => ({ value: v, label: tl('iC_' + v) }))));
+        if (swaps && p.hits) amount.push(tabs(tl('iconsWhere'), opt('icons'), ['swap', 'over'].map((v) => ({ value: v, label: tl('ic_' + v) })), (v) => (history.record(), set('icons', v), buildSidebar())));
       }
-      if (hasIcons() && (alive('cell') || iconsOn())) els.push(cellSlider());
+      // quantos e de que tamanho: logo depois da chave, antes da lista de ícones
+      const at = els.findIndex((e) => e.classList.contains('control-icon-select'));
+      els.splice(at < 0 ? els.length : at, 0, ...amount);
       if (on) {
         const more = [];
+        more.push(orderRow());
         if (alive('climb')) more.push(tabs(tl('climb'), opt('climb'), ['color', 'all'].map((v) => ({ value: v, label: tl('climb_' + v) })), (v) => (history.record(), set('climb', v), buildSidebar())));
         if (alive('symbolBy')) more.push(choose('symbolBy', tl('symbolBy'), byList()));
         if (alive('symbolCurve')) more.push(slide('symbolCurve', tl('symbolCurve'), { soft: true }));
         if (alive('steps')) more.push(whole('steps', tl('stepsN')));
-        if (alive('order')) more.push(whole('order', tl('order')));
+        if (alive('order')) more.push(createButton({ label: tl('order'), onClick: () => (history.record(), set('order', (opt('order') + 1) % (D.OPTS.order[1] + 1))) }).el);
         if (alive('warp')) more.push(slide('warp', tl('warp')));
-        if (more.length) els.push(fold('which', tl('whichIcon'), () => more));
+        if (more.filter(Boolean).length) els.push(fold('which', tl('whichIcon'), () => more.filter(Boolean)));
         els.push(...spanFolds());
       }
       return els.length ? createSection(tl('iconsT'), els, { id: 'da-symbols' }) : '';
@@ -945,11 +1133,33 @@ export const dataModule = {
     /** A nuvem de pontos com pouca linha vira grupos soltos, vistos de frente. */
     const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
     const cam = () => cameraOf(S, isGroups() || (S.chart === 'strands' && ['fan', 'river'].includes(opt('strand'))) ? new Set(['spin', 'lean', 'orbit']) : undefined);
+    /** As composições da colcha, cada uma mostrada como ela é. */
+    function planTiles() {
+      const grid = make('div', 'da-tiles da-plans');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', tl('plan'));
+      for (let i = 0; i <= D.OPTS.plan[1]; i++) {
+        const b = make('button', 'da-tile' + (opt('plan') === i ? ' is-on' : ''));
+        const key = 'plan' + i + thumbKey(S.chart);
+        const c = thumbs.get(key)?.c || make('canvas');
+        if (!thumbs.has(key)) {
+          c.width = 240;
+          c.height = 148;
+          queue.push({ c, b, key, chart: S.chart, more: { chart: S.chart, opts: { plan: i }, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO } });
+        }
+        b.setAttribute('aria-pressed', String(opt('plan') === i));
+        b.append(c, make('span', '', String(i + 1)));
+        b.addEventListener('click', () => (history.record(), set('plan', i), buildSidebar()));
+        grid.append(b);
+      }
+      return make('div', 'control', make('span', 'control-label', tl('plan')), grid);
+    }
     /** Os ajustes que este gráfico tem, na ordem dele: [nome, monta]. */
     function setRows() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
-        plan: () => whole('plan', tl('plan'), (v) => String(v + 1)),
+        plan: planTiles,
+        perRow: () => whole('perRow', tl('perRow'), auto0),
         gap: () => slide('gap', tl('gap')), round: () => createSlider({ label: tl('round1'), min: 0, max: 100, step: 1, value: Math.round(S.round * 100), formatValue: pc, onChange: (v) => ((S.round = v / 100), update()) }).el,
         smooth: () => flip('smooth', tl('smooth')), mirror: () => flip('mirror', tl('mirror')), tidy: () => slide('tidy', tl('tidy')), spin: () => createDial({ label: tl('spin'), min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el, bend: () => slide('bend', tl('bend'), { soft: true }),
         weight: () => slide('weight', tl('weight'), { soft: true }), hole: () => slide('hole', tl('hole')), curve: () => flip('curve', tl('curveOn')), zero: () => flip('zero', tl('zero')),
@@ -976,12 +1186,21 @@ export const dataModule = {
       });
       for (const k of ['density', 'tall', 'zoom', 'sheer', 'trail', 'melt']) list[k] = () => slide(k, tl(k), { soft: true });
       for (const k of LAMPS) list[k] = () => lamp(k, tl(k));
-      for (const k of ['panX', 'panY', 'focus', 'loupeSize']) list[k] = () => slide(k, tl(k));
+      list.loupeSize = () => slide('loupeSize', tl('loupeSize'));
+      // o lugar é um só, nos dois sentidos
+      const axis = (k) => ({ min: -100, max: 100, step: 1, value: Math.round(opt(k) * 100), def: 0, unit: '%' });
+      list.panX = () => createPad({ label: tl('camPlace'), x: axis('panX'), y: axis('panY'), down: true, onChange: (x, y) => ((S.opts.panX = x / 100), (S.opts.panY = y / 100), update()) }).el;
+      list.panY = null;
+      list.focus = () => (opt('blur') > 0 ? make('div', 'ob-stack', ...focusEls(() => opt('focus'), (v) => (S.opts.focus = v))) : '');
       list.zoomIn = () => slide('zoomIn', tl('zoomIn'), { by: 10, show: (v) => `${v / 10}×` });
-      if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => range(tl('sizeT'), 'sizeLo', 'sizeHi', { soft: true }), sizeHi: null });
+      if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => range(tl('dotSpan'), 'sizeLo', 'sizeHi', { soft: true }), sizeHi: null });
       // peça de luz: o nome diz o que muda nela, e o limite para onde deixa de mudar
       for (const k of Object.keys(PIECES[S.chart] || {})) {
         const p = pieceOption(S.chart, k);
+        if (D.OPTS[k] === true) {
+          list[k] = () => createToggleSwitch({ label: p.name, value: !!opt(k), onChange: (v) => set(k, v) }).el;
+          continue;
+        }
         const quits = (LAMPS.includes(k) || k === 'bend') && !(p.range?.[0] > 0);
         if (quits) {
           list[k] = () => lamp(k, p.name, p.range ? { rule: p.range } : {});
@@ -994,77 +1213,203 @@ export const dataModule = {
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
       return [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => [k, list[k]]);
     }
+    const DATA = new Set(['zero', 'scale', 'log', 'goal', 'bins', 'trend', 'pieces', 'area', 'apart']);
+    const PLACE = new Set(['plan', 'gap', 'mirror', 'tidy', 'zoom', 'panX', 'panY']);
+    const named = (k) => !!PIECES[S.chart]?.[k]; // a peça deu outro sentido pra ele
+    const ofData = (k) => DATA.has(k) && !named(k);
+    const ofPlace = (k) => PLACE.has(k) && !named(k);
+    const ofIcon = (k) => k === 'dots' || k === 'perRow' || k === 'figure' || (S.chart === 'cosmos' && (k === 'weight' || k === 'sizeLo'));
+    const ofLight = (k) => !!CHARTS[S.chart].lit && LIGHTS.has(k);
+    /** O desenho do gráfico: quantidade primeiro, depois a forma, a textura e o traço. */
     function setSection() {
-      const lit = CHARTS[S.chart].lit;
-      const els = setRows().filter(([k]) => !lit || !LIGHTS.has(k)).map(([, go]) => go());
-      if (lit && alive('cell') && !iconsOn()) els.push(cellSlider());
-      if ((uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart)) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
-      if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
-      if (!parts().native && !iconsOn() && !lit) els.push(...spanFolds());
+      const rows = setRows().filter(([k]) => !ofData(k) && !ofPlace(k) && !ofIcon(k) && !ofLight(k));
+      const COUNT = ['turns', 'rills', 'levels', 'folds', 'bands', 'density'];
+      rows.sort(([a], [b]) => COUNT.includes(b) - COUNT.includes(a));
+      const els = [make('p', 'da-size', chartName(S.chart))];
+      // só linhas: não tem área pra encher de pontos
+      if (!['chord', 'parallel'].includes(S.chart) && !hasIcons() && (isArt() ? alive('cell') : !['flat', 'fade', 'photo'].includes(fillKind()))) els.push(cellSlider());
+      els.push(...rows.map(([, go]) => go()));
+      const fill = fillFold();
+      if (fill) els.push(fill);
+      if (!parts().native && !iconsOn() && !CHARTS[S.chart].lit) els.push(...spanFolds());
       els.push(...strokeFolds());
-      return els.length ? createSection(`${tl('set')}: ${chartName(S.chart)}`, els, { id: 'da-set' }) : null;
+      return createSection(tl('drawT'), els, { id: 'da-draw' });
+    }
+
+    /** A folha: formato, câmera, onde fica o título, margem e painéis. */
+    function layoutSection() {
+      const frame = createFrameTilePicker({
+        options: frameOptions(), value: isFull() ? 'full' : S.format,
+        onChange: (v) => {
+          S.format = v;
+          if (v === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
+          buildSidebar();
+          withViewTransition(() => (relayout(), history.recordSoon()), { element: wrap, name: 'format-preview' });
+        },
+      });
+      const els = [frame.el, ...spaceFolds()];
+      if (S.heads) els.push(fold('l-head', tl('headPlace'), () => [
+        choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true),
+        ...(opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
+        tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
+      ], tl('cover_' + opt('cover'))));
+      els.push(fold('l-place', tl('spaceT'), () => [
+        slide('margin', tl('margin'), { soft: true }),
+        ...setRows().filter(([k]) => ofPlace(k)).map(([, go]) => go()),
+        createPad({ label: tl('shiftT'), x: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftX') * 100), def: 0, unit: '%' }, y: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftY') * 100), def: 0, unit: '%' }, down: true, onChange: (x, y) => ((S.opts.shiftX = x / 100), (S.opts.shiftY = y / 100), update()) }).el,
+      ]), ...aidFolds());
+      return createSection(tl('layoutT'), els, { id: 'da-layout' });
     }
 
     const showWords = (k, v) => (history.record(), (S[k] = v), pickText(null), buildSidebar(), update());
-    /** O que se lê na peça, em duas chaves: some tudo e volta tudo, sem apagar nada. */
-    const wordRows = () => ['heads', 'tags'].map((k) => createToggleSwitch({ label: tl(k), value: S[k], onChange: (v) => showWords(k, v) }).el);
-
-    function textSection() {
-      const field = (k, label, most = 300, area) => {
-        const i = make(area ? 'textarea' : 'input', area ? 'control-textarea' : 'preset-name-input');
-        i.maxLength = most;
-        i.value = k === 'prefix' || k === 'suffix' ? S[k] : headNow(k);
-        if (area) i.rows = 2;
-        if (k === 'prefix' || k === 'suffix') i.placeholder = k === 'prefix' ? 'R$' : '%';
-        i.addEventListener('input', () => ((S[k] = i.value), update()));
-        return make('label', 'control', make('span', 'control-label', label), i);
+    const wordSwitch = (k) => createToggleSwitch({ label: tl(k === 'heads' ? 'showHeads' : 'showTags'), value: S[k], onChange: (v) => showWords(k, v) }).el;
+    const field = (k, label, most = 300, area) => {
+      const i = make(area ? 'textarea' : 'input', area ? 'control-textarea' : 'preset-name-input');
+      i.maxLength = most;
+      i.dataset.field = k;
+      i.value = k === 'prefix' || k === 'suffix' ? S[k] : headNow(k);
+      if (area) i.rows = 2;
+      if (k === 'prefix' || k === 'suffix') i.placeholder = k === 'prefix' ? 'R$' : '%';
+      i.addEventListener('input', () => ((S[k] = i.value), update()));
+      return make('label', 'control', make('span', 'control-label', label), i);
+    };
+    function wordEls() {
+      const els = [wordSwitch('heads')];
+      if (S.heads) els.push(field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit')), hint(tl('textTip')));
+      if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
+      return els;
+    }
+    function numberEls() {
+      const els = [wordSwitch('tags')];
+      if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')));
+      return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
+    }
+    /** Bolinhas de cor: a de sempre, a do texto e as do tema. */
+    function inkDots(now, go) {
+      const row = make('div', 'da-bar-colors');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', tl('edColor'));
+      const ink = inks(...colorsNow());
+      const dyes = ink.list.slice(0, 8).map((c, i) => ['c' + i, c]);
+      const again = dyes.some(([v, c]) => String(c).toLowerCase() === String(ink.fg).toLowerCase() && now !== 'fg');
+      [['auto', ''], ...(again ? [] : [['fg', ink.fg]]), ...dyes].forEach(([v, color]) => {
+        const b = make('button', 'da-dot' + (v === 'auto' ? ' is-auto' : '') + (now === v ? ' is-on' : ''));
+        if (color) b.style.background = color;
+        b.title = v === 'auto' ? tl('auto') : color;
+        b.setAttribute('aria-label', `${tl('edColor')}: ${b.title}`);
+        b.setAttribute('aria-pressed', String(now === v));
+        b.addEventListener('click', () => {
+          history.record();
+          for (const x of row.children) (x.classList.toggle('is-on', x === b), x.setAttribute('aria-pressed', String(x === b)));
+          go(v);
+        });
+        row.append(b);
+      });
+      return row;
+    }
+    const fontList = (none) => [
+      { value: '', label: none },
+      ...Object.keys(SYSTEM_FONTS).map((k) => ({ value: 'sys:' + k, label: tl('sys_' + k) })),
+      ...ownFonts().map((n) => ({ value: 'own:' + n, label: n })),
+      ...localFonts().filter((n) => !ownFonts().includes(n)).map((n) => ({ value: 'pc:' + n, label: n, group: tl('pcFonts') })),
+    ];
+    /** A escolha de fonte, com os dois jeitos de trazer outra logo embaixo. */
+    function fontPicker(value, none, go, weight = 400) {
+      const take = async (v) => {
+        if (!v.startsWith('pc:')) return go(v);
+        try {
+          go(await takeLocalFont(v.slice(3), weight));
+        } catch (err) {
+          console.warn('Dataviz: fonte', err);
+          showToast(tl('fontBad'), { kind: 'error' });
+        }
       };
-      const fontList = (none) => [{ value: '', label: none }, ...ownFonts().map((n) => ({ value: 'own:' + n, label: n }))];
+      const row = make('div', 'da-two', ...fontAdder(go));
+      if (canListFonts() && !localFonts().length) row.append(createButton({
+        label: tl('pcAdd'),
+        onClick: async () => {
+          try {
+            const list = await findLocalFonts();
+            showToast(list.length ? tl('pcFound')(list.length) : tl('pcNone'));
+            buildSidebar();
+          } catch (err) {
+            console.warn('Dataviz: fontes', err);
+            showToast(tl('pcNone'), { kind: 'error' });
+          }
+        },
+      }).el);
+      return [createSelect({ label: tl('edFont'), value, options: fontList(none), onChange: take }).el, row];
+    }
+    /** Botão de trazer uma fonte do computador; quem pediu recebe o nome dela. */
+    function fontAdder(go) {
       const file = make('input');
-      file.type = 'file';
-      file.accept = '.ttf,.otf,.woff,.woff2';
-      file.hidden = true;
+      Object.assign(file, { type: 'file', accept: '.ttf,.otf,.woff,.woff2', hidden: true });
       file.addEventListener('change', async () => {
         try {
-          const v = await addFont(file.files[0]);
-          (history.record(), (S.font = v), buildSidebar(), update());
+          go(await addFont(file.files[0]));
         } catch (err) {
           console.warn('Dataviz: fonte', err);
           showToast(tl('fontBad'), { kind: 'error' });
         }
       });
-      const els = [
-        ...wordRows(),
-        ...(S.heads ? [field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit'))] : []),
-        make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12)),
-        ...(S.heads ? [choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true)] : []),
-        ...(S.heads && opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
-        ...(S.heads || S.tags ? [hint(tl('textTip'))] : []),
-        fold('type', tl('fontsT'), () => [
-          createSelect({ label: tl('titleFont'), value: S.titleFont, options: fontList(tl('auto')), onChange: (v) => (history.record(), (S.titleFont = v), update()) }).el,
-          createSelect({ label: tl('font'), value: S.font, options: fontList('Space Grotesk'), onChange: (v) => (history.record(), (S.font = v), update()) }).el,
-          createButton({ label: tl('addFont'), onClick: () => file.click() }).el, file,
-          slide('titleSize', tl('titleSize'), { soft: true }), whole('titleWeight', tl('titleWeight'), String, { step: 100 }), slide('titleGap', tl('titleGap')),
-          slide('subSize', tl('subSize'), { soft: true }), slide('textSize', tl('textSize'), { soft: true }), slide('legendSize', tl('legendSize'), { soft: true }), slide('sourceSize', tl('sourceSize'), { soft: true }),
+      return [createButton({ label: tl('addFont'), onClick: () => file.click() }).el, file];
+    }
+    /** Só letra: escolhe qual texto, e embaixo está tudo dele. */
+    function fontSection() {
+      const there = new Set([...(parts().texts || []), ...eng.textKinds()]);
+      const list = TEXTS.filter((k) => there.has(k) && (['title', 'sub', 'source', 'fact'].includes(k) ? S.heads : S.tags));
+      const all = createToggleSwitch({ label: tl('showAll'), value: S.heads || S.tags, onChange: (v) => (history.record(), (S.heads = S.tags = v), pickText(null), buildSidebar(), update()) }).el;
+      if (!list.length) return createSection(tl('fontTab'), [all, hint(tl('noWords'))], { id: 'da-fonts' });
+      if (!list.includes(open.text)) open.text = list[0];
+      const k = open.text;
+      const chips = make('div', 'da-chips');
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', tl('whichText'));
+      for (const v of list) {
+        const b = make('button', 'da-chip' + (v === k ? ' is-on' : ''), tl('tx_' + v));
+        b.setAttribute('aria-pressed', String(v === k));
+        b.addEventListener('click', () => ((open.text = v), buildSidebar()));
+        chips.append(b);
+      }
+      const font = fontKey(k);
+      const setFont = (v) => (history.record(), (S[font] = v), buildSidebar(), update());
+      const sides = (key, auto) => tabs(tl('align'), opt(key), [...(auto ? ['auto'] : []), 'l', 'c', 'r'].map((v) => ({ value: v, label: tl(v === 'auto' ? 'sameTitle' : 'a' + v) })), (v) => (history.record(), set(key, v)));
+      const build = {
+        // o mesmo número da caixa em cima da arte: o que foi puxado na mão conta junto
+        Size: () => slide(k + 'Size', tl('edSize'), { soft: true, get: () => opt(k + 'Size') * (S.edits[k]?.s || 1), put: (v) => { delete S.edits[k]?.s; set(k + 'Size', v); } }),
+        Weight: () => whole(k + 'Weight', tl('edWeight'), (v) => (v < 300 ? tl('auto') : String(v)), { step: 100, single: true }),
+        Gap: () => slide(k + 'Gap', tl('titleGap')),
+        Lead: () => slide(k + 'Lead', tl('edLead')),
+        Wide: () => slide(k + 'Wide', tl('edWide')),
+        Lines: () => whole('subLines', tl('edLines')),
+        Align: () => (k === 'title' ? sides('align') : sides(k + 'Align', true)),
+        C: () => make('div', 'control', make('span', 'control-label', tl('edColor')), inkDots(opt(k + 'C'), (v) => set(k + 'C', v))),
+      };
+      return createSection(tl('fontTab'), [
+        all,
+        make('div', 'control', make('span', 'control-label', tl('whichText')), chips),
+        ...fontPicker(S[font], k === 'title' || !S.font ? 'Space Grotesk' : tl('auto'), setFont, k === 'title' ? opt('titleWeight') : 400),
+        ...HAS[k].map((x) => build[x]()),
+        fold('t-all', tl('allTexts'), () => [
+          createSelect({ label: tl('edFont'), value: S.font, options: fontList('Space Grotesk'), onChange: (v) => (history.record(), (S.font = v), buildSidebar(), update()) }).el,
+          slide('textSize', tl('edSize'), { soft: true }),
+          createToggleSwitch({ label: tl('crisp'), value: S.crisp, onChange: (v) => ((S.crisp = v), update()) }).el,
         ]),
-        fold('place', tl('placeT'), () => [
-          tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
-          slide('margin', tl('margin'), { soft: true }), createPad({ label: tl('shiftT'), x: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftX') * 100), def: 0, unit: '%' }, y: { min: -50, max: 50, step: 1, value: Math.round(opt('shiftY') * 100), def: 0, unit: '%' }, down: true, onChange: (x, y) => ((S.opts.shiftX = x / 100), (S.opts.shiftY = y / 100), update()) }).el,
-        ]),
-        ...(S.tags ? [flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')), ...(parts().guide ? [slide('guide', tl('guide'), { show: (v) => (v ? `${v}%` : tl('none')) })] : [])] : []),
-      ];
-      if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
-      return createSection(tl('text'), els, { id: 'da-text' });
+        hint(tl('oneText')),
+      ], { id: 'da-fonts' });
     }
 
     /** Painéis em volta da peça, ligados a ela por linhas. */
-    function aidSection() {
+    function aidFolds() {
       const where = opt('aid');
-      const els = [tabs(tl('aidWhere'), where, ['none', 'side', 'foot', 'both'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aid', v), buildSidebar()))];
+      const main = [tabs(tl('aidWhere'), where, ['none', 'side', 'foot', 'both'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aid', v), buildSidebar()))];
+      const els = [];
       if (where !== 'none') {
-        els.push(
+        main.push(
           tabs(tl('aidLook'), opt('aidLook'), ['hud', 'clean'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aidLook', v), buildSidebar())),
           slide('aidSize', tl('aidSize')),
+        );
+        els.push(
           fold('links', tl('links'), () => [
             whole('links', tl('linksN'), (v) => (v ? String(v) : tl('none'))),
             choose('linkBy', tl('linkBy'), ['high', 'low', 'both', 'middle'].map((v) => ({ value: v, label: tl('l_' + v) }))),
@@ -1073,9 +1418,7 @@ export const dataModule = {
           fold('panels', tl('aidPanels'), () => [...['Sum', 'Dist', 'Wave', 'Dial', 'Track'].map((k) => flip('aid' + k, tl('aid' + k))), ...(opt('aidLook') === 'hud' ? [flip('aidFrame', tl('aidFrame'))] : [])]),
         );
       }
-      // a faixa vale mesmo sem painel
-      els.push(range(tl('cutT'), 'cutLo', 'cutHi', { names: [tl('cutLo'), tl('cutHi')] }));
-      return createSection(tl('aid'), els, { id: 'da-aid' });
+      return [fold('l-aid', tl('aid'), () => main, tl('aid_' + where)), ...els];
     }
     // ---- câmera e 3D
     let orbit = null;
@@ -1157,23 +1500,26 @@ export const dataModule = {
         const axis = (k) => ({ min: -100, max: 100, step: 1, value: Math.round(c.get(k) * 100), def: 0, unit: '%' });
         fine.push(createPad({ label: tl('camPlace'), x: axis('panX'), y: axis('panY'), down: true, onChange: (x, y) => (c.put('panX', x / 100), c.put('panY', y / 100), pill.paint(), update()) }).el);
       }
-      if (fine.length) els.push(fold('fine', tl('fineCam'), () => fine));
-      return els;
+      return [...els, ...fine];
     }
-    function spaceSection() {
+    function spaceFolds() {
       const z = S.space;
       const c = cam();
       const own = CHARTS[S.chart].own3;
       orbit = zoomBar = null;
       if (own) {
-        if (!c) return '';
-        return createSection(tl('camera'), [...cameraEls(c), ...(c.orbits ? [flip('orbit', tl('orbit'))] : [])], { id: 'da-3d' });
+        if (!c) return [];
+        return [fold('l-cam', tl('camera'), () => [...cameraEls(c), ...(c.orbits ? [flip('orbit', tl('orbit'))] : [])])];
       }
-      const els = [createToggleSwitch({ label: tl('threeOn'), value: z.on, onChange: (v) => put3('on', v) }).el];
-      if (z.on) {
+      const els = [];
+      const main = () => {
         const list = [['none', 'still'], ['sway', 'sway'], ['full', 'full3']];
-        els.push(...cameraEls(c), tabs(tl('move3'), z.move, list.map(([v, k]) => ({ value: v, label: tl(k) })), (v) => put3('move', v)));
-        if (z.move === 'sway') els.push(space('swing', tl('swing'), { by: 1, show: (v) => `${v}°` }));
+        const sw = createToggleSwitch({ label: tl('threeOn'), value: z.on, onChange: (v) => put3('on', v) }).el;
+        if (!z.on) return [sw];
+        return [sw, ...cameraEls(c), tabs(tl('move3'), z.move, list.map(([v, k]) => ({ value: v, label: tl(k) })), (v) => put3('move', v)),
+          ...(z.move === 'sway' ? [space('swing', tl('swing'), { by: 1, show: (v) => `${v}°` })] : [])];
+      };
+      if (z.on) {
         els.push(
           fold('rise', tl('height'), () => [
             space('height', tl('height'), { soft: true }),
@@ -1187,11 +1533,11 @@ export const dataModule = {
           fold('deep', tl('deep'), () => [
             maybe('fog', tl('fog'), 0, 0.5),
             maybe('blur', tl('blur'), 0, 24, { by: 1, show: String }),
-            ...(z.blur ? [space('focus', tl('focus'))] : []),
+            ...(z.blur ? [make('div', 'ob-stack', ...focusEls(() => S.space.focus, (v) => (S.space.focus = v)))] : []),
           ], z.fog || z.blur ? tl('on') : tl('none')),
         );
       }
-      return createSection(tl('three'), els, { id: 'da-3d' });
+      return [fold('l-cam', tl('three'), main, tl(z.on ? 'on' : 'none')), ...els];
     }
 
     /** A barrinha em cima da arte: 2D ou 3D, a vista e o zoom. */
@@ -1444,25 +1790,9 @@ export const dataModule = {
       cleanTheme?.();
       cleanTheme = null;
       sidebar.innerHTML = '';
-      const frame = createFrameTilePicker({
-        options: frameOptions(), value: isFull() ? 'full' : S.format,
-        onChange: (v) => {
-          S.format = v;
-          buildSidebar();
-          withViewTransition(() => (relayout(), history.recordSoon()), { element: wrap, name: 'format-preview' });
-        },
-      });
-      sidebar.append(createSection(t('formatSectionTitle'), [frame.el], { id: 'format' }));
-      if (themes) {
-        const theme = createPatternTheme({ themes, onChange: () => (buildSidebar(), update()) });
-        cleanTheme = theme.destroy;
-        sidebar.append(createSection(t('themeSectionTitle'), [theme.el], { id: 'theme' }));
-      }
-      const charts = chartSection();
-      // na ordem de quem faz: o gráfico, os ícones, a textura, o ajuste fino, a letra
-      sidebar.append(looksSection(), sourceSection(), charts, symbolSection(), fillSection(), setSection() || '', textSection(), aidSection(), colorSection(), lightSection(), spaceSection(), motionSection());
+      sidebar.append(modelSection(), sourceSection(), layoutSection(), setSection(), symbolSection(), colorSection(), fontSection(),
+        motionSection(), createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: isMoving, title: tl('effectsT'), always: true, extra: [lightFold()].filter(Boolean) }), picker);
       startThumbs();
-      sidebar.append(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: isMoving, extra: [createToggleSwitch({ label: tl('crisp'), value: S.crisp, onChange: (v) => ((S.crisp = v), update()) }).el] }), picker);
 
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
       const wasBusy = recBtn?.el.classList.contains('vt-recording');
@@ -1481,9 +1811,8 @@ export const dataModule = {
         },
       });
       const gifBtn = createGifButton({ canvas: () => canvas, name: () => `kata-dataviz-${S.chart}`, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
-      const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
+      const dock = createDock({ history, lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
       sidebar.append(dock);
-      arrangePanel(sidebar, createSection);
       exportSection = createExportSection({
         ratio: ratioNow, video: true, toTexture: (long) => eng.exportPNG(long), clear: true,
         extra: createOuts({
@@ -1492,7 +1821,8 @@ export const dataModule = {
           record: async () => (setMoving(), (await eng.recordLoop(videoSize(ratioNow()), null, true))?.blob),
         }),
       });
-      sidebar.append(exportSection.el);
+      dock.before(exportSection.el);
+      tabPanel(sidebar, { id: 'data', now: open.tab, onShow: (k) => (k !== open.tab && !document.body.classList.contains('phone-ui') && (pickText(null), dropPiece()), (open.tab = k)) });
       history.refresh();
       sidebar.scrollTop = top;
       pill.paint();
@@ -1514,18 +1844,27 @@ export const dataModule = {
     let over = null;
     function mark() {
       const list = [];
-      if (over && over.id !== chosen) list.push(outline(over, 'da-over'));
-      const hit = chosen && eng.textAt(0, 0, chosen);
-      if (hit) list.push(outline(hit, 'da-on'));
+      if (over && over.id !== chosen) for (const corners of eng.linesOf(over.id)) list.push(outline({ corners }, 'da-over'));
+      if (chosen) for (const corners of eng.linesOf(chosen)) list.push(outline({ corners }, 'da-on'));
       veil.replaceChildren(...list);
     }
     const edit = (more) => {
       S.edits[chosen] = { ...S.edits[chosen], ...more };
       update();
     };
+    /** No celular a caixa sai da arte (que encolhe) e o painel dá lugar a ela. */
+    function seatBar(show) {
+      const phone = document.body.classList.contains('phone-ui');
+      const home = phone ? document.body : wrap;
+      if (bar.parentNode !== home) home.append(bar);
+      if (show && phone) document.querySelector('.ps-bar .is-on')?.click();
+    }
     function pickText(id) {
+      if (id && id !== chosen) seatBar(true);
       chosen = id;
       over = null;
+      piece = null;
+      bar.classList.remove('is-piece');
       bar.hidden = !id;
       if (!id) return void veil.replaceChildren();
       const hit = eng.textAt(0, 0, id);
@@ -1539,23 +1878,45 @@ export const dataModule = {
       text.addEventListener('input', () => {
         if (!head) return edit({ t: text.value });
         S[id] = text.value;
-        const field = [...sidebar.querySelectorAll('[data-section-id="da-text"] .control > input, [data-section-id="da-text"] textarea')][['title', 'sub', 'source'].indexOf(id)];
+        const field = sidebar.querySelector(`[data-field="${id}"]`);
         if (field) field.value = text.value;
         update();
       });
-      const size = createSlider({ label: tl('edSize'), min: 20, max: 600, step: 1, soft: true, def: 100, value: Math.round((e().s || 1) * 100), formatValue: pc, onChange: (v) => edit({ s: v / 100 }) }).el;
+      const same = (k, v) => {
+        for (const x of [k === 'Size' ? 's' : k === 'Weight' ? 'w' : 'g']) delete S.edits[id]?.[x];
+        S.opts[id + k] = v;
+        update();
+        if (open.tab === 'da-fonts' && open.text === id) buildSidebarSoon();
+      };
+      const size = head
+        ? slide(id + 'Size', tl('edSize'), { soft: true, get: () => opt(id + 'Size') * (e().s || 1), put: (v) => same('Size', v) })
+        : createSlider({ label: tl('edSize'), min: 20, max: 600, step: 1, soft: true, def: 100, value: Math.round((e().s || 1) * 100), formatValue: pc, onChange: (v) => edit({ s: v / 100 }) }).el;
       const turn = createDial({ label: tl('edTurn'), min: -180, max: 180, value: e().r || 0, def: 0, onChange: (v) => edit({ r: v }) }).el;
-      const chips = make('div', 'da-bar-colors');
-      chips.setAttribute('role', 'group');
-      chips.setAttribute('aria-label', tl('edColor'));
-      const ink = inks(...colorsNow());
-      [['fg', ink.fg], ...ink.list.map((c, i) => [i, c])].slice(0, 9).forEach(([c, color]) => {
-        const b = make('button', 'da-dot' + ((e().c ?? 'fg') === c ? ' is-on' : ''));
-        b.style.background = color;
-        b.setAttribute('aria-label', `${tl('edColor')} ${color}`);
-        b.addEventListener('click', () => (history.record(), edit({ c }), chips.querySelector('.is-on')?.classList.remove('is-on'), b.classList.add('is-on')));
-        chips.append(b);
+      const chips = inkDots(e().c == null ? 'auto' : typeof e().c === 'number' ? 'c' + e().c : e().c, (v) => {
+        if (v !== 'auto') return edit({ c: v === 'fg' ? v : Number(v.slice(1)) });
+        delete S.edits[id]?.c;
+        update();
       });
+      if (TEXTS.includes(hit.kind) && open.text !== hit.kind) {
+        open.text = hit.kind;
+        if (open.tab === 'da-fonts') buildSidebar();
+      }
+      /** O resto da letra, só deste texto. */
+      const letter = () => {
+        const setFont = (v) => {
+          history.record();
+          if (head) (delete S.edits[id]?.f, (S[fontKey(id)] = v), update(), buildSidebarSoon());
+          else edit({ f: v });
+          pickText(id);
+        };
+        const sides = head ? [] : [tabs(tl('align'), e().al || hit.al, ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), edit({ al: v })))];
+        return [
+          make('div', 'da-bar-row da-bar-sliders', createSelect({ label: tl('edFont'), value: e().f || (head ? S[fontKey(id)] : ''), options: fontList(tl('auto')).filter((x) => !x.value.startsWith('pc:')), onChange: setFont }).el, ...sides),
+          make('div', 'da-bar-row da-bar-sliders',
+            createSlider({ label: tl('edWeight'), single: true, min: 300, max: 700, step: 100, value: e().w || hit.w, onChange: (v) => (head ? same('Weight', v) : edit({ w: v })) }).el,
+            createSlider({ label: tl('titleGap'), min: head ? Math.round(D.OPTS[id + 'Gap'][0] * 100) : -12, max: head ? Math.round(D.OPTS[id + 'Gap'][1] * 100) : 80, step: 1, value: Math.round((e().g ?? hit.gap) * 100), formatValue: pc, onChange: (v) => (head ? same('Gap', v / 100) : edit({ g: v / 100 })) }).el),
+        ];
+      };
       const small = (label, go, cls = '') => {
         const b = make('button', 'da-bar-btn ' + cls, label);
         b.addEventListener('click', go);
@@ -1564,11 +1925,62 @@ export const dataModule = {
       bar.replaceChildren(
         make('div', 'da-bar-row', text, small('×', () => pickText(null), 'is-close')),
         make('div', 'da-bar-row da-bar-sliders', size, turn),
-        make('div', 'da-bar-row', chips, small(tl('back'), () => { history.record(); delete S.edits[id]; if (head) S[id] = null; update(); buildSidebar(); requestAnimationFrame(() => requestAnimationFrame(() => pickText(id))); }), small(tl('hide'), hideText))
+        ...(open.item ? letter() : []),
+        make('div', 'da-bar-row', chips, small(tl(open.item ? 'edLess' : 'edMore'), () => ((open.item = !open.item), pickText(id))), small(tl('back'), () => { history.record(); delete S.edits[id]; if (head) S[id] = null; update(); buildSidebar(); requestAnimationFrame(() => requestAnimationFrame(() => pickText(id))); }), small(tl('hide'), hideText))
       );
       bar.querySelector('.is-close').setAttribute('aria-label', tl('close'));
       bar.classList.toggle('is-low', hit.corners[0][1] < 0.5);
       mark();
+    }
+    /** Uma peça da arte: o valor dela, a cor e o ícone. Só dela ou do grupo todo. */
+    let piece = null;
+    function pickPiece(m, y, scope) {
+      const [name, group, value] = infoOf(m);
+      if (chosen) pickText(null);
+      tip.hidden = true;
+      const both = name && group && name !== group;
+      const where = both ? scope || 'o' : name ? 'n' : 'g';
+      const id = pieceId(where, where === 'o' ? oneOf(name, group) : where === 'n' ? name : group);
+      const e = S.edits[id] || {};
+      if (!piece) seatBar(true);
+      piece = m;
+      const again = () => pickPiece(m, y, where);
+      const put = (more) => {
+        S.edits[id] = { ...S.edits[id], ...more };
+        for (const k of Object.keys(S.edits[id])) if (S.edits[id][k] == null) delete S.edits[id][k];
+        if (!Object.keys(S.edits[id]).length) delete S.edits[id];
+        update();
+      };
+      const button = (label, go, cls = '') => {
+        const b = make('button', 'da-bar-btn ' + cls, label);
+        b.type = 'button';
+        b.addEventListener('click', go);
+        return b;
+      };
+      const shut = button('×', dropPiece, 'is-close');
+      shut.setAttribute('aria-label', tl('close'));
+      const head = make('div', 'da-bar-row', make('div', 'da-bar-item', make('b', '', `${value || name || group} `), make('span', '', [value ? name : '', group && group !== name ? group : ''].filter(Boolean).join(', '))), shut);
+      const rows = [head];
+      if (canTint(m)) {
+        if (both) rows.push(tabs(tl('pieceWho'), where, [{ value: 'o', label: tl('pieceThis') }, { value: 'n', label: tl('pieceAll')(name) }, { value: 'g', label: tl('pieceAll')(group) }], (v) => pickPiece(m, y, v)));
+        const dots = inkDots(e.c == null ? 'auto' : typeof e.c === 'number' ? 'c' + e.c : e.c, (v) => (put({ c: v === 'auto' ? null : v === 'fg' ? v : Number(v.slice(1)) }), again()));
+        rows.push(make('div', 'control', make('span', 'control-label', tl('edColor')), dots));
+        if (m.k === 'glyph') rows.push(createIconSelect({
+          label: tl('pieceIcon'), value: e.t || '',
+          options: [{ value: '', label: tl('auto'), renderIcon: () => symbolIcon(m.kind) }, ...D.SYMBOLS.map((k) => ({ value: k, label: symbolName(k), renderIcon: () => symbolIcon(k) }))],
+          onChange: (v) => (history.record(), put({ t: v || null }), again()),
+        }).el);
+        if (S.edits[id]) rows.push(button(tl('back'), () => (history.record(), delete S.edits[id], update(), again())));
+      } else rows.push(make('p', 'control-hint', tl('pieceLight')), button(tl('piecePalette'), () => (dropPiece(), openTab('colors'))));
+      bar.replaceChildren(...rows);
+      bar.hidden = false;
+      bar.classList.toggle('is-low', y < 0.5);
+      bar.classList.add('is-piece');
+    }
+    function dropPiece() {
+      if (!piece) return;
+      piece = null;
+      bar.hidden = true;
     }
     function hideText() {
       if (!chosen) return;
@@ -1587,6 +1999,7 @@ export const dataModule = {
       if (e.button > 1 || missing || pinch.down(e)) return;
       if (e.button === 1 && !cam()?.pans) return;
       const [x, y] = at(e);
+      if (aiming && e.button === 0) return void aiming(x, y);
       const hit = eng.textAt(x, y);
       hold = { x, y, e0: [e.clientX, e.clientY], hit, id: e.pointerId, moved: false, was: chosen, edit: hit && { ...S.edits[hit.id] } };
       const c = cam();
@@ -1644,9 +2057,11 @@ export const dataModule = {
         return;
       }
       if (e.type === 'pointercancel') return;
-      if (h.hit) pickText(h.hit.id);
-      else if (chosen) pickText(null);
-      else if (e.pointerType === 'touch') (showTip(h.x, h.y), setTimeout(() => (tip.hidden = true), 2600));
+      if (h.hit) return void ((piece = null), pickText(h.hit.id));
+      if (chosen) return void pickText(null);
+      const m = eng.hit(h.x, h.y);
+      if (m && infoOf(m).some(Boolean)) pickPiece(m, h.y);
+      else dropPiece();
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
@@ -1656,7 +2071,7 @@ export const dataModule = {
     canvas.addEventListener('touchmove', (e) => (e.touches.length > 1 ? cam()?.zooms : hold && (canTurn() || (hold.hit && hold.was === hold.hit.id))) && e.preventDefault(), { passive: false });
     function showTip(x, y) {
       const m = eng.hit(x, y);
-      if (!m?.tip) return void (tip.hidden = true);
+      if (!m?.tip || piece) return void (tip.hidden = true);
       const [name, group, value] = m.tip;
       tip.replaceChildren(...[make('b', '', String(value ?? '')), ...[name, group].filter(Boolean).map((s) => make('span', '', String(s)))]);
       tip.hidden = false;
@@ -1667,6 +2082,7 @@ export const dataModule = {
       tip.style.transform = `translate(${Math.round(Math.min(r.width - w - 6, Math.max(6, px + 14)))}px, ${Math.round(py - h - 14 < 6 ? py + 22 : py - h - 14)}px)`;
     }
     const onKey = (e) => {
+      if (piece && e.key === 'Escape' && !document.querySelector('dialog[open]')) return void (e.preventDefault(), dropPiece());
       if (!chosen || document.querySelector('dialog[open]')) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.getAttribute('role') === 'slider';
       const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -1728,6 +2144,7 @@ export const dataModule = {
       update();
     });
     me.end = () => {
+      bar.remove();
       offLang();
       offKeys();
       history.destroy();

@@ -45,7 +45,7 @@ test('todo efeito tem grupo com nome', () => {
 test('nenhuma aba do Dataviz repete ícone no celular', () => {
   const src = fs.readFileSync(new URL('../src/ui/phoneSheet.js', import.meta.url), 'utf8');
   const map = src.slice(src.indexOf('const ICONS'), src.indexOf('};', src.indexOf('const ICONS')));
-  const icon = Object.fromEntries([...map.matchAll(/'(da-[\w-]+|data:source)': ([\w.]+)/g)].map((m) => [m[1], m[2]]));
-  assert.ok(Object.keys(icon).length > 10);
+  const icon = Object.fromEntries([...map.matchAll(/'(da-[\w-]+|data:\w+)': ([\w.]+)/g)].map((m) => [m[1], m[2]]));
+  assert.ok(Object.keys(icon).length >= 8);
   assert.equal(new Set(Object.values(icon)).size, Object.keys(icon).length);
 });

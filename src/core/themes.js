@@ -68,7 +68,7 @@ export function loadThemes() {
 // esses campos ao vivo, Mosaico e Espelho incluídos, vê a troca na hora).
 // Não mexe em nada específico de UI de um módulo só (ex.: o modo de edição
 // manual de blocos do Azulejo) — quem chama cuida disso depois, se precisar.
-export function applyTheme(themeKey, themes) {
+export function applyTheme(themeKey, themes, { keepShapes = false } = {}) {
   const theme = themes[themeKey];
   if (!theme) return;
   const state = patternState;
@@ -76,7 +76,10 @@ export function applyTheme(themeKey, themes) {
   state.themeKey = themeKey;
   state.background = preset.background;
   state.colors = preset.colors;
-  state.shapesAllowed = theme.shapes;
+  // formas escolhidas à mão ficam: trocar o tema por cima só troca as cores
+  const keep = keepShapes && state.shapesByHand;
+  const was = keep && { ...state };
+  if (!keep) (state.shapesAllowed = theme.shapes), (state.shapesByHand = false);
   // só "Limpo" define resolution (quer sempre abrir na menor grade) — os
   // outros temas nunca mexeram nisso, então o fallback mantém a resolução
   // atual intocada pra eles.
@@ -106,6 +109,7 @@ export function applyTheme(themeKey, themes) {
   state.grainSize = theme.grainSize ?? 0.5;
   state.grainColor = theme.grainColor ?? '#000000';
   state.rotation = theme.rotation ?? 0;
+  if (keep) for (const k of ['resolution', 'symmetry', 'fillDensity', 'subdivisionChance', 'detailGradient', 'fillEnabled', 'strokeEnabled', 'strokeWidth', 'strokeOutlineWidth', 'gradientFillEnabled', 'gradientFillAngle', 'grainEnabled', 'grainIntensity', 'grainSize', 'rotation']) state[k] = was[k];
   // trocar de tema deve mostrar as cores de verdade do tema — "inverter
   // cores"/"ícone preto" ligados de uma randomização anterior ("Estou com
   // sorte") ficavam grudados e o tema parecia estar com a paleta errada.

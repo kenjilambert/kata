@@ -104,6 +104,8 @@ function frameOptions() {
 // nada. Com uma área de referência maior, toda troca de formato reorganiza
 // a grade de um jeito visível.
 const MIN_FORMAT_AREA = 48;
+// colunas e linhas escolhidas na mão: nenhum formato manda nelas
+const OWN_GRID = 'own';
 
 // recalcula tilesX/tilesY pra bater com a proporção pedida, preservando (o
 // mais perto possível) o número TOTAL de ladrilhos que já estava em uso —
@@ -188,7 +190,7 @@ function cleanMosaicLink(snap, themeKeys) {
   const option = (from, to, key, allowed) => {
     if (allowed.includes(from[key])) to[key] = from[key];
   };
-  option(src, m, 'format', ['full', ...Object.keys(EXPORT_FRAME_RATIOS)]);
+  option(src, m, 'format', ['full', OWN_GRID, ...Object.keys(EXPORT_FRAME_RATIOS)]);
   option(src, m, 'seamless', [true, false]);
   number(src, m, 'tilesX', MIN_TILES, MAX_TILES, true);
   number(src, m, 'tilesY', MIN_TILES, MAX_TILES, true);
@@ -304,7 +306,7 @@ export const mosaicModule = {
       const top = previewWrap.getBoundingClientRect().top;
       // no computador o palco já tem altura certa: passar dela espremia a imagem
       const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
-      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve(false) - padBottom - (sheetReserve(false) ? 40 : 12)));
+      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12)));
       return { w: Math.round(w), h: Math.round(h) };
     }
 
@@ -348,7 +350,7 @@ export const mosaicModule = {
         if (state.seamless && mask.enabled) sanitizeDensityMaskForSeamless();
       }
       const box = state.format === 'full' ? computeFullBox() : null;
-      const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? 1);
+      const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? sheetRatio());
       Object.assign(state, tilesForFormat(ratio, 1, 1, { minArea: pick(state.cells > 3 ? [6, 12, 24] : [12, 24, 48, 96]) }));
       rememberFullRatio(ratio);
       buildSidebar();
@@ -475,7 +477,7 @@ export const mosaicModule = {
         [patternState.seed, state.mosaicSeed] = mix;
         Object.assign(patternState, { loose: {}, shapeForms: {} }, pattern);
         const box = state.format === 'full' ? computeFullBox() : null;
-        const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? 1);
+        const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? sheetRatio());
         Object.assign(state, FRESH, over, tilesForFormat(ratio, 1, 1, { minArea: area }));
         Object.assign(state.densityMask, FRESH_MASK, mask);
         rememberFullRatio(ratio);
@@ -754,6 +756,11 @@ export const mosaicModule = {
       });
       sidebar.appendChild(createSection(t('formatSectionTitle'), [framePicker.el], { id: 'format' }));
 
+      const ownGrid = () => {
+        if (state.format === OWN_GRID) return;
+        state.format = OWN_GRID;
+        framePicker.setValue('');
+      };
       columnsSlider = createSlider({
         label: t('mosaicColumnsLabel'),
         min: MIN_TILES,
@@ -763,6 +770,7 @@ export const mosaicModule = {
         formatValue: (v) => `${v}`,
         onChange: (value) => {
           state.tilesX = value;
+          ownGrid();
           scheduleRender();
         },
       });
@@ -775,6 +783,7 @@ export const mosaicModule = {
         formatValue: (v) => `${v}`,
         onChange: (value) => {
           state.tilesY = value;
+          ownGrid();
           scheduleRender();
         },
       });
@@ -1089,7 +1098,10 @@ export const mosaicModule = {
       exportSection = createExportSection({
         ratio: sheetRatio,
         fixed: printNote,
-        extra: printControls(),
+        extra: [
+          createToggleSwitch({ label: t('transparentBgLabel'), value: !!pattern.transparentBg, onChange: (v) => ((pattern.transparentBg = v), scheduleRender(), history.recordSoon?.()) }).el,
+          ...printControls(),
+        ],
         video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null),

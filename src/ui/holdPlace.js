@@ -10,7 +10,8 @@ const TABS = '[role="tab"], .gi-stage-tabs-label, .st-nav';
 let job = null;
 export const releaseHold = () => (job = null);
 
-const textOf = (el) => el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40);
+// controle inteiro: o nome dele, e não o valor (que muda no clique)
+const textOf = (el) => (el.classList.contains('control') && el.querySelector('.control-label, .rs-name')?.textContent.trim()) || el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40);
 const sectionOf = (el) => {
   const s = el.closest('.control-section');
   return s ? s.dataset.sectionId || s.querySelector('.control-section-title')?.textContent || '' : '';
@@ -131,7 +132,8 @@ export function initHoldPlace() {
     if (!el || !el.closest(PANEL) || el.closest(TABS) || el.closest('.ob-dock')) return void (job = null);
     const ctl = el.closest('.control');
     const sec = el.closest('.control-section');
-    const marks = [mark(el, ITEM)];
+    // opção de uma lista some quando a lista fecha: quem fica parado é o controle
+    const marks = el.closest('[role="listbox"]') ? [] : [mark(el, ITEM)];
     if (ctl && ctl !== el) marks.push(mark(ctl, '.control'));
     const head = sec?.querySelector('.control-section-toggle');
     if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));

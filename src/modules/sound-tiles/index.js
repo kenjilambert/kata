@@ -20,6 +20,7 @@ import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
+import { withIcons } from '../../ui/optionIcons.js';
 import { FEEL, LOOKS } from './draw.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -48,7 +49,7 @@ const L = {
     detail: 'Detalhe das formas', minSize: 'Tamanho mínimo', jitter: 'Grão', empty: 'Células vazias', contrast: 'Contraste', none: 'Sem espaço', every: '1 a cada {n}',
     tapPlay: 'Áudio pronto. Aperte o play.',
     fileError: 'Não deu pra tocar este arquivo. Tente outro formato (MP3, WAV, OGG).',
-    lucky: 'Sorte',
+    quiet: 'Crescer no silêncio', lucky: 'Sorte',
     remix: 'Outra mistura',
     whole: 'Gravar a música inteira',
     wholeCancel: 'Cancelar gravação',
@@ -63,7 +64,7 @@ const L = {
     detail: 'Shape details', minSize: 'Smallest size', jitter: 'Grain', empty: 'Empty cells', contrast: 'Contrast', none: 'No gap', every: '1 in every {n}',
     tapPlay: 'Audio ready. Press play.',
     fileError: "Couldn't play this file. Try another format (MP3, WAV, OGG).",
-    lucky: 'Lucky',
+    quiet: 'Grow in the quiet', lucky: 'Lucky',
     remix: 'Another mix',
     whole: 'Record the whole song',
     wholeCancel: 'Cancel recording',
@@ -1025,7 +1026,7 @@ export const soundTilesModule = {
           },
         }).el,
         createToggleSwitch({
-          label: t('invertColorsLabel'),
+          label: tl('quiet'),
           value: soundState.invert,
           onChange: (checked) => {
             soundState.invert = checked;
@@ -1057,7 +1058,7 @@ export const soundTilesModule = {
       const look = soundState.look;
       const striped = ['bars', 'middle', 'line'].includes(look);
       const lookElements = [
-        createSegmented({ label: tl('look'), options: LOOKS.map((v) => ({ value: v, label: tl(v) })), value: look, onChange: (v) => { history.record(); soundState.look = v; buildSidebar(); applyOptionsAndMaybePalette(); } }).el,
+        createSegmented({ label: tl('look'), options: withIcons('sound', LOOKS.map((v) => ({ value: v, label: tl(v) }))), value: look, onChange: (v) => { history.record(); soundState.look = v; buildSidebar(); applyOptionsAndMaybePalette(); } }).el,
         ...(striped ? [createSlider({ label: tl('gap'), min: 0, max: 8, step: 1, value: soundState.gap, formatValue: (v) => (v ? tl('every').replace('{n}', v + 1) : tl('none')), onChange: (v) => { soundState.gap = v; applyOptionsAndMaybePalette(); } }).el] : []),
         ...(look === 'scatter' ? [createSlider({ label: tl('block'), min: 1, max: 16, step: 1, value: soundState.block, onChange: (v) => { soundState.block = v; applyOptionsAndMaybePalette(); } }).el] : []),
         ...(look === 'line' ? [pct('thick', 1, 100)] : []),
@@ -1254,11 +1255,10 @@ export const soundTilesModule = {
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
-      arrangePanel(sidebar, createSection);
-      history.refresh();
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true, extra: [wholeButton.el] });
       sidebar.appendChild(exportSection.el);
-      
+      arrangePanel(sidebar, createSection);
+      history.refresh();
     }
 
     buildSidebar();

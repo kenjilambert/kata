@@ -20,6 +20,7 @@ import { FINISH_ZERO, FINISH_RANGES, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
+import { withIcons } from '../../ui/optionIcons.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
@@ -630,7 +631,7 @@ export const typeModule = {
     function seg(key, values, { rebuild = false, prefix = key.slice(0, 1) + '_', label = key, after } = {}) {
       return createSegmented({
         label: tl(label),
-        options: values.map((v) => ({ value: String(v), label: tl(prefix + v) })),
+        options: withIcons(key === 'mode' ? 'type' : key, values.map((v) => ({ value: String(v), label: tl(prefix + v) }))),
         value: String(S[key]),
         onChange: (v) => {
           S[key] = typeof DEFAULT_STATE[key] === 'number' ? +v : v;
@@ -1049,7 +1050,7 @@ export const typeModule = {
           return res.blob;
         },
       });
-      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo });
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo, seconds: () => engine.period() });
       sidebar.appendChild(exportSec.el);
 
       // dock

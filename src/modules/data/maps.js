@@ -120,7 +120,7 @@ function mapOf(L, { round = false } = {}) {
   else if (got.length > 1) L.scale = { lo: L.fmt(lo), hi: L.fmt(hi), cuts: even && L.o.tones === 'steps' ? Array.from({ length: L.ramp.length - 1 }, (_, i) => L.fmt(sorted[Math.floor(((i + 1) / L.ramp.length) * sorted.length)])) : null };
   if (w.miss) L.note = L.lang === 'en' ? `${w.miss} names not found on the map` : `${w.miss} ${w.miss > 1 ? 'nomes que não achei' : 'nome que não achei'} no mapa`;
   if (r) L.note = r.name;
-  const name = (p) => (p.shape != null && p.n.length < 4 ? w.geo.at[p.shape][L.lang === 'en' ? 'en' : 'pt'] : p.n);
+  const name = (p) => (p.shape != null && /^[a-z]{1,3}$/i.test(p.n) ? w.geo.at[p.shape][L.lang === 'en' ? 'en' : 'pt'] : p.n);
   const tip = (p) => [name(p), p.group || (f.series.length > 1 ? r?.name || f.series[0].name : ''), L.fmt(p.v)];
   const order = [...places].sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
   return { ...w, G, f, places, byShape, color, tip, name, order, lo, hi, tone, points: !!w.pts };

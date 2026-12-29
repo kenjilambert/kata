@@ -27,6 +27,7 @@ export const EXPORT_FRAME_RATIOS = {
   square: 1,
   portrait: 4 / 5,
   poster: 2 / 3,
+  paper: 210 / 297,
   story: 9 / 16,
   landscape: 16 / 9,
 };
