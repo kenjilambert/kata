@@ -120,6 +120,7 @@ export function createScene() {
     for (const b of live.buf) (gl.deleteTexture(b.t), gl.deleteFramebuffer(b.f));
     Object.assign(el, { width: w, height: h });
     Object.assign(live, { w, h });
+    n = 0; // moldura nova está preta: somar a luz a partir do zero, senão fica escuro
     live.buf = [0, 1].map(() => {
       const [t, f] = [gl.createTexture(), gl.createFramebuffer()];
       gl.bindTexture(gl.TEXTURE_2D, t);
