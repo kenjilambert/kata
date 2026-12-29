@@ -1,6 +1,12 @@
 // Aba Dataviz: uma tabela vira desenho. Cola, abre ou usa um exemplo; escolhe a
 // peça; e cada canal (cor, símbolo, tamanho, giro, opacidade, altura) reage ao
 // valor do jeito que a pessoa mandar.
+import { createDial } from '../../ui/controls/dial.js';
+import { createPad } from '../../ui/controls/pad.js';
+import { createOrbit } from '../../ui/controls/orbit.js';
+import { optional } from '../../ui/optional.js';
+import { CAMERA, VIEWS, ZOOM, cameraOf, panBy, zoomAt } from './camera.js';
+import { arrangePanel } from '../../ui/steps.js';
 import { rollFinish, FINISH_ZERO } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -13,7 +19,7 @@ import { createSection } from '../../ui/controls/section.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFormEditor } from '../../ui/shapeForms.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createPatternColors, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternTheme } from '../../ui/patternEditors.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { createOuts } from './outs.js';
 import { createHistory } from '../../ui/history.js';
@@ -214,6 +220,7 @@ export const dataModule = {
     function showNeed(why) {
       if (why === missing) return;
       missing = why;
+      queueMicrotask(() => mounted === me && pill.paint());
       need.hidden = !why;
       canvas.style.visibility = why ? 'hidden' : '';
       if (!why) return;
@@ -566,6 +573,7 @@ export const dataModule = {
       if (id === S.chart) return eng.replay();
       history.record();
       S.chart = id;
+      S.look = '';
       S.edits = Object.fromEntries(Object.entries(S.edits).filter(([k]) => ['title', 'sub', 'source'].includes(k)));
       if (!S.data && (S.auto || tryChart(id))) {
         S.sample = CHARTS[id].sample;
@@ -653,7 +661,8 @@ export const dataModule = {
       const grid = make('div', 'da-tiles da-looks');
       if (!looksOpen) return createSection(tl('looks'), [grid], { id: 'da-looks', collapsed: true, onToggleCollapse: (v) => ((looksOpen = !v), !v && buildSidebar()) });
       for (const [id, pt, en, v] of VISUALS) {
-        const b = make('button', 'da-tile');
+        const b = make('button', 'da-tile' + (S.look === id ? ' is-on' : ''));
+        b.setAttribute('aria-pressed', String(S.look === id));
         const sample = v.sample || CHARTS[v.chart].sample;
         const [bg, colors] = themeColors(v.theme);
         const key = 'visual' + JSON.stringify([id, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, getLang()]);
@@ -792,12 +801,15 @@ export const dataModule = {
       return createSection(tl('symbols'), els, { id: 'da-symbols' });
     }
 
+    /** A nuvem de pontos com pouca linha vira grupos soltos, vistos de frente. */
+    const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
+    const cam = () => cameraOf(S, isGroups() ? new Set(['spin', 'lean', 'orbit']) : undefined);
     function setSection() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
         plan: () => whole('plan', tl('plan'), (v) => String(v + 1)),
         gap: () => slide('gap', tl('gap')), round: () => createSlider({ label: tl('round1'), min: 0, max: 100, step: 1, value: Math.round(S.round * 100), formatValue: pc, onChange: (v) => ((S.round = v / 100), update()) }).el,
-        smooth: () => flip('smooth', tl('smooth')), mirror: () => flip('mirror', tl('mirror')), tidy: () => slide('tidy', tl('tidy')), spin: () => whole('spin', tl('spin'), (v) => `${v}°`), bend: () => slide('bend', tl('bend'), { soft: true }),
+        smooth: () => flip('smooth', tl('smooth')), mirror: () => flip('mirror', tl('mirror')), tidy: () => slide('tidy', tl('tidy')), spin: () => createDial({ label: tl('spin'), min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el, bend: () => slide('bend', tl('bend'), { soft: true }),
         weight: () => slide('weight', tl('weight'), { soft: true }), hole: () => slide('hole', tl('hole')), curve: () => flip('curve', tl('curveOn')), zero: () => flip('zero', tl('zero')),
         scale: () => choose('scale', tl('scaleBy'), ['same', 'each'].map((v) => ({ value: v, label: tl(v) }))), turns: () => whole('turns', tl('turns'), auto0), pieces: () => slide('pieces', tl('pieces'), { by: 1, show: String, step: 10 }), bins: () => whole('bins', tl('bins'), auto0),
         apart: () => flip('apart', tl('apart')), soft: () => slide('soft', tl('soft'), { soft: true }), overlap: () => slide('overlap', tl('overlap'), { soft: true }), levels: () => whole('levels', tl('levels')), sized: () => flip('sized', tl('sized')), trend: () => flip('trend', tl('trend')),
@@ -814,7 +826,7 @@ export const dataModule = {
       const deg = (v) => `${v}°`;
       const pickOne = (k, label, rebuild) => () => choose(k, label, D.OPTS[k].map((v) => ({ value: v, label: valueName(k, v) })), rebuild);
       const swarm = S.chart === 'cosmos';
-      const groups = swarm && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
+      const groups = isGroups();
       Object.assign(list, {
         form: pickOne('form', tl('form'), true), dots: pickOne('dots', tl('dotsT')), strand: pickOne('strand', tl('strandT'), true), figure: pickOne('figure', tl('figure')), stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickOne('globe', tl('globeT')), wall: pickOne('wall', tl('wallT')),
         lean: () => slide('lean', tl('lean'), { by: 1, show: deg, rule: swarm ? [0, 90] : D.OPTS.lean }), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
@@ -826,7 +838,7 @@ export const dataModule = {
       if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => slide('sizeLo', tl('dotLo'), { soft: true }), sizeHi: () => slide('sizeHi', tl('dotHi'), { soft: true }) });
       // o que não vale nesta formação não aparece
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
-      const els = [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k)).map((k) => list[k]());
+      const els = [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => list[k]());
       if ((uses('sort') || isArt()) && alive('sort')) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
       if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
       return els.length ? createSection(tl('set'), els, { id: 'da-set' }) : null;
@@ -899,23 +911,250 @@ export const dataModule = {
       els.push(cut('cutLo'), cut('cutHi'));
       return createSection(tl('aid'), els, { id: 'da-aid' });
     }
+    // ---- câmera e 3D
+    let orbit = null;
+    let zoomBar = null;
+    /** O que está na tela mexeu na câmera: o painel e a barrinha acompanham, sem refazer nada. */
+    function showCam() {
+      const c = cam();
+      if (!c) return;
+      if (orbit?.el.isConnected) orbit.set(c.get('turn'), c.get('elev'));
+      if (zoomBar?.el.isConnected && c.zooms) zoomBar.value = Math.round(c.get('zoom') * 100);
+      pill.paint();
+    }
+    let flying = 0;
+    /** Vai até a vista escolhida pelo caminho mais curto. */
+    function flyTo(id) {
+      const c = cam();
+      if (!c) return;
+      history.record();
+      const to = id === 'home' ? [c.base.turn, c.base.elev] : VIEWS[id];
+      const from = [c.turns ? c.get('turn') : 0, c.leans ? c.get('elev') : 0, c.zooms ? c.get('zoom') : 1, c.pans ? c.get('panX') : 0, c.pans ? c.get('panY') : 0];
+      const spin = ((to[0] - from[0] + 540) % 360) - 180;
+      const lay = Math.max(c.low, to[1]) - from[1];
+      cancelAnimationFrame(flying);
+      const t0 = performance.now();
+      const step = (now) => {
+        const p = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (now - t0) / 380);
+        const e = 1 - (1 - p) ** 3;
+        if (c.turns) c.put('turn', (Math.round(from[0] + spin * e) + 720) % 360);
+        if (c.leans) c.put('elev', Math.round(from[1] + lay * e));
+        // voltar ao começo devolve também o zoom e o lugar
+        if (id === 'home') {
+          if (c.zooms) c.put('zoom', from[2] + (c.base.zoom - from[2]) * e);
+          if (c.pans) for (const [i, k] of [[3, 'panX'], [4, 'panY']]) c.put(k, from[i] + (c.base[k] - from[i]) * e);
+        }
+        showCam();
+        update();
+        if (p < 1) return void (flying = requestAnimationFrame(step));
+        buildSidebar();
+        history.record();
+      };
+      flying = requestAnimationFrame(step);
+    }
+    function put3(k, v) {
+      history.record();
+      S.space[k] = v;
+      buildSidebar();
+      update();
+    }
+    /** Um ajuste do 3D que se pode desligar. */
+    const maybe = (k, label, zero, start, more = {}) => optional({ id: 'data3:' + k, label, zero, start, get: () => S.space[k], put: (v) => (S.space[k] = v), before: () => history.record(), redo: () => (buildSidebar(), update()), build: () => space(k, label, more) });
+    function cameraEls(c) {
+      const els = [];
+      if (c.turns || c.leans) {
+        orbit = createOrbit({
+          label: tl('orbitBall'), turn: c.turns ? c.get('turn') : 35, elev: c.leans ? c.get('elev') : 30, range: [c.low, 90], say: (a, e) => `${tl('turn')} ${a}°, ${tl('tilt')} ${e}°`,
+          onStart: () => history.record(),
+          onChange: (a, e) => { if (c.turns) c.put('turn', a); if (c.leans) c.put('elev', e); pill.paint(); update(); },
+          onEnd: () => (history.record(), buildSidebarSoon()),
+        });
+        const views = make('div', 'da-views');
+        for (const id of ['iso', 'top', 'front', 'side']) {
+          const b = make('button', 'da-chip', tl('view_' + id));
+          const [a, e] = VIEWS[id];
+          b.classList.toggle('is-on', (!c.turns || c.get('turn') === a) && (!c.leans || c.get('elev') === Math.max(c.low, e)));
+          b.addEventListener('click', () => flyTo(id));
+          views.append(b);
+        }
+        els.push(make('div', 'da-cam', orbit.el, views));
+      }
+      if (c.zooms) {
+        zoomBar = createSlider({ label: tl('zoom'), min: ZOOM[0] * 100, max: ZOOM[1] * 100, step: 1, soft: true, def: 100, value: Math.round(c.get('zoom') * 100), formatValue: pc, onChange: (v) => (zoomAt(c, v / 100), pill.paint(), update()) });
+        els.push(zoomBar.el);
+      }
+      els.push(hint(tl(matchMedia('(pointer: coarse)').matches ? 'camTouch' : 'camTip')));
+      const fine = [];
+      if (c.turns) fine.push(createDial({ label: tl('turn'), min: 0, max: 360, value: Math.round(c.get('turn')), def: c.base.turn, onChange: (v) => (c.put('turn', v % 360), showCam(), update()) }).el);
+      if (c.leans) fine.push(createDial({ label: tl('tilt'), min: c.low, max: 90, value: Math.round(c.get('elev')), def: c.base.elev, onChange: (v) => (c.put('elev', v), showCam(), update()) }).el);
+      if (c.pans) {
+        const axis = (k) => ({ min: -100, max: 100, step: 1, value: Math.round(c.get(k) * 100), def: 0, unit: '%' });
+        fine.push(createPad({ label: tl('camPlace'), x: axis('panX'), y: axis('panY'), down: true, onChange: (x, y) => (c.put('panX', x / 100), c.put('panY', y / 100), pill.paint(), update()) }).el);
+      }
+      if (fine.length) els.push(fold('fine', tl('fineCam'), () => fine));
+      return els;
+    }
     function spaceSection() {
-      if (CHARTS[S.chart].own3) return '';
       const z = S.space;
-      const put = (k, v) => (history.record(), (z[k] = v), buildSidebar(), update());
-      const els = [createToggleSwitch({ label: tl('threeOn'), value: z.on, onChange: (v) => put('on', v) }).el];
+      const c = cam();
+      const own = CHARTS[S.chart].own3;
+      orbit = zoomBar = null;
+      if (own) {
+        if (!c) return '';
+        return createSection(tl('camera'), [...cameraEls(c), ...(c.orbits ? [flip('orbit', tl('orbit'))] : [])], { id: 'da-3d' });
+      }
+      const els = [createToggleSwitch({ label: tl('threeOn'), value: z.on, onChange: (v) => put3('on', v) }).el];
       if (z.on) {
-        els.push(hint(tl('dragTip')), space('tilt', tl('tilt'), { by: 1, show: (v) => `${v}°` }), space('turn', tl('turn'), { by: 1, show: (v) => `${v}°` }), space('height', tl('height'), { soft: true }), createToggleSwitch({ label: tl('flat3'), value: z.even, onChange: (v) => put('even', v) }).el);
-        if (!z.even) els.push(space('contrast', tl('heightC'), { soft: true }), space('curve', tl('heightCurve'), { soft: true }));
-        els.push(tabs(tl('wall'), z.wall, D.SPACE_OPTS.wall.map((v) => ({ value: v, label: tl('w_' + v) })), (v) => put('wall', v)));
-        if (z.wall !== 'block') els.push(space('glass', tl('glass')));
-        els.push(space('fog', tl('fog')), createSlider({ label: tl('blur'), min: 0, max: 200, step: 1, value: z.blur, onChange: (v) => { const was = z.blur; z.blur = v; if (!was !== !v) buildSidebarSoon(); update(); } }).el);
-        if (z.blur) els.push(space('focus', tl('focus')));
-        els.push(tabs(tl('move3'), z.move, [['none', 'still'], ['sway', 'sway'], ['full', 'full3']].map(([v, k]) => ({ value: v, label: tl(k) })), (v) => put('move', v)));
+        const list = [['none', 'still'], ['sway', 'sway'], ['full', 'full3']];
+        els.push(...cameraEls(c), tabs(tl('move3'), z.move, list.map(([v, k]) => ({ value: v, label: tl(k) })), (v) => put3('move', v)));
         if (z.move === 'sway') els.push(space('swing', tl('swing'), { by: 1, show: (v) => `${v}°` }));
+        els.push(
+          fold('rise', tl('height'), () => [
+            space('height', tl('height'), { soft: true }),
+            createToggleSwitch({ label: tl('byValue'), value: !z.even, onChange: (v) => put3('even', !v) }).el,
+            ...(z.even ? [] : [space('contrast', tl('heightC'), { soft: true }), space('curve', tl('heightCurve'), { soft: true })]),
+          ], `${Math.round(z.height * 100)}%`),
+          fold('walls', tl('wall'), () => [
+            tabs(tl('wall'), z.wall, D.SPACE_OPTS.wall.map((v) => ({ value: v, label: tl('w_' + v) })), (v) => put3('wall', v)),
+            ...(z.wall !== 'block' ? [maybe('glass', tl('glass'), 0, 0.6)] : []),
+          ], tl('w_' + z.wall)),
+          fold('deep', tl('deep'), () => [
+            maybe('fog', tl('fog'), 0, 0.5),
+            maybe('blur', tl('blur'), 0, 24, { by: 1, show: String }),
+            ...(z.blur ? [space('focus', tl('focus'))] : []),
+          ], z.fog || z.blur ? tl('on') : tl('none')),
+        );
       }
       return createSection(tl('three'), els, { id: 'da-3d' });
     }
+
+    /** A barrinha em cima da arte: 2D ou 3D, a vista e o zoom. */
+    const pill = (() => {
+      const el = make('div', 'da-pill');
+      const btn = (label, html, go, cls = '') => {
+        const b = make('button', cls);
+        b.innerHTML = html;
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.addEventListener('click', go);
+        return b;
+      };
+      const ico = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+      const three = btn('', '<b>3D</b>', () => put3('on', !S.space.on), 'da-pill-3');
+      const nudge = (k) => () => {
+        const c = cam();
+        history.record();
+        zoomAt(c, c.get('zoom') * k);
+        showCam();
+        update();
+        history.record();
+      };
+      const views = make('span', 'da-pill-set', ...[
+        ['iso', '<path d="M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z"/><path d="M4 7.600l8 4.600 8-4.600M12 12.200V21"/>'],
+        ['top', '<path d="M5 5h14v14H5z"/>'],
+        ['front', '<path d="M3 17h18M6 17V9h12v8"/>'],
+      ].map(([id, d]) => btn('', ico(d), () => flyTo(id), 'is-view is-' + id)));
+      const now = btn('', '100%', () => flyTo('home'), 'da-pill-now');
+      const less = btn('', ico('<path d="M5 12h14"/>'), nudge(1 / 1.25));
+      const plus = btn('', ico('<path d="M12 5v14M5 12h14"/>'), nudge(1.25));
+      const zooms = make('span', 'da-pill-set', less, now, plus);
+      el.append(three, views, zooms);
+      return {
+        el,
+        paint() {
+          const c = missing ? null : cam();
+          const flat = !CHARTS[S.chart].own3;
+          el.hidden = !!missing || (!flat && !c);
+          three.hidden = !flat;
+          three.classList.toggle('is-on', S.space.on);
+          three.setAttribute('aria-pressed', String(S.space.on));
+          three.title = tl('threeOn');
+          three.setAttribute('aria-label', tl('threeOn'));
+          views.hidden = !c?.turns && !c?.leans;
+          zooms.hidden = !c?.zooms;
+          for (const b of views.children) {
+            const id = b.className.split('is-').at(-1);
+            b.title = tl('view_' + id);
+            b.setAttribute('aria-label', tl('view_' + id));
+          }
+          for (const [b, k] of [[less, 'zoomLess'], [plus, 'zoomMore'], [now, 'camHome']]) (b.title = tl(k)), b.setAttribute('aria-label', tl(k));
+          if (c?.zooms) now.textContent = `${Math.round(c.get('zoom') * 100)}%`;
+          canvas.classList.toggle('can-turn', !!c && (c.turns || c.leans));
+        },
+      };
+    })();
+    wrap.append(pill.el);
+
+    // rodinha: zoom no ponto do mouse
+    let wheelEnd = 0;
+    canvas.addEventListener('wheel', (e) => {
+      const c = missing ? null : cam();
+      if (!c?.zooms) return;
+      e.preventDefault();
+      if (!wheelEnd) history.record();
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(() => ((wheelEnd = 0), history.record()), 350);
+      const [x, y] = inRoom(at(e));
+      if (zoomAt(c, c.get('zoom') * Math.exp(-Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0016), x, y)) (showCam(), update());
+    }, { passive: false });
+    const inRoom = ([x, y]) => {
+      const r = eng.room();
+      return [(x - r[0]) / r[2] - 0.5, (y - r[1]) / r[3] - 0.5];
+    };
+    // dois dedos: abrir dá zoom, arrastar muda de lugar
+    const pinch = (() => {
+      const on = new Map();
+      let from = null;
+      const read = () => {
+        const [a, b] = [...on.values()];
+        return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      };
+      return {
+        down(e) {
+          if (e.pointerType !== 'touch') return false;
+          on.set(e.pointerId, [e.clientX, e.clientY]);
+          if (on.size !== 2 || !cam()?.zooms) return false;
+          const c = cam();
+          hold = null;
+          history.record();
+          from = { ...read(), zoom: c.get('zoom'), pan: c.pans ? [c.get('panX'), c.get('panY')] : null };
+          return true;
+        },
+        move(e) {
+          if (!on.has(e.pointerId)) return false;
+          on.set(e.pointerId, [e.clientX, e.clientY]);
+          if (!from || on.size < 2) return false;
+          const c = cam();
+          const now = read();
+          const r = canvas.getBoundingClientRect();
+          const [x, y] = inRoom([(from.m[0] - r.left) / r.width, (from.m[1] - r.top) / r.height]);
+          c.put('zoom', from.zoom);
+          if (from.pan) (c.put('panX', from.pan[0]), c.put('panY', from.pan[1]));
+          zoomAt(c, (from.zoom * now.d) / from.d, x, y);
+          const q = eng.room();
+          if (from.pan) panBy(c, [c.get('panX'), c.get('panY')], (now.m[0] - from.m[0]) / r.width / q[2], (now.m[1] - from.m[1]) / r.height / q[3]);
+          showCam();
+          update();
+          return true;
+        },
+        up(e) {
+          const was = !!from;
+          on.delete(e.pointerId);
+          if (from && on.size < 2) (from = null), history.record();
+          return was;
+        },
+      };
+    })();
+    // segurar espaço, Shift ou o botão do meio: a mão muda a peça de lugar
+    let spaceDown = false;
+    const onSpace = (e) => {
+      if (e.code !== 'Space' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') || !cam()?.pans) return;
+      spaceDown = e.type === 'keydown';
+      canvas.classList.toggle('can-pan', spaceDown);
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onSpace);
+    window.addEventListener('keyup', onSpace);
     let soonTimer = 0;
     // no meio de um arraste o painel não pode ser trocado embaixo do dedo
     const buildSidebarSoon = () => {
@@ -926,7 +1165,7 @@ export const dataModule = {
     };
 
     /** Arrastar o fundo gira a peça? */
-    const canTurn = () => S.space.on || !!CHARTS[S.chart].own3;
+    const canTurn = () => !!cam() && (cam().turns || cam().pans);
     const isMoving = () => S.motion !== 'none' || S.live || (S.space.on && S.space.move !== 'none') || (S.fPulse > 0 && true);
     function motionSection() {
       const kinds = ['none', 'grow', ...(canRace({ ...S, table: tableNow(), map: mapAfter() }) ? ['race'] : [])];
@@ -953,6 +1192,7 @@ export const dataModule = {
         const chart = pick(some(0.75) ? art : rest);
         const sample = CHARTS[chart].sample;
         S.chart = chart;
+        S.look = '';
         if (!S.data) Object.assign(S, { sample: some(0.3) ? pick(Object.keys(SAMPLES)) : sample, auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
         S.edits = {};
         if (!S.data && tryChart(chart)) S.sample = sample;
@@ -1077,6 +1317,7 @@ export const dataModule = {
       const gifBtn = createGifButton({ canvas: () => canvas, name: () => `kata-dataviz-${S.chart}`, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
       const dock = createDock({ history, preset: mine.select(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
       sidebar.append(dock);
+      arrangePanel(sidebar, createSection);
       exportSection = createExportSection({
         ratio: ratioNow, video: true, toTexture: (long) => eng.exportPNG(long), clear: true,
         extra: createOuts({
@@ -1087,8 +1328,8 @@ export const dataModule = {
       });
       sidebar.append(exportSection.el);
       history.refresh();
-      orderSections(sidebar);
       sidebar.scrollTop = top;
+      pill.paint();
     }
 
     // ---- mão na arte: ler valor, mexer nos textos, girar o 3D
@@ -1177,14 +1418,20 @@ export const dataModule = {
     let lastKind = 'mouse';
     canvas.addEventListener('pointerdown', (e) => {
       lastKind = e.pointerType;
-      if (e.button > 0 || missing) return;
+      if (e.button > 1 || missing || pinch.down(e)) return;
+      if (e.button === 1 && !cam()?.pans) return;
       const [x, y] = at(e);
       const hit = eng.textAt(x, y);
-      hold = { x, y, e0: [e.clientX, e.clientY], hit, id: e.pointerId, moved: false, was: chosen, edit: hit && { ...S.edits[hit.id] }, spin: opt('spin') || 0, turn: S.space.turn, tilt: S.space.tilt };
+      hold = { x, y, e0: [e.clientX, e.clientY], hit, id: e.pointerId, moved: false, was: chosen, edit: hit && { ...S.edits[hit.id] } };
+      const c = cam();
+      if (c) Object.assign(hold, { turn: c.turns ? c.get('turn') : 0, elev: c.leans ? c.get('elev') : 0, pan: c.pans ? [c.get('panX'), c.get('panY')] : null, slide: e.button === 1 || e.shiftKey || spaceDown });
+      if (hold.slide) hold.hit = null;
       if (e.pointerType === 'touch' && !(hit && hit.id === chosen) && !canTurn()) return;
       canvas.setPointerCapture(e.pointerId);
+      if (hold.slide || (c && !hit)) canvas.classList.add('is-held');
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (pinch.move(e)) return;
       const [x, y] = at(e);
       if (hold && hold.id === e.pointerId) {
         const [dx, dy] = [e.clientX - hold.e0[0], e.clientY - hold.e0[1]];
@@ -1200,12 +1447,16 @@ export const dataModule = {
           const [mx, my] = eng.paperMove(x - hold.x, y - hold.y, hold.hit.head);
           chosen = hold.hit.id;
           edit({ x: (hold.edit.x || 0) + mx, y: (hold.edit.y || 0) + my });
-        } else if (CHARTS[S.chart].own3) {
-          S.opts.spin = Math.round((((hold.spin - (dx / box.w) * 180) % 360) + 360) % 360);
-          update();
-        } else if (S.space.on) {
-          S.space.turn = Math.round((((hold.turn - (dx / box.w) * 180) % 360) + 360) % 360);
-          S.space.tilt = Math.round(Math.min(84, Math.max(0, hold.tilt - (dy / box.h) * 90)));
+        } else if (cam()) {
+          const c = cam();
+          if (hold.slide) {
+            const r = eng.room();
+            if (hold.pan) panBy(c, hold.pan, dx / box.w / r[2], dy / box.h / r[3]);
+          } else {
+            if (c.turns) c.put('turn', Math.round((((hold.turn - (dx / box.w) * 180) % 360) + 360) % 360));
+            if (c.leans) c.put('elev', Math.round(Math.min(90, Math.max(c.low, hold.elev + (dy / box.h) * 90))));
+          }
+          showCam();
           update();
         }
         return;
@@ -1216,6 +1467,8 @@ export const dataModule = {
       showTip(x, y, e.pointerType);
     });
     const release = (e) => {
+      canvas.classList.remove('is-held');
+      if (pinch.up(e)) return;
       if (!hold || hold.id !== e.pointerId) return;
       const h = hold;
       hold = null;
@@ -1319,6 +1572,9 @@ export const dataModule = {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('fullscreenchange', onResize);
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onSpace);
+      window.removeEventListener('keyup', onSpace);
+      cancelAnimationFrame(flying);
       window.removeEventListener('paste', onPaste);
       eng.destroy();
     };

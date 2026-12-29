@@ -48,6 +48,7 @@ export function wear(S, id) {
   const v = VISUALS.find((x) => x[0] === id)?.[3];
   if (!v) return S;
   return Object.assign(S, FINISH_ZERO, {
+    look: id,
     chart: v.chart, opts: structuredClone(v.opts || {}), fill: v.fill || 'auto', cell: v.cell || 16, crisp: true, live: true, motion: 'none', seconds: 10,
     space: { ...SPACE, ...v.space }, ...v.fx,
   });

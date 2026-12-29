@@ -7,7 +7,7 @@
 export const DUR = { quick: 150, fast: 250, medium: 350, slow: 400 };
 export const EASE = { out: 'cubic-bezier(0.22, 1, 0.36, 1)', inOut: 'ease-in-out', spring: 'cubic-bezier(0.34, 1.36, 0.64, 1)' };
 
-const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduceQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
 export const canMove = () => !reduceQuery.matches && typeof Element.prototype.animate === 'function';
 
 export function play(el, frames, options) {

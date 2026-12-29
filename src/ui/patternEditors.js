@@ -180,33 +180,6 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
   return sel;
 }
 
-// A ordem das seções é a mesma em toda aba (a do Azulejo):
-//   Formato, Tema, a fonte (som, vídeo, imagem), o que é só da aba,
-//   Formas, Cores, Gerar paleta, o resto (rest), Gravação.
-// Vale pelo data-section-id; seção sem id conta como "só da aba".
-const HEAD = ['format', 'theme', 'source', 'reference'];
-const TAIL = ['shapes', 'colors', 'harmony'];
-const END = ['record', 'export', 'presets', 'share'];
-export function orderSections(container, { rest = [] } = {}) {
-  const secs = [...container.children].filter((el) => el.classList.contains('control-section'));
-  if (secs.length < 2) return;
-  const rank = (el, i) => {
-    const id = el.dataset.sectionId || '';
-    if (HEAD.includes(id)) return HEAD.indexOf(id);
-    if (TAIL.includes(id)) return 200 + TAIL.indexOf(id);
-    if (rest.includes(id)) return 300 + rest.indexOf(id);
-    if (END.includes(id)) return 400 + END.indexOf(id);
-    return 100 + i * 0.01; // só da aba: no meio, na ordem em que veio
-  };
-  const marker = document.createComment('sections');
-  container.insertBefore(marker, secs[0]);
-  secs
-    .map((el, i) => ({ el, r: rank(el, i) }))
-    .sort((a, b) => a.r - b.r)
-    .forEach(({ el }) => container.insertBefore(el, marker));
-  marker.remove();
-}
-
 // gerar paleta a partir de uma cor (o mesmo do Azulejo), numa seção fechada
 // as cores que vão sair, antes de aplicar
 export function harmonyParts(state) {

@@ -594,6 +594,7 @@ export function createPhotoEngine(canvas) {
     buildAtlas(keys, defs || SHAPES, ICON)
       .then((cv) => {
         if (req !== iconReq || dead) return;
+        icons.sheet = cv;
         fillRank(icons, cv, keys.length);
         invalidate();
         onReady?.();
@@ -1839,6 +1840,7 @@ export function createPhotoEngine(canvas) {
   }
 
   return {
+    iconSheet: () => (icons.sheet ? { cv: icons.sheet, n: icons.n } : null),
     setOptions, setSize, setMedia, dropMedia, sample, sampleReady, mediaThumb, mini, toCanvas, invalidate,
     media: (key) => media.get(key),
     hasMedia: (key) => media.has(key),

@@ -1,6 +1,7 @@
 // Aba Ilusão (ilusão de ótica): figuras de ilusão de ótica, animadas, nas cores do tema do
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
+import { arrangePanel } from '../../ui/steps.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -34,7 +35,7 @@ import { createDock } from '../../ui/dock.js';
 import { createHistory } from '../../ui/history.js';
 import { showToast } from '../../ui/toast.js';
 import { leave } from '../../ui/motion.js';
-import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternHarmonySection, createPatternTheme } from '../../ui/patternEditors.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 
 // presets salvos neste navegador e link com #illusion=…
@@ -1505,7 +1506,6 @@ export const illusionModule = {
         );
       exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true });
       pane.appendChild(exportSec.el);
-      orderSections(pane, { rest: ['il-motion'] });
       sidebar.appendChild(pane);
 
       // dock: presets e exportar
@@ -1518,6 +1518,7 @@ export const illusionModule = {
       const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
+        arrows: true,
         label: tl('presetPick'),
         options: presetOpts,
         value: shownPreset,
@@ -1599,6 +1600,7 @@ export const illusionModule = {
       const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], other: [createGifButton({ canvas: () => canvas, name: () => `kata-maze-${S.kind}`, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), locked: () => engine.isRecording(), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) })], png: pngBtn, video: recBtn, studio: { still: exportBlob, canvas: () => canvas, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) } });
       history.refresh();
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       sidebar.scrollTop = scrollTop;
     }
 

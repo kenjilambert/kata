@@ -1,6 +1,7 @@
 // Aba Textura: as formas do Kata bem pequenas, como pixel, redesenhando uma
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
+import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
@@ -30,7 +31,7 @@ import { loadWork, wasReloaded } from '../../core/work.js';
 import { createColorChoice } from '../../ui/colorChoice.js';
 import { savePhoto, loadPhoto, shrinkPhoto, PHOTO_ID } from '../../core/photos.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
-import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage, isClear } from '../../core/saveImage.js';
@@ -1053,7 +1054,6 @@ export const textureModule = {
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion' }));
       exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'texture', clear: true });
       sidebar.appendChild(exportSec.el);
-      orderSections(sidebar, { rest: ['tx-motion'] });
 
       // dock
       const lang = getLang();
@@ -1061,6 +1061,7 @@ export const textureModule = {
       const shownPreset = mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
+        arrows: true,
         label: tl('presetPick'),
         options: presetOpts,
         value: shownPreset,
@@ -1144,6 +1145,7 @@ export const textureModule = {
       });
       history.refresh();
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       sidebar.scrollTop = scrollTop;
     }
 

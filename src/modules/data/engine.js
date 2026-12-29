@@ -244,7 +244,7 @@ export function createDataEngine(canvas) {
     const m = moment();
     const P = m.at === undefined && page ? page : build(o, m.at);
     if (P.miss) return { list: [] };
-    const V = spaceOf(P.marks, { ...SPACE, ...o.space, sway: 0, full: false }, P.box, P.u);
+    const V = spaceOf(P.marks, { ...SPACE, ...o.space, sway: 0, full: false, zoom: 1, panX: 0, panY: 0 }, P.box, P.u);
     const n = P.ink.list.length;
     const list = [];
     for (const k of V.order) {
@@ -431,6 +431,8 @@ export function createDataEngine(canvas) {
       }
       return null;
     },
+    /** Onde a arte cabe no papel, em partes dele: x, y, largura, altura. */
+    room: () => (page?.box ? [page.box.x / page.W, page.box.y / page.H, page.box.w / page.W, page.box.h / page.H] : [0, 0, 1, 1]),
     /** Quanto a mão andou na tela, em medida de papel (no 3D o papel está deitado). */
     paperMove(dx, dy, head) {
       const V = page?.space;

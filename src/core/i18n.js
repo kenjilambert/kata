@@ -3,6 +3,7 @@ const STORAGE_KEY = 'gpg-lang';
 
 const STRINGS = {
   pt: {
+    stepPrev: 'anterior', stepNext: 'próximo',
     appTitle: 'Gerador de padrões, dither e arte geométrica',
     moduleLoadError: 'Não deu pra carregar esta aba. Confira a conexão e clique nela de novo.',
     tabGridIcons: 'Azulejo',
@@ -360,6 +361,7 @@ const STRINGS = {
     gradientSpeedLabel: 'Velocidade',
   },
   en: {
+    stepPrev: 'previous', stepNext: 'next',
     appTitle: 'Pattern, dither and geometric art maker',
     moduleLoadError: 'This tab didn’t load. Check your internet and click it again.',
     tabGridIcons: 'Tile',

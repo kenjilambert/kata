@@ -2170,6 +2170,8 @@ export function layout(q) {
     if (e.t && !whole) x.t = e.t;
     if (e.r) x.rot = (x.rot || 0) + (e.r * Math.PI) / 180;
   }
+  // de perto a luz passa da área dela: a borda some aos poucos em vez de cortar
+  if (chart.own3 && ((o.zoom ?? 1) > 1 || o.panX || o.panY)) for (const m of marks) if (m.k === 'optic') m.soft = m.x > 1 ? 'l' : m.y > 1 ? 't' : m.y + m.h < H - 1 ? 'b' : '';
   if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band };
   return { marks, miss: L.miss, u, box: L.P, band };
 }

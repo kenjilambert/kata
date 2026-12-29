@@ -2,6 +2,8 @@
 // caixa se basta: tem todos os controles do efeito, e cada controle tem uma
 // entrada. Fio creme leva imagem; fio vermelho leva um mapa, que manda num
 // controle (branco vale o que está nele, preto vale zero).
+import { isOff, isTwoWay, muted, offOf, turn as turnKnob, workOrder } from './knobs.js';
+import { switchPill } from './fxRows.js';
 import { EFFECT_WORDS } from '../../core/nicknames.js';
 import { FX, GROUPS, MAX_STACK, makeFx, cleanStack, paramIndex, hasCenter, WHERE } from './effects.js';
 import { underFinger } from './handles.js';
@@ -107,6 +109,8 @@ export function createNodes(K) {
   const isShut = (f) => !!FX[f.id].pass || (K.phone() ? f !== picked() : f.cl === 1);
 
   // ---- o que cada caixa mostra ----
+  // desligado na linha: só a chave e o nome, como no painel
+  const asleep = (f, p, linked) => !linked && offOf(f.id, p) !== null && isOff(f, p) && (!isTwoWay(p) || muted(f, p));
   function rowsOf(list, i) {
     const f = list[i];
     const def = FX[f.id];
@@ -120,11 +124,11 @@ export function createNodes(K) {
       if (def.pic || def.lut || def.data || def.id === 'formula' || def.path || def.ui === 'curve') rows.push({ kind: k, word, h: hr });
       else if (f.cl === 2) rows.push({ kind: k, word, h: hr, late: true });
     }
-    const all = def.ui === 'curve' ? [] : def.p.filter((p) => K.visible(f, p));
+    const all = def.ui === 'curve' ? [] : workOrder(f.id, def.p.map((p) => p.k)).map((k) => def.p[paramIndex(f.id, k)]).filter((p) => K.visible(f, p));
     const first = all.filter((p) => !p.fin).slice(0, SHORT);
     const show = f.cl === 2 ? all : all.filter((p) => first.includes(p) || Object.hasOwn(maps, p.k));
     if (def.stops) rows.push({ kind: 'ramp', h: phone ? 40 : 30 });
-    for (const p of show) rows.push({ p, kind: p.t, port: canLink(f, p) ? 'm:' + p.k : '', h: p.t === 'r' || p.t === 'n' ? hs : hr });
+    for (const p of show) rows.push({ p, kind: p.t, port: canLink(f, p) ? 'm:' + p.k : '', h: (p.t === 'r' || p.t === 'n') && !asleep(f, p, Object.hasOwn(maps, p.k)) ? hs : hr });
     rows.push({ kind: 'where', port: 'm:' + MASK, h: hr });
     const rest = all.length - show.length;
     if (rest > 0 || f.cl === 2) rows.push({ kind: 'more', rest, h: hr });
@@ -377,10 +381,20 @@ export function createNodes(K) {
       else if (r.kind === 'ramp') e.append(rampBar(f));
       else {
         const k = paramIndex(f.id, p.k);
-        if (p.t === 'r' || p.t === 'n') {
+        if ((p.t === 'r' || p.t === 'n') && asleep(f, p, e.classList.contains('is-linked'))) {
+          const b = line(nm(p.n), '', () => (turnKnob(f, p, true), K.done()));
+          b.classList.add('nd-tog');
+          b.setAttribute('role', 'switch');
+          b.setAttribute('aria-checked', 'false');
+          e.append(b);
+        } else if (p.t === 'r' || p.t === 'n') {
           const s = createSlider({ label: nm(p.n), min: p.min, max: p.max, step: p.step, value: f.v[k], def: p.def, soft: p.unit !== '°', formatValue: (v) => `${v}${p.unit || ''}`, onChange: (v) => setVal(f, k, v) }).el;
           const wave = K.iconBtn('wave', `${tl('modulate')}: ${nm(p.n)}`, (v) => openPop({ kind: 'mod', f, k: p.k }, v?.currentTarget ? v : { target: wave }), 'nd-wave' + (f.q?.[p.k] ? ' is-on' : ''));
           e.append(s, wave);
+          if (offOf(f.id, p) !== null && !isOff(f, p) && !e.classList.contains('is-linked')) {
+            e.classList.add('has-sw');
+            e.append(switchPill(true, nm(p.n), () => (turnKnob(f, p, false), K.done())));
+          }
           e.addEventListener('contextmenu', (v) => (v.preventDefault(), openPop({ kind: 'mod', f, k: p.k }, { target: e })));
         } else if (p.t === 't') {
           const b = line(nm(p.n), '', () => (setVal(f, k, f.v[k] ? 0 : 1, true), b.isConnected && paint(), K.record()));

@@ -14,6 +14,7 @@
 // centro dos efeitos (o assunto da foto); uPh é a fase da volta (0 a 2π) e uMv
 // o quanto mexe (0 parado). Tudo que usa uPh fecha o loop.
 
+import { cleanOff } from './knobs.js';
 import { enrich } from './controls-more.js';
 import { GRAIN_FX, GRAIN_GLSL, HIST_GLSL } from './grain.js';
 import { MORE } from './effects-more.js';
@@ -672,6 +673,7 @@ function ownOf(f) {
   // apelido da caixa, e a moldura em volta: nome curto, título e cor
   if (typeof f.nk === 'string' && f.nk.trim()) out.nk = f.nk.trim().slice(0, 40);
   if (Array.isArray(f.fr) && /^[a-z0-9]{1,8}$/.test(f.fr[0])) out.fr = [f.fr[0], String(f.fr[1] ?? '').slice(0, 40), pct(f.fr[2], 3, 0)];
+  if (cleanOff(f.id, f.z)) out.z = cleanOff(f.id, f.z);
   if (f.o === true) out.o = true;
   if (Array.isArray(f.xy) && f.xy.length === 2 && f.xy.every(Number.isFinite)) out.xy = f.xy.map((v) => Math.round(Math.min(9000, Math.max(-9000, v))));
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);

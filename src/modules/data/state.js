@@ -26,7 +26,7 @@ export const OPTS = {
   cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
   sheer: [0.1, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 60], orbit: true,
   figure: ['mix', ...FIGURES], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
-  area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-80, 80, 1], glow: [0, 4],
+  area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-90, 90, 1], glow: [0, 4],
   fadeTo: ['next', 'ground', 'light'], fadeAt: [0, 0.9], fadeTurn: [-180, 180, 1], adds: true, back: ['none', 'dots', 'grid', 'lines', 'cross', 'haze'], backSize: [0.3, 5],
   photoHow: ['whole', 'each'], photoTint: [0, 1], photoZoom: [1, 8],
   aid: ['none', 'side', 'foot', 'both'], aidLook: ['hud', 'clean'], aidSize: [0.15, 0.5], links: [0, 12, 1], linkBy: ['high', 'low', 'both', 'middle'], aidSum: true, aidDist: true, aidWave: true, aidDial: true, aidTrack: true, aidFrame: true, aidNet: true, aidCross: true, cutLo: [0, 1], cutHi: [0, 1],
@@ -46,15 +46,15 @@ const LATE = { short: true, titleSize: 1, titleWeight: 700, titleGap: 0, align: 
 /** O valor de um ajuste agora: o da pessoa, o do gráfico ou o de fábrica. */
 export const optOf = (S, k) => S.opts[k] ?? CHARTS[S.chart]?.set?.[k] ?? LATE[k] ?? DEFAULTS[k];
 
-export const SPACE = { on: false, tilt: 52, turn: 35, height: 1, contrast: 1, curve: 1, even: false, wall: 'blend', glass: 0, fog: 0, blur: 0, focus: 0.8, move: 'none', swing: 25 };
-export const SPACE_OPTS = { on: true, tilt: [0, 84, 1], turn: [0, 359, 1], height: [0, 4], contrast: [0, 5], curve: [0.1, 8], even: true, wall: ['blend', 'fade', 'none', 'block'], glass: [0, 1], fog: [0, 1], blur: [0, 200, 1], focus: [0, 1], move: ['none', 'sway', 'full'], swing: [1, 180, 1] };
+export const SPACE = { on: false, tilt: 52, turn: 35, height: 1, contrast: 1, curve: 1, even: false, wall: 'blend', glass: 0, fog: 0, blur: 0, focus: 0.8, move: 'none', swing: 25, zoom: 1, panX: 0, panY: 0 };
+export const SPACE_OPTS = { on: true, tilt: [0, 84, 1], turn: [0, 359, 1], height: [0, 4], contrast: [0, 5], curve: [0.1, 8], even: true, wall: ['blend', 'fade', 'none', 'block'], glass: [0, 1], fog: [0, 1], blur: [0, 200, 1], focus: [0, 1], move: ['none', 'sway', 'full'], swing: [1, 180, 1], zoom: [0.2, 8], panX: [-1, 1], panY: [-1, 1] };
 const PREP = { filters: [], period: 'none', join: 'sum', count: 'raw', gaps: 'gap', flip: false };
 
 export const fresh = () => ({
   sample: 'world', auto: true, data: '', title: null, sub: null, source: null,
   chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {},
   prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true,
-  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', photo: '', ...FINISH_ZERO,
+  motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', font: '', titleFont: '', photo: '', look: '', ...FINISH_ZERO,
 });
 export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
 
@@ -73,6 +73,7 @@ export function tidy(raw, FONT = /^$/) {
   const r = raw && typeof raw === 'object' ? raw : {};
   if (Object.hasOwn(SAMPLES, r.sample ?? '')) S.sample = r.sample;
   if (Object.hasOwn(CHARTS, r.chart ?? '')) S.chart = r.chart;
+  S.look = /^[a-z0-9-]{1,24}$/i.test(r.look || '') ? r.look : ''; // o pronto escolhido: fica aceso na lista
   S.auto = r.auto === true;
   if (typeof r.data === 'string' && r.data && openTable(r.data)) S.data = r.data;
   for (const k of ['title', 'sub', 'source']) S[k] = word(r[k], 300);

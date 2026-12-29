@@ -1,4 +1,5 @@
 import { rollLoose } from '../../core/loose.js';
+import { arrangePanel } from '../../ui/steps.js';
 import { createLooseSection } from '../../ui/looseSection.js';
 import { PRESETS, clonePreset } from '../../core/palette.js';
 import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio, relativeLuminance } from '../../core/color.js';
@@ -3225,6 +3226,7 @@ export const gridIconsModule = {
       formatPickerRef = formatPicker;
       const formatSection = createSection(t('formatSectionTitle'), [formatPicker.el], sectionOptions('format'));
       sidebar.insertBefore(formatSection, sidebar.firstChild);
+      arrangePanel(sidebar, createSection);
     }
 
     buildSidebar();

@@ -35,7 +35,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="tr
 let folded = false;
 try {
   // tela baixa de notebook: abre dobrada, com PNG e Vídeo à mão. Quem já escolheu, manda
-  folded = (localStorage.getItem(FOLD) ?? (innerHeight < 800 && innerWidth > 768 ? '1' : '0')) === '1';
+  folded = (localStorage.getItem(FOLD) ?? (innerHeight < 1000 && innerWidth > 768 ? '1' : '0')) === '1';
 } catch {}
 function foldButton(dock) {
   const en = getLang() === 'en';

@@ -5,7 +5,7 @@
 const PANEL = '.gi-controls, .mo-controls, .ps-panel';
 const ITEM = 'button, [role="switch"], [role="slider"], input, select, label';
 const TIME = 700; // cobre o rebuild e a animação de abrir (motion.js)
-const TABS = '[role="tab"], .gi-stage-tabs-label';
+const TABS = '[role="tab"], .gi-stage-tabs-label, .st-nav';
 
 let job = null;
 export const releaseHold = () => (job = null);
@@ -77,7 +77,37 @@ export function revealBody(sec) {
   }, 280);
 }
 
-function settle(marks) {
+// Listas que rolam por conta própria dentro do painel (a faixa de prontos no
+// celular, uma grade com rolagem): o painel refeito nasce no começo. Guarda
+// onde cada uma estava e devolve no elemento novo, uma vez só.
+const INNER = PANEL.split(', ').concat('.pp-host', '.ph-side').map((s) => `${s} *`).join(', ');
+const keyOf = (el) => `${el.closest('.control-section')?.dataset.sectionId || ''}|${el.classList[0] || el.tagName}|${el.classList[1] || ''}`;
+function rolls() {
+  const seenKeys = new Map();
+  return [...document.querySelectorAll(INNER)].flatMap((el) => {
+    const x = el.scrollLeft;
+    const y = el.scrollTop;
+    if (el.scrollWidth <= el.clientWidth + 2 && el.scrollHeight <= el.clientHeight + 2) return [];
+    const key = keyOf(el);
+    const n = seenKeys.get(key) || 0;
+    seenKeys.set(key, n + 1);
+    return [{ el, key, n, x, y }];
+  });
+}
+function reroll(was) {
+  const lost = was.filter((r) => (r.x || r.y) && !r.done && !r.el.isConnected);
+  if (!lost.length) return;
+  const now = rolls();
+  for (const r of lost) {
+    const twin = now.find((q) => q.key === r.key && q.n === r.n);
+    if (!twin) continue;
+    r.done = true;
+    twin.el.scrollTo({ left: r.x, top: r.y, behavior: 'instant' });
+  }
+}
+
+function settle({ marks, was }) {
+  reroll(was);
   for (const m of marks) {
     const el = m.find();
     if (!el) continue;
@@ -105,17 +135,17 @@ export function initHoldPlace() {
     if (ctl && ctl !== el) marks.push(mark(ctl, '.control'));
     const head = sec?.querySelector('.control-section-toggle');
     if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));
-    const mine = (job = { until: performance.now() + TIME, marks });
+    const mine = (job = { until: performance.now() + TIME, marks, was: rolls() });
     const tick = () => {
       if (job !== mine) return;
-      settle(marks);
+      settle(mine);
       if (performance.now() < mine.until) requestAnimationFrame(tick);
       else job = null;
     };
     requestAnimationFrame(tick);
   }, true);
   // o painel já foi refeito quando o clique chega aqui: acerta antes de pintar
-  window.addEventListener('click', () => job && settle(job.marks));
+  window.addEventListener('click', () => job && settle(job));
   // a mão da pessoa manda mais
   for (const t of ['wheel', 'touchmove', 'pointerdown', 'keydown']) document.addEventListener(t, (e) => (t === 'keydown' && /^(Enter| )$/.test(e.key) ? 0 : releaseHold()), { capture: true, passive: true });
 }

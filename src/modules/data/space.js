@@ -67,9 +67,10 @@ export function spaceOf(marks, o, box, u, at = 0) {
     else outlineOf(m).forEach((p) => eat(...flat(...p), h));
   }
   const pad = 8 * u;
-  const k = Math.min((box.w - pad * 2) / Math.max(1, x1 - x0), (box.h - pad * 2) / Math.max(1, y1 - y0), 1.6);
-  const dx = box.x + box.w / 2 - (k * (x0 + x1)) / 2;
-  const dy = box.y + box.h / 2 - (k * (y0 + y1)) / 2;
+  const zoom = o.zoom ?? 1;
+  const k = zoom * Math.min((box.w - pad * 2) / Math.max(1, x1 - x0), (box.h - pad * 2) / Math.max(1, y1 - y0), 1.6);
+  const dx = box.x + box.w * (0.5 + (o.panX || 0)) - (k * (x0 + x1)) / 2;
+  const dy = box.y + box.h * (0.5 + (o.panY || 0)) - (k * (y0 + y1)) / 2;
   const M = [k * c, k * s * lean, -k * s, k * c * lean, dx, dy];
   const go = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
   const det = M[0] * M[3] - M[1] * M[2];
@@ -89,7 +90,7 @@ export function spaceOf(marks, o, box, u, at = 0) {
     return p.length ? go(p.reduce((t, q) => t + q[0], 0) / p.length, p.reduce((t, q) => t + q[1], 0) / p.length)[1] : 0;
   };
   const order = inside.map((m, i) => [m, far(m), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
-  return { M, go, back, lift: (m) => lift(m) * k, order, solid: isSolid, high: highOf, glass: o.glass || 0, wall: o.wall || 'blend', fog: o.fog || 0, blur: (o.blur || 0) * u, focus: o.focus ?? 1 };
+  return { M, go, back, lift: (m) => lift(m) * k, order, solid: isSolid, high: highOf, glass: o.glass || 0, wall: o.wall || 'blend', fog: o.fog || 0, blur: (o.blur || 0) * u, focus: o.focus ?? 1, close: zoom > 1 };
 }
 const isLine = (m) => m.k === 'line' && !['grid', 'axis', 'soft', 'fg', 'bg'].includes(m.c);
 

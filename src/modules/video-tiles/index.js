@@ -1,4 +1,5 @@
 import { withWhy } from '../../core/whyFailed.js';
+import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, onLangChange } from '../../core/i18n.js';
@@ -8,7 +9,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createIconSelect } from '../../ui/controls/iconSelect.js';
-import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
@@ -948,10 +949,10 @@ export const videoTilesModule = {
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       history.refresh();
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true });
       sidebar.appendChild(exportSection.el);
-      orderSections(sidebar);
       
     }
 

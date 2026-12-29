@@ -13,10 +13,12 @@ const OWN = ['studio', 'gallery'];
 const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
+    'da-prep': 'Filtrar', 'da-set': 'Ajustes', 'da-aid': 'Painéis', 'da-light': 'Luz', 'da-look': 'Por valor',
     loose: 'Peças', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Luz', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Movimento', 'il-mix': 'Misturar', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
+    'da-prep': 'Filter', 'da-set': 'Adjust', 'da-aid': 'Panels', 'da-light': 'Light', 'da-look': 'By value',
     loose: 'Pieces', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Light', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
   },
 };
@@ -192,7 +194,7 @@ function mountSheet(panel, id) {
     const list = all.filter((s) => !SAVE.includes(keyOf(s)));
     list.sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b)));
     // Objeto | Fundo troca as seções: a aberta pode ter sumido
-    if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) open = keyOf(list.find((s) => s.closest('.ob-pane')) || list[0]);
+    if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) open = keyOf(list.find((s) => s.dataset.pane) || list[0]);
     let shown = null;
     for (const s of all) {
       const on = open === 'save' ? SAVE.includes(keyOf(s)) : keyOf(s) === open;
@@ -206,7 +208,7 @@ function mountSheet(panel, id) {
     // de lugar quando eles aparecem
     sheet.classList.toggle('is-steady', !!shown?.querySelector('.toggle-switch'));
     panel.querySelector('.ob-dock')?.classList.toggle('ps-on', open === 'save');
-    panel.querySelector('.ob-switch')?.classList.toggle('ps-on', !!shown?.closest('.ob-pane') && open !== 'save');
+    panel.querySelector('.ob-switch')?.classList.toggle('ps-on', !!shown?.dataset.pane && open !== 'save');
     // pausar, ao contrário...: junto do movimento
     panel.querySelector('.ob-quick')?.classList.toggle('ps-on', open === 'moves' || open === 'il-motion');
     paintBar(list);

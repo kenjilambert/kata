@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { t, getLang, onLangChange, forTouch } from '../../core/i18n.js';
@@ -24,7 +25,7 @@ import { loadThemes, applyTheme } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
-import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createTypeEngine, parseWords, MAX_WORDS } from './engine.js';
 import { WORD_WAYS } from './moves.js';
 import { createHistory } from '../../ui/history.js';
@@ -1048,7 +1049,6 @@ export const typeModule = {
       });
       exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo });
       sidebar.appendChild(exportSec.el);
-      orderSections(sidebar, { rest: ['tp-motion'] });
 
       // dock
       const lang = getLang();
@@ -1056,6 +1056,7 @@ export const typeModule = {
       const shownPreset = mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetSelect = createSelect({
+        arrows: true,
         label: tl('presetPick'),
         options: presetOpts,
         value: shownPreset,
@@ -1138,6 +1139,7 @@ export const typeModule = {
       });
       history.refresh();
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       sidebar.scrollTop = scrollTop;
     }
 

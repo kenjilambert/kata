@@ -1,4 +1,5 @@
 import { showToast } from '../../ui/toast.js';
+import { arrangePanel } from '../../ui/steps.js';
 import { LOOSE, rollLoose } from '../../core/loose.js';
 import { createLooseSection } from '../../ui/looseSection.js';
 import { t, onLangChange, getLang } from '../../core/i18n.js';
@@ -32,7 +33,7 @@ import { patternState, isPatternStateInitialized, markPatternStateInitialized } 
 import { gradientPreviewBackground } from '../../core/gradient.js';
 import { buildMosaicSvg, closeCycle, ARRANGES, OFFSETS } from './generator.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
-import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection, orderSections } from '../../ui/patternEditors.js';
+import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 
@@ -1069,7 +1070,6 @@ export const mosaicModule = {
         toTexture: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
       });
       sidebar.appendChild(exportSection.el);
-      orderSections(sidebar);
 
       const exportSvgButton = createButton({
         label: t('exportSvgButton'),
@@ -1110,6 +1110,7 @@ export const mosaicModule = {
           studio: { ...motion.studio(), still: (long) => pngBlob(long, pattern.transparentBg || isBlackSilhouette() ? CREAM : null), from: () => stage },
         })
       );
+      arrangePanel(sidebar, createSection);
       history.refresh();
     }
 

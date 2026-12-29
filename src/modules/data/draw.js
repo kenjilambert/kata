@@ -424,13 +424,27 @@ export function draw(ctx, S) {
     return style;
   }
   /** Matéria em quadradinhos: dither, retícula, tricô e figura. A densidade segue o valor até a ponta. */
+  /** A mesma imagem com um lado sumindo: l esquerda, t em cima, b embaixo. */
+  function softEdge(c, side) {
+    const s = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height });
+    const g = s.getContext('2d');
+    g.drawImage(c, 0, 0);
+    const far = 0.16 * (side === 'l' ? s.width : s.height);
+    const fade = side === 'l' ? g.createLinearGradient(0, 0, far, 0) : side === 't' ? g.createLinearGradient(0, 0, 0, far) : g.createLinearGradient(0, s.height, 0, s.height - far);
+    for (let i = 0; i <= 6; i++) fade.addColorStop(i / 6, `rgba(0,0,0,${((i / 6) ** 2 * (3 - i / 3)).toFixed(3)})`);
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = fade;
+    g.fillRect(0, 0, s.width, s.height);
+    return s;
+  }
   function optic(m, e) {
     const k = svg ? 2 : S.scale || 1;
     const c = renderOptic(m, m.w * k, m.h * k, ink.bg, light);
     if (!c) return;
+    const pic = m.soft ? softEdge(c, m.soft) : c;
     ctx.globalAlpha = e;
-    if (svg) ctx.picture(c.toDataURL('image/png'), m.x, m.y, m.w, m.h);
-    else ctx.drawImage(c, m.x, m.y, m.w, m.h);
+    if (svg) ctx.picture(pic.toDataURL('image/png'), m.x, m.y, m.w, m.h);
+    else ctx.drawImage(pic, m.x, m.y, m.w, m.h);
   }
   function tiled(m, box, ring, style, at, c, move) {
     const [low, see] = lowOf(m);
@@ -646,7 +660,9 @@ export function draw(ctx, S) {
       if (e > 0) put(m, e);
     }
   } else {
-    for (const m of marks) if (m.head && !m.over) put(m, enter(m.o) || 0.001);
+    // de perto a arte passa por trás do título
+    const heads = () => marks.forEach((m) => m.head && !m.over && put(m, enter(m.o) || 0.001));
+    if (!V.close) heads();
     const dark = (c, k) => {
       const key = c + k;
       if (!shades.has(key)) shades.set(key, blend(colorOf(c), S.wall || '#000000', k));
@@ -746,6 +762,7 @@ export function draw(ctx, S) {
     };
     if (!V.blur || svg) V.order.forEach(stand);
     else deep(stand);
+    if (V.close) heads();
   }
   wire();
   ctx.globalAlpha = 1;

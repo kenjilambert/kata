@@ -1,4 +1,5 @@
 import { cleanForms } from '../../core/shapeForm.js';
+import { arrangePanel } from '../../ui/steps.js';
 import { FINISH_RANGES, FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { rollUntilSeen } from '../../core/vivid.js';
@@ -8,7 +9,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createPatternColors, createPatternBackground, createPatternTheme, orderSections } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternBackground, createPatternTheme } from '../../ui/patternEditors.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -880,10 +881,10 @@ export const gradientTilesModule = {
       });
       const dock = createDock({ history, preset: mine.select(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el] });
       sidebar.appendChild(exportSection.el);
       history.refresh();
-      orderSections(sidebar);
       
       sidebar.scrollTop = scrollTop;
     }

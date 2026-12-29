@@ -1,5 +1,6 @@
 import { ghostOut } from '../motion.js';
 import { anchorPanel } from './popover.js';
+import { t } from '../../core/i18n.js';
 
 // dropdown customizado (era um <select> nativo) — o popup de opções de um
 // select nativo é desenhado pelo sistema operacional, então não dava pra
@@ -7,7 +8,8 @@ import { anchorPanel } from './popover.js';
 // colorido) nem fazer o cursor customizado do site aparecer por cima dele.
 // Mesmo visual/mecânica do combo de tema (ver applyTheme/themeDropdown em
 // grid-icons/index.js), só que genérico — qualquer lista de opções.
-export function createSelect({ label, options, value, onChange }) {
+// `arrows`: setinhas dos lados, pra ir provando a lista sem abrir
+export function createSelect({ label, options, value, arrows = false, onChange }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-select';
 
@@ -139,6 +141,29 @@ export function createSelect({ label, options, value, onChange }) {
   renderOptions();
 
   combo.appendChild(trigger);
+  if (arrows && options.length > 2) {
+    combo.classList.add('has-arrows');
+    const step = (d, word) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'select-arrow' + (d < 0 ? ' is-back' : '');
+      b.setAttribute('aria-label', `${label}: ${word}`);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+      b.addEventListener('click', () => {
+        // "Personalizado" não é uma escolha: a seta pula por cima
+        const all = options.filter((o) => o.value !== '' && o.value !== '-1');
+        const at = all.findIndex((o) => String(o.value) === String(currentValue));
+        const next = all[at < 0 ? (d > 0 ? 0 : all.length - 1) : (at + d + all.length) % all.length];
+        currentValue = next.value;
+        updateTriggerLabel();
+        renderOptions();
+        onChange(currentValue);
+      });
+      return b;
+    };
+    combo.prepend(step(-1, t('stepPrev')));
+    combo.append(step(1, t('stepNext')));
+  }
   combo.appendChild(panel);
 
   wrap.appendChild(labelSpan);

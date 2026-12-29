@@ -55,16 +55,17 @@ const spanOf = (p) => (Number.isFinite(p.hi) && p.hi > p.lo ? p.hi - p.lo : p.ma
  *  preto vale zero. Devolve os valores de agora, e o que ainda falta fazer ponto a ponto (field). */
 export function modulated(fx, params, ph, beat, mouse, loop = true, maps = null) {
   const v = [...fx.v];
+  const off = (p) => !!fx.z && Object.hasOwn(fx.z, p.k); // desligado: nada mexe nele
   params.forEach((p, i) => {
     const keys = fx.a?.[p.k];
-    if (!keys?.length || !canMod(p)) return;
+    if (!keys?.length || !canMod(p) || off(p)) return;
     const x = Math.min(p.max, Math.max(p.min, valueAt(keys, ph / (Math.PI * 2), loop)));
     v[i] = p.t === 'n' ? Math.round(x) : x;
   });
   let field = null;
   let soft = false; // algum lê a imagem reduzida
   params.forEach((p, i) => {
-    if (!canMod(p)) return;
+    if (!canMod(p) || off(p)) return;
     const q = fx.q?.[p.k];
     const linked = maps && Object.hasOwn(maps, p.k);
     const put = (add, from) => {

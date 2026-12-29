@@ -1,6 +1,7 @@
 // Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { arrangePanel } from '../../ui/steps.js';
 import { lastPhoto, lastPhotoId, rememberPhoto } from '../../core/lastPhoto.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
@@ -1362,6 +1363,7 @@ export const objectModule = {
       const presetEls = [
         createSelect({
           label: tl('presetPick'),
+          arrows: true,
           options: presetOpts,
           value: shownPreset,
           onChange: (v) => {
@@ -2261,6 +2263,7 @@ export const objectModule = {
       const [savePreset, deletePreset] = presetActions.children;
       const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, other: [createGifButton({ canvas: () => canvas, name: 'kata-objeto', seconds: () => engine.loopPeriod() || 4, locked: () => engine.isRecording() })], png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
       sidebar.appendChild(dock);
+      arrangePanel(sidebar, createSection);
       history.refresh();
 
       sidebar.scrollTop = scrollTop;

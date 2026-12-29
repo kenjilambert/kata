@@ -1,0 +1,77 @@
+import { createSlider } from './slider.js';
+
+// Ângulo: um botão que gira, com o número do lado. Puxar a bolinha aponta pra
+// onde ela vai; puxar a linha do nome de lado ajusta de pouquinho.
+export function createDial({ label, min, max, step = 1, value, def, onChange }) {
+  let now = value;
+  const s = createSlider({
+    label, min, max, step, value, def,
+    formatValue: (v) => `${v}°`,
+    onChange: (v) => (paint((now = v)), onChange?.(v)),
+  });
+  const el = s.el;
+  el.classList.add('rs-dial');
+  const face = document.createElement('span');
+  face.className = 'dial-face';
+  face.setAttribute('aria-hidden', 'true');
+  face.append(document.createElement('i'));
+  el.append(face);
+  const paint = (v) => face.style.setProperty('--turn', `${v}deg`);
+  paint(now);
+  const round = max - min >= 360;
+  const fit = (v) => {
+    if (round) while (v > max) v -= 360;
+    if (round) while (v < min) v += 360;
+    return Math.min(max, Math.max(min, Math.round(v / step) * step));
+  };
+  const put = (v) => {
+    if (v === now) return;
+    now = v;
+    s.value = v;
+    paint(v);
+    onChange?.(v);
+  };
+  let held = null;
+  const angle = (e) => {
+    const r = face.getBoundingClientRect();
+    return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+  };
+  const undo = (e) => {
+    if (e.key !== 'Escape' || !held) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    put(held.from);
+    done();
+  };
+  const done = () => {
+    held = null;
+    el.classList.remove('dragging');
+    removeEventListener('keydown', undo, true);
+  };
+  face.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    el.focus({ preventScroll: true });
+    face.setPointerCapture?.(e.pointerId);
+    held = { at: angle(e), v: now, from: now };
+    el.classList.add('dragging');
+    addEventListener('keydown', undo, true);
+  });
+  face.addEventListener('pointermove', (e) => {
+    if (!held) return;
+    e.stopPropagation();
+    const a = angle(e);
+    let d = a - held.at;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    held.at = a;
+    held.v += d * (e.altKey ? 0.2 : 1);
+    if (round) held.v = held.v > max ? held.v - 360 : held.v < min ? held.v + 360 : held.v;
+    else held.v = Math.min(max, Math.max(min, held.v));
+    // Shift encaixa de 15 em 15
+    put(fit(e.shiftKey ? Math.round(held.v / 15) * 15 : held.v));
+  });
+  for (const k of ['pointerup', 'pointercancel']) face.addEventListener(k, (e) => (held && e.stopPropagation(), done()));
+  return s;
+}
