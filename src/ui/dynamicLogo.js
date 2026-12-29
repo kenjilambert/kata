@@ -186,8 +186,9 @@ export function renderStudioLogo({ bare = false } = {}) {
 
 // Câmera: um diafragma feito de quatro quartos de círculo, que abre e fecha.
 const LEAVES = [['M12 12V1A11 11 0 0 1 23 12Z', CREAM], ['M12 12H23A11 11 0 0 1 12 23Z', BLUE], ['M12 12V23A11 11 0 0 1 1 12Z', CREAM], ['M12 12H1A11 11 0 0 1 12 1Z', RED]];
-export const irisSvg = (cls = '', hole = 4.6, turn = 0) =>
-  `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><g class="iris-leaves" transform="rotate(${turn} 12 12)">${LEAVES.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('')}</g><circle class="iris-hole" cx="12" cy="12" r="${hole}" fill="#0a0a0a"/></svg>`;
+// em cima do azul do botão, só preto e creme, como o Studio em cima do vermelho
+export const irisSvg = (cls = '', hole = 4.6, turn = 0, bare = false) =>
+  `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><g class="iris-leaves" transform="rotate(${turn} 12 12)">${LEAVES.map(([d, c]) => `<path d="${d}" fill="${bare && c !== CREAM ? '#0a0a0a' : c}"/>`).join('')}</g><circle class="iris-hole" cx="12" cy="12" r="${hole}" fill="${bare ? BLUE : '#0a0a0a'}"/></svg>`;
 let cameraLogoStep = 0;
 export function renderCameraLogo() {
   cameraLogoStep += 1;

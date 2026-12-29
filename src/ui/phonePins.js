@@ -46,7 +46,7 @@ function studioButton(cls, logo, done) {
 
 // a Câmera não é um modo como os outros: é um disparador
 function cameraButton(cls, done) {
-  const b = make(`${cls} is-camera`, irisSvg('cam-iris'), () => (done?.(), openTab('camera')));
+  const b = make(`${cls} is-camera`, irisSvg('cam-iris', 4.6, 0, cls === 'pin'), () => (done?.(), openTab('camera')));
   const name = () => {
     b.lastChild.textContent = t('tabCamera');
     b.title = t('line_camera');

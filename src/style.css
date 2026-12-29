@@ -4491,6 +4491,38 @@ body {
   opacity: 1;
 }
 
+/* os botões do topo falam o nome do mesmo jeito (ui/tip.js) */
+.has-tip > :is(.mode-goo, .mode-icon-tip) { display: none; }
+@media (hover: hover) and (min-width: 769px) {
+  .has-tip { --side: 60px; --disc: var(--bg); position: relative; isolation: isolate; }
+  .has-tip > :is(.mode-goo, .mode-icon-tip) { display: block; }
+  .has-tip > .mode-goo { inset: 0 calc(-1 * var(--side)); z-index: -2; }
+  .has-tip > .mode-goo i { inset: 0 var(--side); }
+  .has-tip:not(.lang-button)::before { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--disc); opacity: 0; }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) { z-index: 2; border-color: transparent; }
+  .has-tip:not(.is-quiet, .lang-button):is(:hover, :focus-visible)::before { opacity: 1; }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-goo { opacity: 1; transition-delay: 0s; }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-goo i { transform: scale(1.24); }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-icon-tip,
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-goo .mode-icon-tip {
+    transform: translate(-50%, 0) scale(1);
+    transition: transform 0.45s cubic-bezier(0.3, 1.45, 0.5, 1), opacity 0.15s ease 0.12s;
+  }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-tip-text { opacity: 1; }
+  .studio-button.has-tip { --side: 20px; --disc: var(--accent); }
+  .camera-button.has-tip { --disc: var(--accent-2); }
+  .gallery-button.active:not(.studio-button) { --disc: var(--text); }
+  /* o azul do idioma marcado mora atrás da fileira: aqui só a pílula, sem o disco */
+  .lang-button.has-tip { isolation: auto; }
+  .lang-button.has-tip > .mode-goo { z-index: 1; }
+  .lang-button.has-tip > .mode-goo i { display: none; }
+  /* a gota passa por cima do painel */
+  .header-side:has(.has-tip:is(:hover, :focus-visible)) { z-index: 45; }
+}
+/* com o nome escrito no próprio botão, não repete */
+@media (min-width: 1240px) { .studio-button > :is(.mode-goo, .mode-icon-tip) { display: none !important; } }
+@media (min-width: 1600px) { #module-tab-gallery > :is(.mode-goo, .mode-icon-tip) { display: none !important; } }
+
 /* com a grade aberta, os nomes já estão nela: sem legendinha */
 .mode-nav.open .mode-icon-tip {
   display: none;
@@ -7400,13 +7432,18 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .da-chip { min-height: 34px; max-width: 100%; padding: 6px 12px; overflow: hidden; border: 0; border-radius: 20px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .da-chip:hover { background: color-mix(in srgb, currentColor 24%, transparent); }
 .da-chip.is-on { background: var(--text); color: var(--bg); }
-.da-family + .da-family, .da-fold { border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+/* cada grupo é um bloco, na mesma coluna dos outros controles: sem linha no meio */
+.da-family, .da-fold { border-radius: var(--radius-md); background: var(--panel); }
+.da-family + .da-family, .da-fold + .da-fold { margin-top: calc(8px - var(--sec-gap, 22px)); }
+:is(.da-family, .da-fold) > .da-fold-head { padding: 8px 12px; }
+.da-family > .da-tiles { padding: 2px 10px 12px; }
+@media (max-width: 768px) { .da-family, .da-fold { background: color-mix(in srgb, var(--text) 9%, transparent); } }
 .da-fold-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
 .da-fold-head::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform var(--dur-fast, 0.18s); }
 .da-fold-head[aria-expanded='true']::after { margin-top: 4px; transform: rotate(225deg); }
 .da-fold-head > span:first-child { flex: none; }
 .da-fold-now { flex: 1; min-width: 0; overflow: hidden; opacity: 0.72; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.da-fold-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 16px; }
+.da-fold-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 12px 16px; }
 .da-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 2px 0 14px; }
 .da-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
 .da-tile canvas { display: block; width: 100%; aspect-ratio: 208 / 148; border-radius: var(--radius-md); background: var(--bg); outline: 2px solid transparent; outline-offset: -2px; }
@@ -7501,7 +7538,6 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 }
 
 .da-fold-body[hidden], .da-fold[hidden] { display: none; }
-.control-section .da-fold:first-of-type { border-top: 0; }
 
 /* Studio: um estilo por frame */
 .keys-dialog.ph-reel { width: min(1500px, calc(100vw - 32px)); height: calc(100dvh - 32px); padding: 16px; background: var(--panel, #141414); color: var(--text); }
@@ -7603,9 +7639,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .fx-line:hover > .fx-pill, .fx-sw:hover > .fx-pill { border-color: var(--text); }
 .fx-line .control-label { margin: 0; font-size: 13px; font-weight: 600; }
 .da-fold.has-sw { position: relative; }
-.da-fold.has-sw > .da-fold-head { padding-right: 0; }
 .da-fold.has-sw > .da-fold-head::after { margin-left: 44px; }
-.da-fold.has-sw > .fx-sw { top: 8px; right: 24px; }
+.da-fold.has-sw > .fx-sw { top: 8px; right: 36px; }
 .sw-row[hidden] { display: none; }
 .is-kid { margin-left: 13px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--accent-2) 60%, transparent); }
 .fx-head { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 600; }
@@ -7805,7 +7840,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 /* ==== Câmera (modules/camera) ====
    No celular ela toma a tela inteira, como a câmera do aparelho; no computador
    fica embaixo do topo. A imagem é a peça, o resto é vidro por cima. */
-.camera-button { width: 38px; height: 38px; padding: 5px; border: 1px solid var(--border); border-radius: 50%; background: transparent; cursor: pointer; transition: border-color 0.2s ease; }
+.camera-button { flex: none; width: 38px; height: 38px; padding: 5px; border: 1px solid var(--accent-2); border-radius: 50%; background: var(--accent-2); cursor: pointer; transition: border-color 0.2s ease; }
 .camera-button[hidden] { display: none; }
 .camera-button svg { display: block; width: 100%; height: 100%; }
 .camera-button .iris-leaves, .pin-ico .iris-leaves { transform-box: view-box; transform-origin: center; transition: transform 0.5s var(--ease-smooth); }
@@ -7958,8 +7993,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 /* a Câmera no menu e no rodapé do celular: redonda, um disparador */
 @media (max-width: 768px) {
   .ps-bar { padding-right: var(--bar-r, 138px); }
-  .pin.is-camera { width: 50px; background: none; color: var(--text); }
-  .pin.is-camera .pin-ico svg { width: 30px; height: 30px; }
+  .pin.is-camera { background: var(--accent-2); color: var(--bg); }
+  .pin.is-camera .pin-ico svg { width: 26px; height: 26px; }
   :has(> .mode-big.is-camera) { gap: 6px; }
   :has(> .mode-big.is-camera) > * { flex: 1 1 0; min-width: 0; gap: 7px; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
   @media (max-width: 380px) {

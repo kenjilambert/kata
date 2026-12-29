@@ -9,6 +9,7 @@ import { tabOpened, answerGuide } from './ui/guide.js';
 import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
+import { dressTip } from './ui/tip.js';
 import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderCameraLogo, irisSvg, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, setLang, onLangChange, readStoredLang, LANGS, pick, langNow, readyLang } from './core/i18n.js';
@@ -282,9 +283,9 @@ const studioButton = document.getElementById('module-tab-studio');
 studioButton.innerHTML = '<span class="studio-ico" aria-hidden="true"></span><span class="gallery-button-label"></span>';
 const paintStudioIcon = () => (studioButton.firstElementChild.innerHTML = renderStudioLogo({ bare: true }));
 function labelStudioButton() {
-  studioButton.lastElementChild.textContent = t('tabStudio');
+  studioButton.children[1].textContent = t('tabStudio');
   studioButton.setAttribute('aria-label', t('tabStudio'));
-  studioButton.title = t('line_studio');
+  dressTip(studioButton, t('tabStudio'));
 }
 paintStudioIcon();
 labelStudioButton();
@@ -296,11 +297,11 @@ studioButton.addEventListener('pointerleave', () => clearInterval(studioTick));
 
 // botão da Câmera: o disparador, redondo, diferente dos modos
 const cameraButton = document.getElementById('module-tab-camera');
-cameraButton.innerHTML = irisSvg('cam-iris');
+cameraButton.innerHTML = irisSvg('cam-iris', 4.6, 0, true);
 cameraButton.hidden = isFigma; // o Figma não empresta a câmera a um plugin
 function labelCameraButton() {
   cameraButton.setAttribute('aria-label', t('tabCamera'));
-  cameraButton.title = t('line_camera');
+  dressTip(cameraButton, t('tabCamera'));
 }
 labelCameraButton();
 onLangChange(labelCameraButton);
@@ -312,6 +313,7 @@ function renderGalleryButton() {
   b.innerHTML = GALLERY_ICON + '<span class="gallery-button-label"></span>';
   b.querySelector('span').textContent = t('tabGallery');
   b.setAttribute('aria-label', t('tabGallery'));
+  dressTip(b, t('tabGallery'));
 }
 renderGalleryButton();
 onLangChange(renderGalleryButton);
@@ -319,7 +321,7 @@ onLangChange(renderGalleryButton);
 // lista de atalhos: botão "?" (só em tela com teclado) e a tecla ?
 const keysButton = document.getElementById('keys-button');
 const labelKeysButton = () => {
-  keysButton.title = shortcutsLabel();
+  dressTip(keysButton, shortcutsLabel());
   keysButton.setAttribute('aria-label', shortcutsLabel());
 };
 labelKeysButton();
@@ -330,7 +332,7 @@ listenHelpKey();
 const findButton = document.getElementById('find-button');
 findButton.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5 5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></svg>';
 const labelFindButton = () => {
-  findButton.title = macKeys(`${findLabel()} (Ctrl+K)`);
+  dressTip(findButton, macKeys(`${findLabel()} (Ctrl+K)`));
   findButton.setAttribute('aria-label', findLabel());
 };
 labelFindButton();
@@ -354,7 +356,7 @@ function renderLangSwitcher() {
     btn.type = 'button';
     btn.className = 'lang-button';
     btn.textContent = short;
-    btn.title = name;
+    dressTip(btn, name);
     btn.setAttribute('aria-label', name);
     btn.classList.toggle('active', lang === langNow());
     btn.setAttribute('aria-pressed', String(lang === langNow()));
