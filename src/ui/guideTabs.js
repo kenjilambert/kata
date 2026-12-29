@@ -28,6 +28,11 @@ export const TAB_STOPS = {
     ['gradient', ['Mude o movimento', 'Tamanho das manchas, turbulência, direção e velocidade.'], ['Change the movement', 'Blob size, turbulence, direction and speed.']],
     ['grid', ['Do bloco ao grão', 'Resolução alta vira um pontilhado fino. Baixa, formas grandes.'], ['From blocks to grain', 'High resolution gives a fine dither. Low gives big shapes.']],
   ],
+  data: [
+    ['art', ['Dados desenha a sua tabela', 'Cole uma planilha ou abra um CSV ou Excel e ela vira arte.'], ['Data draws your table', 'Paste a spreadsheet or open a CSV or Excel file and it turns into art.']],
+    ['da-chart', ['Escolha o gráfico', 'Do ponto cruz ao Sankey. Cada miniatura já usa os seus números.'], ['Pick the chart', 'From cross stitch to Sankey. Each thumbnail already uses your numbers.']],
+    ['da-look', ['Cor, símbolo e tamanho pelo valor', 'Escolha como cada número aparece e clique nos textos da arte pra mexer.'], ['Color, symbol and size by value', 'Choose how each number shows up, and click any text on the artwork to edit it.']],
+  ],
   illusion: [
     ['art', ['Labirinto faz ilusão de óptica', 'Túneis, espirais e figuras que parecem não ter fim.'], ['Maze makes optical illusions', 'Tunnels, spirals and figures that seem to never end.']],
     ['il-figure', ['Escolha a figura', 'Cada uma tem os próprios ajustes logo embaixo.'], ['Pick a figure', 'Each one has its own settings right below.']],

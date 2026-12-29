@@ -7,7 +7,7 @@ const STRINGS = {
     moduleLoadError: 'Não deu pra carregar esta aba. Confira a conexão e clique nela de novo.',
     tabGridIcons: 'Azulejo',
     // o que cada modo faz, embaixo do nome no menu
-    'line_grid-icons': 'Formas que giram, trocam e se encaixam', 'line_mosaic': 'Estampa pra tecido, papel e parede', 'line_texture': 'Sua foto em dither e halftone', 'line_object': 'Cubo e formas 3D pra girar com o mouse', 'line_gradient': 'Uma cor vira a outra em pontos e formas', 'line_illusion': 'Op art e um labirinto que dá pra jogar', 'line_type': 'Letras montadas com as formas do Kata', 'line_sound': 'Põe uma música e o desenho dança', 'line_video': 'A câmera te desenha com formas, ao vivo', 'line_studio': 'Sua foto com camadas, distorção e dither',
+    'line_grid-icons': 'Formas que giram, trocam e se encaixam', 'line_mosaic': 'Estampa pra tecido, papel e parede', 'line_texture': 'Sua foto em dither e halftone', 'line_object': 'Cubo e formas 3D pra girar com o mouse', 'line_data': 'Sua tabela vira arte', 'line_gradient': 'Uma cor vira a outra em pontos e formas', 'line_illusion': 'Op art e um labirinto que dá pra jogar', 'line_type': 'Letras montadas com as formas do Kata', 'line_sound': 'Põe uma música e o desenho dança', 'line_video': 'A câmera te desenha com formas, ao vivo', 'line_studio': 'Sua foto com camadas, distorção e dither',
     comingSoonTab: 'Em breve',
     resultTitle: 'Resultado',
     fineControlLabel: 'Editar célula por célula: arraste, gire com a roda do mouse e troque a cor com o botão direito',
@@ -341,6 +341,7 @@ const STRINGS = {
     soundRepeatButton: 'Repetir',
 
     tabGradient: 'Gradiente',
+    tabData: 'Dados',
     tabIllusion: 'Labirinto',
     tabTexture: 'Textura',
     tabStudio: 'Studio',
@@ -355,7 +356,7 @@ const STRINGS = {
     appTitle: 'Pattern, dither and geometric art maker',
     moduleLoadError: 'This tab didn’t load. Check your internet and click it again.',
     tabGridIcons: 'Tile',
-    'line_grid-icons': 'Shapes that spin, swap and lock together', 'line_mosaic': 'Prints for fabric, paper and walls', 'line_texture': 'Your photo in dither and halftone', 'line_object': 'Cubes and 3D shapes you can spin', 'line_gradient': 'Colors that fade through dots and shapes', 'line_illusion': 'Op art, plus a maze you can play', 'line_type': 'Letters built from Kata shapes', 'line_sound': 'Play a song and the art dances', 'line_video': 'Your camera redrawn in shapes, live', 'line_studio': 'Your photo with layers, distortion and dither',
+    'line_grid-icons': 'Shapes that spin, swap and lock together', 'line_mosaic': 'Prints for fabric, paper and walls', 'line_texture': 'Your photo in dither and halftone', 'line_object': 'Cubes and 3D shapes you can spin', 'line_data': 'Your table turned into art', 'line_gradient': 'Colors that fade through dots and shapes', 'line_illusion': 'Op art, plus a maze you can play', 'line_type': 'Letters built from Kata shapes', 'line_sound': 'Play a song and the art dances', 'line_video': 'Your camera redrawn in shapes, live', 'line_studio': 'Your photo with layers, distortion and dither',
     comingSoonTab: 'Coming soon',
     resultTitle: 'Result',
     fineControlLabel: 'Edit cell by cell: drag, rotate with the mouse wheel and right-click to change the color',
@@ -681,6 +682,7 @@ const STRINGS = {
     soundRepeatButton: 'Repeat',
 
     tabGradient: 'Gradient',
+    tabData: 'Data',
     tabIllusion: 'Maze',
     tabTexture: 'Texture',
     tabStudio: 'Studio',

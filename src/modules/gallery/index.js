@@ -97,6 +97,7 @@ const TABS = [
   ['object', 'tabObject'],
   ['gradient', 'tabGradient'],
   ['illusion', 'tabIllusion'],
+  ['data', 'tabData'],
   ['texture', 'tabTexture'],
   ['studio', 'tabStudio'],
   ['type', 'tabType'],

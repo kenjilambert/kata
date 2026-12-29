@@ -24,7 +24,7 @@ const RELOAD_AT_KEY = 'kata-reload-at';
 
 // de quanto em quanto tempo cada logo muda com o menu aberto (ms) — os
 // mesmos ritmos do logo do topo (ver os setInterval em main.js)
-const ICON_TICK = { sound: 198, illusion: 120, texture: 140, gradient: 120, object: 110 };
+const ICON_TICK = { sound: 198, illusion: 120, texture: 140, gradient: 120, data: 130, object: 110 };
 const ICON_TICK_DEFAULT = 1000;
 
 const CHEVRON = '<svg class="mode-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';

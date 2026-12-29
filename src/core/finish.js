@@ -19,6 +19,50 @@ export const FINISH = [
   ['fCon', 'Contraste', 'Contrast', -80, 200, '%'],
   ['fSat', 'Saturação', 'Saturation', -100, 300, '%'],
   ['fHue', 'Hue', 'Hue', -180, 180, '°'],
+  // luz: o que uma lente, um filme ou uma tela fazem com o brilho
+  ['fSoft', 'Névoa de luz', 'Light haze', 0, 100, '%', [20, 55]],
+  ['fHalo', 'Halation', 'Halation', 0, 500, '%', [60, 200]],
+  ['fHaloHue', 'Cor do halation', 'Halation color', -180, 180, '°'],
+  ['fChroma', 'Aberração cromática', 'Chromatic aberration', 0, 1000, '%', [80, 320]],
+  ['fEcho', 'Eco de cor na borda', 'Color echo on edges', 0, 300, '%', [50, 130]],
+  ['fEchoW', 'Largura do eco', 'Echo width', 1, 100, ''],
+  ['fRib', 'Ranhura', 'Grooves', 0, 100, '%', [35, 75]],
+  ['fRibGlass', 'Vidro canelado', 'Fluted glass', 0, 800, '%', [60, 260]],
+  ['fRibN', 'Número de ranhuras', 'Number of grooves', 4, 400, ''],
+  ['fRibTurn', 'Direção da ranhura', 'Groove direction', 0, 180, '°'],
+  // feito à mão: o que a tinta, o papel e a mão erram
+  ['fMis', 'Cores fora do registro', 'Misregistration', 0, 600, '%', [40, 160]],
+  ['fInk', 'Falha de tinta', 'Patchy ink', 0, 100, '%', [20, 50]],
+  ['fChalk', 'Giz de cera', 'Crayon', 0, 100, '%', [30, 60]],
+  ['fChalkTurn', 'Direção do risco', 'Stroke direction', -90, 90, '°'],
+  ['fWater', 'Aquarela', 'Watercolor', 0, 200, '%', [50, 120]],
+  ['fRough', 'Borda áspera', 'Rough edges', 0, 600, '%', [50, 180]],
+  ['fBoil', 'Contorno tremido', 'Wobbly lines', 0, 1000, '%', [60, 220]],
+  ['fPaper', 'Papel', 'Paper', 0, 300, '%', [40, 120]],
+  ['fDot', 'Halftone colorido', 'Color halftone', 0, 60, '', [5, 14]],
+  ['fKnit', 'Tricô', 'Knit', 0, 100, '', [8, 30]],
+  ['fFps', 'Quadros por segundo', 'Frames per second', 1, 24, ''],
+];
+/** Como as linhas se juntam no painel. */
+export const FINISH_GROUPS = [
+  ['frame', 'Enquadrar', 'Framing', ['fZoom', 'fTurn', 'fFold', 'fFrom']],
+  ['bend', 'Distorcer', 'Distort', ['fWave', 'fShake', 'fPix', 'fSplit', 'fBlur']],
+  ['light', 'Luz', 'Light', ['fGlow', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
+  ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fDot', 'fKnit', 'fFps']],
+  ['color', 'Cor', 'Color', ['fLite', 'fCon', 'fSat', 'fHue']],
+];
+/** Acabamentos prontos: um clique, e os controles mostram do que é feito. */
+export const FINISH_READY = [
+  ['film', 'Filme', 'Film', { fHalo: 150, fGlow: 40, fGrain: 45, fSoft: 14, fEdge: 30 }],
+  ['signal', 'Sinal', 'Signal', { fRib: 62, fRibN: 110, fEcho: 110, fEchoW: 18, fGlow: 55, fSoft: 20, fGrain: 30 }],
+  ['prism', 'Prisma', 'Prism', { fChroma: 230, fHalo: 90, fSoft: 20, fGlow: 30 }],
+  ['glass', 'Vidro', 'Glass', { fRibGlass: 120, fRibN: 40, fRib: 12, fSoft: 12, fChroma: 60 }],
+  ['riso', 'Riso', 'Riso', { fMis: 130, fInk: 26, fGrain: 60, fPaper: 60, fRough: 50, fFps: 10 }],
+  ['stamp', 'Carimbo', 'Stamp', { fInk: 48, fRough: 130, fPaper: 90, fBoil: 40, fFps: 8 }],
+  ['crayon', 'Giz', 'Crayon', { fChalk: 42, fRough: 160, fBoil: 90, fPaper: 80, fFps: 8 }],
+  ['water', 'Aquarela', 'Watercolor', { fWater: 110, fBoil: 160, fRough: 60, fPaper: 120, fSoft: 12, fFps: 6 }],
+  ['print', 'Jornal', 'Newsprint', { fDot: 8, fPaper: 110, fInk: 12, fMis: 40, fFps: 8 }],
+  ['knit', 'Tricô', 'Knit', { fKnit: 16, fGrain: 20 }],
 ];
 // o acabamento em movimento: tudo que está ligado sobe e desce junto
 export const FINISH_LIVE = [
@@ -27,7 +71,7 @@ export const FINISH_LIVE = [
   ['fKick', 'Pulso seco', 'Hard pulse', 0, 100, '%'],
   ['fHear', 'Reage ao som', 'Reacts to sound', 0, 100, '%'],
 ];
-export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1 };
+export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1, fEchoW: 16, fRibN: 90, fChalkTurn: 35, fFps: 10 };
 export const FINISH_RANGES = Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k, , , min, max]) => [k, [min, max, 1]]));
 // quanto do acabamento aparece agora (0 a 1, e um pouco mais numa pancada forte
 // da música). phase conta voltas inteiras: o loop emenda. hear: 0..1 ou nada
@@ -45,8 +89,14 @@ export function finishPulse(o, phase, hear = null) {
   return g;
 }
 // só existem com o vizinho ligado
-export const FINISH_NEEDS = { fFrom: 'fFold', fTimes: 'fPulse', fKick: 'fPulse' };
-export const finishOn = (o) => !!o && FINISH.some(([k]) => o[k] && (!FINISH_NEEDS[k] || o[FINISH_NEEDS[k]]));
+export const FINISH_NEEDS = { fFrom: 'fFold', fTimes: 'fPulse', fKick: 'fPulse', fHaloHue: 'fHalo', fEchoW: 'fEcho', fRibN: ['fRib', 'fRibGlass'], fRibTurn: ['fRib', 'fRibGlass'], fChalkTurn: 'fChalk', fFps: ['fGrain', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fWater'] };
+/** O vizinho de que este ajuste depende está ligado? */
+export const finishNeeds = (o, k) =>
+  // o pulso só existe se houver algo pra pulsar
+  k === 'fPulse' ? o.fPulse > 0 || FINISH.some(([n]) => n !== 'fPulse' && o[n] && !FINISH_NEEDS[n]) : !FINISH_NEEDS[k] || [FINISH_NEEDS[k]].flat().some((n) => o[n]);
+export const finishOn = (o) => !!o && FINISH.some(([k]) => o[k] && !FINISH_NEEDS[k]);
+// ligados a outro, dizem como e não quanto: o pulso não mexe neles
+const HOW = new Set([...Object.keys(FINISH_NEEDS), 'fFold']);
 // desenhando com o dedo, a imagem não sai do lugar: o traço cai onde se toca
 const PLACE = ['fZoom', 'fTurn', 'fFold', 'fWave', 'fShake', 'fPix'];
 
@@ -88,14 +138,24 @@ const VERT = `#version 300 es
 out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform float F[${FINISH.length}]; uniform float ph,mv;
+in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform float F[${FINISH.length}]; uniform float ph,mv,fr;
 ${FINISH.map(([k], i) => `#define ${k} F[${i}]`).join('\n')}
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
+float fb(vec2 p){ return vn(p)*.5+vn(p*2.13+7.)*.3+vn(p*4.31+3.)*.2; }
+vec3 tint(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 vec4 S1(vec2 u,float l){ return textureLod(T,1.-abs(mod(u,2.)-1.),l); }
 // quatro toques giram em volta do ponto: o desfoque sai liso, sem quadrados
 vec4 S(vec2 u,float l){ if(l<=.01) return S1(u,0.); vec2 e=exp2(l)*.6/R; return (S1(u+e*vec2(.4,1.),l)+S1(u+e*vec2(-1.,.4),l)+S1(u+e*vec2(-.4,-1.),l)+S1(u+e*vec2(1.,-.4),l))*.25; }
-void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat=mv>0.?floor(ph/6.2831853*12.):0.;
+void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat=mv>0.?fr:0.; vec2 P=v*R/U;
+  // malha: cada ponto pega a cor do meio dele
+  float knit=1.; if(fKnit>0.){ vec2 z=vec2(1.,.82)*max(3.,(3.+fKnit*.55)*U), g=v*R/z; float l=fract(g.x*2.), side=mod(floor(g.x*2.),2.)<.5?1.:-1., y=g.y+side*(l-.5)*.72; p=((vec2(floor(g.x)+.5,floor(y)+.5)*z)-.5*R)/M; float a=abs(l-.5)*2., b=abs(fract(y)-.5)*2.; knit=(1.06-.5*a*a*a)*(1.-.55*b*b*b*b)*(.9+.2*vn(vec2(l*9.+floor(g.x*2.)*3.,y*7.))); }
+  vec2 rd=vec2(cos(radians(fRibTurn)),sin(radians(fRibTurn))); float rt=dot((v-.5)*R/M,rd)*fRibN, rf=fract(rt)-.5;
+  if(fRibGlass>0.) p+=rd*(rf+rf*rf*rf*1.6)/max(1.,fRibN)*fRibGlass*.014;
+  if(fBoil>0.) p+=(vec2(fb(P*.017+beat*7.3),fb(P*.017+40.+beat*5.1))-.5)*fBoil*.00022;
+  if(fRough>0.) p+=(vec2(vn(P*.5+beat*3.7),vn(P*.5+90.+beat*2.3))-.5)*fRough*.00007;
+  if(fWater>0.) p+=(vec2(fb(P*.05+beat*2.),fb(P*.05+60.+beat*3.))-.5)*fWater*.00016;
   if(fPix>0.){ float B=max(1.,(fPix+1.)*U*1.4); p=(floor(p*M/B)+.5)*B/M; }
   p=rot(radians(fTurn))*p/(1.+fZoom*.01);
   if(fFold>0.){ float w=3.14159265/max(1.,fFold), a=atan(p.y,p.x)+mv*sin(ph)*.12; a=abs(mod(a+w,2.*w)-w); a+=.6+radians(fFrom); p=length(p)*vec2(cos(a),sin(a)); }
@@ -103,12 +163,30 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   p.x+=(hash(vec2(floor(v.y*R.y/(U*7.)),beat))-.5)*fShake*.0009;
   u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(.25,1.,d))-1.)*U), gl=log2(max(U,.25));
   vec4 c; if(fSplit>0.){ vec2 s=q*fSplit*.00028+vec2(fSplit*.00001,0.); vec4 a=S(u+s,l), b=S(u-s,l), g=S(u,l); c=vec4(a.r,g.g,b.b,max(g.a,max(a.a,b.a))); } else c=S(u,l);
+  // cada tinta é uma chapa: as quentes vão pra um lado, as frias pro outro, e onde se cruzam a cor soma
+  if(fMis>0.){ float m=fMis*.00004; vec2 a=(vec2(hash(vec2(beat,1.)),hash(vec2(beat,2.)))-.5)*m*.7; vec4 A=S(u+vec2(m,-m*.45)+a,l), B=S(u-vec2(m*.8,-m*.7)-a,l), pq=S1(vec2(.012,.988),0.); vec3 q3=pq.a>.5?pq.rgb:vec3(1.);
+    float wa=smoothstep(.07,.2,A.r-A.b), wb=smoothstep(.07,.2,B.b-B.r), wn=1.-smoothstep(.07,.2,abs(c.r-c.b)); vec3 k=max(q3,.02);
+    vec3 mu=q3*clamp(mix(vec3(1.),c.rgb/k,wn),0.,1.2)*clamp(mix(vec3(1.),A.rgb/k,wa),0.,1.2)*clamp(mix(vec3(1.),B.rgb/k,wb),0.,1.2);
+    vec3 li=max(q3,max(c.rgb*wn,1.-(1.-A.rgb*wa)*(1.-B.rgb*wb))); c.a=max(c.a,max(A.a*wa,B.a*wb)); c.rgb=min(mix(li,mu,smoothstep(.35,.55,dot(q3,vec3(.333)))),vec3(c.a)); }
+  if(fChroma>0.){ vec3 n=vec3(0.), t=vec3(0.); float al=0.; vec2 dq=q*(.35+d)*fChroma*.00022; for(int i=0;i<9;i++){ float k=float(i)/8.; vec3 w=clamp(1.5-abs(4.*k-vec3(3.,2.,1.)),0.,1.); vec4 s=S1(u+dq*(k-.5)*2.,l); n+=w*s.rgb; t+=w; al=max(al,s.a); } c=vec4(n/t,al); }
+  if(fEcho>0.){ vec2 w=vec2(fEchoW*.00042*M/R.x,0.); vec3 z=c.rgb, n=vec3(0.); for(int i=1;i<4;i++){ float k=float(i); vec3 a=S1(u-w*k,0.).rgb-z, b=S1(u+w*k,0.).rgb-z; n+=a*(i==1?vec3(1.,.75,.1):i==2?vec3(1.,.12,.2):vec3(.75,0.,.35))+b*(i==1?vec3(.1,.95,.6):i==2?vec3(.1,.35,1.):vec3(.3,0.,.75)); } c.rgb=clamp(z+n*fEcho*.0042,0.,c.a); }
+  if(fDot>0.){ float z=(2.+fDot*.55)*U; vec4 k=vec4(0.); float an[4]=float[4](.26,1.31,0.,.785); for(int i=0;i<4;i++){ mat2 m=rot(an[i]); vec2 g=m*(v*R)/z, e=(floor(g)+.5)*z; vec4 s=S1(u+(e*m-v*R)/R,log2(max(1.,z*.5))); vec3 i3=1.-s.rgb/max(.001,s.a); float K=min(i3.r,min(i3.g,i3.b)); float h=i==3?K:(i==0?i3.r:i==1?i3.g:i3.b)-K*.9; float r=sqrt(clamp(h,0.,1.))*.76; k[i]=1.-smoothstep(r-.7/z*U-.06,r+.06,length(fract(g)-.5)); } vec3 pr=vec3(1.)*(1.-k.x*vec3(1.,.28,.06))*(1.-k.y*vec3(.08,.95,.42))*(1.-k.z*vec3(0.,.1,.95))*(1.-k.w*.93); c.rgb=pr*c.a; }
+  if(fSoft>0.){ vec4 g=(S(u,3.+gl)+S(u,4.5+gl)+S(u,6.+gl))/3.; c=mix(c,max(g,c*g*1.6),fSoft*.01); }
+  if(fHalo>0.){ vec3 g=S(u,3.2+gl).rgb*.9+S(u,4.6+gl).rgb+S(u,6.+gl).rgb*.8; float b=dot(g,vec3(.37)), h=smoothstep(.06,.62,b-dot(textureLod(T,vec2(.5),12.).rgb,vec3(.36))); vec3 t=mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb=1.-(1.-c.rgb)*(1.-clamp(t*h*(1.-.55*dot(c.rgb,vec3(.33)))*fHalo*.0062,0.,1.)); c.a=max(c.a,h*min(1.,fHalo*.004)); }
   if(fGlow>0.){ vec4 g=(S(u,2.+gl)+S(u,3.5+gl)*1.2+S(u,5.+gl)*1.4+S(u,6.5+gl)*1.2)/4.8; vec4 k=g*g*fGlow*.018; c=1.-(1.-c)*(1.-clamp(k,0.,1.)); }
   // cores sem a transparência misturada, senão o contraste comeria a beirada
   float A=c.a; vec3 x=A>.001?c.rgb/A:c.rgb;
   if(fHue!=0.){ float a=radians(fHue),s=sin(a),k=cos(a); vec3 w=vec3(.57735); x=x*k+cross(w,x)*s+w*dot(w,x)*(1.-k); }
   if(fSat!=0.) x=mix(vec3(dot(x,vec3(.299,.587,.114))),x,1.+fSat*.01);
   x=(x-.5)*(1.+fCon*.01)+.5+fLite*.0065;
+  x*=knit;
+  if(fRib>0.){ float e=smoothstep(.02,.34,.5-abs(rf)); x=x*mix(1.,.12+.98*e,fRib*.01)*(1.+fRib*.0022); }
+  // o papel é a cor do canto da arte: é ela que aparece onde a tinta falha
+  vec4 pq=S1(vec2(.012,.988),0.); vec3 pp=pq.a>.01?pq.rgb/pq.a:vec3(1.);
+  if(fWater>0.){ vec3 e=S(u,2.6+gl).rgb-c.rgb; float k=length(e), w=fWater*.01; x*=1.-min(.55,k*.75*w); x=mix(x,pp,clamp((fb(P*.022+9.)-.38)*.75*w,0.,.6)); x+=(vn(P*.9)-.5)*.05*w; }
+  if(fChalk>0.){ vec2 g=rot(radians(fChalkTurn))*P; float n=vn(g*vec2(.05,.62)+beat*9.)*.5+vn(P*.75+beat*5.)*.34+vn(g*vec2(.012,.16))*.16; x=mix(x,pp,smoothstep(1.-fChalk*.0076-.1,1.-fChalk*.0076+.04,n+.12)*.94); }
+  if(fInk>0.){ float n=fb(P*.035+beat*4.)*.55+vn(P*.95+beat*11.)*.45; x=mix(x,pp,smoothstep(.98-fInk*.006,1.02-fInk*.006+.06,n+.14)*.92); }
+  if(fPaper>0.){ float n=fb(P*.33)-.5+(vn(rot(.5)*P*vec2(.035,.8))-.5)*.5+(vn(rot(-1.1)*P*vec2(.04,.9))-.5)*.4; x*=1.+n*fPaper*.0032; x+=n*fPaper*.0005; }
   if(fGrain>0.) x+=(hash(floor(v*R/max(1.,U*1.1))+beat*13.)-.5)*fGrain*.0045;
   x*=1.-min(1.,fEdge*.01*smoothstep(.35,1.15,d));
   o=vec4(clamp(x,0.,1.)*A,A); }`;
@@ -131,7 +209,7 @@ export function createFinish(gl) {
       failed = true;
       return;
     }
-    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv'].map((n) => [n, gl.getUniformLocation(P, n)]));
+    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr'].map((n) => [n, gl.getUniformLocation(P, n)]));
     tex = gl.createTexture();
   };
   // from: de onde vem a imagem (um canvas), ou nada = o que acabou de ser desenhado aqui
@@ -139,7 +217,7 @@ export function createFinish(gl) {
     if (failed || !finishOn(opts)) return false;
     const live = moving ? finishPulse(opts, phase, hear) : 1;
     // foldAt: de que lado sai a fatia que se dobra (onde há desenho)
-    const val = (k) => (k === 'fFrom' ? (opts.fFrom || 0) + (opts.foldAt || 0) : (opts[k] || 0) * (k === 'fFold' ? 1 : live));
+    const val = (k) => (k === 'fFrom' ? (opts.fFrom || 0) + (opts.foldAt || 0) : (opts[k] ?? FINISH_ZERO[k]) * (HOW.has(k) ? 1 : live));
     if (!P) make();
     if (failed) return false;
     const c = gl.canvas;
@@ -155,7 +233,7 @@ export function createFinish(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, c.width, c.height, 0);
     }
-    const soft = opts.fBlur > 0 || opts.fGlow > 0;
+    const soft = ['fBlur', 'fGlow', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
     if (soft) gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -167,6 +245,8 @@ export function createFinish(gl) {
     gl.uniform1fv(P.u.F, FINISH.map(([k]) => (held && PLACE.includes(k) ? 0 : val(k))));
     gl.uniform1f(P.u.ph, (((phase % 1) + 1) % 1) * Math.PI * 2);
     gl.uniform1f(P.u.mv, moving ? 1 : 0);
+    // a mão redesenha tantas vezes por segundo; a conta fecha na volta do loop
+    gl.uniform1f(P.u.fr, Math.floor((((phase % 1) + 1) % 1) * Math.max(1, Math.round((opts.fFps || 10) * (opts.seconds > 0 ? opts.seconds : 4)))));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.activeTexture(gl.TEXTURE0);

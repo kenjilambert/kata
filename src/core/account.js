@@ -10,7 +10,7 @@ import { isDesktop } from './desktop.js';
 
 const KEY = 'kata-conta'; // { id, nome, juntas: [peças que já estão na conta], apagar: [] }
 const TOP = 1.8e6; // o servidor aceita até 1,9 MB por foto
-export const TABS = ['grid-icons', 'mosaic', 'object', 'gradient', 'illusion', 'texture', 'studio', 'type', 'sound', 'video'];
+export const TABS = ['grid-icons', 'mosaic', 'object', 'gradient', 'illusion', 'data', 'texture', 'studio', 'type', 'sound', 'video'];
 
 const read = (k) => {
   try {

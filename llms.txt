@@ -5,7 +5,7 @@
 ## Pages
 
 - [Open Kata](https://kata.kenjilambert.com/?lang=en): the tool itself
-- [What is Kata](https://kata.kenjilambert.com/en/): the ten modes, formats, privacy and desktop apps
+- [What is Kata](https://kata.kenjilambert.com/en/): the eleven modes, formats, privacy and desktop apps
 - [Online dither tool](https://kata.kenjilambert.com/en/dither/): Open a photo or a video and redraw it in a few colors, with dots, lines or shapes.
 - [Geometric pattern generator](https://kata.kenjilambert.com/en/pattern-generator/): Build a tile from simple shapes and repeat it into a seamless pattern.
 - [Procedural design](https://kata.kenjilambert.com/en/procedural-design/): You set the rules, and Kata draws. Move one control and the whole piece changes right away, without writing code.
@@ -25,6 +25,7 @@
 - Object: Spin a 3D puzzle cube covered in your patterns, then download an image, GIF or video.
 - Gradient: Make animated gradients where every dither dot is a shape.
 - Maze: Make spinning patterns and optical illusions, from kaleidoscopes to moiré.
+- Data: Paste a table from Excel and it turns into art. There are 75 designs, flat or 3D, still or animated.
 - Type: Write a word and watch each letter become a drawing made of shapes.
 - Sound: Upload audio or turn on the mic and the art moves with the music.
 - Mirror: Turn on your camera or upload a video and see yourself made of tiles.

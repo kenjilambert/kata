@@ -9,7 +9,7 @@ import { tabOpened, answerGuide } from './ui/guide.js';
 import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, getLang, setLang, onLangChange, readStoredLang, AVAILABLE_LANGS } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -104,6 +104,11 @@ const MODULES = [
     load: () => import('./modules/illusion/index.js').then((m) => m.illusionModule),
   },
   {
+    id: 'data',
+    label: () => t('tabData'),
+    load: () => import('./modules/data/index.js').then((m) => m.dataModule),
+  },
+  {
     id: 'type',
     label: () => t('tabType'),
     load: () => import('./modules/type/index.js').then((m) => m.typeModule),
@@ -157,6 +162,7 @@ function logoSvgFor(id) {
   if (id === 'texture') return renderTextureLogo();
   if (id === 'studio') return renderStudioLogo();
   if (id === 'gradient') return renderGradientLogo();
+  if (id === 'data') return renderDataLogo();
   if (id === 'type') return renderTypeLogo();
   if (id === 'gallery') return renderGalleryLogo();
   return renderDynamicLogo(id === 'mosaic' ? 3 : 2);
@@ -230,6 +236,11 @@ setInterval(() => {
   if (currentModuleId !== 'gradient' || !pageVisible()) return;
   updateLogoAndFavicon();
 }, 120);
+
+setInterval(() => {
+  if (currentModuleId !== 'data' || !pageVisible()) return;
+  updateLogoAndFavicon();
+}, 130);
 
 // Objeto: o cubinho do logo gira uma camada por vez (6 quadros por giro)
 setInterval(() => {

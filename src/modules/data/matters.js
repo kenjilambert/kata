@@ -1,0 +1,50 @@
+// Quais ajustes mudam alguma coisa agora? Em vez de decorar, faz a conta do
+// gráfico com o ajuste mexido e compara. O painel só mostra os que mudam.
+import { layout } from './layouts.js';
+import { OPTS, optOf } from './state.js';
+
+const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall'];
+function print(r) {
+  let h = r.marks.length;
+  const eat = (v) => {
+    if (typeof v === 'number') h = (Math.imul(h, 31) + Math.round(v * 64)) | 0;
+    else for (let i = 0; i < v.length; i++) h = (Math.imul(h, 31) + v.charCodeAt(i)) | 0;
+  };
+  for (const m of r.marks) {
+    if (m.key) continue; // a legenda sozinha não conta
+    for (const f of FIELDS) if (m[f] != null && m[f] !== false) eat(m[f] === true ? 1 : m[f]);
+    if (m.p) for (const p of m.k === 'loops' ? m.p.flat() : m.p) (eat(p[0]), eat(p[1]));
+  }
+  return h;
+}
+const others = (rule, now) => {
+  if (rule === true) return [!now];
+  if (typeof rule[0] === 'string') return rule.filter((v) => v !== now).slice(-2);
+  const [a, b] = rule;
+  return [now + (b - now) * 0.4, a + (now - a) * 0.3, b, a].map((v) => (rule[2] ? Math.round(v / rule[2]) * rule[2] : v)).filter((v) => Math.abs(v - now) > 1e-6);
+};
+/**
+ * @param {object} q { table, chart, opts, map, n, ramp, colors, lang, cell }
+ * @param {string[]} keys ajustes a conferir ('cell' também vale)
+ * @returns {Set<string>} os que não mudam nada
+ */
+export function idleOf(q, keys) {
+  const idle = new Set();
+  // uma amostra da tabela basta, e o painel abre na hora mesmo com milhares de linhas
+  const rows = q.table.rows;
+  const step = Math.ceil(rows.length / 160);
+  const table = step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
+  const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1 } };
+  const run = (more, cell) => print(layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell }));
+  try {
+    const first = run({});
+    const S = { opts: q.opts, chart: q.chart };
+    for (const k of keys) {
+      const list = k === 'top' ? [2, 5] : k === 'cell' ? [0] : others(OPTS[k], optOf(S, k));
+      if (!list.some((v) => (k === 'cell' ? run({}, base.cell * 1.7) : run({ [k]: v })) !== first)) idle.add(k);
+    }
+  } catch {
+    idle.clear(); // na dúvida, mostra tudo
+  }
+  return idle;
+}

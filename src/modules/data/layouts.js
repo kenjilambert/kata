@@ -1,0 +1,2043 @@
+// Cada gráfico é uma conta: recebe os dados e o espaço e devolve peças soltas
+// (retângulos, arcos, pontos, caminhos, textos). Quem pinta é o draw.js.
+// Peça: { k, c: número da cor, tip: [nome, série, valor], o: vez na entrada (0 a 1) }
+import { frameOf as readFrame, rawOf, linksOf, setsOf, daysOf, placesOf, rolesOf } from './frame.js';
+import { blend } from './mix.js';
+import * as art from './art.js';
+import * as more from './pieces.js';
+import { roomOf, rangeOf, aidOf } from './aid.js';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sum = (l) => l.reduce((a, b) => a + (b || 0), 0);
+const ease = (t) => t * t * (3 - 2 * t);
+const maxOf = (l) => l.reduce((a, b) => (b != null && b > a ? b : a), -Infinity);
+const minOf = (l) => l.reduce((a, b) => (b != null && b < a ? b : a), Infinity);
+
+/** Marcas redondas de um eixo: 0, 20, 40… */
+export function ticks(lo, hi, n = 4) {
+  if (!(hi > lo)) return [lo];
+  const raw = (hi - lo) / n;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw * 0.999) || 10 * p;
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
+  return out;
+}
+export const span = (list, zero = true) => {
+  let lo = minOf(list);
+  let hi = maxOf(list);
+  if (!Number.isFinite(lo)) return [0, 1];
+  if (zero) [lo, hi] = [Math.min(0, lo), Math.max(0, hi)];
+  if (lo === hi) hi = lo + (Math.abs(lo) || 1);
+  return [lo, hi];
+};
+
+// ---- ajudas de desenho ----------------------------------------------------
+export function kit(L) {
+  const { u, P } = L;
+  const T = 21 * u * L.o.textSize; // letra dos rótulos
+  const text = (x, y, t, m = {}) => t !== '' && t != null && L.push({ k: 'text', x, y, t: String(t), s: T, al: 'l', c: 'soft', ...m });
+  const wide = (t, s = T, w = 500) => L.measure(String(t), s, w);
+  /** Corta com reticências pra caber. */
+  const fit = (t, room, s = T, w = 500) => {
+    t = String(t);
+    if (wide(t, s, w) <= room) return t;
+    let a = 0;
+    let b = t.length;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (wide(t.slice(0, m).trimEnd() + '…', s, w) <= room) a = m;
+      else b = m - 1;
+    }
+    return a > 0 ? t.slice(0, a).trimEnd() + '…' : '';
+  };
+  /** De quantos em quantos rótulos mostrar pra não encostar. */
+  /** Letra de uma lista em linhas: encolhe um pouco antes de pular nomes. */
+  const small = (row) => clamp(row * 0.8, T * 0.6, T);
+  const every = (names, step, across = true) => {
+    if (!names.length) return 1;
+    const need = across ? Math.min(maxOf(names.map((t) => wide(t))), Math.max(step * 1.6, T * 4)) + T * 0.7 : small(step) * 1.2;
+    return Math.max(1, Math.ceil(need / Math.max(step, 0.01)));
+  };
+  /** O maior tamanho em que o nome cabe inteiro num espaço, em até 3 linhas. */
+  const block = (t, w, h, top = T * 2.4, low = T * 0.62) => {
+    const words = String(t).split(/\s+/);
+    let best = null;
+    for (let n = 1; n <= Math.min(3, words.length); n++) {
+      // reparte as palavras em n linhas parecidas
+      const lines = [];
+      const goal = wide(t, 100, 700) / n;
+      let cur = '';
+      for (const x of words) {
+        const y = cur ? cur + ' ' + x : x;
+        if (cur && lines.length < n - 1 && wide(y, 100, 700) > goal * 1.12) lines.push(cur), (cur = x);
+        else cur = y;
+      }
+      lines.push(cur);
+      const s = Math.min(top, (w / maxOf(lines.map((l) => wide(l, 100, 700)))) * 100, h / (lines.length * 1.08));
+      if (!best || s > best.s * 1.08) best = { s, lines };
+    }
+    return best.s >= low ? best : null;
+  };
+  const line = (x0, y0, x1, y1, m = {}) => L.push({ k: 'line', p: [[x0, y0], [x1, y1]], w: 1.5 * u, c: 'grid', ...m });
+  /** Escala na vertical com linhas e números. Devolve a função valor → y. */
+  const vScale = (lo, hi, { x0 = P.x, x1 = P.x + P.w, y0 = P.y, y1 = P.y + P.h, n } = {}) => {
+    const y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
+    if (L.o.axis) for (const t of ticks(lo, hi, n || clamp(Math.round((y1 - y0) / (T * 4)), 2, 6))) {
+      line(x0, y(t), x1, y(t), t === 0 ? { c: 'axis' } : {});
+      text(x0 - T * 0.5, y(t), L.fmt(t), { al: 'r', b: 'm' });
+    } else line(x0, y(Math.max(lo, 0)), x1, y(Math.max(lo, 0)), { c: 'axis' });
+    return y;
+  };
+  const axisRoom = (lo, hi) => (L.o.axis ? maxOf(ticks(lo, hi, 5).map((t) => wide(L.fmt(t)))) + T * 0.8 : 0);
+  const names = (list, x, y, step, { al = 'c', turn = false } = {}) => {
+    const n = every(list, step);
+    list.forEach((t, i) => i % n === 0 && text(x(i), y, fit(t, step * n - T * 0.4), { al, b: 't' }));
+  };
+  return { T, u, P, text, wide, fit, block, small, every, line, vScale, axisRoom, names };
+}
+
+/** A cor de cada barra quando só há uma série. */
+function tint(L, f) {
+  const by = L.o.colorBy;
+  const one = f.series.length === 1;
+  const vals = f.series[0].vals;
+  const kind = by !== 'auto' ? by : !one ? 'series' : f.groups && f.groupNames.length > 1 ? 'group' : f.names.length <= 9 ? 'item' : 'value';
+  if (kind === 'group' && f.groups) {
+    L.legend = f.groupNames.map((n, i) => ({ name: n, c: i }));
+    return (i) => f.groupNames.indexOf(f.groups[i]);
+  }
+  if (!one) L.legend = f.series.map((s) => ({ name: s.name, c: s.ci }));
+  if (kind === 'item') return (i) => i % L.n;
+  if (kind === 'value') {
+    const [lo, hi] = [minOf(vals), maxOf(vals)];
+    return (i) => step(L, vals[i], lo, hi);
+  }
+  return (i, s = 0) => s;
+}
+// valor → uma das cores, da que menos aparece pra que mais aparece no fundo
+export const step = (L, v, lo, hi) => shade(L, (v - lo) / (hi - lo || 1));
+/** Posição de 0 a 1 vira cor: em degraus do tema ou num degradê entre eles. */
+export const shade = (L, q) => hueAt(L, bent(L, q));
+/** Recorta e curva o valor antes da cor: de onde até onde, e onde ela muda mais rápido. */
+export function bent(L, q) {
+  const [a, b] = [L.o.from ?? 0, L.o.to ?? 1];
+  q = clamp((q - a) / (b - a || 1e-6), 0, 1) ** (L.o.colorCurve || 1);
+  q = clamp(0.5 + (q - 0.5) * (L.o.contrast ?? 1), 0, 1);
+  return L.o.flip ? 1 - q : q;
+}
+export function hueAt(L, q) {
+  q = clamp(q, 0, 1);
+  const n = L.ramp.length;
+  if (L.o.tones === 'steps' || !L.colors || n < 2) return L.ramp[Math.min(n - 1, Math.floor(q * n))];
+  const z = Math.round(q * 47) / 47;
+  L.mixes ||= new Map();
+  if (!L.mixes.has(z)) {
+    const p = z * (n - 1);
+    const i = Math.min(n - 2, Math.floor(p));
+    L.mixes.set(z, blend(L.colors[L.ramp[i]], L.colors[L.ramp[i + 1]], p - i, L.o.tones === 'wash'));
+  }
+  return L.mixes.get(z);
+}
+export const wait = (i, n) => (n > 1 ? i / (n - 1) : 0);
+
+// ---- comparar ---------------------------------------------------------------
+function bars(L, { stack = false, full = false, stick = false, drop = false, flat = false } = {}) {
+  const across = flat;
+  const f = L.frame({ wide: stack || full ? 12 : drop ? 1 : 8, pivot: stack || full, others: true });
+  const color = tint(L, f);
+  const k = kit(L);
+  const { T, u, P } = k;
+  const n = f.names.length;
+  const m = stack || full ? 1 : f.series.length;
+  const race = L.race(f, across && !stack && !full && !drop);
+  const S = race ? [{ name: race.name, ci: 0, vals: race.vals }] : f.series;
+  const M = race ? 1 : m;
+  const rank = race ? race.rank : (i) => i;
+  let run = 0;
+  const falls = drop ? f.series[0].vals.map((v) => [run, (run += v || 0)]) : null;
+  const totals = f.names.map((_, i) => sum(S.map((s) => Math.abs(s.vals[i] || 0))));
+  let [lo, hi] = full ? [0, 1] : drop ? span(falls.flat()) : stack ? [Math.min(0, minOf(f.names.map((_, i) => sum(S.map((s) => Math.min(0, s.vals[i] || 0)))))), Math.max(0, maxOf(f.names.map((_, i) => sum(S.map((s) => Math.max(0, s.vals[i] || 0))))))] : race ? span(f.series.flatMap((s) => s.vals)) : span(S.flatMap((s) => s.vals));
+  if (lo === hi) hi = lo + 1;
+  const say = (v) => (full ? L.pct(v) : L.fmt(v));
+  const colorAt = (i, s) => (drop ? (f.series[0].vals[i] < 0 ? 1 : 0) : race || S.length === 1 ? color(i, 0) : S[s].ci);
+  if (across) {
+    // deitadas: os nomes ganham a coluna da esquerda
+    const row = P.h / n;
+    const show = k.every(f.names, row, false);
+    const z = k.small(row);
+    const zv = Math.min(z, k.small(row / M));
+    const left = Math.min(P.w * 0.36, maxOf(f.names.map((t) => k.wide(t, z, 600))) + T * 0.9);
+    const valued = L.o.values && row / M > T * 0.6;
+    const room = valued && !full ? maxOf([lo, hi, ...S.flatMap((s) => s.vals)].map((v) => k.wide(say(v || 0), T, 700))) + T * 0.9 : T * 0.4;
+    const base = L.o.axis && !valued ? T * 1.8 : 0;
+    const [x0, x1, y1] = [P.x + left + (lo < 0 && valued ? room : 0), P.x + P.w - room, P.y + P.h - base];
+    const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
+    if (base) for (const t of ticks(lo, hi, 4)) (k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, say(t), { al: 'c', b: 't' }));
+    const h = (P.h - base) / n;
+    const thick = (h * (1 - L.o.gap)) / M;
+    for (let i = 0; i < n; i++) {
+      const y = P.y + rank(i) * h + (h * L.o.gap) / 2;
+      if (i % show === 0) k.text(P.x + left - T * 0.7, y + (thick * M) / 2, k.fit(f.names[i], left - T * 0.8, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 });
+      let [neg, pos] = [0, 0];
+      S.forEach((s, j) => {
+        let v = s.vals[i];
+        if (v == null) return;
+        if (full) v = Math.abs(v) / (totals[i] || 1);
+        const from = drop ? falls[i][0] : stack || full ? (v < 0 ? neg : pos) : 0;
+        const to = drop ? falls[i][1] : from + v;
+        v < 0 ? (neg = to) : (pos = to);
+        const [a, b] = [X(Math.min(from, to)), X(Math.max(from, to))];
+        const yy = stack || full ? y : y + j * thick;
+        const tip = [f.names[i], S.length > 1 || race ? s.name : f.groups?.[i] || '', full ? `${L.pct(v)} (${L.fmt(s.vals[i])})` : L.fmt(s.vals[i])];
+        const c = colorAt(i, j);
+        if (stick) {
+          const r = Math.min(thick * 0.5, h * 0.42, 34 * u);
+          L.push({ k: 'rect', x: a, y: yy + thick / 2 - r * 0.16, w: Math.max(0, b - a - r), h: r * 0.32, c, from: v < 0 ? 'r' : 'l', o: wait(i, n), solid: true });
+          L.push({ k: 'dot', x: v < 0 ? a + r : b - r, y: yy + thick / 2, r, c, o: wait(i, n), tip });
+        } else L.push({ k: 'rect', x: a, y: yy, w: Math.max(b - a, 1.5 * u), h: thick - (M > 1 ? 2 * u : 0), c, from: v < 0 ? 'r' : 'l', cap: v < 0 ? 'l' : 'r', stack: stack || full, o: wait(i, n), tip });
+        if (valued && !stack && !full) k.text(v < 0 ? a - T * 0.4 : b + T * 0.4, yy + thick / 2, say(drop ? f.series[0].vals[i] : v), { s: zv, al: v < 0 ? 'r' : 'l', b: 'm', w: 700, c: 'fg', o: wait(i, n) });
+      });
+      if (valued && stack) k.text(X(pos) + T * 0.4, y + thick / 2, say(sum(S.map((s) => s.vals[i]))), { b: 'm', w: 700, c: 'fg', o: wait(i, n) });
+    }
+    if (race) k.text(P.x + P.w, P.y + P.h, race.name, { s: Math.min(P.h * 0.26, 150 * u), al: 'r', b: 'b', w: 700, c: 'fg', big: true });
+    return;
+  }
+  const left = k.axisRoom(lo, hi);
+  const low = T * 1.9;
+  const top = L.o.values ? T * 1.5 : 0;
+  const box = { x0: P.x + left, x1: P.x + P.w, y0: P.y + top, y1: P.y + P.h - low };
+  if (full && L.o.axis) for (const t of [0, 0.5, 1]) (k.line(box.x0, box.y1 - t * (box.y1 - box.y0), box.x1, box.y1 - t * (box.y1 - box.y0)), k.text(box.x0 - T * 0.5, box.y1 - t * (box.y1 - box.y0), L.pct(t), { al: 'r', b: 'm' }));
+  const Y = full ? (v) => box.y1 - v * (box.y1 - box.y0) : k.vScale(lo, hi, box);
+  const w = (box.x1 - box.x0) / n;
+  const thick = (w * (1 - L.o.gap)) / M;
+  const valued = L.o.values && maxOf(S.flatMap((s) => s.vals).map((v) => k.wide(say(v || 0), T, 700))) < w / M + T * 0.2;
+  for (let i = 0; i < n; i++) {
+    const x = box.x0 + i * w + (w * L.o.gap) / 2;
+    let [neg, pos] = [0, 0];
+    S.forEach((s, j) => {
+      let v = s.vals[i];
+      if (v == null) return;
+      if (full) v = Math.abs(v) / (totals[i] || 1);
+      const from = drop ? falls[i][0] : stack || full ? (v < 0 ? neg : pos) : 0;
+      const to = drop ? falls[i][1] : from + v;
+      v < 0 ? (neg = to) : (pos = to);
+      const [a, b] = [Y(Math.max(from, to)), Y(Math.min(from, to))];
+      const xx = stack || full ? x : x + j * thick;
+      const tip = [f.names[i], S.length > 1 ? s.name : f.groups?.[i] || '', full ? `${L.pct(v)} (${L.fmt(s.vals[i])})` : L.fmt(s.vals[i])];
+      const c = colorAt(i, j);
+      if (stick) {
+        const r = Math.min(thick * 0.5, 34 * u);
+        L.push({ k: 'rect', x: xx + thick / 2 - r * 0.16, y: a + r, w: r * 0.32, h: Math.max(0, b - a - r), c, from: 'b', o: wait(i, n), solid: true });
+        L.push({ k: 'dot', x: xx + thick / 2, y: a + r, r, c, o: wait(i, n), tip });
+      } else L.push({ k: 'rect', x: xx, y: a, w: thick - (M > 1 ? 2 * u : 0), h: Math.max(b - a, 1.5 * u), c, from: v < 0 ? 't' : 'b', cap: v < 0 ? 'b' : 't', stack: stack || full, o: wait(i, n), tip });
+      if (valued && !stack && !full) k.text(xx + thick / 2, v < 0 ? b + T * 0.3 : a - T * 0.3, say(drop ? f.series[0].vals[i] : v), { al: 'c', b: v < 0 ? 't' : 'b', w: 700, c: 'fg', o: wait(i, n) });
+    });
+    if (valued && stack) k.text(x + thick / 2, Y(pos) - T * 0.3, say(sum(S.map((s) => s.vals[i]))), { al: 'c', b: 'b', w: 700, c: 'fg', o: wait(i, n) });
+  }
+  k.names(f.names, (i) => box.x0 + (i + 0.5) * w, box.y1 + T * 0.6, w);
+}
+
+function radar(L) {
+  const f = L.frame({ wide: 6 });
+  const k = kit(L);
+  const { T, u, P } = k;
+  // poucas linhas e muitas colunas: as colunas viram os eixos
+  let [axes, shapes] = [f.names, f.series.map((s) => ({ name: s.name, vals: s.vals }))];
+  if (axes.length < 3) {
+    const g = L.frame({ wide: 12 });
+    [axes, shapes] = [g.series.map((s) => s.name), g.names.map((n, i) => ({ name: n, vals: g.series.map((s) => s.vals[i]) }))];
+  }
+  axes = axes.slice(0, 40);
+  if (axes.length < 3) return L.no('three');
+  const own = L.o.scale === 'each';
+  const top = maxOf(shapes.flatMap((s) => s.vals.slice(0, 40)));
+  const tops = axes.map((_, i) => (own ? maxOf(shapes.map((s) => s.vals[i])) : top) || 1);
+  const n = axes.length;
+  const R = Math.min(P.w / 2 - T * 4, P.h / 2 - T * 1.8);
+  const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  const at = (i, r) => [cx + Math.sin((i / n) * TAU) * r, cy - Math.cos((i / n) * TAU) * r];
+  for (const q of [0.25, 0.5, 0.75, 1]) L.push({ k: 'line', p: [...axes.map((_, i) => at(i, R * q)), at(0, R * q)], w: 1.5 * u, c: 'grid' });
+  const skip = Math.max(1, Math.ceil(n / Math.max(6, Math.floor((TAU * R) / (T * 2.6)))));
+  axes.forEach((a, i) => {
+    k.line(cx, cy, ...at(i, R));
+    if (i % skip) return;
+    const s = Math.sin((i / n) * TAU);
+    const [x, y] = at(i, R + T * 0.6);
+    k.text(x, y, k.fit(a, Math.abs(s) < 0.3 ? P.w * 0.4 : Math.max(T * 3, P.w / 2 - R * Math.abs(s) - T * 0.7)), { al: Math.abs(s) < 0.3 ? 'c' : s > 0 ? 'l' : 'r', b: Math.abs(s) < 0.3 ? (Math.cos((i / n) * TAU) > 0 ? 'b' : 't') : 'm', c: 'fg', w: 600 });
+  });
+  const order = shapes.map((s, i) => ({ s, i, a: sum(s.vals.map((v, j) => (v || 0) / tops[j])) })).sort((a, b) => b.a - a.a);
+  order.forEach(({ s, i }, z) => {
+    const p = axes.map((_, j) => at(j, (R * Math.max(0, s.vals[j] || 0)) / tops[j]));
+    L.push({ k: 'poly', p, c: i, o: wait(z, order.length), from: 'c', cx, cy, see: shapes.length > 1 ? 0.45 : 1, edge: true });
+    p.forEach(([x, y], j) => L.push({ k: 'dot', x, y, r: 7 * u, c: i, o: 1, solid: true, tip: [axes[j], s.name, L.fmt(s.vals[j])] }));
+  });
+  if (shapes.length > 1) L.legend = shapes.map((s, i) => ({ name: s.name, c: i }));
+}
+
+function radial(L) {
+  // barras em anéis: a maior dá quase a volta inteira
+  const f = L.frame({ wide: 1, others: true, sort: 'down' });
+  const color = tint(L, f);
+  const k = kit(L);
+  const { T, u, P } = k;
+  const n = f.names.length;
+  const vals = f.series[0].vals;
+  const top = Math.max(maxOf(vals), 0) || 1;
+  const R = Math.min(P.w, P.h) / 2;
+  const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  const r0 = R * clamp(L.o.hole, 0.1, 0.8);
+  const w = (R - r0) / n;
+  const sweep = TAU * 0.75;
+  const named = w > T * 0.75;
+  vals.forEach((v, i) => {
+    const r1 = R - i * w;
+    L.push({ k: 'arc', x: cx, y: cy, r0: r1 - w * (1 - L.o.gap), r1, a0: 0, a1: sweep, c: 'grid', solid: true });
+    L.push({ k: 'arc', x: cx, y: cy, r0: r1 - w * (1 - L.o.gap), r1, a0: 0, a1: (sweep * Math.max(0, v || 0)) / top, c: color(i, 0), o: wait(i, n), tip: [f.names[i], f.groups?.[i] || '', L.fmt(v)] });
+    if (named) k.text(cx - T * 0.5, cy - r1 + (w * (1 - L.o.gap)) / 2, `${k.fit(f.names[i], R - T * 6, T, 600)}${L.o.values ? '  ' + L.fmt(v) : ''}`, { al: 'r', b: 'm', c: 'fg', w: 600 });
+  });
+}
+
+function bubbles(L) {
+  const f = L.frame({ wide: 1, most: 400 });
+  const color = tint(L, f);
+  const k = kit(L);
+  const { T, u, P } = k;
+  const list = f.names.map((name, i) => ({ i, name, v: Math.max(0, f.series[0].vals[i] || 0) })).filter((d) => d.v > 0).sort((a, b) => b.v - a.v);
+  if (!list.length) return L.no('positive');
+  const raw = packed(list.map((d) => Math.sqrt(d.v)), P.w / P.h);
+  const b = raw.reduce((a, c) => [Math.min(a[0], c.x - c.r), Math.min(a[1], c.y - c.r), Math.max(a[2], c.x + c.r), Math.max(a[3], c.y + c.r)], [1e9, 1e9, -1e9, -1e9]);
+  const q = Math.min(P.w / (b[2] - b[0]), P.h / (b[3] - b[1]));
+  list.forEach((d, j) => {
+    const r = raw[j].r * q;
+    const x = P.x + P.w / 2 + (raw[j].x - (b[0] + b[2]) / 2) * q;
+    const y = P.y + P.h / 2 + (raw[j].y - (b[1] + b[3]) / 2) * q;
+    const c = color(d.i, 0);
+    L.push({ k: 'dot', x, y, r: r * (1 - L.o.gap * 0.3), c, o: wait(j, list.length), tip: [d.name, f.groups?.[d.i] || '', L.fmt(d.v)] });
+    const q2 = r > T * 0.9 && k.block(d.name, r * 1.5, r * 0.95, clamp(r * 0.36, T * 0.62, T * 2.6));
+    if (q2) {
+      const { s, lines } = q2;
+      const v2 = L.o.values && r > T * 1.7 ? Math.max(T * 0.62, s * 0.78) : 0;
+      const all = [...lines.map((t) => [t, s, 700]), ...(v2 ? [[L.fmt(d.v), v2, 500]] : [])];
+      let yy = y - sum(all.map((l) => l[1] * 1.08)) / 2;
+      for (const [t, z, w] of all) (k.text(x, yy + z * 0.54, t, { s: z, al: 'c', b: 'm', w, on: c, o: wait(j, list.length) }), (yy += z * 1.08));
+    }
+  });
+}
+/** Encosta círculos em volta do centro, do maior pro menor. */
+export function packed(rs, ratio = 1) {
+  const gap = 1.02;
+  const out = [];
+  const hit = (x, y, r) => out.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < ((c.r + r) * gap) ** 2 * 0.999);
+  for (const r of rs) {
+    if (!out.length) {
+      out.push({ x: 0, y: 0, r });
+      continue;
+    }
+    let best = null;
+    const near = out.length > 90 ? out.slice(-90) : out;
+    const place = (x, y) => {
+      const d = (x / ratio) ** 2 + y ** 2;
+      if ((!best || d < best.d) && !hit(x, y, r)) best = { x, y, d };
+    };
+    for (const a of near)
+      for (const b of near) {
+        if (a === b) continue;
+        const [ra, rb] = [(a.r + r) * gap, (b.r + r) * gap];
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d > ra + rb || d < 1e-6) continue;
+        const t = (ra * ra - rb * rb + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, ra * ra - t * t));
+        place(a.x + ((b.x - a.x) * t - (b.y - a.y) * h) / d, a.y + ((b.y - a.y) * t + (b.x - a.x) * h) / d);
+      }
+    if (!best) for (const a of near) for (let i = 0; i < 16; i++) place(a.x + Math.cos((i / 16) * TAU) * (a.r + r) * gap, a.y + Math.sin((i / 16) * TAU) * (a.r + r) * gap);
+    if (!best) {
+      const far = maxOf(out.map((c) => Math.hypot(c.x, c.y) + c.r));
+      best = { x: far + r, y: 0 };
+    }
+    out.push({ x: best.x, y: best.y, r });
+  }
+  return out;
+}
+
+function picto(L) {
+  // cada peça vale uma quantia; a última aparece cortada
+  const most = L.o.top || Math.max(4, Math.floor(L.P.h / (9 * L.u)));
+  const f = L.frame({ wide: 1, others: true, top: most });
+  const color = tint(L, f);
+  const k = kit(L);
+  const { T, u, P } = k;
+  const n = f.names.length;
+  const vals = f.series[0].vals.map((v) => Math.max(0, v || 0));
+  const top = maxOf(vals) || 1;
+  const left = Math.min(P.w * 0.34, maxOf(f.names.map((t) => k.wide(t, T, 600))) + T * 0.9);
+  const row = P.h / n;
+  const s = Math.max(4 * u, row * (1 - L.o.gap));
+  const room = P.w - left - (L.o.values ? maxOf(vals.map((v) => k.wide(L.fmt(v), T, 700))) + T : 0);
+  const many = clamp(Math.floor(room / s), 1, 200);
+  const unit = ticks(0, top / many, 1).at(-1) || top / many;
+  const each = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(top / many))).find((v) => v >= (top / many) * 0.999) || unit;
+  vals.forEach((v, i) => {
+    const y = P.y + i * row + (row - s) / 2;
+    if (row > T * 0.9 || i % k.every(f.names, row, false) === 0) k.text(P.x + left - T * 0.7, y + s / 2, k.fit(f.names[i], left - T * 0.8, T, 600), { al: 'r', b: 'm', c: 'fg', w: 600 });
+    const q = v / each;
+    for (let j = 0; j < Math.ceil(q - 1e-9); j++) L.push({ k: 'tile', x: P.x + left + j * s, y, s, c: color(i, 0), shape: i, part: Math.min(1, q - j), o: clamp(wait(i, n) * 0.5 + (j / many) * 0.5, 0, 1), tip: [f.names[i], '', L.fmt(v)] });
+    if (L.o.values && row > T * 0.9) k.text(P.x + left + Math.ceil(q) * s + T * 0.5, y + s / 2, L.fmt(v), { b: 'm', c: 'fg', w: 700, o: wait(i, n) });
+  });
+  L.note = `${L.lang === 'pt' ? 'Cada peça vale' : 'Each piece is'} ${L.fmt(each)}`;
+}
+
+function gap(L) {
+  // antes e depois: dois pontos ligados por linha
+  const f = L.frame({ wide: 60 });
+  if (f.series.length < 2) return L.no('two');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const [A, B] = [f.series[0], f.series.at(-1)];
+  const n = f.names.length;
+  const [lo, hi] = span([...A.vals, ...B.vals], false);
+  const pad = (hi - lo) * 0.06;
+  const z = k.small(P.h / n);
+  const left = Math.min(P.w * 0.36, maxOf(f.names.map((t) => k.wide(t, z, 600))) + T);
+  const vw = L.o.values ? maxOf([lo, hi].map((v) => k.wide(L.fmt(v), T, 700))) + T * 1.6 : T;
+  const X = (v) => P.x + left + vw + ((v - lo + pad) / (hi - lo + pad * 2)) * (P.w - left - vw * 2);
+  const h = P.h / n;
+  const r = Math.min(h * 0.5 * (1 - L.o.gap * 0.6), 24 * u);
+  f.names.forEach((name, i) => {
+    const y = P.y + (i + 0.5) * h;
+    const [a, b] = [A.vals[i], B.vals[i]];
+    if (i % k.every(f.names, h, false) === 0) k.text(P.x + left - T * 0.6, y, k.fit(name, left - T * 0.7, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 });
+    if (a == null || b == null) return;
+    L.push({ k: 'rect', x: Math.min(X(a), X(b)), y: y - r * 0.22, w: Math.abs(X(b) - X(a)), h: r * 0.44, c: 'grid', from: b > a ? 'l' : 'r', o: wait(i, n), solid: true });
+    L.push({ k: 'dot', x: X(a), y, r, c: 0, o: wait(i, n), tip: [name, A.name, L.fmt(a)] });
+    L.push({ k: 'dot', x: X(b), y, r, c: 1, o: wait(i, n), tip: [name, B.name, L.fmt(b)] });
+    if (L.o.values && h > T * 0.7) {
+      const [p, q] = a < b ? [a, b] : [b, a];
+      k.text(X(p) - r - T * 0.4, y, L.fmt(p), { s: z, al: 'r', b: 'm' });
+      k.text(X(q) + r + T * 0.4, y, L.fmt(q), { s: z, b: 'm' });
+    }
+  });
+  L.legend = [{ name: A.name, c: 0 }, { name: B.name, c: 1 }];
+}
+
+// ---- tempo ------------------------------------------------------------------
+function lines(L, { area = false, stack = false, river = false } = {}) {
+  const f = L.frame({ wide: 12, sort: 'none', time: true });
+  const k = kit(L);
+  const { T, u, P } = k;
+  const n = f.names.length;
+  if (n < 2) return L.no('points');
+  const S = f.series;
+  const tot = f.names.map((_, i) => sum(S.map((s) => Math.max(0, s.vals[i] || 0))));
+  const [lo, hi] = river ? [-maxOf(tot) / 2, maxOf(tot) / 2] : stack ? [0, maxOf(tot) || 1] : span(S.flatMap((s) => s.vals), area || L.o.zero);
+  const left = river ? 0 : k.axisRoom(lo, hi);
+  const ends = S.length > 1 && S.length <= 6 && !stack && !river && P.w > 500 * u;
+  const right = ends ? Math.min(P.w * 0.22, maxOf(S.map((s) => k.wide(s.name, T, 700))) + T * 1.7) : T * 0.5;
+  const box = { x0: P.x + left, x1: P.x + P.w - right, y0: P.y + T * 0.4, y1: P.y + P.h - T * 1.9 };
+  const Y = river ? (v) => box.y1 - ((v - lo) / (hi - lo)) * (box.y1 - box.y0) : k.vScale(lo, hi, box);
+  const X = (i) => box.x0 + (i / (n - 1)) * (box.x1 - box.x0);
+  const curve = (p) => (L.o.curve ? smooth(p, n > 400 ? 1 : 8) : p);
+  if (stack || river) {
+    const base = tot.map((t) => (river ? -t / 2 : 0));
+    S.forEach((s, j) => {
+      const low = base.map((b, i) => [X(i), Y(b)]);
+      s.vals.forEach((v, i) => (base[i] += Math.max(0, v || 0)));
+      const up = base.map((b, i) => [X(i), Y(b)]);
+      L.push({ k: 'poly', p: [...curve(up), ...curve(low).reverse()], c: j, o: wait(j, S.length), from: 'l', tips: f.names.map((name, i) => [X(i), (up[i][1] + low[i][1]) / 2, name, s.name, L.fmt(s.vals[i])]) });
+    });
+    L.legend = S.map((s, i) => ({ name: s.name, c: i }));
+  } else {
+    const order = area ? [...S].sort((a, b) => maxOf(b.vals) - maxOf(a.vals)) : S;
+    order.forEach((s, z) => {
+      // buraco nos dados corta a linha
+      let part = [];
+      const runs = [];
+      s.vals.forEach((v, i) => (v == null ? part.length && (runs.push(part), (part = [])) : part.push([X(i), Y(v), i])));
+      if (part.length) runs.push(part);
+      for (const r of runs) {
+        const p = curve(r.map(([x, y]) => [x, y]));
+        if (area) L.push({ k: 'poly', p: [...p, [p.at(-1)[0], Y(Math.max(lo, 0))], [p[0][0], Y(Math.max(lo, 0))]], c: s.ci, o: wait(z, S.length) * 0.4, from: 'l', see: S.length > 1 ? 0.5 : 1 });
+        L.push({ k: 'line', p, w: (area ? 5 : 9) * u * L.o.weight, c: s.ci, o: wait(z, S.length) * 0.4, from: 'l', dash: true });
+      }
+      const dots = n <= 40;
+      s.vals.forEach((v, i) => v != null && L.push({ k: 'dot', x: X(i), y: Y(v), r: dots ? 11 * u * L.o.weight : 0, hit: 16 * u, c: s.ci, o: i / n, solid: true, tip: [f.names[i], S.length > 1 ? s.name : '', L.fmt(v)] }));
+    });
+    if (ends) {
+      // nomes na ponta da linha, sem encostar
+      const list = S.map((s) => ({ s, y: Y(s.vals.findLast((v) => v != null) ?? lo) })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].y, list[i - 1].y + T * 1.25);
+      const over = list.at(-1).y - (box.y1 + T * 0.3);
+      if (over > 0) for (let i = list.length - 1, lim = box.y1 + T * 0.3; i >= 0; i--, lim -= T * 1.25) list[i].y = Math.min(list[i].y, lim);
+      list.forEach(({ s, y }) => {
+        L.push({ k: 'dot', x: box.x1 + T * 0.85, y, r: T * 0.3, c: s.ci, solid: true });
+        k.text(box.x1 + T * 1.35, y, k.fit(s.name, right - T * 1.3, T, 700), { b: 'm', w: 700, c: 'fg' });
+      });
+    } else if (S.length > 1) L.legend = S.map((s) => ({ name: s.name, c: s.ci }));
+  }
+  const names = f.dated ? f.names.map((t) => L.day(t)) : f.names;
+  const each = k.every(names, (box.x1 - box.x0) / (n - 1));
+  names.forEach((t, i) => i % each === 0 && k.text(X(i), box.y1 + T * 0.6, t, { al: i === 0 && !left ? 'l' : i === n - 1 && !ends ? 'r' : 'c', b: 't' }));
+}
+/** Curva que passa por todos os pontos sem inventar pico (monótona). */
+export function smooth(p, k = 8) {
+  if (p.length < 3 || k < 2) return p;
+  const n = p.length;
+  const d = [];
+  for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0] || 1e-9));
+  const m = [d[0], ...d.slice(1).map((v, i) => (v * d[i] <= 0 ? 0 : (2 * v * d[i]) / (v + d[i]))), d.at(-1)];
+  const out = [p[0]];
+  for (let i = 0; i < n - 1; i++) {
+    const h = p[i + 1][0] - p[i][0];
+    for (let j = 1; j <= k; j++) {
+      const t = j / k;
+      const [t2, t3] = [t * t, t * t * t];
+      out.push([p[i][0] + h * t, (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * p[i + 1][1] + (t3 - t2) * h * m[i + 1]]);
+    }
+  }
+  return out;
+}
+
+function ranks(L, { ends = false } = {}) {
+  // posição em cada coluna (ranking) ou só começo e fim (slope)
+  const f = L.frame({ wide: 60, most: 24, sort: 'none' });
+  if (f.series.length < 2) return L.no('two');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const S = ends ? [f.series[0], f.series.at(-1)] : f.series;
+  const n = f.names.length;
+  const place = S.map((s) => {
+    const o = s.vals.map((v, i) => i).sort((a, b) => (s.vals[b] ?? -Infinity) - (s.vals[a] ?? -Infinity) || a - b);
+    const r = [];
+    o.forEach((i, z) => (r[i] = z));
+    return r;
+  });
+  const [lo, hi] = span(S.flatMap((s) => s.vals), false);
+  const val = L.o.values;
+  const nw = maxOf(f.names.map((t) => k.wide(t, T, 700)));
+  const side = Math.min(P.w * 0.3, nw + T * 1.6 + (val && ends ? k.wide(L.fmt(hi), T, 500) + T * 0.5 : 0));
+  const [x0, x1, y0, y1] = [P.x + side, P.x + P.w - side, P.y + T * 2.2, P.y + P.h - T];
+  const X = (j) => x0 + (j / (S.length - 1)) * (x1 - x0);
+  const Y = (i, j) => (ends && L.o.scale !== 'rank' ? y1 - (((S[j].vals[i] ?? lo) - lo) / (hi - lo)) * (y1 - y0) : y0 + (n > 1 ? place[j][i] / (n - 1) : 0.5) * (y1 - y0));
+  const show = k.every(S.map((s) => s.name), (x1 - x0) / (S.length - 1));
+  S.forEach((s, j) => (k.line(X(j), y0 - T * 0.6, X(j), y1 + T * 0.6), j % show === 0 && k.text(X(j), P.y, s.name, { al: 'c', b: 't', w: 600 })));
+  const thick = Math.min(((y1 - y0) / Math.max(1, n - 1)) * 0.55, 26 * u) * L.o.weight * (ends ? 0.45 : 1);
+  const spread = (j) => {
+    const l = f.names.map((_, i) => ({ i, y: Y(i, j) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < l.length; i++) l[i].y = Math.max(l[i].y, l[i - 1].y + T * 1.15);
+    const over = l.at(-1).y - y1 - T * 0.5;
+    if (over > 0) for (let i = l.length - 1, m = y1 + T * 0.5; i >= 0; i--, m -= T * 1.15) l[i].y = Math.min(l[i].y, m);
+    const out = [];
+    l.forEach((q) => (out[q.i] = q.y));
+    return out;
+  };
+  const [la, lb] = [spread(0), spread(S.length - 1)];
+  f.names.forEach((name, i) => {
+    const p = [];
+    for (let j = 0; j < S.length - 1; j++) for (let q = 0; q <= 16; q++) (j && !q) || p.push([X(j) + (q / 16) * (X(j + 1) - X(j)), Y(i, j) + (ends ? q / 16 : ease(q / 16)) * (Y(i, j + 1) - Y(i, j))]);
+    const c = i;
+    L.push({ k: 'line', p, w: Math.max(3 * u, thick), c, o: wait(i, n) * 0.4, from: 'l', dash: ends });
+    S.forEach((s, j) => L.push({ k: 'dot', x: X(j), y: Y(i, j), r: Math.max(8 * u, thick * (ends ? 1.5 : 0.75)), c, o: j / S.length, solid: true, tip: [name, s.name, L.fmt(s.vals[i])] }));
+    const lab = (v) => (val && ends ? `${L.fmt(v)}  ` : '');
+    const off = Math.max(8 * u, thick * (ends ? 1.5 : 0.75)) + T * 0.45;
+    k.text(X(0) - off, la[i], k.fit(name, side - T * 1.2, T, 700) + (val && ends ? `  ${L.fmt(S[0].vals[i])}` : ''), { al: 'r', b: 'm', w: 700, c: 'fg' });
+    k.text(x1 + off, lb[i], lab(S.at(-1).vals[i]) + k.fit(name, side - T * 1.2, T, 700), { b: 'm', w: 700, c: 'fg' });
+  });
+}
+
+function calendar(L) {
+  const d = daysOf(L.table, L.fo());
+  if (!d) return L.no('date');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const [a, b] = [d.days[0].d, d.days.at(-1).d];
+  const by = new Map(d.days.map((x) => [x.d, x]));
+  const week = (x) => (((x + 4) % 7) + 7) % 7; // 0 = domingo
+  const first = a - week(a);
+  const weeks = Math.floor((b - first) / 7) + 1;
+  const [lo, hi] = span(d.days.map((x) => x.v), false);
+  if (weeks > 700) return L.no('years');
+  // quebra em faixas pra encher o espaço
+  let best = { s: 0 };
+  for (let r = 1; r <= 30; r++) {
+    const cols = Math.ceil(weeks / r);
+    const s = Math.min(P.w / cols, P.h / (r * 7 + r * 1.6));
+    if (s > best.s) best = { s, r, cols };
+  }
+  const { s, r, cols } = best;
+  const [ox, oy] = [P.x + (P.w - cols * s) / 2, P.y + (P.h - r * (7 + 1.6) * s) / 2];
+  const n = b - a + 1;
+  for (let x = a; x <= b; x++) {
+    const w = Math.floor((x - first) / 7);
+    const [cx, cy] = [ox + (w % cols) * s, oy + (Math.floor(w / cols) * 8.6 + 1.4 + week(x)) * s];
+    const day = by.get(x);
+    const iso = new Date(x * 864e5).toISOString().slice(0, 10);
+    const z = (x - a) / n;
+    if (day?.v == null) L.push({ k: 'rect', x: cx + s * 0.38, y: cy + s * 0.38, w: s * 0.24, h: s * 0.24, c: 'grid', solid: true });
+    else L.push({ k: 'cell', x: cx, y: cy, s, v: (day.v - lo) / (hi - lo), c: L.o.colorBy === 'one' ? 0 : step(L, day.v, lo, hi), o: z, tip: [L.day(iso, true), day.names.slice(0, 3).join(', '), L.fmt(day.v)] });
+    if (iso.endsWith('-01') && s * 4 > T * 2) k.text(cx, oy + (Math.floor(w / cols) * 8.6 + 1.1) * s, L.month(iso), { b: 'b', s: Math.min(T, s * 1.3), c: 'fg', w: 600 });
+  }
+  scaleLegend(L, lo, hi);
+}
+const scaleLegend = (L, lo, hi) => (L.scale = { lo: L.fmt(lo), hi: L.fmt(hi) });
+
+function events(L) {
+  // linha do tempo: cada data no lugar certo, altura e tamanho pelo valor
+  const d = daysOf(L.table, L.fo());
+  if (!d) return L.no('date');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const list = d.days.slice(0, 300);
+  const [a, b] = [list[0].d, list.at(-1).d];
+  const top = maxOf(list.map((x) => Math.abs(x.v || 0))) || 1;
+  const many = list.length > 14;
+  const r1 = Math.min(P.h * 0.16, (P.w / Math.min(list.length, 14)) * 0.55);
+  const y0 = P.y + P.h * 0.5;
+  const pad = r1 + T;
+  const X = (v) => P.x + pad + ((v - a) / (b - a || 1)) * (P.w - pad * 2);
+  k.line(P.x, y0, P.x + P.w, y0, { c: 'axis', w: 4 * u });
+  const ya = new Date(a * 864e5).getUTCFullYear();
+  const yb = new Date(b * 864e5).getUTCFullYear();
+  const st = Math.max(1, Math.ceil((yb - ya + 1) / (P.w / (T * 5))));
+  for (let y = ya + 1; y <= yb; y += st) {
+    const x = X(Date.UTC(y, 0, 1) / 864e5);
+    k.line(x, y0 - T * 0.5, x, y0 + T * 0.5, { c: 'axis' });
+    k.text(x, y0 + T * 0.8, y, { al: 'c', b: 't' });
+  }
+  const used = [[], [], [], []];
+  list.forEach((x, i) => {
+    const r = Math.max(8 * u, r1 * Math.sqrt(Math.abs(x.v ?? top) / top));
+    const up = i % 2 === 0;
+    const label = x.names[0] || L.day(x.iso, true);
+    const w = Math.max(k.wide(label, T, 700), r * 2) + T * 0.6;
+    // a primeira altura em que o nome cabe sem encostar
+    let lane = 0;
+    const cx = X(x.d);
+    const free = (l) => !used[(up ? 0 : 2) + l].some(([p, q]) => cx - w / 2 < q && cx + w / 2 > p);
+    if (!free(0)) lane = free(1) ? 1 : -1;
+    if (lane >= 0) used[(up ? 0 : 2) + lane].push([cx - w / 2, cx + w / 2]);
+    const reach = P.h * (0.17 + Math.max(0, lane) * 0.17);
+    const cy = y0 + (up ? -1 : 1) * (lane < 0 ? r + T * 2.6 : reach);
+    k.line(cx, y0, cx, cy, { c: 'axis', w: 3 * u, from: 'l', o: wait(i, list.length) });
+    L.push({ k: 'dot', x: cx, y: cy, r, c: L.o.colorBy === 'one' ? 0 : L.o.colorBy === 'value' ? step(L, x.v, 0, top) : i % L.n, o: wait(i, list.length), tip: [label, L.day(x.iso, true), L.fmt(x.v)] });
+    if (lane < 0 || (many && w > P.w / 5)) return;
+    const s = up ? -1 : 1;
+    k.text(clamp(cx, P.x + w / 2, P.x + P.w - w / 2), cy + s * (r + T * 0.5), label, { al: 'c', b: up ? 'b' : 't', w: 700, c: 'fg', o: wait(i, list.length) });
+    if (L.o.values && P.h > 420 * u) k.text(clamp(cx, P.x + w / 2, P.x + P.w - w / 2), cy + s * (r + T * 1.7), x.names[0] ? `${L.day(x.iso)}, ${L.fmt(x.v)}` : L.fmt(x.v), { al: 'c', b: up ? 'b' : 't', o: wait(i, list.length) });
+  });
+}
+
+function spiral(L) {
+  const f = L.frame({ wide: 1, sort: 'none', most: 3000 });
+  const k = kit(L);
+  const { T, u, P } = k;
+  const vals = f.series[0].vals;
+  const n = vals.length;
+  const [lo, hi] = span(vals, false);
+  const turns = clamp(Math.round(L.o.turns || Math.sqrt(n / 7)), 1, 40);
+  const R = Math.min(P.w, P.h) / 2;
+  const r0 = R * 0.12;
+  const w = (R - r0) / (turns + 1);
+  const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  // passo igual no comprimento da espiral
+  const at = (t) => {
+    const r = Math.sqrt(r0 * r0 + t * ((R - w) ** 2 - r0 * r0));
+    return { r, a: ((r - r0) / (R - w - r0)) * turns * TAU - Math.PI / 2 };
+  };
+  vals.forEach((v, i) => {
+    if (v == null) return;
+    const [p, q] = [at(i / n), at((i + 1) / n)];
+    const t = (v - lo) / (hi - lo);
+    L.push({ k: 'arc', x: cx, y: cy, r0: p.r, r1: p.r + w * (0.12 + 0.8 * t), a0: p.a, a1: p.a + (q.a - p.a) * (1 - L.o.gap * 0.6), raw: true, c: L.o.colorBy === 'one' ? 0 : step(L, v, lo, hi), o: i / n, tip: [f.dated ? L.day(f.names[i], true) : f.names[i], '', L.fmt(v)] });
+  });
+  scaleLegend(L, lo, hi);
+}
+
+// ---- partes -------------------------------------------------------------------
+function pie(L, { ring = false, rose = false } = {}) {
+  const f = L.frame({ wide: 1, others: true, most: 24, sort: rose ? undefined : 'down' });
+  const k = kit(L);
+  const { T, u, P } = k;
+  const list = f.names.map((name, i) => ({ name, i, v: Math.max(0, f.series[0].vals[i] || 0) })).filter((d) => d.v > 0);
+  const all = sum(list.map((d) => d.v));
+  if (!all) return L.no('positive');
+  const color = L.o.colorBy === 'group' || L.o.colorBy === 'value' || L.o.colorBy === 'one' ? tint(L, f) : (i) => i;
+  L.legend = L.o.colorBy === 'group' ? L.legend : null;
+  const out = list.every((d) => k.wide(d.name) < P.w * 0.22) && P.w > P.h * 0.9;
+  const R = Math.min(P.w / 2 - (out ? T * 5.5 : 0), P.h / 2 - (out ? T * 1.6 : 0));
+  const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  const r0 = ring || rose ? R * (rose ? 0.12 : L.o.hole) : 0;
+  const top = maxOf(list.map((d) => d.v));
+  const n = list.length;
+  let a = 0;
+  let last = -1;
+  const pad = n > 1 ? (L.o.gap * 0.06) : 0;
+  list.forEach((d, j) => {
+    const w = rose ? TAU / n : (d.v / all) * TAU;
+    const r1 = rose ? r0 + (R - r0) * Math.sqrt(d.v / top) : R;
+    // a última fatia nunca repete a cor da primeira, vizinha dela
+    let c = color(d.i, 0);
+    if (j === n - 1 && n > 2 && c % L.n === color(list[0].i, 0) % L.n && L.o.colorBy === 'auto') c += 1;
+    L.push({ k: 'arc', x: cx, y: cy, r0, r1, a0: a, a1: a + w, pad, c, o: wait(j, n), tip: [d.name, f.groups?.[d.i] || '', rose ? L.fmt(d.v) : `${L.fmt(d.v)} (${L.pct(d.v / all)})`] });
+    const m = a + w / 2;
+    const s = Math.sin(m);
+    const co = Math.cos(m);
+    if (out && w * R > T * 0.9 && (rose || m - last > (T * 1.3) / R || n < 9)) {
+      last = m;
+      const beside = (t) => r0 + (R - r0) * Math.sqrt((list[(j + t + n) % n]?.v || 0) / top);
+      const edge = rose ? Math.max(r1, beside(-1), beside(1)) : R;
+      const rr = edge + T * 0.7;
+      const side = Math.abs(s) < 0.3 ? 'c' : s > 0 ? 'l' : 'r';
+      // em cima e embaixo o nome é largo: sobe até livrar a curva
+      const [x, y] = [cx + s * rr, side === 'c' ? cy - Math.sign(co) * (edge + T * 0.5) : cy - co * rr];
+      const label = L.o.values ? `${d.name} ${rose ? L.fmt(d.v) : L.pct(d.v / all)}` : d.name;
+      k.text(x, y, k.fit(label, side === 'c' ? P.w * 0.4 : Math.max(T * 3, s > 0 ? P.x + P.w - x : x - P.x), T, 600), { al: side, b: side === 'c' ? (co > 0 ? 'b' : 't') : 'm', c: 'fg', w: 600, o: wait(j, n) });
+    } else if (!out && w * (r0 + r1) * 0.5 > T * 2.4) {
+      const rr = (r0 + r1) / 2 + (r0 ? 0 : r1 * 0.12);
+      k.text(cx + s * rr, cy - co * rr, k.fit(d.name, (r1 - r0) * 0.8, T, 700), { al: 'c', b: L.o.values ? 'b' : 'm', w: 700, on: c, o: wait(j, n) });
+      if (L.o.values) k.text(cx + s * rr, cy - co * rr, rose ? L.fmt(d.v) : L.pct(d.v / all), { al: 'c', b: 't', on: c, o: wait(j, n) });
+    }
+    a += w;
+  });
+  if (ring && L.o.hole > 0.35) {
+    k.text(cx, cy, L.fmt(all), { s: Math.min(R * L.o.hole * 0.5, (R * L.o.hole * 1.6 * R * L.o.hole * 0.5) / Math.max(1, k.wide(L.fmt(all), R * L.o.hole * 0.5, 700))), al: 'c', b: 'm', w: 700, c: 'fg' });
+  }
+}
+
+function squares(list, x, y, w, h, put) {
+  // treemap "squarified": blocos o mais quadrados possível
+  const all = sum(list.map((d) => d.v));
+  if (!all || w <= 0 || h <= 0) return;
+  let rest = list.map((d) => ({ d, a: (d.v / all) * w * h }));
+  while (rest.length) {
+    const side = Math.min(w, h);
+    let row = [];
+    let worst = Infinity;
+    for (const it of rest) {
+      const t = [...row, it];
+      const s = sum(t.map((q) => q.a));
+      const m = Math.max(...t.map((q) => Math.max((side * side * q.a) / (s * s), (s * s) / (side * side * q.a))));
+      if (m > worst) break;
+      [row, worst] = [t, m];
+    }
+    const s = sum(row.map((q) => q.a));
+    const t = s / side;
+    let p = 0;
+    for (const q of row) {
+      const l = q.a / t;
+      w >= h ? put(q.d, x, y + p, t, l) : put(q.d, x + p, y, l, t);
+      p += l;
+    }
+    w >= h ? ((x += t), (w -= t)) : ((y += t), (h -= t));
+    rest = rest.slice(row.length);
+  }
+}
+function treemap(L) {
+  const f = L.frame({ wide: 1, others: true, most: 600 });
+  const k = kit(L);
+  const { T, u, P } = k;
+  const color = tint(L, f);
+  const items = f.names.map((name, i) => ({ name, i, v: Math.max(0, f.series[0].vals[i] || 0), g: f.groups?.[i] || '' })).filter((d) => d.v > 0).sort((a, b) => b.v - a.v);
+  if (!items.length) return L.no('positive');
+  const g = 2 * u + L.o.gap * 24 * u;
+  const leaf = (d, x, y, w, h) => {
+    const j = items.indexOf(d);
+    const c = color(d.i, 0);
+    [x, y, w, h] = [x + g / 2, y + g / 2, w - g, h - g];
+    if (w < 1 || h < 1) return;
+    L.push({ k: 'rect', x, y, w, h, c, from: 'c', o: wait(j, items.length), block: true, tip: [d.name, d.g, L.fmt(d.v)] });
+    const p = Math.min(T * 0.7, Math.min(w, h) * 0.12);
+    const q = k.block(d.name, w - p * 2, h - p * 2, clamp(Math.sqrt(w * h) * 0.14, T * 0.62, T * 3.4));
+    if (!q) return;
+    let yy = y + p;
+    for (const t of q.lines) (k.text(x + p, yy, t, { s: q.s, b: 't', w: 700, on: c, o: wait(j, items.length) }), (yy += q.s * 1.08));
+    const v = Math.max(T * 0.62, q.s * 0.78);
+    if (L.o.values && y + h - yy > v * 1.3 && k.wide(L.fmt(d.v), v) < w - p * 2) k.text(x + p, yy, L.fmt(d.v), { s: v, b: 't', on: c, o: wait(j, items.length) });
+  };
+  if (f.groups && f.groupNames.length > 1 && f.groupNames.length < items.length) {
+    const gs = f.groupNames.map((n) => ({ n, list: items.filter((d) => d.g === n) })).map((q) => ({ ...q, v: sum(q.list.map((d) => d.v)) })).filter((q) => q.v).sort((a, b) => b.v - a.v);
+    squares(gs, P.x, P.y, P.w, P.h, (q, x, y, w, h) => squares(q.list, x + g / 2, y + g / 2, w - g, h - g, leaf));
+  } else squares(items, P.x, P.y, P.w, P.h, leaf);
+}
+
+function waffle(L) {
+  // 100 peças (ou mais): cada uma vale 1% do total
+  const f = L.frame({ wide: 1, others: true, most: 12, sort: 'down' });
+  const k = kit(L);
+  const { T, P } = k;
+  const v = f.series[0].vals.map((x) => Math.max(0, x || 0));
+  const all = sum(v);
+  if (!all) return L.no('positive');
+  const N = L.o.pieces;
+  // maior resto: a soma dá sempre o total de peças
+  const share = v.map((x) => (x / all) * N);
+  const got = share.map(Math.floor);
+  share.map((x, i) => [x - got[i], i]).sort((a, b) => b[0] - a[0]).slice(0, N - sum(got)).forEach(([, i]) => got[i]++);
+  let best = { s: 0 };
+  for (let c = 1; c <= N; c++) {
+    const s = Math.min(P.w / c, P.h / Math.ceil(N / c));
+    if (s > best.s + 1e-6) best = { s, c };
+  }
+  const rows = Math.ceil(N / best.c);
+  const [ox, oy] = [P.x + (P.w - best.c * best.s) / 2, P.y + (P.h - rows * best.s) / 2];
+  let q = 0;
+  got.forEach((m, i) => {
+    for (let j = 0; j < m; j++, q++) {
+      // enche em colunas ou linhas conforme o lado maior
+      const [x, y] = best.c >= rows ? [Math.floor(q / rows), q % rows] : [q % best.c, Math.floor(q / best.c)];
+      L.push({ k: 'tile', x: ox + x * best.s, y: oy + y * best.s, s: best.s, c: i, shape: i, part: 1, o: q / N, tip: [f.names[i], '', `${L.fmt(v[i])} (${L.pct(v[i] / all)})`] });
+    }
+  });
+  L.keys = 'tile';
+  L.legend = f.names.map((n, i) => ({ name: L.o.values ? `${n} ${L.pct(v[i] / all)}` : n, c: i }));
+}
+
+function funnel(L) {
+  const f = L.frame({ wide: 1, most: 14, sort: 'down' });
+  const color = L.o.colorBy === 'auto' ? (i) => i : tint(L, f);
+  L.legend = null;
+  const k = kit(L);
+  const { T, P } = k;
+  const v = f.series[0].vals.map((x) => Math.max(0, x || 0));
+  const top = maxOf(v) || 1;
+  const h = P.h / v.length;
+  const cx = P.x + P.w / 2;
+  v.forEach((x, i) => {
+    const [a, b] = [(x / top) * P.w * 0.5, ((v[i + 1] ?? x * 0.72) / top) * P.w * 0.5];
+    const y = P.y + i * h;
+    const g = h * L.o.gap * 0.5;
+    const c = color(i, 0);
+    const q = (b - a) * (1 - g / h);
+    L.push({ k: 'poly', p: [[cx - a, y], [cx + a, y], [cx + a + q, y + h - g], [cx - a - q, y + h - g]], c, from: 'c', cx, cy: y + h / 2, o: wait(i, v.length), tip: [f.names[i], '', `${L.fmt(x)} (${L.pct(x / top)})`] });
+    const s = Math.min(T * 1.5, h * 0.3);
+    const t = `${f.names[i]}${L.o.values ? '  ' + L.fmt(x) : ''}`;
+    const inside = k.wide(t, s, 700) < (a + b) * 0.9;
+    k.text(inside ? cx : cx + Math.max(a, b) + T * 0.6, y + (h - g) / 2, inside ? t : k.fit(t, P.w / 2 - Math.max(a, b) - T, s, 700), { s, al: inside ? 'c' : 'l', b: 'm', w: 700, ...(inside ? { on: c } : { c: 'fg' }), o: wait(i, v.length) });
+  });
+}
+
+function sunburst(L) {
+  const f = L.frame({ wide: 1, most: 300 });
+  if (!f.groups || f.groupNames.length < 2) return L.no('group');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const items = f.names.map((name, i) => ({ name, v: Math.max(0, f.series[0].vals[i] || 0), g: f.groups[i] }));
+  const all = sum(items.map((d) => d.v));
+  if (!all) return L.no('positive');
+  const gs = f.groupNames.map((n, i) => ({ n, i, list: items.filter((d) => d.g === n).sort((a, b) => b.v - a.v) })).map((q) => ({ ...q, v: sum(q.list.map((d) => d.v)) })).sort((a, b) => b.v - a.v);
+  const R = Math.min(P.w, P.h) / 2;
+  const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  const [r0, r1] = [R * L.o.hole * 0.5, R * (0.32 + L.o.hole * 0.4)];
+  let a = 0;
+  let z = 0;
+  const label = (t, a0, a1, p, q, c) => {
+    const m = (a0 + a1) / 2;
+    const mid = (p + q) / 2;
+    if ((a1 - a0) * mid < T * 1.15) return;
+    const s = m % TAU < Math.PI ? m - Math.PI / 2 : m + Math.PI / 2;
+    const z = Math.min(T, ((q - p) * 0.86 * 100) / k.wide(t, 100, 700));
+    if (z > T * 0.55) k.text(cx + Math.sin(m) * mid, cy - Math.cos(m) * mid, t, { s: z, al: 'c', b: 'm', w: 700, on: c, rot: s });
+  };
+  gs.forEach((q) => {
+    const w = (q.v / all) * TAU;
+    L.push({ k: 'arc', x: cx, y: cy, r0, r1: r1 - 2 * u, a0: a, a1: a + w, pad: L.o.gap * 0.05, c: q.i, o: 0, solid: true, tip: [q.n, '', `${L.fmt(q.v)} (${L.pct(q.v / all)})`] });
+    label(q.n, a, a + w, r0, r1, q.i);
+    let b = a;
+    q.list.forEach((d, j) => {
+      const e = (d.v / all) * TAU;
+      L.push({ k: 'arc', x: cx, y: cy, r0: r1, r1: R, a0: b, a1: b + e, pad: L.o.gap * 0.03, c: q.i, o: z++ / items.length, tip: [d.name, q.n, L.fmt(d.v)] });
+      label(d.name, b, b + e, r1, R, q.i);
+      b += e;
+    });
+    a += w;
+  });
+}
+
+function mosaicParts(L) {
+  // marimekko: largura é o total do nome, altura é a parte de cada série
+  const f = L.frame({ wide: 8, pivot: L.many() < 2, most: 24 });
+  const k = kit(L);
+  const { T, u, P } = k;
+  const S = f.series;
+  const tot = f.names.map((_, i) => sum(S.map((s) => Math.max(0, s.vals[i] || 0))));
+  const all = sum(tot);
+  if (!all || S.length < 2) return L.no('two');
+  const h = P.h - T * 1.9;
+  let x = P.x;
+  const g = 2 * u + L.o.gap * 14 * u;
+  f.names.forEach((name, i) => {
+    const w = (tot[i] / all) * P.w;
+    let y = P.y + h;
+    S.forEach((s) => {
+      const v = Math.max(0, s.vals[i] || 0);
+      const e = (v / (tot[i] || 1)) * h;
+      y -= e;
+      if (e < 0.5) return;
+      L.push({ k: 'rect', x: x + g / 2, y: y + g / 2, w: Math.max(1, w - g), h: Math.max(1, e - g), c: s.ci, from: 'b', block: true, o: wait(i, f.names.length), tip: [name, s.name, `${L.fmt(v)} (${L.pct(v / tot[i])})`] });
+      if (L.o.values && e > T * 1.8 && k.wide(L.pct(v / tot[i]), T, 700) < w - T) k.text(x + w / 2, y + e / 2, L.pct(v / tot[i]), { al: 'c', b: 'm', w: 700, on: s.ci });
+    });
+    const t = k.fit(name, w - T * 0.3);
+    if (t.length > 2 || t === name) k.text(x + w / 2, P.y + h + T * 0.6, t, { al: 'c', b: 't' });
+    x += w;
+  });
+  L.legend = S.map((s) => ({ name: s.name, c: s.ci }));
+}
+
+// ---- relação --------------------------------------------------------------------
+function scatter(L) {
+  const r = rawOf(L.table, L.fo());
+  if (r.valNames.length < 2) return L.no('twoNums');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const pts = r.list.filter((d) => d.v[0] != null && d.v[1] != null);
+  const cols = [0, 1, 2].map((j) => pts.map((d) => d.v[j]));
+  // valores muito espalhados: escala em potências de 10
+  const log = [0, 1].map((j) => L.o.log !== 'no' && minOf(cols[j]) > 0 && (L.o.log === 'yes' || maxOf(cols[j]) / minOf(cols[j]) > 50));
+  const t = (v, j) => (log[j] ? Math.log10(v) : v);
+  const dom = [0, 1].map((j) => {
+    const [a, b] = span(cols[j].map((v) => t(v, j)), false);
+    const p = (b - a) * 0.07;
+    return [a - p, b + p];
+  });
+  const marks = (j) => (log[j] ? Array.from({ length: 24 }, (_, i) => i - 8).filter((e) => e >= dom[j][0] && e <= dom[j][1]) : ticks(...dom[j], 5));
+  const back = (v, j) => (log[j] ? 10 ** v : v);
+  const left = maxOf(marks(1).map((m) => k.wide(L.fmt(back(m, 1))))) + T;
+  const [x0, x1, y0, y1] = [P.x + (L.o.axis ? left : 0), P.x + P.w, P.y + T * 1.6, P.y + P.h - (L.o.axis ? T * 3.2 : 0)];
+  const X = (v) => x0 + ((t(v, 0) - dom[0][0]) / (dom[0][1] - dom[0][0])) * (x1 - x0);
+  const Y = (v) => y1 - ((t(v, 1) - dom[1][0]) / (dom[1][1] - dom[1][0])) * (y1 - y0);
+  if (L.o.axis) {
+    for (const m of marks(0)) (k.line(X(back(m, 0)), y0, X(back(m, 0)), y1), k.text(X(back(m, 0)), y1 + T * 0.5, L.fmt(back(m, 0)), { al: 'c', b: 't' }));
+    for (const m of marks(1)) (k.line(x0, Y(back(m, 1)), x1, Y(back(m, 1))), k.text(x0 - T * 0.5, Y(back(m, 1)), L.fmt(back(m, 1)), { al: 'r', b: 'm' }));
+    k.text(x1, P.y + P.h, r.valNames[0], { al: 'r', b: 'b', c: 'fg', w: 600 });
+    k.text(P.x, P.y, r.valNames[1], { b: 't', c: 'fg', w: 600 });
+  }
+  const third = r.valNames.length > 2 && L.o.sized;
+  const top = third ? maxOf(cols[2].map((v) => Math.abs(v || 0))) || 1 : 1;
+  const big = Math.min(P.w, P.h) * (third ? 0.085 : pts.length > 400 ? 0.008 : pts.length > 60 ? 0.014 : 0.022) * L.o.weight;
+  const colored = r.groupNames.length > 1 && L.o.colorBy !== 'one';
+  if (L.o.trend && pts.length > 2) {
+    const [mx, my] = [0, 1].map((j) => sum(pts.map((d) => t(d.v[j], j))) / pts.length);
+    const b = sum(pts.map((d) => (t(d.v[0], 0) - mx) * (t(d.v[1], 1) - my))) / (sum(pts.map((d) => (t(d.v[0], 0) - mx) ** 2)) || 1);
+    const at = (x) => [x0 + ((x - dom[0][0]) / (dom[0][1] - dom[0][0])) * (x1 - x0), y1 - ((my + b * (x - mx) - dom[1][0]) / (dom[1][1] - dom[1][0])) * (y1 - y0)];
+    let p = Array.from({ length: 41 }, (_, i) => at(dom[0][0] + ((dom[0][1] - dom[0][0]) * i) / 40)).filter(([, y]) => y >= y0 && y <= y1);
+    if (p.length > 1) L.push({ k: 'line', p, w: 5 * u, c: 'fg', from: 'l' });
+  }
+  const order = pts.map((d) => ({ d, r: third ? Math.max(3 * u, big * Math.sqrt(Math.abs(d.v[2] || 0) / top)) : big })).sort((a, b) => b.r - a.r);
+  const taken = [];
+  order.forEach(({ d, r: rr }, i) => {
+    const [x, y] = [X(d.v[0]), Y(d.v[1])];
+    const c = colored ? r.groupNames.indexOf(d.group) : L.o.colorBy === 'auto' && pts.length <= L.n ? i : 0;
+    L.push({ k: 'dot', x, y, r: rr, c, ring: true, hit: Math.max(rr, 12 * u), o: wait(i, order.length), tip: [d.name, colored ? d.group : '', r.valNames.slice(0, 3).map((n, j) => `${n}: ${L.fmt(d.v[j])}`).join('\n')] });
+    taken.push([x - rr, y - rr, x + rr, y + rr]);
+  });
+  // nomes só onde não encostam em nada
+  if (L.o.values) for (const { d, r: rr } of order.slice(0, 80)) {
+    const [x, y] = [X(d.v[0]), Y(d.v[1])];
+    const w = k.wide(d.name, T, 600);
+    for (const [bx, by, al] of [[x + rr + T * 0.35, y - T * 0.5, 'l'], [x - rr - T * 0.35 - w, y - T * 0.5, 'l'], [x - w / 2, y - rr - T * 1.2, 'l'], [x - w / 2, y + rr + T * 0.2, 'l']]) {
+      const b = [bx, by, bx + w, by + T];
+      if (b[0] < x0 || b[2] > x1 || b[1] < y0 - T || b[3] > y1) continue;
+      if (taken.some((q) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1] && !(q[0] === x - rr && q[1] === y - rr))) continue;
+      taken.push(b);
+      k.text(b[0], by + T * 0.5, d.name, { b: 'm', w: 600, c: 'fg' });
+      break;
+    }
+  }
+  if (third && L.o.axis) k.text(x1, P.y, `${L.lang === 'pt' ? 'Tamanho' : 'Size'}: ${r.valNames[2]}`, { al: 'r', b: 't' });
+  if (colored) L.legend = r.groupNames.map((n, i) => ({ name: n, c: i }));
+}
+
+function heat(L) {
+  const f = L.frame({ wide: 60, sort: L.o.sort === 'auto' ? 'none' : undefined, most: 80, pivot: L.many() < 2 });
+  const k = kit(L);
+  const { T, P } = k;
+  const S = f.series;
+  const [n, m] = [f.names.length, S.length];
+  const [lo, hi] = span(S.flatMap((s) => s.vals), false);
+  const z = k.small((P.h - T * 1.9) / n);
+  const left = Math.min(P.w * 0.3, maxOf(f.names.map((t) => k.wide(t, z, 600))) + T * 0.8);
+  const low = m > 1 ? T * 1.9 : 0;
+  // célula quadrada quando dá, senão estica pra encher
+  const [cw, ch] = [(P.w - left) / m, (P.h - low) / n];
+  const eachR = k.every(f.names, ch, false);
+  f.names.forEach((name, i) => {
+    if (i % eachR === 0) k.text(P.x + left - T * 0.6, P.y + (i + 0.5) * ch, k.fit(name, left - T * 0.7, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 });
+    S.forEach((s, j) => {
+      const v = s.vals[i];
+      if (v == null) return;
+      L.push({ k: 'cell', x: P.x + left + j * cw, y: P.y + i * ch, s: cw, h: ch, v: (v - lo) / (hi - lo), c: L.o.colorBy === 'one' ? 0 : step(L, v, lo, hi), o: (i / n + j / m) / 2, tip: [name, s.name, L.fmt(v)] });
+    });
+  });
+  if (m > 1) k.names(S.map((s) => s.name), (j) => P.x + left + (j + 0.5) * cw, P.y + n * ch + T * 0.6, cw);
+  scaleLegend(L, lo, hi);
+}
+
+function flow(L) {
+  const q = linksOf(L.table, { ...L.fo(), top: Math.min(L.o.top || 90, 160) });
+  if (!q?.list.length) return L.no('pairs');
+  const k = kit(L);
+  const { T, u, P } = k;
+  // laço (A→B→A) não cabe em níveis: vira dois lados
+  let node = new Map();
+  let level = null;
+  if (q.shared) {
+    const next = new Map();
+    for (const l of q.list) (next.get(l.a) || next.set(l.a, []).get(l.a)).push(l.b);
+    const depth = new Map();
+    const busy = new Set();
+    let loop = false;
+    const walk = (n) => {
+      if (busy.has(n)) return (loop = true), 0;
+      if (depth.has(n)) return depth.get(n);
+      busy.add(n);
+      const d = Math.max(0, ...(next.get(n) || []).map((x) => walk(x) + 1));
+      busy.delete(n);
+      depth.set(n, d);
+      return d;
+    };
+    [...new Set(q.list.flatMap((l) => [l.a, l.b]))].forEach(walk);
+    if (!loop) level = depth;
+  }
+  const most = level ? maxOf([...level.values()]) : 1;
+  const id = (n, side) => (level ? n : side + n);
+  const add = (n, side, w, key) => {
+    const i = id(n, side);
+    const z = node.get(i) || node.set(i, { name: n, lv: level ? most - level.get(n) : side ? 1 : 0, in: 0, out: 0 }).get(i);
+    z[key] += w;
+  };
+  for (const l of q.list) (add(l.a, 0, l.w, 'out'), add(l.b, 1, l.w, 'in'));
+  const cols = Array.from({ length: most + 1 }, (_, i) => [...node.values()].filter((z) => z.lv === i));
+  const w = Math.min(46 * u, P.w * 0.05);
+  const pad = Math.min(P.h * 0.02 * (1 + L.o.gap), (P.h * 0.4) / Math.max(1, ...cols.map((c) => c.length - 1)));
+  const scale = Math.min(...cols.map((c) => (P.h - pad * (c.length - 1)) / (sum(c.map((z) => Math.max(z.in, z.out))) || 1)));
+  const side = [0, most].map((i) => Math.min(P.w * 0.24, maxOf(cols[i].map((z) => k.wide(z.name, T, 700))) + T * 0.9));
+  const X = (i) => P.x + side[0] + (i / most) * (P.w - side[0] - side[1] - w);
+  cols[0].sort((a, b) => b.out - a.out);
+  const names = [...cols[0]];
+  cols.forEach((c, i) => {
+    if (i) {
+      // cada nó perto de quem manda pra ele: menos fio cruzado
+      for (const z of c) {
+        const from = q.list.filter((l) => id(l.b, 1) === id(z.name, 1));
+        z.at = sum(from.map((l) => (node.get(id(l.a, 0)).y || 0) * l.w)) / (z.in || 1);
+      }
+      c.sort((a, b) => a.at - b.at || b.in - a.in);
+    }
+    let y = P.y + (P.h - sum(c.map((z) => Math.max(z.in, z.out))) * scale - pad * (c.length - 1)) / 2;
+    for (const z of c) {
+      z.y = y;
+      z.h = Math.max(z.in, z.out) * scale;
+      z.a = z.b = y;
+      y += z.h + pad;
+    }
+  });
+  names.forEach((z, i) => (z.c = i));
+  cols.slice(1).flat().forEach((z) => {
+    const from = q.list.filter((l) => id(l.b, 1) === id(z.name, 1)).sort((a, b) => b.w - a.w)[0];
+    z.c = z.c ?? (from ? node.get(id(from.a, 0)).c ?? 0 : 0);
+  });
+  const order = [...q.list].sort((a, b) => node.get(id(a.b, 1)).y - node.get(id(b.b, 1)).y);
+  order.forEach((l, i) => {
+    const [a, b] = [node.get(id(l.a, 0)), node.get(id(l.b, 1))];
+    const h = l.w * scale;
+    const [xa, xb, m] = [X(a.lv) + w, X(b.lv), (X(b.lv) - X(a.lv) - w) / 2];
+    const p = [];
+    const up = [];
+    for (let t = 0; t <= 24; t++) {
+      const e = ease(t / 24);
+      const x = xa + ((xb - xa) * t) / 24;
+      p.push([x, a.a + (b.b - a.a) * e]);
+      up.push([x, a.a + h + (b.b - a.a) * e]);
+    }
+    a.a += h;
+    b.b += h;
+    L.push({ k: 'poly', p: [...p, ...up.reverse()], c: a.c, o: wait(i, order.length) * 0.6, from: 'l', see: 0.62, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+  });
+  for (const z of node.values()) {
+    const x = X(z.lv);
+    L.push({ k: 'rect', x, y: z.y, w, h: Math.max(1, z.h), c: z.c, solid: true, tip: [z.name, '', L.fmt(Math.max(z.in, z.out))] });
+    const last = z.lv === most;
+    if (z.h + pad < T * 0.85) continue;
+    k.text(z.lv === 0 ? x - T * 0.5 : last ? x + w + T * 0.5 : x + w / 2, z.lv === 0 || last ? z.y + z.h / 2 : z.y - T * 0.2, k.fit(z.name, z.lv === 0 ? side[0] - T * 0.6 : last ? side[1] - T * 0.6 : P.w / most, T, 700), { al: z.lv === 0 ? 'r' : last ? 'l' : 'c', b: z.lv === 0 || last ? 'm' : 'b', w: 700, c: 'fg' });
+  }
+}
+
+function network(L, { ring = false, arcs = false } = {}) {
+  const q = linksOf(L.table, { ...L.fo(), top: Math.min(L.o.top || 240, 400) });
+  if (!q?.list.length) return L.no('pairs');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const names = [...new Set(q.list.flatMap((l) => [l.a, l.b]))].slice(0, 160);
+  const N = names.length;
+  const at = new Map(names.map((n, i) => [n, i]));
+  const list = q.list.filter((l) => at.has(l.a) && at.has(l.b));
+  const w = names.map(() => 0);
+  for (const l of list) (w[at.get(l.a)] += l.w), (w[at.get(l.b)] += l.w);
+  const top = maxOf(w) || 1;
+  const lt = maxOf(list.map((l) => l.w)) || 1;
+  const sides = new Set(list.map((l) => l.a));
+  const c = (i) => (q.shared ? i : sides.has(names[i]) ? [...sides].indexOf(names[i]) : [...sides].indexOf(list.find((l) => l.b === names[i])?.a));
+  if (arcs) {
+    const o = names.map((_, i) => i);
+    const s = P.w / N;
+    const y = P.y + P.h - T * 2.4;
+    const R = (i) => Math.min(s * 0.46, 40 * u) * Math.sqrt(w[i] / top);
+    const X = (i) => P.x + (i + 0.5) * s;
+    const far = maxOf(list.map((l) => Math.abs(at.get(l.a) - at.get(l.b)))) || 1;
+    const ky = Math.min(1, (y - P.y - T) / ((far * s) / 2));
+    list.forEach((l, i) => {
+      const [a, b] = [X(at.get(l.a)), X(at.get(l.b))];
+      const p = Array.from({ length: 33 }, (_, t) => [(a + b) / 2 + (Math.cos(Math.PI * (1 - t / 32)) * (b - a)) / 2, y - Math.sin((Math.PI * t) / 32) * (Math.abs(b - a) / 2) * ky]);
+      L.push({ k: 'line', p, w: Math.max(1.5 * u, (l.w / lt) * 16 * u * L.o.weight), c: c(at.get(l.a)), o: wait(i, list.length), from: 'l', see: 0.8, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+    });
+    o.forEach((i) => L.push({ k: 'dot', x: X(i), y, r: Math.max(5 * u, R(i)), c: c(i), solid: true, tip: [names[i], '', L.fmt(w[i])] }));
+    k.names(names, X, y + Math.min(s * 0.46, 40 * u) + T * 0.4, s);
+    return;
+  }
+  if (ring) {
+    // cordas: cada nome ganha um arco do tamanho do que passa por ele
+    const R = Math.min(P.w / 2, P.h / 2) - T * 2;
+    const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+    const all = sum(w);
+    const pad = Math.min(0.03, 1.6 / N) * (0.5 + L.o.gap);
+    const each = (TAU - pad * N) / all;
+    let a = 0;
+    const from = names.map((n, i) => {
+      const s = a;
+      a += w[i] * each + pad;
+      return s;
+    });
+    const run = [...from];
+    const inner = R * 0.93;
+    const pt = (t, r = inner) => [cx + Math.sin(t) * r, cy - Math.cos(t) * r];
+    const arc = (t0, t1) => Array.from({ length: 9 }, (_, i) => pt(t0 + ((t1 - t0) * i) / 8));
+    const bend = (p, z) => Array.from({ length: 15 }, (_, i) => {
+      const t = (i + 1) / 16;
+      const [m, e] = [2 * t * (1 - t) * 0.12, (1 - t) ** 2];
+      return [e * p[0] + m * cx + t * t * z[0] + (2 * t * (1 - t) - m) * cx, e * p[1] + m * cy + t * t * z[1] + (2 * t * (1 - t) - m) * cy];
+    });
+    [...list].sort((x, y) => y.w - x.w).forEach((l, i) => {
+      const [p, z] = [at.get(l.a), at.get(l.b)];
+      const s = l.w * each;
+      const [p0, z0] = [run[p], (run[p] += s) && run[z]];
+      run[z] += s;
+      L.push({ k: 'poly', p: [...arc(p0, p0 + s), ...bend(pt(p0 + s), pt(z0)), ...arc(z0, z0 + s), ...bend(pt(z0 + s), pt(p0))], c: c(p), o: wait(i, list.length), from: 'c', cx, cy, see: 0.8, solid: true, rim: true, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+    });
+    names.forEach((n, i) => {
+      L.push({ k: 'arc', x: cx, y: cy, r0: inner + 3 * u, r1: R, a0: from[i], a1: from[i] + w[i] * each, c: c(i), solid: true, tip: [n, '', L.fmt(w[i])] });
+      const m = from[i] + (w[i] * each) / 2;
+      if (w[i] * each * R < T * 0.8) return;
+      const s = Math.sin(m);
+      const [x, y] = pt(m, R + T * 0.5);
+      const al = Math.abs(s) < 0.2 ? 'c' : s > 0 ? 'l' : 'r';
+      k.text(x, y, k.fit(n, al === 'c' ? P.w * 0.3 : Math.max(T * 2, s > 0 ? P.x + P.w - x : x - P.x), T, 700), { al, b: al === 'c' ? (Math.cos(m) > 0 ? 'b' : 't') : 'm', w: 700, c: 'fg' });
+    });
+    return;
+  }
+  // rede: molas entre quem se liga, empurrão entre todos
+  const pos = names.map((_, i) => [Math.cos(i * 2.399963) * Math.sqrt(i + 1), Math.sin(i * 2.399963) * Math.sqrt(i + 1)]);
+  const rest = 2.2;
+  for (let it = 0; it < 260; it++) {
+    const f = pos.map(([x, y]) => [-x * 0.03, -y * 0.03]);
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+      const [dx, dy] = [pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]];
+      const d2 = dx * dx + dy * dy + 0.01;
+      const g = (3 * (1 + (Math.sqrt(w[i] / top) + Math.sqrt(w[j] / top)))) / d2;
+      f[i][0] += dx * g; f[i][1] += dy * g; f[j][0] -= dx * g; f[j][1] -= dy * g;
+    }
+    for (const l of list) {
+      const [i, j] = [at.get(l.a), at.get(l.b)];
+      if (i === j) continue;
+      const [dx, dy] = [pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]];
+      const d = Math.hypot(dx, dy) || 0.01;
+      const g = ((d - rest) / d) * 0.09 * (0.4 + (0.6 * l.w) / lt);
+      f[i][0] += dx * g; f[i][1] += dy * g; f[j][0] -= dx * g; f[j][1] -= dy * g;
+    }
+    const heatNow = 1.4 * (1 - it / 260) + 0.02;
+    pos.forEach((p, i) => {
+      const m = Math.hypot(...f[i]) || 1;
+      const s = Math.min(m, heatNow) / m;
+      p[0] += f[i][0] * s;
+      p[1] += f[i][1] * s;
+    });
+  }
+  const [ax, bx, ay, by] = [minOf(pos.map((p) => p[0])), maxOf(pos.map((p) => p[0])), minOf(pos.map((p) => p[1])), maxOf(pos.map((p) => p[1]))];
+  const rm = Math.min(P.w, P.h) * clamp(0.5 / Math.sqrt(N), 0.02, 0.09);
+  const X = (i) => P.x + rm + ((pos[i][0] - ax) / (bx - ax || 1)) * (P.w - rm * 2);
+  const Y = (i) => P.y + rm + ((pos[i][1] - ay) / (by - ay || 1)) * (P.h - rm * 2 - T);
+  const spot = names.map((_, i) => [X(i), Y(i), Math.max(9 * u, rm * Math.sqrt(w[i] / top))]);
+  for (let it = 0; it < 60; it++) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+    const [a, b] = [spot[i], spot[j]];
+    const [dx, dy] = [b[0] - a[0] || 0.01, b[1] - a[1]];
+    const d = Math.hypot(dx, dy);
+    const miss = (a[2] + b[2] + T * 1.1 - d) / 2;
+    if (miss <= 0) continue;
+    a[0] -= (dx / d) * miss; a[1] -= (dy / d) * miss; b[0] += (dx / d) * miss; b[1] += (dy / d) * miss;
+    for (const p of [a, b]) (p[0] = clamp(p[0], P.x + p[2], P.x + P.w - p[2])), (p[1] = clamp(p[1], P.y + p[2], P.y + P.h - p[2] - T));
+  }
+  list.forEach((l, i) => L.push({ k: 'line', p: [spot[at.get(l.a)].slice(0, 2), spot[at.get(l.b)].slice(0, 2)], w: Math.max(1.5 * u, (l.w / lt) * 14 * u * L.o.weight), c: c(at.get(l.a)), see: 0.6, o: wait(i, list.length), from: 'l', tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] }));
+  names.forEach((n, i) => {
+    const [x, y, r] = spot[i];
+    L.push({ k: 'dot', x, y, r, c: c(i), ring: true, o: wait(i, N), tip: [n, '', L.fmt(w[i])] });
+    if (r > T * 1.3 && k.wide(n, T * 1.3, 700) < r * 1.3) k.text(x, y, n, { s: T * 1.3, al: 'c', b: 'm', w: 700, on: c(i) });
+    else if (N < 60) k.text(clamp(x, P.x + k.wide(n, T, 700) / 2, P.x + P.w - k.wide(n, T, 700) / 2), y + r + T * 0.2, n, { al: 'c', b: 't', w: 700, c: 'fg' });
+  });
+}
+
+function parallel(L) {
+  const r = rawOf(L.table, { ...L.fo(), most: 1500 });
+  if (r.valNames.length < 2) return L.no('twoNums');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const m = Math.min(12, r.valNames.length);
+  const dom = Array.from({ length: m }, (_, j) => span(r.list.map((d) => d.v[j]), false));
+  const [y0, y1] = [P.y + T * (m > 4 ? 4.2 : 3.1), P.y + P.h - T * 1.8];
+  const pad = T * 3;
+  const X = (j) => P.x + pad + (j / (m - 1)) * (P.w - pad * 2);
+  const Y = (v, j) => y1 - ((v - dom[j][0]) / (dom[j][1] - dom[j][0])) * (y1 - y0);
+  const colored = r.groupNames.length > 1 && L.o.colorBy !== 'one';
+  r.list.forEach((d, i) => {
+    const p = [];
+    for (let j = 0; j < m; j++) d.v[j] != null && p.push([X(j), Y(d.v[j], j)]);
+    if (p.length < 2) return;
+    const c = colored ? r.groupNames.indexOf(d.group) : r.list.length <= 12 ? i : 0;
+    L.push({ k: 'line', p, w: clamp(260 / r.list.length, 1.5, 9) * u * L.o.weight, c, see: r.list.length > 60 ? 0.6 : 1, from: 'l', o: wait(i, r.list.length) * 0.5, tip: [d.name, colored ? d.group : '', r.valNames.slice(0, m).map((n, j) => `${n}: ${L.fmt(d.v[j])}`).join('\n')] });
+  });
+  for (let j = 0; j < m; j++) {
+    k.line(X(j), y0, X(j), y1, { c: 'axis', w: 3 * u });
+    k.text(X(j), P.y + (j % 2 && m > 4 ? T * 1.25 : 0), k.fit(r.valNames[j], ((P.w - pad * 2) / (m - 1)) * (m > 4 ? 1.8 : 0.95), T, 600), { al: 'c', b: 't', w: 600, c: 'fg' });
+    k.text(X(j), y0 - T * 0.3, L.fmt(dom[j][1]), { al: 'c', b: 'b' });
+    k.text(X(j), y1 + T * 0.4, L.fmt(dom[j][0]), { al: 'c', b: 't' });
+  }
+  if (colored) L.legend = r.groupNames.map((n, i) => ({ name: n, c: i }));
+}
+
+// ---- distribuição ----------------------------------------------------------------
+/** Grupos de valores: pelo grupo, por várias colunas, ou tudo junto. */
+function heaps(L, most = 14) {
+  const r = rawOf(L.table, L.fo());
+  if (!r.valNames.length) return null;
+  let list;
+  if (r.groupNames.length > 1) list = r.groupNames.map((g) => ({ name: g, v: r.list.filter((d) => d.group === g && d.v[0] != null).map((d) => ({ v: d.v[0], n: d.name })) }));
+  else if (r.valNames.length > 1 && r.list.length > 4 && L.o.apart) list = r.valNames.map((n, j) => ({ name: n, v: r.list.filter((d) => d.v[j] != null).map((d) => ({ v: d.v[j], n: d.name })) }));
+  else list = [{ name: r.valNames[0], v: r.list.filter((d) => d.v[0] != null).map((d) => ({ v: d.v[0], n: d.name })) }];
+  list = list.filter((h) => h.v.length).sort((a, b) => (r.groupNames.length > 1 ? b.v.length - a.v.length : 0)).slice(0, most);
+  return list.length ? { list, dom: span(list.flatMap((h) => h.v.map((d) => d.v)), false), valName: r.valNames[0] } : null;
+}
+const quant = (s, q) => {
+  const p = (s.length - 1) * q;
+  const i = Math.floor(p);
+  return s[i] + ((s[i + 1] ?? s[i]) - s[i]) * (p - i);
+};
+/** Densidade suave de uma lista de valores em n pontos do intervalo. */
+export function density(v, lo, hi, n = 80, soft = 1) {
+  const s = [...v].sort((a, b) => a - b);
+  const mean = sum(s) / s.length;
+  const sd = Math.sqrt(sum(s.map((x) => (x - mean) ** 2)) / s.length);
+  const iqr = (quant(s, 0.75) - quant(s, 0.25)) / 1.34;
+  const h = Math.max(0.9 * (Math.min(sd, iqr || sd) || sd) * s.length ** -0.2 * soft, (hi - lo) / 200);
+  const step = Math.max(1, Math.floor(s.length / 1500));
+  return Array.from({ length: n }, (_, i) => {
+    const x = lo + ((hi - lo) * i) / (n - 1);
+    let t = 0;
+    for (let j = 0; j < s.length; j += step) t += Math.exp(-0.5 * ((x - s[j]) / h) ** 2);
+    return (t * step) / (s.length * h * Math.sqrt(TAU));
+  });
+}
+
+function histogram(L) {
+  const r = rawOf(L.table, { ...L.fo(), most: 20000 });
+  if (!r.valNames.length) return L.no('num');
+  const k = kit(L);
+  const { T, P } = k;
+  const v = r.list.map((d) => d.v[0]).filter((x) => x != null);
+  const [lo, hi] = span(v, false);
+  const whole = v.every(Number.isInteger) && hi - lo < 80;
+  let w = ticks(lo, hi, L.o.bins || clamp(Math.ceil(Math.log2(v.length) + 2), 5, 24));
+  let size = w.length > 1 ? w[1] - w[0] : 1;
+  if (whole) size = Math.max(1, Math.round(size));
+  const from = Math.floor(lo / size) * size;
+  const n = Math.max(1, Math.floor((hi - from) / size + 1e-9) + 1);
+  const bins = Array.from({ length: n }, () => []);
+  r.list.forEach((d) => d.v[0] != null && bins[clamp(Math.floor((d.v[0] - from) / size + 1e-9), 0, n - 1)].push(d));
+  const split = r.groupNames.length > 1 && r.groupNames.length <= 8 && L.o.colorBy !== 'one' && L.o.colorBy !== 'value';
+  const top = maxOf(bins.map((b) => b.length));
+  const left = k.axisRoom(0, top);
+  const box = { x0: P.x + left, x1: P.x + P.w, y0: P.y + (L.o.values ? T * 1.4 : 0), y1: P.y + P.h - T * 3.1 };
+  const Y = k.vScale(0, top, box);
+  const step1 = (box.x1 - box.x0) / n;
+  bins.forEach((b, i) => {
+    const label = size === 1 && whole ? L.fmt(from + i) : `${L.fmt(from + i * size)} – ${L.fmt(from + (i + 1) * size)}`;
+    const x = box.x0 + i * step1 + (step1 * L.o.gap) / 4;
+    const bw = step1 * (1 - L.o.gap / 2);
+    let y = 0;
+    const parts = split ? r.groupNames.map((g, c) => [b.filter((d) => d.group === g).length, c, g]) : [[b.length, L.o.colorBy === 'one' ? 0 : step(L, b.length, 0, top), '']];
+    for (const [c, ci, g] of parts) {
+      if (!c) continue;
+      L.push({ k: 'rect', x, y: Y(y + c), w: bw, h: Y(y) - Y(y + c), c: ci, from: 'b', cap: split ? '' : 't', stack: split, o: wait(i, n), tip: [label, g, L.fmt(c)] });
+      y += c;
+    }
+    if (L.o.values && b.length && k.wide(L.fmt(b.length), T, 700) < step1) k.text(x + bw / 2, Y(b.length) - T * 0.3, L.fmt(b.length), { al: 'c', b: 'b', w: 700, c: 'fg' });
+  });
+  k.names(Array.from({ length: n }, (_, i) => L.fmt(from + i * size)), (i) => (size === 1 && whole ? box.x0 + (i + 0.5) * step1 : box.x0 + i * step1), box.y1 + T * 0.6, step1);
+  k.text(box.x1, P.y + P.h, r.valNames[0], { al: 'r', b: 'b', c: 'fg', w: 600 });
+  if (split) L.legend = r.groupNames.map((g, i) => ({ name: g, c: i }));
+}
+
+function spread(L, kind) {
+  const q = heaps(L, kind === 'ridge' ? 24 : 14);
+  if (!q) return L.no('num');
+  const k = kit(L);
+  const { T, u, P } = k;
+  const n = q.list.length;
+  const [a, b] = q.dom;
+  const p = (b - a) * 0.04;
+  const [lo, hi] = [a - p, b + p];
+  const left = n > 1 ? Math.min(P.w * 0.3, maxOf(q.list.map((h) => k.wide(h.name, T, 700))) + T * 0.9) : T;
+  const [x0, x1, y1] = [P.x + left, P.x + P.w - T * 0.5, P.y + P.h - T * 3.1];
+  const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
+  for (const t of ticks(lo, hi, clamp(Math.round((x1 - x0) / (T * 6)), 2, 7))) (L.o.axis && k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, L.fmt(t), { al: 'c', b: 't' }));
+  k.text(x1, P.y + P.h, q.valName, { al: 'r', b: 'b', c: 'fg', w: 600 });
+  const h = (y1 - P.y) / (kind === 'ridge' ? n + 0.9 : n);
+  const M = 90;
+  const dens = kind === 'ridge' || kind === 'violin' ? q.list.map((g) => density(g.v.map((d) => d.v), lo, hi, M, L.o.soft)) : null;
+  const top = dens ? maxOf(dens.flat()) : 1;
+  q.list.forEach((g, i) => {
+    const mid = kind === 'ridge' ? P.y + (i + 1.9) * h : P.y + (i + 0.5) * h;
+    const s = g.v.map((d) => d.v).sort((x, y) => x - y);
+    const Q = [0.25, 0.5, 0.75].map((t) => quant(s, t));
+    const tip = [g.name, L.lang === 'pt' ? `${L.fmt(s.length)} valores` : `${L.fmt(s.length)} values`, `${L.lang === 'pt' ? 'Metade fica entre' : 'Half sit between'} ${L.fmt(Q[0])} ${L.lang === 'pt' ? 'e' : 'and'} ${L.fmt(Q[2])}\n${L.lang === 'pt' ? 'Mediana' : 'Median'}: ${L.fmt(Q[1])}`];
+    if (n > 1) k.text(P.x + left - T * 0.7, kind === 'ridge' ? mid - T * 0.5 : mid, k.fit(g.name, left - T * 0.8, T, 700), { al: 'r', b: 'm', w: 700, c: 'fg' });
+    if (kind === 'ridge') {
+      const e = dens[i].map((d, j) => [X(lo + ((hi - lo) * j) / (M - 1)), mid - (d / top) * h * (1.1 + L.o.overlap)]);
+      L.push({ k: 'poly', p: [[x0, mid], ...e, [x1, mid]], c: i, from: 'b', o: wait(i, n), back: true, tip });
+    } else if (kind === 'violin') {
+      const half = (h * (1 - L.o.gap)) / 2;
+      const e = dens[i].map((d, j) => [X(lo + ((hi - lo) * j) / (M - 1)), (d / maxOf(dens[i])) * half]);
+      L.push({ k: 'poly', p: [...e.map(([x, d]) => [x, mid - d]), ...e.reverse().map(([x, d]) => [x, mid + d])], c: i, from: 'c', cx: X(Q[1]), cy: mid, o: wait(i, n), tip });
+      L.push({ k: 'rect', x: X(Q[0]) - 6 * u, y: mid - 12 * u, w: X(Q[2]) - X(Q[0]) + 12 * u, h: 24 * u, c: i, solid: true });
+      L.push({ k: 'dot', x: X(Q[1]), y: mid, r: 17 * u, c: i, solid: true });
+      L.push({ k: 'rect', x: X(Q[0]), y: mid - 5 * u, w: X(Q[2]) - X(Q[0]), h: 10 * u, c: 'bg', solid: true });
+      L.push({ k: 'dot', x: X(Q[1]), y: mid, r: 11 * u, c: 'bg', solid: true });
+    } else if (kind === 'box') {
+      const iqr = Q[2] - Q[0];
+      const [wa, wb] = [s.find((v) => v >= Q[0] - 1.5 * iqr), s.findLast((v) => v <= Q[2] + 1.5 * iqr)];
+      const t = Math.min(h * (1 - L.o.gap), 130 * u);
+      L.push({ k: 'line', p: [[X(wa), mid], [X(wb), mid]], w: 5 * u, c: i, o: wait(i, n) });
+      for (const v of [wa, wb]) L.push({ k: 'line', p: [[X(v), mid - t * 0.25], [X(v), mid + t * 0.25]], w: 5 * u, c: i });
+      L.push({ k: 'rect', x: X(Q[0]), y: mid - t / 2, w: Math.max(3 * u, X(Q[2]) - X(Q[0])), h: t, c: i, from: 'c', block: true, o: wait(i, n), tip });
+      L.push({ k: 'rect', x: X(Q[1]) - 11 * u, y: mid - t / 2, w: 22 * u, h: t, c: i, solid: true });
+      L.push({ k: 'rect', x: X(Q[1]) - 4 * u, y: mid - t / 2, w: 8 * u, h: t, c: 'bg', solid: true });
+      const far = g.v.filter((d) => d.v < wa || d.v > wb).slice(0, 300);
+      far.forEach((d) => L.push({ k: 'dot', x: X(d.v), y: mid, r: 6 * u, c: i, solid: true, tip: [d.n, g.name, L.fmt(d.v)] }));
+    } else {
+      // enxame: cada registro é um ponto, empilhado sem encostar
+      const list = g.v.length > 2500 / n ? g.v.filter((_, j) => j % Math.ceil(g.v.length / (2500 / n)) === 0) : g.v;
+      const sorted = [...list].sort((x, y) => x.v - y.v);
+      let r = clamp(Math.sqrt(((x1 - x0) * h * 0.28) / list.length / Math.PI), 1.6 * u, 26 * u) * L.o.weight;
+      const half = h * 0.48;
+      const put = () => {
+        const done = [];
+        let over = 0;
+        for (const d of sorted) {
+          const x = X(d.v);
+          // estão em ordem: só os últimos podem encostar
+          const near = [];
+          for (let i2 = done.length - 1; i2 >= 0 && x - done[i2].x < r * 2.02; i2--) near.push(done[i2]);
+          const tries = [0, ...near.flatMap((c) => {
+            const e = Math.sqrt(Math.max(0, (r * 2.04) ** 2 - (c.x - x) ** 2));
+            return [c.y + e, c.y - e];
+          })].sort((p1, p2) => Math.abs(p1) - Math.abs(p2));
+          const y = tries.find((t) => near.every((c) => (c.x - x) ** 2 + (c.y - t) ** 2 >= (r * 2) ** 2 - 0.01)) ?? 0;
+          over = Math.max(over, Math.abs(y) + r);
+          done.push({ x, y, d });
+        }
+        return { done, over };
+      };
+      let z = put();
+      for (let t = 0; t < 6 && z.over > half; t++) (r *= Math.max(0.5, Math.sqrt(half / z.over) * 0.98)), (z = put());
+      if (r < 3.4 * u) {
+        // valores que se repetem demais: pilhas arrumadas, várias por valor
+        const kinds = [...new Set(sorted.map((d) => d.v))];
+        const slot = kinds.length < sorted.length / 3 ? Math.min((x1 - x0) / 6, minOf(kinds.slice(1).map((v, j) => X(v) - X(kinds[j])))) * 0.86 : (x1 - x0) / 70;
+        const piles = new Map();
+        for (const d of sorted) {
+          const x = kinds.length < sorted.length / 3 ? X(d.v) : x0 + (Math.floor((X(d.v) - x0) / slot) + 0.5) * slot;
+          (piles.get(x) || piles.set(x, []).get(x)).push(d);
+        }
+        const most = maxOf([...piles.values()].map((p2) => p2.length));
+        let across = 1;
+        while (across < 60 && Math.ceil(most / across) * (slot / across) > half * 2) across++;
+        r = Math.min(slot / across, (half * 2) / Math.ceil(most / across)) / 2;
+        z = { done: [...piles].flatMap(([x, p2]) => p2.map((d, j) => {
+          const [cx, cy] = [j % across, Math.floor(j / across)];
+          const wd = Math.min(across, p2.length);
+          return { x: x + (cx - (wd - 1) / 2) * r * 2, y: (cy - (Math.ceil(p2.length / across) - 1) / 2) * r * 2, d };
+        })) };
+      }
+      z.done.forEach((c, j) => L.push({ k: 'dot', x: c.x, y: mid + c.y, r: r * 0.94, hit: Math.max(r, 9 * u), c: L.o.colorBy === 'value' ? step(L, c.d.v, a, b) : i, o: wait(j, z.done.length), tip: [c.d.n, n > 1 ? g.name : '', L.fmt(c.d.v)] }));
+    }
+  });
+}
+
+function pyramid(L) {
+  const f = L.frame({ wide: 60, sort: L.o.sort === 'auto' ? 'none' : undefined, most: 60 });
+  if (f.series.length < 2) return L.no('two');
+  const k = kit(L);
+  const { T, P } = k;
+  const [A, B] = f.series;
+  const top = maxOf([...A.vals, ...B.vals].map((v) => Math.abs(v || 0))) || 1;
+  const n = f.names.length;
+  const mid = Math.min(P.w * 0.26, maxOf(f.names.map((t) => k.wide(t, T, 600))) + T * 1.4);
+  const h = (P.h - T * 1.8) / n;
+  const vw = L.o.values && h > T ? k.wide(L.fmt(top), T, 700) + T * 0.8 : 0;
+  const w = (P.w - mid) / 2 - vw;
+  const cx = P.x + P.w / 2;
+  const each = k.every(f.names, h, false);
+  k.text(cx - mid / 2, P.y, A.name, { al: 'r', b: 't', w: 700, c: 'fg' });
+  k.text(cx + mid / 2, P.y, B.name, { b: 't', w: 700, c: 'fg' });
+  f.names.forEach((name, i) => {
+    const y = P.y + T * 1.8 + i * h + (h * L.o.gap) / 2;
+    const t = h * (1 - L.o.gap);
+    if (i % each === 0) k.text(cx, y + t / 2, k.fit(name, mid - T, T, 600), { al: 'c', b: 'm', w: 600, c: 'fg' });
+    [A, B].forEach((s, j) => {
+      const v = Math.abs(s.vals[i] || 0);
+      const e = (v / top) * w;
+      const x = j ? cx + mid / 2 : cx - mid / 2 - e;
+      L.push({ k: 'rect', x, y, w: Math.max(1, e), h: t, c: j, from: j ? 'l' : 'r', cap: j ? 'r' : 'l', o: wait(i, n), tip: [name, s.name, L.fmt(s.vals[i])] });
+      if (vw) k.text(j ? x + e + T * 0.4 : x - T * 0.4, y + t / 2, L.fmt(s.vals[i]), { al: j ? 'l' : 'r', b: 'm', w: 700, c: 'fg' });
+    });
+  });
+}
+
+// ---- conjuntos, número, mapa ---------------------------------------------------
+function venn(L) {
+  const S = setsOf(L.table, L.fo());
+  if (!S) return L.no('sets');
+  const k = kit(L);
+  const { T, P } = k;
+  const R = S.map((s) => Math.sqrt(s.has.size / Math.PI));
+  const both = (i, j) => [...S[i].has].filter((x) => S[j].has.has(x)).length;
+  // distância que dá a área certa em comum
+  const lens = (r, q, d) => {
+    if (d >= r + q) return 0;
+    if (d <= Math.abs(r - q)) return Math.PI * Math.min(r, q) ** 2;
+    const a = Math.acos((d * d + r * r - q * q) / (2 * d * r));
+    const b = Math.acos((d * d + q * q - r * r) / (2 * d * q));
+    return r * r * (a - Math.sin(2 * a) / 2) + q * q * (b - Math.sin(2 * b) / 2);
+  };
+  const dist = (i, j) => {
+    const want = both(i, j);
+    let [a, b] = [0, R[i] + R[j]];
+    if (!want) return b * 1.03;
+    for (let t = 0; t < 40; t++) lens(R[i], R[j], (a + b) / 2) > want ? (a = (a + b) / 2) : (b = (a + b) / 2);
+    return (a + b) / 2;
+  };
+  const d01 = dist(0, 1);
+  const C = [{ x: 0, y: 0 }, { x: d01, y: 0 }];
+  if (S[2]) {
+    const [p, q] = [dist(0, 2), dist(1, 2)];
+    const x = clamp((p * p - q * q + d01 * d01) / (2 * d01 || 1), -p, p);
+    C.push({ x, y: Math.sqrt(Math.max(0, p * p - x * x)) });
+  }
+  const b = C.reduce((a, c, i) => [Math.min(a[0], c.x - R[i]), Math.min(a[1], c.y - R[i]), Math.max(a[2], c.x + R[i]), Math.max(a[3], c.y + R[i])], [1e9, 1e9, -1e9, -1e9]);
+  const m = Math.min((P.w - T * 8) / (b[2] - b[0]), (P.h - T * 4) / (b[3] - b[1]));
+  const ox = P.x + P.w / 2 - ((b[0] + b[2]) / 2) * m;
+  const oy = P.y + P.h / 2 - ((b[1] + b[3]) / 2) * m;
+  const Z = C.map((c, i) => ({ x: ox + c.x * m, y: oy + c.y * m, r: R[i] * m }));
+  const mx = sum(Z.map((z) => z.x)) / Z.length;
+  const my = sum(Z.map((z) => z.y)) / Z.length;
+  Z.forEach((z, i) => L.push({ k: 'dot', ...z, c: i, see: 0.7, o: wait(i, Z.length), blend: true, tip: [S[i].name, '', L.fmt(S[i].has.size)] }));
+  Z.forEach((z, i) => {
+    const up = z.y <= my + 1;
+    k.text(clamp(z.x + (z.x - mx) * 0.35, P.x + T * 3, P.x + P.w - T * 3), up ? z.y - z.r - T * 0.5 : z.y + z.r + T * 0.5, S[i].name, { s: T * 1.3, al: 'c', b: up ? 'b' : 't', w: 700, c: 'fg' });
+  });
+  // o número de cada pedaço, no meio do pedaço
+  const parts = new Map();
+  const [gx, gy] = [P.w / 90, P.h / 90];
+  for (let x = P.x; x < P.x + P.w; x += gx) for (let y = P.y; y < P.y + P.h; y += gy) {
+    const key = Z.map((z) => ((x - z.x) ** 2 + (y - z.y) ** 2 < z.r ** 2 ? 1 : 0)).join('');
+    if (!key.includes('1')) continue;
+    const q = parts.get(key) || parts.set(key, []).get(key);
+    q.push([x, y]);
+  }
+  const all = new Set(S.flatMap((s) => [...s.has]));
+  for (const [key, pts] of parts) {
+    const n = [...all].filter((x) => S.every((s, i) => s.has.has(x) === (key[i] === '1'))).length;
+    const [ax, ay] = [sum(pts.map((p) => p[0])) / pts.length, sum(pts.map((p) => p[1])) / pts.length];
+    // o centro pode cair fora (meia-lua): fica com o ponto mais longe das bordas
+    const deep = pts.map((p) => [Math.min(...Z.map((z) => Math.abs(Math.hypot(p[0] - z.x, p[1] - z.y) - z.r))) - Math.hypot(p[0] - ax, p[1] - ay) * 0.15, p]).sort((x, y) => y[0] - x[0])[0];
+    if (deep && Math.min(...Z.map((z) => Math.abs(Math.hypot(deep[1][0] - z.x, deep[1][1] - z.y) - z.r))) > T * 0.6) k.text(...deep[1], L.fmt(n), { s: T * (key.match(/1/g).length > 1 ? 1.2 : 1.7), al: 'c', b: 'm', w: 700, plate: true, c: 'fg' });
+  }
+}
+
+function bigNumber(L) {
+  const f = L.frame({ wide: 1, most: 3, sort: L.o.sort === 'auto' ? 'down' : undefined });
+  const k = kit(L);
+  const { T, P } = k;
+  const all = L.frame({ wide: 1 });
+  const total = L.o.agg === 'mean' ? sum(all.series[0].vals) / all.names.length : sum(all.series[0].vals);
+  const v = f.series[0].vals;
+  const n = v.length;
+  const top = L.fmt(v[0]);
+  const s = Math.min(P.h * 0.5, (P.w / k.wide(top, 100, 700)) * 100);
+  k.text(P.x - s * 0.04, P.y, top, { s, b: 't', w: 700, c: 'fg', big: true });
+  k.text(P.x, P.y + s * 1.0, f.names[0], { s: T * 1.9, b: 't', w: 600, c: 'fg' });
+  const y = P.y + s + T * 3.4;
+  const h = Math.max(T, P.y + P.h - y);
+  const share = clamp((v[0] || 0) / (total || 1), 0, 1);
+  L.push({ k: 'rect', x: P.x, y, w: P.w, h: h - T * 1.8, c: 'grid', solid: true });
+  L.push({ k: 'rect', x: P.x, y, w: P.w * share, h: h - T * 1.8, c: 0, from: 'l', block: true, tip: [f.names[0], '', top] });
+  if (L.o.agg !== 'mean' && n) k.text(P.x, P.y + P.h, L.lang === 'pt' ? `${L.pct(share)} de ${L.fmt(total)}` : `${L.pct(share)} of ${L.fmt(total)}`, { b: 'b' });
+}
+
+function rings(L) {
+  // progresso: um anel por nome, a parte de cada um no total ou no máximo
+  const f = L.frame({ wide: 1, most: 12 });
+  const k = kit(L);
+  const { T, P } = k;
+  const v = f.series[0].vals.map((x) => Math.max(0, x || 0));
+  const max = L.o.goal > 0 ? L.o.goal : maxOf(v) <= 1 ? 1 : maxOf(v) <= 100 ? 100 : sum(v);
+  const n = v.length;
+  let best = { s: 0 };
+  for (let c = 1; c <= n; c++) {
+    const s = Math.min(P.w / c, P.h / Math.ceil(n / c) - T * 1.9);
+    if (s > best.s) best = { s, c };
+  }
+  const rows = Math.ceil(n / best.c);
+  const ch = P.h / rows;
+  v.forEach((x, i) => {
+    const row = Math.floor(i / best.c);
+    const inRow = Math.min(best.c, n - row * best.c);
+    const cw = P.w / inRow;
+    const [cx, cy] = [P.x + ((i % best.c) + 0.5) * cw, P.y + row * ch + (ch - T * 1.6) / 2];
+    const R = best.s * 0.46;
+    const q = clamp(x / (max || 1), 0, 1);
+    L.push({ k: 'arc', x: cx, y: cy, r0: R * L.o.hole, r1: R, a0: 0, a1: TAU, c: 'grid', solid: true });
+    L.push({ k: 'arc', x: cx, y: cy, r0: R * L.o.hole, r1: R, a0: 0, a1: q * TAU, c: i, o: wait(i, n), tip: [f.names[i], '', `${L.fmt(x)} (${L.pct(q)})`] });
+    if (L.o.hole > 0.4) k.text(cx, cy, L.pct(q), { s: R * L.o.hole * 0.55, al: 'c', b: 'm', w: 700, c: 'fg' });
+    k.text(cx, cy + R + T * 0.6, k.fit(f.names[i], cw - T, T, 600), { al: 'c', b: 't', w: 600, c: 'fg' });
+  });
+}
+
+function map(L) {
+  const q = placesOf(L.table, L.fo());
+  if (!q) return L.no('places');
+  const k = kit(L);
+  const { T, P } = k;
+  const [mx, my] = [maxOf(q.cells.map((c) => c.x)), maxOf(q.cells.map((c) => c.y))];
+  const [nx, ny] = [minOf(q.cells.map((c) => c.x)), minOf(q.cells.map((c) => c.y))];
+  const s = Math.min(P.w / (mx - nx + 1), P.h / (my - ny + 1));
+  const [ox, oy] = [P.x + (P.w - s * (mx - nx + 1)) / 2, P.y + (P.h - s * (my - ny + 1)) / 2];
+  const v = q.cells.map((c) => c.v).filter((x) => x != null);
+  const [lo, hi] = span(v, false);
+  // muito desigual (São Paulo e Roraima): a cor segue a posição, não o valor cru
+  const sorted = [...v].sort((a, b) => a - b);
+  const pos = (x) => (sorted.length > 1 ? sorted.indexOf(x) / (sorted.length - 1) : 1);
+  const colored = L.o.colorBy === 'group' && q.groupNames.length > 1;
+  const g = s * L.o.gap * 0.25;
+  q.cells.forEach((c, i) => {
+    const [x, y] = [ox + (c.x - nx) * s, oy + (c.y - ny) * s];
+    const z = clamp((c.x + c.y) / (mx + my), 0, 1);
+    if (c.v == null) return L.push({ k: 'rect', x: x + g, y: y + g, w: s - g * 2, h: s - g * 2, c: 'grid', solid: true, tip: [c.name, '', '–'] });
+    const ci = colored ? q.groupNames.indexOf(c.group) : L.o.colorBy === 'one' ? 0 : L.ramp[clamp(Math.floor(pos(c.v) * L.ramp.length), 0, L.ramp.length - 1)];
+    L.push({ k: 'rect', x: x + g, y: y + g, w: s - g * 2, h: s - g * 2, c: ci, o: z, block: true, from: 'c', tip: [c.name, c.group, L.fmt(c.v)] });
+    const t = Math.min(T * 1.8, s * 0.27);
+    k.text(x + s * 0.5, y + s * 0.5, c.id, { s: t, al: 'c', b: 'm', w: 700, on: ci, o: z });
+  });
+  if (colored) L.legend = q.groupNames.map((n, i) => ({ name: n, c: i }));
+  else scaleLegend(L, lo, hi);
+}
+
+// ---- só no Kata -------------------------------------------------------------------
+/** Encaixa n peças quadradas no espaço, da esquerda pra direita. */
+function grid(P, n) {
+  let best = { s: 0 };
+  for (let c = 1; c <= n; c++) {
+    const s = Math.min(P.w / c, P.h / Math.ceil(n / c));
+    if (s > best.s) best = { s, c };
+    else if (P.w / c < best.s) break;
+  }
+  const r = Math.ceil(n / best.c);
+  return { ...best, r, x: P.x + (P.w - best.c * best.s) / 2, y: P.y + (P.h - r * best.s) / 2 };
+}
+function tiles(L) {
+  // uma peça por registro: forma pelo grupo, cor pelo valor, giro pela ordem
+  const r = rawOf(L.table, { ...L.fo(), most: 12000 });
+  const k = kit(L);
+  const { P } = k;
+  let list = r.list.filter((d) => !r.valNames.length || d.v[0] != null);
+  if (!list.length) return L.no('num');
+  if (L.o.sort === 'down') list = [...list].sort((a, b) => b.v[0] - a.v[0]);
+  if (L.o.sort === 'up') list = [...list].sort((a, b) => a.v[0] - b.v[0]);
+  const [lo, hi] = span(list.map((d) => d.v[0]), false);
+  const g = grid(P, list.length);
+  const sorted = [...new Set(list.map((d) => d.v[0]))].sort((a, b) => a - b);
+  const rank = new Map(sorted.map((v, i) => [v, sorted.length > 1 ? i / (sorted.length - 1) : 1]));
+  const byGroup = r.groupNames.length > 1;
+  list.forEach((d, i) => {
+    const q = rank.get(d.v[0]) ?? 1;
+    const c = L.o.colorBy === 'one' ? 0 : L.o.colorBy === 'group' && byGroup ? r.groupNames.indexOf(d.group) : L.ramp[clamp(Math.floor(q * L.ramp.length), 0, L.ramp.length - 1)];
+    L.push({ k: 'tile', x: g.x + (i % g.c) * g.s, y: g.y + Math.floor(i / g.c) * g.s, s: g.s, c, shape: byGroup ? r.groupNames.indexOf(d.group) : Math.floor(q * 5.99), turn: Math.floor(q * 3.99), ground: L.o.ground, part: 1, art: true, o: i / list.length, tip: [d.name, byGroup ? d.group : '', L.fmt(d.v[0])] });
+  });
+  if (L.o.colorBy === 'group' && byGroup) L.legend = r.groupNames.map((n, i) => ({ name: n, c: i }));
+  else scaleLegend(L, lo, hi);
+}
+function mesh(L) {
+  // malha: muitos valores, a forma cresce com o número
+  const f = L.frame({ wide: 1, sort: L.o.sort === 'auto' ? 'none' : undefined, most: 12000 });
+  const k = kit(L);
+  const v = f.series[0].vals;
+  const n = v.length;
+  const [lo, hi] = span(v, false);
+  const g = grid(k.P, n);
+  v.forEach((x, i) => x != null && L.push({ k: 'cell', x: g.x + (i % g.c) * g.s, y: g.y + Math.floor(i / g.c) * g.s, s: g.s, v: (x - lo) / (hi - lo), c: L.o.colorBy === 'one' ? 0 : L.o.colorBy === 'group' && f.groups ? f.groupNames.indexOf(f.groups[i]) : step(L, x, lo, hi), o: i / n, tip: [f.dated ? L.day(f.names[i], true) : f.names[i], f.groups?.[i] || '', L.fmt(x)] }));
+  if (L.o.colorBy === 'group' && f.groups) L.legend = f.groupNames.map((q, i) => ({ name: q, c: i }));
+  else scaleLegend(L, lo, hi);
+}
+/** Curvas de nível: laços fechados de tudo que passa de t numa grade. */
+export function contour(at, w, h, t) {
+  const val = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1e9 : at[y * w + x]);
+  const segs = new Map();
+  const cross = (a, b) => clamp((t - a) / (b - a || 1e-9), 0, 1);
+  const key = (p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`;
+  const add = (p, q) => segs.set(key(p), [...(segs.get(key(p)) || []), { p, q }]);
+  for (let y = -1; y < h; y++) for (let x = -1; x < w; x++) {
+    const [a, b, c, d] = [val(x, y), val(x + 1, y), val(x + 1, y + 1), val(x, y + 1)];
+    const code = (a > t ? 8 : 0) | (b > t ? 4 : 0) | (c > t ? 2 : 0) | (d > t ? 1 : 0);
+    if (!code || code === 15) continue;
+    const in01 = (v) => clamp(v, 0, 1);
+    const N = [x + in01(cross(a, b)), y];
+    const E = [x + 1, y + in01(cross(b, c))];
+    const S = [x + in01(cross(d, c)), y + 1];
+    const W = [x, y + in01(cross(a, d))];
+    // sempre com o lado alto à direita: os pedaços se emendam sozinhos
+    const go = { 1: [[S, W]], 2: [[E, S]], 3: [[E, W]], 4: [[N, E]], 5: (a + b + c + d) / 4 > t ? [[N, W], [S, E]] : [[N, E], [S, W]], 6: [[N, S]], 7: [[N, W]], 8: [[W, N]], 9: [[S, N]], 10: (a + b + c + d) / 4 > t ? [[W, S], [E, N]] : [[W, N], [E, S]], 11: [[E, N]], 12: [[W, E]], 13: [[S, E]], 14: [[W, S]] }[code];
+    for (const [p, q] of go) add(p, q);
+  }
+  const loops = [];
+  while (segs.size) {
+    const first = segs.keys().next().value;
+    const loop = [];
+    let at2 = first;
+    while (segs.has(at2)) {
+      const l = segs.get(at2);
+      const s = l.pop();
+      if (!l.length) segs.delete(at2);
+      loop.push([clamp(s.p[0], 0, w - 1), clamp(s.p[1], 0, h - 1)]);
+      at2 = key(s.q);
+    }
+    if (loop.length > 2) loops.push(loop);
+  }
+  return loops;
+}
+function relief(L) {
+  const k = kit(L);
+  const { T, P } = k;
+  const G = 72;
+  let at;
+  let lo;
+  let hi;
+  let dims;
+  const f = L.many() > 2 && L.table.rows.length > 2 ? L.frame({ wide: 60, sort: 'none', most: 60 }) : null;
+  if (f && f.series.length > 2 && f.names.length > 2 && L.table.rows.length <= 80) {
+    // tabela de números: a altura é o próprio valor
+    const [m, n] = [f.series.length, f.names.length];
+    const M = f.series.map((s) => s.vals);
+    [lo, hi] = span(M.flat(), false);
+    const [w, h] = [G, Math.round((G * P.h) / P.w)];
+    const cub = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    const g = (x, y) => M[clamp(x, 0, m - 1)][clamp(y, 0, n - 1)] ?? lo;
+    at = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const [fx, fy] = [(x / (w - 1)) * (m - 1), (y / (h - 1)) * (n - 1)];
+      const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+      const row = (j) => cub(g(ix - 1, j), g(ix, j), g(ix + 1, j), g(ix + 2, j), fx - ix);
+      at[y * w + x] = clamp(cub(row(iy - 1), row(iy), row(iy + 1), row(iy + 2), fy - iy), lo, hi);
+    }
+    dims = [w, h, f];
+  } else {
+    // pontos: a altura é quantos se juntam ali
+    const r = rawOf(L.table, { ...L.fo(), most: 3000 });
+    if (r.valNames.length < 2) return L.no('twoNums');
+    const pts = r.list.filter((d) => d.v[0] != null && d.v[1] != null);
+    const log = [0, 1].map((j) => ((v) => minOf(v) > 0 && maxOf(v) / minOf(v) > 200)(pts.map((d) => d.v[j])));
+    const V = (d, j) => (log[j] ? Math.log10(d.v[j]) : d.v[j]);
+    const [dx, dy] = [0, 1].map((j) => span(pts.map((d) => V(d, j)), false));
+    const [w, h] = [G, Math.round((G * P.h) / P.w)];
+    at = new Float32Array(w * h);
+    const s = (G / 9) * clamp((40 / pts.length) ** 0.2, 0.5, 1.4) * L.o.soft;
+    for (const d of pts) {
+      const [px, py] = [(0.12 + 0.76 * ((V(d, 0) - dx[0]) / (dx[1] - dx[0]))) * w, (0.88 - 0.76 * ((V(d, 1) - dy[0]) / (dy[1] - dy[0]))) * h];
+      const e = Math.ceil(s * 3);
+      for (let y = Math.max(0, Math.floor(py - e)); y < Math.min(h, py + e); y++) for (let x = Math.max(0, Math.floor(px - e)); x < Math.min(w, px + e); x++) at[y * w + x] += Math.exp(-((x - px) ** 2 + (y - py) ** 2) / (2 * s * s));
+    }
+    lo = 0;
+    hi = maxOf([...at]);
+    dims = [w, h, null];
+  }
+  const [w, h, fr] = dims;
+  const left = fr && L.o.axis ? Math.min(P.w * 0.2, maxOf(fr.names.map((t) => k.wide(t))) + T * 0.7) : 0;
+  const low = fr && L.o.axis ? T * 1.8 : 0;
+  const [X, Y] = [(x) => P.x + left + (x / (w - 1)) * (P.w - left), (y) => P.y + (y / (h - 1)) * (P.h - low)];
+  const n = L.o.levels;
+  L.push({ k: 'rect', x: X(0), y: Y(0), w: P.w - left, h: P.h - low, c: L.ramp[0], from: 'c', flat0: true, band: 0, tip: [L.lang === 'pt' ? 'Mais baixo' : 'Lowest', '', L.fmt(lo)] });
+  for (let i = 1; i < n; i++) {
+    const t = lo + ((hi - lo) * i) / n;
+    const loops = contour(at, w, h, t).map((l) => l.map(([x, y]) => [X(x), Y(y)]));
+    if (loops.length) L.push({ k: 'loops', p: loops, c: L.ramp[i % L.ramp.length], band: i, o: i / n, rim: true, tip: [fr ? '' : L.lang === 'pt' ? 'Mais pontos juntos' : 'More points together', '', fr ? `${L.lang === 'pt' ? 'Acima de' : 'Above'} ${L.fmt(t)}` : L.pct(i / n)] });
+  }
+  if (fr && L.o.axis) {
+    const e = k.every(fr.names, (P.h - low) / Math.max(1, fr.names.length - 1), false);
+    fr.names.forEach((t, i) => i % e === 0 && k.text(P.x + left - T * 0.5, clamp(P.y + (i / (fr.names.length - 1)) * (P.h - low), P.y + T * 0.5, P.y + P.h - low - T * 0.5), k.fit(t, left - T * 0.4), { al: 'r', b: 'm' }));
+    const m = fr.series.length;
+    const q = k.every(fr.series.map((s) => s.name), (P.w - left) / (m - 1));
+    fr.series.forEach((s, i) => i % q === 0 && k.text(P.x + left + (i / (m - 1)) * (P.w - left), P.y + P.h, s.name, { al: i === 0 ? 'l' : i > m - 1 - q * 0.5 ? 'r' : 'c', b: 'b' }));
+  }
+}
+function totem(L) {
+  // cada nome vira uma figura espelhada: uma faixa por coluna
+  const f = L.frame({ wide: 24, most: 12, sort: L.o.sort === 'auto' ? 'none' : undefined });
+  const k = kit(L);
+  const { T, u, P } = k;
+  // meses em linhas e lugares em colunas: vira a tabela
+  let [people, rows] = [f.names.map((n, i) => ({ n, v: f.series.map((s) => s.vals[i]) })), f.series.map((s) => s.name)];
+  if (f.series.length < f.names.length && f.series.length <= 6 && f.series.length > 1) [people, rows] = [f.series.map((s) => ({ n: s.name, v: s.vals })), f.names];
+  if (rows.length < 2) return L.no('two');
+  const own = L.o.scale === 'each';
+  const g = grid({ x: P.x, y: P.y, w: P.w, h: P.h }, people.length);
+  let cols = g.c;
+  if (people.length <= 6 && P.w > P.h * 0.8) cols = people.length;
+  const nr = Math.ceil(people.length / cols);
+  const [cw, ch] = [P.w / cols, P.h / nr];
+  const tops = rows.map((_, j) => maxOf(people.map((p) => Math.abs(p.v[j] || 0))) || 1);
+  const all = maxOf(tops);
+  people.forEach((p, i) => {
+    const cx = P.x + ((i % cols) + 0.5) * cw;
+    const y0 = P.y + Math.floor(i / cols) * ch;
+    const hh = ch - T * 2.4;
+    const h = hh / rows.length;
+    rows.forEach((name, j) => {
+      const v = p.v[j];
+      if (v == null) return;
+      const w = Math.max(3 * u, (Math.abs(v) / (own ? tops[j] : all)) * cw * 0.46);
+      const c = L.o.colorBy === 'item' || L.o.colorBy === 'one' ? (L.o.colorBy === 'one' ? 0 : i) : j;
+      L.push({ k: 'rect', x: cx - w, y: y0 + j * h + (h * L.o.gap) / 4, w: w * 2, h: h * (1 - L.o.gap / 2), c, from: 'c', shape: j, mirror: true, o: (j / rows.length + i / people.length) / 2, tip: [p.n, name, L.fmt(v)] });
+    });
+    k.text(cx, y0 + hh + T * 0.6, k.fit(p.n, cw - T * 0.4, T * 1.1, 700), { s: T * 1.1, al: 'c', b: 't', w: 700, c: 'fg' });
+  });
+  if (rows.length <= 8 && L.o.colorBy !== 'item' && L.o.colorBy !== 'one') L.legend = rows.map((n, i) => ({ name: n, c: i }));
+}
+
+// ---- catálogo -----------------------------------------------------------------------
+// sample: o exemplo que mostra melhor (map e sub: como ele entra). use: ajustes
+// que fazem sentido nele. set: ajustes de fábrica diferentes.
+const REGIONS = { map: { name: 2 }, sub: ['Habitantes por região em 2022', 'People by region in 2022'] };
+export const CHARTS = {
+  poster: { go: art.poster, sample: 'world', use: ['plan', 'cell', 'glyphs', 'gap', 'smooth'], art: true, idle: ['colorBy'] },
+  stitch: { go: art.stitchwork, sample: 'world', use: ['cell', 'glyphs', 'smooth', 'mirror'], art: true },
+  globe: { go: art.globe, sample: 'world', use: ['cell', 'glyphs', 'spin', 'smooth'], art: true },
+  dotrows: { go: art.dotRows, sample: 'moon', use: ['cell', 'glyphs', 'smooth', 'top'], art: true },
+  currents: { go: art.currents, sample: 'world', use: ['cell', 'bend', 'weight'], art: true },
+  ribbons: { go: art.ribbons, sample: 'cities', use: ['cell', 'gap', 'top'], art: true },
+  weave: { go: art.weave, sample: 'moon', use: ['cell', 'smooth'], art: true },
+  dotring: { go: art.dotRing, sample: 'states', use: ['cell', 'hole', 'top'], set: { hole: 0.42 }, art: true },
+  quilt: { go: art.quilt, sample: 'states', use: ['cell', 'top'], art: true },
+  circuit: { go: art.circuit, sample: 'cities', use: ['levels', 'weight', 'top'], set: { levels: 9 }, art: true },
+  lens: { go: art.lens, sample: 'world', use: ['cell', 'bend', 'glyphs', 'smooth'], art: true },
+  capsules: { go: art.capsules, sample: 'moon', use: ['cell', 'weight', 'smooth'], art: true },
+  wheel: { go: art.wheel, sample: 'cities', use: ['cell', 'hole', 'tidy'], set: { hole: 0.3 }, art: true },
+  beads: { go: art.beads, sample: 'cities', use: [], art: true },
+  spindle: { go: art.spindle, sample: 'months', use: ['curve', 'zero'], set: { zero: true }, art: true, fills: true },
+  burst: { go: art.burst, sample: 'primes', use: ['hole'], set: { hole: 0.2 }, art: true },
+  track: { go: art.track, sample: 'states', use: ['gap', 'sort', 'top'], art: true },
+  strips: { go: art.strips, sample: 'cities', use: ['gap', 'top'], art: true, fills: true },
+  terrain: { go: more.terrain, sample: 'world', use: ['cell', 'bend', 'weight', 'spin', 'smooth', 'mirror', 'top'], set: { spin: 38, mirror: true, even: false }, art: true, own3: true },
+  fan: { go: more.fan, sample: 'world', use: ['gap', 'sort'], set: { gap: 0.5 }, art: true, fills: true },
+  partition: { go: more.partition, sample: 'primes', use: ['levels', 'sort'], set: { levels: 9 }, art: true, fills: true },
+  kinship: { go: more.kinship, sample: 'cities', use: ['weight', 'glyphs'], set: { tones: 'blend', glyphs: 'own', own: ['full'], climb: 'all' }, art: true },
+  sorted: { go: more.sorted, sample: 'states', use: ['tidy', 'cell'], set: { tidy: 0.5 }, art: true },
+  letters: { go: more.letters, sample: 'cities', use: ['top', 'ground'], art: true },
+  dashes: { go: more.dashes, sample: 'primes', use: ['weight'], set: { weight: 1 }, art: true, fills: true },
+  splits: { go: more.splits, sample: 'pi', use: ['tidy', 'weight'], set: { tidy: 0.4, even: true }, art: true },
+  bars: { go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race'] },
+  columns: { go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top'] },
+  stacked: { go: (L) => bars(L, { stack: true }), sample: 'months', use: ['gap', 'round', 'sort', 'top'] },
+  full: { go: (L) => bars(L, { full: true, flat: true }), sample: 'cities', use: ['gap', 'sort', 'top'] },
+  lollipop: { go: (L) => bars(L, { stick: true, flat: true }), sample: 'states', use: ['gap', 'sort', 'top', 'race'] },
+  steps: { go: (L) => bars(L, { drop: true }), sample: 'apollo', use: ['gap', 'round'] },
+  before: { go: gap, sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['gap', 'top'] },
+  picto: { go: picto, sample: 'apollo', use: ['gap', 'sort', 'top'] },
+  bubbles: { go: bubbles, sample: 'states', use: ['gap', 'top'] },
+  radar: { go: radar, sample: 'months', use: ['scale'] },
+  radial: { go: radial, sample: 'planets', use: ['gap', 'hole', 'top'], set: { hole: 0.22 } },
+  line: { go: (L) => lines(L), sample: 'months', use: ['weight', 'curve', 'zero'] },
+  area: { go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve'] },
+  layers: { go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve'] },
+  river: { go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve'] },
+  calendar: { go: calendar, sample: 'moon', use: ['cell'] },
+  events: { go: events, sample: 'apollo', use: [] },
+  rank: { go: (L) => ranks(L), sample: 'cities', use: ['weight', 'top'] },
+  slope: { go: (L) => ranks(L, { ends: true }), sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['weight', 'top'] },
+  spiral: { go: spiral, sample: 'moon', use: ['gap', 'turns'] },
+  pie: { go: (L) => pie(L), sample: 'states', ...REGIONS, use: ['gap', 'top'] },
+  donut: { go: (L) => pie(L, { ring: true }), sample: 'states', ...REGIONS, use: ['gap', 'hole', 'top'] },
+  rose: { go: (L) => pie(L, { rose: true }), sample: 'months', use: ['gap', 'sort', 'top'] },
+  treemap: { go: treemap, sample: 'states', use: ['gap', 'round', 'top'] },
+  waffle: { go: waffle, sample: 'states', ...REGIONS, use: ['pieces', 'top'] },
+  funnel: { go: funnel, sample: 'planets', use: ['gap', 'top'] },
+  sunburst: { go: sunburst, sample: 'states', use: ['gap', 'hole'] },
+  mekko: { go: mosaicParts, sample: 'months', use: ['gap', 'top'] },
+  pyramid: { go: pyramid, sample: 'months', use: ['gap', 'round', 'sort'] },
+  scatter: { go: scatter, sample: 'states', sub: ['Habitantes e área de cada estado', 'People and area of each state'], use: ['weight', 'sized', 'trend', 'log'] },
+  heat: { go: heat, sample: 'world', use: ['cell', 'sort', 'top'] },
+  flow: { go: flow, sample: 'states', use: ['gap'] },
+  network: { go: (L) => network(L), sample: 'letters', use: ['weight'] },
+  chord: { go: (L) => network(L, { ring: true }), sample: 'letters', use: ['gap'] },
+  arcs: { go: (L) => network(L, { arcs: true }), sample: 'letters', use: ['weight'] },
+  parallel: { go: parallel, sample: 'planets', use: ['weight'] },
+  histogram: { go: histogram, sample: 'primes', use: ['bins', 'gap', 'round'] },
+  swarm: { go: (L) => spread(L, 'swarm'), sample: 'moon', use: ['weight', 'apart'] },
+  box: { go: (L) => spread(L, 'box'), sample: 'primes', use: ['gap', 'apart'] },
+  violin: { go: (L) => spread(L, 'violin'), sample: 'primes', use: ['gap', 'soft', 'apart'] },
+  ridge: { go: (L) => spread(L, 'ridge'), sample: 'primes', use: ['overlap', 'soft', 'apart'] },
+  venn: { go: venn, sample: 'multiples', use: [] },
+  number: { go: bigNumber, sample: 'states', use: ['sort'] },
+  rings: { go: rings, sample: 'states', ...REGIONS, use: ['hole', 'goal'] },
+  map: { go: map, sample: 'states', use: ['gap', 'round'] },
+  tiles: { go: tiles, sample: 'primes', use: ['sort', 'ground'] },
+  mesh: { go: mesh, sample: 'moon', use: ['cell', 'sort'] },
+  relief: { go: relief, sample: 'world', use: ['levels', 'soft'] },
+  totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
+};
+export const FAMILIES = [
+  ['kata', ['poster', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
+  ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
+  ['time', ['line', 'area', 'layers', 'river', 'calendar', 'events', 'rank', 'slope', 'spiral']],
+  ['parts', ['pie', 'donut', 'rose', 'treemap', 'waffle', 'funnel', 'sunburst', 'mekko', 'venn']],
+  ['relate', ['scatter', 'heat', 'flow', 'network', 'chord', 'arcs', 'parallel']],
+  ['spread', ['histogram', 'swarm', 'box', 'violin', 'ridge', 'pyramid']],
+  ['show', ['number', 'rings', 'map']],
+];
+
+export const DEFAULTS = { aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true };
+
+/**
+ * A peça inteira em marcas.
+ * @param {object} q { table, chart, opts, map, W, H, n (cores), ramp, lang, measure, at (0 a 1: passar pelas colunas), title, sub, source, prefix, suffix }
+ */
+// a mesma tabela é relida a cada quadro da animação: guarda a leitura
+const READ = new WeakMap();
+function frameOf(table, args) {
+  if (!READ.has(table)) READ.set(table, new Map());
+  const kept = READ.get(table);
+  const key = JSON.stringify(args);
+  if (!kept.has(key)) {
+    if (kept.size > 24) kept.clear();
+    kept.set(key, readFrame(table, args));
+  }
+  return { ...kept.get(key) };
+}
+
+export function layout(q) {
+  const { table, W, H, lang } = q;
+  const chart = CHARTS[q.chart] || CHARTS.bars;
+  // peça de arte usa a cor lisa: a trama já é o desenho
+  const plain = chart.art && !chart.fills;
+  const o = { ...DEFAULTS, ...chart.set, ...q.opts };
+  const u = Math.sqrt(W * H) / 1100;
+  const marks = [];
+  const loc = lang === 'en' ? 'en-US' : 'pt-BR';
+  const nf = new Map();
+  const num = (v, d, compact) => {
+    const key = d + (compact ? 'c' : '');
+    return (nf.get(key) || nf.set(key, new Intl.NumberFormat(loc, { maximumFractionDigits: d, ...(compact ? { notation: 'compact' } : {}) })).get(key)).format(v);
+  };
+  // o texto de um valor volta a ser número: é assim que o apoio acha cada peça
+  const read = new Map();
+  const fmt = (v) => {
+    if (v == null || !Number.isFinite(v)) return '–';
+    const a = Math.abs(v);
+    const t = o.short !== false && a >= 1e5 ? num(v, 1, true) : num(v, a >= 100 || Number.isInteger(v) ? 0 : a >= 1 ? 1 : a >= 0.01 ? 2 : 4);
+    const all = `${q.prefix || ''}${t}${q.suffix || ''}`;
+    read.set(all, v);
+    return all;
+  };
+  const dateOf = (iso) => new Date(iso + 'T00:00:00Z');
+  const dfm = new Map();
+  const day = (iso, long) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+    const k = long ? 'l' : 's';
+    return (dfm.get(k) || dfm.set(k, new Intl.DateTimeFormat(loc, long ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' })).get(k)).format(dateOf(iso)).replace('.', '').replace(long ? '\0' : ' de ', ' ');
+  };
+  const month = (iso) => (dfm.get('m') || dfm.set('m', new Intl.DateTimeFormat(loc, { month: 'short', timeZone: 'UTC' })).get('m')).format(dateOf(iso)).replace('.', '');
+  // ---- moldura: título em cima, fonte embaixo, legenda entre os dois
+  const pad = (q.bare ? 0.03 : 0.055) * Math.sqrt(W * H) * (o.margin ?? 1);
+  const P = { x: pad + (o.shiftX || 0) * W, y: pad + (o.shiftY || 0) * H, w: W - pad * 2, h: H - pad * 2 };
+  const [titleW, track] = [o.titleWeight || 700, o.titleGap || 0];
+  const m = (t, s, w, role) => q.measure(t, s, w, role) + (role === 'title' ? track * s * String(t).length : 0);
+  const side = { l: 0, c: 0.5, r: 1 }[o.align] ?? 0;
+  const wrap = (text, size, weight, room, most, role) => {
+    const out = [''];
+    for (const word of String(text).split(/\s+/).filter(Boolean)) {
+      const t = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+      if (m(t, size, weight, role) <= room || !out.at(-1)) out[out.length - 1] = t;
+      else out.push(word);
+    }
+    if (out.length > most) {
+      out.length = most;
+      let t = out[most - 1];
+      while (t && m(t + '…', size, weight, role) > room) t = t.slice(0, -1);
+      out[most - 1] = t.trimEnd() + '…';
+    }
+    return out.filter(Boolean);
+  };
+  const add = (x) => marks.push(x);
+  const S = o.textSize;
+  if (q.title) {
+    let s = 78 * u * (o.titleSize ?? 1);
+    // título comprido encolhe até caber em duas linhas
+    while (s > 30 * u && (wrap(q.title, s, titleW, P.w, 9, 'title').length > 2 || String(q.title).split(/\s+/).some((w) => m(w, s, titleW, 'title') > P.w))) s *= 0.94;
+    for (const line of wrap(q.title, s, titleW, P.w, 3, 'title')) (add({ k: 'text', role: 'title', x: P.x + P.w * side - (side ? 0 : s * 0.03), y: P.y, t: line, s, w: titleW, gap: track, al: o.align || 'l', b: 't', c: 'fg', head: true }), (P.y += s * 1.02), (P.h -= s * 1.02));
+    P.y += s * 0.12;
+    P.h -= s * 0.12;
+  }
+  if (q.sub) {
+    const s = 27 * u * S * (o.subSize ?? 1);
+    for (const line of wrap(q.sub, s, 500, P.w, 2)) (add({ k: 'text', role: 'sub', x: P.x + P.w * side, y: P.y, t: line, s, w: 500, al: o.align || 'l', b: 't', c: 'soft', head: true }), (P.y += s * 1.25), (P.h -= s * 1.25));
+  }
+  if (q.title || q.sub) (P.y += 22 * u), (P.h -= 22 * u);
+  const foot = P.y + P.h;
+  if (q.source) P.h -= 19 * u * S * (o.sourceSize ?? 1) * 2;
+  const { main, side: beside, foot: under } = roomOf(o, P, u, S);
+  if (beside || under) (P.w = main.w), (P.h = main.h);
+  const inner = { ...P };
+  const nameAt = table.rows.length > 3000 ? rolesOf(table, q.map).name : -1;
+  const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
+  const run = (box) => {
+    const L = {
+      W, H, u, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, fmt, day, month,
+      pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
+      out: [], legend: null, scale: null, note: '', miss: '',
+      push: (x) => L.out.push(x),
+      no: (why) => void (L.miss = why),
+      // uma peça dentro de outra
+      sub: (name, at, more) => {
+        const I = { ...L, P: { ...at }, o: { ...o, ...CHARTS[name].set, ...more }, out: [], legend: null, scale: null, note: '', miss: '' };
+        I.push = (x) => I.out.push(x);
+        I.no = (why) => void (I.miss = why);
+        CHARTS[name].go(I);
+        return I;
+      },
+      fo: () => ({ map: q.map, agg: o.agg, lang, top: o.top || 0 }),
+      many: () => frameOf(table, { map: q.map, wide: 3, lang }).series.length,
+      frame: (e = {}) => {
+        // milhares de nomes não cabem numa fileira: ficam os maiores, e a legenda avisa
+        const cap = huge && !e.keep && !e.time && !o.top;
+        const f = frameOf(table, { map: q.map, agg: o.agg, lang, ...e, sort: e.time ? 'none' : o.sort !== 'auto' ? o.sort : 'sort' in e && e.sort !== undefined ? e.sort : e.wide === 1 && table.rows.length > 1 && !e.keep && L.big ? 'down' : undefined, top: Math.min(o.top || e.top || 1e9, e.most || 1e9, cap ? 1200 : 1e9), others: e.others && o.agg !== 'mean' && o.agg !== 'max' });
+        if (cap && f.names.length === 1200 && !L.note) L.note = lang === 'en' ? 'Highest 1,200' : '1.200 maiores';
+        return f;
+      },
+      // passar pelas colunas: cada quadro é um valor entre duas delas
+      race: (f, can) => {
+        if (q.at == null || !can || f.series.length < 3) return null;
+        const M = f.series.length;
+        const p = (((q.at % 1) + 1) % 1) * M;
+        const a = Math.floor(p) % M;
+        const b = (a + 1) % M;
+        const t = p - Math.floor(p);
+        const vals = f.names.map((_, i) => (f.series[a].vals[i] || 0) * (1 - t) + (f.series[b].vals[i] || 0) * t);
+        const rk = (s) => {
+          const r = [];
+          f.names.map((_, i) => i).sort((x, y) => (s.vals[y] || 0) - (s.vals[x] || 0) || x - y).forEach((i, z) => (r[i] = z));
+          return r;
+        };
+        const [ra, rb] = [rk(f.series[a]), rk(f.series[b])];
+        return { vals, rank: (i) => ra[i] + (rb[i] - ra[i]) * ease(clamp(t * 1.6 - 0.3, 0, 1)), name: f.series[t < 0.5 ? a : b].name };
+      },
+    };
+    L.big = ['bars', 'lollipop', 'picto'].includes(q.chart);
+    chart.go(L);
+    return L;
+  };
+  let L = run(inner);
+  // a legenda só existe depois da conta: se houver, refaz com o espaço dela
+  if (!L.miss && o.legend && (L.legend?.length > 1 || L.scale || L.note)) {
+    const s = 20 * u * S * (o.legendSize ?? 1);
+    const keyed = marks.length;
+    const list = L.legend?.length > 1 ? L.legend.slice(0, 14) : [];
+    const rows = [[]];
+    let x = 0;
+    for (const it of list) {
+      const name = it.name.length > 28 ? it.name.slice(0, 27) + '…' : it.name;
+      const w = s * 1.35 + (it.kinds ? (it.kinds.length - 1) * s * 1.15 : 0) + m(name, s, 600) + s * 1.1;
+      if (x + w > P.w && x) (rows.push([]), (x = 0));
+      rows.at(-1).push({ ...it, name, x });
+      x += w;
+    }
+    // o aviso de média ou corte entra no fim da legenda
+    if (L.note && list.length) {
+      const w = m(L.note, s, 600) + s;
+      if (x + w > P.w && x) (rows.push([]), (x = 0));
+      rows.at(-1).push({ note: true, name: L.note, x: x - s * 1.35 });
+    }
+    const tall = (list.length ? rows.length * s * 1.6 : s * 1.6) + s * 0.6;
+    const box = { ...inner, y: inner.y + tall, h: inner.h - tall };
+    if (box.h > H * 0.2) {
+      const scale = L.scale && !list.length ? L.scale : null;
+      const note = L.note;
+      let scaleW = 0;
+      L = run(box);
+      rows.forEach((r, j) => r.forEach((it) => (!it.note && it.kinds ? it.kinds.forEach((g, i) => (more.BUILT[g.kind] || [[0, 0, 1, 1, g.kind]]).forEach(([a, b, w, h, kind]) => add({ crisp: 1, k: 'glyph', x: P.x + it.x + i * s * 1.15 + a * s, y: inner.y + j * s * 1.6 + b * s, w: w * s, h: h * s, kind, c: g.c, g: null, size: 1, key: true }))) : add( L.keys === 'tile' ? { crisp: 1, k: 'tile', x: P.x + it.x, y: inner.y + j * s * 1.6, s, c: it.c, shape: it.c, turn: 0, part: 1 } : { crisp: 1, k: 'rect', x: P.x + it.x, y: inner.y + j * s * 1.6, w: s, h: s, c: it.c, key: true, solid: it.solid ?? plain }), add({ k: 'text', x: P.x + it.x + s * (1.35 + (it.kinds ? (it.kinds.length - 1) * 1.15 : 0)), y: inner.y + j * s * 1.6 + s * 0.5, t: it.name, s, w: 600, b: 'm', c: 'fg' }))));
+      if (scale) {
+        let px = P.x;
+        add({ k: 'text', x: px, y: inner.y + s * 0.5, t: scale.lo, s, w: 600, b: 'm', c: 'fg' });
+        px += m(scale.lo, s, 600) + s * 0.6;
+        if (o.tones !== 'steps' && q.colors) {
+          for (let i = 0; i < 30; i++) add({ crisp: 1, k: 'rect', x: px + i * s * 0.2, y: inner.y, w: s * 0.2 + 0.8, h: s, c: shade(L, i / 29), key: true, solid: true });
+          px += s * 6.1;
+        } else (o.flip ? [...q.ramp].reverse() : q.ramp).forEach((c, i) => {
+          add({ crisp: 1, k: 'rect', x: px, y: inner.y, w: s * 1.6, h: s, c, key: true, solid: plain });
+          px += s * 1.6 + s * 0.12;
+          const cut = scale.cuts?.[i];
+          if (cut) add({ k: 'text', x: px + s * 0.28, y: inner.y + s * 0.5, t: cut, s, w: 600, b: 'm', c: 'fg' }), (px += m(cut, s, 600) + s * 0.66);
+        });
+        add({ k: 'text', x: px + s * 0.5, y: inner.y + s * 0.5, t: scale.hi, s, w: 600, b: 'm', c: 'fg' });
+        scaleW = px - P.x + s * 1.6 + m(scale.hi, s, 600);
+      }
+      if (note && !list.length) add({ k: 'text', x: scale ? P.x + scaleW : P.x, y: inner.y + s * 0.5, t: note, s, w: 600, b: 'm', c: 'fg' });
+    }
+    for (let i = keyed; i < marks.length; i++) (marks[i].head = true), (marks[i].role = 'legend');
+  }
+  if (q.source) add({ k: 'text', role: 'source', x: P.x + P.w * side, y: foot, t: q.source, s: 19 * u * S * (o.sourceSize ?? 1), w: 500, al: o.align || 'l', b: 'b', c: 'soft', head: true });
+  if (!L.miss) rangeOf(o, L.out, (t) => read.get(t) ?? null);
+  const near = !L.miss && (beside || under) ? aidOf(L, {
+    o, main: L.P, side: beside, foot: under, u, S, measure: m, fmt, valueOf: (t) => read.get(t) ?? null, lang, day: (d) => day(String(d)), colorAt: (v) => shade(L, v),
+    ...((f) => ({ flow: f.dated || f.series.length > 2 || f.names.every((n) => n !== '' && !Number.isNaN(+n)), names: f.names, series: f.series, numbers: f.series.flatMap((s) => s.vals) }))(L.frame({ keep: true, sort: 'none', wide: 60, top: 0 })),
+  }) : [];
+  for (const x of L.out) marks.push(x);
+  for (const x of near) marks.push(x);
+  // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
+  const seen = new Map();
+  const edits = q.edits || {};
+  let gone = 0;
+  for (const x of marks) {
+    if (x.k !== 'text') continue;
+    const whole = x.role === 'title' || x.role === 'sub' || x.role === 'source';
+    const base = whole ? x.role : `${x.role || 'label'}|${x.t}`;
+    const z = seen.get(base) || 0;
+    seen.set(base, z + 1);
+    x.id = whole || !z ? base : `${base}|${z}`;
+    const e = edits[x.id];
+    if (!e) continue;
+    if (e.hide) (x.hide = true), (gone += 1);
+    if (e.x) x.x += e.x * W;
+    if (e.y) x.y += e.y * H;
+    if (e.s) x.s *= e.s;
+    if (e.c != null) (x.c = e.c), (x.on = undefined);
+    if (e.t && !whole) x.t = e.t;
+    if (e.r) x.rot = (x.rot || 0) + (e.r * Math.PI) / 180;
+  }
+  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P };
+  return { marks, miss: L.miss, u, box: L.P };
+}

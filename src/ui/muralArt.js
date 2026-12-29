@@ -105,6 +105,18 @@ export const ART = {
         shape(g, (x + y) % 2 ? 2 : 0, x * h, y * h, h, k);
       }
   },
+  data(g, s, c, t) {
+    const n = 6;
+    const h = s / n;
+    for (let x = 0; x < n; x++) {
+      const v = 0.5 + 0.5 * Math.sin(t * 0.8 + c.seed * 9 + x * 0.9);
+      const full = 1 + Math.round(v * (n - 1));
+      for (let y = 0; y < full; y++) {
+        g.fillStyle = c.inks[y === full - 1 ? 0 : 1 + ((x + y) % 2)];
+        shape(g, y === full - 1 ? 1 : 0, x * h, s - (y + 1) * h, h);
+      }
+    }
+  },
   illusion(g, s, c, t) {
     const f = (t * 0.22 + c.seed) % 1;
     for (let i = 0; i < 8; i++) {

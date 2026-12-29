@@ -56,6 +56,7 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
+  'da-chart': I.bars, 'da-look': I.fill, 'da-symbols': I.blocks, 'da-set': I.detail, 'da-3d': I.cube, 'da-motion': PHONE_ICON.motion, 'da-text': I.text, 'da-prep': I.grid, 'da-light': PHONE_ICON.light, 'da-aid': I.frame, 'data:source': I.grid,
   'tile-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.image, 'ms-seam': I.many,
 };
 // moram no botão Salvar do topo, não na faixa

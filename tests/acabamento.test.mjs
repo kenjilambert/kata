@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishPulse, FINISH, FINISH_ZERO, FINISH_RANGES, finishOn, rollFinish, finishPoint } from '../src/core/finish.js';
+import { finishPulse, FINISH, FINISH_NEEDS, FINISH_READY, FINISH_GROUPS, FINISH_ZERO, FINISH_RANGES, finishOn, rollFinish, finishPoint } from '../src/core/finish.js';
 
 test('acabamento: tudo zero não muda nada', () => {
   assert.equal(finishOn(FINISH_ZERO), false);
@@ -17,7 +17,7 @@ test('acabamento: a Sorte liga no máximo dois, dentro da faixa', () => {
   for (let i = 0; i < 400; i++) {
     const s = { fHue: 90 };
     rollFinish(s);
-    const on = FINISH.filter(([k]) => s[k]);
+    const on = FINISH.filter(([k]) => s[k] && !FINISH_NEEDS[k]);
     some += on.length > 0;
     assert.ok(on.length <= 2);
     for (const [k, , , min, max] of on) assert.ok(s[k] >= min && s[k] <= max);
@@ -50,4 +50,12 @@ test('acabamento: o vai e volta emenda no loop e nunca passa do valor', () => {
   assert.equal(finishPulse(FINISH_ZERO, 0.3), 1);
   assert.equal(finishPulse({ fHear: 100 }, 0, 0), 0);
   assert.equal(finishPulse({ fHear: 100 }, 0), 1);
+});
+test('acabamento: grupos cobrem tudo e os prontos ficam na faixa', () => {
+  assert.deepEqual(FINISH_GROUPS.flatMap((g) => g[3]).sort(), FINISH.map((f) => f[0]).sort());
+  for (const [id, , , set] of FINISH_READY) {
+    assert.ok(finishOn(set), id);
+    for (const [k, v] of Object.entries(set)) assert.ok(v >= FINISH_RANGES[k][0] && v <= FINISH_RANGES[k][1], `${id} ${k}`);
+  }
+  for (const [k, on] of Object.entries(FINISH_NEEDS)) for (const n of [on].flat()) assert.ok(n in FINISH_ZERO, k);
 });

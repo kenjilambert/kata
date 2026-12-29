@@ -187,6 +187,28 @@ export function renderStudioLogo({ bare = false } = {}) {
 // Gradiente: um pedacinho do campo que a aba gera. Uma mancha passeia pela grade
 // e as formas crescem e mudam por onde ela passa: ponto, disco, losango e,
 // no miolo, quadrado.
+// Dados: quatro colunas de peças que sobem e descem com um valor que passa.
+let dataLogoStep = 0;
+export function renderDataLogo() {
+  dataLogoStep += 1;
+  const n = 4;
+  const cell = LOGO_ICON_SIZE / n;
+  let out = '';
+  for (let col = 0; col < n; col++) {
+    const v = 0.5 + 0.5 * Math.sin(dataLogoStep * 0.09 + col * 1.35);
+    const full = 1 + Math.round(v * (n - 1));
+    for (let row = 0; row < n; row++) {
+      const x = col * cell;
+      const y = LOGO_ICON_SIZE - (row + 1) * cell;
+      const c = [cell / 2 + x, cell / 2 + y];
+      if (row >= full) out += `<circle cx="${c[0]}" cy="${c[1]}" r="${(cell * 0.13).toFixed(2)}" fill="${BLUE}"/>`;
+      else if (row === full - 1) out += `<circle cx="${c[0]}" cy="${c[1]}" r="${(cell / 2).toFixed(2)}" fill="${CREAM}"/>`;
+      else out += `<rect x="${x}" y="${y}" width="${cell + 0.2}" height="${cell + 0.2}" fill="${(col + row) % 2 ? BLUE : RED}"/>`;
+    }
+  }
+  return wrapSvg(out);
+}
+
 let gradientLogoStep = 0;
 export function renderGradientLogo() {
   gradientLogoStep += 1;

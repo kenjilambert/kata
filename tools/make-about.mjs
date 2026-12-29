@@ -9,8 +9,8 @@ const T = {
   pt: {
     path: '/sobre/', html: 'pt-BR', locale: 'pt_BR', other: ['/en/', 'English', 'en'],
     title: 'O que é o Kata: gerador de padrões, dither e arte geométrica',
-    desc: 'Dez modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.',
-    open: 'Abrir o Kata', go: 'Abrir', modes: 'Dez jeitos de criar', alt: (n) => `Arte feita no modo ${n} do Kata`,
+    desc: 'Onze modos pra criar padrões geométricos, dither, tipografia e arte com fotos, som e câmera no navegador. Grátis, sem cadastro.',
+    open: 'Abrir o Kata', go: 'Abrir', modes: 'Onze jeitos de criar', alt: (n) => `Arte feita no modo ${n} do Kata`,
     m: {
       'grid-icons': ['Azulejo', 'Monte um desenho com quadrados, círculos e triângulos. Escolha a grade e as cores, ou deixe sortear.'],
       mosaic: ['Mosaico', 'Repita o azulejo até virar uma estampa sem emenda. Dá pra levar pro Illustrator como padrão.'],
@@ -18,6 +18,7 @@ const T = {
       object: ['Objeto', 'Gire um cubo mágico em 3D coberto com os seus padrões e baixe em imagem, GIF ou vídeo.'],
       gradient: ['Gradiente', 'Faça degradês animados em que cada ponto do dither é uma forma.'],
       illusion: ['Labirinto', 'Crie padrões que giram e dão ilusão de óptica, do caleidoscópio ao moiré.'],
+      data: ['Dados', 'Cole uma tabela do Excel e ela vira arte. São 75 desenhos, planos ou em 3D, parados ou animados.'],
       type: ['Fontes', 'Escreva uma palavra e veja cada letra virar um desenho de formas.'],
       sound: ['Som', 'Envie um áudio ou ligue o microfone e a arte se mexe com a música.'],
       video: ['Espelho', 'Ligue a câmera ou envie um vídeo e se veja feito de azulejos.'],
@@ -50,14 +51,14 @@ const T = {
     },
     talk: 'Viu um bug ou tem uma sugestão?', talkSay: 'Manda pra mim. Escreva aqui ou direto no email:',
     f: { name: 'Nome', mail: 'Seu email', msg: 'Mensagem', go: 'Enviar', wait: 'Enviando', done: 'Mensagem enviada. Obrigado!', fail: 'Não deu pra enviar. Tente de novo ou mande pelo email.', empty: 'Escreva uma mensagem antes de enviar.', bad: 'Confira o endereço de email.' },
-    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["28 de dezembro de 2026","O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D. Em Objeto, seis figuras impossíveis, do triângulo de Penrose à escada sem fim. Cinco vídeos curtos mostram como usar. E tem um plugin que abre o Kata dentro do Figma, que ainda não está na Community."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
+    bio: "Sou o Kenji Lambert, designer brasileiro. Trabalho com direção de arte, motion, 3D e ilustração.", newsH: 'O que mudou', news: [["28 de dezembro de 2026","Aba nova: Dados. Cole uma tabela, até com milhares de linhas, e escolha entre 75 desenhos. Dá pra mudar cor, símbolo, tamanho, giro e texto, ver em 3D e ligar painéis de apoio com os números que importam. Oito abas ganharam acabamento de luz (halation, glow, aberração cromática, vidro) e de papel (riso, carimbo, giz, aquarela, tricô). O Studio agora abre simples, com oito efeitos prontos, e o botão Avançado mostra o resto. Os painéis mudam de tamanho e de lugar. Dá pra salvar o projeto com as fotos dentro. Imagem de até 8192 px, SVG da Textura com metade do peso e vídeo sem fundo pro After em Fontes e Objeto. Mosaico em centímetros e dpi, com a estampa em tecido, papel e parede. No Studio, nós do tipo Blender, pacote de formas e cores tiradas da foto. Material com relevo pra levar pro 3D. Em Objeto, seis figuras impossíveis, do triângulo de Penrose à escada sem fim. Cinco vídeos curtos mostram como usar. E tem um plugin que abre o Kata dentro do Figma, que ainda não está na Community."],["27 de dezembro de 2026","Kata pra baixar no Windows e no Mac. Sliders mais longos, 29 efeitos novos no Studio e a fita VHS com 61 controles."],["26 de dezembro de 2026","PSD com camadas, estampa que repete, paleta do Coolors e vidro com luz."]], sum: 'Código pra conferir o arquivo (SHA-256)',
     by: 'Feito por Kenji Lambert', mail: 'Mandar sugestão ou crítica', subject: 'Kata: sugestão',
   },
   en: {
     path: '/en/', html: 'en', locale: 'en_US', other: ['/sobre/', 'Português', 'pt-BR'],
     title: 'Kata: free pattern generator, dither tool and art maker',
     desc: 'Free procedural generator of textures, patterns and dithering, with an editor to distort photos and video. No sign-up. Made by a Brazilian designer.',
-    open: 'Open Kata', go: 'Open', modes: 'Ten ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
+    open: 'Open Kata', go: 'Open', modes: 'Eleven ways to make art', alt: (n) => `Art made in Kata’s ${n} mode`,
     m: {
       'grid-icons': ['Tile', 'Build a design from squares, circles and triangles. Pick the grid and colors, or let it surprise you.'],
       mosaic: ['Mosaic', 'Repeat your tile into a seamless pattern. You can take it to Illustrator as a pattern swatch.'],
@@ -65,6 +66,7 @@ const T = {
       object: ['Object', 'Spin a 3D puzzle cube covered in your patterns, then download an image, GIF or video.'],
       gradient: ['Gradient', 'Make animated gradients where every dither dot is a shape.'],
       illusion: ['Maze', 'Make spinning patterns and optical illusions, from kaleidoscopes to moiré.'],
+      data: ['Data', 'Paste a table from Excel and it turns into art. There are 75 designs, flat or 3D, still or animated.'],
       type: ['Type', 'Write a word and watch each letter become a drawing made of shapes.'],
       sound: ['Sound', 'Upload audio or turn on the mic and the art moves with the music.'],
       video: ['Mirror', 'Turn on your camera or upload a video and see yourself made of tiles.'],
@@ -97,7 +99,7 @@ const T = {
     },
     talk: 'Found a bug or have a suggestion?', talkSay: 'Tell me. Write here or email me directly:',
     f: { name: 'Name', mail: 'Your email', msg: 'Message', go: 'Send', wait: 'Sending', done: 'Message sent. Thank you!', fail: 'It didn’t send. Try again or use the email.', empty: 'Write a message before sending.', bad: 'Check the email address.' },
-    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 28, 2026","Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D. In Object, six impossible figures, from the Penrose triangle to the endless staircase. Five short videos show how to use it. And there’s a plugin that opens Kata inside Figma, not in the Community yet."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
+    bio: "I’m Kenji Lambert, a Brazilian designer. I work with art direction, motion, 3D and illustration.", newsH: 'What’s new', news: [["December 28, 2026","New tab: Data. Paste a table, even with thousands of rows, and pick from 75 designs. You can change color, symbol, size, rotation and text, see it in 3D and turn on side panels with the numbers that matter. Eight tabs got light finishes (halation, glow, chromatic aberration, glass) and paper finishes (riso, stamp, chalk, watercolor, knit). Studio now opens simple, with eight ready effects, and the Advanced button shows the rest. Panels can be resized and moved. You can save a project with the photos inside. Images up to 8192 px, Texture SVGs at half the weight and transparent video for After Effects in Type and Object. Mosaic in centimeters and dpi, with your pattern on fabric, paper and a wall. In Studio, Blender-style nodes, shape packs and colors taken from a photo. Relief materials for 3D. In Object, six impossible figures, from the Penrose triangle to the endless staircase. Five short videos show how to use it. And there’s a plugin that opens Kata inside Figma, not in the Community yet."],["December 27, 2026","Kata to download on Windows and Mac. Longer sliders, 29 new Studio effects and a VHS tape with 61 controls."],["December 26, 2026","Layered PSD, repeating patterns, Coolors palettes and glass with light."]], sum: 'Code to check the file (SHA-256)',
     by: 'Made by Kenji Lambert', mail: 'Send a suggestion', subject: 'Kata: suggestion',
   },
 };
@@ -158,7 +160,7 @@ h1{font-size:20.4cqw;font-weight:700;line-height:1;letter-spacing:-.05em;margin-
 h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;letter-spacing:-.04em}
 .modes{display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none}
 .modes li{position:relative;display:grid;grid-template-columns:1fr 1fr}
-.modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
+.modes li:last-child:nth-child(odd){grid-column:1/-1}.modes li:last-child:nth-child(odd) img,.modes li:last-child:nth-child(odd) .txt{aspect-ratio:2}.modes img{display:block;width:calc(100% + 1px);height:calc(100% + 1px);aspect-ratio:1;object-fit:cover}
 .txt,.faq section,.play>div,.talk>div,.write{box-shadow:0 0 0 1px var(--c)}
 .txt{aspect-ratio:1;display:flex;flex-direction:column;align-items:flex-start;padding:1.8vw;background:var(--c);color:#0a0a0a}
 .txt h3{font-size:clamp(24px,2.7vw,48px);line-height:1;letter-spacing:-.03em}
@@ -239,7 +241,7 @@ ${COOKIES}
 @media(min-width:768px) and (max-width:1100px){.faq section:nth-child(3){--c:#f1eec0!important}.faq section:nth-child(4){--c:#3aa1d8!important}}
 @media(max-width:767px){
 .modes{grid-template-columns:1fr}.txt{aspect-ratio:auto;padding:16px}.txt p{font-size:15px}
-.modes img{aspect-ratio:auto;min-height:50vw}
+.modes img,.modes li:last-child:nth-child(odd) img,.modes li:last-child:nth-child(odd) .txt{aspect-ratio:auto}.modes img{min-height:50vw}
 .modes li .txt,.modes li:nth-child(4n+3) .txt,.modes li:nth-child(4n+4) .txt{order:0}.modes li:nth-child(even) .txt{order:-1}
 h2{padding:44px 20px}.play,.talk{grid-template-columns:1fr}.play>div,.talk>div,.write{padding:40px 20px}.play canvas{height:100cqw}
 .faq{grid-template-columns:1fr}.faq section{min-height:0;padding:20px}.faq h3{font-size:28px}
@@ -300,11 +302,11 @@ const JA = [
   ['形', '#ea4530', 'M4 15H58M0 47H62M46 15V100M20 15V47Q20 84 2 97', 'M96 4Q88 24 68 30M98 35Q90 56 68 63M100 66Q92 90 66 97'],
   ['型', '#f1eec0', 'M4 10H58M0 31H62M46 10V56M20 10V31Q20 48 5 55M73 10V40M93 4V56', 'M50 60V95M16 73H84M0 95H100'],
 ];
-const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0'];
+const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8'];
 // o que o Kata faz, em nomes que as pessoas procuram (só o que existe mesmo)
 const FEATURES = {
-  pt: ['Gerador procedural de texturas', 'Gerador de padrões geométricos sem emenda', 'Dither em fotos, vídeos e câmera', 'Editor pra distorcer fotos e vídeos, com camadas', 'Efeitos de glitch, databending, datamosh e VHS', 'Gradientes animados', 'Tipografia feita de formas', 'Arte que reage ao som', 'Exporta PNG, SVG e vídeo'],
-  en: ['Procedural texture generator', 'Seamless geometric pattern generator', 'Dithering for photos, video and camera', 'Layered editor to distort photos and video', 'Glitch, databending, datamosh and VHS effects', 'Animated gradients', 'Type made of shapes', 'Sound-reactive art', 'Exports PNG, SVG and video'],
+  pt: ['Gerador procedural de texturas', 'Gerador de padrões geométricos sem emenda', 'Dither em fotos, vídeos e câmera', 'Editor pra distorcer fotos e vídeos, com camadas', 'Efeitos de glitch, databending, datamosh e VHS', 'Gradientes animados', 'Tipografia feita de formas', 'Arte que reage ao som', 'Visualização de dados em arte generativa', 'Exporta PNG, SVG e vídeo'],
+  en: ['Procedural texture generator', 'Seamless geometric pattern generator', 'Dithering for photos, video and camera', 'Layered editor to distort photos and video', 'Glitch, databending, datamosh and VHS effects', 'Animated gradients', 'Type made of shapes', 'Sound-reactive art', 'Data visualization as generative art', 'Exports PNG, SVG and video'],
 };
 // o que a busca lê: o nome do site, quem fez e o que é cada página
 const ld = (t) => {
@@ -377,7 +379,7 @@ const films = (t) => {
 </section>
 `;
 };
-// a página: o que é, como funciona, os dez modos, perguntas e contato
+// a página: o que é, como funciona, os onze modos, perguntas e contato
 const page = (t) => `${head(t)}<body>
 <div class="wrap">
 <header class="intro">
@@ -545,7 +547,7 @@ fs.writeFileSync(new URL('../llms.txt', import.meta.url), `# Kata
 ## Pages
 
 - [Open Kata](${SITE}/?lang=en): the tool itself
-- [What is Kata](${SITE}/en/): the ten modes, formats, privacy and desktop apps
+- [What is Kata](${SITE}/en/): the eleven modes, formats, privacy and desktop apps
 ${TOPICS.map((x) => `- [${x.en.h}](${SITE}${x.en.path}): ${x.en.lead}`).join('\n')}
 - [Privacy](${SITE}/en/privacy/): what is stored and how to delete it
 

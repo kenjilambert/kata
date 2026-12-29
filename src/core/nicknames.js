@@ -6,6 +6,7 @@ export const MODE_WORDS = {
   texture: 'dither dithering meio tom meio-tom halftone reticula pontilhado bitmap floyd atkinson bayer risografia riso newspaper jornal foto photo ascii',
   object: 'cubo magico rubik cube 3d obj stl figura impossivel impossible penrose escher triangulo triangle escada stairs necker',
   gradient: 'degrade gradient mesh malha',
+  data: 'grafico dados tabela planilha csv excel dataviz infografico visualizacao pizza barras mapa chart graph data viz table spreadsheet infographic sankey heatmap treemap histogram',
   illusion: 'op art optica ilusao moire caleidoscopio kaleidoscope tunel tunnel espiral spiral escher optical illusion',
   type: 'tipografia letra texto palavra typography kinetic type lettering font',
   sound: 'musica audio visualizador microfone music visualizer equalizer spectrum reactive mic',

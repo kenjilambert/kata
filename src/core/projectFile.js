@@ -9,7 +9,7 @@ import { fontFile, addFont, OWN_FONT } from './fonts.js';
 
 export const PROJECT_EXT = '.kata';
 const KIND = 'kata-project';
-export const PROJECT_TABS = ['grid-icons', 'mosaic', 'texture', 'object', 'gradient', 'illusion', 'type', 'sound', 'video', 'studio'];
+export const PROJECT_TABS = ['grid-icons', 'mosaic', 'texture', 'object', 'gradient', 'illusion', 'data', 'type', 'sound', 'video', 'studio'];
 const IMAGE = /^data:image\/(png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/;
 const FONT = /^data:[\w./+-]*;base64,[A-Za-z0-9+/=]+$/;
 // o arquivo vem de fora: nada nele pode rodar
