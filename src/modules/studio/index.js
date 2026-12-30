@@ -95,7 +95,7 @@ import { openShortcuts } from '../../ui/shortcuts.js';
 import { newGrid, GRID_RANGES, gridOf, gridLines, gridPath } from './grid.js';
 import { LAYS, LAY, arrange, keepPlace } from './layouts.js';
 import { POSTERS, posterPattern, posterFrame, shufflePoster, pickPoster } from './posters.js';
-import { addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
+import { SYSTEM_FONTS, addFont, loadFonts, ownFonts, hasFont, fontCss, OWN_FONT } from '../../core/fonts.js';
 import { zipFiles } from '../../core/zip.js';
 import { showWhile } from '../../ui/loader.js';
 import { createCamera } from './camera.js';
@@ -176,7 +176,8 @@ const FORMATS = [
 ];
 const OWN = 'own'; // a folha do tamanho que a pessoa escreveu
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
-const FONTS = { kata: 'Space Grotesk', sans: 'system-ui, sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, Consolas, monospace' };
+const FONTS = { kata: 'Space Grotesk', sans: 'system-ui, sans-serif', // com letra japonesa antes da genérica: sem isso o kanji ficava sempre em gótico
+  serif: SYSTEM_FONTS.serif, mono: SYSTEM_FONTS.mono };
 const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif', mincho: '"Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif JP", "BIZ UDPMincho", "MS PMincho", serif' };
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
