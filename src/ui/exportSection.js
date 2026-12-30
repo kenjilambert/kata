@@ -43,7 +43,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     const h = hint();
     const seg = createSegmented({
       label: tl('png'),
-      options: PNG_SIZES.map((v) => ({ value: v, label: String(v) })),
+      options: PNG_SIZES.map((v) => ({ value: v, label: `${v} px` })),
       value: getPngChoice(),
       onChange: (v) => (setPngSize(v), paper?.setValue(v), paint()),
     });

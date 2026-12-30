@@ -5726,8 +5726,12 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .is-save .ob-dock-row:has(> .dk-star:only-child) { display: none; }
   .ps-panel .ob-sub { background: color-mix(in srgb, var(--text) 7%, transparent); }
 
+  /* com a folha aberta, os botões que ficam embaixo dela não aparecem através do vidro */
+  .phone-ui:has(.ps-sheet:not(.is-shut)) .gi-stage-toolbar-rail { visibility: hidden; }
+
   .ps-sheet.is-tuning::before,
-  .ps-sheet .ps-dim { opacity: 0 !important; }
+  .ps-sheet .ps-dim,
+  .ps-sheet.is-tuning .control-section-randomize { opacity: 0 !important; }
   .ps-sheet .ps-dim { transition: opacity 0.18s ease; }
 
   .pp-tab span { max-width: 100%; font-size: 11px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

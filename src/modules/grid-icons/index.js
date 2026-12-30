@@ -2394,16 +2394,21 @@ export const gridIconsModule = {
       );
 
       // --- Estrutura ---
+      let gridFrame = 0;
       const resolutionSlider = createSlider({
         label: t('resolutionLabel'),
         min: 2,
-        max: 10,
+        max: 40,
         step: 1,
+        soft: true, // metade da barra até 11: grade grande é a mais usada
         value: state.resolution,
         formatValue: (v) => `${v}×${v}`,
         onChange: (value) => {
           state.resolution = value;
-          render();
+          // grade fina pesa: arrastando, desenha uma vez por quadro
+          cancelAnimationFrame(gridFrame);
+          if (value > 14) gridFrame = requestAnimationFrame(render);
+          else render();
         },
       });
 

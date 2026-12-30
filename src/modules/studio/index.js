@@ -113,7 +113,7 @@ const L = {
     drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois cliques num texto pra escrever. Segure espaço pra andar pela arte.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora só aparece dentro da área que você marcou.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
     brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
     styles: 'Estilos', effects: 'Efeitos', addFx: '+ Efeito', closeFx: 'Fechar lista', where: 'Onde', on: 'Ligar ou desligar', lock: 'Travar: a Sorte não mexe', shuffle: 'Sortear este efeito', remove: 'Tirar efeito', move: 'Mudar a ordem (arraste, ou setas do teclado)', dup: 'Repetir efeito',
-    fxOn: 'Na sua imagem', presetsHint: 'Exemplos prontos. Um clique troca os efeitos; Ctrl+Z volta.', fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 48 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
+    fxOn: 'Na sua imagem', noTheme: (n, many) => `${n}: ${many ? 'usam' : 'usa'} as cores da própria foto. O tema aparece em efeitos como Dither, Azulejo da foto e Glow.`, presetsHint: 'Exemplos prontos. Um clique troca os efeitos; Ctrl+Z volta.', fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 48 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
     text: 'Texto', textOn: 'Texto na imagem', textBox: 'O que escrever', tMode: 'Letra', t_0: 'Foto dentro', t_1: 'Cor', t_2: 'Negativo', ink: 'Cor da letra', inkOut: 'Cor de fora', font: 'Fonte', f_kata: 'Kata (Space Grotesk)', f_sans: 'Do sistema', f_serif: 'Serifada', f_mono: 'Mono', size: 'Tamanho', x: 'Posição X', y: 'Posição Y', lead: 'Entrelinha', fit: 'Cada linha enche a largura', turn: 'Texto em pé', band: 'Faixa atrás', under: 'Efeitos passam no texto',
     shapes: 'Formas', shapesHint: 'As formas ligadas viram o dither e as peças.', colors: 'Cores', motion: 'Movimento', move_: 'Animar', speed: 'Velocidade', slow: 'Lenta', medium: 'Média', fast: 'Rápida', amount: 'Intensidade', drift: 'Fotos passeiam',
     lucky: 'Sorte', variations: 'Variações', varTitle: 'Escolha uma variação', varHint: 'A do meio é a de agora. Efeitos travados não mudam.', varAgain: 'Outras 8', close: 'Fechar',
@@ -133,7 +133,7 @@ const L = {
     drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo, text or shape on the image to move, scale and rotate. Double-click text to edit it. Hold space to pan around.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only inside the area you marked.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
     brush: 'Brush size', clearPush: 'Undo pushes',
     styles: 'Styles', effects: 'Effects', addFx: '+ Effect', closeFx: 'Close list', where: 'Where', on: 'Turn on or off', lock: 'Lock: Lucky leaves it alone', shuffle: 'Shuffle this effect', remove: 'Remove effect', move: 'Change order (drag, or arrow keys)', dup: 'Repeat effect',
-    fxOn: 'On your image', presetsHint: 'Ready-made examples. One click swaps the effects; Ctrl+Z goes back.', fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That’s 48 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
+    fxOn: 'On your image', noTheme: (n) => `${n}: colors come from the photo itself. The theme shows in effects like Dither, Photo tiles and Glow.`, presetsHint: 'Ready-made examples. One click swaps the effects; Ctrl+Z goes back.', fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That’s 48 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
     text: 'Text', textOn: 'Text on the image', textBox: 'What to write', tMode: 'Letter', t_0: 'Photo inside', t_1: 'Color', t_2: 'Negative', ink: 'Letter color', inkOut: 'Outside color', font: 'Font', f_kata: 'Kata (Space Grotesk)', f_sans: 'System', f_serif: 'Serif', f_mono: 'Mono', size: 'Size', x: 'Position X', y: 'Position Y', lead: 'Line spacing', fit: 'Each line fills the width', turn: 'Vertical text', band: 'Band behind', under: 'Effects run over the text',
     shapes: 'Shapes', shapesHint: 'The shapes that are on become the dots and the tiles.', colors: 'Colors', motion: 'Motion', move_: 'Animate', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', amount: 'Amount', drift: 'Photos wander',
     lucky: 'Lucky', variations: 'Variations', varTitle: 'Pick a variation', varHint: 'The middle one is the current one. Locked effects stay the same.', varAgain: 'Another 8', close: 'Close',
@@ -5116,6 +5116,13 @@ export const studioModule = {
         },
       }).el;
     }
+    // efeito que só mexe na foto não muda com o tema: diz isso em vez de parecer quebrado
+    function themeNote() {
+      const on = S.stack.filter((f) => f.on && FX[f.id]);
+      const deaf = (f) => f.id !== 'dither' && !/uPal|uRamp|uBg/.test(JSON.stringify(FX[f.id]));
+      if (!on.length || !on.every(deaf) || S.layers.some((l) => isPiece(l))) return null;
+      return hint(tl('noTheme')(on.map((f) => nm(FX[f.id].n)).slice(0, 3).join(', '), on.length > 1));
+    }
     const fxOwn = (fx) => fxMain(fx, true);
     function fxMain(fx, only = false) {
       if (!only && onFinish(fx)) return fxParams(fx);
@@ -5585,6 +5592,7 @@ export const studioModule = {
         easyGrid(),
         ...(knobs.length ? [div('ph-stack', ...knobs)] : []),
         theme,
+        ...[themeNote()].filter(Boolean),
         photoColors(),
         moreBtn(),
         hint(tl('goFullHint'))
@@ -6353,7 +6361,7 @@ export const studioModule = {
         add: addEls,
         fx: () => [fxPicker(), planSection()],
         colors: () => [
-          sec(t('themeSectionTitle'), [themeSelect.el], 'theme'),
+          sec(t('themeSectionTitle'), [themeSelect.el, themeNote()].filter(Boolean), 'theme'),
           sec(tl('colors'), [photoColors(), ...createPatternColors({ onChange: update, onRebuild: buildSidebar })], 'colors'),
           createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }),
         ],

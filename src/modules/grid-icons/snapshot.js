@@ -42,7 +42,7 @@ const SNAPSHOT_BOOLEANS = [
 // [mín, máx, inteiro?] — mesma faixa dos sliders (ou um pouco mais larga
 // quando o valor vem de randomização, ex.: strokeWidth)
 const SNAPSHOT_NUMBERS = {
-  resolution: [2, 10, true],
+  resolution: [2, 40, true],
   fillDensity: [0.05, 1, false],
   subdivisionChance: [0, 1, false],
   strokeWidth: [0.05, 0.6, false],

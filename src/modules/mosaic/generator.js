@@ -164,11 +164,13 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
 
   const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap;
   const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap;
+  // azulejo muito fino, repetido dezenas de vezes, travava a aba: aqui ele vai até 14
+  const across = cells || Math.min(pattern.resolution, 14);
   // peça solta passa por cima do azulejo do lado
   const free = looseOn(pattern.loose);
   // sem emenda, a que sai por um lado entra pelo outro: os azulejos da beira
   // aparecem de novo do lado de fora (class "again"), cortados pela tela
-  const ring = free && wrap ? Math.ceil(looseReach(pattern.loose) / (cells || pattern.resolution)) : 0;
+  const ring = free && wrap ? Math.ceil(looseReach(pattern.loose) / across) : 0;
   // meia peça que sai por um lado aparece de novo do outro
   const step = tileSize + gap;
   const sides = (i, n) => [0, ...(i < ring ? [n] : []), ...(i >= n - ring ? [-n] : [])];
@@ -190,7 +192,7 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
         const seed = hashStringToSeed(`${pattern.seed}-${mosaicSeed}-${keyOf(r, c)}${again ? `-${again}` : ''}`);
         const { grid, size } = buildIconGrid({
           seed,
-          size: cells || pattern.resolution,
+          size: across,
           symmetry: pattern.symmetry,
           fillDensity: tileFillDensity,
           shapesAllowed: shapes,
