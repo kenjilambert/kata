@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishPulse, FINISH, FINISH_NEEDS, FINISH_READY, FINISH_GROUPS, FINISH_ZERO, FINISH_RANGES, finishOn, rollFinish, finishPoint } from '../src/core/finish.js';
+import { createFinish, finishPulse, FINISH, FINISH_NEEDS, FINISH_READY, FINISH_GROUPS, FINISH_ZERO, FINISH_RANGES, finishOn, rollFinish, finishPoint } from '../src/core/finish.js';
 
 test('acabamento: tudo zero não muda nada', () => {
   assert.equal(finishOn(FINISH_ZERO), false);
@@ -58,4 +58,21 @@ test('acabamento: grupos cobrem tudo e os prontos ficam na faixa', () => {
     for (const [k, v] of Object.entries(set)) assert.ok(v >= FINISH_RANGES[k][0] && v <= FINISH_RANGES[k][1], `${id} ${k}`);
   }
   for (const [k, on] of Object.entries(FINISH_NEEDS)) for (const n of [on].flat()) assert.ok(n in FINISH_ZERO, k);
+});
+
+test('só entra no programa da placa o efeito que está ligado, e cada combinação compila uma vez', () => {
+  const sources = [];
+  const gl = new Proxy({ canvas: { width: 8, height: 8 } }, {
+    get: (o, k) => (k in o ? o[k] : k === 'shaderSource' ? (_, s) => sources.push(s) : k === 'getProgramParameter' ? () => true : k.toUpperCase?.() === k ? k : () => ({})),
+  });
+  const run = createFinish(gl);
+  const line = (k) => sources.at(-1).match(new RegExp(`#define ${k} (.+)`))[1];
+  run({ ...FINISH_ZERO, fGlow: 40 }, 0.2);
+  assert.match(line('fGlow'), /^F\[/);
+  assert.equal(line('fKnit'), '0.');
+  const n = sources.length;
+  run({ ...FINISH_ZERO, fGlow: 90 }, 0.4);
+  assert.equal(sources.length, n, 'mexer no slider não compila de novo');
+  run({ ...FINISH_ZERO, fGlow: 90, fKnit: 10 }, 0.4);
+  assert.match(line('fKnit'), /^F\[/);
 });
