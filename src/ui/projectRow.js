@@ -10,12 +10,12 @@ import { showToast } from './toast.js';
 const L = {
   pt: {
     save: 'Salvar projeto', open: 'Abrir projeto', hint: 'O projeto leva tudo num arquivo só: fotos, camadas, efeitos e cores. Abre em qualquer computador, e dá pra continuar editando.',
-    ok: 'Projeto salvo. Pra continuar depois, é só arrastar ele pra cá.', part: 'Projeto salvo, mas sem o vídeo ou a câmera: isso não cabe no arquivo.', opened: 'Projeto aberto', more: 'Projeto aberto. As outras {n} peças dele foram pra Galeria.',
+    ok: 'Projeto salvo. Pra continuar depois, é só arrastar ele pra cá.', okTap: 'Projeto salvo. Pra continuar depois, toque em Abrir projeto.', part: 'Projeto salvo, mas sem o vídeo ou a câmera: isso não cabe no arquivo.', opened: 'Projeto aberto', more: 'Projeto aberto. As outras {n} peças dele foram pra Galeria.',
     bad: 'Este arquivo não é um projeto do Kata.', failS: 'Não deu pra salvar o projeto', failO: 'Não deu pra abrir o projeto',
   },
   en: {
     save: 'Save project', open: 'Open project', hint: 'The project keeps everything in one file: photos, layers, effects and colors. It opens on any computer and you can keep editing.',
-    ok: 'Project saved. To pick it up later, just drag it in here.', part: 'Project saved, but without the video or camera: that doesn’t fit in the file.', opened: 'Project opened', more: 'Project opened. Its other {n} pieces went to the Gallery.',
+    ok: 'Project saved. To pick it up later, just drag it in here.', okTap: 'Project saved. To pick it up later, tap Open project.', part: 'Project saved, but without the video or camera: that doesn’t fit in the file.', opened: 'Project opened', more: 'Project opened. Its other {n} pieces went to the Gallery.',
     bad: 'This file isn’t a Kata project.', failS: 'Couldn’t save the project', failO: 'Couldn’t open the project',
   },
 };
@@ -28,7 +28,7 @@ export async function keepProject() {
   try {
     const { blob, tab, missing } = await saveProject();
     downloadBlob(blob, `kata-${tab === 'grid-icons' ? 'azulejo' : tab}-${new Date().toISOString().slice(0, 10)}${PROJECT_EXT}`);
-    showToast(tl(missing ? 'part' : 'ok'), { kind: missing ? 'info' : 'success', duration: 6000 });
+    showToast(tl(missing ? 'part' : matchMedia('(pointer: coarse)').matches ? 'okTap' : 'ok'), { kind: missing ? 'info' : 'success', duration: 6000 });
   } catch (err) {
     fail('failS', err);
   }

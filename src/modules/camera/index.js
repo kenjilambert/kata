@@ -37,7 +37,7 @@ const L = {
     open: 'Abrir câmera', opening: 'Abrindo…', start: 'Os efeitos do Studio, ao vivo', why: 'A imagem não sai do seu aparelho.',
     denied: 'O navegador está sem acesso à câmera', deniedHow: 'Libere a câmera nas permissões deste site e tente de novo.',
     none: 'Não achei câmera neste aparelho', noneHow: 'Dá pra usar uma foto que você já tem.',
-    retry: 'Tentar de novo', file: 'Escolher foto', photo: 'Foto', video: 'Vídeo', shot: 'Tirar foto', rec: 'Gravar vídeo', stop: 'Parar de gravar',
+    still: 'Ainda não deu. Libere a câmera nas permissões do site.', retry: 'Tentar de novo', file: 'Escolher foto', photo: 'Foto', video: 'Vídeo', shot: 'Tirar foto', rec: 'Gravar vídeo', stop: 'Parar de gravar',
     timer: 'Timer', off: 'desligado', flip: 'Virar câmera', light: 'Luz', mic: 'Som do vídeo', format: 'Formato', adjust: 'Ajustar', colors: 'Cores', gallery: 'Galeria',
     leave: 'Sair da câmera', again: 'Tirar outra', save: 'Salvar', saveClip: 'Salvar vídeo', saving: 'Salvando…', share: 'Compartilhar', keep: 'Guardar na Galeria', kept: 'Na Galeria', studio: 'Abrir no Studio',
     clean: 'Sem efeito', lucky: 'Sorte', add: 'Somar', ready: 'Prontos', fx: 'Efeitos', motion: 'Movimento', force: 'Força', finish: 'Acabamento', main: 'Efeito', reset: 'Voltar ao início', drop: 'Tirar', theme: 'Tema',
@@ -48,7 +48,7 @@ const L = {
     open: 'Open camera', opening: 'Opening…', start: 'Studio effects, live', why: 'The image never leaves your device.',
     denied: 'The browser has no access to the camera', deniedHow: 'Allow the camera in this site’s permissions and try again.',
     none: 'No camera found on this device', noneHow: 'You can use a photo you already have.',
-    retry: 'Try again', file: 'Choose a photo', photo: 'Photo', video: 'Video', shot: 'Take photo', rec: 'Record video', stop: 'Stop recording',
+    still: 'Still no camera. Allow it in this site’s permissions.', retry: 'Try again', file: 'Choose a photo', photo: 'Photo', video: 'Video', shot: 'Take photo', rec: 'Record video', stop: 'Stop recording',
     timer: 'Timer', off: 'off', flip: 'Flip camera', light: 'Light', mic: 'Video sound', format: 'Format', adjust: 'Adjust', colors: 'Colors', gallery: 'Gallery',
     leave: 'Leave camera', again: 'Take another', save: 'Save', saveClip: 'Save video', saving: 'Saving…', share: 'Share', keep: 'Save to Gallery', kept: 'In Gallery', studio: 'Open in Studio',
     clean: 'No effect', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Motion', force: 'Strength', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
@@ -96,7 +96,8 @@ const div = (cls, ...kids) => {
 };
 
 // continua igual entre idas e vindas de aba
-const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
+const MOVES = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: MOVES, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
 let born = []; // como cada efeito chegou, pra voltar ao início
 const styleOf = (id) => STYLES.find((s) => s.id === id);
 
@@ -450,7 +451,7 @@ export const cameraModule = {
       }
       if (parts[part]) body.append(...effectRows({ fx, keys: parts[part][1], tl, nm, palette, changed, rebuild: () => here() && open === 'adjust' && paintSheet() }));
       const acts = div('cm-acts');
-      if (!sameValues(fx, born[at])) acts.append(createButton({ label: tl('reset'), onClick: () => ((fx.v = [...born[at].v]), (fx.m = born[at].m), delete fx.z, changed(), paintSheet()) }).el);
+      if (!sameValues(fx, born[at]) || C.motion !== MOVES) acts.append(createButton({ label: tl('reset'), onClick: () => ((fx.v = [...born[at].v]), (fx.m = born[at].m), delete fx.z, (C.motion = MOVES), changed(), paintSheet(), paint()) }).el);
       if (C.stack.length > 1)
         acts.append(createButton({ label: tl('drop'), onClick: () => (C.stack.splice(at, 1), born.splice(at, 1), (C.sel = 'mine:'), changed(), mark(), paintSheet()) }).el);
       if (acts.children.length) body.append(acts);
@@ -657,9 +658,12 @@ export const cameraModule = {
     cam.setMic(C.mic);
 
     function start() {
+      const again = failed;
       failed = '';
       shut = false;
       showWhile(cam.open(), stage, 'dots');
+      // barrada na hora, sem dar tempo de ver nada mudar: diz que tentou
+      if (again) setTimeout(() => here() && failed === again && showToast(tl('still'), { kind: 'error' }), 500);
     }
     function arrived() {
       eng.dropMedia('camera');

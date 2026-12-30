@@ -894,10 +894,12 @@ export const studioModule = {
     }
     function pickLay(id, flip) {
       cropping = false;
+      const fresh = !laid();
       useLay(id, flip);
       update();
       markLay();
       paintZoom();
+      if (fresh) buildSidebar(); // a chave de virar aparece junto
       history.record();
     }
     let layTiles = [];
@@ -1003,7 +1005,8 @@ export const studioModule = {
       });
       const flip = createToggleSwitch({ label: tl('layFlip'), value: S.grid.flip, onChange: (v) => ((S.grid.flip = v), laid() ? pickLay(S.grid.lay, v) : update()) }).el;
       flip.classList.add('ph-layflip');
-      return sec(tl('lays'), [createButton({ label: tl('layShuffle'), variant: 'primary', onClick: shuffleLay }).el, grid, flip, hint(tl(phone.matches ? 'layHintP' : 'layHint'))], 'ph-laysec');
+      // só vira o que tem layout escolhido
+      return sec(tl('lays'), [createButton({ label: tl('layShuffle'), variant: 'primary', onClick: shuffleLay }).el, grid, ...(laid() ? [flip] : []), hint(tl(phone.matches ? 'layHintP' : 'layHint'))], 'ph-laysec');
     }
     const measure = (o) => {
       const { canvas: c } = drawText({ ...o, ink: '#ffffff', plate: '', lineInk: '' }, cssOf(o.font), 400);
@@ -2819,7 +2822,7 @@ export const studioModule = {
       return list.sort((a, b) => b[0] - a[0])[0]?.[1] || 1;
     };
     function focusText() {
-      if (phone.matches && !root.querySelector('.ph-type')) ((pick.layers = tl('textBox')), buildSidebar());
+      if (phone.matches && !root.querySelector('.ph-type')) ((pick[isSimple() ? 'easy' : 'layers'] = tl('textBox')), isSimple() && (tab = 'presets'), buildSidebar());
       const area = root.querySelector('.ph-type');
       area?.focus({ preventScroll: false });
       area?.select();
@@ -6149,7 +6152,9 @@ export const studioModule = {
       if (tab === 'cam') {
         return [div('pp-host pp-camlooks', ...looksOf()), cam.el];
       }
-      if (tab === 'presets' && isSimple()) return createPager('easy', toItems([named(tl('styles'), easyGrid()), ...easyKnobs()]), pick);
+      // texto escolhido: escrever, fonte e cor entram na frente, sem precisar do Avançado
+      const wrote = isSimple() && isText(l) && !l.lock ? textControls(l).slice(0, 4) : [];
+      if (tab === 'presets' && isSimple()) return createPager('easy', toItems([...wrote, named(tl('styles'), easyGrid()), ...easyKnobs()]), pick, 0);
       if (tab === 'presets') {
         const [posters, colors] = loose(posterSection());
         return createPager('presets', toItems([named(tl('styles'), div('pp-looks', ...looksOf())), named(tl('posters'), posters), colors]), pick);
@@ -6163,7 +6168,10 @@ export const studioModule = {
           const row = on?.parentElement;
           if (row) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
         });
-        return [tools, ...createPager('brush-' + S.drag, toItems(toolEls()), pick)];
+        const kit = toolEls();
+        const items = toItems(kit);
+        // conta-gotas, mão: não tem ajuste, só o que fazer
+        return [tools, ...(items.length ? createPager('brush-' + S.drag, items, pick) : [div('pp-host', ...kit)])];
       }
       if (tab === 'colors') {
         const strip = roll('themes', 'pp-tiles pp-themes');

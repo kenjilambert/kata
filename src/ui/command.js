@@ -12,8 +12,8 @@ import { currentActions, openShortcuts, toggleFullscreen, actionName } from './s
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Tente outra palavra.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', charts: 'Gráficos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
-  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. Try another word.', modes: 'Modes', doing: 'Do', effects: 'Effects', charts: 'Charts', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
+  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Se for ajuste de algo desligado, ligue a chave e busque de novo.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', charts: 'Gráficos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
+  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. If it belongs to something switched off, turn it on and search again.', modes: 'Modes', doing: 'Do', effects: 'Effects', charts: 'Charts', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
 };
 const tl = (k) => words(L)[k];
 export const findLabel = () => tl('find');

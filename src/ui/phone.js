@@ -67,12 +67,12 @@ export function toItems(els) {
 // onde cada faixa estava rolada: o painel se refaz a cada escolha
 const rolled = new Map();
 export function keepScroll(root) {
-  root.querySelectorAll('[data-roll]').forEach((e) => rolled.set(e.dataset.roll, e.scrollLeft));
+  root.querySelectorAll('[data-roll]').forEach((e) => rolled.set(e.dataset.roll, [e.scrollLeft, e.scrollTop]));
 }
 /** Depois de montar: volta a rolagem e garante a ficha escolhida à vista. */
 export function restoreScroll(root) {
   root.querySelectorAll('[data-roll]').forEach((e) => {
-    e.scrollLeft = rolled.get(e.dataset.roll) || 0;
+    [e.scrollLeft, e.scrollTop] = rolled.get(e.dataset.roll) || [0, 0];
     const on = e.querySelector('.is-on');
     if (!on) return;
     const [a, b] = [e.getBoundingClientRect(), on.getBoundingClientRect()];

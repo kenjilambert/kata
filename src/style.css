@@ -5489,6 +5489,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .pp-host > .control-toggle-switch { gap: 20px; }
   .pp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 6px 16px 14px; overflow: hidden auto; }
   .pp-list > * { flex: none; }
+  .pp-list .pp-options { display: flex; flex-wrap: wrap; gap: 8px; }
   .pp-camlooks { flex: none; height: 92px; padding-bottom: 0; }
   .pp-in-cam .cam-bar { flex: 1; }
   .pp-in-cam .ph-tile { width: 66px; font-size: 11px; }
@@ -6307,7 +6308,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .nd-flip button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .nd-flip button[aria-pressed='true'] { color: var(--text); border-color: var(--accent-2); }
 .nd-flip svg { width: 18px; height: 18px; }
-.ph-start { position: absolute; z-index: 6; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; width: max-content; max-width: calc(100% - 24px); cursor: default; }
+.ph-start { position: absolute; z-index: 6; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; width: max-content; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; cursor: default; }
 .ph-start > input { display: none; }
 .ph-start > * { white-space: nowrap; }
 .ph-start.is-blank { bottom: 50%; transform: translate(-50%, 50%); }
@@ -7439,7 +7440,7 @@ html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !impo
 }
 .mode-tile:not(.active) { background: var(--glass-in); }
 .mode-tile:not(.active):is(:hover, .is-linked) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
-.ph-start button:not([class*='primary']) { border-color: transparent; }
+.ph-start button:not([class*='primary']) { border-color: color-mix(in srgb, var(--text) 28%, transparent); }
 dialog::backdrop { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 :is(.keys-dialog, .ph-prefs, .mt-dialog, .cm-find)::backdrop { background: color-mix(in srgb, var(--bg) 54%, transparent); }
 @media (prefers-reduced-transparency: reduce) {

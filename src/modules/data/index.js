@@ -45,7 +45,8 @@ import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
 import { PIECES, pieceOption } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
-import { getPngSize, getPngChoice, setPngSize, videoSize, sizeFor } from '../../core/exportSize.js';
+import { getPngSize, getPngChoice, setPngSize, videoSize, sizeFor, PRINT_SIZES } from '../../core/exportSize.js';
+import { revealBody } from '../../ui/holdPlace.js';
 import { OWN_FONT, ANY_FONT, SYSTEM_FONTS, addFont, loadFonts, ownFonts, hasFont, fontCss, canListFonts, localFonts, findLocalFonts, takeLocalFont } from '../../core/fonts.js';
 import { pieceId, oneOf, canTint, infoOf } from './single.js';
 import { SHAPES } from '../grid-icons/shapes.js';
@@ -94,7 +95,7 @@ function frameOptions() {
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
     { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
-    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: PRINT_SIZES.slice(-3, -1).map((p) => p[0]).join(', ') || 'A4' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ].filter((o) => o.value === 'full' || EXPORT_FRAME_RATIOS[o.value]);
@@ -531,7 +532,10 @@ export const dataModule = {
       head.addEventListener('click', () => {
         isOpen ? open.folds.delete(key) : open.folds.add(key);
         buildSidebar();
-        sidebar.querySelector(`[data-fold="${key}"] .da-fold-head`)?.focus({ preventScroll: true });
+        const now = sidebar.querySelector(`[data-fold="${key}"]`);
+        now?.querySelector('.da-fold-head').focus({ preventScroll: true });
+        // abriu no pé do painel: desliza até aparecer o que tem dentro
+        if (!isOpen && now) revealBody(now);
       });
       box.dataset.fold = key;
       box.append(head);
@@ -1928,6 +1932,7 @@ export const dataModule = {
       text.maxLength = 300;
       text.value = head ? headNow(id) : e().t || hit.t;
       text.setAttribute('aria-label', tl('edText'));
+      text.addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), pickText(null)));
       text.addEventListener('input', () => {
         if (!head) return edit({ t: text.value });
         S[id] = text.value;

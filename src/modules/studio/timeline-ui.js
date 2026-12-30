@@ -96,7 +96,8 @@ export function createTimeline(K) {
       if (eng.moves()) paintHead();
       raf = requestAnimationFrame(step);
     };
-    step();
+    // no próximo quadro: no celular a linha do tempo ainda não entrou na tela, e o relógio morria aqui
+    raf = requestAnimationFrame(step);
   }
   const drag = (node, go, end) =>
     node.addEventListener('pointerdown', (e) => {
@@ -200,7 +201,7 @@ export function createTimeline(K) {
         seek((e.clientX - r.left) / r.width);
         addTrack(o, k);
       });
-      const name = div('ph-row-n', Object.assign(document.createElement('span'), { textContent: `${isFx(o) ? nm(FX[o.id].n) : K.nameOf(o)}: ${s.label}` }), K.iconBtn('trash', `${tl('tlDrop')}: ${s.label}`, () => dropTrack(o, k)));
+      const name = div('ph-row-n', Object.assign(document.createElement('span'), { textContent: `${s.label}, ${isFx(o) ? nm(FX[o.id].n) : K.nameOf(o)}` }), K.iconBtn('trash', `${tl('tlDrop')}: ${s.label}`, () => dropTrack(o, k)));
       name.title = name.textContent;
       rows.append(div('ph-row-t', name, lane));
       return { o, k, lane };

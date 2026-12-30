@@ -64,7 +64,9 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
       const px = own ? own[0] : sizeFor(ratio(), getPngSize());
       const cm = px.map((v) => (Math.round((v / 300) * 25.4) / 10).toLocaleString(dateLang()));
       const sheet = !own && typeof getPngChoice() === 'string' ? '. ' + tl('sheet')(getPngChoice()) : '';
-      h.textContent = `${px.join(' × ')} px, ${cm.join(' × ')} cm ${tl('dpi')}${sheet}${own ? '. ' + own[1] : top}`;
+      // tamanho escolhido em cm pela aba: um só número de cm e de dpi, e a altura não pula ao arrastar
+      h.textContent = own ? `${px.join(' × ')} px. ${own[1]}` : `${px.join(' × ')} px, ${cm.join(' × ')} cm ${tl('dpi')}${sheet}${top}`;
+      h.style.minHeight = own ? '4.4em' : '';
     }
     const th = hint();
     const cut = clear ? createToggleSwitch({ label: tl('clear'), value: isClear(), onChange: (v) => (setClear(v), paintType()) }).el : null;
