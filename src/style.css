@@ -5359,7 +5359,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
 .ph-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent-2); }
 .ph-tab:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 .ph-pane { display: flex; flex-direction: column; gap: 26px; }
-.ph-side .ph-pane { flex: 1; min-height: 0; padding: 24px; overflow: hidden auto; }
+.ph-side .ph-pane { flex: 1; min-height: 0; padding: 24px; overflow: hidden auto; position: relative; }
 /* janela baixa, ou o quadro de várias camadas aberto: o painel inteiro rola e as abas ficam presas no topo */
 @media (min-width: 769px) {
   .ph-side:has(.ph-many):not(.ph-low) { overflow: hidden auto; }

@@ -3,6 +3,8 @@
 // forma: [qual, tom, x, y, largura, altura, giro], em partes da folha (0 a 1)
 // texto: [letras, x, y, altura, 1 = encosta na direita]
 const [W, L, S, K] = ['#ffffff', '#d0d0d0', '#262626', '#000000'];
+/** Os tons das capas: só dizem onde a trama é cheia ou rala, a cor vem do tema. */
+export const COVER_TONES = [W, L, S, K];
 const field = ['rect', S, 0.06, 0.05, 0.88, 0.9];
 const low = ['rect', S, 0.06, 0.19, 0.88, 0.76];
 const title = ['Kata', 0.06, 0.05, 0.09];

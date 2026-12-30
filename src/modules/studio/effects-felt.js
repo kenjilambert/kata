@@ -19,8 +19,10 @@ export const FELT = ({ r, n, s, b, d }) => {
       s('color', 'Cores', 'Colors', [['Por faixa', 'By band'], ['Pelo tom', 'By tone'], ['Da foto', 'From the photo']], 0, [0, 0, 1, 2]),
       n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
       d(),
+      // a cor escolhida numa camada vence a do tema; cinza puro segue sendo só tom
+      b('own', 'Cor escolhida na camada', 'Color picked on the layer'),
     ],
-    show: { band: (v) => v.way !== 5, order: (v) => v.color < 2 },
+    show: { band: (v) => v.way !== 5, order: (v) => v.color < 2, own: (v) => v.color < 2 },
     glsl: `float K; vec2 org;
       vec2 cell(vec2 uv){ return vec2(uv.x,1.-uv.y)*uRes/max(uRes.x,uRes.y)*K-org; }
       vec2 back(vec2 c){ vec2 u=(c+org)/K*max(uRes.x,uRes.y)/uRes; return vec2(u.x,1.-u.y); }
@@ -39,10 +41,10 @@ export const FELT = ({ r, n, s, b, d }) => {
         // o recorte: onda larga, dente miúdo e fiapo
         vec2 wob=(vec2(noise(P*2.1+3.),noise(P*2.1+47.))-.5)*.2+(vec2(noise(P*6.3+11.),noise(P*6.3+77.))-.5)*.15; float saw=(noise(P*13.+5.)-.5)*.075+fz*.09;
         vec3 cU=vec3(0.),cO=vec3(0.); float dU=9.,dO=9.,rU=0.,rO=0.;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 id=i0+vec2(x,y); vec2 at=back(id+.5); if(at.x<-.0001||at.y<-.0001||at.x>1.0001||at.y>1.0001) continue; vec3 c=SL(at,lod).rgb; float t=lum(c); if(t<.045) continue; float q=clamp((t-.045)*1.06,0.,1.); vec3 a=place(id); bool on=knot(a)>.5, full=q>$fill*.01; if(!on&&!full) continue;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 id=i0+vec2(x,y); vec2 at=back(id+.5); if(at.x<-.0001||at.y<-.0001||at.x>1.0001||at.y>1.0001) continue; vec3 c=SL(at,lod).rgb; float t=lum(c), hi=max(c.r,max(c.g,c.b)), me=$own>.5&&$color<1.5?smoothstep(.004,.03,hi-min(c.r,min(c.g,c.b))):0.; if(mix(t,hi,me)<.045) continue; float q=mix(clamp((t-.045)*1.06,0.,1.),smoothstep(0.,.42,hi),me); vec3 a=place(id); bool on=knot(a)>.5, full=q>$fill*.01; if(!on&&!full) continue;
           float z=(on?clamp(.3+q*.86,.3,1.):1.)*$size*.01; float j=hash(id+$seed); vec2 g=P-id-.5-(vec2(j,hash(id+$seed+5.))-.5)*.1*R*(1.-smoothstep(.8,1.,z)); g+=(wob+(vec2(hash(id+9.),hash(id+19.))-.5)*.05)*R*mix(1.,.62,smoothstep(.55,1.05,z)); float h=.5*z+.075*smoothstep(.82,1.,z)*max(1.,R*.7), D; int pc=int($piece+.5); vec2 b=abs(g);
           if(pc==0) D=max(b.x,b.y)-h; else if(pc==1) D=length(g)-h; else if(pc==2) D=(b.x+b.y)*.7071-h*.78; else { int ic=int(hash(vec2(a.x,3.+$seed))*float(max(1,uIn))); vec2 u=g/(2.*h)+.5; vec2 o=max(vec2(0.),abs(u-.5)-.5); D=(icon(vec2(u.x,1.-u.y),ic)-uCov[ic])*.35*h+length(o)*2.*h; }
-          D+=saw*R; vec3 k=$color<.5?ink(a.x+(on?0.:1.)):$color<1.5?ink(floor(q*float(max(1,uRn-1))*.999)+(on?0.:1.)):(on?c:c*.55); if(on){ if(D<dO){ dO=D; cO=k; rO=a.x; } } else if(D<dU){ dU=D; cU=k; rU=a.x; } }
+          D+=saw*R; vec3 k=$color<.5?ink(a.x+(on?0.:1.)):$color<1.5?ink(floor(q*float(max(1,uRn-1))*.999)+(on?0.:1.)):(on?c:c*.55); if(me>0.) k=mix(k,on?c:mix(c,uBg,.4),me); if(on){ if(D<dO){ dO=D; cO=k; rO=a.x; } } else if(D<dU){ dU=D; cU=k; rU=a.x; } }
         float nap=(fine-.5)*.09+(noise(P*7.)-.5)*.035; vec3 col=uBg+nap*$nap*.01*(lum(uBg)>.5?1.:.95); col+=max(0.,fz-.1)*.05*$nap*.01; float T=$thick*.01;
         // duas camadas: a de baixo, a sombra da de cima, a de cima
         for(int i=0;i<2;i++){ float D=i==0?dU:dO; if(D>1.) continue; vec3 k=i==0?cU:cO; float rr=i==0?rU:rO; float f=hair(P*1.05+rr*5.,rr*1.9+.4); float F=$fiber*.01; vec3 w=k*(1.+F*(f*.62+(fine-.5)*.17+(noise(P*3.3+rr)-.5)*.1)); w+=F*max(0.,f-.13)*.32*(.35+k); w*=1.-T*.42*smoothstep(-.1,.02,D); w*=1.+T*.12*smoothstep(-.2,-.08,D)*smoothstep(-.02,-.1,D); col*=1.-min(.85,T*.6)*smoothstep(.1,-.01,D); col=mix(col,w,smoothstep(aa,-aa,D)); }

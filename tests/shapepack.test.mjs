@@ -61,3 +61,13 @@ test('abertura do Studio: cartaz em camadas, e a foto da pessoa toma o lugar', (
   assert.ok(oldOpening([makeFx('gouge', { gap: 13, kind: 3, col: 2, con: 100, edge: 60 })]));
   assert.equal(oldOpening(openingStack()) || oldOpening([makeFx('gouge')]), false);
 });
+
+test('feltro: a cor escolhida na camada tem chave própria, desligada nas capas', async () => {
+  const { FX, makeFx } = await import('../src/modules/studio/effects.js');
+  const { COVER_TONES, COVERS } = await import('../src/modules/studio/covers.js');
+  const at = FX.felt.p.findIndex((p) => p.k === 'own');
+  assert.ok(at > 0);
+  for (const c of Object.values(COVERS)) assert.equal(makeFx('felt', c.felt).v[at], 0);
+  // os tons das capas são cinza puro: é o que separa eles de uma cor escolhida
+  for (const h of COVER_TONES) assert.ok(h.slice(1, 3) === h.slice(3, 5) && h.slice(3, 5) === h.slice(5, 7), h);
+});

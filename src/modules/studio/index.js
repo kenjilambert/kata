@@ -48,6 +48,7 @@ import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, STYLE_GROUPS, recipe, mixLocked, mutate } from './styles.js';
 import { OPEN_PHOTO, openingLayers, openingStack, examplePhoto, oldOpening, isOpeningStack, isExample, coverOf, nextCover, inkFor } from './opening.js';
+import { COVER_TONES } from './covers.js';
 import { isOff, isTwoWay, offOf, lookOf as knobLook, muted, pairs, parents, partOf, sideOf, turn as turnKnob, turnPart, workOrder } from './knobs.js';
 import { stepPick, swatchStrip, switchPill, switchRow, tileRow } from './fxRows.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -750,13 +751,48 @@ export const studioModule = {
         if (FX[f.id]?.data && !f.lu && !eng.hasMedia(dataKey(s))) eng.setMedia(dataKey(s), dataCanvas(textData(s)));
       }
     }
+    // com a cor da camada valendo no Feltro, um cinza ou branco escolhido leva um
+    // fio de amarelo: é como o efeito separa ele dos tons de cinza das capas
+    const feltOf = () => S.stack.find((f) => f.id === 'felt' && f.on);
+    const OWN_AT = FX.felt.p.findIndex((p) => p.k === 'own');
+    const seenInk = (c) => {
+      const h = hexOf(c);
+      if (!h || !feltOf()?.v[OWN_AT] || COVER_TONES.includes(c)) return h;
+      const rgb = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const v = Math.min(...rgb);
+      return v < 9 || Math.max(...rgb) - v > 8 ? h : '#' + [v, v, v - 9].map((x) => x.toString(16).padStart(2, '0')).join('');
+    };
+    // a pessoa trocou a cor de uma camada: tem que aparecer, mesmo com um efeito
+    // que pinta com o tema por cima
+    const told = new Set();
+    function inkPicked() {
+      const photo = S.layers.some((l) => l.on && !isPiece(l) && l.src && eng.hasMedia(l.src));
+      for (const f of S.stack) {
+        const def = FX[f.id];
+        if (!f.on || !(def?.ramp || f.id === 'dither')) continue;
+        // a opção do próprio efeito que usa a cor do que está embaixo
+        const real = (o) => /^(?:From (?:the )?photo|Photo|Photo color|Photo and color)$/.test(o[1]);
+        const at = def.p.findIndex((p) => ['color', 'col', 'ink', 'look', 'mode', 'fill'].includes(p.k) && p.opts?.some(real));
+        const own = at < 0 ? -1 : def.p[at].opts.findIndex(real);
+        if (own >= 0 && f.v[at] === own) continue;
+        if (f.id === 'felt' && !photo) {
+          f.v[OWN_AT] = 1;
+          continue;
+        }
+        if (f.id === 'felt' && f.v[OWN_AT]) continue;
+        if (told.has(f.id)) continue;
+        told.add(f.id);
+        const use = () => ((f.v[f.id === 'felt' ? OWN_AT : at] = f.id === 'felt' ? 1 : own), update(), buildSidebar(), history.record());
+        showToast(tl('inkByFx').replace('{e}', nm(def.n)), { duration: 7000, actions: own >= 0 || f.id === 'felt' ? [[tl('inkUse'), use]] : [] });
+      }
+    }
     function syncPieces(list, small = false) {
       for (const l of list) {
         l.skh = hexOf(l.skc ?? 1);
         l.sch = hexOf(l.sc ?? 0);
         if (!isPiece(l)) continue;
         l.hole = isText(l) && l.t.hole ? hexOf(l.t.ink) : '';
-        const T = isDraw(l) ? { ...l.t, st: l.t.st.map((o) => ({ ...o, c: hexOf(o.c) })) } : { ...l.t, ink: hexOf(l.t.ink), ink2: hexOf(l.t.ink2 ?? '') };
+        const T = isDraw(l) ? { ...l.t, st: l.t.st.map((o) => ({ ...o, c: seenInk(o.c) })) } : { ...l.t, ink: seenInk(l.t.ink), ink2: seenInk(l.t.ink2 ?? '') };
         if (isText(l)) Object.assign(T, { plate: hexOf(T.plate), lineInk: hexOf(T.lineInk), inks: T.alt === 2 ? themeHex() : null });
         const key = JSON.stringify([T, isText(l) ? fontTick : 0]);
         const old = drawn.get(l.src);
@@ -2653,7 +2689,7 @@ export const studioModule = {
       const c = eng.colorAt(p);
       S.pen.ink = c;
       const l = S.layers[sel];
-      if (isPiece(l) && !isDraw(l) && !l.lock) isText(l) ? editText(l, () => (l.t.ink = c)) : (l.t.ink = c);
+      if (isPiece(l) && !isDraw(l) && !l.lock) (inkPicked(), isText(l) ? editText(l, () => (l.t.ink = c)) : (l.t.ink = c));
       showToast(tl('picked').replace('{c}', c));
       moved = true;
       update();
@@ -4158,14 +4194,14 @@ export const studioModule = {
     let paintZoom = () => {};
     // cor do tema ou qualquer outra
     function inkPicker(label, value, set, none = false) {
-      const el = swatches(label, [...(none ? [{ value: '', name: tl('none') }] : []), ...themeSwatches(0, true)], value, set);
+      const el = swatches(label, [...(none ? [{ value: '', name: tl('none') }] : []), ...themeSwatches(0, true)], value, (v) => (any.classList.remove('is-on'), set(v)));
       const any = document.createElement('input');
       any.type = 'color';
       any.className = 'ph-any' + (typeof value === 'string' && value ? ' is-on' : '');
       any.value = hexOf(value) || '#ffffff';
       any.title = tl('anyInk');
       any.setAttribute('aria-label', `${label}: ${tl('anyInk')}`);
-      any.addEventListener('input', () => (any.classList.add('is-on'), set(any.value)));
+      any.addEventListener('input', () => (any.classList.add('is-on'), set(COVER_TONES.includes(any.value) ? any.value.slice(0, 6) + { f: 'e', 0: '1', 6: '5' }[any.value[6]] : any.value)));
       el.querySelector('.ph-swatch-row').append(any);
       return el;
     }
@@ -4189,7 +4225,7 @@ export const studioModule = {
       return [
         box,
         body.el,
-        inkPicker(tl('ink'), T.ink, set('ink')),
+        inkPicker(tl('ink'), T.ink, (v) => (inkPicked(), set('ink')(v))),
         ...fontPicker(T, 'font', tl('font'), FONTS, (change) => editText(l, change)),
         range('w', tl('weight'), 300, 900, 100, '', 700),
         T.col ? null : createSegmented({ label: tl('alignText'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('al_' + v) })), value: String(T.align), onChange: (v) => set('align')(+v) }).el,
@@ -4241,8 +4277,8 @@ export const studioModule = {
       paintZoom = () => (z.value = Math.min(400, Math.round(l.zoom * 2) / 2));
       const two = T.ink2 !== '' || T.fade;
       return [
-        inkPicker(tl('fill'), T.ink, (v) => ((T.ink = v), update(), refreshRow(l))),
-        inkPicker(tl('ink2'), T.ink2, (v) => ((T.ink2 = v), update(), buildSidebar()), true),
+        inkPicker(tl('fill'), T.ink, (v) => ((T.ink = v), inkPicked(), update(), refreshRow(l))),
+        inkPicker(tl('ink2'), T.ink2, (v) => ((T.ink2 = v), inkPicked(), update(), buildSidebar()), true),
         toggle(T, 'fade', tl('fade'), true),
         two ? slider(T, 'ang', tl('gradA'), 0, 360, 1, '°', 90) : null,
         two ? toggle(T, 'round', tl('round')) : null,
@@ -4691,7 +4727,7 @@ export const studioModule = {
       ];
     }
     const inkEls = () => [
-      inkPicker(tl('penInk'), S.pen.ink, (v) => ((S.pen.ink = v), (S.pen.e = false))),
+      inkPicker(tl('penInk'), S.pen.ink, (v) => ((S.pen.ink = v), (S.pen.e = false), inkPicked(), update())),
       slider(S.pen, 'w', tl('pen'), 0.2, 60, 0.1, '%', 3, () => {}),
       slider(S.pen, 'o', tl('penO'), 1, 100, 1, '%', 100, () => {}),
       slider(S.pen, 's', tl('penS'), 0, 100, 1, '%', 0, () => {}),
