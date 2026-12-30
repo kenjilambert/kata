@@ -53,6 +53,8 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
     s.right = s.bottom = 'auto';
     s.width = `${r.width}px`;
     s.maxHeight = `${room}px`;
+    // abre pra cima e tem categorias: altura fixa, senão a linha tocada foge do dedo
+    if (up && panel.querySelector('.control-select-group')) s.height = `${Math.min(room, 300)}px`;
     if (!base) {
       s.left = s.top = '0px';
       s.animation = 'none';

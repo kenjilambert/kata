@@ -15,12 +15,12 @@ const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
     'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Desenho', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
-    loose: 'Variar', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão',
+    loose: 'Variar', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
     'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Shape', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
-    loose: 'Vary', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'Letters', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain',
+    loose: 'Vary', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
   },
 };
 const tl = (k) => words(L)[k];
@@ -166,7 +166,8 @@ function mountSheet(panel, id) {
 
   // ---- as seções ----
   const keyOf = (s) => s.dataset.sectionId || '';
-  const nameOf = (s) => tl(`${id}:${keyOf(s)}`) || tl(keyOf(s)) || s.querySelector('.control-section-title').textContent;
+  // グラデ é como se diz no dia a dia; o nome inteiro não cabe na barra
+  const nameOf = (s) => (tl(`${id}:${keyOf(s)}`) || tl(keyOf(s)) || s.querySelector('.control-section-title').textContent).replace('グラデーション', 'グラデ');
   const sections = () => [...panel.querySelectorAll('.control-section[data-section-id]')].filter((s) => !s.parentElement.closest('.control-section'));
 
   function paintBar(list) {
@@ -239,11 +240,27 @@ function mountSheet(panel, id) {
     if (Math.abs(from - to) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     sheet.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   };
+  let rest = 0;
   function size() {
     if (!open) return void ((tallNow = 0), clearTimeout(calm), (sheet.style.height = ''));
     const held = sheet.style.height;
     sheet.style.height = '';
+    // o respiro que segura o lugar não conta: senão a folha nunca encolhe com ele
+    const pad = panel.querySelector(':scope > .hold-room');
+    const at = panel.scrollTop;
+    if (pad) pad.style.display = 'none';
     const to = sheet.offsetHeight;
+    if (pad) {
+      pad.style.display = '';
+      panel.scrollTop = at;
+      // passou o tempo do segundo toque: o vazio fecha sozinho
+      clearTimeout(rest);
+      rest = setTimeout(() => {
+        if (tuning) return;
+        pad.style.transition = 'height 0.26s ease';
+        pad.style.height = '0px';
+      }, 900);
+    }
     const same = tabNow === open && tallNow;
     tabNow = open;
     if (!same || to >= tallNow) {

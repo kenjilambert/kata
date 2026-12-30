@@ -605,7 +605,7 @@ export const textureModule = {
         engine.setSource(img);
         layout();
         update();
-        choice.read(img).then((ok) => ok && engine === eng && !known && S.source === 'image' && choice.float(previewWrap));
+        choice.read(img).then((ok) => ok && engine === eng && !known && S.source === 'image' && !document.body.classList.contains('phone-ui') && choice.float(previewWrap));
         buildSidebar();
       } catch (err) {
         console.error(err);
@@ -1006,6 +1006,8 @@ export const textureModule = {
 
       // pincel: pintar por cima, como num pôster
       const paintEls = [toggle('paintOn', true)];
+      // sempre no mesmo lugar: aparecer depois do primeiro traço empurrava a lista
+      const clearPaintBtn = () => createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), buildSidebar(), history.record()) }).el;
       // o que o pincel faz só aparece com o pincel ligado ou com algo já pintado
       const painting = S.paintOn || engine.hasPaint();
       if (painting) paintEls.push(seg('paintOp', ['invert', 'color', 'erase', 'mode'], { rebuild: true, label: 'paintOp' }));
@@ -1019,9 +1021,9 @@ export const textureModule = {
           }).el
         );
       if (S.paintOn) paintEls.push(createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el, toggle('eraser'));
-      if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), buildSidebar(), history.record()) }).el);
+      if (painting) paintEls.push(clearPaintBtn());
       paintEls.push(hint(tl('paintHint')));
-      sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', lead: !engine.hasPaint() }));
+      sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', lead: true }));
 
       // texto na imagem: a textura só dentro (ou só fora) das letras
       const maskEls = [toggle('maskOn', true)];

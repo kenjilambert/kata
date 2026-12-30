@@ -5,6 +5,7 @@ import { savePhoto, loadPhoto, shrinkPhoto } from '../core/photos.js';
 import { addFont, loadFonts, ownFonts, fontCss } from '../core/fonts.js';
 import { patternState } from '../core/patternState.js';
 import { showToast } from './toast.js';
+import { offDialog } from './offDialog.js';
 
 const L = {
   pt: { title: 'Minha marca', hint: 'Vale em todas as abas. Fica guardada só neste navegador.', name: 'Nome', colors: 'Cores', bg: 'Fundo', add: 'Adicionar cor', drop: 'Remover cor', color: 'Cor', font: 'Fonte dos textos', kata: 'A do Kata', sendFont: 'Enviar fonte', logo: 'Logo', sendLogo: 'Enviar logo', swapLogo: 'Trocar logo', take: 'Usar as cores da tela', save: 'Usar minha marca', off: 'Desligar a marca', cancel: 'Fechar', fontBad: 'Não consegui abrir essa fonte.', logoBad: 'Não consegui abrir esse logo.', done: 'Sua marca está em todas as abas' },
@@ -137,7 +138,7 @@ export async function openBrand(onSave) {
     onSave?.(on);
   };
   d.append(make('h2', '', tl('title')), make('p', 'brand-hint', tl('hint')), body, make('div', 'brand-foot', button(tl('save'), () => end(true), true), ...(had?.on ? [button(tl('off'), () => end(false))] : []), button(tl('cancel'), () => d.close())));
-  d.addEventListener('click', (e) => e.target === d && d.close());
+  d.addEventListener('click', (e) => offDialog(e, d) && d.close());
   d.addEventListener('close', () => (URL.revokeObjectURL(url), d.remove()));
   document.body.append(d);
   d.showModal();

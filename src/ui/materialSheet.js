@@ -9,6 +9,7 @@ import { downloadBlob } from '../core/export.js';
 import { heavy, pixelsOf, canvasOf } from '../core/heavy.js';
 import { MATERIAL, mainInks } from '../core/material.js';
 import { showToast } from './toast.js';
+import { offDialog } from './offDialog.js';
 import { materialView } from './materialView.js';
 
 const L = {
@@ -95,7 +96,7 @@ export async function openMaterial(art) {
   let raw = null; // a arte, pequena
   let img = null; // com a emenda
   let shut = false;
-  d.addEventListener('click', (e) => e.target === d && d.close());
+  d.addEventListener('click', (e) => offDialog(e, d) && d.close());
   d.addEventListener('close', () => ((shut = true), view?.destroy(), Object.assign(kept, { ...O, inks: [], from: '', seam: '' }), d.remove()));
   document.body.append(d);
   d.showModal();

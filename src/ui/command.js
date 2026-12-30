@@ -4,6 +4,7 @@
 import { getLang, words, pick } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
+import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
 import { keepProject, askProject, projectWord } from './projectRow.js';
 import { EFFECT_WORDS, CHART_WORDS, alike } from '../core/nicknames.js';
@@ -229,7 +230,7 @@ export function openFind() {
   closeMenu?.();
   const groups = [
     [tl('modes'), modesOf().map((m) => ({ ...m, run: () => openTab(m.id) }))],
-    [tl('doing'), [...doable(), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
+    [tl('doing'), [...doable(), ...(currentActions()?.tools?.() || []), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
     [tl('here'), controlsHere()],
     // só aparecem depois de escrever: são dezenas
     [tl('charts'), [], true],
@@ -326,7 +327,7 @@ export function openFind() {
     e.preventDefault();
   });
   d.shut = () => !d.inert && leave(d, d, () => d.close());
-  d.addEventListener('click', (e) => e.target === d && d.shut());
+  d.addEventListener('click', (e) => offDialog(e, d) && d.shut());
   d.addEventListener('cancel', (e) => {
     e.preventDefault();
     d.shut();

@@ -125,11 +125,12 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
   const foot = document.createElement('div');
   foot.className = 'ob-stack';
   foot.hidden = !was;
+  let note = null;
   if (svg) {
     const p = document.createElement('p');
     p.className = 'control-hint';
     p.textContent = w.svg;
-    foot.appendChild(p);
+    note = p;
   }
   // antes e depois: enquanto o botão está apertado, a arte aparece sem nada por cima
   const peek = createButton({ label: w.peek, onClick: () => {} }).el;
@@ -148,17 +149,16 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     kept = null;
     update();
   };
-  peek.style.touchAction = 'none';
+  peek.style.touchAction = 'pan-y'; // começou a rolar em cima dele: solta e deixa a lista andar
   peek.addEventListener('pointerdown', (e) => e.button === 0 && hide());
   peek.addEventListener('contextmenu', (e) => e.preventDefault());
   peek.addEventListener('keydown', (e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), hide()));
   peek.addEventListener('keyup', back);
   peek.addEventListener('blur', back);
-  foot.appendChild(peek);
-  foot.appendChild(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el);
+  foot.append(createButton({ label: w.clear, onClick: () => (Object.assign(state, FINISH_ZERO), update(), rebuild()) }).el, peek);
   const els = [ready, ...extra, ...groups.map((g) => g.el)];
   shown();
-  const box = createSection(title || (over ? w.over : w.title), [...els, foot], { id: 'finish', collapsed: !always && !open && !was, onToggleCollapse: (c) => (open = !c) });
+  const box = createSection(title || (over ? w.over : w.title), [foot, ...els, ...(note ? [note] : [])], { id: 'finish', collapsed: !always && !open && !was, onToggleCollapse: (c) => (open = !c) });
   // o movimento pode ter sido ligado noutra parte do painel
   for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, () => list.sync());
   return box;

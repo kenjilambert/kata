@@ -1030,10 +1030,11 @@ export const objectModule = {
         el.addEventListener('click', () => onTap?.());
         return;
       }
-      el.style.touchAction = 'none';
+      // no cubo aberto o dedo pra cima e pra baixo rola a lista
+      el.style.touchAction = face != null ? 'pan-y' : 'none';
       el.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
-        e.preventDefault();
+        if (e.pointerType !== 'touch' || face == null) e.preventDefault();
         const sx = e.clientX;
         const sy = e.clientY;
         let ghost = null;
@@ -1053,6 +1054,11 @@ export const objectModule = {
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', upHandler);
           window.removeEventListener('pointercancel', upHandler);
+          if (ev.type === 'pointercancel') {
+            ghost?.remove();
+            document.querySelectorAll('.ob-net-face.drop').forEach((x) => x.classList.remove('drop'));
+            return;
+          }
           if (!ghost) return onTap?.();
           ghost.remove();
           const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ob-net-face');
@@ -1206,6 +1212,7 @@ export const objectModule = {
         formatValue: fmt || ((v) => String(v)),
         onChange: (v) => {
           S[key] = v / scale;
+          if (key === 'az' || key === 'yaw') stopSpin();
           update(structural);
         },
       });
@@ -1526,7 +1533,6 @@ export const objectModule = {
         pauseBtn = createButton({ label: tl('pause'), onClick: togglePause });
         pauseBtn.el.classList.add('ob-pause');
         paintPause();
-        quick.append(pauseBtn.el);
       }
       if (S.shape === 'rubik' && !['impossible', 'mosaic'].includes(S.puzzle || 'cube')) {
         quick.append(
@@ -1547,6 +1553,8 @@ export const objectModule = {
           quick.append(scr.el, undo.el, solve.el, hh);
         }
       }
+      // por último: ele some à mão, e em cima empurraria a chave tocada
+      if (pauseBtn) quick.append(pauseBtn.el);
       objPane.appendChild(quick);
       const isRubik = S.shape === 'rubik';
       const pzKind = isRubik ? S.puzzle || 'cube' : null;
@@ -2186,7 +2194,7 @@ export const objectModule = {
           b.className = 'da-chip';
           b.textContent = viewWord(id);
           b.classList.toggle('is-on', Math.round(S.az) === VIEW[id][0] && Math.round(S.el) === VIEW[id][1]);
-          b.addEventListener('click', () => (history.record(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })));
+          b.addEventListener('click', () => (history.record(), stopSpin(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })));
           list.append(b);
         }
         box.append(orbit.el, list);
@@ -2567,6 +2575,12 @@ export const objectModule = {
       view.paint();
     };
     let flying = 0;
+    // escolheu uma vista: o giro sozinho para, senão ela se perde na hora
+    function stopSpin() {
+      if (!S.speed) return;
+      S.speed = 0;
+      if (sliders.speed) sliders.speed.ctl.value = 0;
+    }
     function flyTo(to) {
       cancelAnimationFrame(flying);
       const from = Object.fromEntries(Object.keys(to).map((k) => [k, S[k]]));
@@ -2606,7 +2620,7 @@ export const objectModule = {
         S.offY = Math.max(-1, Math.min(1, S.offY - dv * 2));
         update(false);
       },
-      fly: (id) => flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 }),
+      fly: (id) => (stopSpin(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })),
       home: () => flyTo({ az: DEFAULT_STATE.az, el: DEFAULT_STATE.el, yaw: DEFAULT_STATE.yaw, zoom: DEFAULT_STATE.zoom, offX: DEFAULT_STATE.offX, offY: DEFAULT_STATE.offY }),
     });
     previewWrap.classList.add('can-turn');

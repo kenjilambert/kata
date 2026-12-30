@@ -2013,6 +2013,7 @@ export const studioModule = {
         shuffle: () => shuffleLay(),
         // a busca geral (Ctrl+K) acha e põe qualquer efeito
         effects: () => EFFECTS.map((e) => ({ name: nm(e.n), note: nm(GROUPS.find(([g]) => g === e.g)?.slice(1) || ['', '']), words: EFFECT_WORDS[e.id], id: e.id, run: () => addFx(e.id) })),
+        tools: () => [{ name: tl('rlTitle'), words: 'regua réguas ruler guia guias guide margem margin coluna columns grid snap medida 定規 ガイド グリッド', run: () => guidesMenu() }],
         png: () => savePng(),
         pause: () => {
           if (eng.moves()) held = true;

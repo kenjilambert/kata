@@ -86,7 +86,10 @@ export function createColorChoice(onChange) {
       const p = await colorsOfPhoto(img).catch(() => null);
       // de uma foto pra outra, as "minhas" continuam sendo as de antes da primeira
       if (!photo || sigOf(before) !== sigOf(photo)) own = sigOf(before) === sigOf(kata()) ? null : before;
+      const follow = last === 'photo' && photo && p && sigOf(before) === sigOf(photo);
       photo = p;
+      // já estava nas cores da foto: a foto nova traz as dela
+      if (follow) use('photo');
       paint();
       return !!p;
     },

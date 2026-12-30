@@ -4,6 +4,7 @@ import { dressTip } from './tip.js';
 import { getLang, onLangChange, words, langNow } from '../core/i18n.js';
 import { account, onAccount, onEnter, loadAccount, sync, canPasskey, createPasskey, usePasskey, makeCode, useCode, askLetter, openLetter, openNet, rename, leaveAccount, eraseAccount, isIn, startLink, linkSign, approveLink } from '../core/account.js';
 import { showToast } from './toast.js';
+import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
 
 const L = {
@@ -321,7 +322,7 @@ export function openAccount() {
   };
   const offs = [onAccount(fill), onLangChange(paint)];
   paint();
-  d.addEventListener('click', (e) => e.target === d && d.close());
+  d.addEventListener('click', (e) => offDialog(e, d) && d.close());
   d.addEventListener('close', () => (offs.forEach((f) => f()), clearTimeout(clock), link?.stop(), d.remove(), (open = null)));
   document.body.append(d);
   d.showModal();

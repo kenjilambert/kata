@@ -1,6 +1,7 @@
 // Aba Dataviz: uma tabela vira desenho. Cola, abre ou usa um exemplo; escolhe a
 // peça; e cada canal (cor, símbolo, tamanho, giro, opacidade, altura) reage ao
 // valor do jeito que a pessoa mandar.
+import { offDialog } from '../../ui/offDialog.js';
 import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { createPad } from '../../ui/controls/pad.js';
@@ -455,7 +456,7 @@ export const dataModule = {
           d.append(b);
         });
         d.addEventListener('close', () => (d.remove(), done(got)));
-        d.addEventListener('click', (e) => e.target === d && d.close());
+        d.addEventListener('click', (e) => offDialog(e, d) && d.close());
         document.body.append(d);
         d.showModal();
       });

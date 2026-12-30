@@ -58,7 +58,8 @@ function room(box, need) {
     };
     box.addEventListener('scroll', trim, { passive: true });
   }
-  pad.style.height = `${pad.offsetHeight + need}px`;
+  // nunca a ponto de deixar o painel só com o vazio
+  pad.style.height = `${Math.min(pad.offsetHeight + need, box.clientHeight * 0.5)}px`;
 }
 
 // Abriu uma seção colada na barra azul: o conteúdo nasceria todo atrás dela.

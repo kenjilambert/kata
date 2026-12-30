@@ -63,12 +63,22 @@ export const workPhotos = async () => {
   return ids;
 };
 
-/** true quando a página foi recarregada, e não aberta de novo. */
+const TAB = 'kata-tab';
+// lido uma vez, antes de esta visita escrever nele
+const been = (() => {
+  try {
+    return !!sessionStorage.getItem(TAB);
+  } catch {
+    return false;
+  }
+})();
+/** true quando a pessoa continua de onde estava: recarregou, ou foi a outra
+ *  página do site e voltou na mesma aba do navegador. */
 export const wasReloaded = () => {
+  if (been) return true;
   const how = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type;
   return how === 'reload' || how === 'back_forward' || !!globalThis.document?.wasDiscarded;
 };
-const TAB = 'kata-tab';
 export const rememberTab = (id) => {
   try {
     sessionStorage.setItem(TAB, id);

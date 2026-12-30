@@ -13,6 +13,7 @@ export function createPad({ label, x, y, down = false, flip = false, onChange })
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', label);
   const dot = document.createElement('i');
+  const touch = matchMedia('(pointer: coarse)').matches;
   box.append(dot);
   const part = (a, v) => (v - a.min) / (a.max - a.min);
   const at = { x: x.value, y: y.value };
@@ -48,6 +49,8 @@ export function createPad({ label, x, y, down = false, flip = false, onChange })
   };
   box.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    // dedo fora do ponto pode estar só rolando a lista: aí vale o toque, no fim
+    if (e.pointerType === 'touch' && e.target !== dot) return;
     e.preventDefault();
     box.focus({ preventScroll: true });
     box.setPointerCapture?.(e.pointerId);
@@ -56,6 +59,7 @@ export function createPad({ label, x, y, down = false, flip = false, onChange })
   });
   box.addEventListener('pointermove', (e) => held && go(e));
   for (const k of ['pointerup', 'pointercancel']) box.addEventListener(k, () => (held = false));
+  box.addEventListener('click', (e) => touch && e.target !== dot && go(e));
   box.addEventListener('dblclick', () => put(x.def, y.def));
   box.addEventListener('keydown', (e) => {
     const k = e.shiftKey ? 10 : 1;

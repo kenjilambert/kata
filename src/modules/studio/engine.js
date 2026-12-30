@@ -866,7 +866,7 @@ export function createPhotoEngine(canvas) {
   }
   // as cores que um Pontilhar usa, na ordem dele
   function rampFor(mode, order, P = pal) {
-    if (mode === 1) return swapRamp(P.ramp, order);
+    if (mode === 1) return swapRamp(P.ramp, P.ramp.length < 3 ? order + 1 : order);
     if (mode === 3) {
       const n = P.ramp.length;
       const pairs = [];
