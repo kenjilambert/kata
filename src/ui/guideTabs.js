@@ -4,7 +4,7 @@
 export const ART = ['.gi-preview-wrap', '.mo-preview-wrap', '.vt-preview-wrap'];
 export const TAB_STOPS = {
   'grid-icons': [
-    ['art', ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Bom pra logo, ícone e estampa.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Good for logos, icons and prints.']],
+    ['art', ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Clique numa forma pra trocar, girar ou mudar a cor.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Click a shape to swap it, rotate it or change its color.']],
     ['grid', ['Comece pelo Grid', 'Mais células, mais detalhe. Simetria deixa o desenho espelhado.'], ['Start with the Grid', 'More cells, more detail. Symmetry mirrors the drawing.']],
     ['reference', ['Use um desenho seu', 'Envie uma imagem ou desenhe, e o Kata refaz com as formas.'], ['Use your own drawing', 'Upload an image or draw one, and Kata rebuilds it with shapes.']],
   ],

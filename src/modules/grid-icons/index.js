@@ -3,7 +3,9 @@ import { rollLoose } from '../../core/loose.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { createLooseSection } from '../../ui/looseSection.js';
-import { PRESETS, clonePreset, recolor, freshColors } from '../../core/palette.js';
+import { changeBlock, turnBlock, mirrorBlock, swapBlocks } from './blocks.js';
+import { getPngChoice, setPngSize } from '../../core/exportSize.js';
+import { PRESETS, clonePreset, recolor, freshColors, keepDrawing } from '../../core/palette.js';
 import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio, relativeLuminance } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
@@ -11,6 +13,8 @@ import {
   patternHistory,
   isPatternStateInitialized,
   markPatternStateInitialized,
+  fileName,
+  themeInFile,
 } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { loadThemes, applyTheme as applyThemeShared, themePreviewColorsFor as themePreviewColorsForShared } from '../../core/themes.js';
@@ -54,17 +58,21 @@ import {
   invertedSilhouetteInk,
   invertHex,
 } from './generator.js';
-import { sanitizeSvgForRecolor } from './svgVectorShape.js';
+import { createShapeUpload } from '../../ui/ownShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot, packBlocks, readBlocks } from './snapshot.js';
 import { saveWork, loadWork, wasReloaded, KEEP } from '../../core/work.js';
 import { setPiece } from '../../core/desktop.js';
 import { isFigma } from '../../core/figma.js';
 import { createMyPresets } from '../../ui/myPresets.js';
-import { addToGallery, removeFromGallery, takeOpenedId, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
+import { addToGallery, removeFromGallery, takeOpenedId, openTab, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
-  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem' },
-  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image" },
+  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem',
+    editHint: 'Clique numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editHintTouch: 'Toque numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editPairs: 'Com a simetria ligada, a mudança vale também pras cópias.', samePiece: 'Com a simetria ligada, estas duas são cópias da mesma peça',
+    turnPiece: 'Girar 90°', flipPiece: 'Espelhar', flipPieceUp: 'Espelhar de cabeça pra baixo', toMosaic: 'Levar pro Mosaico', themeAll: 'O tema troca as cores, as formas e o grid.', themeInk: 'O tema troca só as cores: as formas foram escolhidas à mão.' },
+  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image",
+    editHint: 'Click a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editHintTouch: 'Tap a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editPairs: 'With symmetry on, the change also applies to the copies.', samePiece: 'With symmetry on, these two are copies of the same piece',
+    turnPiece: 'Rotate 90°', flipPiece: 'Mirror', flipPieceUp: 'Mirror upside down', toMosaic: 'Send to Mosaic', themeAll: 'The theme changes the colors, the shapes and the grid.', themeInk: 'The theme only changes the colors: the shapes were picked by hand.' },
 };
 const tl = (k) => words(L)[k];
 
@@ -323,6 +331,10 @@ export const gridIconsModule = {
       refreshGridOverrideIfEditing();
     }
 
+    // que paleta pronta está na tela agora, pelas cores
+    const paletteInUse = () =>
+      Object.keys(PRESETS).find((k) => PRESETS[k].background.toLowerCase() === String(state.background).toLowerCase() && PRESETS[k].colors.length === state.colors.length && PRESETS[k].colors.every((c, i) => c.color.toLowerCase() === state.colors[i].color.toLowerCase())) || 'custom';
+
     function applyPaletteOnly(key) {
       // "Personalizado" no dropdown é só o status atual, não uma paleta de
       // verdade — selecionar ela nesse estado não deve fazer nada.
@@ -332,10 +344,11 @@ export const gridIconsModule = {
       state.themeKey = 'custom';
       // mesma quantidade de cor e todas aparecendo no fundo: só pinta de novo
       const same = preset.colors.length === state.colors.length && preset.colors.every((c) => contrastRatio(c.color, preset.background) >= 1.4);
-      const before = paletteNow();
-      state.colors = same ? recolor(state.colors, preset.colors.map((c) => c.color), state.background) : preset.colors;
+      const before = [...state.colors];
+      const seen = preset.colors.every((c) => contrastRatio(c.color, preset.background) >= 1.4);
+      state.colors = same ? recolor(state.colors, preset.colors.map((c) => c.color), state.background) : seen ? keepDrawing(before, preset.colors, state.background) : preset.colors;
       state.background = preset.background;
-      if (same) repaintBlocks(before);
+      if (same || seen) repaintBlocks(before);
       // mesma razão do applyTheme: escolher uma paleta com nome deve mostrar
       // as cores dela de verdade, não uma versão invertida/silhueta que
       // ficou ligada de antes.
@@ -540,7 +553,7 @@ export const gridIconsModule = {
       host: previewWrap,
       svg: () => currentFramedIconSvg,
       backdrop: () => backdropColor() ?? (state.transparentBg ? CREAM : null),
-      name: 'kata-azulejo',
+      name: { toString: () => fileName(t('tabGridIcons')) }, // a língua pode mudar com a aba aberta
       // arrastando bloco, a peça fica parada
       hold: () => canEditBlocks(),
       before: () => pushToHistory(),
@@ -552,6 +565,18 @@ export const gridIconsModule = {
     // ficam do lado dele agora, na mesma linha) pra não confundir os dois
     // tipos de controle. "Editar" sempre curto (a explicação completa do
     // gesto de arraste continua acessível via aria-label/title).
+    const editHint = document.createElement('p');
+    editHint.className = 'control-hint gi-edit-hint';
+    editHint.setAttribute('role', 'status');
+    const themeHint = document.createElement('p');
+    themeHint.className = 'control-hint';
+    function sayHints() {
+      const text = canEditBlocks() ? [tl(window.matchMedia('(pointer: coarse)').matches ? 'editHintTouch' : 'editHint'), ...(editSymmetry() === 'none' ? [] : [tl('editPairs')])].join(' ') : '';
+      if (editHint.textContent !== text) editHint.textContent = text;
+      editHint.hidden = !text;
+      themeHint.textContent = tl(state.shapesByHand ? 'themeInk' : 'themeAll');
+    }
+
     const gridEditToggleRow = createPressButton({
       label: t('fineControlLabelShort'),
       value: state.gridEditEnabled,
@@ -804,6 +829,7 @@ export const gridIconsModule = {
     const stageTabsRow = document.createElement('div');
     stageTabsRow.className = 'gi-stage-tabs-row';
     stageTabsRow.appendChild(gridEditToggleRow.el);
+    queueMicrotask(() => stageTabsRow.appendChild(editHint));
     stageTabsRow.appendChild(stageTabs);
 
     // "Resultado" (preview + botões) agrupado num wrapper próprio — junto
@@ -904,7 +930,7 @@ export const gridIconsModule = {
       if (exportingPng) return;
       exportingPng = true;
       try {
-        await saveImage(await pngBlob(getPngSize()), `icone-${state.themeKey}.png`);
+        await saveImage(await pngBlob(getPngSize()), `${fileName(t('tabGridIcons'), themeInFile())}.png`);
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         // sem isso, uma falha (ex.: navegador bloqueando canvas/blob)
@@ -1013,9 +1039,21 @@ export const gridIconsModule = {
     // trocar cor não desfaz o que foi arrumado à mão: os blocos só mudam de cor
     const paletteNow = () => state.colors.map((c) => c.color);
     function repaintBlocks(before) {
-      if (!state.gridOverride || state.blackIcon || before.length !== state.colors.length) return;
+      if (!state.gridOverride || state.blackIcon) return;
       const ink = (c) => (state.invertColors ? invertHex(c) : c);
-      const map = new Map(before.map((c, i) => [ink(c), ink(state.colors[i].color)]));
+      let map;
+      if (before.length === state.colors.length) map = new Map(before.map((c, i) => [ink(c.color ?? c), ink(state.colors[i].color)]));
+      else {
+        // somou ou tirou cor: ninguém mexeu nos blocos, é só gerar de novo
+        const now = state.colors;
+        state.colors = before;
+        const fresh = JSON.stringify(packBlocks(buildIconGrid(iconParams(state.seed, ICON_SIZE)).grid));
+        state.colors = now;
+        if (JSON.stringify(packBlocks(state.gridOverride)) === fresh) return freezeGridOverride();
+        // a cor que saiu vai pra quem ficou com o lugar dela no desenho
+        const from = (e) => (e.was || e).color;
+        map = new Map(before.map((e) => [ink(e.color), ink((now.find((n) => n.was && [n.was, ...(n.more || [])].some((d) => d.color === from(e))) || now.find((n) => n.color === e.color) || now[0]).color)]));
+      }
       const paint = (cell) => {
         if (cell.subCells) Object.values(cell.subCells).forEach(paint);
         else if (map.has(cell.color)) cell.color = map.get(cell.color);
@@ -1036,6 +1074,9 @@ export const gridIconsModule = {
       else clearGridOverride();
     }
 
+    // a simetria só está valendo quando nada na peça depende do lugar
+    const editSymmetry = () => (state.useImageGuide || state.densityGradient !== 'none' ? 'none' : state.symmetry);
+
     function setGridEditEnabled(value) {
       state.gridEditEnabled = value;
       // o controle de blocos só existe no quadrado: liga e já vai pro 1:1
@@ -1052,20 +1093,18 @@ export const gridIconsModule = {
 
     function swapGridCells(r1, c1, r2, c2, rotationDelta) {
       if (!state.gridOverride) return;
-      const a = state.gridOverride[r1][c1];
       if (r1 === r2 && c1 === c2) {
         if (!(rotationDelta % 360)) return;
         // edição à mão também entra no histórico (Ctrl+Z desfaz o bloco)
         pushToHistory();
-        if (rotationDelta) a.manualRotation = ((a.manualRotation || 0) + rotationDelta + 360) % 360;
+        turnBlock(state.gridOverride, r1, c1, editSymmetry(), rotationDelta);
         render();
         return;
       }
+      const next = [...state.gridOverride.map((row) => [...row])];
+      if (!swapBlocks(next, { r: r1, c: c1 }, { r: r2, c: c2 }, editSymmetry(), rotationDelta)) return showToast(tl('samePiece'));
       pushToHistory();
-      const b = state.gridOverride[r2][c2];
-      a.manualRotation = ((a.manualRotation || 0) + rotationDelta + 360) % 360;
-      state.gridOverride[r1][c1] = b;
-      state.gridOverride[r2][c2] = a;
+      state.gridOverride = next;
       render();
     }
 
@@ -1089,14 +1128,16 @@ export const gridIconsModule = {
     function recolorGridCell(r, c, color) {
       if (!state.gridOverride) return;
       pushToHistory();
-      const cell = state.gridOverride[r][c];
-      if (cell.shape === 'subdivided') {
-        Object.values(cell.subCells).forEach((sub) => {
-          if (sub.shape !== 'blank') sub.color = color;
-        });
-      } else if (cell.shape !== 'blank') {
-        cell.color = color;
-      }
+      changeBlock(state.gridOverride, r, c, editSymmetry(), (cell) => {
+        if (cell.shape === 'subdivided') {
+          Object.values(cell.subCells).forEach((sub) => {
+            if (sub.shape !== 'blank') sub.color = color;
+          });
+        } else if (cell.shape !== 'blank') {
+          cell.color = color;
+        }
+        return cell;
+      });
       render();
     }
 
@@ -1110,11 +1151,13 @@ export const gridIconsModule = {
         cell.shape === 'subdivided'
           ? Object.values(cell.subCells).find((s) => s.shape !== 'blank')?.color
           : cell.color;
-      state.gridOverride[r][c] = {
+      changeBlock(state.gridOverride, r, c, editSymmetry(), (_, p) => ({
         shape: shapeKey,
         color: previousColor ?? state.colors[0]?.color ?? '#000000',
         orientation: shapeDef.oriented ? 'tl' : undefined,
-      };
+        manualRotation: p.turn,
+        ...(p.flip ? { manualFlip: true } : {}),
+      }));
       render();
     }
 
@@ -1143,6 +1186,7 @@ export const gridIconsModule = {
       if (!colorMenuEl) return;
       colorMenuEl.remove();
       colorMenuEl = null;
+      gridEditorOverlayEl?.querySelector('.is-on')?.classList.remove('is-on');
       document.removeEventListener('pointerdown', handleColorMenuOutsideClick, true);
       document.removeEventListener('keydown', handleColorMenuKeydown, true);
     }
@@ -1191,6 +1235,34 @@ export const gridIconsModule = {
         shapeRow.appendChild(btn);
       });
       menu.appendChild(shapeRow);
+
+      const poseRow = document.createElement('div');
+      poseRow.className = 'gi-color-menu-row';
+      // a peça aparece girada junto com o ícone inteiro
+      const lying = state.rotation % 180 === 90;
+      for (const [label, icon, act] of [
+        [tl('turnPiece'), '<path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/>', (grid) => turnBlock(grid, r, c, editSymmetry(), 90)],
+        [tl('flipPiece'), '<path d="M12 3v18M9 7v10H3zM15 7v10h6z"/>', (grid) => mirrorBlock(grid, r, c, editSymmetry(), lying)],
+        [tl('flipPieceUp'), '<path d="M3 12h18M7 9h10V3zM7 15h10v6z"/>', (grid) => mirrorBlock(grid, r, c, editSymmetry(), !lying)],
+      ]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gi-color-menu-shape';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${icon}</svg>`;
+        btn.addEventListener('click', () => {
+          if (!state.gridOverride) return;
+          pushToHistory();
+          act(state.gridOverride);
+          render();
+          // fica aberto: girar costuma pedir mais de um clique
+          openColorMenu(x, y, r, c);
+        });
+        poseRow.appendChild(btn);
+      }
+      menu.append(divider.cloneNode(), poseRow);
+      gridEditorOverlayEl?.children[r * state.resolution + c]?.classList.add('is-on');
 
       menu.style.left = `${x}px`;
       menu.style.top = `${y}px`;
@@ -1245,7 +1317,7 @@ export const gridIconsModule = {
 
       function startBlockDrag(e, r, c) {
         e.preventDefault();
-        if (!state.gridOverride) return;
+        if (!state.gridOverride || e.button) return; // o botão direito tem o contextmenu
         const sourceCell = state.gridOverride[r][c];
         const boxSize = overlay.clientWidth / size;
         let rotationDelta = 0;
@@ -1313,8 +1385,8 @@ export const gridIconsModule = {
         }
         function onUp(ev) {
           cleanup();
-          // toque simples também abre: segurar não aparece escrito em lugar nenhum
-          if (!dragStarted && isTouch && ev.type === 'pointerup') return openColorMenu(startX, startY, r, c);
+          // clique ou toque simples abre: botão direito e segurar não aparecem escritos em lugar nenhum
+          if (!dragStarted && ev.type === 'pointerup' && ev.button === 0) return openColorMenu(startX, startY, r, c);
           if (!dragStarted) return;
           const target = document.elementFromPoint(ev.clientX, ev.clientY);
           const targetCellEl = target && target.closest('.gi-grid-editor-cell');
@@ -1409,6 +1481,7 @@ export const gridIconsModule = {
       // (antes o SVG era parseado duas vezes a cada ajuste)
       framedSvgDirty = true;
       syncGridEditorOverlay();
+      sayHints();
       updatePreviewFrame();
     }
 
@@ -1566,6 +1639,7 @@ export const gridIconsModule = {
         { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
         { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
         { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
+        { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
         { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
         { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
       ];
@@ -1573,6 +1647,7 @@ export const gridIconsModule = {
 
     function onFrameChange(value) {
       exportFrame = value;
+      if (value === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
       if (value !== 'square' && wholePiece().blocks && state.gridOverride) showToast(tl('squareOnly'));
       // troca de formato com cross-fade rápido (ver ui/viewTransition.js)
       // em vez de o preview pular direto pro tamanho/proporção novos —
@@ -1878,100 +1953,7 @@ export const gridIconsModule = {
     }
 
 
-    function rasterizeCustomShape(blob, size = 128) {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      return new Promise((resolve, reject) => {
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
-          const w = img.naturalWidth * scale;
-          const h = img.naturalHeight * scale;
-          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-
-          // extrai uma máscara de silhueta: pixel opaco+escuro = parte do ícone,
-          // pixel transparente ou claro = fundo. Assim o ícone pode ser
-          // repintado com qualquer cor da paleta, igual as formas nativas.
-          // Imagem com transparência de verdade (logo branco em PNG sem fundo)
-          // usa só o alfa — pela luminância ela virava uma máscara vazia.
-          const { data } = ctx.getImageData(0, 0, size, size);
-          // conta só a área onde a imagem foi desenhada (o canvas é quadrado e
-          // a imagem pode ter sobrado com faixas vazias dos lados)
-          const drawnX0 = Math.floor((size - w) / 2);
-          const drawnY0 = Math.floor((size - h) / 2);
-          const drawnX1 = Math.ceil((size + w) / 2);
-          const drawnY1 = Math.ceil((size + h) / 2);
-          let drawnPixels = 0;
-          let transparentPixels = 0;
-          for (let y = drawnY0; y < drawnY1; y++) {
-            for (let x = drawnX0; x < drawnX1; x++) {
-              drawnPixels++;
-              if (data[(y * size + x) * 4 + 3] < 128) transparentPixels++;
-            }
-          }
-          const useAlphaOnly = drawnPixels > 0 && transparentPixels / drawnPixels > 0.02;
-          const maskCanvas = document.createElement('canvas');
-          maskCanvas.width = size;
-          maskCanvas.height = size;
-          const maskCtx = maskCanvas.getContext('2d');
-          const maskImageData = maskCtx.createImageData(size, size);
-          for (let i = 0; i < data.length; i += 4) {
-            const luminance = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
-            const alpha = data[i + 3] / 255;
-            const maskAlpha = useAlphaOnly ? alpha : alpha * (1 - luminance);
-            maskImageData.data[i] = 255;
-            maskImageData.data[i + 1] = 255;
-            maskImageData.data[i + 2] = 255;
-            maskImageData.data[i + 3] = Math.round(maskAlpha * 255);
-          }
-          maskCtx.putImageData(maskImageData, 0, 0);
-
-          URL.revokeObjectURL(url);
-          resolve(maskCanvas.toDataURL('image/png'));
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error('Falha ao carregar imagem'));
-        };
-        img.src = url;
-      });
-    }
-
-    async function handleCustomShapeUpload(file) {
-      const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
-
-      let vectorShape = null;
-      if (isSvg) {
-        try {
-          const text = await file.text();
-          vectorShape = sanitizeSvgForRecolor(text);
-        } catch (err) {
-          vectorShape = null;
-        }
-      }
-
-      let entry;
-      if (vectorShape) {
-        entry = { kind: 'vector', viewBox: vectorShape.viewBox, innerMarkup: vectorShape.innerMarkup };
-        // ícone de linha: guarda a pintura da raiz (ver svgVectorShape.js)
-        if (vectorShape.paint === 'stroke') {
-          entry.paint = 'stroke';
-          entry.strokeWidth = vectorShape.strokeWidth;
-        }
-      } else {
-        let maskDataUrl;
-        try {
-          maskDataUrl = await rasterizeCustomShape(file);
-        } catch (err) {
-          showError('shapeLoadErrorToast', err);
-          return;
-        }
-        entry = { kind: 'mask', maskDataUrl };
-      }
-
+    function addCustomShape(entry) {
       pushToHistory();
       const key = `custom:${state.customShapeCounter++}`;
       state.customShapes = [...state.customShapes, { key, ...entry }];
@@ -2323,13 +2305,15 @@ export const gridIconsModule = {
       themeNextButton.dataset.themeStep = '1';
       themeNextButton.addEventListener('click', () => cycleTheme(1));
 
-      const themeCombo = createIconSelect({
+      const themeOption = (key) => ({
+        value: key,
+        label: themeDisplayLabel(key),
+        renderIcon: () => buildPreviewDots(themePreviewColorsFor(key)),
+      });
+      const themeOptions = [...(state.themeKey === 'custom' ? ['custom'] : []), ...themeKeys].map(themeOption);
+      const themeSelect = createIconSelect({
         label: t('themeLabel'),
-        options: [...(state.themeKey === 'custom' ? ['custom'] : []), ...themeKeys].map((key) => ({
-          value: key,
-          label: themeDisplayLabel(key),
-          renderIcon: () => buildPreviewDots(themePreviewColorsFor(key)),
-        })),
+        options: themeOptions,
         value: state.themeKey,
         onChange: (key) => {
           if (key === 'custom') return;
@@ -2338,7 +2322,8 @@ export const gridIconsModule = {
           buildSidebar();
           render();
         },
-      }).el.querySelector('.icon-select-combo');
+      });
+      const themeCombo = themeSelect.el.querySelector('.icon-select-combo');
 
       const themeRow = document.createElement('div');
       themeRow.className = 'theme-row';
@@ -2348,13 +2333,12 @@ export const gridIconsModule = {
       // a marca só pinta: grid e formas ficam como estão
       const paintBrand = () => {
         const p = clonePreset(PRESETS[themes.brand.preset]);
-        const before = paletteNow();
+        const before = [...state.colors];
         const same = p.colors.length === state.colors.length;
         state.themeKey = 'brand';
-        state.colors = same ? recolor(state.colors, p.colors.map((c) => c.color), state.background) : p.colors;
+        state.colors = same ? recolor(state.colors, p.colors.map((c) => c.color), state.background) : keepDrawing(before, p.colors, state.background);
         state.background = p.background;
-        if (same) repaintBlocks(before);
-        else refreshGridOverrideIfEditing();
+        repaintBlocks(before);
         state.invertColors = false;
         state.blackIcon = false;
       };
@@ -2371,7 +2355,7 @@ export const gridIconsModule = {
         render();
       });
 
-      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeRow, themeBrand], sectionOptions('theme')));
+      sidebar.appendChild(createSection(t('themeSectionTitle'), [themeRow, themeHint, themeBrand], sectionOptions('theme')));
 
       // --- Referência de imagem (estrutura) ---
       const structureWrap = document.createElement('div');
@@ -2860,21 +2844,7 @@ export const gridIconsModule = {
         onRemoveCustom: removeCustomShape,
       });
 
-      const shapeFileInput = document.createElement('input');
-      shapeFileInput.type = 'file';
-      shapeFileInput.accept = 'image/*';
-      shapeFileInput.setAttribute('aria-label', t('uploadShapeButton'));
-      shapeFileInput.style.display = 'none';
-      shapeFileInput.addEventListener('change', () => {
-        const file = shapeFileInput.files?.[0];
-        if (file) handleCustomShapeUpload(file);
-        shapeFileInput.value = '';
-      });
-
-      const uploadShapeButton = createButton({
-        label: t('uploadShapeButton'),
-        onClick: () => shapeFileInput.click(),
-      });
+      const shapeUpload = createShapeUpload(addCustomShape, (err) => showError('shapeLoadErrorToast', err));
 
       const shapeHint = document.createElement('span');
       shapeHint.className = 'control-hint';
@@ -2883,7 +2853,7 @@ export const gridIconsModule = {
       sidebar.appendChild(
         createSection(
           t('shapesSection'),
-          [shapesGrid.el, uploadShapeButton.el, shapeFileInput, shapeHint],
+          [shapesGrid.el, ...shapeUpload, shapeHint],
           sectionOptions('shapes', () => randomizeSection(randomizeShapesSettings))
         )
       );
@@ -2906,24 +2876,33 @@ export const gridIconsModule = {
             renderIcon: () => buildPreviewDots(themePreviewColorsFor(key)),
           })),
         ],
-        value: state.themeKey === 'custom' || !PRESETS[state.themeKey] ? 'custom' : state.themeKey,
+        value: paletteInUse(),
         onChange: (value) => applyPaletteOnly(value),
       });
       cleanupPaletteSwapSelect = paletteSwapSelect.destroy;
+      // cor mexida à mão: Tema e Paletas passam a dizer Personalizado, com as cores de agora
+      function sayCustom() {
+        state.themeKey = 'custom';
+        paletteSwapSelect.value = paletteInUse();
+        if (!themeOptions.some((o) => o.value === 'custom')) themeOptions.unshift(themeOption('custom'));
+        themeSelect.value = 'custom';
+      }
 
-      let shown = paletteNow();
+      let shown = state.colors.map((c) => ({ ...c }));
+      let kept = [...state.colors];
       const colorSwatches = createColorSwatches({
         label: t('paletteLabel'),
         colors: state.colors,
         onChange: (colors) => {
-          state.colors = colors;
+          // somar ou tirar uma cor só pinta: o desenho fica
+          state.colors = keepDrawing(kept, colors, state.background);
           repaintBlocks(shown);
-          shown = paletteNow();
+          shown = state.colors.map((c) => ({ ...c }));
+          kept = [...state.colors];
           // escolher cor manualmente descola do preset — sem isso o dropdown
           // "Preset palette" ficava mostrando o tema antigo mesmo depois de
           // trocar as cores, dando a impressão de que a mudança não "colou".
-          state.themeKey = 'custom';
-          paletteSwapSelect.value = 'custom';
+          sayCustom();
           render();
         },
       });
@@ -2962,8 +2941,10 @@ export const gridIconsModule = {
         state.colors = recolor(state.colors, paletteNow(), state.background);
         state.background = backgroundColorInput.value;
         repaintBlocks(paletteNow());
-        state.themeKey = 'custom';
-        paletteSwapSelect.value = 'custom';
+        shown = state.colors.map((c) => ({ ...c }));
+        kept = [...state.colors];
+        colorSwatches.setColors?.(state.colors);
+        sayCustom();
         render();
       });
       backgroundColorWrap.appendChild(backgroundColorLabel);
@@ -3198,7 +3179,7 @@ export const gridIconsModule = {
           // currentFramedIconSvg já é a composição final (quadrada OU a
           // gerada pro formato escolhido, ver updatePreviewFrame) — não
           // precisa mais nenhuma moldura/repetição aplicada por cima aqui.
-          await exportSvgString(currentFramedIconSvg, `icone-${state.themeKey}.svg`, {
+          await exportSvgString(currentFramedIconSvg, `${fileName(t('tabGridIcons'), themeInFile())}.svg`, {
             background: backdropColor({ forExport: true }),
           });
           flashExportSuccess(exportSvgButton.el);
@@ -3239,7 +3220,7 @@ export const gridIconsModule = {
         video: motion.isOn(),
         // sem fundo, a arte escura sumiria na Textura
         toTexture: (long) => pngBlob(long, backdropColor() || CREAM),
-        extra: [transparentBgToggle.el],
+        extra: [transparentBgToggle.el, createButton({ label: tl('toMosaic'), onClick: () => openTab('mosaic') }).el],
       });
       sidebar.appendChild(exportSection.el);
       sidebar.appendChild(dock);
@@ -3277,7 +3258,7 @@ export const gridIconsModule = {
       const code = encodeShareCode(wholePiece());
       return code ? { hash: `#k=${encodeURIComponent(code)}`, lost: false } : null;
     };
-    setPiece({ tab: 'grid-icons', link, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
+    setPiece({ tab: 'grid-icons', link, fresh: () => !history.length, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');

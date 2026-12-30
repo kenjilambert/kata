@@ -87,6 +87,7 @@ for (const cv of document.querySelectorAll('.mural')) {
   scene(cv, (g, w, h, t) => {
     const cols = +cv.dataset.cols || (w < 768 ? 4 : 8);
     const s = w / cols;
+    const d = g.getTransform().a;
     for (let row = 0; row * s < h - 1; row++)
       for (let col = 0; col < cols; col++) {
         const turn = Math.max(0, Math.floor((t - (col + row) * 0.09) / 3.4)) + shift;
@@ -94,9 +95,11 @@ for (const cv of document.querySelectorAll('.mural')) {
         const c = { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row), bg: pal[0], inks: pal[1] };
         g.save();
         g.beginPath();
-        g.rect(col * s, row * s, s + 0.5, s + 0.5);
+        // no pixel inteiro: sem isso sobra uma linha fina entre dois quadrados
+        const px = (v) => Math.round(v * d) / d;
+        g.rect(px(col * s), px(row * s), px((col + 1) * s) - px(col * s), px((row + 1) * s) - px(row * s));
         g.clip();
-        g.translate(col * s, row * s);
+        g.translate(px(col * s), px(row * s));
         g.fillStyle = c.bg;
         g.fillRect(0, 0, s + 1, s + 1);
         ART[IDS[(col * 2 + row * 5 + turn * 4 + ((col * row) % 2)) % IDS.length]](g, s, c, t + c.seed * 9);

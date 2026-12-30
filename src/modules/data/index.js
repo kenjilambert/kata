@@ -1,6 +1,8 @@
 // Aba Dataviz: uma tabela vira desenho. Cola, abre ou usa um exemplo; escolhe a
 // peça; e cada canal (cor, símbolo, tamanho, giro, opacidade, altura) reage ao
 // valor do jeito que a pessoa mandar.
+import { onOwnReady } from '../../core/ownArt.js';
+import { createShapeUpload } from '../../ui/ownShape.js';
 import { offDialog } from '../../ui/offDialog.js';
 import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -37,7 +39,7 @@ import { showToast } from '../../ui/toast.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, isPatternStateInitialized, markPatternStateInitialized, fileName } from '../../core/patternState.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { PRESETS } from '../../core/palette.js';
@@ -58,7 +60,7 @@ import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
-import { rolesOf, frameOf } from './frame.js';
+import { rolesOf, frameOf, areaOfTime } from './frame.js';
 import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
 import { draw, inks } from './draw.js';
 import { openSheet } from './sheet.js';
@@ -143,11 +145,25 @@ function tableNow() {
 const mapAfter = () => (S.prep.flip ? { name: -1, group: -1, vals: [] } : mapNow());
 function headNow(k) {
   if (S[k] != null) return S[k];
-  if (S.data) return '';
+  if (S.data) return k === 'sub' ? measured() : '';
   const c = CHARTS[S.chart];
   if (k === 'sub' && c?.sub && c.sample === S.sample) return pick(c.sub);
   return rawTable()[k] || '';
 }
+/** O que os números da tabela da pessoa medem, quando a arte mostra uma coluna só. */
+function measured() {
+  const table = tableNow();
+  if (!table?.rows.length) return '';
+  const f = once('m' + JSON.stringify([S.data.length, S.data.slice(0, 200), S.map, S.prep]), () => frameOf(table, { map: mapAfter(), wide: 60 }));
+  const what = f.counting ? '' : f.pivot ? f.measure : f.series.length === 1 ? f.series[0].name : '';
+  // vários valores no mesmo nome viram um só: a arte conta como
+  const c = rolesOf(table, mapAfter()).name;
+  const joined = what && !f.pivot && c >= 0 && new Set(table.rows.map((r) => r[c])).size < table.rows.length;
+  const how = { sum: 'sumOf', mean: 'meanOf' }[S.prep.join || 'sum'];
+  return joined && how ? tl(how, { what }) : what;
+}
+/** Nome do arquivo, na língua da tela: o título dos dados e o gráfico. */
+const nameNow = () => fileName(String(headNow('title')).trim().slice(0, 48) || 'dataviz', chartName(S.chart));
 const fontNow = (f) => (f && hasFont(f) ? fontCss(f, FONT) : '');
 
 export const dataModule = {
@@ -241,7 +257,7 @@ export const dataModule = {
       if (!o.table.rows.length) return showNeed('rows');
       eng.setOptions(o);
       canvas.setAttribute('aria-label', [chartName(S.chart), o.title, o.sub].filter(Boolean).join('. '));
-      requestAnimationFrame(() => mounted === me && mark());
+      requestAnimationFrame(() => mounted === me && (mark(), sayFit()));
     }
     function update() {
       paint();
@@ -387,11 +403,13 @@ export const dataModule = {
     let born = null; // o título que veio com o arquivo: é pra ele que o original volta
     function useTable(table, name = '') {
       history.record();
-      if (name !== null) Object.assign(S, { title: name, sub: '', source: '' });
+      table.own = true;
+      // o exemplo que a pessoa editou continua com os mesmos nomes e grupos
+      const was = !S.data && name === '' && rawTable().cols.length === table.cols.length ? rolesOf(rawTable(), mapNow()) : null;
+      if (name !== null) Object.assign(S, { title: name, sub: name ? null : '', source: '' });
       if (name !== null) born = name;
       S.data = writeTable(table);
-      S.map = { name: -1, group: -1, vals: [] };
-      if (name) ((v) => v.length === 1 && (S.sub = String(table.cols[v[0]].name || '')))(rolesOf(table, S.map).vals); // o que está sendo contado
+      S.map = { name: was ? was.name : -1, group: was ? (was.group < 0 ? -2 : was.group) : -1, vals: [] };
       S.prep = D.fresh().prep;
       if (((v) => v.length && v.every((i) => RATE.test(table.cols[i].name)))(rolesOf(table, S.map).vals)) S.prep.join = 'mean'; // preço não se soma
       S.edits = {};
@@ -404,7 +422,8 @@ export const dataModule = {
       const many = names * Math.max(1, roles.vals.length);
       if (name !== null && many < 80 && (CROWD.has(S.chart) || FIELD.includes(S.chart))) {
         // o primeiro desenho da tabela da pessoa é um que se lê: nomes e números na arte
-        S.chart = roles.name >= 0 && table.cols[roles.name].type === 'date' ? 'columns' : 'bars';
+        const when = roles.name >= 0 && (table.cols[roles.name].type === 'date' || areaOfTime([...new Set(table.rows.map((r) => r[roles.name]))]));
+        S.chart = !when ? 'bars' : roles.group >= 0 || names > 24 ? 'line' : 'columns';
         S.opts = { values: true };
         S.look = '';
         // e limpo: brilho, granulado e textura são escolha da pessoa, nos Visuais prontos e em Efeitos
@@ -554,14 +573,14 @@ export const dataModule = {
       ];
       const scale = scaleEls();
       if (scale.length) els.push(fold('d-scale', tl('scaleT'), () => scale));
-      els.push(fold('d-order', tl('orderT'), orderEls, S.prep.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: rawTable().rows.length.toLocaleString(getLang()) }) : ''));
+      els.push(fold('d-order', tl(canSort() ? 'orderT' : 'mathT'), orderEls, S.prep.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: rawTable().rows.length.toLocaleString(getLang()) }) : ''));
       return createSection(tl('source'), els, { id: 'source' });
     }
     function tableEls() {
       const raw = rawTable();
       const now = tableNow();
       const cols = raw.cols.map((c, i) => ({ value: i, label: c.name || `${tl('column')} ${i + 1}` }));
-      const roles = rolesOf(raw, mapNow());
+      const roles = rolesOf(S.prep.flip ? raw : now, mapNow());
       const sampleSel = createSelect({
         label: tl('sample'),
         value: S.data ? 'own' : S.sample,
@@ -569,6 +588,7 @@ export const dataModule = {
         onChange: (v) => {
           if (v === 'own') return;
           history.record();
+          born = null;
           Object.assign(S, { data: '', sample: v, auto: false, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep, edits: {} });
           if (tryChart(S.chart)) S.chart = Object.keys(CHARTS).find((c) => CHARTS[c].sample === v && !tryChart(c)) || S.chart;
           open.family = familyOf(S.chart);
@@ -579,7 +599,15 @@ export const dataModule = {
       const row = make('div', 'da-two', createButton({ label: tl('edit'), onClick: () => openSheet(rawTable(), (table) => useTable(table, S.data ? null : '')) }).el, createButton({ label: tl('upload'), onClick: () => picker.click() }).el);
       const lang = getLang();
       const size = S.prep.filters.length ? tl('kept', { n: now.rows.length.toLocaleString(lang), all: raw.rows.length.toLocaleString(lang) }) : tl('size', { r: raw.rows.length.toLocaleString(lang), c: raw.cols.length });
-      const remap = (k, v) => (history.record(), (S.map = { ...mapNow(), [k]: v }), buildSidebar(), update());
+      const remap = (k, v) => {
+        history.record();
+        const seen = (map) => frameOf(S.prep.flip ? raw : now, { map, wide: 60, lang }).pivot;
+        const was = seen(mapNow());
+        S.map = { ...mapNow(), [k]: v };
+        // sem os grupos cabem várias colunas, mas só continua a que já estava na arte
+        if (k !== 'vals' && was && !S.map.vals.length && !seen(S.map)) S.map.vals = roles.vals.slice(0, 1);
+        (buildSidebar(), update());
+      };
       const els = [sampleSel, row, make('p', 'da-size', size), hint(tl('files'))];
       if (raw.cols.length > 1) els.push(createSelect({ label: tl('name'), value: mapNow().name >= 0 ? mapNow().name : -1, options: [{ value: -1, label: `${tl('auto')}: ${raw.cols[roles.name]?.name || tl('none')}` }, ...cols], onChange: (v) => remap('name', +v) }).el);
       if (raw.cols.length > 2) els.push(createSelect({ label: tl('group'), value: mapNow().group, options: [{ value: -1, label: `${tl('auto')}: ${raw.cols[roles.group]?.name || tl('none')}` }, { value: -2, label: tl('none') }, ...cols], onChange: (v) => remap('group', +v) }).el);
@@ -623,12 +651,13 @@ export const dataModule = {
       return els;
     }
 
+    const canSort = () => (uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart);
     function orderEls() {
       const raw = rawTable();
       const p = S.prep;
       const put = (k, v) => (history.record(), (p[k] = v), buildSidebar(), update(), eng.replay());
       const els = [];
-      if ((uses('sort') || isArt()) && alive('sort') && !['range', 'gel'].includes(S.chart)) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
+      if (canSort()) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
       if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
       p.filters.forEach((f, i) => {
         const kind = raw.cols[f.c]?.type || 'text';
@@ -728,6 +757,10 @@ export const dataModule = {
         if (!q.length) return;
         const fits = (text) => q.every((w) => plainText(text).includes(w));
         const charts = FAMILIES.flatMap(([fam, ids]) => ids.filter((id) => fits(`${id} ${chartName(id)} ${tl('f_' + fam)} ${CHART_WORDS[id] || ''}`)));
+        // o nome igual ao que foi escrito vem primeiro, depois os que começam com ele
+        const typed = q.join(' ');
+        const rank = (id) => ((n) => (n === typed || id === typed ? 0 : n.startsWith(typed) ? 1 : n.includes(typed) ? 2 : 3))(plainText(chartName(id)));
+        charts.sort((a, b) => rank(a) - rank(b));
         const looks = LOOK_GROUPS.flatMap(([, ids]) => ids).filter((id) => fits(VISUALS.find(([x]) => x === id).slice(0, 3).join(' ')));
         if (charts.length) found.append(make('span', 'control-label', tl('pk_charts')), make('div', 'da-tiles', ...charts.map(chartTile)));
         if (looks.length) found.append(make('span', 'control-label', tl('pk_looks')), looksGrid(looks));
@@ -799,8 +832,12 @@ export const dataModule = {
       const worn = S.look;
       S.chart = id;
       S.look = '';
-      S.edits = Object.fromEntries(Object.entries(S.edits).filter(([k]) => ['title', 'sub', 'source'].includes(k)));
+      // o que a pessoa escreveu e a cor de cada item seguem; o lugar e o tamanho eram do outro gráfico
+      const heads = ['title', 'sub', 'source'];
+      const kept = ({ t, c, f, w, g }) => Object.fromEntries(Object.entries({ t, c, f, w, g }).filter(([, v]) => v != null));
+      S.edits = Object.fromEntries(Object.entries(S.edits).map(([k, e]) => [k, heads.includes(k) ? e : kept(e)]).filter(([, e]) => Object.keys(e).length));
       if (!S.data && (S.auto || tryChart(id))) {
+        S.edits = Object.fromEntries(Object.entries(S.edits).filter(([k]) => heads.includes(k)));
         S.sample = CHARTS[id].sample;
         S.map = { name: -1, group: -1, vals: [] };
         if (S.title == null) S.prep = D.fresh().prep;
@@ -876,7 +913,7 @@ export const dataModule = {
       const many = new Set(colorsNow()[1].map((c) => (typeof c === 'string' ? c : c.color))).size;
       // tudo de uma cor só: a quantidade não mudaria nada
       const single = !isArt() && ['flat', 'fade'].includes(fillKind()) && parts().inks === 1 && !parts().native;
-      if (many > 1) els.push(firstColor(), single ? '' : whole('colorN', tl('colorN'), (v) => (v ? String(v) : String(many)), { rule: [1, many, 1], get: () => opt('colorN') || many, put: (v) => set('colorN', v === many ? 0 : v), def: many, soft: true }));
+      if (many > 1) els.push(firstColor(), ...(single ? [] : [whole('colorN', tl('colorN'), (v) => (v ? String(v) : String(many)), { rule: [1, many, 1], get: () => opt('colorN') || many, put: (v) => set('colorN', v === many ? 0 : v), def: many, soft: true })]));
       add('colorBy', () => choose('colorBy', tl('colorBy'), D.OPTS.colorBy.map((v) => ({ value: v, label: tl('k_' + v) })), true));
       add('tones', () => tabs(tl('tones'), opt('tones'), ['steps', 'blend', 'wash'].map((v) => ({ value: v, label: tl(v) })), (v) => (history.record(), set('tones', v), buildSidebar())));
       const fine = [];
@@ -1105,11 +1142,23 @@ export const dataModule = {
         buildSidebar();
       } }).el);
       const on = p.native || iconsOn();
+      if ((on && opt('icons') !== 'over') || S.chart === 'picto') els.push(hint(tl(matchMedia('(pointer: coarse)').matches ? 'oneIconTouch' : 'oneIcon')));
       if (on && (iconsOn() || alive('glyphs'))) {
         els.push(setPick());
         if (!formsShown()) els.push(iconGrid());
       }
       if (formsShown()) els.push(formsGrid());
+      if (on || formsShown()) els.push(...createShapeUpload((entry) => {
+        history.record();
+        const key = `custom:${patternState.customShapeCounter++}`;
+        patternState.customShapes = [...patternState.customShapes, { key, ...entry }];
+        // só o desenho dela: somado aos outros ele se perdia no meio
+        patternState.shapesAllowed = [key];
+        patternState.shapesByHand = true;
+        if (on) set('glyphs', 'kata');
+        buildSidebar();
+        update();
+      }, (err) => (console.error(err), showToast(t('shapeLoadErrorToast'), { kind: 'error' }))));
       if (inCells()) els.push(tabs(tl('cells'), S.cells, ['scale', 'full', 'tile'].map((v) => ({ value: v, label: tl(v) })), (v) => own('cells', v)));
       if (S.chart === 'letters') els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
       const amount = [];
@@ -1267,7 +1316,7 @@ export const dataModule = {
       const rows = setRows().filter(([k]) => !ofData(k) && !ofPlace(k) && !ofIcon(k) && !ofLight(k));
       const COUNT = ['turns', 'rills', 'levels', 'folds', 'bands', 'density'];
       rows.sort(([a], [b]) => COUNT.includes(b) - COUNT.includes(a));
-      const els = [make('p', 'da-size', chartName(S.chart))];
+      const els = [make('p', 'da-size', chartName(S.chart)), createButton({ label: tl('swapChart'), onClick: () => ((open.pick = 'charts'), (open.family = familyOf(S.chart)), (open.find = ''), openTab('da-model')) }).el];
       // só linhas: não tem área pra encher de pontos
       if (!['chord', 'parallel'].includes(S.chart) && !hasIcons() && (isArt() ? alive('cell') : !['flat', 'fade', 'photo'].includes(fillKind()))) els.push(cellSlider());
       els.push(...rows.map(([, go]) => go()));
@@ -1276,7 +1325,7 @@ export const dataModule = {
       if (!parts().native && !iconsOn() && !CHARTS[S.chart].lit) els.push(...spanFolds());
       els.push(...strokeFolds());
       // nada pra ajustar aqui com esta tabela: diz onde é, em vez de um cartão vazio
-      if (els.length === 1) els.push(make('p', 'control-hint', tl('drawElse')));
+      if (els.length === 2) els.push(make('p', 'control-hint', tl('drawElse')));
       return createSection(tl('drawT'), els, { id: 'da-draw' });
     }
 
@@ -1313,19 +1362,33 @@ export const dataModule = {
       i.dataset.field = k;
       i.value = k === 'prefix' || k === 'suffix' ? S[k] : headNow(k);
       if (area) i.rows = 2;
-      if (k === 'prefix' || k === 'suffix') i.placeholder = k === 'prefix' ? 'R$' : '%';
+      if (k === 'prefix' || k === 'suffix') i.placeholder = k === 'prefix' ? { pt: 'R$', ja: '¥' }[langNow()] || '$' : '%';
       i.addEventListener('input', () => ((S[k] = i.value), update()));
       return make('label', 'control', make('span', 'control-label', label), i);
     };
+    /** Avisa quando algum nome ou número não coube na arte, ou a letra parou antes do pedido. */
+    const fitText = () => {
+      const { names, values } = eng.fit();
+      return S.tags && ((names && opt('axis')) || (values && opt('values'))) ? tl(names && values ? 'fitBoth' : names ? 'fitNames' : 'fitValues') : '';
+    };
+    const fitNote = (say = fitText) => {
+      const p = hint('');
+      p.classList.add('da-fit');
+      p.say = say;
+      queueMicrotask(() => sayFit([p]));
+      return p;
+    };
+    const sayFit = (list = sidebar.querySelectorAll('.da-fit')) => list.forEach((p) => ((p.textContent = p.say()), (p.hidden = !p.textContent)));
     function wordEls() {
       const els = [wordSwitch('heads')];
       if (S.heads) els.push(field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit')), hint(tl(matchMedia('(pointer: coarse)').matches ? 'textTipTouch' : 'textTip')));
-      if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
+      const mine = Object.keys(S.edits).filter((k) => !k.startsWith('peça|'));
+      if (mine.length) els.push(createButton({ label: tl('restore'), onClick: () => { history.record(); for (const k of mine) delete S.edits[k]; pickText(null); buildSidebar(); update(); } }).el);
       return els;
     }
     function numberEls() {
       const els = [wordSwitch('tags')];
-      if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')));
+      if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), fitNote(), flip('short', tl('short')), tabs(tl('decimals'), opt('decimals'), D.OPTS.decimals.map((v) => ({ value: v, label: v === 'auto' ? tl('auto') : v })), (v) => (history.record(), set('decimals', v))));
       if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.text = 'name'), openTab('da-fonts')) }).el);
       return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
     }
@@ -1448,7 +1511,10 @@ export const dataModule = {
         which,
         ...(['title', 'sub', 'source'].includes(k) ? [field(k, tl('toWrite'), 300, k !== 'source')] : []),
         ...fontPicker(S[font], k === 'title' || !S.font ? 'Space Grotesk' : tl('auto'), setFont, k === 'title' ? opt('titleWeight') : 400),
-        ...HAS[k].map((x) => build[x]()),
+        ...HAS[k].map((x) => build[x]()).flatMap((el, i) => (i || !['name', 'num'].includes(k) ? [el] : [el, fitNote(() => {
+          const got = eng.fit().room[k];
+          return got && got < opt(k + 'Size') * 0.97 ? tl('fitSize', { n: Math.round(got * 100) }) : fitText();
+        })])),
         fold('t-all', tl('allTexts'), () => [
           createSelect({ label: tl('edFont'), value: S.font, options: fontList('Space Grotesk'), onChange: (v) => (history.record(), (S.font = v), buildSidebar(), update()) }).el,
           slide('textSize', tl('edSize'), { soft: true }),
@@ -1807,7 +1873,7 @@ export const dataModule = {
       if (saving) return;
       saving = true;
       try {
-        await saveImage(await eng.exportPNG(getPngSize(), { clear: wantsClear() }), `kata-dataviz-${S.chart}.png`);
+        await saveImage(await eng.exportPNG(getPngSize(), { clear: wantsClear() }), `${nameNow()}.png`);
         flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -1831,7 +1897,7 @@ export const dataModule = {
       try {
         const res = await eng.recordLoop(videoSize(ratioNow()), (p) => recLabel(tl('rec', { n: Math.round(p * 100) })));
         if (res) {
-          downloadBlob(res.blob, `kata-dataviz-${S.chart}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+          downloadBlob(res.blob, `${nameNow()}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
           flashExportSuccess(recBtn.el);
         }
       } catch (err) {
@@ -1861,7 +1927,7 @@ export const dataModule = {
         label: 'SVG',
         onClick: async () => {
           try {
-            await saveVector(await eng.exportSVG(isClear()), `kata-dataviz-${S.chart}.svg`, S);
+            await saveVector(await eng.exportSVG(isClear()), `${nameNow()}.svg`, S);
             flashExportSuccess(svgBtn.el);
           } catch (err) {
             console.error(err);
@@ -1869,13 +1935,13 @@ export const dataModule = {
           }
         },
       });
-      const gifBtn = createGifButton({ canvas: () => canvas, name: () => `kata-dataviz-${S.chart}`, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
+      const gifBtn = createGifButton({ canvas: () => canvas, name: nameNow, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
       const dock = createDock({ history, lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
       sidebar.append(dock);
       exportSection = createExportSection({
         ratio: ratioNow, video: true, toTexture: (long) => eng.exportPNG(long), clear: true,
         extra: createOuts({
-          eng, name: () => `kata-dataviz-${S.chart}`, table: tableNow, size: (long) => sizeFor(ratioNow(), long), seconds: () => S.seconds, moving: () => true,
+          eng, name: nameNow, table: tableNow, size: (long) => sizeFor(ratioNow(), long), seconds: () => S.seconds, moving: () => true,
           info: () => ({ ratio: ratioNow(), bg: eng.inkOf('bg'), fg: eng.inkOf('fg'), title: headNow('title'), sub: headNow('sub'), source: headNow('source') }),
           record: async () => (setMoving(), (await eng.recordLoop(videoSize(ratioNow()), null, true))?.blob),
         }),
@@ -2037,12 +2103,35 @@ export const dataModule = {
         if (both) rows.push(tabs(tl('pieceWho'), where, [{ value: 'o', label: tl('pieceThis') }, { value: 'n', label: tl('pieceAll')(name) }, { value: 'g', label: tl('pieceAll')(group) }], (v) => pickPiece(m, y, v)));
         const dots = inkDots(e.c == null ? 'auto' : typeof e.c === 'number' ? 'c' + e.c : e.c, (v) => (put({ c: v === 'auto' ? null : v === 'fg' ? v : Number(v.slice(1)) }), again()));
         rows.push(make('div', 'control', make('span', 'control-label', tl('edColor')), dots));
-        if (m.k === 'glyph') rows.push(createIconSelect({
-          label: tl('pieceIcon'), value: e.t || '',
-          options: [{ value: '', label: tl('auto'), renderIcon: () => symbolIcon(m.kind) }, ...D.SYMBOLS.map((k) => ({ value: k, label: symbolName(k), renderIcon: () => symbolIcon(k) }))],
-          onChange: (v) => (history.record(), put({ t: v || null }), again()),
-        }).el);
-        if (S.edits[id]) rows.push(button(tl('back'), () => (history.record(), delete S.edits[id], update(), again())));
+        const forms = m.k === 'tile' && !m.art;
+        if (m.k === 'glyph' || forms) {
+          // a grade fica dentro do cartão: um menu suspenso aqui pulava de lugar e era cortado
+          const box = make('div', 'da-picks');
+          box.setAttribute('role', 'group');
+          box.setAttribute('aria-label', tl('pieceIcon'));
+          for (const k of ['', ...D.SYMBOLS.filter((k) => !forms || k.startsWith('k:'))]) {
+            const b = make('button', 'da-rung' + ((e.t || '') === k ? ' is-on' : ''), ...(k ? [symbolIcon(k)] : [make('span', '', tl('auto'))]));
+            b.type = 'button';
+            if (!k) b.classList.add('is-auto');
+            b.title = k ? symbolName(k) : tl('auto');
+            b.setAttribute('aria-label', b.title);
+            b.setAttribute('aria-pressed', String((e.t || '') === k));
+            b.addEventListener('click', () => {
+              const at = box.scrollTop;
+              history.record();
+              put({ t: k || null });
+              again();
+              const next = bar.querySelector('.da-picks');
+              if (next) next.scrollTop = at;
+            });
+            box.append(b);
+          }
+          rows.push(make('div', 'control', make('span', 'control-label', tl('pieceIcon')), box));
+        }
+        // o botão fica sempre no lugar: aparecer depois empurrava os ícones debaixo do dedo
+        const undo = button(tl('back'), () => (history.record(), delete S.edits[id], update(), again()));
+        undo.disabled = !S.edits[id];
+        rows.push(undo);
       } else rows.push(make('p', 'control-hint', tl('pieceLight')), button(tl('piecePalette'), () => (dropPiece(), openTab('colors'))));
       bar.replaceChildren(...rows);
       bar.hidden = false;
@@ -2058,6 +2147,7 @@ export const dataModule = {
     function backHead(id) {
       if (!S.data) S[id] = null;
       else if (id === 'title' && born) S.title = born;
+      else if (id === 'sub' && born) S.sub = null;
       for (const k of ['Size', 'Weight', 'Gap', 'Lead', 'Wide', 'Align', 'C']) delete S.opts[id + k];
       if (id === 'title') delete S.opts.align;
       S[fontKey(id)] = D.fresh()[fontKey(id)];
@@ -2229,8 +2319,11 @@ export const dataModule = {
       buildSidebar();
       update();
     });
+    // o ícone enviado chega um instante depois: redesenha com ele
+    const offOwn = onOwnReady(() => (buildSidebarSoon(), update()));
     me.end = () => {
       bar.remove();
+      offOwn();
       offLang();
       offKeys();
       history.destroy();

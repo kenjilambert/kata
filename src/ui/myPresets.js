@@ -7,8 +7,8 @@ import { showToast } from './toast.js';
 import { READY, READY_GROUPS } from './readyPresets.js';
 
 const L = {
-  pt: { pick: 'Meus presets', any: 'Preset', kata: 'Do Kata', mine: 'Meus', rename: 'Nome do preset', none: 'Escolher', save: 'Salvar', first: 'Salvar preset', del: 'Apagar', name: 'Meu preset {n}', saved: 'Preset salvo', full: 'Não coube. Apaga um preset antigo.' },
-  en: { pick: 'My presets', any: 'Preset', kata: 'From Kata', mine: 'Mine', rename: 'Preset name', none: 'Choose', save: 'Save', first: 'Save preset', del: 'Delete', name: 'My preset {n}', saved: 'Preset saved', full: "It didn't fit. Delete an old preset." },
+  pt: { pick: 'Meus presets', any: 'Preset', kata: 'Do Kata', mine: 'Meus', rename: 'Nome do preset', none: 'Escolher', save: 'Salvar preset', first: 'Salvar preset', del: 'Apagar', name: 'Meu preset {n}', saved: 'Preset salvo', full: 'Não coube. Apaga um preset antigo.' },
+  en: { pick: 'My presets', any: 'Preset', kata: 'From Kata', mine: 'Mine', rename: 'Preset name', none: 'Choose', save: 'Save preset', first: 'Save preset', del: 'Delete', name: 'My preset {n}', saved: 'Preset saved', full: "It didn't fit. Delete an old preset." },
 };
 const tl = (k) => words(L)[k];
 
@@ -117,6 +117,8 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
           if (!store([...list, { name, snap: capture() }])) return;
           sel = `m:${list.length - 1}`;
           rebuild();
+          // já com o nome na mão pra trocar (no celular o teclado taparia tudo)
+          if (matchMedia('(hover: hover)').matches) document.querySelector('.mp-name input')?.select();
           showToast(tl('saved'), { kind: 'success' });
         },
       }),

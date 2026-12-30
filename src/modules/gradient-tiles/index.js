@@ -16,7 +16,7 @@ import { createPatternColors, createPatternBackground, createPatternTheme } from
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
@@ -50,7 +50,7 @@ const L = {
     smoothOn: 'Liso, sem formas', knots: 'Cores na imagem', knotHint: 'Arraste os pontos na imagem. Dois cliques no vazio criam outro.', look: 'Começar de', l_beams: 'Feixes', l_horizon: 'Horizonte', l_sun: 'Sol', l_silk: 'Seda', l_cross: 'Cruz de luz', l_spots: 'Manchas',
     addKnot: 'Adicionar', dot: 'Ponto', line: 'Linha', arc: 'Arco', ring: 'Anel', beam: 'Feixe', kind: 'Desenho', reach: 'Alcance', turn: 'Ângulo', long: 'Comprimento', wide: 'Abertura', ringSize: 'Tamanho do anel', knotColor: 'Cor', ground: 'Fundo', del: 'Apagar', meshSoft: 'Suavidade', swap: 'Trocar as cores', spread: 'Espalhar', fromPhoto: 'Pegar de uma foto', showKnots: 'Mostrar os pontos', badPhoto: 'Não deu pra abrir essa foto',
     bands: 'Número de faixas', cx: 'Centro X', cy: 'Centro Y', tone: 'Claro e escuro', contrast: 'Contraste', balance: 'Mais vazio ou mais cheio',
-    levels: 'Níveis', smooth: 'Contínuo', jitter: 'Grão', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Células vazias', soft: 'Misturar as cores',
+    levels: 'Níveis', smooth: 'Contínuo', jitter: 'Tamanhos variados', minSize: 'Tamanho mínimo', flip: 'Inverter os tamanhos', colorLoop: 'Repete as cores', empty: 'Células vazias', soft: 'Misturar as cores',
     motion: 'Movimento', lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
     form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed', mesh: 'Mesh',
@@ -62,12 +62,12 @@ const L = {
     smoothOn: 'Smooth, no shapes', knots: 'Colors on the image', knotHint: 'Drag the points on the image. Double-click an empty spot to add one.', look: 'Start from', l_beams: 'Beams', l_horizon: 'Horizon', l_sun: 'Sun', l_silk: 'Silk', l_cross: 'Cross of light', l_spots: 'Spots',
     addKnot: 'Add', dot: 'Point', line: 'Line', arc: 'Arc', ring: 'Ring', beam: 'Beam', kind: 'Shape', reach: 'Reach', turn: 'Angle', long: 'Length', wide: 'Spread', ringSize: 'Ring size', knotColor: 'Color', ground: 'Background', del: 'Delete', meshSoft: 'Softness', swap: 'Swap the colors', spread: 'Scatter', fromPhoto: 'Take from a photo', showKnots: 'Show the points', badPhoto: "Couldn't open that photo",
     bands: 'Number of bands', cx: 'Center X', cy: 'Center Y', tone: 'Light and dark', contrast: 'Contrast', balance: 'Emptier or fuller',
-    levels: 'Levels', smooth: 'Smooth', jitter: 'Grain', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
+    levels: 'Levels', smooth: 'Smooth', jitter: 'Size variation', minSize: 'Smallest size', flip: 'Flip the sizes', colorLoop: 'Repeat the colors', empty: 'Empty cells', soft: 'Blend the colors',
     motion: 'Motion', lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => words(L)[k];
 
-const LOOP_SECONDS = 6;
+const LOOP_SECONDS = 6; // o de fábrica; a peça guarda o dela (gradientState.secs)
 
 // o que o Gradiente usa da receita compartilhada (o resto é gradientState).
 // Tema e cores entram porque a Sorte troca o tema: o Voltar devolve tudo.
@@ -123,6 +123,7 @@ const gradientState = {
   // vazio. Os formatos fixos continuam ali pra exportar em proporção certa.
   format: 'full',
   ratio: EXPORT_FRAME_RATIOS.square,
+  secs: LOOP_SECONDS,
   shapeScale: 1,
   scale: 1,
   turbulence: 0.5,
@@ -167,6 +168,7 @@ function cleanGradientLink(snap, themes) {
       resolution: num('resolution', 8, 96, true),
       format: fixed ? g.format : 'full',
       ratio: fixed ? EXPORT_FRAME_RATIOS[g.format] : gradientState.ratio,
+      secs: Number.isFinite(g.secs) ? Math.min(30, Math.max(1, Math.round(g.secs))) : LOOP_SECONDS,
       shapeScale: num('shapeScale', 0.05, 3),
       scale: num('scale', 0.05, 6),
       turbulence: num('turbulence', 0, 4),
@@ -375,7 +377,7 @@ export const gradientTilesModule = {
     const restore = (snap) => {
       mine.clear();
       // peça de antes do mesh não traz os pontos nem o liso
-      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, { smooth: false, meshSoft: TONE.meshSoft }, structuredClone(snap.g), { mesh: cleanMesh(snap.g.mesh) });
+      if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, { smooth: false, secs: LOOP_SECONDS, meshSoft: TONE.meshSoft }, structuredClone(snap.g), { mesh: cleanMesh(snap.g.mesh) });
       restorePattern(snap?.p);
       buildSidebar();
       applyOptions();
@@ -383,11 +385,11 @@ export const gradientTilesModule = {
     const mine = createMyPresets({
       id: 'gradient',
       wear([, , , theme, { meshSeed, mesh, ...over }, shapes]) {
-        const { format, ratio, seed } = gradientState;
+        const { format, ratio, seed, secs } = gradientState;
         applyTheme(theme, themes);
         if (shapes) patternState.shapesAllowed = shapes;
         colorsFromTheme();
-        Object.assign(gradientState, structuredClone(FRESH), { format, ratio, seed, colors: gradientState.colors }, over);
+        Object.assign(gradientState, structuredClone(FRESH), { format, ratio, seed, secs, colors: gradientState.colors }, over);
         if (mesh) gradientState.mesh = cleanMesh(mesh);
         else if (meshSeed) gradientState.mesh = rollMesh(createRng(meshSeed), Math.max(2, gradientState.colors.length));
         applyOptions();
@@ -615,7 +617,7 @@ export const gradientTilesModule = {
       if (savingPng) return;
       savingPng = true;
       try {
-        await saveImage(await eng.exportPNG(getPngSize(), { clear: wantsClear() }), 'kata-gradiente.png');
+        await saveImage(await eng.exportPNG(getPngSize(), { clear: wantsClear() }), `${fileName(t('tabGradient'))}.png`);
         flashExportSuccess(pngButton.el);
       } catch (err) {
         console.error(err);
@@ -633,12 +635,12 @@ export const gradientTilesModule = {
 
     async function handleLoopClick() {
       if (eng.isBusy()) return;
-      const job = eng.recordLoop(LOOP_SECONDS);
+      const job = eng.recordLoop(gradientState.secs);
       paintLoopButton();
       try {
         const result = await job;
         if (result) {
-          downloadBlob(result.blob, `kata-gradiente-loop.${extensionForMimeType(result.mimeType)}`);
+          downloadBlob(result.blob, `${fileName(t('tabGradient'), 'loop')}.${extensionForMimeType(result.mimeType)}`);
           flashExportSuccess(loopButton.el);
         }
       } catch (err) {
@@ -658,7 +660,7 @@ export const gradientTilesModule = {
         // o formato fica preso enquanto grava: agora vale o que foi escolhido
         if (engine === eng) applyOptions();
         if (result?.blob) {
-          downloadBlob(result.blob, `kata-gradiente.${extensionForMimeType(result.mimeType)}`);
+          downloadBlob(result.blob, `${fileName(t('tabGradient'))}.${extensionForMimeType(result.mimeType)}`);
           flashExportSuccess(recordButton.el);
         }
         return;
@@ -692,7 +694,7 @@ export const gradientTilesModule = {
       gifButton.el.querySelector('.control-button-label').textContent = t('videoGifButton');
       gifButton.el.classList.remove('vt-recording');
       if (blob) {
-        downloadBlob(blob, 'kata-gradiente.gif');
+        downloadBlob(blob, `${fileName(t('tabGradient'))}.gif`);
         flashExportSuccess(gifButton.el);
       }
     }
@@ -917,13 +919,13 @@ export const gradientTilesModule = {
       const svgButton = createButton({
         label: 'SVG',
         onClick: async () => {
-          await saveVector(await eng.exportSVG(isClear()), 'kata-gradiente.svg', gradientState);
+          await saveVector(await eng.exportSVG(isClear()), `${fileName(t('tabGradient'))}.svg`, gradientState);
           flashExportSuccess(svgButton.el);
         },
       });
       const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
       sidebar.appendChild(dock);
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el] });
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el], seconds: () => gradientState.secs, length: [gradientState.secs, (v) => ((gradientState.secs = v), history.recordSoon())] });
       sidebar.appendChild(exportSection.el);
       arrangePanel(sidebar, createSection);
       history.refresh();
@@ -996,7 +998,7 @@ export const gradientTilesModule = {
       const eng = engine;
       if (eng.isRecording()) {
         eng.stopRecording()
-          .then((r) => r?.blob?.size && downloadBlob(r.blob, `kata-gradiente.${extensionForMimeType(r.mimeType)}`))
+          .then((r) => r?.blob?.size && downloadBlob(r.blob, `${fileName(t('tabGradient'))}.${extensionForMimeType(r.mimeType)}`))
           .catch((err) => console.error(err))
           .finally(() => eng.destroy());
       } else eng.destroy();

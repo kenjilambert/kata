@@ -66,7 +66,7 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
-  'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.bars, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
+  'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.shapes, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
@@ -155,12 +155,19 @@ function mountSheet(panel, id) {
   const top = make('div', 'pp-bar');
   const press = (sel) => panel.querySelector('.ob-dock ' + sel)?.click();
   let undo, redo, saveBtn;
+  const stopOf = () => [...panel.querySelectorAll('.vt-recording')].find((b) => /parar|stop|停止/i.test(b.textContent));
   function buildTop() {
     grab.setAttribute('aria-label', pick(['Fechar menu', 'Close menu']));
     undo = iconOnly(PHONE_ICON.undo, tl('undo'), () => press('.kh-back'));
     redo = iconOnly(PHONE_ICON.redo, tl('redo'), () => press('.kh-forward'));
     saveBtn = make('button', 'pp-out', tl('save'));
-    saveBtn.addEventListener('click', () => (tops.delete('save'), show(open === 'save' ? null : 'save'))); // abre sempre no topo
+    saveBtn.addEventListener('click', () => {
+      // gravação que a pessoa mesma termina: um toque para e baixa
+      const stop = stopOf();
+      if (stop) return void stop.click();
+      tops.delete('save'); // abre sempre no topo
+      show(open === 'save' ? null : 'save');
+    });
     const star = panel.querySelector('.ob-dock .dk-star svg')?.outerHTML;
     top.replaceChildren(...[undo, redo, star && iconOnly(star, tl('lucky'), () => press('.dk-star'), 'pp-star'), saveBtn].filter(Boolean));
   }
@@ -412,12 +419,13 @@ function mountSheet(panel, id) {
   const sayRec = () => {
     if (!saveBtn) return;
     const on = !!panel.querySelector('.vt-recording, .ob-dock .is-busy');
-    if (on === saveBtn.classList.contains('is-rec')) return;
+    const text = stopOf() ? pick(['Parar', 'Stop']) : on ? pick(['Gravando', 'Recording']) : tl('save');
+    if (text === saveBtn.textContent) return;
     saveBtn.classList.toggle('is-rec', on);
-    saveBtn.textContent = on ? pick(['Gravando', 'Recording']) : tl('save');
+    saveBtn.textContent = text;
   };
   const recs = new MutationObserver(sayRec);
-  recs.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  recs.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
   const mo = new MutationObserver(apply);
   mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   const ro = new ResizeObserver(() => (fit(), more()));

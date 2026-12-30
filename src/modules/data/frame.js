@@ -5,15 +5,53 @@ import { dayOf, isoOf } from './parse.js';
 const LONG = { pt: 'Outros', en: 'Others' };
 const uniq = (list) => [...new Set(list)];
 
+const TIME_NAME = /^(anos?|years?|m[êe]s|meses|months?|datas?|dates?|dias?|days?|semanas?|weeks?|trimestres?|quarters?|per[íi]odos?|periods?|safra|年|月|年度|年月|日付|日|週|四半期|時期|期間)$/i;
+const told = new WeakMap();
+/** O que dá pra saber de cada coluna de texto da tabela da pessoa: quantos nomes, se é tempo, se é comentário. */
+function readCols(table) {
+  if (told.has(table)) return told.get(table);
+  const list = table.cols.map((c, i) => {
+    if (c.type === 'num') return null;
+    const all = table.rows.map((r) => r[i]).filter((v) => v != null && String(v).trim() !== '');
+    const kinds = [...new Set(all.map(String))];
+    const long = kinds.reduce((a, v) => a + v.length, 0) / (kinds.length || 1);
+    return {
+      n: kinds.length,
+      thin: all.length < table.rows.length * 0.7, // quase vazia
+      note: long > 32 || kinds.some((v) => v.length > 90), // comentário solto
+      once: kinds.length === all.length, // cada linha com o seu
+      time: c.type === 'date' || TIME_NAME.test(String(c.name).trim()) || areaOfTime(kinds),
+    };
+  });
+  told.set(table, list);
+  return list;
+}
+/** Nome e grupo da tabela da pessoa: o tempo vira nome, e coluna quase vazia ou comentário nunca vira cor. */
+function guess(table, texts, dates) {
+  const info = readCols(table);
+  const words = [...texts, ...dates].sort((a, b) => a - b);
+  const first = texts.find((i) => !info[i].thin && !info[i].note) ?? texts[0] ?? dates[0] ?? -1;
+  const time = words.find((i) => info[i].time && !info[i].thin && info[i].n > 1) ?? -1;
+  const name = time >= 0 && first >= 0 && !info[first].time && !info[first].once ? time : first;
+  const group = (now) => words.find((i) => {
+    const c = info[i];
+    if (i === now || c.thin || c.note || c.n < 2 || c.n > 8 || c.n >= table.rows.length * 0.7) return false;
+    return !c.time || (info[now]?.time && c.n <= 6);
+  }) ?? -1;
+  return { name, group };
+}
+
 /** Papéis das colunas. map: { name, group, vals } em números de coluna; -1 = automático, -2 = nenhum. */
 export function rolesOf(table, map = {}) {
   const { cols, rows } = table;
   const of = (t) => cols.map((c, i) => (c.type === t ? i : -1)).filter((i) => i >= 0);
   const [nums, texts, dates] = [of('num'), of('text'), of('date')];
   const ok = (i) => Number.isInteger(i) && i >= 0 && i < cols.length;
-  let name = ok(map.name) ? map.name : texts[0] ?? dates[0] ?? -1;
+  const own = table.own ? guess(table, texts, dates) : null;
+  let name = ok(map.name) ? map.name : own ? own.name : texts[0] ?? dates[0] ?? -1;
   let group = -1;
   if (ok(map.group)) group = map.group;
+  else if (map.group !== -2 && own) group = own.group(name);
   else if (map.group !== -2) {
     // grupo: coluna de texto que se repete, com poucas opções
     group = texts.find((i) => i !== name && ((n) => n > 1 && n <= 48 && n < rows.length * 0.7)(new Set(rows.map((r) => r[i])).size)) ?? -1;
@@ -181,7 +219,9 @@ export function linksOf(table, o = {}) {
   const roles = rolesOf(table, o.map);
   const { cols, rows } = table;
   let { name: a, group: b } = roles;
-  if (b < 0) b = roles.texts.find((i) => i !== a) ?? -1;
+  // na tabela da pessoa, comentário e coluna quase vazia não ligam ninguém
+  const info = table.own ? readCols(table) : null;
+  if (b < 0) b = roles.texts.find((i) => i !== a && !(info?.[i]?.thin || info?.[i]?.note)) ?? -1;
   if (a < 0 || b < 0) return null;
   // grupo com muitos nomes de um lado só: o fluxo sai do grupo e chega no nome
   const count = (i) => new Set(rows.map((r) => r[i])).size;

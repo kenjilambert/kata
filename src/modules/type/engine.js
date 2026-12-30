@@ -19,7 +19,7 @@ import { formsKey } from '../../core/shapeForm.js';
 import { GLYPH_W, GLYPH_H, MARK_TOP, MARK_BOTTOM, glyphFor } from './glyphs.js';
 import { createFinish2D } from '../../core/finish.js';
 import { relativeLuminance } from '../../core/color.js';
-import { WAY_SEC, pairUp, wordDelay, localProgress, travel, dropPlan, fallLoop, bestWrap, rnd } from './moves.js';
+import { WAY_SEC, pairUp, wordDelay, localProgress, travel, dropPlan, fallLoop, bestWrap, autoWrap, rnd } from './moves.js';
 
 const TAU = Math.PI * 2;
 const LOOP_SEC = 6;
@@ -58,6 +58,7 @@ export function createTypeEngine(canvas) {
   let disposed = false;
   let layerCv = null; // camada do recorte exato, reaproveitada entre quadros
   let atlasJob = null; // atlas em construção (não começa outro igual)
+  let cellNow = 0; // a casa que está valendo na tela
   let lineSet = null; // as linhas da palavra que está sendo montada (trocar de palavra)
   let lastItems = []; // o que foi desenhado na tela (pra achar a letra clicada)
   const bursts = []; // ondas soltas pelo clique
@@ -184,6 +185,24 @@ export function createTypeEngine(canvas) {
     });
   }
 
+  // texto numa linha só, sem quebra da pessoa: quebra onde a letra fica maior.
+  // O espaço do fim da linha fica, pra letra a letra não trocar de número
+  function wrapText(W, H) {
+    const text = String(opts.text || '').normalize('NFC').replace(/\r/g, '');
+    if (!opts.wrap || lineSet || oneLine() || text.includes('\n') || !text.trim()) return null;
+    const icons = opts.mode === 'icons';
+    const gapX = Math.max(0, Math.round(1 + opts.tracking / 100));
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = fontString(opts.weight, 100, opts.font);
+    const lead = opts.leading / 100;
+    return autoWrap(
+      text,
+      (l) => { const n = [...l].length; return Math.max(1, icons ? n * (GLYPH_W + gapX) - gapX : m.measureText(l).width + (n - 1) * opts.tracking * 0.1); },
+      (w, n) => (icons ? Math.min(W / w, H / (n * (GLYPH_H + 3))) : Math.min((W * 88) / w, (H * 0.88) / (n * lead - (lead - 1))))
+    );
+  }
+  const bare = (l) => (lineSet ? l.trimEnd() : l);
+
   // escreve o texto numa máscara; devolve alfa + onde cada letra caiu
   // repetindo: o tamanho da letra pela altura da fileira, e a largura do
   // ladrilho = a palavra + um respiro (a fileira emenda sem costura)
@@ -224,7 +243,7 @@ export function createTypeEngine(canvas) {
     const padY = H * 0.06;
     // tamanho: 100% = o maior que cabe na largura e na altura
     x.font = fontString(opts.weight, 100, opts.font);
-    const widest = Math.max(1, ...ls.map((l) => x.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100));
+    const widest = Math.max(1, ...ls.map(bare).map((l) => x.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100));
     let px = Math.min(((W - padX * 2) / widest) * 100, (H - padY * 2) / (ls.length * lead - (lead - 1))) * (opts.size / 100);
     px = force ? force.px : Math.max(4, px);
     x.font = fontString(opts.weight, px, opts.font);
@@ -243,7 +262,7 @@ export function createTypeEngine(canvas) {
     let gi = 0;
     ls.forEach((line, li) => {
       const glyphs = [...line];
-      const w = x.measureText(line).width + Math.max(0, glyphs.length - 1) * track;
+      const w = x.measureText(bare(line)).width + Math.max(0, [...bare(line)].length - 1) * track;
       let sx = force ? padX : opts.align === 'left' ? padX : opts.align === 'right' ? W - padX - w : (W - w) / 2;
       const row = [];
       // na troca com fileiras, a palavra curta se repete dentro do ladrilho
@@ -366,7 +385,16 @@ export function createTypeEngine(canvas) {
     const bgOn = bgPattern() !== 'none';
     const out = { W, H, k, cells: [], mask: null, c: 0, totalChars: 1, lines: 1 };
     if (mode === 'icons') return opts.fit ? buildIconsFit(out, bgOn) : buildIcons(out, bgOn, share);
-    const c = Math.max(3, Math.min(opts.cell * k, share?.cell || Infinity));
+    // ninguém escolheu o tamanho da casa: texto comprido usa casa menor, pra ler
+    let own = opts.cell * k;
+    if (opts.cellAuto && !share && !oneLine()) {
+      // kana, kanji e minúscula têm traço mais junto: pedem mais casas
+      const all = lines().join('');
+      const fits = wordCell(W, H, null, /[\u3040-\u30ff\u3400-\u9fff]/.test(all) ? 15 : /\p{Ll}/u.test(all) ? 12 : 8);
+      if (own > fits) own = Math.max(2 * k, fits);
+    }
+    const c = Math.max(3, Math.min(own, share?.cell || Infinity));
+    if (k === 1 && !share) cellNow = c;
     out.c = c;
     const blur = mode === 'tone' ? (opts.glow / 100) * c * 1.3 : 0;
     let force = null;
@@ -543,7 +571,7 @@ export function createTypeEngine(canvas) {
     const gs = ls.map((l) => l.map((ch) => glyphFor(ch)));
     const gapX = Math.max(0, Math.round(1 + opts.tracking / 100));
     const gapY = Math.max(1, Math.round(2 * (opts.leading / 100)));
-    const lineCols = ls.map((l) => Math.max(1, l.length * (GLYPH_W + gapX) - gapX));
+    const lineCols = lines().map((l) => Math.max(1, [...bare(l)].length * (GLYPH_W + gapX) - gapX));
     const tops = gs.map((l) => (l.some((g) => g.top) ? MARK_TOP : 0));
     const bots = gs.map((l) => (l.some((g) => g.bottom) ? MARK_BOTTOM : 0));
     const lineY = [];
@@ -626,7 +654,7 @@ export function createTypeEngine(canvas) {
     const { ls, gs, gapX } = iconGrid();
     const box = fitBox(W, H, gs.length);
     const marks = gs.map((l) => [l.some((g) => g.top) ? MARK_TOP : 0, l.some((g) => g.bottom) ? MARK_BOTTOM : 0]);
-    const natCols = gs.map((l) => Math.max(1, l.length * (GLYPH_W + gapX) - gapX));
+    const natCols = lines().map((l) => Math.max(1, [...bare(l)].length * (GLYPH_W + gapX) - gapX));
     const nat = gs.map((_, li) => (box.w / natCols[li]) * (GLYPH_H + marks[li][0] + marks[li][1]));
     const { k, cap } = fitStretch(nat, box.h - box.gap * (gs.length - 1));
     // quais fileiras (ou colunas) repetir: as que não são barra da letra
@@ -706,13 +734,13 @@ export function createTypeEngine(canvas) {
   // ---------- trocar de palavra ----------
   // a maior casa em que a palavra ainda se lê (9 casas de altura por letra):
   // na mesma lista tem palavra curta e comprida, e a comprida virava borrão
-  function wordCell(W, H, fit) {
-    const N = 9;
+  function wordCell(W, H, fit, many = 9) {
+    const N = many;
     if (fit) return (fit.px * 0.7) / N;
     const x = document.createElement('canvas').getContext('2d');
     x.font = fontString(opts.weight, 100, opts.font);
     const ls = lines();
-    const wide = ls.map((l) => Math.max(1, x.measureText(l).width + Math.max(0, [...l].length - 1) * opts.tracking * 0.1));
+    const wide = ls.map(bare).map((l) => Math.max(1, x.measureText(l).width + Math.max(0, [...l].length - 1) * opts.tracking * 0.1));
     if (opts.fit) {
       const box = fitBox(W, H, ls.length);
       const nat = wide.map((w) => (box.w / w) * 72);
@@ -1541,12 +1569,20 @@ export function createTypeEngine(canvas) {
     L.cells.push(...extra);
   }
 
+  function wrapped(W, H, k) {
+    lineSet = wrapText(W, H);
+    try {
+      return build(W, H, k);
+    } finally {
+      lineSet = null;
+    }
+  }
   function getLayout(W, H, k = 1, only = null) {
     const rows = opts.repeat ? Math.max(1, opts.rows | 0) : 1;
     const sig = `${W}x${H}x${k}x${rows}`;
     if (layoutCache && layoutCache.sig === sig) return layoutCache;
     if (recLayout && recLayout.sig === sig) return recLayout;
-    const Ls = opts.wordsOn ? buildWords(W, H / rows, k, only) : [build(W, H / rows, k)];
+    const Ls = opts.wordsOn ? buildWords(W, H / rows, k, only) : [wrapped(W, H / rows, k)];
     for (const Lw of Ls) if (Lw) ((Lw.CW = W), (Lw.CH = H), (Lw.rowsN = rows));
     const L = Ls.find(Boolean);
     if (Ls.length > 1) L.flow = { Ls, trans: [], bg: null };
@@ -1626,7 +1662,7 @@ export function createTypeEngine(canvas) {
   function setOptions(o) {
     const prev = opts;
     opts = normal(o);
-    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
+    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'cellAuto', 'wrap', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
     if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = recLayout = null;
     else if (decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) {
@@ -1726,6 +1762,14 @@ export function createTypeEngine(canvas) {
     }
     return outlinePath({ data: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }, k);
   }
+
+  /** A casa que está na tela, em px do canvas (pode ser menor que a do controle). */
+  function shownCell() {
+    if (!opts || !canvas.width) return 0;
+    getLayout(canvas.width, canvas.height);
+    return cellNow || opts.cell;
+  }
+  const canWrap = () => !!opts && !opts.wordsOn && !oneLine() && !/\n/.test(String(opts.text || '').trim()) && /\S\s+\S|[\u3040-\u30ff\u3400-\u9fff]{3}/.test(String(opts.text || ''));
 
   async function exportSVG() {
     await ensureAtlas();
@@ -1884,6 +1928,8 @@ export function createTypeEngine(canvas) {
     },
     exportPNG,
     exportSVG,
+    shownCell,
+    canWrap,
     recordLoop,
     isRecording: () => !!rec,
     isAnimating: animating,

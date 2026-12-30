@@ -40,14 +40,14 @@ export const OPTS = {
   seeBy: BYS, seeLo: [0, 1], seeHi: [0, 1], seeCurve: [0.1, 8],
   plan: [0, 3, 1], wave: WAVES, force: [0, 6], smooth: true, mirror: true, tidy: [0, 1], spin: [0, 360, 1], bend: [0, 5],
   gap: [0, 0.9], round: [0, 1], sort: ['auto', 'none', 'down', 'up', 'az'], top: [0, 60, 1], agg: ['sum', 'mean', 'max', 'min', 'median', 'count'], across: ['auto', 'sum', 'mean', 'max', 'first'],
-  values: true, axis: true, legend: true, short: true, hole: [0, 0.9], weight: [0.2, 6], curve: true, zero: true, scale: ['same', 'each', 'rank'],
+  values: true, axis: true, legend: true, short: true, decimals: ['auto', '0', '1', '2'], hole: [0, 0.9], weight: [0.2, 6], curve: true, zero: true, scale: ['same', 'each', 'rank'],
   turns: [0, 40, 1], pieces: [10, 1000, 10], bins: [0, 120, 1], apart: true, soft: [0.2, 5], overlap: [0, 5], levels: [2, 40, 1], sized: true, trend: true, log: ['auto', 'yes', 'no'],
   icons: ['none', 'swap', 'over'], iconSize: [0.1, 6], iconTop: [1, 600, 1], iconC: ['auto', 'value', 'fg', 'bg'],
   jitter: [0, 3], rimW: [0, 24], rimC: ['bg', 'fg', 'self', 'next'], bare: true, lineW: [0.1, 8], lineDash: ['solid', 'dash', 'dot'], knots: [0, 5], guide: [0, 5],
   colorShift: [0, 7, 1], colorN: [0, 8, 1],
   perRow: [0, 60, 1], goal: [0, 1e12], textSize: [0.4, 3], titleSize: [0.3, 3.5], titleWeight: [300, 700, 100], titleGap: [-0.08, 0.5], align: ['l', 'c', 'r'], subSize: [0.4, 3], sourceSize: [0.4, 3], legendSize: [0.4, 3], shiftX: [-0.5, 0.5], shiftY: [-0.5, 0.5], margin: [0, 3],
 };
-const LATE = { ...TYPE_BASE, short: true, titleSize: 1, titleWeight: 700, titleGap: 0, align: 'l', subSize: 1, sourceSize: 1, legendSize: 1, shiftX: 0, shiftY: 0, margin: 1, perRow: 0 };
+const LATE = { ...TYPE_BASE, short: true, decimals: 'auto', titleSize: 1, titleWeight: 700, titleGap: 0, align: 'l', subSize: 1, sourceSize: 1, legendSize: 1, shiftX: 0, shiftY: 0, margin: 1, perRow: 0 };
 /** O valor de um ajuste agora: o da pessoa, o do gráfico ou o de fábrica. */
 export const optOf = (S, k) => S.opts[k] ?? CHARTS[S.chart]?.set?.[k] ?? LATE[k] ?? DEFAULTS[k];
 

@@ -104,7 +104,7 @@ export async function openProject(file) {
   for (const p of rest) await addToGallery({ tab: p.tab, snap: fix(p.snap), thumb: p.thumb });
   const here = getPiece();
   // na mesma aba entra como uma versão nova: o Voltar traz o que estava antes
-  if (here?.tab === first.tab && here.open && document.querySelector(`#module-tab-${first.tab}[aria-selected="true"]`)) here.open(fix(first.snap));
+  if (here?.tab === first.tab && here.open && document.querySelector(`#module-tab-${first.tab}:is([aria-selected="true"], [aria-pressed="true"])`)) here.open(fix(first.snap));
   else {
     setPendingOpen(first.tab, fix(first.snap));
     openTab(first.tab);

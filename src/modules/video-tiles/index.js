@@ -24,7 +24,7 @@ import { createSegmented } from '../../ui/controls/segmented.js';
 import { SEES, TONE } from './tone.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { hexToHsl, hslToHex } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
@@ -227,13 +227,26 @@ export const videoTilesModule = {
     canvas.className = 'vt-canvas';
     previewWrap.appendChild(canvas);
 
-    const sourceHint = document.createElement('div');
+    const sourceHint = document.createElement('button');
+    sourceHint.type = 'button';
     sourceHint.className = 'vt-source-hint';
     sourceHint.textContent = t('videoSourceHint');
     // leu, tocou, sumiu
     let hintShut = false;
+    let edited = false; // mexeu em qualquer ajuste: o aviso já cumpriu o papel
     sourceHint.addEventListener('click', () => ((hintShut = true), (sourceHint.hidden = true)));
     previewWrap.appendChild(sourceHint);
+    // arrastar a imagem começa no pointerdown e levaria o clique embora
+    previewWrap.addEventListener('pointerdown', (e) => e.target === sourceHint && e.stopImmediatePropagation(), true);
+    let touched = false;
+    for (const type of ['pointerdown', 'keydown']) sidebar.addEventListener(type, () => (touched = true), true);
+    let before = '';
+    function noteEdit() {
+      const now = JSON.stringify([videoState, patternState.colors, patternState.background, patternState.shapesAllowed]);
+      if (touched && before && now !== before) edited = true;
+      before = now;
+      updateSourceHint();
+    }
 
     const errorMsg = document.createElement('p');
     errorMsg.className = 'control-hint vt-error';
@@ -276,6 +289,7 @@ export const videoTilesModule = {
     }
 
     function applyOptionsAndMaybePalette() {
+      noteEdit();
       // shapesAllowed/colors vêm sempre ao vivo do patternState (a mesma
       // "receita" que a aba Azulejo edita) — não uma cópia tirada uma vez só
       // no mount, então mudar as formas/cores lá enquanto já se está na aba
@@ -334,7 +348,7 @@ export const videoTilesModule = {
     const currentRatio = () => (recLayout ? recLayout.ratio : videoState.format === 'full' ? lastFullRatio : videoState.ratio);
 
     function updateSourceHint() {
-      sourceHint.hidden = hintShut || engine.hasSource();
+      sourceHint.hidden = hintShut || edited || engine.hasSource();
     }
 
     function showError(text) {
@@ -446,7 +460,7 @@ export const videoTilesModule = {
     let pngBusy = false;
     async function downloadSvg(btn) {
       try {
-        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg', videoState);
+        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), `${fileName(t('tabVideo'))}.svg`, videoState);
         flashExportSuccess(btn.el);
       } catch (err) {
         console.error(err);
@@ -458,7 +472,7 @@ export const videoTilesModule = {
       if (pngBusy) return;
       pngBusy = true;
       try {
-        await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), 'kata-video-quadro.png');
+        await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), `${fileName(t('tabVideo'))}.png`);
         flashExportSuccess(frameButton.el);
       } catch (err) {
         console.error(err);
@@ -559,7 +573,7 @@ export const videoTilesModule = {
         syncRecordButtons();
         // termina por aqui sempre: botão, erro do gravador ou troca de aba
         job.done.then((blob) => {
-          if (blob) downloadBlob(blob, `kata-video.${videoExt(blob)}`);
+          if (blob) downloadBlob(blob, `${fileName(t('tabVideo'))}.${videoExt(blob)}`);
           if (engine !== eng) return; // saiu da aba: só o arquivo interessa
           releaseRecording();
           if (blob) flashExportSuccess(recordButton.el);
@@ -609,7 +623,7 @@ export const videoTilesModule = {
       gifButton.el.querySelector('.control-button-label').textContent = t('videoGifButton');
       gifButton.el.classList.remove('vt-recording');
       if (blob) {
-        downloadBlob(blob, 'kata-video.gif');
+        downloadBlob(blob, `${fileName(t('tabVideo'))}.gif`);
         flashExportSuccess(gifButton.el);
       }
     }
@@ -705,6 +719,7 @@ export const videoTilesModule = {
       sourceRow.appendChild(uploadButton.el);
       sourceRow.appendChild(webcamButton.el);
       cameraSelectSlot = document.createElement('div');
+      cameraSelectSlot.className = 'vt-slot';
       sidebar.appendChild(createSection(t('videoSourceSection'), [sourceRow, cameraSelectSlot, uploadInput, errorMsg], { id: 'source' }));
       // reconstrói o seletor de câmeras a cada rebuild da sidebar também
       // (troca de idioma, etc.) — sem isso ele sumiria (a sidebar inteira é
@@ -976,7 +991,7 @@ export const videoTilesModule = {
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true });
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true, rate: false });
       sidebar.appendChild(exportSection.el);
       arrangePanel(sidebar, createSection);
       history.refresh();
@@ -1076,7 +1091,7 @@ export const videoTilesModule = {
     if (engine) {
       // sair da aba no meio da gravação não joga o arquivo fora: destroy()
       // para o gravador e handleRecordClick baixa o que já foi gravado
-      engine.stopGifRecording().then((blob) => blob && downloadBlob(blob, 'kata-video.gif'));
+      engine.stopGifRecording().then((blob) => blob && downloadBlob(blob, `${fileName(t('tabVideo'))}.gif`));
       engine.destroy();
       engine = null;
     }

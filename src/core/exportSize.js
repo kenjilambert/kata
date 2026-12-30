@@ -6,6 +6,7 @@ import { hooks, isDesktop } from './desktop.js';
 import { isFigma } from './figma.js';
 
 const KEY = 'kata.exportSize';
+export const FPS = [24, 30, 60];
 const ALL = [1080, 1920, 2160, 3000, 3840, 6000, 8192];
 /** O maior lado que este aparelho aguenta: placa de vídeo e memória. No celular
     fica em 4K (o iPhone não passa disso num canvas). */
@@ -32,22 +33,38 @@ function askLimit() {
 }
 export const PNG_MAX = askLimit();
 export const PNG_SIZES = ALL.filter((v) => v <= PNG_MAX);
-/** Papel em pé ou deitado, 300 dpi: [nome, lado maior, lado menor] da folha em px. */
-export const PRINT_SIZES = [['A5', 2480, 1748], ['A4', 3508, 2480], ['A3', 4961, 3508], ['A2', 7016, 4961]].filter(([, v]) => v <= PNG_MAX);
-const fits = (v) => PNG_SIZES.includes(v) || PRINT_SIZES.some((p) => p[0] === v);
+/** As folhas, em mm: lado maior e lado menor. B é o do Japão (JIS). */
+const SHEETS = { A5: [210, 148], A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], B5: [257, 182], B4: [364, 257], B3: [515, 364], Letter: [279.4, 215.9], Tabloid: [431.8, 279.4] };
+const DPI = 300;
+const MIN_DPI = 150; // abaixo disso a folha nem aparece
+const px = (mm, dpi) => Math.round((mm / 25.4) * dpi);
+/** 300 pontos por polegada; folha grande demais pro aparelho desce até caber. */
+export const sheetDpi = (mm, max = PNG_MAX) => Math.min(DPI, Math.floor((max * 25.4) / mm));
+/** Papel em pé ou deitado: [nome, lado maior, lado menor] da folha em px. */
+export const PRINT_SIZES = Object.entries(SHEETS)
+  .map(([name, [a, b]]) => [name, a, b, sheetDpi(a)])
+  .filter(([, , , dpi]) => dpi >= MIN_DPI)
+  .map(([name, a, b, dpi]) => [name, px(a, dpi), px(b, dpi), dpi]);
+/** Medida livre: o lado maior, em cm. */
+export const OWN_CM = 'cm';
+export const CM_MAX = Math.floor((PNG_MAX / MIN_DPI) * 2.54);
+const fits = (v) => PNG_SIZES.includes(v) || v === OWN_CM || PRINT_SIZES.some((p) => p[0] === v);
 let ratioNow = () => 1;
 /** A aba conta a proporção da arte, pro papel saber qual lado encosta na folha. */
 export const setPrintRatio = (fn) => (ratioNow = fn);
 /** O lado maior da imagem que cabe inteira na folha. */
 export function longFor(name, ratio) {
+  if (name === OWN_CM) return px(state.cm * 10, sheetDpi(state.cm * 10));
   const p = PRINT_SIZES.find((q) => q[0] === name);
   const r = ratio > 0 ? Math.max(ratio, 1 / ratio) : 1;
   return p ? Math.min(p[1], Math.round(p[2] * r)) : 3000;
 }
-const state = { png: 3000, video: 'hd' };
+const state = { png: 3000, video: 'hd', cm: 30, fps: 60 };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || '{}');
   if (fits(s.png)) state.png = s.png;
+  if (s.cm >= 1) state.cm = Math.min(CM_MAX, +s.cm || 30);
+  if (FPS.includes(s.fps)) state.fps = s.fps;
   if (s.video === 'hd' || s.video === 'preview') state.video = s.video;
 } catch {
   /* navegador sem armazenamento: vale só nesta visita */
@@ -61,6 +78,22 @@ function save() {
 }
 
 export const getPngChoice = () => state.png;
+/** Os pontos por polegada do arquivo escolhido. */
+export function getPngDpi() {
+  if (state.png === OWN_CM) return sheetDpi(state.cm * 10);
+  return PRINT_SIZES.find((p) => p[0] === state.png)?.[3] || DPI;
+}
+export const getCm = () => state.cm;
+export function setCm(v) {
+  state.cm = Math.min(CM_MAX, Math.max(1, +v || 1));
+  save();
+}
+/** Quadros por segundo do vídeo que o Kata monta (o gravado ao vivo é sempre 30). */
+export const getVideoFps = () => state.fps;
+export function setVideoFps(v) {
+  if (FPS.includes(v)) state.fps = v;
+  save();
+}
 export const getPngSize = () => (typeof state.png === 'string' ? longFor(state.png, ratioNow()) : pngLong(state.png, ratioNow()));
 /** 1080 é o lado menor, como no vídeo e nas redes (9:16 dá 1080 × 1920); os outros são o maior. */
 export function pngLong(v, ratio) {

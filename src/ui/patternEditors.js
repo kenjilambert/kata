@@ -137,7 +137,7 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
     const wrap = document.createElement('span');
     wrap.className = 'theme-combo-preview';
     themePreviewColorsFor(key, themes)
-      .slice(0, 4)
+      .slice(0, 6)
       .forEach((c) => {
         const d = document.createElement('span');
         d.className = 'theme-combo-dot';

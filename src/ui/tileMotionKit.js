@@ -16,14 +16,14 @@ import { showToast } from './toast.js';
 
 const L = {
   pt: {
-    title: 'Movimento', on: 'Em movimento', move: 'O que as peças fazem', order: 'Ordem', seconds: 'Duração da volta', amount: 'Peças que se mexem',
+    title: 'Movimento', on: 'Movimento', move: 'O que as peças fazem', order: 'Ordem', seconds: 'Duração da volta', amount: 'Peças que se mexem',
     laps: 'Voltas por vez', spread: 'Espera entre as peças', snap: 'Arrancada', bounce: 'Passa do ponto e volta', grow: 'Cresce no caminho', mess: 'Bagunça a fila', alternate: 'Metade pro outro lado', reverse: 'Fila ao contrário', calm: 'Movimento de fábrica',
     turn: 'Girar', flip: 'Virar', swap: 'Trocar', pulse: 'Pulsar', slide: 'Deslizar', build: 'Montar', elastic: 'Esticar', stretch: 'Quanto o grid estica',
     diag: 'Em diagonal', center: 'Do centro pra fora', rows: 'De cima pra baixo', random: 'Sorteada', together: 'Todas juntas',
     video: 'Vídeo', gif: 'GIF', recording: 'Gravando {n}%', making: 'Montando…', fail: 'Não deu pra gravar. Tenta de novo.',
   },
   en: {
-    title: 'Motion', on: 'Moving', move: 'What the pieces do', order: 'Order', seconds: 'Loop length', amount: 'Pieces that move',
+    title: 'Motion', on: 'Motion', move: 'What the pieces do', order: 'Order', seconds: 'Loop length', amount: 'Pieces that move',
     laps: 'Turns each time', spread: 'Wait between pieces', snap: 'Kick', bounce: 'Overshoots and returns', grow: 'Grows on the way', mess: 'Mess up the queue', alternate: 'Half go the other way', reverse: 'Reverse the queue', calm: 'Reset motion',
     turn: 'Turn', flip: 'Flip', swap: 'Swap', pulse: 'Pulse', slide: 'Slide', build: 'Build', elastic: 'Stretch', stretch: 'How far the grid stretches',
     diag: 'Diagonal', center: 'From the center out', rows: 'Top to bottom', random: 'Random', together: 'All at once',

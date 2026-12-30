@@ -19,12 +19,13 @@ import { createSegmented } from '../../ui/controls/segmented.js';
 import { withIcons } from '../../ui/optionIcons.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, themeInFile, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
-import { downloadBlob } from '../../core/export.js';
-import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
+import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
+import { getPngSize, getPngChoice, setPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { takePendingImage } from '../../core/gallery.js';
 import { SHAPES } from '../grid-icons/shapes.js';
+import { whenGifDone } from '../illusion/gifDone.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { showToast } from '../../ui/toast.js';
@@ -63,7 +64,7 @@ const L = {
     sub: 'Células que se dividem', s0: 'Iguais', s1: 'Um nível', s2: 'Dois níveis', detail: 'Threshold da divisão',
     subHint: 'Células grandes onde a imagem é lisa, pequenas onde tem detalhe.', flowAlign: 'Formas seguem a imagem',
     layer: 'Camada por cima', l_none: 'Nada', l_fill: 'Cheia', l_outline: 'Contorno', l2Mult: 'Tamanho da camada',
-    noise: 'Noise', n_cloud: 'Nuvem', n_cells: 'Células', n_veins: 'Veios', n_grain: 'Grão', scale: 'Escala do noise',
+    noise: 'Noise', n_cloud: 'Nuvem', n_cells: 'Células', n_veins: 'Veios', n_grain: 'Grão', scale: 'Densidade do noise',
     upload: 'Enviar imagem', draw: 'Desenhar', pasteHint: 'Ou cole uma imagem (Ctrl+V).', noImage: 'Envie, cole ou desenhe uma imagem.',
     upVideo: 'Enviar vídeo', swapVideo: 'Trocar o vídeo', play: 'Tocar', pause: 'Pausar', noVideo: 'Envie, solte ou cole um arquivo de vídeo.', opening: 'Abrindo o vídeo…',
     videoHint: 'O botão Vídeo grava do começo ao fim ({n} s), com o som se ele tiver.', videoLong: 'O botão Vídeo grava os primeiros {n} s, com o som se ele tiver.',
@@ -94,7 +95,7 @@ const L = {
     reveal: 'Revelar', v_none: 'Nada', v_center: 'Do centro', v_sweep: 'Em faixas', v_tone: 'Pelo tom', v_split: 'Dividindo',
     revealHint: 'A imagem aparece, fica um tempo inteira e se desfaz, em loop. O PNG guarda o momento da tela.',
     svgMix: 'O SVG não junta Camadas de tinta com outro modo do pincel: use o PNG.',
-    motion: 'Em movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
+    motion: 'Movimento', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', recLoop: 'Gravando…',
     waitRec: 'Espere o vídeo terminar', recFail: 'Não deu pra gravar o vídeo', imgFail: 'Não deu pra abrir essa imagem', photoGone: 'A foto dessa peça não está neste navegador', pngFail: 'Não deu pra gerar o PNG: tente um tamanho menor',
   },
@@ -105,7 +106,7 @@ const L = {
     sub: 'Cells that split', s0: 'Even', s1: 'One level', s2: 'Two levels', detail: 'Split threshold',
     subHint: 'Big cells where the picture is smooth, small where there is detail.', flowAlign: 'Shapes follow the picture',
     layer: 'Layer on top', l_none: 'None', l_fill: 'Filled', l_outline: 'Outline', l2Mult: 'Layer size',
-    noise: 'Noise', n_cloud: 'Cloud', n_cells: 'Cells', n_veins: 'Veins', n_grain: 'Grain', scale: 'Noise scale',
+    noise: 'Noise', n_cloud: 'Cloud', n_cells: 'Cells', n_veins: 'Veins', n_grain: 'Grain', scale: 'Noise density',
     upload: 'Upload image', draw: 'Draw', pasteHint: 'Or paste an image (Ctrl+V).', noImage: 'Upload, paste or draw an image.',
     upVideo: 'Upload video', swapVideo: 'Change the video', play: 'Play', pause: 'Pause', noVideo: 'Upload, drop or paste a video file.', opening: 'Opening the video…',
     videoHint: 'The Video button records from start to end ({n} s), with sound if it has any.', videoLong: 'The Video button records the first {n} s, with sound if it has any.',
@@ -136,7 +137,7 @@ const L = {
     reveal: 'Reveal', v_none: 'None', v_center: 'From center', v_sweep: 'In bands', v_tone: 'By tone', v_split: 'Splitting',
     revealHint: 'The picture appears, stays whole for a while and falls apart, on a loop. The PNG keeps what is on screen.',
     svgMix: "SVG can't mix Ink layers with another brush mode: use PNG.",
-    motion: 'In motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
+    motion: 'Motion', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', record: 'Video', recLoop: 'Recording…',
     waitRec: 'Wait for the video to finish', recFail: "Couldn't record the video", imgFail: "Couldn't open that image", photoGone: "This piece's photo isn't in this browser", pngFail: "Couldn't make the PNG: try a smaller size",
   },
@@ -153,6 +154,7 @@ const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
+  { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, caption: 'A4, A3' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -214,15 +216,15 @@ const PRESET_BASE = { scale: 3, mode: 'tone', cell: 14, contrast: 130, bright: 0
 
 // cada preset mostra um jeito diferente
 const PRESETS = [
-  { id: 'riso', name: { pt: 'Risografia', en: 'Risograph' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 14, contrast: 150, inks: 3, inkSlip: 20, inkAngle: 30, dist: 'flow', amount: 50 } },
-  { id: 'misprint', name: { pt: 'Fora de registro', en: 'Off register' }, theme: 'nordico', state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 18, contrast: 170, bright: -12, inks: 3, inkSlip: 85, inkAngle: 45, dist: 'swirl', amount: 60 } },
+  { id: 'riso', name: { pt: 'Risografia', en: 'Risograph' }, theme: 'kata', print: true, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 14, contrast: 150, inks: 3, inkSlip: 20, inkAngle: 30, dist: 'flow', amount: 50 } },
+  { id: 'misprint', name: { pt: 'Fora de registro', en: 'Off register' }, theme: 'nordico', print: true, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'ink', cell: 18, contrast: 170, bright: -12, inks: 3, inkSlip: 85, inkAngle: 45, dist: 'swirl', amount: 60 } },
   { id: 'birth', name: { pt: 'Nasce do centro', en: 'Born from center' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'ink', cell: 12, contrast: 150, inks: 3, inkSlip: 0, inkAngle: 30, dist: 'none', reveal: 'center' } },
   { id: 'divide', name: { pt: 'Partindo', en: 'Breaking apart' }, state: { source: 'noise', noise: 'cloud', scale: 2.5, mode: 'tone', cell: 9, contrast: 150, dist: 'none', reveal: 'split' } },
   { id: 'cloud', name: { pt: 'Nuvem de formas', en: 'Shape cloud' }, state: { source: 'noise', noise: 'cloud', mode: 'tone', cell: 12, dist: 'flow', amount: 35 } },
   { id: 'stone', name: { pt: 'Pedra', en: 'Stone' }, state: { source: 'noise', noise: 'cells', scale: 4, mode: 'tone', cell: 10, dist: 'none', contrast: 150 } },
   { id: 'marble', name: { pt: 'Mármore', en: 'Marble' }, state: { source: 'noise', noise: 'veins', scale: 2.5, mode: 'dither', cell: 8, dist: 'flow', amount: 60 } },
-  { id: 'news', name: { pt: 'Jornal', en: 'Newspaper' }, state: { source: 'gradient', mode: 'halftone', cell: 14, dist: 'wave', amount: 30, color: 'two' } },
-  { id: 'engrave', name: { pt: 'Gravura', en: 'Engraving' }, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'lines', cell: 8, dist: 'flow', amount: 50 } },
+  { id: 'news', name: { pt: 'Jornal', en: 'Newspaper' }, state: { source: 'gradient', mode: 'halftone', cell: 9, contrast: 150, dist: 'wave', amount: 30, color: 'two' }, look: { background: '#ebe5d6', colors: ['#1b1a18'], shapes: ['disc'] } },
+  { id: 'engrave', name: { pt: 'Gravura', en: 'Engraving' }, theme: 'kata', print: true, state: { source: 'noise', noise: 'cloud', scale: 2, mode: 'lines', cell: 8, dist: 'flow', amount: 50 } },
   // achado do Kenji (21/12): linhas com falha e lente, no tema Vintage
   { id: 'scan', name: { pt: 'Varredura', en: 'Scanlines' }, theme: 'vintage', state: { source: 'noise', noise: 'cloud', scale: 2.5, mode: 'lines', cell: 5, contrast: 160, bright: 0, invert: false, mix: false, turn: false, dist: 'glitch', amount: 80, lens: true, color: 'two', motion: true, speed: 'medium', seed: 258, flowAlign: true, layer2: 'none' } },
   { id: 'glitch', name: { pt: 'Falha', en: 'Glitch' }, state: { source: 'noise', noise: 'veins', mode: 'dither', cell: 8, dist: 'glitch', amount: 70, mix: true } },
@@ -235,7 +237,7 @@ const PRESETS = [
   { id: 'fit', name: { pt: 'Encaixe', en: 'Fit' }, state: { source: 'noise', noise: 'cells', scale: 2, mode: 'fit', cell: 12, dist: 'flow', amount: 25, contrast: 160 } },
   { id: 'edges', name: { pt: 'Só contornos', en: 'Outlines only' }, state: { source: 'noise', noise: 'veins', scale: 2, mode: 'tone', cell: 8, edges: true, edgeAmt: 60, dist: 'flow', amount: 40 } },
   { id: 'contour', name: { pt: 'Mapa', en: 'Map' }, state: { source: 'noise', noise: 'cloud', scale: 3, mode: 'contour', cell: 9, bands: 9, contrast: 150 } },
-  { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, state: { source: 'gradient', mode: 'fit', cell: 16, posterize: true, levels: 3, dist: 'swirl', amount: 50 } },
+  { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, theme: 'kata', print: true, state: { source: 'gradient', mode: 'fit', cell: 16, posterize: true, levels: 3, dist: 'swirl', amount: 50 } },
   { id: 'word', name: { pt: 'Letreiro', en: 'Sign' }, state: { source: 'noise', noise: 'cloud', mode: 'dither', cell: 7, maskOn: true, maskText: 'KA\nTA', maskSide: 'in', layer2: 'outline', l2Mult: 4, dist: 'flow', amount: 40 } },
   { id: 'grain', name: { pt: 'Grão', en: 'Grain' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 7, dist: 'swirl', amount: 60, mix: true, turn: true } },
 ];
@@ -290,6 +292,10 @@ function cleanLink(p, themes) {
   };
 }
 
+// as cores e as formas de antes de um preset que traz as dele: voltam no próximo
+// preset que não traz, se ninguém mexeu nelas
+let undress = null;
+const lookNow = () => structuredClone({ themeKey: patternState.themeKey, background: patternState.background, colors: patternState.colors, shapesAllowed: patternState.shapesAllowed, shapeForms: patternState.shapeForms || {}, shapesByHand: !!patternState.shapesByHand });
 let presetSel = 'default'; // o preset na tela, também quando a aba volta ('' = mexido)
 let engine = null;
 let cleanup = [];
@@ -399,12 +405,15 @@ export const textureModule = {
         shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabTexture')}, ${tl('m_' + S.mode)}, ${themeName()}`;
+      choice?.paint();
       history?.recordSoon();
     }
+    let choice = null; // de que cor a foto sai
     // histórico: cada mudança vira uma versão (com tema, cores, formas e pintura).
     // A imagem enviada não entra (é grande): a versão reabre com a imagem atual.
     const snap = () => ({
       state: structuredClone(S),
+      preset: presetSel,
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       paint: engine?.getPaint() || '',
@@ -431,8 +440,8 @@ export const textureModule = {
         }
         engine.setPaint(p.paint || '');
         engine.setMaskText(S.maskText);
-        presetSel = '';
-      mine.clear();
+        presetSel = typeof p.preset === 'string' ? p.preset : '';
+        mine.clear();
         syncSource();
         layout();
         update();
@@ -471,8 +480,7 @@ export const textureModule = {
     });
     const offKeys = history.listenKeys();
 
-    // de que cor a foto sai
-    const choice = createColorChoice((before) => (before ? history.record() : (update(), buildSidebar(), history.record())));
+    choice = createColorChoice((before) => (before ? history.record() : (update(), buildSidebar(), history.record())));
     // fonte: imagem e câmera
     function stopCamera() {
       camReq++;
@@ -787,7 +795,7 @@ export const textureModule = {
       if (savingPng) return;
       if (engine.isRecording()) return showToast(tl('waitRec'));
       savingPng = true;
-      const name = `kata-textura-${S.mode}-${patternState.themeKey || 'kata'}.png`;
+      const name = `${fileName(t('tabTexture'), tl('m_' + S.mode), themeInFile())}.png`;
       try {
         const blob = await makePng(getPngSize());
         if (!blob) throw new Error('PNG vazio');
@@ -806,18 +814,33 @@ export const textureModule = {
       recBtn.el.querySelector('.control-button-label').textContent = on && at ? tl('recAt').replace('{a}', at[0]).replace('{b}', at[1]) : tl(on ? 'recLoop' : 'record');
       recBtn.el.classList.toggle('is-busy', on);
     }
+    // vídeo ou GIF de uma peça parada: o movimento liga só pra gravar
+    let lent = false;
+    function lendMotion() {
+      if (S.motion) return;
+      lent = true;
+      history.pause();
+      S.motion = true;
+      update();
+      buildSidebar();
+    }
+    function giveMotionBack() {
+      if (!lent) return;
+      lent = false;
+      S.motion = false;
+      update();
+      buildSidebar();
+      history.resume();
+    }
     const clipDur = () => Math.min(REC_MAX, clip?.duration() || REC_MAX);
     function recordVideo() {
       if (engine.isRecording()) return;
       const file = S.source === 'video' && clip;
-      if (!S.motion && !file) {
-        S.motion = true;
-        update();
-        buildSidebar();
-      }
-      const name = `kata-textura-${S.mode}`;
+      if (!file) lendMotion();
+      const name = fileName(t('tabTexture'), tl('m_' + S.mode));
       engine.recordLoop(videoSize(shownRatio), (res) => {
         paintRec();
+        if (engine) giveMotionBack();
         if (relayout) layout();
         if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
         downloadBlob(res.blob, `${name}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
@@ -843,6 +866,7 @@ export const textureModule = {
         value: S.format === PHOTO_VALUE && !photoRatio() ? FILL_VALUE : S.format,
         onChange: (v) => {
           S.format = v;
+          if (v === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
           layout();
           update();
         },
@@ -1095,6 +1119,7 @@ export const textureModule = {
           if (!v || mine.apply(v)) return;
           history.record();
           presetSel = v;
+          if (undress && JSON.stringify(lookNow()) === undress.now) Object.assign(patternState, structuredClone(undress.before));
           const keep = { format: S.format, source: S.source, photo: S.photo };
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
@@ -1106,7 +1131,18 @@ export const textureModule = {
               S.source = 'noise';
               showToast(tl('noFloat'));
             }
+            const before = lookNow();
             if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
+            if (p.print) patternState.shapeForms = {};
+            if (p.look)
+              Object.assign(patternState, {
+                themeKey: 'custom',
+                background: p.look.background,
+                colors: p.look.colors.map((color) => ({ color, weight: 1 })),
+                shapesAllowed: [...p.look.shapes],
+                shapeForms: {},
+              });
+            if (p.look || p.print) undress = { before, now: JSON.stringify(lookNow()) };
           }
           syncSource();
           engine.setMaskText(S.maskText);
@@ -1119,15 +1155,10 @@ export const textureModule = {
       recBtn = createButton({ label: tl('record'), variant: 'primary', onClick: recordVideo });
       const gifBtn = createGifButton({
         canvas: () => canvas,
-        name: () => `kata-textura-${S.mode}`,
+        name: () => fileName(t('tabTexture'), tl('m_' + S.mode)),
         seconds: () => (S.source === 'video' && clip ? clipDur() : engine.turn()),
         locked: () => engine.isRecording(),
-        play: () => {
-          if (S.motion || S.source === 'video' || S.source === 'camera') return;
-          S.motion = true;
-          update();
-          buildSidebar();
-        },
+        play: () => S.source === 'video' || S.source === 'camera' || (lendMotion(), whenGifDone(giveMotionBack)),
       });
       paintRec();
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
@@ -1143,7 +1174,7 @@ export const textureModule = {
           const res = engine.exportSVG(isClear());
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
-          await saveVector(res.blob, `kata-textura-${S.mode}.svg`, S);
+          await saveVector(res.blob, `${fileName(t('tabTexture'), tl('m_' + S.mode))}.svg`, S);
           const kb = res.blob.size / 1024;
           showToast(tl('svgDone').replace('{n}', res.cells.toLocaleString(getLang())).replace('{s}', kb < 1000 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`));
           flashExportSuccess(svgBtn.el);
@@ -1198,6 +1229,7 @@ export const textureModule = {
     });
     cleanup = [
       offKeys,
+      () => lent && (S.motion = false), // fechou a aba no meio da gravação
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
       () => document.removeEventListener('fullscreenchange', onResize),

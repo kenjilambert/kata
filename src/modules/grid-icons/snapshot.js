@@ -100,7 +100,7 @@ function sanitizeCustomShape(raw) {
 
 const TURNS = ['tl', 'tr', 'br', 'bl'];
 const packCell = (c) =>
-  !c || c.shape === 'blank' ? '' : c.shape === 'subdivided' ? [...TURNS.map((k) => packCell(c.subCells[k])), c.manualRotation || 0] : [c.shape, c.orientation || '', c.color, c.manualRotation || 0].join(',');
+  !c || c.shape === 'blank' ? '' : c.shape === 'subdivided' ? [...TURNS.map((k) => packCell(c.subCells[k])), c.manualRotation || 0, ...(c.manualFlip ? [1] : [])] : [c.shape, c.orientation || '', c.color, c.manualRotation || 0, ...(c.manualFlip ? [1] : [])].join(',');
 /** Blocos arrumados à mão, em pouco texto (vai em preset, Galeria e link). */
 export const packBlocks = (grid) => grid.map((row) => row.map(packCell));
 
@@ -109,14 +109,14 @@ export function readBlocks(raw, size, shapes) {
   const cell = (v, deep) => {
     if (v === '') return { shape: 'blank' };
     if (Array.isArray(v)) {
-      if (deep || v.length !== 5) return null;
+      if (deep || (v.length !== 5 && v.length !== 6)) return null;
       const subs = v.slice(0, 4).map((s) => cell(s, true));
-      return subs.every(Boolean) ? { shape: 'subdivided', subCells: Object.fromEntries(TURNS.map((k, i) => [k, subs[i]])), manualRotation: clampNumber(v[4], 0, 360, false) ?? 0 } : null;
+      return subs.every(Boolean) ? { shape: 'subdivided', subCells: Object.fromEntries(TURNS.map((k, i) => [k, subs[i]])), manualRotation: clampNumber(v[4], 0, 360, false) ?? 0, ...(v[5] === 1 ? { manualFlip: true } : {}) } : null;
     }
     if (typeof v !== 'string') return null;
-    const [shape, orientation, color, turn] = v.split(',');
+    const [shape, orientation, color, turn, flip] = v.split(',');
     if (!shapes(shape) || !isHexColor(color)) return null;
-    return { shape, orientation: TURNS.includes(orientation) ? orientation : undefined, color, manualRotation: clampNumber(turn, 0, 360, false) ?? 0 };
+    return { shape, orientation: TURNS.includes(orientation) ? orientation : undefined, color, manualRotation: clampNumber(turn, 0, 360, false) ?? 0, ...(flip === '1' ? { manualFlip: true } : {}) };
   };
   if (!Array.isArray(raw) || raw.length !== size) return null;
   const grid = raw.map((row) => (Array.isArray(row) && row.length === size ? row.map((v) => cell(v)) : [null]));
@@ -125,6 +125,11 @@ export function readBlocks(raw, size, shapes) {
 
 // devolve um snapshot NOVO só com campos válidos, ou null se faltar o
 // essencial (cores). Campos inválidos somem — o state fica com o valor atual.
+function drawnFrom(d) {
+  if (!isHexColor(d?.color)) return null;
+  const at = clampNumber(d.at, 0, 999, true);
+  return { color: d.color, weight: clampNumber(d.weight, 0, 100, false) ?? 1, ...(isHexColor(d.on) ? { on: d.on } : {}), ...(at != null ? { at } : {}) };
+}
 export function sanitizeSnapshot(raw, themeKeys = []) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
@@ -137,9 +142,9 @@ export function sanitizeSnapshot(raw, themeKeys = []) {
           color: c.color,
           weight: clampNumber(c.weight, 0, 100, false) ?? 1,
           // a cor com que o desenho foi sorteado (ver recolor em core/palette.js)
-          ...(isHexColor(c.was?.color)
-            ? { was: { color: c.was.color, weight: clampNumber(c.was.weight, 0, 100, false) ?? 1, ...(isHexColor(c.was.on) ? { on: c.was.on } : {}) } }
-            : {}),
+          ...(drawnFrom(c.was) ? { was: drawnFrom(c.was) } : {}),
+          ...(Array.isArray(c.more) && drawnFrom(c.was) ? { more: c.more.slice(0, SNAPSHOT_MAX_COLORS).map(drawnFrom).filter(Boolean) } : {}),
+          ...(c.extra === true && !c.was ? { extra: true } : {}),
         }))
     : [];
   if (!colors.length) return null;

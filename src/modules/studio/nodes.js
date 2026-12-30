@@ -4,7 +4,7 @@
 // controle (branco vale o que está nele, preto vale zero).
 import { isOff, isTwoWay, muted, offOf, turn as turnKnob, workOrder } from './knobs.js';
 import { switchPill } from './fxRows.js';
-import { EFFECT_WORDS } from '../../core/nicknames.js';
+import { plainWord, fxWords, wordHit } from './search.js';
 import { FX, GROUPS, MAX_STACK, makeFx, cleanStack, paramIndex, hasCenter, WHERE } from './effects.js';
 import { underFinger } from './handles.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -27,7 +27,6 @@ const box2 = (cls, ...kids) => {
   e.append(...kids.filter(Boolean));
   return e;
 };
-const plainWord = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const wire = ([ax, ay], [bx, by]) => {
   const g = bx - ax > 40 ? 16 : 24;
   return `M${ax} ${ay}H${ax + g}L${bx - g} ${by}H${bx}`;
@@ -1052,10 +1051,10 @@ export function createNodes(K) {
       if (K.phone()) spare.hidden = !q;
       spare.replaceChildren();
       if (!q) return show(openCat.add);
-      const kept = own.filter((x) => plainWord(x.name).includes(q));
+      const kept = own.filter((x) => wordHit(plainWord(x.name), q));
       if (kept.length) spare.append(mk('p', 'nd-group', tl('ndMine')), ...kept.map(mineEl));
       for (const [g, ...name] of order) {
-        const hits = Object.values(FX).filter((e) => e.g === g && plainWord([...e.n, ...name, EFFECT_WORDS[e.id] || ''].join(' ')).includes(q));
+        const hits = Object.values(FX).filter((e) => e.g === g && wordHit(fxWords(e, name), q));
         if (hits.length) spare.append(mk('p', 'nd-group', nm(name)), ...hits.map(fxEl));
       }
       if (!spare.firstChild) spare.append(mk('p', 'nd-group', tl('noFind')));

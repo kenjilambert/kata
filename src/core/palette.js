@@ -275,19 +275,80 @@ export function pickWeighted(rng, entries) {
 export function recolor(entries, next, background) {
   if (entries.length !== next.length) return next.map((color) => ({ color, weight: 1 }));
   return entries.map((e, i) => {
+    if (e.extra) return { color: next[i], weight: 1, extra: true };
     const d = e.was || { color: e.color, weight: e.weight ?? 1 };
-    return { color: next[i], weight: 1, was: background && !d.on ? { ...d, on: background } : d };
+    return { color: next[i], weight: 1, was: background && !d.on ? { ...d, on: background } : d, ...(e.more ? { more: e.more } : {}) };
   });
 }
+// Cor que sai: o que era dela passa pras que ficam (`more`). Cor que entra:
+// pega uma parte das peças (`extra`). `at` guarda a ordem do sorteio.
+const planned = (entries) => entries.some((e) => e.was || e.more || e.extra);
+function plan(entries, background) {
+  let at = 0;
+  return entries.map((e) => {
+    if (e.extra) return { ...e };
+    const d = e.was || { color: e.color, weight: e.weight ?? 1 };
+    return { ...e, was: { at: at++, ...d, ...(background && !d.on ? { on: background } : {}) } };
+  });
+}
+/**
+ * A pessoa somou ou tirou cores: escreve em `next` (no lugar) o que cada uma
+ * carrega do desenho de antes, pra ele ficar como estava.
+ */
+export function keepDrawing(prev, next, background) {
+  const stays = next.filter((e) => prev.includes(e));
+  if (!prev.length || prev === next || (stays.length === next.length && next.length === prev.length)) return next;
+  // paleta trocada inteira: casa pela ordem
+  const pair = stays.length ? (i) => next.indexOf(prev[i]) : (i) => (i < next.length ? i : -1);
+  const was = plan(prev, background);
+  const loose = [];
+  const taken = new Set();
+  was.forEach((e, i) => {
+    const to = pair(i);
+    if (to < 0) return e.extra || loose.push(e.was, ...(e.more || []));
+    taken.add(to);
+    const { color, weight } = next[to];
+    next[to] = { ...e, color, weight };
+  });
+  next.forEach((e, i) => taken.has(i) || (next[i] = { color: e.color, weight: e.weight ?? 1, extra: true }));
+  for (const d of loose) {
+    // vai pra quem tem menos, senão uma cor só tomava conta
+    const e = next.reduce((a, b) => ((b.was ? 1 + (b.more?.length || 0) : 0) < (a.was ? 1 + (a.more?.length || 0) : 0) ? b : a));
+    if (e.was) e.more = [...(e.more || []), d];
+    else (e.was = d), delete e.extra;
+  }
+  return next;
+}
 /** Desenho novo: o sorteio volta a olhar as cores de agora. */
-export const freshColors = (entries) => entries.map(({ was, ...e }) => e);
+export const freshColors = (entries) => entries.map(({ was, more, extra, ...e }) => e);
 /** As cores do sorteio e a tradução pras cores de agora. */
 export function drawnColors(entries) {
-  const drawn = entries.map((e) => e.was || e);
   const plain = { drawn: entries, now: (c) => c };
-  if (!entries.some((e) => e.was) || new Set(drawn.map((d) => d.color)).size < drawn.length) return plain;
-  const map = new Map(drawn.map((d, i) => [d.color, entries[i].color]));
-  return { drawn, now: (c) => map.get(c) ?? c };
+  if (!planned(entries)) return plain;
+  const all = entries.flatMap((e) => (e.extra ? [] : [e.was || e, ...(e.more || [])].map((d) => [d, e.color])));
+  if (all.every(([d]) => Number.isFinite(d.at))) all.sort((a, b) => a[0].at - b[0].at);
+  const drawn = all.map(([d]) => d);
+  if (!drawn.length || new Set(drawn.map((d) => d.color)).size < drawn.length) return plain;
+  const map = new Map(all.map(([d, color]) => [d.color, color]));
+  const extra = entries.filter((e) => e.extra).map((e) => e.color);
+  const owners = entries.length - extra.length;
+  let n = 0;
+  const now = (c) => {
+    if (extra.length) {
+      // passo áureo: a cor que entrou se espalha por igual, sem sorteio novo
+      const r = (++n * 0.6180339887) % 1;
+      const share = extra.length / (extra.length + owners);
+      if (r < share) return extra[Math.min(extra.length - 1, Math.floor((r / share) * extra.length))];
+    }
+    return map.get(c) ?? c;
+  };
+  return { drawn, now };
+}
+
+/** A lista do sorteio, já com as cores de agora: pra quem escolhe só algumas por vez. */
+export function drawList(entries) {
+  const { drawn, now } = drawnColors(entries);
+  return drawn === entries ? entries : drawn.map((was) => ({ color: now(was.color), weight: 1, was }));
 }
 
 export function clonePreset(preset) {

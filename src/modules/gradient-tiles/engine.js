@@ -8,6 +8,7 @@ import { canUseOffscreenWorker, connectOffscreenWorker, createDeferredBackend, w
 import { sizeFor, videoSize } from '../../core/exportSize.js';
 import { clampOutputDim, computeOutputSize, createGradientPainter, GIF_MAX_DIM, RENDER_MIN_DT } from './draw.js';
 import { createGradientRuntime } from './runtime.js';
+import { loopClock } from './loop.js';
 
 // Motor da aba Gradiente: sem fonte nenhuma (nem vídeo nem webcam) — o
 // "quadro" de cada célula vem inteiramente do campo de ruído animado (ver
@@ -275,8 +276,8 @@ export function createGradientTilesEngine(outputCanvas) {
     return pen.toBlob();
   }
 
-  // grava `seconds` que emendam: no fim o campo vira o de t − D, então o
-  // último quadro encosta no primeiro. Tudo congelado no clique (snapshot):
+  // grava `seconds` que emendam, sempre no mesmo ritmo (ver loop.js).
+  // Tudo congelado no clique (snapshot):
   // mexer nos controles no meio não quebra a emenda.
   // → { blob, mimeType }, ou null se a aba fechou / já tinha gravação.
   async function recordLoop(seconds) {
@@ -294,11 +295,10 @@ export function createGradientTilesEngine(outputCanvas) {
       const ctx = out.getContext('2d');
       const painter = createGradientPainter();
       finish = createFinish2D();
-      const fade = Math.min(1.5, seconds / 3);
+      const at = loopClock(snap, t0, seconds);
       const draw = (rt) => {
-        const x = (rt - (seconds - fade)) / fade;
-        const blend = x > 0 ? { time: t0 + (rt - seconds) * snap.speed, k: x * x * (3 - 2 * x) } : null;
-        painter.paintFit(ctx, w, h, snap, t0 + rt * snap.speed, blend);
+        const { time, blend } = at(rt);
+        painter.paintFit(ctx, w, h, snap, time, blend);
         // uma volta por vídeo: o acabamento também emenda
         finish.run(out, snap, rt / seconds, true);
       };

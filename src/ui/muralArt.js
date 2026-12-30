@@ -26,7 +26,8 @@ export function shape(g, n, x, y, s, k = 1) {
   s *= k;
   if (s < 0.4) return;
   g.beginPath();
-  if (n === 0) g.rect(x, y, s, s);
+  // o quadrado cheio passa um fio da borda: colado em outro, não sobra linha no meio
+  if (n === 0) g.rect(x, y, s + (k === 1 ? 0.4 : 0), s + (k === 1 ? 0.4 : 0));
   else if (n === 1) g.arc(x + s / 2, y + s / 2, s / 2, 0, 7);
   else if (n === 2) (g.moveTo(x + s / 2, y), g.lineTo(x + s, y + s / 2), g.lineTo(x + s / 2, y + s), g.lineTo(x, y + s / 2));
   else if (n === 3) (g.moveTo(x, y), g.lineTo(x + s, y + s), g.lineTo(x, y + s));

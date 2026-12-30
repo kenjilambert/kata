@@ -7,6 +7,7 @@ import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
 import { canMove } from './motion.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
+import { getPiece } from '../core/desktop.js';
 
 const L = {
   pt: { still: 'Levar pro Studio', moving: 'Levar animado', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
@@ -85,6 +86,10 @@ export async function flyToStudio(blob, from) {
   setTimeout(() => goal.classList.remove('is-landing'), 500);
 }
 
+// a peça da aba aberta, pra quem sai dela e chega no Studio pelo menu
+let last = null;
+export const stillOf = (tab) => (last?.row.isConnected && last.tab === tab ? last.still(SIDE) : null);
+
 let busy = false;
 /**
  * @param {object} o
@@ -97,6 +102,8 @@ let busy = false;
 export function createStudioRow({ still, canvas, seconds, play, from }) {
   const row = document.createElement('div');
   row.className = 'ob-dock-row dk-studio-row';
+  // a aba pode estar montando: o nome dela só vale na hora de perguntar
+  last = { row, still, get tab() { return getPiece()?.tab; } };
   const start = async (btn, moving) => {
     if (busy) return;
     busy = true;

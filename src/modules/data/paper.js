@@ -352,21 +352,39 @@ export function torn(L) {
     L.push({ k: 'poly', p: out, c: lean(L, 'fg', 0) === 'fg' ? lean(L, c, 0.82) : 'fg', solid: true, o });
     L.push({ k: 'poly', p: rip(lip * size, d.i + 40, rough * 1.25), c, solid: true, o, tip: [d.name, d.g, L.fmt(f.series[0].vals[d.i])] });
     const inner = { x: x + more + lip * 1.5, y: y + more + lip * 1.5, w: w - 2 * more - lip * 3, h: h - 2 * more - lip * 3 };
-    const c2 = groups ? (groups.indexOf(d.g) + 1 + (j % Math.max(1, L.n - 1))) % L.n : pairOf(L, tone, j);
-    if (L.o.ground !== false && j % 2 === 1 && Math.min(inner.w, inner.h) > 26 * u) {
-      const e = Math.min(inner.w, inner.h) * 0.08;
-      L.push({ k: 'fig', kind: figureAt(L, { r: j, c: d.i }), x: inner.x + e, y: inner.y + e, w: inner.w - e * 2, h: inner.h - e * 2, v: clamp(d.real / hi, 0.2, 1), t: L.t == null ? 0 : L.t + luck(j, 9), c: c2, c2: c, g: null, o });
-    } else if (L.o.values) {
-      const q = k.block(d.name, inner.w, inner.h * 0.7, clamp(Math.sqrt(inner.w * inner.h) * 0.17, k.T * 0.7, k.T * 5));
+    let c2 = groups ? (groups.indexOf(d.g) + 1 + (j % Math.max(1, L.n - 1))) % L.n : pairOf(L, tone, j);
+    const figure = L.o.ground !== false && j % 2 === 1 && Math.min(inner.w, inner.h) > 26 * u;
+    const label = () => {
+      const want = clamp(Math.sqrt(inner.w * inner.h) * 0.17, k.T * 0.7, k.T * 5);
+      let q = k.block(d.name, inner.w, inner.h * 0.7, want);
+      // letra aumentada: o nome quebra de novo e cresce só até caber no papel
+      const by = L.own && q ? Math.max(1, +L.o.nameSize || 1) : 1;
+      const more = by > 1 ? k.block(d.name, inner.w, inner.h * 0.7, q.s * by) : null;
+      const grown = more && more.s > q.s ? more.s / q.s : by > 1 ? 1 : 0;
+      if (grown > 1) q = more;
       let yy = inner.y;
       if (q) {
-        for (const t of q.lines) (k.text(inner.x, yy, t, { s: q.s, b: 't', w: 700, on: c, o }), (yy += q.s * 1.06));
+        for (const t of q.lines) (k.text(inner.x, yy, t, { s: q.s, b: 't', w: 700, on: c, o, ...(grown ? { grown } : {}) }), (yy += q.s * 1.06));
         const s2 = Math.max(k.T * 0.62, q.s * 0.55);
         const said = L.fmt(f.series[0].vals[d.i]);
-        if (inner.y + inner.h - yy > s2 * 1.2 && k.wide(said, s2) < inner.w) k.text(inner.x, yy + s2 * 0.2, said, { s: s2, b: 't', on: c, o });
+        if (inner.y + inner.h - yy > s2 * 1.2 && k.wide(said, s2) < inner.w) (k.text(inner.x, yy + s2 * 0.2, said, { s: s2, b: 't', on: c, o }), (yy += s2 * 1.4));
       }
+      return yy;
+    };
+    if (figure && L.own && L.o.values) {
+      // tabela da pessoa: o nome fica e o desenho ocupa o que sobra embaixo dele
+      const yy = label() + k.T * 0.4;
+      inner.h -= yy - inner.y;
+      inner.y = yy;
+      if (c2 === c) c2 = (c + 1) % L.n;
     }
+    if (figure && Math.min(inner.w, inner.h) > 26 * u) {
+      const e = Math.min(inner.w, inner.h) * 0.08;
+      L.push({ k: 'fig', kind: figureAt(L, { r: j, c: d.i }), x: inner.x + e, y: inner.y + e, w: inner.w - e * 2, h: inner.h - e * 2, v: clamp(d.real / hi, 0.2, 1), t: L.t == null ? 0 : L.t + luck(j, 9), c: c2, c2: c, g: null, o });
+    } else if (L.o.values && !figure) label();
   });
+  // tabela da pessoa: letra aumentada não fica embaixo da folha vizinha
+  if (L.own) L.out.sort((a, b) => (a.k === 'text' ? 1 : 0) - (b.k === 'text' ? 1 : 0));
   if (groups) L.legend = groups.map((g, i) => ({ name: g, c: i % L.n }));
 }
 

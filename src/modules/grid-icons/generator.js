@@ -556,7 +556,7 @@ export function renderGridToSvg({
       const inner = Object.entries(cell.subCells)
         .map(([corner, subCell]) => drawCell(subCell, positions[corner][0], positions[corner][1], half, null, ox + x, oy + y))
         .join('');
-      return wrapCellGroup(inner, x, y, cellBoxSize, cell.manualRotation);
+      return wrapCellGroup(inner, x, y, cellBoxSize, cell.manualRotation, cell.manualFlip);
     }
     const shapeDef = shapeDefs[cell.shape];
     // forma que sumiu (ícone enviado removido, grade editada antiga): célula vazia
@@ -669,14 +669,15 @@ export function renderGridToSvg({
       inner = `<g class="loose" transform="${move}">${inner}</g>`;
     }
     const wrapped = `<g class="cell" data-shape="${cell.shape}" data-s="${cellBoxSize}">${inner}</g>`;
-    return wrapCellGroup(wrapped, x, y, cellBoxSize, cell.manualRotation);
+    return wrapCellGroup(wrapped, x, y, cellBoxSize, cell.manualRotation, cell.manualFlip);
   }
 
   // edição manual (arrastar/girar um bloco) gira só aquele bloco inteiro em
   // torno do próprio centro, independente da rotação global do ícone.
-  function wrapCellGroup(inner, x, y, cellBoxSize, manualRotation) {
+  function wrapCellGroup(inner, x, y, cellBoxSize, manualRotation, manualFlip) {
     const rotateAttr = manualRotation ? ` rotate(${manualRotation} ${cellBoxSize / 2} ${cellBoxSize / 2})` : '';
-    return `<g transform="translate(${x}, ${y})${rotateAttr}">${inner}</g>\n`;
+    const flipAttr = manualFlip ? ` translate(${cellBoxSize} 0) scale(-1 1)` : '';
+    return `<g transform="translate(${x}, ${y})${rotateAttr}${flipAttr}">${inner}</g>\n`;
   }
 
   let cellsMarkup = '';

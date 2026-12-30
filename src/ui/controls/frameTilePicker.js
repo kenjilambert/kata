@@ -63,6 +63,14 @@ export function createFrameTilePicker({ options, value, onChange }) {
     tile.appendChild(caption);
 
     tiles.set(opt.value, tile);
+    // setas andam de um formato pro outro
+    tile.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const all = [...row.querySelectorAll('.frame-picker-tile')];
+      all[(all.indexOf(tile) + d + all.length) % all.length].focus();
+    });
     tile.addEventListener('click', () => {
       selected = opt.value;
       paintSelected();

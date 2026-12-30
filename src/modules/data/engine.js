@@ -140,7 +140,7 @@ export function createDataEngine(canvas) {
     g.scale?.(w / P.W, h / P.H);
     draw(g, {
       marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, signs: q.opts?.icons === 'swap', fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
-      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only,
+      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, own: q.own, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only,
       look: { ...DEFAULTS, ...CHARTS[q.chart]?.set, ...q.opts }, photo: q.photo || null, photoUrl: q.photoUrl || '',
     });
     g.restore();
@@ -390,6 +390,8 @@ export function createDataEngine(canvas) {
     },
     /** O valor que fica naquela altura da fila, do menor (0) ao maior (1), como está escrito na arte. */
     said: (q) => page?.said?.(q) ?? null,
+    /** O que não coube na arte: nomes, números, e até onde a letra de cada texto cresceu. */
+    fit: () => ({ ...page?.skipped, room: page?.room || {} }),
     /** Que foco deixa nítido o que está naquele ponto: 0 é o fundo, 1 é a frente. */
     focusAt(x, y) {
       if (!page || page.miss) return null;

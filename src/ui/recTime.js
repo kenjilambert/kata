@@ -1,4 +1,5 @@
-// Quanto tempo já passou enquanto um vídeo ou GIF grava, no próprio botão.
+// Quanto já gravou, no próprio botão: em % quando a volta tem fim, senão em tempo.
+import { filmPart } from '../core/film.js';
 const since = new WeakMap();
 let was = [];
 setInterval(() => {
@@ -8,7 +9,12 @@ setInterval(() => {
     if (!since.has(b)) since.set(b, performance.now());
     const s = Math.floor((performance.now() - since.get(b)) / 1000);
     // o botão que já conta no próprio nome não ganha um segundo relógio
-    if (/\d:\d\d/.test(b.textContent)) continue;
+    if (/\d:\d\d|\d%/.test(b.textContent)) continue;
+    const part = filmPart();
+    if (part !== null) {
+      b.dataset.time = `${Math.round(part * 100)}%`;
+      continue;
+    }
     b.dataset.time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
   was = now;

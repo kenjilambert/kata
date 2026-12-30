@@ -7,8 +7,8 @@ import { extractPaletteFromBlob } from '../core/imagePalette.js';
 import { openBrand } from './brandSheet.js';
 
 const L = {
-  pt: { title: 'Cores', photo: 'Da foto', mine: 'Minhas', kata: 'Do Kata', set: 'Escolher as minhas', close: 'Fechar' },
-  en: { title: 'Colors', photo: 'From the photo', mine: 'Mine', kata: 'From Kata', set: 'Pick mine', close: 'Close' },
+  pt: { title: 'Cores', photo: 'Da foto', mine: 'Minhas', before: 'De antes', kata: 'Do Kata', set: 'Escolher as minhas', close: 'Fechar' },
+  en: { title: 'Colors', photo: 'From the photo', mine: 'Mine', before: 'Before', kata: 'From Kata', set: 'Pick mine', close: 'Close' },
 };
 const tl = (k) => words(L)[k];
 const pack = (theme, background, colors) => ({ theme, background, colors: structuredClone(colors) });
@@ -70,7 +70,7 @@ export function createColorChoice(onChange) {
           i.style.background = c;
           dots.append(i);
         }
-        b.append(...(p ? [dots] : []), Object.assign(document.createElement('span'), { textContent: tl(p ? id : 'set') }));
+        b.append(...(p ? [dots] : []), Object.assign(document.createElement('span'), { textContent: tl(!p ? 'set' : id === 'mine' && p === own ? 'before' : id) }));
         b.addEventListener('click', () => use(id));
         return b;
       })

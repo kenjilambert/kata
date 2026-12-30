@@ -91,7 +91,20 @@ export function boundsOf(data, w, h) {
 
 export function createPsd(w, h, dpi = 72) {
   const layers = [];
+  // pasta: uma camada vazia fecha por baixo e outra, com o nome, abre por cima
+  const mark = (name, sect) => layers.push({ name, blend: 'norm', opacity: 100, clip: false, hidden: false, sect, box: [0, 0, 0, 0], ch: [0, 1, 2, 3].map(() => ({ rows: new Uint8Array(0), body: new Uint8Array(0) })) });
+  let inside = '';
+  let title = '';
+  const folder = (id, name = '') => {
+    if (id === inside) return;
+    if (inside) mark(title, 1);
+    if (id) mark('</Layer group>', 3);
+    inside = id;
+    title = name;
+  };
   return {
+    /** As próximas camadas entram na pasta id. Vazio fecha a que está aberta. */
+    folder,
     /** De baixo pra cima. blend: a chave de 4 letras do formato. */
     add({ name, data, blend = 'norm', opacity = 100, clip = false, hidden = false }) {
       const box = boundsOf(data, w, h);
@@ -99,6 +112,7 @@ export function createPsd(w, h, dpi = 72) {
     },
     /** flat: a arte pronta, que programas sem camada mostram. */
     finish(flat) {
+      folder('');
       const file = new Out().text('8BPS').num(1, 2).add(new Uint8Array(6)).num(3, 2).num(h, 4).num(w, 4).num(8, 2).num(3, 2).num(0, 4);
       const res = new Out().text('8BIM').num(1005, 2).num(0, 2).num(16, 4);
       for (let i = 0; i < 2; i++) res.num(Math.round(dpi * 65536), 4).num(1, 2).num(1, 2);
@@ -119,6 +133,7 @@ export function createPsd(w, h, dpi = 72) {
         const uni = new Out().num(l.name.length, 4);
         for (const c of l.name.split('')) uni.num(c.charCodeAt(0), 2);
         extra.text('8BIM').text('luni').block(uni, 4);
+        if (l.sect) extra.text('8BIM').text('lsct').num(12, 4).num(l.sect, 4).text('8BIM').text('pass');
         info.block(extra);
       }
       for (const l of layers) for (const c of l.ch) info.num(1, 2).add(c.rows).add(c.body);

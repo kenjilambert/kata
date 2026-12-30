@@ -8,14 +8,14 @@ import { ART, INKS, C, R, hash } from './muralArt.js';
 const KEY = 'kata-abertura';
 const L = {
   pt: {
-    say: 'Crie padrões, dither e efeitos com suas fotos, vídeos e sons.',
+    say: 'Crie padrões, gráficos, dither e efeitos com suas fotos, vídeos, sons e tabelas.',
     free: 'Baixe em PNG, SVG ou vídeo. De graça, sem cadastro e sem marca d’água. O que você cria é seu, até pra trabalho pago.',
     photo: 'Abrir minha foto', what: 'O que é o Kata', page: '/sobre/',
     first: 'É minha primeira vez', known: 'Já conheço, pular tutoriais',
     hint: 'Ou clique num exemplo do mural pra abrir.', hintTouch: 'Ou toque num exemplo do mural pra abrir.',
   },
   en: {
-    say: 'Make patterns, dither and effects from your photos, videos and sounds.',
+    say: 'Make patterns, charts, dither and effects from your photos, videos, sounds and tables.',
     free: 'Download PNG, SVG or video. Free, no sign‑up, no watermark. What you make is yours, even for paid work.',
     photo: 'Open my photo', what: 'What is Kata', page: '/en/',
     first: 'It’s my first time', known: 'I know Kata, skip tutorials',
@@ -104,17 +104,19 @@ export function showOpening(done) {
         if (!c.art) dress(c, 0);
         cells.push(c);
       }
-    // o cartão ocupa quadrados inteiros do mural
+    // o cartão ocupa quadrados inteiros do mural, acima da faixa de cookies
+    const low = h - ((w > 768 && document.querySelector('.cookie-card')?.offsetHeight) || 0);
     const cw = w < 560 ? 4 : w < 1000 ? 4 : 3;
     card.style.width = `${Math.min(w, cw * s)}px`;
     card.style.height = '';
     const need = Math.min(rows, Math.ceil(card.offsetHeight / s));
     const x = w < 560 ? 0 : 1;
     const y = w < 560 ? Math.max(0, Math.floor(h / s) - need) : Math.max(0, Math.round((h / s - need) / 2));
-    card.style.height = `${Math.min(h, need * s)}px`;
+    const tall = Math.min(low, need * s);
+    card.style.height = `${tall}px`;
     oy = w < 560 ? (((h - need * s) % s) - s) % s : 0;
     card.style.left = `${x * s}px`;
-    card.style.top = `${w < 560 ? Math.max(0, h - need * s) : Math.max(0, Math.min(h - need * s, y * s))}px`;
+    card.style.top = `${w < 560 ? Math.max(0, h - need * s) : Math.max(0, Math.min(low - tall, y * s))}px`;
     paint();
   }
 
@@ -189,7 +191,8 @@ export function showOpening(done) {
     e.stopPropagation(); // os atalhos da aba ficam quietos atrás
     if (e.key === 'Escape') return finish('known');
     if (e.key !== 'Tab') return;
-    const list = [photo, first, known, what, ...langs];
+    // o aviso de cookies aparece junto: o Tab chega nele também
+    const list = [photo, first, known, what, ...langs, ...document.querySelectorAll('.cookie-card button')];
     const i = list.indexOf(document.activeElement);
     e.preventDefault();
     list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();

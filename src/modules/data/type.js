@@ -44,6 +44,7 @@ export const textKind = (x, isValue, isName) => (x.role === 'micro' ? 'fact' : T
 /** Veste os textos já no lugar: fonte, peso, espaço, cor e, nos rótulos, o tamanho. */
 export function dressText(marks, o, { n, fonts = {}, isValue, isName, measure, caps, W = 0, H = 0 }) {
   const grown = [];
+  const made = {};
   for (const x of marks) {
     if (x.k !== 'text') continue;
     const k = (x.tk = textKind(x, isValue, isName));
@@ -52,14 +53,15 @@ export function dressText(marks, o, { n, fonts = {}, isValue, isName, measure, c
       if (o[k + 'Gap']) x.gap = o[k + 'Gap'];
       if (o[k + 'Weight'] !== TYPE_BASE[k + 'Weight']) x.w = o[k + 'Weight'];
       if ((k === 'name' || k === 'num') && o[k + 'Size'] !== 1) {
-        if (o[k + 'Size'] > 1 && measure) grown.push(x);
+        if (x.grown) made[k] = Math.max(made[k] || 0, x.grown); // a peça já cresceu este
+        else if (o[k + 'Size'] > 1 && measure) grown.push(x);
         else x.s *= o[k + 'Size'];
       }
     }
     const c = inkAt(o[k + 'C'], n);
     if (c !== undefined) (x.c = c), (x.on = undefined);
   }
-  if (grown.length) growText(marks, grown, o, { measure, caps, W, H });
+  return grown.length ? growText(marks, grown, o, { measure, caps, W, H }) : made;
 }
 
 /**
@@ -110,5 +112,8 @@ function growText(marks, grown, o, { measure, caps, W, H }) {
       for (const g of less) g.by = Math.max(1, g.by * 0.95);
     }
   }
-  for (const g of sets.values()) for (const [x, s] of g.list) x.s = s * g.by;
+  // até onde cada tipo de texto cresceu de verdade: o painel conta quando para antes do pedido
+  const room = {};
+  for (const g of sets.values()) for (const [x, s] of g.list) (x.s = s * g.by), (room[x.tk] = Math.max(room[x.tk] || 0, g.by));
+  return room;
 }

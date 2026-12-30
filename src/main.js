@@ -12,7 +12,7 @@ import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
 import { dressTip } from './ui/tip.js';
-import { renderDynamicLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderCameraLogo, irisSvg, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
+import { renderDynamicLogo, renderMirrorLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderCameraLogo, irisSvg, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
 import { t, setLang, onLangChange, readStoredLang, LANGS, pick, langNow, readyLang } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
@@ -39,7 +39,7 @@ if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a
 initCustomCursor();
 initPress();
 initHoldPlace();
-window.addEventListener('kata:baixou', (e) => showToast(`${t('downloadedToast')} ${e.detail}`, { kind: 'success', duration: 2600 }));
+window.addEventListener('kata:baixou', (e) => showToast(`${t('downloadedToast')} ${e.detail}`, { kind: 'success', duration: 5000 }));
 watchGallery();
 initSkipLink();
 if (!isDesktop && !isFigma) initCookies();
@@ -180,6 +180,7 @@ function logoSvgFor(id) {
   if (id === 'data') return renderDataLogo();
   if (id === 'type') return renderTypeLogo();
   if (id === 'gallery') return renderGalleryLogo();
+  if (id === 'video') return renderMirrorLogo();
   return renderDynamicLogo(id === 'mosaic' ? 3 : 2);
 }
 

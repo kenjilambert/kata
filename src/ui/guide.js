@@ -251,6 +251,14 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
   });
 
   const onKey = (e) => {
+    // Tab dá a volta no cartão; Esc fecha e devolve o foco pra página
+    if (e.key === 'Tab' && card.contains(document.activeElement)) {
+      const list = [...card.querySelectorAll('button, a[href], input')].filter((b) => b.offsetParent && !b.disabled);
+      if (!list.length) return;
+      e.preventDefault();
+      const at = list.indexOf(document.activeElement);
+      return void list[at < 0 && e.shiftKey ? list.length - 1 : (at + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+    }
     if (e.key !== 'Escape' || document.querySelector('dialog[open], .mode-panel:not([hidden]), [aria-modal=true]')) return;
     e.stopPropagation();
     if (!asked && i < steps.length - 1) write(KEY_TABS, 'off');
@@ -270,6 +278,13 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
     if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
   }
   end.tab = tab;
+  // trocou de modo no meio do tutorial geral: o passo dos modos está feito, e os
+  // outros apontam pros botões da aba nova
+  end.moved = () => {
+    const at = steps.findIndex(([k]) => k === 'panel');
+    if (i < at) i = at;
+    paint();
+  };
   close = end;
   paint();
   play(card, [{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: EASE.out });
@@ -285,6 +300,7 @@ export function tabOpened(id) {
   if (id === current) return;
   current = id;
   if (close?.tab) close();
+  else if (close) setTimeout((was) => close === was && was.moved(), 500, close);
   if (isDesktop || linked || close || document.querySelector('.opening:not(.is-leaving)')) return; // a abertura responde antes
   const first = !read(KEY);
   if (!first && (read(KEY_TABS) === 'off' || read(KEY_TABS).split(',').includes(id))) return;

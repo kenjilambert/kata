@@ -101,19 +101,10 @@ export function initCookies() {
   if (!usesCookies) return;
   if (read() === 'sim') return start();
   if (read()) return;
-  // só depois da abertura e do tutorial: uma coisa de cada vez
-  let calm = 0;
-  // e nunca no meio de um gesto: espera a pessoa parar uns segundos
-  let last = 0;
-  const touched = (e) => (e.type !== 'pointermove' || e.buttons) && (last = performance.now());
-  const signs = ['pointerdown', 'pointermove', 'keydown', 'wheel'];
-  signs.forEach((n) => addEventListener(n, touched, { capture: true, passive: true }));
+  // logo ao chegar, junto da abertura: aparecer depois tapava o que a pessoa estava usando
   const wait = setInterval(() => {
-    if (document.hidden) return;
-    calm = document.querySelector('.opening, .guide-card, dialog[open], .mode-panel:not([hidden]), .is-noding, .is-busy') || performance.now() - last < 4000 ? 0 : calm + 1;
-    if (calm < 6) return;
+    if (document.hidden || document.getElementById('boot') || document.querySelector('.guide-card, dialog[open]')) return;
     clearInterval(wait);
-    signs.forEach((n) => removeEventListener(n, touched, { capture: true }));
     askCookies();
-  }, 1000);
+  }, 250);
 }

@@ -12,8 +12,8 @@ import { currentActions, openShortcuts, toggleFullscreen, actionName } from './s
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome. Se for ajuste de algo desligado, ligue a chave e busque de novo.', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', charts: 'Gráficos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
-  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name. If it belongs to something switched off, turn it on and search again.', modes: 'Modes', doing: 'Do', effects: 'Effects', charts: 'Charts', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
+  pt: { find: 'Buscar', ph: 'O que você quer fazer?', none: 'Nada com esse nome neste modo. Ajuste de algo desligado só aparece com a chave ligada.', some: 'Nada com tudo isso junto. O mais perto:', modes: 'Modos', doing: 'Fazer', effects: 'Efeitos', charts: 'Gráficos', here: 'Nesta aba', studioSend: 'Levar pro Studio', image: 'Imagem', keys: 'Atalhos do teclado', nextTheme: 'Próximo tema', results: 'Resultados' },
+  en: { find: 'Search', ph: 'What do you want to do?', none: 'Nothing by that name in this mode. Settings of something switched off only show up once it is on.', some: 'Nothing with all of that. The closest:', modes: 'Modes', doing: 'Do', effects: 'Effects', charts: 'Charts', here: 'In this tab', studioSend: 'Send to Studio', image: 'Image', keys: 'Keyboard shortcuts', nextTheme: 'Next theme', results: 'Results' },
 };
 const tl = (k) => words(L)[k];
 export const findLabel = () => tl('find');
@@ -46,6 +46,7 @@ function doable() {
     send && { name: tl('studioSend'), run: () => send.click() },
     a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo, gap: true },
     a.redo && { name: actionName('redo'), keys: ['Ctrl', 'Shift', 'Z'], run: a.redo },
+    a.reset && { name: actionName('reset'), words: 'comecar de novo recomecar limpar zerar apagar tudo novo padrao inicial reset restart clear new default start over リセット 最初から やり直す', run: a.reset },
     a.pause && { name: actionName('pause'), keys: ['P'], run: a.pause },
     theme && { name: tl('nextTheme'), keys: [']'], run: () => theme.click() },
     a.stage && { name: actionName('fullscreen'), keys: ['F'], run: () => toggleFullscreen(a.stage()) },
@@ -276,6 +277,12 @@ export function openFind() {
       return n.startsWith(words[0]) ? 0 : n.split(/\s+/).some((w) => w.startsWith(words[0])) ? 1 : 2;
     };
     // o nome escrito vale mais que o parecido: só sem nada igual entram as irmãs
+    let loose = false; // nada tem todas as palavras: vale quem tem alguma
+    if (words.length > 1) {
+      loose = false;
+      const any = (l) => groups.some(([, all]) => all.some(has(l)));
+      if (!any(words.map((w) => [w])) && !any(words.map(alike))) loose = true;
+    }
     const same = words.map((w) => [w]);
     const kin = words.map(alike);
     const has = (list) => (o) => {
@@ -284,7 +291,7 @@ export function openFind() {
       const says = plain(`${o.name} ${o.note || ''}`);
       const kinWords = plain(o.words || '').split(/\s+/);
       const near = (w) => says.includes(w) || kinWords.some((x) => (/[^\x00-\x7f]/.test(w) ? x.includes(w) : x.startsWith(w)));
-      return list.every((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : near(w))));
+      return list[loose ? 'some' : 'every']((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : near(w))));
     };
     // com palavra escrita, o grupo que tem o nome mais parecido vem primeiro
     const near = ([, all]) => Math.min(3, ...all.filter(has(same)).map(rank));
@@ -321,6 +328,7 @@ export function openFind() {
       }
       list.append(g);
     }
+    if (rows.length && loose) list.prepend(make('p', 'cm-none is-near', tl('some')));
     if (!rows.length) list.append(make('p', 'cm-none', tl('none')));
     at = 0;
     pick(0);

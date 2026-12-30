@@ -219,6 +219,18 @@ export function buildMaze({ shape = 'square', n = 12, aspect = 1, seed = 1, from
     // ida e volta: numa árvore, isso já dá o par mais distante da borda
     A = farthest(border[Math.floor(rand() * border.length)]);
     B = farthest(A);
+    // caminho comprido com as duas portas coladas parece um buraco só: fica o
+    // mais comprido entre os pares que se veem longe um do outro
+    const apart = (a, b) => Math.hypot(cells[a].c[0] - cells[b].c[0], cells[a].c[1] - cells[b].c[1]);
+    const wide = border.reduce((m, i) => Math.max(m, apart(border[0], i)), 0);
+    if (apart(A, B) < wide * 0.6) {
+      let long = -1;
+      const hop = Math.max(1, Math.floor(border.length / 60));
+      for (let i = 0; i < border.length; i += hop) {
+        flood(border[i]);
+        for (const j of border) if (dist[j] > long && apart(border[i], j) >= wide * 0.6) (long = dist[j]), (A = border[i]), (B = j);
+      }
+    }
   }
   flood(A);
   // a porta: o lado de fora mais longe do meio (num canto há mais de um)

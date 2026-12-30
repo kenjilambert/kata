@@ -1,12 +1,13 @@
 // Vídeo em ritmo fixo. O gravador do navegador filma a tela em tempo real: os
 // quadros saem a intervalos tortos, e no After Effects ou no Premiere o vídeo
-// treme ou perde o compasso. Aqui cada quadro entra no seu lugar exato, 60 por
-// segundo, e o MP4 é montado aqui mesmo.
+// treme ou perde o compasso. Aqui cada quadro entra no seu lugar exato, 24, 30 ou
+// 60 por segundo (exportSize.js), e o MP4 é montado aqui mesmo.
 //
 // steadyRecorder(canvas) devolve algo com a mesma cara do MediaRecorder, ou
 // null se este navegador não monta MP4 (aí quem chama usa o do navegador).
 import { hooks } from './desktop.js';
 import { zipFiles } from './zip.js';
+import { getVideoFps } from './exportSize.js';
 
 const CODECS = ['avc1.640034', 'avc1.640033', 'avc1.64002a', 'avc1.4d002a', 'avc1.42e02a'];
 const BOXES = [[1920, 1080], [1080, 1920], [1920, 1920], [2560, 2560]];
@@ -186,6 +187,18 @@ function soundTap(track, on, fail) {
 }
 const bytes = (d) => new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength);
 
+// quem mostra o andamento: a gravação de agora e quantos segundos ela vai ter
+let current = null;
+let totalOf = null;
+export const setFilmTotal = (f) => (totalOf = f);
+/** 0 a 1 da volta que está sendo gravada, ou null (gravação sem fim marcado). */
+export function filmPart() {
+  if (!current || current.state !== 'recording') return null;
+  let n = 0;
+  try { n = totalOf?.() || 0; } catch { n = 0; }
+  return n ? Math.min(1, current.count() / n) : null;
+}
+
 let wanted = null; // a próxima gravação sai em PNGs: { fps, name, onFrame }
 export const filmFrames = (o) => (wanted = o);
 
@@ -270,7 +283,7 @@ export function steadyRecorder(canvas, { live = false, pull = false, sound = nul
   const { width, height } = canvas;
   const fit = ok.find(([, w, h]) => width <= w && height <= h);
   if (!fit || width % 2 || height % 2) return null;
-  const fps = live && !pull ? 30 : 60;
+  const fps = live && !pull ? Math.min(30, getVideoFps()) : getVideoFps();
   const voice = sound ? soundTap(sound, () => rec.state === 'recording' && !pausedAt, (err) => giveUp(err)) : null;
   const begin = performance.now();
   const samples = [];
@@ -342,6 +355,7 @@ export function steadyRecorder(canvas, { live = false, pull = false, sound = nul
     state: 'inactive',
     mimeType: 'video/mp4',
     steady: true,
+    fps,
     stream: { getTracks: () => [track], getVideoTracks: () => [track] },
     ondataavailable: null,
     onstop: null,
@@ -404,6 +418,7 @@ export function steadyRecorder(canvas, { live = false, pull = false, sound = nul
       rec.onstop?.();
     },
   };
+  if (!live) current = rec;
   return rec;
 }
 

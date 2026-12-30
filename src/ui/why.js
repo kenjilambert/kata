@@ -110,16 +110,19 @@ const WHY = [
   ["FOV", "FOV", "0 reto, alto deforma como lente aberta", "low is flat, high distorts like a wide lens"],
   ["Órbita", "Orbit", "a câmera dá a volta", "the camera goes around"],
   ["Afastar cubinhos", "Spread cubies", "abre o quebra-cabeça", "pulls the puzzle apart"],
-  ["Escala do noise", "Noise scale", "maior, manchas maiores", "higher, bigger blobs"],
+  ["Densidade do noise", "Noise density", "mais alto, padrão mais miúdo", "higher, finer pattern"],
   ["Suavizar transição", "Soft change", "borda dura ou macia", "hard or soft edge"],
   ["Repete as cores", "Repeat the colors", "a paleta passa de novo", "the palette runs again"],
   ["Repetir as cores", "Color repeats", "a paleta passa de novo", "the palette runs again"],
 ];
 let book = new Map();
+const CLICK = ['clique pra pôr ou tirar', 'click to add or remove'];
 const load = () => (book = new Map(WHY.map(([pt, en, p, e]) => [pick([pt, en]), pick([p, e])])));
 const NAMES = '.control-section .control-label, .control-section .rs-name, .control-section .da-fold-head > span:first-child, .ph-pane .control-label, .ph-pane .rs-name';
 const tell = (el) => {
   const why = book.get(el.textContent.trim());
+  // o mesmo nome num ajuste de quantidade não tem o que clicar
+  if (why === pick(CLICK) && !el.closest('.control')?.querySelector('[aria-pressed], [role="checkbox"], .shape-toggle')) return void delete el.dataset.why;
   if (why) el.dataset.why = why;
   else if (el.dataset.why) delete el.dataset.why;
 };

@@ -23,7 +23,7 @@ import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createStepper } from '../../ui/controls/stepper.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, themeInFile, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { hexToHsl, hslToHex, generateHarmoniousPalette } from '../../core/color.js';
 import { SHAPES } from '../grid-icons/shapes.js';
@@ -85,16 +85,16 @@ const L = {
     mQuad: 'Quatro', mKaleido: 'Caleidoscópio', grain: 'Grão', caption: 'Legenda', camera: 'Câmera', orbitBall: 'Girar a câmera', camPlace: 'Lugar', camTip: 'Na imagem: arraste pra girar, rodinha dá zoom, Shift muda de lugar.', camTouch: 'Na imagem: um dedo gira, dois dão zoom e mudam de lugar.', framing: 'Enquadramento', az: 'Órbita', el: 'Altura da câmera',
     fov: 'FOV', zoom: 'Zoom', roll: 'Inclinar', offX: 'Posição X', offY: 'Posição Y', yaw: 'Girar o objeto',
     format: 'Formato', motion: 'Movimento', speed: 'Girar sozinho', breathe: 'Abrir e fechar', export: 'Exportar',
-    png: 'PNG', record: 'Vídeo', stop: 'Parar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: deixe um movimento só. Pode ser embaralhar e desfazer, a câmera andando ou o giro sozinho (30°/s ou mais). Ele grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Seed',
+    png: 'PNG', record: 'Vídeo', stop: 'Parar', lucky: 'Sorte', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Escolher…', presetBuiltin: 'Do Kata', presetMine: 'Meus', savePreset: 'Salvar preset', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra gerar a imagem', recFail: 'Não deu pra gravar o vídeo neste navegador', loopRec: 'Gravando uma volta: para sozinho no fim', loopHint: 'Vídeo em loop: na aba Animar, deixe ligado só um destes: Girar sozinho (30°/s ou mais), Embaralhar e desfazer ou Câmera andando. Em Fundo, desligue o Movimento do fundo. Assim o vídeo grava uma volta e para sozinho.', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', linkBad: 'O link não tinha uma peça válida', seed: 'Seed',
     newSeed: 'Outra mistura', objFail: 'Não consegui ler esse arquivo', dropHint: 'Arraste um .obj ou .stl aqui',
     rubik: 'Cubo mágico', explode: 'Afastar cubinhos', bodyGap: 'Espaço entre cubinhos',
-    moves: 'Movimentos', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
+    moves: 'Giros das peças', checker: 'Xadrez', stripes: 'Faixas', spiral: 'Espiral', cross: 'Cruz',
     scramble: 'Quantos giros', turnPartial: 'Giro da próxima camada', turnAnim: 'Embaralhar e desfazer', _old_turnSpeed: 0,
     takeApart: 'Desmontar', liftAlgo: 'Quais saem', liftCount: 'Quantos cubinhos saem', liftSteps: 'Até quantos passos',
     faceColor: 'Cor do lado', auto: 'Automática', inkC: 'Tinta', bgC: 'Fundo', stickerMode: 'Cor dos adesivos',
     byFace: 'Uma cor por lado', byRamp: 'Gradiente do tema', bg: 'Fundo', bgMode: 'Fundo', solid: 'Liso',
     field: 'Campo do Gradiente', bgTurb: 'Turbulência', bgFull: 'Formas coladas', bgColors: 'Cores do fundo', bgMono: 'Preto e branco', bgTheme: 'Cores do tema',
-    bgFade: 'Apagar o fundo', bgMove: 'Fundo se mexendo',
+    bgFade: 'Apagar o fundo', bgInk: 'Cores do fundo', bgMotion: 'Movimento do fundo', bgMove: 'Fundo se mexendo',
     finish: 'Acabamento', fAuto: 'Automático', fSolid: 'Liso', fDots: 'Pontos', fStripes: 'Listras', fChecker: 'Xadrez', fPore: 'Poro',
     finishCells: 'Pontos por adesivo', sides: 'Lados', sideIcons: (n, m) => `Ícones em ${n} de ${m} lados`, netHint: 'Arraste um ícone pra um lado do cubo aberto (ou toque no ícone e depois no lado). Arrastar um lado pro outro troca os dois.', shuffleIcons: 'Embaralhar lados', emptySide: 'Vazio', inkAuto: 'Tinta automática', rubikCore: 'Cubinhos de dentro',
   },
@@ -119,16 +119,16 @@ const L = {
     mQuad: 'Four-way', mKaleido: 'Kaleidoscope', grain: 'Grain', caption: 'Caption', camera: 'Camera', orbitBall: 'Turn the camera', camPlace: 'Place', camTip: 'On the image: drag to turn, scroll to zoom, Shift moves it.', camTouch: 'On the image: one finger turns, two zoom and move it.', framing: 'Framing', az: 'Orbit', el: 'Camera height',
     fov: 'FOV', zoom: 'Zoom', roll: 'Tilt', offX: 'Position X', offY: 'Position Y', yaw: 'Rotate the object',
     format: 'Format', motion: 'Motion', speed: 'Auto spin', breathe: 'Open and close', export: 'Export',
-    png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: leave a single motion on. It can be scramble and solve, the moving camera or auto spin (30°/s or more). It records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
+    png: 'PNG', record: 'Video', stop: 'Stop', lucky: 'Lucky', presets: 'Presets', presetPick: 'Preset', presetChoose: 'Choose…', presetBuiltin: 'From Kata', presetMine: 'Mine', savePreset: 'Save preset', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image", recFail: "Couldn't record video in this browser", loopRec: 'Recording one cycle: it stops by itself', loopHint: 'Looping video: in the Motion tab, leave only one of these on: Auto spin (30°/s or more), Scramble and solve or Moving camera. Under Background, turn Background motion off. The video then records one cycle and stops by itself.', myPreset: 'My preset', presetLoaded: 'Preset opened from the link', linkBad: "The link didn't hold a valid piece", seed: 'Seed',
     newSeed: 'Another mix', objFail: "Couldn't read that file", dropHint: 'Drop an .obj or .stl here',
     rubik: 'Magic cube', explode: 'Spread the pieces apart', bodyGap: 'Gap between small cubes',
-    moves: 'Moves', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
+    moves: 'Piece turns', checker: 'Checker', stripes: 'Stripes', spiral: 'Spiral', cross: 'Cross',
     scramble: 'How many turns', turnPartial: 'Next layer turn', turnAnim: 'Scramble and solve', _old_turnSpeed: 0,
     takeApart: 'Take apart', liftAlgo: 'Which ones', liftCount: 'How many small cubes', liftSteps: 'Up to how many steps',
     faceColor: 'Side color', auto: 'Auto', inkC: 'Ink', bgC: 'Background', stickerMode: 'Sticker color',
     byFace: 'One color per side', byRamp: 'Theme gradient', bg: 'Background', bgMode: 'Background', solid: 'Solid',
     field: 'Gradient field', bgTurb: 'Turbulence', bgFull: 'Shapes touching', bgColors: 'Background colors', bgMono: 'Black and white', bgTheme: 'Theme colors',
-    bgFade: 'Fade background', bgMove: 'Moving background',
+    bgFade: 'Fade background', bgInk: 'Background colors', bgMotion: 'Background motion', bgMove: 'Moving background',
     finish: 'Finish', fAuto: 'Auto', fSolid: 'Solid', fDots: 'Dots', fStripes: 'Stripes', fChecker: 'Checker', fPore: 'Pores',
     finishCells: 'Dots per sticker', sides: 'Sides', sideIcons: (n, m) => `Icons on ${n} of ${m} sides`, netHint: 'Drag an icon onto a side of the unfolded cube (or tap the icon, then the side). Dragging one side onto another swaps them.', shuffleIcons: 'Shuffle sides', emptySide: 'Empty', inkAuto: 'Automatic ink', rubikCore: 'Inner cubies',
   },
@@ -548,6 +548,7 @@ export const objectModule = {
     let pngBtn = null;
     let recBtn = null;
     let pauseBtn = null;
+    let bgBefore = null; // fundo e câmera de antes de desligar o Movimento
     // gravando: o formato fica o do começo até o vídeo fechar
     let recRatio = 0;
     let pngBusy = false;
@@ -579,7 +580,7 @@ export const objectModule = {
       try {
         const blob = await engine.exportPNG(getPngSize());
         if (!blob) throw new Error('sem imagem');
-        await saveImage(blob, `kata-objeto-${S.shape}-${patternState.themeKey || 'kata'}-${S.seed}.png`);
+        await saveImage(blob, `${fileName(t('tabObject'), themeInFile())}.png`);
         if (pngBtn) flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -640,7 +641,7 @@ export const objectModule = {
     async function finishVideo() {
       const eng = engine;
       const res = await eng.stopRecording();
-      if (res?.blob.size) downloadBlob(res.blob, `kata-objeto.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+      if (res?.blob.size) downloadBlob(res.blob, `${fileName(t('tabObject'))}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
       else if (res) showToast(tl('recFail'), { kind: 'error' });
       // trocou de aba enquanto o arquivo fechava: não há mais painel aqui
       if (engine !== eng) return;
@@ -1504,7 +1505,10 @@ export const objectModule = {
         b.addEventListener('click', () => {
           if (panelTab === id) return;
           panelTab = id;
+          // fica no mesmo passo (Desenho, Cores, Animar...), agora do outro
+          const step = sidebar.querySelector('.st-nav .st-tab.is-on')?.dataset.to;
           buildSidebar();
+          (sidebar.querySelector(`.st-nav .st-tab[data-to="${step}"]`) || sidebar.querySelector('.st-nav .st-tab[data-to="draw"]'))?.click();
           sidebar.scrollTop = 0;
         });
         switcher.appendChild(b);
@@ -1518,45 +1522,52 @@ export const objectModule = {
       // ================= OBJETO =================
       // em cima de tudo: se mexe ou não, e se mostra montado (resolvido e
       // inteiro). Valem por cima do que estiver nos outros controles.
-      const quick = document.createElement('div');
-      quick.className = 'ob-quick';
-      quick.append(
+      // se mexe ou não: a chave no título, com o giro sozinho logo embaixo
+      const moveEls = [
         toggle('motion', false, (v) => {
-          if (!v) engine.setPaused(false);
+          if (!v) {
+            engine.setPaused(false);
+            // parado é parado: fundo e câmera também, e voltam com a chave
+            bgBefore = { bgMove: S.bgMove, camMove: S.camMove };
+            Object.assign(S, { bgMove: false, camMove: 'none' });
+          } else if (bgBefore) {
+            if (!S.bgMove) S.bgMove = bgBefore.bgMove;
+            if (S.camMove === 'none') S.camMove = bgBefore.camMove;
+            bgBefore = null;
+          }
+          update(false);
           buildSidebar();
         }),
-        // montado esconde o que ele anula (giros, afastar, soltar): refaz o painel
-        ...(S.shape === 'scan' ? [] : [toggle('assembled', true, () => buildSidebar())])
-      );
+      ];
       // pausar: um botão (não liga/desliga) que congela do jeitinho que está
       pauseBtn = null;
       if (S.motion !== false && !handActive()) {
+        moveEls.push(slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false }));
+        if (S.shape !== 'rubik' || S.puzzle !== 'mosaic') moveEls.push(toggle('breathe', false));
         pauseBtn = createButton({ label: tl('pause'), onClick: togglePause });
-        pauseBtn.el.classList.add('ob-pause');
         paintPause();
+        moveEls.push(pauseBtn.el);
       }
+      objPane.appendChild(createSection(tl('motion'), moveEls, { id: 'tile-motion', lead: true }));
+      // montado (resolvido e inteiro) e mexer à mão: abrem Movimentos
+      // no impossível não há peça solta pra montar
+      const poseEls = S.shape === 'scan' || (S.shape === 'rubik' && S.puzzle === 'impossible') ? [] : [toggle('assembled', true, () => buildSidebar())];
       if (S.shape === 'rubik' && !['impossible', 'mosaic'].includes(S.puzzle || 'cube')) {
-        quick.append(
+        poseEls.push(
           toggle('handOn', false, () => {
             engine.setPaused(false);
             buildSidebar();
           })
         );
         if (S.handOn) {
-          const hh = document.createElement('p');
-          hh.className = 'ob-net-hint ob-quick-wide';
-          hh.textContent = tl((S.puzzle || 'cube') === 'cube' ? 'handHint' : 'handHintPz');
-          hh.textContent += ' ' + tl('handTimeHint');
+          const hh = hint(tl((S.puzzle || 'cube') === 'cube' ? 'handHint' : 'handHintPz') + ' ' + tl('handTimeHint'));
           const scr = createButton({ label: tl('handScramble'), variant: 'primary', onClick: handScramble });
-          scr.el.classList.add('ob-quick-wide');
-          const undo = createButton({ label: tl('handUndo'), onClick: () => engine.handUndo() });
-          const solve = createButton({ label: tl('handSolve'), onClick: () => engine.handSolve() });
-          quick.append(scr.el, undo.el, solve.el, hh);
+          const pair = document.createElement('div');
+          pair.className = 'ob-pair';
+          pair.append(createButton({ label: tl('handUndo'), onClick: () => engine.handUndo() }).el, createButton({ label: tl('handSolve'), onClick: () => engine.handSolve() }).el);
+          poseEls.push(scr.el, pair, hh);
         }
       }
-      // por último: ele some à mão, e em cima empurraria a chave tocada
-      if (pauseBtn) quick.append(pauseBtn.el);
-      objPane.appendChild(quick);
       const isRubik = S.shape === 'rubik';
       const pzKind = isRubik ? S.puzzle || 'cube' : null;
       const isLayers = pzKind === 'cube';
@@ -2035,6 +2046,7 @@ export const objectModule = {
         // ---- giros ----
         // montado: sem embaralhar e sem giro; parado/à mão: sem giro sozinho
         const mvEls = [
+          ...(isImp ? [] : poseEls.splice(0)),
           ...(isLayers && !S.assembled ? [seg('rubikAlgo', ['random', 'checker', 'stripes', 'cross', 'spiral'].map((v) => ({ value: v, label: tl(v === 'random' ? 'randomAlg' : v) })))] : []),
           ...(S.assembled ? [] : [stepper('scramble', 0, 60)]),
           ...(still || S.assembled ? [] : [toggle('turnAnim', true, () => buildSidebar())]),
@@ -2060,6 +2072,7 @@ export const objectModule = {
         mvEls.push(seedStepper());
         if (!isImp) objPane.appendChild(createSection(tl('moves'), mvEls, { id: 'moves' }));
       }
+      if (poseEls.length) objPane.appendChild(createSection(tl('moves'), poseEls, { id: 'moves' }));
 
       // ---- desmontar / soltar pedaços ----
       const springPz = isRubik && (pzKind === 'skewb' || pzKind === 'pyramid');
@@ -2208,8 +2221,6 @@ export const objectModule = {
         slider('az', -180, 180, 1, { fmt: deg, structural: false }),
         slider('el', -89, 89, 1, { fmt: deg, structural: false }),
         slider('yaw', -180, 180, 1, { fmt: deg, structural: false }),
-        ...(still ? [] : [slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false })]),
-        ...(still || pzKind === 'mosaic' ? [] : [toggle('breathe', false)]),
         // à mão a câmera fica parada (quem gira é a pessoa)
         ...(handActive()
           ? []
@@ -2240,9 +2251,10 @@ export const objectModule = {
           { value: 'none', label: tl('bgNone') },
         ], { structural: false, after: () => buildSidebar() }),
       ];
+      const bgInk = [];
       if (S.bgMode === 'none') bgEls.push(hint(tl('bgNoneHint')));
       else
-        bgEls.push(
+        bgInk.push(
           colorInput('bgColorLabel', () => patternState.background || S.palette.bg, (v) => {
             patternState.background = v;
             customized();
@@ -2251,11 +2263,13 @@ export const objectModule = {
       if (S.bgMode === 'field') {
         const g = document.createElement('div');
         g.className = 'ob-sub';
-        g.append(
+        bgInk.push(
           seg('bgColors', [
             { value: 'mono', label: tl('bgMono') },
             { value: 'theme', label: tl('bgTheme') },
-          ], { structural: false }),
+          ], { structural: false })
+        );
+        g.append(
           slider('bgCells', 2, 80, 1, { structural: false, fmt: (v) => `${v} ${tl('perRow')}` }),
           toggle('bgFull', false),
           slider('bgScale', 20, 300, 1, { fmt: (v) => `${(v / 100).toFixed(1)}×`, scale: 100, structural: false }),
@@ -2272,20 +2286,7 @@ export const objectModule = {
             ],
             false
           ),
-          ...(wallFull ? [] : [toggle('bgMove', false, () => buildSidebar())])
         );
-        if (S.bgMove && !wallFull)
-          g.append(
-            createSegmented({
-              label: tl('bgSpeed'),
-              options: BG_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
-              value: nearestSpeed(S.bgSpeed),
-              onChange: (v) => {
-                S.bgSpeed = BG_SPEEDS.find((sp) => sp.key === v).value;
-                update(false);
-              },
-            }).el
-          );
         bgEls.push(g);
       }
       if (S.bgMode === 'cubes') {
@@ -2295,10 +2296,15 @@ export const objectModule = {
           slider('bgCubes', 4, 40, 1, { structural: false, fmt: (v) => `${v} ${tl('perRow')}` }),
           toggle('bgCubeShapes', false),
           slider('bgFade', 0, 95, 1, { fmt: pct, scale: 100, structural: false }),
-          ...(wallFull ? [] : [toggle('bgMove', false, () => buildSidebar())])
         );
-        if (S.bgMove && !wallFull)
-          g.append(
+        bgEls.push(g);
+      }
+      bgPane.appendChild(createSection(tl('bgSection'), bgEls, { id: 'bg' }));
+      if (bgInk.length) bgPane.appendChild(createSection(tl('bgInk'), bgInk, { id: 'colors' }));
+      if (!wallFull && ['field', 'cubes'].includes(S.bgMode)) {
+        const mv = [toggle('bgMove', false, () => buildSidebar())];
+        if (S.bgMove)
+          mv.push(
             createSegmented({
               label: tl('bgSpeed'),
               options: BG_SPEEDS.map((sp) => ({ value: sp.key, label: tl(sp.key) })),
@@ -2309,9 +2315,8 @@ export const objectModule = {
               },
             }).el
           );
-        bgEls.push(g);
+        bgPane.appendChild(createSection(tl('bgMotion'), mv, { id: 'tile-motion', lead: true }));
       }
-      bgPane.appendChild(createSection(tl('bgSection'), bgEls, { id: 'bg' }));
 
       // formas do fundo (as do Azulejo; também é de onde o ícone "Aleatório" sorteia)
       if (S.bgMode === 'field') {
@@ -2349,12 +2354,12 @@ export const objectModule = {
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      exportSec = createExportSection({ ratio, video: true, from: 'object', toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint')), ...createClearVideo({ name: () => `kata-objeto-${S.shape}`, seconds: clearSecs, loops: () => !!engine.loopPeriod(), locked: () => engine.isRecording() || engine.isStopping(), run: recordClear })] });
+      exportSec = createExportSection({ ratio, video: true, from: 'object', toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint')), ...createClearVideo({ name: () => fileName(t('tabObject')), seconds: clearSecs, loops: () => !!engine.loopPeriod(), locked: () => engine.isRecording() || engine.isStopping(), run: recordClear })] });
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);
       const [savePreset, deletePreset] = presetActions.children;
-      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, other: [createGifButton({ canvas: () => canvas, name: 'kata-objeto', seconds: () => engine.loopPeriod() || 4, locked: () => engine.isRecording() })], png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
+      const dock = createDock({ history, preset: presetEls[0], savePreset, deletePreset, lucky: luckyBtn, other: [createGifButton({ canvas: () => canvas, name: () => fileName(t('tabObject')), seconds: () => engine.loopPeriod() || 4, locked: () => engine.isRecording() })], png: pngBtn, video: recBtn, studio: { still: (long) => engine.exportPNG(long), canvas: () => canvas } });
       sidebar.appendChild(dock);
       arrangePanel(sidebar, createSection);
       history.refresh();

@@ -10,6 +10,8 @@ const at = (fx, w) => ({ ...fx, w });
 const LEAD = ['tiles', 'kata', 'maze', 'window', 'iconglass', 'quads', 'blocks', 'type', 'inks', 'vitral', 'swap'];
 const ALL = [
   { id: 'grain', n: ['Grão fino', 'Fine grain'], stack: () => [makeFx('tune', { con: 20, sat: 30 }), dither({ pat: P.sand, dot: 1, color: 2, flat: 0 })] },
+  { id: 'softglow', n: ['Brilho suave', 'Soft glow'], stack: () => [makeFx('tune', { con: 10, sat: 5 }), makeFx('haze', { amt: 55, size: 55, lift: 80, low: 5 })] },
+  { id: 'softfilm', n: ['Filme leve', 'Light film'], stack: () => [makeFx('tune', { con: 5, sat: -15, temp: 90, fade: 10 }), makeFx('grain', { amt: 25, size: 2, dark: 45 })] },
   { id: 'kata', n: ['Ícones', 'Icons'], stack: () => [dither({ pat: P.icons, dot: 3, size: 14, color: 1, order: 1, flat: 45 })] },
   { id: 'tiles', n: ['Azulejo', 'Tiles'], stack: () => [makeFx('tiles', { count: 8, depth: 4, detail: 85 })] },
   { id: 'swap', n: ['Peças trocadas', 'Swapped tiles'], over: { blend: 10, zoom: 190, neg: true, tint: 1 }, stack: () => [dither({ pat: P.sand, dot: 2, color: 1, order: 5, flat: 50 })] },
@@ -160,8 +162,8 @@ export const STYLE_GROUPS = [
   ['worn', 'Superfície e tinta gasta', 'Surfaces, worn ink', 'mud strata fence smash stones worms grain2 mudpic scratch worn wornline worntwo'],
   ['matter', 'Matéria em dither', 'Dithered matter', 'inkwater roots bubbles fur drips lichen plaid torn mazeink'],
   ['glyphs', 'Símbolos', 'Symbols', 'totem border star5 atlas'],
-  ['ink', 'Dither e papel', 'Dither, paper', 'grain grad sun blobs triple litdots alive lamps bloom bands gouge papers camo double'],
-  ['glass', 'Vidro e luz', 'Glass, light', 'glass litglass chrome pool flow topo track acidpic dissolvepic elasticpic signalpic flarepic'],
+  ['ink', 'Dither e papel', 'Dither, paper', 'grain softfilm grad sun blobs triple litdots alive lamps bloom bands gouge papers camo double'],
+  ['glass', 'Vidro e luz', 'Glass, light', 'glass litglass chrome pool flow topo track acidpic dissolvepic elasticpic signalpic flarepic softglow'],
   ['glitch', 'Glitch', 'Glitch', 'scan slices sort crt crtold vhs vhsrec'],
   ['geo', 'Geometria', 'Geometry', 'sheet swell fall hole hyper band julia moire magic opspiral opwell opburst opfans opcubes opweave floorpic'],
 ];

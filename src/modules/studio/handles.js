@@ -203,6 +203,13 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
     el.addEventListener('lostpointercapture', end);
   }
   body.addEventListener('keydown', (e) => keys(e));
+  const onAlt = (e) => {
+    const on = e.type === 'keydown' && e.key === 'Alt' ? true : e.type === 'blur' || e.key === 'Alt' ? false : null;
+    if (on === null || on === root.classList.contains('is-alt')) return;
+    root.classList.toggle('is-alt', on);
+    paint();
+  };
+  for (const n of ['keydown', 'keyup', 'blur']) window.addEventListener(n, onAlt);
 
   const keepBar = () => bar.parentElement !== root && root.append(bar);
   let guides = [null, null];
@@ -248,6 +255,8 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
       turns[i].hidden = !!o.crop || !o.sides;
     });
     spin.dataset.deg = Math.round(180 + f.rot);
+    // no meio, a mira não segura o arrasto: ali quem anda é a peça. Alt, ou a mira já fora do meio, pega ela
+    anchor.style.pointerEvents = o.an || root.classList.contains('is-alt') ? '' : 'none';
     const pv = anchorAt(f, o.an, ratio());
     const [ox, oy] = [X + pv[0] * r.width, Y + pv[1] * r.height];
     pivot.setAttribute('transform', `translate(${ox.toFixed(1)} ${oy.toFixed(1)})`);
@@ -282,7 +291,10 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
       guides = [x, y];
       paint();
     },
-    destroy: () => root.remove(),
+    destroy() {
+      for (const n of ['keydown', 'keyup', 'blur']) window.removeEventListener(n, onAlt);
+      root.remove();
+    },
   };
 }
 /** O controle debaixo do dedo, ou null. Com mouse é sempre null: quem arrasta é o quadro. */

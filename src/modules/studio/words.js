@@ -49,7 +49,7 @@ export const WORDS = {
     clip: 'Clipping mask to the layer below', clipOff: 'Release clipping mask', dropMask: 'Remove mask', person: 'Cut out person', personMark: 'Select person', personHint: 'Downloads 4 MB the first time. The photo stays on your device.', noPerson: 'I couldn’t find anyone in this photo. It works best with one person, facing forward and large.', personFail: 'Couldn’t cut it out. Check your connection and try again.', personCut: 'Person cut out', personOn: 'Person selected. Now choose what to do with it.', maskHint: 'Select an area with the lasso or the wand to cut this layer.', markNow: 'Select area', rename: 'Layer name',
     gMask: 'Mask', gMix: 'Blend', gDraw: 'Modulation', mSoft: 'Feather', mPos: 'Position', mSize: 'Size', mAng: 'Angle', mFlip: 'Invert', mColor: 'Which color', mRange: 'Range',
     modulate: 'Modulate', modWay: 'Driven by', modOff: 'Nothing', modAmt: 'Amount', modSpeed: 'Cycles per loop', modSound: 'Turn on the microphone or a song in Motion.', modG_time: 'over time', modG_image: 'across the image',
-    find: 'Find an effect', all: 'All', noFind: 'No effect with that name.', fxFull: 'That’s 48 effects, the limit. Remove one to add another.',
+    find: 'Search', all: 'All', noFind: 'No effect with that name.', fxFull: 'That’s 48 effects, the limit. Remove one to add another.',
     fxHeadColor: 'Color', fxHeadMove: 'Motion', pkPrev: 'previous', pkNext: 'next', ptStart: 'Start from a tape', ptMine: 'My own', ptOne: '1 changed', ptMany: '{n} changed', ptBack: 'Reset this part', ptAll: 'General',
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Fit artboard', vGrid: 'Rule of thirds', vBefore: 'See it without effects', resetFx: 'Reset',
   },

@@ -1978,6 +1978,8 @@ export function createIllusionEngine(canvas) {
     const n = mazeSize(o.density);
     const w = mazeWall(o.mortar);
     const sq = !['round', 'hex'].includes(o.mazeShape);
+    // jogando: a janela mudou de tamanho, o labirinto continua o mesmo
+    if (o.mazeAspect) aspect = o.mazeAspect;
     const key = [o.mazeShape, n, sq ? aspect.toFixed(3) : 1, o.mazeSeed, from, to].join('|');
     let m = mazes.get(key);
     if (!m) {

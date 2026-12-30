@@ -2,6 +2,7 @@
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
 import { switchOne } from '../../ui/switchList.js';
+import { whenGifDone } from './gifDone.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
@@ -17,7 +18,7 @@ import { createIconSelect } from '../../ui/controls/iconSelect.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { cleanForms } from '../../core/shapeForm.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, themeInFile, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
@@ -83,7 +84,7 @@ function countFor(kind, shapes, d, N, q) {
 
 const L = {
   pt: {
-    themeFormat: 'Tema e formato', format: 'Formato', motionOn: 'Em movimento', figure: 'Tipo de ilusão', drawing: 'Desenho', colors: 'Cores', motion: 'Movimento',
+    themeFormat: 'Tema e formato', format: 'Formato', motionOn: 'Movimento', figure: 'Tipo de ilusão', drawing: 'Desenho', colors: 'Cores', motion: 'Movimento',
     k_tunnel: 'Túnel', k_spiral: 'Espiral', k_wave: 'Onda', k_squares: 'Quadrados', k_bulge: 'Bolha', k_shimmer: 'Tremor', k_drift: 'Deriva',
     h_tunnel: 'Anéis que vêm na sua direção. Com xadrez, vira um tubo de quadradinhos.',
     h_spiral: 'Braços que giram pra dentro. Olhe pro meio uns segundos e depois pra outra coisa.',
@@ -150,11 +151,11 @@ const L = {
     density: 'Listras', twist: 'Twist', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
     repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
-    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Rotação das formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Células', infCells: 'Células por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
+    centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar preset', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Rotação das formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Células', infCells: 'Células por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     k_maze: 'Labirinto', h_maze: 'Um labirinto de verdade: só um caminho liga a entrada à saída. As formas andam por ele, e as paredes de cada lado ficam numa cor.',
     mazeShape: 'Desenho', ms_square: 'Quadrado', ms_round: 'Redondo', ms_hex: 'Colmeia', mazeCells: 'Células por lado', mazeWall: 'Espessura da parede',
     mazeFill: 'Corredores', mf_sides: 'Lisos', mf_waves: 'Em ondas', mazePath: 'Mostrar o caminho', mazeNew: 'Sortear outro',
-    play: 'Jogar', playStop: 'Parar de jogar', playAgain: 'Recomeçar', playHint: 'Leve a peça até a saída com as setas ou arrastando.', playDone: 'Saiu!', playStep: 'passo', playSteps: 'passos',
+    mazePlay: 'Jogar', playStop: 'Parar de jogar', playAgain: 'Recomeçar', playHint: 'Leve a peça até a saída com as setas ou arrastando.', playDone: 'Saiu!', playStep: 'passo', playSteps: 'passos',
     mazePickBtn: 'Escolher entrada e saída', mazePick1: 'Clique na borda do labirinto, onde o caminho começa.', mazePick2: 'Agora clique onde ele termina.', mazePickOff: 'Voltar pro aleatório', mazeCancel: 'Cancelar',
     mix: 'Misturar figuras', mixOn: 'Misturar com outra', mixKind: 'Segunda figura', mixWay: 'Modo',
     mw_invert: 'Inverte', mw_halves: 'Faixas', mw_checker: 'Xadrez', mw_shape: 'Na forma', mw_turns: 'Revezar',
@@ -164,7 +165,7 @@ const L = {
     presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', record: 'Vídeo', stop: 'Parar e baixar', recLoop: 'Gravando…',
   },
   en: {
-    themeFormat: 'Theme and format', format: 'Format', motionOn: 'Moving', figure: 'Illusion type', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
+    themeFormat: 'Theme and format', format: 'Format', motionOn: 'Motion', figure: 'Illusion type', drawing: 'Drawing', colors: 'Colors', motion: 'Motion',
     k_tunnel: 'Tunnel', k_spiral: 'Spiral', k_wave: 'Wave', k_squares: 'Squares', k_bulge: 'Bubble', k_shimmer: 'Shimmer', k_drift: 'Drift',
     h_tunnel: 'Rings coming toward you. With checker on, it turns into a tube of squares.',
     h_spiral: 'Arms turning inward. Look at the middle for a few seconds, then at something else.',
@@ -231,11 +232,11 @@ const L = {
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
     repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
-    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Shape rotation', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Cells', infCells: 'Cells per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
+    centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save preset', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Shape rotation', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Cells', infCells: 'Cells per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     k_maze: 'Maze', h_maze: 'A real maze: only one path links the entrance to the exit. The shapes walk along it, and the walls on each side get their own color.',
     mazeShape: 'Layout', ms_square: 'Square', ms_round: 'Round', ms_hex: 'Honeycomb', mazeCells: 'Cells per side', mazeWall: 'Wall thickness',
     mazeFill: 'Corridors', mf_sides: 'Plain', mf_waves: 'In waves', mazePath: 'Show the path', mazeNew: 'New maze',
-    play: 'Play', playStop: 'Stop playing', playAgain: 'Start over', playHint: 'Take the piece to the exit with the arrow keys or by dragging.', playDone: 'You are out!', playStep: 'step', playSteps: 'steps',
+    mazePlay: 'Play', playStop: 'Stop playing', playAgain: 'Start over', playHint: 'Take the piece to the exit with the arrow keys or by dragging.', playDone: 'You are out!', playStep: 'step', playSteps: 'steps',
     mazePickBtn: 'Choose entrance and exit', mazePick1: 'Click the edge of the maze where the path starts.', mazePick2: 'Now click where it ends.', mazePickOff: 'Back to random', mazeCancel: 'Cancel',
     mix: 'Mix figures', mixOn: 'Mix with another', mixKind: 'Second figure', mixWay: 'Mode',
     mw_invert: 'Inverts', mw_halves: 'Bands', mw_checker: 'Checker', mw_shape: 'In a shape', mw_turns: 'Take turns',
@@ -264,7 +265,8 @@ const FORMATS = [
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
-const SPEEDS = { slow: 0.4, medium: 1, fast: 2 };
+// peça antiga guardava a velocidade por nome; agora é porcentagem
+const SPEEDS = { slow: 40, medium: 100, fast: 200 };
 
 export const illusionState = {
   kind: 'spiral',
@@ -274,7 +276,7 @@ export const illusionState = {
   checker: false,
   repeat: 1,
   colorMode: 'ink',
-  speed: 'medium',
+  speed: 100,
   reverse: false,
   motion: true,
   center: [0, 0],
@@ -383,7 +385,6 @@ const ENUMS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
   wave: ['curve', 'zigzag'],
   colorMode: ['two', 'ink', 'colors'],
-  speed: Object.keys(SPEEDS),
   shapeRhythm: ['row', 'alt', 'one'],
   moireMix: ['rings', 'lines'],
   cubeFlip: ['wave', 'all', 'checker', 'still'],
@@ -417,7 +418,7 @@ const RANGES = {
   tilt: PCT, depth: PCT, arms: [1, 4], mortar: PCT, trail: PCT, diskQ: [3, 10], hidden: [0, 15], slices: PCT, sliceN: [2, 48],
   misreg: [0, 500], steps: [6, 10], warp: [0, 600], avFreq: PCT, avEdge: PCT, brush: [1, 20], textColor: [0, 16], textSize: [30, 100],
   cut: [0, 16], cutSize: [40, 130], margin: [0, 20],
-  mazeSeed: [1, 997], mixDensity: [6, 64], mixN: [1, 12], mixAngle: [0, 180], mixShape: [1, 16],
+  speed: [25, 400], mazeSeed: [1, 997], mixDensity: [6, 64], mixN: [1, 12], mixAngle: [0, 180], mixShape: [1, 16],
 };
 const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const HEX6 = /^#[0-9a-f]{6}$/i;
@@ -504,7 +505,8 @@ export const illusionModule = {
       if (!p || typeof p.state !== 'object') return false;
       // só entra o que existe no estado e tem o mesmo tipo (link pode vir quebrado)
       const clean = {};
-      for (const [k, v] of Object.entries(p.state)) {
+      for (const [k, raw] of Object.entries(p.state)) {
+        const v = k === 'speed' ? SPEEDS[raw] ?? raw : raw;
         const d = DEFAULT_STATE[k];
         if (d === undefined || v === null || typeof v !== typeof d) continue;
         if (typeof v === 'number' && !Number.isFinite(v)) continue;
@@ -591,9 +593,13 @@ export const illusionModule = {
 
     const isFull = () => document.fullscreenElement === previewWrap;
     const ratio = () => {
+      // jogando, a janela mexe e o labirinto fica: a proporção é a do começo
+      if (play && playAspect && !isFull()) return playAspect;
       if (S.format !== FILL_VALUE) return (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio;
       return isFull() ? window.innerWidth / window.innerHeight : fillRatio(stage, previewWrap);
     };
+    let play = null;
+    let playAspect = 0; // proporção do labirinto que está sendo jogado
     let exportSec = null;
     function layout() {
       const r = ratio();
@@ -634,27 +640,36 @@ export const illusionModule = {
         // escolhendo a porta do labirinto, o clique tem que cair onde se vê
         ...(picking ? FINISH_ZERO : null),
         textColor: tcols[Math.min(tcols.length - 1, S.textColor || 0)],
-        speed: SPEEDS[S.speed] ?? 1,
+        speed: S.speed / 100,
+        mazeAspect: play ? playAspect : 0,
         palette: illusionPalette(),
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabIllusion')}, ${tl('k_' + S.kind)}, ${themeName()}`;
       play?.sync();
+      playOpen.hidden = S.kind !== 'maze' || !!play || !!picking;
       history?.recordSoon();
     }
     // jogar: o labirinto reto, inteiro e sem a resposta (nada disso muda o S)
     const PLAYING = { ...FINISH_ZERO, mazePath: false, zoom: 100, center: [0, 0], repeat: 1, twist: 0, mixOn: false, margin: 0, cut: 0, slices: 0, misreg: 0, warp: 0, text: '', grid: 0, shapesOn: false };
-    let play = null;
+    // em cima da imagem: quem escolhe o Labirinto vê logo que dá pra jogar
+    const playOpen = createButton({ label: tl('mazePlay'), variant: 'primary', onClick: () => startPlay() }).el;
+    playOpen.classList.add('il-play-open');
+    playOpen.hidden = true;
+    for (const type of ['pointerdown', 'wheel']) playOpen.addEventListener(type, (e) => e.stopPropagation());
+    previewWrap.append(playOpen);
     quitPlay = stopPlay;
     function stopPlay() {
       play?.stop();
       play = null;
+      playAspect = 0;
       previewWrap.classList.remove('il-playing');
     }
     function startPlay() {
       S.paintOn = false;
       setPicking(0);
+      playAspect = canvas.width / canvas.height;
       play = { sync() {}, stop() {} }; // o update de baixo já desenha o labirinto limpo
       update();
       previewWrap.classList.add('il-playing');
@@ -692,7 +707,7 @@ export const illusionModule = {
     async function savePng() {
       if (pngBusy) return;
       pngBusy = true;
-      const name = `kata-maze-${S.kind}-${patternState.themeKey || 'kata'}.png`;
+      const name = `${fileName(t('tabIllusion'), tl('k_' + S.kind), themeInFile())}.png`;
       try {
         await saveImage(await exportBlob(getPngSize()), name, { cut: true });
         flashExportSuccess(pngEl);
@@ -1118,6 +1133,24 @@ export const illusionModule = {
       history.record();
     }
 
+    // vídeo ou GIF de uma peça parada: o movimento liga só pra gravar
+    let lent = false;
+    function lendMotion() {
+      if (S.motion) return;
+      lent = true;
+      history.pause();
+      S.motion = true;
+      update();
+      buildSidebar();
+    }
+    function giveMotionBack() {
+      if (!lent) return;
+      lent = false;
+      S.motion = false;
+      update();
+      buildSidebar();
+      history.resume();
+    }
     function buildSidebar() {
       const scrollTop = sidebar.scrollTop;
       destroyers.forEach((d) => d());
@@ -1139,7 +1172,9 @@ export const illusionModule = {
         value: S.format,
         onChange: (v) => {
           S.format = v;
+          playAspect = 0;
           layout();
+          if (play) playAspect = canvas.width / canvas.height;
           update();
         },
       });
@@ -1148,10 +1183,6 @@ export const illusionModule = {
 
       const pane = document.createElement('div');
       pane.className = 'ob-pane';
-      const quick = document.createElement('div');
-      quick.className = 'ob-quick';
-      quick.append(toggle('motion', 'motionOn'), toggle('reverse'));
-      pane.appendChild(quick);
 
       // figura
       // pelo que se vê na figura: uma caixa por grupo
@@ -1323,7 +1354,7 @@ export const illusionModule = {
         drawEls.unshift(
           seg('mazeShape', MAZE_SHAPES.map((k) => ({ value: k, label: tl('ms_' + k) })), { rebuild: true }),
           createButton({ label: tl('mazeNew'), onClick: () => redraw({ mazeSeed: 1 + Math.floor(Math.random() * 996), mazePick: false }) }).el,
-          createButton({ label: tl(play ? 'playStop' : 'play'), variant: 'primary', onClick: () => (play ? (stopPlay(), update(), buildSidebar()) : startPlay()) }).el,
+          createButton({ label: tl(play ? 'playStop' : 'mazePlay'), variant: 'primary', onClick: () => (play ? (stopPlay(), update(), buildSidebar()) : startPlay()) }).el,
           ...(play ? [hint(tl('playHint')), createButton({ label: tl('playAgain'), onClick: () => play?.restart() }).el] : [])
         );
         drawEls.push(
@@ -1531,18 +1562,23 @@ export const illusionModule = {
       pane.appendChild(createPatternHarmonySection({ onChange: () => update(), onRebuild: () => buildSidebar(), id: 'harmony' }));
 
       // movimento
-      if (S.motion)
-        pane.appendChild(
-          createSection(
-            tl('motion'),
-            [
-              seg('speed', ['slow', 'medium', 'fast'].map((k) => ({ value: k, label: tl(k) }))),
-            ],
-            { id: 'il-motion' }
-          )
-        );
+      pane.appendChild(
+        createSection(
+          tl('motionOn'),
+          [
+            createToggleSwitch({ label: tl('motionOn'), value: S.motion, onChange: (v) => ((S.motion = v), update(), buildSidebar()) }).el,
+            ...(S.motion
+              ? [
+                  createSlider({ label: tl('speed'), min: 25, max: 400, step: 5, value: S.speed, def: 100, unit: '%', formatValue: (v) => `${v}%`, onChange: (v) => ((S.speed = v), update()) }).el,
+                  toggle('reverse'),
+                ]
+              : []),
+          ],
+          { id: 'il-motion', lead: true }
+        )
+      );
       // o Labirinto e a troca de figuras têm a própria volta; as outras duram o que a pessoa pedir
-      const secs = () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 });
+      const secs = () => loopSeconds({ ...S, speed: S.speed / 100 });
       const free = S.kind !== 'maze' && !(S.mixOn && (S.mixWay === 'turns' || S.mixKind === 'maze'));
       exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true, seconds: secs, length: free ? createStepper({ label: tl('vidSecs'), min: 2, max: 30, step: 1, value: S.vidSecs, formatValue: (v) => `${v} s`, onChange: (v) => ((S.vidSecs = v), history.record(), exportSec.refresh?.()) }).el : null });
       pane.appendChild(exportSec.el);
@@ -1587,17 +1623,14 @@ export const illusionModule = {
         // um loop de 6 s que emenda (o fim funde com o começo) e baixa sozinho
         onClick: () => {
           if (engine.isRecording()) return;
-          if (!S.motion) {
-            S.motion = true;
-            update();
-            buildSidebar();
-          }
+          lendMotion();
           engine.recordLoop(
-            loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }),
+            loopSeconds({ ...S, speed: S.speed / 100 }),
             (res) => {
+              if (engine) giveMotionBack();
               paintRec();
               if (!res?.blob?.size) return showToast(tl('recFail'), { kind: 'error' });
-              downloadBlob(res.blob, `kata-maze-${S.kind}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+              downloadBlob(res.blob, `${fileName(t('tabIllusion'), tl('k_' + S.kind))}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
             },
             videoSize(ratio())
           );
@@ -1637,7 +1670,7 @@ export const illusionModule = {
         });
       }
       const varBtn = createButton({ label: tl('variations'), onClick: openVariations });
-      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], other: [createGifButton({ canvas: () => canvas, name: () => `kata-maze-${S.kind}`, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), locked: () => engine.isRecording(), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) })], png: pngBtn, video: recBtn, studio: { still: exportBlob, canvas: () => canvas, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) } });
+      const dock = createDock({ history, preset: presetSelect, savePreset: saveBtn, deletePreset: delBtn, lucky: luckyBtn, make: [varBtn], other: [createGifButton({ canvas: () => canvas, name: () => fileName(t('tabIllusion'), tl('k_' + S.kind)), seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), locked: () => engine.isRecording(), play: () => (lendMotion(), whenGifDone(giveMotionBack)) })], png: pngBtn, video: recBtn, studio: { still: exportBlob, canvas: () => canvas, seconds: () => loopSeconds({ ...S, speed: SPEEDS[S.speed] ?? 1 }), play: () => S.motion || ((S.motion = true), update(), buildSidebar()) } });
       history.refresh();
       sidebar.appendChild(dock);
       arrangePanel(sidebar, createSection);
@@ -1658,6 +1691,7 @@ export const illusionModule = {
     document.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
+      playOpen.textContent = tl('mazePlay');
       buildSidebar();
       update();
     });
@@ -1666,6 +1700,7 @@ export const illusionModule = {
       () => closeVariations?.(true),
       () => (clearTimeout(wheelT), cancelAnimationFrame(resizeRaf), cancelAnimationFrame(firstRaf)),
       offKeys,
+      () => lent && (S.motion = false), // fechou a aba no meio da gravação
       () => history.destroy(),
       () => window.removeEventListener('resize', onResize),
       () => document.removeEventListener('fullscreenchange', onResize),

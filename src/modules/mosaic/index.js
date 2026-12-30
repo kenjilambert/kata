@@ -4,7 +4,8 @@ import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { LOOSE, rollLoose } from '../../core/loose.js';
 import { createLooseSection } from '../../ui/looseSection.js';
-import { t, onLangChange, getLang } from '../../core/i18n.js';
+import { t, onLangChange, getLang, words } from '../../core/i18n.js';
+import { keepDrawing } from '../../core/palette.js';
 import { showError } from '../../ui/toast.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -17,13 +18,14 @@ import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { exportSvgString, rasterizeSvgToPng, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { getPngSize } from '../../core/exportSize.js';
+import { getPngSize, getPngChoice, setPngSize } from '../../core/exportSize.js';
 import { createExportSection } from '../../ui/exportSection.js';
 import { saveImage } from '../../core/saveImage.js';
 import { print, setPrint, printPixels, svgInCm, PRINT_CM, PRINT_DPI } from '../../core/printSize.js';
 import { createScene, SCENES } from './scene.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
+import { motionSvg } from './motionSvg.js';
 import { createTileMotionKit, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
 import { sanitizeSnapshot, clampNumber } from '../grid-icons/snapshot.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
@@ -31,9 +33,9 @@ import { exportSeamlessPatternAsAi } from '../../core/aiPatternExport.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { randomSeed } from '../../core/seed.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
-import { buildMosaicSvg, closeCycle, ARRANGES, OFFSETS } from './generator.js';
+import { buildMosaicSvg, closeCycle, seamOf, pickSome, ARRANGES, OFFSETS } from './generator.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
@@ -53,6 +55,25 @@ const PATTERN_KEYS = [
 let looseOpen = true; // fica como a pessoa deixou
 const MOSAIC_SKIP = ['maskImageUrl', 'maskImageEl'];
 
+const L = {
+  pt: {
+    seam_on: 'Repete sem emenda, com {n} azulejos por repetição.',
+    seam_ok: 'O desenho atual já repete sem emenda.',
+    seam_count: 'O desenho atual não repete: com {n} o arranjo não fecha. Ligue pra acertar colunas e linhas.',
+    seam_gap: 'O desenho atual não repete: falta espaço na borda. Ligue pra manter o mesmo espaço entre as repetições.',
+    seam_mask: 'O desenho atual não repete: a densidade muda de uma borda pra outra. Ligue pra igualar as bordas.',
+    seam_cut: 'O desenho atual não repete: há peças cortadas na borda. Ligue pra elas continuarem do outro lado.',
+  },
+  en: {
+    seam_on: 'Repeats without a seam, {n} tiles per repeat.',
+    seam_ok: 'The current drawing already repeats without a seam.',
+    seam_count: 'The current drawing doesn’t repeat: with {n} the arrangement doesn’t close. Turn on to fix columns and rows.',
+    seam_gap: 'The current drawing doesn’t repeat: there is no gap at the edge. Turn on to keep the same gap between repeats.',
+    seam_mask: 'The current drawing doesn’t repeat: density changes from one edge to the other. Turn on to match the edges.',
+    seam_cut: 'The current drawing doesn’t repeat: some pieces are cut at the edge. Turn on so they continue on the other side.',
+  },
+};
+const tl = (k) => words(L)[k];
 const MAX_GAP = 120;
 const MAX_CELLS = 8;
 const GRADIENT_SHAPES = ['linear', 'radial', 'reflected'];
@@ -91,6 +112,7 @@ function frameOptions() {
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
     { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -113,8 +135,21 @@ const OWN_GRID = 'own';
 // nem dobra a densidade de repente.
 // minArea 0 = só reajusta a proporção mantendo a área que a pessoa escolheu
 // (usado no resize da janela, que não deve inflar uma grade pequena).
-function tilesForFormat(ratio, currentTilesX, currentTilesY, { minArea = MIN_FORMAT_AREA } = {}) {
+function tilesForFormat(ratio, currentTilesX, currentTilesY, { minArea = MIN_FORMAT_AREA, exact = false } = {}) {
   const area = Math.max(minArea, currentTilesX * currentTilesY);
+  if (exact) {
+    // 2:3 sai 2:3: entre as grades que dão a proporção certa, a de tamanho mais perto
+    let best = null;
+    for (let y = MIN_TILES; y <= MAX_TILES; y++) {
+      const x = Math.round(y * ratio);
+      if (x < MIN_TILES || x > MAX_TILES || Math.abs(x / y / ratio - 1) > 0.011) continue;
+      const off = Math.abs(y - Math.sqrt(area / ratio));
+      const times = (x * y) / area;
+      const far = times >= 2.3 || times <= 0.43; // só quando não há outra
+      if (!best || (far === best.far ? off < best.off : best.far)) best = { off, far, tilesX: x, tilesY: y };
+    }
+    if (best) return { tilesX: best.tilesX, tilesY: best.tilesY };
+  }
   let tilesY = Math.round(Math.sqrt(area / ratio));
   let tilesX = Math.round(tilesY * ratio);
   tilesX = Math.max(MIN_TILES, Math.min(MAX_TILES, tilesX));
@@ -247,6 +282,9 @@ export const mosaicModule = {
       patternState.resolution = 3; // mesma grade com que o Azulejo abre
     }
     let destroyTheme = null;
+    let themeSelect = null;
+    let builtTheme = '';
+    let lentHand = false;
     // pattern = a "receita" do Azulejo, sempre lida ao vivo (é o mesmo
     // objeto compartilhado — qualquer mudança feita na aba Azulejo aparece
     // aqui na próxima vez que esta aba for montada, e vice-versa).
@@ -302,9 +340,13 @@ export const mosaicModule = {
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
-      const top = previewWrap.getBoundingClientRect().top;
+      const wide = window.matchMedia('(min-width: 769px)').matches;
+      // no computador a arte fica no meio do palco: medir o topo dela fazia a
+      // conta depender da altura de agora, e a grade crescia a cada medida
+      const title = resultTitle.offsetParent ? resultTitle.offsetHeight + (parseFloat(cs.rowGap) || 0) : 0;
+      const top = wide ? stage.getBoundingClientRect().top + stage.clientTop + (parseFloat(cs.paddingTop) || 0) + title : previewWrap.getBoundingClientRect().top;
       // no computador o palco já tem altura certa: passar dela espremia a imagem
-      const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
+      const free = wide ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
       const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetReserve() - padBottom - (sheetReserve() ? 40 : 12)));
       return { w: Math.round(w), h: Math.round(h) };
     }
@@ -350,7 +392,7 @@ export const mosaicModule = {
       }
       const box = state.format === 'full' ? computeFullBox() : null;
       const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? sheetRatio());
-      Object.assign(state, tilesForFormat(ratio, 1, 1, { minArea: pick(state.cells > 3 ? [6, 12, 24] : [12, 24, 48, 96]) }));
+      Object.assign(state, tilesForFormat(ratio, 1, 1, { exact: !box, minArea: pick(state.cells > 3 ? [6, 12, 24] : [12, 24, 48, 96]) }));
       rememberFullRatio(ratio);
       buildSidebar();
       render();
@@ -440,7 +482,7 @@ export const mosaicModule = {
       try {
         flushRender();
         const paper = print.on ? printPixels(print, sheetRatio()) : null;
-        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: paper ? Math.max(...paper.size) : getPngSize() }), getLang() === 'en' ? 'kata-mosaic.png' : 'kata-mosaico.png', { dpi: paper?.dpi || 0 });
+        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: paper ? Math.max(...paper.size) : getPngSize() }), `${fileName(t('tabMosaic'))}.png`, { dpi: paper?.dpi || 0 });
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         showError('exportPngErrorToast', err);
@@ -478,7 +520,7 @@ export const mosaicModule = {
         Object.assign(patternState, { loose: {}, shapeForms: {} }, pattern);
         const box = state.format === 'full' ? computeFullBox() : null;
         const ratio = box ? box.w / box.h : (EXPORT_FRAME_RATIOS[state.format] ?? sheetRatio());
-        Object.assign(state, FRESH, over, tilesForFormat(ratio, 1, 1, { minArea: area }));
+        Object.assign(state, FRESH, over, tilesForFormat(ratio, 1, 1, { exact: !box, minArea: area }));
         Object.assign(state.densityMask, FRESH_MASK, mask);
         rememberFullRatio(ratio);
         render();
@@ -599,6 +641,18 @@ export const mosaicModule = {
     // sliders e seletor de cor disparam a cada pointermove/input: junta
     // tudo num render por quadro (o SVG em grade grande tem MBs)
     let renderRaf = null;
+    // trocar tema, somar ou tirar cor só pinta: o desenho sorteado fica
+    let painted = { colors: patternState.colors, background: patternState.background };
+    function paintOnly() {
+      patternState.colors = keepDrawing(painted.colors, patternState.colors, painted.background);
+      painted = { colors: patternState.colors, background: patternState.background };
+    }
+    const recolored = () => {
+      paintOnly();
+      // as bolinhas do Tema seguem a cor que está sendo mexida
+      if (patternState.themeKey === 'custom' && builtTheme === 'custom') themeSelect.value = 'custom';
+      scheduleRender();
+    };
     function scheduleRender() {
       if (renderRaf != null) return;
       renderRaf = requestAnimationFrame(() => {
@@ -628,6 +682,7 @@ export const mosaicModule = {
           if (rowsSlider) rowsSlider.value = state.tilesY;
         }
       }
+      painted = { colors: patternState.colors, background: patternState.background };
       const svg = buildMosaicSvg({
         wrap: state.seamless,
         pattern,
@@ -651,6 +706,7 @@ export const mosaicModule = {
         repeatPreview.style.setProperty('--mo-tile', `url("${next}")`);
         setRepeatUrl(next);
       });
+      sayRepeat();
       fitHeight();
       // creme atrás da silhueta preta, só na tela: no escuro ela não aparecia
       preview.style.background = isBlackSilhouette() ? CREAM : '';
@@ -692,6 +748,15 @@ export const mosaicModule = {
       }
       // radial: nada a fazer — já é seguro (sem controle de
       // centerX/centerY nesta UI, o centro fica sempre em 0.5/0.5).
+    }
+
+    const repeatNote = document.createElement('p');
+    repeatNote.className = 'control-hint';
+    repeatNote.setAttribute('aria-live', 'polite');
+    function sayRepeat() {
+      const why = state.seamless ? 'on' : seamOf({ ...state, pattern, shapes: pickSome(pattern.shapesAllowed, state.shapeCount, `s${state.mosaicSeed}`) }, MAX_TILES);
+      const text = tl(`seam_${why || 'ok'}`).replace('{n}', `${state.tilesX} × ${state.tilesY}`);
+      if (repeatNote.textContent !== text) repeatNote.textContent = text;
     }
 
     function setSeamless(value) {
@@ -738,9 +803,9 @@ export const mosaicModule = {
 
     const motion = createTileMotionKit({
       host: previewWrap,
-      svg: () => (flushRender(), lastSvg),
+      svg: () => (flushRender(), motionSvg(lastSvg)),
       backdrop: () => (pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
-      name: 'kata-mosaico',
+      name: { toString: () => fileName(t('tabMosaic')) }, // a língua pode mudar com a aba aberta
       changed: (rebuild) => {
         if (rebuild) buildSidebar();
         history.recordSoon();
@@ -764,10 +829,11 @@ export const mosaicModule = {
             const box = computeFullBox();
             ratio = box.w / box.h;
           }
-          const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY);
+          const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY, { exact: value !== 'full' });
           state.tilesX = tilesX;
           state.tilesY = tilesY;
           rememberFullRatio(ratio);
+          if (value === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
           buildSidebar();
           // preview morfa pra grade nova com um cross-fade rápido (ver
           // ui/viewTransition.js) em vez de pular direto.
@@ -822,7 +888,7 @@ export const mosaicModule = {
           min: 0,
           max,
           step: 1,
-          value: Math.min(max, state[key]),
+          value: state[key] > max ? 0 : state[key], // pediu mais do que há: são todas
           formatValue: (v) => (v ? String(v) : t(first)),
           onChange: (v) => {
             state[key] = v;
@@ -1106,14 +1172,19 @@ export const mosaicModule = {
         if (small.matches) seamlessElements.push(repeatPreviewWrap);
         seamlessElements.push(aiHint);
       }
+      seamlessElements.splice(1, 0, repeatNote);
+      sayRepeat();
       sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam', lead: true }));
 
-      const themeSelect = createPatternTheme({ themes, onChange: () => (render(), buildSidebar()) });
+      // aqui o tema só troca as cores: a grade e as formas são do mosaico
+      if (!patternState.shapesByHand) (lentHand = true), (patternState.shapesByHand = true);
+      builtTheme = patternState.themeKey;
+      themeSelect = createPatternTheme({ themes, onChange: () => (paintOnly(), render(), buildSidebar()) });
       destroyTheme = themeSelect.destroy;
       sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
-      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: scheduleRender })], { id: 'shapes' }));
-      sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: scheduleRender, onRebuild: buildSidebar }), { id: 'colors' }));
-      sidebar.appendChild(createPatternHarmonySection({ onChange: scheduleRender, onRebuild: buildSidebar }));
+      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: () => ((lentHand = false), scheduleRender()) })], { id: 'shapes' }));
+      sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: recolored, onRebuild: buildSidebar }), { id: 'colors' }));
+      sidebar.appendChild(createPatternHarmonySection({ onChange: recolored, onRebuild: buildSidebar }));
       sidebar.appendChild(createLooseSection({ changed: scheduleRender, rebuild: buildSidebar, options: { collapsed: !looseOpen, onToggleCollapse: (v) => (looseOpen = !v) } }));
       sidebar.appendChild(motion.section());
       exportSection = createExportSection({
@@ -1133,7 +1204,7 @@ export const mosaicModule = {
         label: t('exportSvgButton'),
         onClick: async () => {
           flushRender();
-          await exportSvgString(print.on ? svgInCm(lastSvg, print.cm) : lastSvg, getLang() === 'en' ? 'kata-mosaic.svg' : 'kata-mosaico.svg');
+          await exportSvgString(print.on ? svgInCm(lastSvg, print.cm) : lastSvg, `${fileName(t('tabMosaic'))}.svg`);
           flashExportSuccess(exportSvgButton.el);
         },
       });
@@ -1150,7 +1221,7 @@ export const mosaicModule = {
           onClick: async () => {
             flushRender();
             const whole = await weldText(lastSvg);
-            exportSeamlessPatternAsAi(whole, getLang() === 'en' ? 'kata-pattern.ai' : 'kata-padrao.ai', print.on ? print.cm : 0, whole !== lastSvg);
+            exportSeamlessPatternAsAi(whole, `${fileName(t('tabMosaic'))}.ai`, print.on ? print.cm : 0, whole !== lastSvg);
             flashExportSuccess(exportAiButton.el);
           },
         });
@@ -1218,6 +1289,7 @@ export const mosaicModule = {
         // ponteiro de um slider sendo arrastado
         if (columnsSlider) columnsSlider.value = tilesX;
         if (rowsSlider) rowsSlider.value = tilesY;
+        history.amend();
         render();
       });
     };
@@ -1234,6 +1306,7 @@ export const mosaicModule = {
         rememberFullRatio(ratio);
         state.tilesX = tilesX;
         state.tilesY = tilesY;
+        history.amend();
         buildSidebar();
         render();
       });
@@ -1245,7 +1318,12 @@ export const mosaicModule = {
       resizeRaf = null;
     };
 
+    // cor solta no fim do gesto: o Tema passa a dizer Personalizado
+    sidebar.addEventListener('change', (e) => {
+      if (e.target.type === 'color' && patternState.themeKey !== builtTheme) buildSidebar();
+    });
     cleanupMount = () => {
+      if (lentHand) patternState.shapesByHand = false;
       motion.destroy();
       destroyTheme?.();
       destroyTheme = null;

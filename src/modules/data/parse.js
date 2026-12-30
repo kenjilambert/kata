@@ -248,7 +248,7 @@ export function openTable(text) {
     const v = l.split('\t');
     return cols.map((c, i) => (c.type === 'num' ? (v[i] === '' || v[i] == null || !Number.isFinite(+v[i]) ? null : +v[i]) : c.type === 'date' ? (/^\d{4}-\d\d-\d\d$/.test(v[i] || '') ? v[i] : null) : v[i] || ''));
   });
-  return { cols, rows, cut: 0 };
+  return { cols, rows, cut: 0, own: true };
 }
 
 // ---- Excel ----------------------------------------------------------------

@@ -24,7 +24,7 @@ import { withIcons } from '../../ui/optionIcons.js';
 import { FEEL, LOOKS } from './draw.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { hexToHsl, hslToHex } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
@@ -189,13 +189,26 @@ export const soundTilesModule = {
     canvas.className = 'vt-canvas';
     previewWrap.appendChild(canvas);
 
-    const sourceHint = document.createElement('div');
+    const sourceHint = document.createElement('button');
+    sourceHint.type = 'button';
     sourceHint.className = 'vt-source-hint';
     sourceHint.textContent = t('soundSourceHint');
     // leu, tocou, sumiu
     let hintShut = false;
+    let edited = false; // mexeu em qualquer ajuste: o aviso já cumpriu o papel
     sourceHint.addEventListener('click', () => ((hintShut = true), (sourceHint.hidden = true)));
     previewWrap.appendChild(sourceHint);
+    // arrastar a imagem começa no pointerdown e levaria o clique embora
+    previewWrap.addEventListener('pointerdown', (e) => e.target === sourceHint && e.stopImmediatePropagation(), true);
+    let touched = false;
+    for (const type of ['pointerdown', 'keydown']) sidebar.addEventListener(type, () => (touched = true), true);
+    let before = '';
+    function noteEdit() {
+      const now = JSON.stringify([soundState, patternState.colors, patternState.background, patternState.shapesAllowed]);
+      if (touched && before && now !== before) edited = true;
+      before = now;
+      updateSourceHint();
+    }
 
     const errorMsg = document.createElement('p');
     errorMsg.className = 'control-hint vt-error';
@@ -235,6 +248,7 @@ export const soundTilesModule = {
     }
 
     function applyOptionsAndMaybePalette() {
+      noteEdit();
       const { isFull, box, ratio } = recLayout || measureLayout();
       engine.setOptions({
         ...soundState,
@@ -279,7 +293,7 @@ export const soundTilesModule = {
     const currentRatio = () => (recLayout ? recLayout.ratio : soundState.format === 'full' ? fullRatio : soundState.ratio);
 
     function updateSourceHint() {
-      sourceHint.hidden = hintShut || engine.hasSource();
+      sourceHint.hidden = hintShut || edited || engine.hasSource();
     }
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
@@ -351,7 +365,7 @@ export const soundTilesModule = {
     let pngBusy = false;
     async function downloadSvg(btn) {
       try {
-        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-som.svg', soundState);
+        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), `${fileName(t('tabSound'))}.svg`, soundState);
         flashExportSuccess(btn.el);
       } catch (err) {
         console.error(err);
@@ -362,7 +376,7 @@ export const soundTilesModule = {
       if (pngBusy) return;
       pngBusy = true;
       try {
-        await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), 'kata-som-quadro.png');
+        await saveImage(await exportBlob(getPngSize(), { clear: wantsClear() }), `${fileName(t('tabSound'))}.png`);
         flashExportSuccess(frameButton.el);
       } catch (err) {
         console.error(err);
@@ -459,10 +473,14 @@ export const soundTilesModule = {
       // medir zera o tamanho da prévia: devolve, senão ela grava achatada na tela
       applyOptionsAndMaybePalette();
       try {
-        if (whole && eng.isPaused()) toggleFreeze();
+        const wasPaused = whole && eng.isPaused();
+        if (wasPaused) toggleFreeze();
         const job = await eng.startRecording(videoSize(recLayout.ratio), { whole });
         if (engine !== eng) return;
-        if (!job) return releaseRecording();
+        if (!job) {
+          if (wasPaused) toggleFreeze();
+          return releaseRecording();
+        }
         recordStartedAt = Date.now();
         stopRecordTimer();
         recordTimerId = setInterval(syncRecordButtons, 500);
@@ -470,9 +488,10 @@ export const soundTilesModule = {
         if (whole) showToast(tl('keepVisible'), { duration: 6000 });
         // termina por aqui sempre: botão, fim da música, erro do gravador ou troca de aba
         job.done.then((blob) => {
-          if (blob) downloadBlob(blob, `kata-som.${videoExt(blob)}`);
+          if (blob) downloadBlob(blob, `${fileName(t('tabSound'))}.${videoExt(blob)}`);
           if (engine !== eng) return; // saiu da aba: só o arquivo interessa
           releaseRecording();
+          if (wasPaused && !eng.isPaused()) toggleFreeze(); // estava parado antes de gravar
           if (blob) flashExportSuccess(recordButton.el);
         });
       } catch (err) {
@@ -519,7 +538,7 @@ export const soundTilesModule = {
       gifButton.el.querySelector('.control-button-label').textContent = t('videoGifButton');
       gifButton.el.classList.remove('vt-recording');
       if (blob) {
-        downloadBlob(blob, 'kata-som.gif');
+        downloadBlob(blob, `${fileName(t('tabSound'))}.gif`);
         flashExportSuccess(gifButton.el);
       }
     }
@@ -1127,7 +1146,7 @@ export const soundTilesModule = {
           },
         }).el,
         switchOne('sound-tiles:trail', { label: t('videoTrailLabel'), min: 0, max: 95, unit: '%', def: 0, start: 50 }, () => Math.round(soundState.trail * 100), (v) => (soundState.trail = v / 100), applyOptionsAndMaybePalette),
-        striped &&
+        (striped || look === 'scatter') &&
           createSelect({
           label: t('symmetryLabel'),
           options: ['none', 'mirror-h', 'mirror-full'].map((value) => ({ value, label: t(`symmetry_${value}`) })),
@@ -1260,7 +1279,7 @@ export const soundTilesModule = {
         studio: { still: exportBlob, canvas: () => canvas },
       });
       sidebar.appendChild(dock);
-      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true, extra: [wholeButton.el] });
+      exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: exportBlob, clear: true, extra: [wholeButton.el], rate: false });
       sidebar.appendChild(exportSection.el);
       arrangePanel(sidebar, createSection);
       history.refresh();

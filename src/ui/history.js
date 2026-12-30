@@ -46,8 +46,8 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const COPY_SIZE = 2000;
 
 const L = {
-  pt: { link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkLost: 'Link copiado, mas a sua foto não cabe nele: quem abrir vê os ajustes numa imagem de exemplo.', linkImg: 'Baixar imagem pra mandar', linkLostIn: 'O link não leva a foto original, só os ajustes. Adicione a sua.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto por link. As suas mudanças não alteram o original.', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Desfazer', forward: 'Refazer', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', inGallery: 'Guardado na galeria', save: 'Guardar na galeria do Kata', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
-  en: { link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkLost: 'Link copied, but your photo doesn’t fit in it: whoever opens it sees your settings on an example image.', linkImg: 'Download image to send', linkLostIn: 'The link carries the settings, not the original photo. Add your own.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from a link. Your changes don’t affect the original.', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Undo', forward: 'Redo', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', inGallery: 'Saved to gallery', save: 'Save to Kata gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
+  pt: { again: 'Começar de novo', fresh: 'De volta ao começo. A versão de antes continua no histórico.', link: 'Copiar link', linkOk: 'Link copiado', linkFail: 'Não deu pra copiar o link', linkBig: 'Esta peça é grande demais pra caber num link. Guarde na galeria.', linkLost: 'Link copiado, mas a sua foto não cabe nele: quem abrir vê os ajustes numa imagem de exemplo.', linkImg: 'Baixar imagem pra mandar', linkLostIn: 'O link não leva a foto original, só os ajustes. Adicione a sua.', linkBad: 'O link não tinha uma peça válida', linkOpened: 'Aberto por link. As suas mudanças não alteram o original.', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', copyFail: 'Este navegador não deixou copiar a imagem', back: 'Desfazer', forward: 'Refazer', history: 'Histórico', empty: 'Ainda não tem nada aqui: mexa em algo ou aperte Sorte.', pick: 'Versão', inGallery: 'Guardado na galeria', save: 'Guardar na galeria do Kata', unsave: 'Guardado. Clique pra tirar da galeria', removed: 'Tirado da galeria', saved: 'Guardado na galeria', saveFail: 'Não deu pra guardar neste navegador', opened: 'Aberto da galeria' },
+  en: { again: 'Start over', fresh: 'Back to the start. The version before is still in the history.', link: 'Copy link', linkOk: 'Link copied', linkFail: "Couldn't copy the link", linkBig: 'This piece is too big for a link. Save it to the gallery.', linkLost: 'Link copied, but your photo doesn’t fit in it: whoever opens it sees your settings on an example image.', linkImg: 'Download image to send', linkLostIn: 'The link carries the settings, not the original photo. Add your own.', linkBad: "The link didn't hold a valid piece", linkOpened: 'Opened from a link. Your changes don’t affect the original.', copy: 'Copy image', copyOk: 'Image copied: just paste it', copyFail: "This browser didn't allow copying the image", back: 'Undo', forward: 'Redo', history: 'History', empty: 'Nothing here yet: change something or press Lucky.', pick: 'Version', inGallery: 'Saved to gallery', save: 'Save to Kata gallery', unsave: 'Saved. Click to remove it from the gallery', removed: 'Removed from the gallery', saved: 'Saved to the gallery', saveFail: "Couldn't save in this browser", opened: 'Opened from the gallery' },
 };
 const tl = (k) => words(L)[k];
 
@@ -63,8 +63,8 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   row.className = 'ob-dock-row kh-row';
   const backBtn = createButton({ label: '', onClick: back }).el;
   const fwdBtn = createButton({ label: '', onClick: forward }).el;
-  backBtn.innerHTML = ARROW('M15 5l-7 7 7 7');
-  fwdBtn.innerHTML = ARROW('M9 5l7 7-7 7');
+  backBtn.innerHTML = ARROW('M9 5L4.5 9.5 9 14M5 9.5h8.5a5.5 5.5 0 0 1 0 11H10');
+  fwdBtn.innerHTML = ARROW('M15 5l4.5 4.5L15 14M19 9.5h-8.5a5.5 5.5 0 0 0 0 11H14');
   const listBtn = createButton({ label: '', onClick: list }).el;
   backBtn.classList.add('kh-back');
   fwdBtn.classList.add('kh-forward');
@@ -96,7 +96,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     saveBtn.classList.toggle('is-saved', saved);
     saveBtn.setAttribute('aria-pressed', String(saved));
     const name = tl(saved ? 'unsave' : 'save');
-    saveBtn.title = name + ' (S)';
+    saveBtn.dataset.tip = name + ' (S)';
     saveBtn.setAttribute('aria-label', name);
     saveBtn.dataset.short = tl(saved ? 'inGallery' : 'save');
   }
@@ -104,7 +104,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   function paint(index, count, open) {
     for (const [b, k, key] of [[backBtn, 'back', ' (Ctrl+Z)'], [fwdBtn, 'forward', ' (Ctrl+Shift+Z)'], [linkBtn, 'link', ''], [copyBtn, 'copy', ' (Ctrl+C)']]) {
       if (!b) continue;
-      b.title = tl(k) + macKeys(key);
+      b.dataset.tip = tl(k) + macKeys(key);
       b.setAttribute('aria-label', tl(k));
     }
     setSaved(saved);
@@ -124,7 +124,7 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
     listBtn.classList.toggle('is-long', count > 9);
     if (shownAt && at !== shownAt) swapIn(number, at > shownAt ? 1 : -1);
     shownAt = at;
-    listBtn.title = tl('history');
+    listBtn.dataset.tip = tl('history');
     listBtn.setAttribute('aria-label', `${tl('history')} ${at}/${count}`);
     listBtn.setAttribute('aria-expanded', String(!!open));
     listBtn.classList.toggle('is-active', !!open);
@@ -191,6 +191,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       Object.assign(was, { snap, thumb: thumb(), sample: name, saved: null });
       return render();
     }
+    st.start ??= snap;
     st.list = st.list.slice(0, st.index + 1);
     st.list.push({ snap, thumb: thumb(), sample: name });
     if (st.list.length > limit) st.list.shift();
@@ -420,6 +421,10 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       });
       strip.appendChild(b);
     });
+    const again = createButton({ label: tl('again'), onClick: startOver }).el;
+    again.classList.add('kh-again');
+    // nada mudou ainda: não tem de onde voltar
+    if (st.list.length > 1) strip.append(again);
     strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
@@ -428,7 +433,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     const { url, lost } = makeLink();
     return { hash: url.slice(url.indexOf('#')), lost };
   };
-  setPiece({ tab: id, link, open: (snap) => openHere(snap), capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
+  setPiece({ tab: id, link, fresh: () => !st.touched && st.list.length <= (st.base || 1), open: (snap) => openHere(snap), capture: () => JSON.parse(JSON.stringify(capture())), thumb: () => thumbFromCanvas(canvas?.()), keep: () => (record(), clearTimeout(keepTimer), (st.touched = true), saveWork(id, trimWork(st.list, st.index))) });
   render();
   checkSaved();
   const offGallery = onGalleryChange(checkSaved);
@@ -466,6 +471,12 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       console.error(err);
     }
     setTimeout(() => ((restoring = false), record()), 200);
+  }
+  // volta pra peça com que a aba abriu; a de agora continua na lista
+  function startOver() {
+    if (!st.start || st.list.length < 2) return;
+    openHere(JSON.parse(st.start));
+    showToast(tl('fresh'), { kind: 'success', duration: 5000, actions: [[tl('back'), () => step(-1)]] });
   }
   if (incoming) {
     setTimeout(() => {
@@ -521,6 +532,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
         const at = Math.min(kept - 1, Math.max(0, landed - (old.length - kept)));
         // a peça sorteada ao abrir não vira versão
         if (mine) st.list.pop();
+        try { st.start ??= JSON.stringify(capture()); } catch { /* fica sem o começar de novo */ }
         st.base = kept;
         st.index = -1;
         try {
@@ -539,6 +551,17 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     el,
     record,
     recordSoon,
+    /** A tela mudou de tamanho e a peça se ajustou sozinha: não é uma versão nova. */
+    amend() {
+      const now = st.list[st.index];
+      // com um ajuste da pessoa ainda por guardar, a versão dela já leva os dois
+      if (!now || timer || restoring || paused) return;
+      try {
+        now.snap = JSON.stringify(capture());
+      } catch {
+        /* fica como estava */
+      }
+    },
     back: () => step(-1),
     forward: () => step(1),
     // prévias (ex.: Variações) mexem no estado sem virar versão
@@ -557,7 +580,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     isFresh: () => !st.touched && st.list.length <= (st.base || 1),
     listenKeys() {
       return bindShortcuts(
-        { ...actions, undo: () => step(-1), redo: () => step(1), save: saveToGallery, copy: exportBlob && copyImage, stage },
+        { ...actions, undo: () => step(-1), redo: () => step(1), reset: startOver, save: saveToGallery, copy: exportBlob && copyImage, stage },
         skipKeys
       );
     },

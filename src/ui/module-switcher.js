@@ -2,8 +2,8 @@
 //
 // No topo fica um botão só, com o logo e o nome da aba aberta. Ao apertar:
 //   - abre embaixo uma grade 3×3 com o logo e o nome de cada modo;
-//   - ao mesmo tempo os outros modos saem de trás do botão, como ícones
-//     redondos dos dois lados (só em tela larga).
+//   - ao lado do botão ficam os ícones dos dez modos, cada um no seu lugar
+//     (só em tela larga); o aberto fica marcado.
 // Dá pra escolher por qualquer um dos dois. Passar o mouse num ícone do lado
 // aumenta o quadrado dele na grade (que tem o nome), e vice-versa.
 // Os logos dos ícones animam enquanto o menu está aberto.
@@ -19,6 +19,23 @@ import { swapIn } from './motion.js';
 import { watchPanels } from './panelMotion.js';
 import { showWhile, loadHeavy, loaderFor } from './loader.js';
 import { createPhoneSheet } from './phoneSheet.js';
+import { stillOf } from './sendToStudio.js';
+import { getPiece } from '../core/desktop.js';
+
+// Chegando no Studio pelo menu, ele oferece trazer a peça que ficou na outra aba.
+// A imagem é tirada agora, antes de a aba desmontar.
+function bringAlong(from) {
+  const piece = getPiece();
+  if (!from || piece?.tab !== from.id || piece.fresh?.() !== false) return void (window.__kataFrom = null);
+  let shot = null;
+  try {
+    shot = stillOf(from.id);
+  } catch (err) {
+    console.error(err);
+  }
+  shot &&= Promise.resolve(shot).catch(() => null);
+  window.__kataFrom = shot && { id: from.id, name: from.label(), image: () => shot };
+}
 
 const RELOAD_TAB_KEY = 'kata-reopen-tab';
 const RELOAD_AT_KEY = 'kata-reload-at';
@@ -50,10 +67,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   // ---- botão + ícones dos lados ----
   const nav = document.createElement('div');
   nav.className = 'mode-nav';
-  const sideL = document.createElement('div');
-  sideL.className = 'mode-side mode-side-left';
-  const sideR = document.createElement('div');
-  sideR.className = 'mode-side mode-side-right';
+  const side = document.createElement('div');
+  side.className = 'mode-side';
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.id = 'mode-trigger';
@@ -65,7 +80,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   triggerLabel.className = 'mode-trigger-label';
   trigger.appendChild(triggerLabel);
   trigger.insertAdjacentHTML('beforeend', CHEVRON);
-  nav.append(sideL, trigger, sideR);
+  nav.append(trigger, side);
   (tabsContainer ?? container).appendChild(nav);
   // o filtro que funde círculo e legenda numa gota só (borra e corta no meio)
   nav.insertAdjacentHTML(
@@ -152,35 +167,23 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     for (const { mod, b } of tiles) b.classList.toggle('is-linked', on && mod.id === id);
   }
 
-  // A ordem dos modos é sempre a mesma, a da grade: quem vem antes do aberto fica
-  // à esquerda do botão, quem vem depois fica à direita. O aberto só cresce no
-  // lugar dele, como uma aba. (Trocar de lugar com o escolhido fazia a pessoa
-  // procurar o mesmo ícone num canto diferente a cada clique.)
-  let hub = null; // o modo que está no botão
-  function layoutSides() {
-    if (!shown || shown === hub) return;
-    const at = modes.indexOf(shown);
-    modes.forEach((m, i) => {
-      const el = sideIcons.get(m.id);
-      if (i === at) return el.remove();
-      const side = i < at ? sideL : sideR;
-      // distância até o botão = atraso da entrada, que só roda ao abrir o site
-      el.style.setProperty('--d', String(Math.abs(i - at)));
-      el.style.setProperty('--dir', i < at ? '1' : '-1');
-      side.append(el);
-    });
-    if (!hub) {
-      nav.classList.add('intro');
-      setTimeout(() => nav.classList.remove('intro'), 1000);
-    } else {
-      const el = sideIcons.get(hub.id);
-      // o mouse ainda está ali: o ícone que entrou só responde quando ele sair
-      el.classList.add('is-quiet');
-      const quiet = () => el.matches(':hover') || el.classList.remove('is-quiet');
-      setTimeout(quiet, 60);
+  // O botão fica no começo e os dez modos ao lado, sempre no mesmo lugar: trocar de
+  // modo só muda qual está marcado. (Com o aberto crescendo no meio da fila, todos
+  // os outros andavam a cada clique.)
+  modes.forEach((m, i) => {
+    const el = sideIcons.get(m.id);
+    el.style.setProperty('--d', String(i + 1)); // atraso da entrada, só ao abrir o site
+    side.append(el);
+  });
+  nav.classList.add('intro');
+  setTimeout(() => nav.classList.remove('intro'), 1000);
+  function markSide(mod) {
+    for (const [id, b] of sideIcons) {
+      const on = id === mod.id;
+      b.classList.toggle('is-open', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     }
-    hub = shown;
-    restIcons();
   }
 
   // ---- logos animados enquanto aberto ou com o mouse em cima do menu ----
@@ -297,9 +300,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   nav.addEventListener('focusout', onFocusOut);
 
   function choose(mod) {
-    // o quadrado some ao fechar e o ícone do lado sai do DOM (vira o botão):
-    // devolve o foco pro botão em vez de deixá-lo cair no <body>
-    const hadFocus = panel.contains(document.activeElement) || nav.contains(document.activeElement);
+    // o quadrado some ao fechar: devolve o foco pro botão em vez de deixá-lo cair no <body>
+    const hadFocus = panel.contains(document.activeElement);
     setOpen(false);
     if (hadFocus) trigger.focus();
     // o modo aberto de novo não remonta (perderia gravação, câmera, .obj)
@@ -327,14 +329,9 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     const name = resolveLabel(mod);
     if (triggerLabel.textContent && triggerLabel.textContent !== name) swapIn(triggerLabel);
     triggerLabel.textContent = name;
-    // o foco não fica marcado no ícone de um modo que já não é o aberto
-    if (document.activeElement !== trigger && nav.contains(document.activeElement)) trigger.focus({ preventScroll: true });
-    // os ícones dos lados são sempre os OUTROS modos (o aberto está no botão)
-    if (!mod.aside) {
-      shown = mod;
-      layoutSides();
-      paintIcons(true);
-    }
+    markSide(mod);
+    if (!mod.aside) shown = mod;
+    paintIcons(true);
     link('', false);
     tiles.forEach(({ mod: m, b }) => {
       const on = m === mod;
@@ -394,9 +391,17 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       const last = Number(sessionStorage.getItem(RELOAD_AT_KEY) || 0);
       if (Date.now() - last < 30000) return false;
       sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
-      sessionStorage.setItem(RELOAD_TAB_KEY, mod.id);
     } catch {
       return false;
+    }
+    return reloadInto(mod);
+  }
+  function reloadInto(mod) {
+    try {
+      sessionStorage.setItem(RELOAD_TAB_KEY, mod.id);
+      history.replaceState(null, '', `${location.pathname}${location.search}#${mod.id}`);
+    } catch {
+      /* sem armazenamento: o endereço já basta */
     }
     // sem apagar caches: o HTML novo traz endereços ?v= novos (não batem com
     // os velhos) e o service worker novo já limpa o cache antigo ao ativar.
@@ -442,7 +447,8 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
           pending = null;
           return;
         }
-        showToast(t('moduleLoadError'), { kind: 'error' });
+        // o navegador guarda a falha: só uma página nova busca o arquivo de novo
+        showToast(t('moduleLoadError'), { kind: 'error', duration: 15000, actions: navigator.onLine === false ? [] : [[t('reloadPage'), () => reloadInto(mod)]] });
         if (current) markActiveTab(current);
         else content.textContent = t('moduleLoadError');
         return;
@@ -450,6 +456,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       if (current) await cover.hide(toIndex >= fromIndex);
       ready = await loadHeavy(loaderFor(mod.id));
       sheet.detach();
+      if (mod.id === 'studio') bringAlong(current);
       if (current?.impl?.unmount) current.impl.unmount();
       content.innerHTML = '';
       current = mod;

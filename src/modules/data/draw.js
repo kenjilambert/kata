@@ -91,11 +91,27 @@ export function draw(ctx, S) {
   const special = { fg: [ink.fg, 1], soft: [ink.fg, 0.72], axis: [ink.fg, 0.5], grid: [ink.fg, 0.15], bg: [ink.bg, 1], quiet: [ink.fg, 0.14] };
   const hush = blend(ink.bg, ink.fg, 0.14);
   const colorOf = (c) => (typeof c === 'string' ? (c === 'bg' || c === 'ground' ? ink.bg : c === 'fg' ? ink.fg : c === 'quiet' ? hush : c) : again(c));
+  const tones = new Map();
+  /** A mesma cor mais clara ou mais funda, a que ficar mais longe das outras e ainda aparecer no fundo. */
+  const tinted = (hex, turn) => {
+    const key = hex + turn;
+    if (tones.has(key)) return tones.get(key);
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+    const k = Math.min(0.75, 0.42 + 0.14 * turn);
+    const list = [ink.fg, relativeLuminance(ink.bg) > 0.35 ? '#000000' : '#ffffff', ink.bg].map((to) => blend(hex, to, k)).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+    const score = (c) => Math.min(...ink.list.map((o) => far(c, o)), ...[...tones.values()].map((o) => far(c, o))) * (contrastRatio(c, ink.bg) < 2.2 ? 0.4 : 1);
+    const best = list.sort((a, b) => score(b) - score(a))[0] || hex;
+    tones.set(key, best);
+    return best;
+  };
   // segunda volta de cores num preenchimento que não troca de desenho, ou coberto pelos ícones: a mesma cor, mais funda
   const again = (c) => {
     const hex = ink.list[((c % n) + n) % n];
     const turn = Math.floor(c / n);
-    return turn > 0 && (S.signs || RICH.has(S.fill)) ? blend(hex, ink.bg, Math.min(0.72, 0.46 * turn)) : hex;
+    if (!(turn > 0 && (S.signs || RICH.has(S.fill)))) return hex;
+    // na tabela da pessoa, a quarta série não pode parecer a primeira apagada
+    return S.own ? tinted(hex, turn) : blend(hex, ink.bg, Math.min(0.72, 0.46 * turn));
   };
   const styleOf = (c) => {
     if (typeof c === 'string') return S.fill === 'mixed' ? 'flat' : S.fill === 'riot' ? 'bayer' : S.fill;
@@ -121,7 +137,7 @@ export function draw(ctx, S) {
       if (S.ground) (g.fillStyle = color), g.fillRect(0, 0, s, s);
       g.save();
       g.translate(s / 2, s / 2);
-      if (spin) g.rotate((spin * Math.PI) / 180);
+      if (spin && !sent(shape)) g.rotate((spin * Math.PI) / 180);
       drawVideoShape(g, shape, CORNER[(turn / 90) % 4], 0, 0, s, S.ground ? 0.86 : 1, S.ground ? ink.bg : color);
       g.restore();
     } else if (style === 'stripes') {
@@ -1383,7 +1399,7 @@ export function draw(ctx, S) {
     ctx.save();
     ctx.translate(m.x + w / 2, m.y + h / 2);
     if (h !== w) ctx.scale(1, h / w);
-    if (beat != null && S.cells === 'tile') ctx.rotate(ease(clamp((wave(i, j) - 0.35) / 0.3, 0, 1)) * (Math.PI / 2));
+    if (beat != null && S.cells === 'tile' && !sent(key)) ctx.rotate(ease(clamp((wave(i, j) - 0.35) / 0.3, 0, 1)) * (Math.PI / 2));
     drawVideoShape(ctx, key, CORNER[(turn / 90) % 4], 0, 0, w, k, colorOf(m.c));
     ctx.restore();
   }
@@ -1407,12 +1423,15 @@ export function draw(ctx, S) {
     }
     ctx.translate(x + s / 2, y + s / 2);
     const t = m.turn ?? (i * 7 + j * 5 + i * j) % 4;
-    if (beat != null) ctx.rotate(ease(clamp((wave(i, j) - 0.35) / 0.3, 0, 1)) * (Math.PI / 2));
+    const key = m.only || shapes[m.shape % shapes.length];
+    if (beat != null && !sent(key)) ctx.rotate(ease(clamp((wave(i, j) - 0.35) / 0.3, 0, 1)) * (Math.PI / 2));
     const other = m.art ? ink.list[((typeof m.c === 'string' ? 0 : m.c) + 1 + (m.shape % Math.max(1, n - 1))) % n] : ink.bg;
-    drawVideoShape(ctx, shapes[m.shape % shapes.length], CORNER[t % 4], 0, 0, s, (ground ? (m.art ? 1 : 0.8) : 0.94) * e, ground ? (other === col ? ink.bg : other) : col);
+    drawVideoShape(ctx, key, CORNER[t % 4], 0, 0, s, (ground ? (m.art ? 1 : 0.8) : 0.94) * e, ground ? (other === col ? ink.bg : other) : col);
     ctx.restore();
   }
 }
+// ícone enviado pela pessoa não gira: um boneco deitado não é o que ela mandou
+const sent = (key) => String(key).startsWith('custom:');
 const snapTo = (b, s) => {
   const [x, y] = [Math.floor(b.x / s) * s, Math.floor(b.y / s) * s];
   return { x, y, w: b.x + b.w - x, h: b.y + b.h - y };

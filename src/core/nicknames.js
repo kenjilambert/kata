@@ -1,15 +1,15 @@
 // Como as pessoas chamam as coisas do Kata lá fora. Só serve pra busca: quem
 // escreve "glitch" ou "halftone" acha o efeito, que na tela tem outro nome.
 export const MODE_WORDS = {
-  'grid-icons': 'icone logo geometrico bauhaus icon geometric tile',
-  mosaic: 'estampa padrao sem emenda rapport papel de parede tecido seamless pattern repeat wallpaper fabric textile tijolo meio salto brick half drop',
-  texture: 'dither dithering meio tom meio-tom halftone reticula pontilhado bitmap floyd atkinson bayer risografia riso newspaper jornal foto photo ascii',
+  'grid-icons': 'bloco bloc azulejo tile girar rotate rotacionar editar edit icone logo geometrico bauhaus icon geometric tile',
+  mosaic: 'reticula reticulado mockup parede wall estampa padrao sem emenda rapport papel de parede tecido seamless pattern repeat wallpaper fabric textile tijolo meio salto brick half drop',
+  texture: 'particulas particles 粒子 網点 ハーフトーン dither dithering meio tom meio-tom halftone reticula pontilhado bitmap floyd atkinson bayer risografia riso newspaper jornal foto photo ascii',
   object: 'cubo magico rubik cube 3d obj stl figura impossivel impossible penrose escher triangulo triangle escada stairs necker',
   gradient: 'degrade gradient mesh malha',
   data: 'グラフ 棒グラフ 折れ線 円グラフ 表 地図 grafico dados tabela planilha csv excel dataviz infografico visualizacao pizza barras mapa chart graph data viz table spreadsheet infographic sankey heatmap treemap histogram',
-  illusion: 'ilusao de otica 錯視 だまし絵 op art optica ilusao moire caleidoscopio kaleidoscope tunel tunnel espiral spiral escher optical illusion',
-  type: 'tipografia letra texto palavra typography kinetic type lettering font',
-  sound: 'musica audio visualizador microfone music visualizer equalizer spectrum reactive mic',
+  illusion: 'オプアート labirinto maze ilusao de otica 錯視 だまし絵 op art optica ilusao moire caleidoscopio kaleidoscope tunel tunnel espiral spiral escher optical illusion',
+  type: '文字 レタリング tipografia letra texto palavra typography kinetic type lettering font',
+  sound: '音楽 オーディオ mp3 wav ritmo beat musica audio visualizador microfone music visualizer equalizer spectrum reactive mic',
   video: 'webcam camera video selfie',
   camera: 'foto selfie filtro webcam ao vivo tirar foto photo filter live take picture',
   studio: 'editor foto photo camadas layers photoshop',
@@ -61,7 +61,7 @@ export const PLACE_WORDS = {
   finish: 'textura texture grao grain ruido noise blur desfoque sombra shadow glow brilho cromatica chromatic dither papel paper filtro filter 影 光 ノイズ ぼかし',
   effects: 'textura texture grao grain ruido noise blur desfoque sombra shadow glow brilho cromatica chromatic dither filtro filter 影 光 ノイズ ぼかし',
   harmony: 'paleta palette gerar cores combinar match scheme 配色',
-  export: 'tamanho size resolucao resolution dpi material 3d obj glb stl gltf svg png pdf mp4 gif solid 素材 マテリアル 解像度 保存',
+  export: 'imprimir print papel paper a4 a3 印刷 用紙 css site web ループ loop duracao duration 長さ 秒 segundos seconds fps tamanho size resolucao resolution dpi material 3d obj glb stl gltf svg png pdf mp4 gif solid 素材 マテリアル 解像度 保存',
 };
 export const EFFECT_WORDS = {
   sheen: 'scanner scan luz light streak vazamento fundo background textura texture cromatica chromatic fibra',

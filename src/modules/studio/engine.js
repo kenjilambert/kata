@@ -1119,7 +1119,7 @@ export function createPhotoEngine(canvas) {
       const l = shown.find((x) => x.at === o.alone.at);
       if (!l) return P;
       drawLayer(l);
-      for (const f of tied) if (f.l === l.id && (o.alone.all || isWarp(f))) runFx(f, null, false);
+      for (const f of tied) if (f.l === l.id && (o.alone.all || isWarp(f) || (o.alone.geo && movesOnly(f)))) runFx(f, null, false);
       return P;
     }
     shown.filter((l) => !late(l)).forEach(layerWithFx);
@@ -1201,7 +1201,11 @@ export function createPhotoEngine(canvas) {
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
         if (def.cpu) bind(2, sortTex);
       }
-      gl.uniform1fv(u.uP, Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0));
+      const vals = Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0);
+      // o ponto só tem tamanho inteiro: o desenho do padrão compensa o arredondado e
+      // sai igual na tela, na miniatura e no arquivo
+      if (dot) vals[D.size] = Math.max(2, (f.v[D.size] * f.v[D.dot] * U) / dot);
+      gl.uniform1fv(u.uP, vals);
       if (field) gl.uniform4fv(u['uMd[0]'], field);
       const K = f.k || [0, 50, 90, 0, '#ea4530'];
       gl.uniform4f(u.uWk, K[0] / 100, f.w === 17 || f.w === 18 || f.w >= CELLS ? K[1] / 100 : (K[1] - 50) / 100, (K[2] * Math.PI) / 180, K[3] ? 1 : 0);
@@ -1605,6 +1609,8 @@ export function createPhotoEngine(canvas) {
     }
     return all;
   }
+  // só muda de lugar o que já está ali: a transparência vai junto com a cor
+  const movesOnly = (f) => isWarp(f) || ['bend', 'glass', 'repeat'].includes(FX[f.id].g);
   async function exportLayers(W, H, put) {
     if (rec) return;
     const ph = phaseAt(time());
@@ -1628,22 +1634,29 @@ export function createPhotoEngine(canvas) {
       if (apart) steps.push(() => ({ layer: opts.layers[l.at], shadow: true, data: outside(cut(list), cut(bare)) }));
       steps.push(() => {
         const list = bare;
-        const alone = { at: l.at, on: [0, 0, 0] };
+        // vidro só aparece dentro da camada: o contorno dela corta o que ele empurrou pra fora
+        const geo = own.some((f) => f.l === l.id && !isWarp(f) && movesOnly(f));
+        const inside = geo && cut(list);
+        const alone = { at: l.at, on: [0, 0, 0], geo };
         const black = shot({ layers: list, alone });
         const white = shot({ layers: list, alone: { ...alone, on: [1, 1, 1] } });
-        const mine = own.some((f) => f.l === l.id && !isWarp(f));
+        const mine = own.some((f) => f.l === l.id && !movesOnly(f));
         const color = mine ? shot({ layers: list, alone: { ...alone, on: pal.bg, all: true } }) : null;
-        return { layer: opts.layers[l.at], data: unmatte(black, white, color) };
+        const data = unmatte(black, white, color);
+        if (inside) for (let i = 3; i < data.length; i += 4) data[i] = Math.min(data[i], inside[i]);
+        return { layer: opts.layers[l.at], data };
       });
     };
     const under = shown.filter((l) => !late(l));
     under.forEach(one);
     const base = list.filter((l) => !shown.includes(l) || !late(l));
+    // efeito preso a uma camada que vem depois não entra nas de baixo: sem a dona, ele pegava a imagem toda
+    const lows = own.filter((f) => base.some((l) => l.id === f.l));
     // mistura que só existe no Kata não abre em outro programa: vai o resultado dela
-    if (under.some((l) => l.blend >= 7 && l.blend <= 10)) steps.push(() => ({ mix: true, data: shot({ layers: base, stack: own, plan: null }) }));
+    if (under.some((l) => l.blend >= 7 && l.blend <= 10)) steps.push(() => ({ mix: true, data: shot({ layers: base, stack: lows, plan: null }) }));
     // com fios não existe "o quadro depois de cada efeito": vai o resultado
     if (!planOf(rowOf(opts.stack, list)).plain) steps.push(() => ({ mix: true, data: shot({ layers: base, plan: null }) }));
-    else all.forEach((f, i) => steps.push(() => ({ fx: f, data: shot({ layers: base, stack: [...own, ...all.slice(0, i + 1)], plan: null }) })));
+    else all.forEach((f, i) => steps.push(() => ({ fx: f, data: shot({ layers: base, stack: [...lows, ...all.slice(0, i + 1)], plan: null }) })));
     shown.filter(late).forEach(one);
     if (opts.plan) steps.push(() => ({ mix: true, data: shot({}) }));
     let size;

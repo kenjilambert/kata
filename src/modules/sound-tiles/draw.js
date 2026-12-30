@@ -177,6 +177,8 @@ export function createSoundPainter() {
         // conforme o eixo escolhido — depois de aplicar a simetria (espelha
         // de ONDE lê a barra, não a célula em si).
         const [sr, sc] = remapGridCoord(r, c, cols, rows, options.symmetry);
+        // no sorteado a simetria é do desenho inteiro: bloco, forma e lado
+        const twin = o.look === 'scatter' && options.symmetry !== 'none';
         const band = vertical ? sc : sr;
         // posição dentro da barra, 0 = base (rodapé/esquerda) subindo —
         // 'vertical': a LINHA 0 é o topo da grade, mas a barra cresce do
@@ -185,7 +187,7 @@ export function createSoundPainter() {
         // Com a altura dobrada, a coordenada dobrada já é a distância até a
         // borda mais perto: a barra cresce das 2 bordas pro meio.
         const heightIndex = vertical ? (heightMirrored ? sr : rows - 1 - sr) : sc;
-        const id = r * cols + c;
+        const id = twin ? sr * cols + sc : r * cols + c;
         if (o.empty && dice(id, 5) < o.empty) continue;
         const level = lift(levels[band] || 0); // 0-1, já suavizado
 
@@ -203,7 +205,7 @@ export function createSoundPainter() {
         const filled = heightIndex < barHeight;
         let value = filled ? Math.max(0, 1 - (heightIndex / barHeight) * options.colorResponse) : 0;
         if (o.look !== 'bars') {
-          const at = { block: Math.floor(r / size) * 4099 + Math.floor(c / size), b: (band + 0.5) / Math.max(1, levels.length), h: vertical ? (rows - 0.5 - r) / rows : (c + 0.5) / cols, x: (c + 0.5 - cols / 2) / half, y: (r + 0.5 - rows / 2) / half };
+          const at = { block: Math.floor((twin ? sr : r) / size) * 4099 + Math.floor((twin ? sc : c) / size), b: (band + 0.5) / Math.max(1, levels.length), h: vertical ? (rows - 0.5 - r) / rows : (c + 0.5) / cols, x: (c + 0.5 - cols / 2) / half, y: (r + 0.5 - rows / 2) / half };
           value = Math.min(1, lookAt(o, at, level01));
         }
         // vão entre as barras: uma casa vazia a cada tantas
@@ -229,7 +231,13 @@ export function createSoundPainter() {
         const { shapeKey, orientation } = cellAssignments[id];
         const cx = offX + c * cellSize + cellSize / 2;
         const cy = offY + r * cellSize + cellSize / 2;
-        drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
+        if (twin && (sr !== r || sc !== c)) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(sc !== c ? -1 : 1, sr !== r ? -1 : 1);
+          drawVideoShape(ctx, shapeKey, orientation, 0, 0, cellSize, scale, color);
+          ctx.restore();
+        } else drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, scale, color);
       }
     }
   }

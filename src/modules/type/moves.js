@@ -276,6 +276,53 @@ export function fallLoop(o, plan, ph, H) {
   return { x: mix(o.xT, o.x, kx), y: mix(o.yT, o.y, ky), rot: mix(o.rotT, o.rot, ky) };
 }
 
+// ---------- quebrar o texto que a pessoa não quebrou ----------
+const STICKS = /^[\s\p{P}ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ々]/u; // não começa linha
+/** Os pedaços que podem ir pra outra linha, cada um com o espaço que vem depois. */
+export function textUnits(text) {
+  const cjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(text);
+  let parts = text.match(/\S+\s*/g) || [];
+  if (cjk && typeof Intl !== 'undefined' && Intl.Segmenter) parts = [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(text)].map((s) => s.segment);
+  const out = [];
+  for (const p of parts) out.length && (STICKS.test(p) || /[(「『（【]\s*$/.test(out[out.length - 1])) ? (out[out.length - 1] += p) : out.push(p);
+  return out;
+}
+/**
+ * As linhas em que a letra fica maior; null quando quebrar quase não ajuda.
+ * wide(linha) = largura, score(largura da maior linha, quantas linhas) = tamanho da letra
+ */
+export function autoWrap(text, wide, score) {
+  const u = textUnits(text);
+  if (u.length < 2) return null;
+  const one = score(wide(text.trimEnd()), 1);
+  let best = null;
+  let top = one * 1.25;
+  const pack = (max) => {
+    const ls = [''];
+    for (const p of u) {
+      const l = ls[ls.length - 1];
+      if (l && wide((l + p).trimEnd()) > max) ls.push(p);
+      else ls[ls.length - 1] = l + p;
+    }
+    return ls;
+  };
+  const whole = wide(text.trimEnd());
+  const least = Math.max(...u.map((p) => wide(p.trimEnd())));
+  for (let n = 2; n <= Math.min(u.length, 24); n++) {
+    // a menor largura em que cabe em n linhas
+    let lo = Math.max(least, whole / n) * 0.98;
+    let hi = whole;
+    for (let i = 0; i < 14; i++) {
+      const m = (lo + hi) / 2;
+      pack(m).length > n ? (lo = m) : (hi = m);
+    }
+    const ls = pack(hi);
+    const s = score(Math.max(...ls.map((l) => wide(l.trimEnd()))), ls.length);
+    if (s > top * 1.001) ((top = s), (best = ls));
+  }
+  return best;
+}
+
 // ---------- quebrar frase em linhas ----------
 // todas as quebras possíveis nos espaços (até 7 palavras); score dá a nota
 export function bestWrap(text, score) {

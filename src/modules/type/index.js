@@ -23,9 +23,9 @@ import { createSegmented } from '../../ui/controls/segmented.js';
 import { withIcons } from '../../ui/optionIcons.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
-import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
+import { patternState, fileName, themeInFile, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
-import { downloadBlob } from '../../core/export.js';
+import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
 import { allShapeDefs, createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
@@ -38,8 +38,9 @@ import { createGifButton } from '../../ui/gifButton.js';
 import { createClearVideo } from '../../ui/clearVideo.js';
 import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
-import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
+import { getPngSize, getPngChoice, setPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { SHAPES } from '../grid-icons/shapes.js';
+import { whenGifDone } from '../illusion/gifDone.js';
 
 import { presetsIn } from '../../ui/presetGroups.js';
 // categorias da lista de presets
@@ -73,7 +74,7 @@ const L = {
     backdrop: 'Formas no fundo', mixTone: 'Uma forma pra cada tom',
     shapes: 'Formas', shapesHint: 'As mesmas formas do Azulejo.',
     colors: 'Cores', colorBy: 'Cor por', c_cell: 'Célula', c_letter: 'Letra', c_line: 'Linha', c_tone: 'Tom', c_ring: 'Anel',
-    motion: 'Movimento', anim: 'Animação', mo_none: 'Parado', mo_wave: 'Onda', mo_spin: 'Girar', mo_assemble: 'Montar', mo_type: 'Escrever', mo_breathe: 'Crescer e voltar',
+    wrap: 'Quebrar linhas automaticamente', motion: 'Movimento', anim: 'Animação', mo_none: 'Parado', mo_wave: 'Onda', mo_spin: 'Girar', mo_assemble: 'Montar', mo_type: 'Escrever', mo_breathe: 'Crescer e voltar',
     amount: 'Força', speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido',
     hover: 'Mouse', h_off: 'Nada', h_push: 'Empurra', h_grow: 'Cresce', h_spin: 'Gira', h_explode: 'Explode',
     presetPick: 'Preset', presetDefault: 'Padrão', presetCustom: 'Personalizado', lucky: 'Sorte', png: 'PNG', svg: 'SVG', record: 'Vídeo', recLoop: 'Gravando…',
@@ -117,7 +118,7 @@ const L = {
     backdrop: 'Shapes in the background', mixTone: 'One shape per tone',
     shapes: 'Shapes', shapesHint: 'The same shapes as Tile.',
     colors: 'Colors', colorBy: 'Color by', c_cell: 'Cell', c_letter: 'Letter', c_line: 'Line', c_tone: 'Tone', c_ring: 'Ring',
-    motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Grow and shrink',
+    wrap: 'Break lines automatically', motion: 'Motion', anim: 'Animation', mo_none: 'Still', mo_wave: 'Wave', mo_spin: 'Spin', mo_assemble: 'Assemble', mo_type: 'Type', mo_breathe: 'Grow and shrink',
     amount: 'Strength', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast',
     hover: 'Mouse', h_off: 'Nothing', h_push: 'Push', h_grow: 'Grow', h_spin: 'Spin', h_explode: 'Explode',
     presetPick: 'Preset', presetDefault: 'Default', presetCustom: 'Custom', lucky: 'Lucky', png: 'PNG', svg: 'SVG', record: 'Video', recLoop: 'Recording…',
@@ -149,6 +150,7 @@ const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
+  { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, caption: 'A4, A3' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];
@@ -170,8 +172,10 @@ export const typeState = {
   tracking: 0,
   leading: 100,
   align: 'center',
+  wrap: true, // texto numa linha só quebra sozinho onde a letra fica maior
   mode: 'pixel',
   cell: 18,
+  cellAuto: true, // enquanto ninguém mexe no tamanho, a casa encolhe pro texto comprido
   scale: 100,
   mix: true,
   turn: 'none',
@@ -377,6 +381,10 @@ export const typeModule = {
     let destroyers = [];
     let sampleText = null; // texto de exemplo que um preset pôs
     let fontRev = 0;
+    let cellSlider = null;
+    let wrapSwitch = null;
+    let couldWrap = false;
+    let freshRaf = 0;
     let sel = -1; // a letra escolhida pra editar
     let exportSec = null;
     let pngBtn = null; // nasce de novo a cada painel
@@ -451,6 +459,8 @@ export const typeModule = {
         shapeDefs: allShapeDefs(),
       });
       previewWrap.classList.toggle('ob-transparent', S.noBg);
+      cancelAnimationFrame(freshRaf);
+      freshRaf = requestAnimationFrame(freshText);
       history?.recordSoon();
       resultTitle.textContent = `${t('tabType')}, ${tl('m_' + S.mode)}, ${S.mode === 'icons' ? '5×7' : fontLabel(S.font)}, ${themeName()}`;
     }
@@ -459,13 +469,15 @@ export const typeModule = {
     // estiver aberta)
     const snap = () => ({
       state: structuredClone(S),
+      preset: presetSel,
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
       letterList: [], // só o link preenche (ver forLink)
     });
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return;
-      Object.assign(S, structuredClone(DEFAULT_STATE), p.state);
+      // peça de antes destes dois ajustes: abre como foi feita
+      Object.assign(S, structuredClone(DEFAULT_STATE), { wrap: false, cellAuto: false }, p.state);
       settle();
       if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
       if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
@@ -478,7 +490,7 @@ export const typeModule = {
     }
     const restore = (p) => {
       applySnap(p);
-      presetSel = '';
+      presetSel = typeof p.preset === 'string' ? p.preset : '';
       mine.clear();
       sel = -1;
       layout();
@@ -522,7 +534,7 @@ export const typeModule = {
         const blob = await pngBlob(getPngSize());
         if (engine !== eng) return; // aba fechada no meio
         if (!blob) throw new Error('Falha ao gerar PNG');
-        await saveImage(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.png`);
+        await saveImage(blob, `${fileName(t('tabType'), tl('m_' + S.mode), themeInFile())}.png`);
         flashExportSuccess(pngBtn.el);
       } catch (err) {
         console.error(err);
@@ -709,10 +721,29 @@ export const typeModule = {
       update();
     }
 
+    // vídeo ou GIF de uma peça parada: o movimento liga só pra gravar
+    let lent = false;
+    function lendMotion() {
+      if (engine.isAnimating()) return;
+      lent = true;
+      history.pause();
+      S.motion = 'wave';
+      update();
+      buildSidebar();
+    }
+    function giveMotionBack() {
+      if (!lent) return;
+      lent = false;
+      if (S.motion === 'wave') S.motion = 'none';
+      update();
+      buildSidebar();
+      history.resume();
+    }
+
     async function saveSVG(btn) {
       const blob = await engine.exportSVG();
       if (blob) {
-        await saveVector(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`, S);
+        await saveVector(blob, `${fileName(t('tabType'), tl('m_' + S.mode), themeInFile())}.svg`, S);
         flashExportSuccess(btn.el);
       }
     }
@@ -807,6 +838,15 @@ export const typeModule = {
       return els;
     }
 
+    // a casa que vale na tela: com texto comprido ela é menor que a escolhida
+    const cellShown = () => (S.cellAuto && S.mode !== 'icons' && !S.words ? Math.min(S.cell, Math.max(4, Math.round((engine.shownCell() || S.cell * dpr()) / dpr()))) : S.cell);
+    function freshText() {
+      if (!engine || !wrapSwitch) return;
+      if (cellSlider) cellSlider.value = cellShown();
+      if (engine.canWrap() === couldWrap) return;
+      couldWrap = !couldWrap;
+      wrapSwitch.hidden = !couldWrap;
+    }
     function buildSidebar() {
       const scrollTop = sidebar.scrollTop;
       destroyers.forEach((d) => d());
@@ -818,6 +858,7 @@ export const typeModule = {
         value: S.format,
         onChange: (v) => {
           S.format = v;
+          if (v === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
           layout();
           update();
         },
@@ -931,10 +972,13 @@ export const typeModule = {
 
       // composição
       const fit = S.fitWidth && canFit();
+      wrapSwitch = createToggleSwitch({ label: tl('wrap'), value: S.wrap, onChange: (v) => ((S.wrap = v), update(), freshText()) }).el;
+      wrapSwitch.hidden = !(couldWrap = engine.canWrap());
       sidebar.appendChild(
         createSection(
           tl('layout'),
           [
+            wrapSwitch,
             ...(canFit() ? [toggle('fitWidth', true), ...(fit ? [hint(tl('h_fit'))] : [])] : []),
             createSlider({ label: tl(fit ? 'fitSize' : 'size'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el,
             createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
@@ -972,8 +1016,9 @@ export const typeModule = {
 
       // desenho
       const m = S.mode;
+      cellSlider = null;
       const drawEls = [seg('mode', MODES, { rebuild: true }), hint(tl('h_' + m))];
-      if (m !== 'icons') drawEls.push(createSlider({ label: tl('cell'), min: 4, max: 48, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el);
+      if (m !== 'icons') drawEls.push((cellSlider = createSlider({ label: tl('cell'), min: 4, max: 48, step: 1, value: cellShown(), formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), (S.cellAuto = false), update()) })).el);
       drawEls.push(slider('scale', 40, 140, 5));
       drawEls.push(createToggleSwitch({ label: tl(m === 'tone' ? 'mixTone' : 'mix'), value: S.mix, onChange: (v) => ((S.mix = v), update()) }).el);
       if (m !== 'fill' && !(m === 'outline' && S.follow)) drawEls.push(seg('turn', ['none', 'rhythm', 'random']));
@@ -1035,18 +1080,15 @@ export const typeModule = {
       const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.sliceMove || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
       const clearVideo = createClearVideo({
-        name: () => `kata-fontes-${S.mode}`,
+        name: () => fileName(t('tabType'), tl('m_' + S.mode)),
         seconds: () => engine.period(),
         locked: () => engine.isRecording(),
         run: async () => {
           const eng = engine;
-          if (!eng.isAnimating()) {
-            S.motion = 'wave';
-            update();
-            buildSidebar();
-          }
+          lendMotion();
           const res = await new Promise((done) => eng.recordLoop(done, videoSize(ratio()), { clear: true }));
           if (engine !== eng) return null; // aba fechada no meio
+          giveMotionBack();
           if (!res?.blob?.size) throw new Error('sem quadros');
           return res.blob;
         },
@@ -1090,17 +1132,15 @@ export const typeModule = {
         variant: 'primary',
         onClick: () => {
           if (engine.isRecording()) return;
-          if (!engine.isAnimating()) {
-            S.motion = 'wave';
-            update();
-          }
+          lendMotion();
           // grava primeiro e só então refaz o painel: o botão novo já nasce
           // "Gravando…" (refazer antes deixava o rótulo no botão velho, solto)
           const eng = engine;
           eng.recordLoop((res) => {
             if (engine !== eng) return; // aba fechada no meio
+            giveMotionBack();
             buildSidebar();
-            if (res?.blob?.size) downloadBlob(res.blob, `kata-fontes-${S.mode}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+            if (res?.blob?.size) downloadBlob(res.blob, `${fileName(t('tabType'), tl('m_' + S.mode))}.${res.mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
             else showToast(tl('saveFail'), { kind: 'error' });
           }, videoSize(ratio()));
           buildSidebar();
@@ -1111,15 +1151,10 @@ export const typeModule = {
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSVG(svgBtn) });
       const gifBtn = createGifButton({
         canvas: () => canvas,
-        name: () => `kata-fontes-${S.mode}`,
+        name: () => fileName(t('tabType'), tl('m_' + S.mode)),
         seconds: () => engine.period(),
         locked: () => engine.isRecording(),
-        play: () => {
-          if (engine.isAnimating()) return;
-          S.motion = 'wave';
-          update();
-          buildSidebar();
-        },
+        play: () => (lendMotion(), whenGifDone(giveMotionBack)),
       });
       const dock = createDock({
         history,
@@ -1174,6 +1209,7 @@ export const typeModule = {
       offLang,
       () => destroyers.forEach((d) => d()),
       offKeys,
+      () => lent && (S.motion = 'none'), // fechou a aba no meio da gravação
       () => history.destroy(),
       () => previewWrap.removeEventListener('pointermove', onMove),
       () => previewWrap.removeEventListener('pointerleave', onLeave),

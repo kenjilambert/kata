@@ -216,7 +216,7 @@ h2{padding:min(5.2vw,75px) 2.4vw;font-size:clamp(36px,6vw,96px);line-height:.95;
 .intro .mural{aspect-ratio:1}
 .intro h1{margin:0 0 32px;font-size:11cqw;line-height:1.02;text-wrap:balance}
 .intro p{max-width:30ch;margin:auto 0 24px;font-size:clamp(20px,2cqw,40px);line-height:1.15;letter-spacing:-.02em}
-.intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.intro nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}.intro nav a{white-space:nowrap}.tongues{display:flex;gap:20px}
 .kana{white-space:nowrap}.kana [lang]{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif;font-weight:700;letter-spacing:-.02em}.word{padding:6cqw 2.4cqw;background:#0a0a0a;font-size:clamp(34px,5.6cqw,116px);font-weight:700;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
 .ja{display:grid;grid-template-columns:1fr 1fr;margin:0}
 .ja>div{display:grid;align-content:start;gap:4cqw;padding:4cqw 2.4cqw 3cqw;color:#0a0a0a;background:var(--c);box-shadow:0 0 0 1px var(--c)}
@@ -444,7 +444,7 @@ const openIt = (t, name) => (key(t) === 'ja' ? `${name}を${t.go}` : `${t.go} ${
 const page = (t) => `${head(t).replace('</style>', () => PAIRS_CSS + '</style>')}<body>
 <div class="wrap">
 <header class="intro">
-<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a><a class="lang" href="#videos">${t.vid.nav}</a><a class="lang" href="#baixar">${t.app.nav}</a>${tongues(paths(T), key(t))}</nav></div>
+<div><h1>${t.more.h}</h1><p>${t.more.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a><a class="lang" href="#videos">${t.vid.nav}</a><a class="lang" href="#baixar">${t.app.nav}</a><span class="tongues">${tongues(paths(T), key(t))}</span></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -534,7 +534,7 @@ for (const x of TOPICS)
     out(t.path, `${head(t)}<body class="topic">
 <div class="wrap">
 <header class="intro" style="background:${x.bg}">
-<div><h1>${lang === 'ja' ? t.h.replace(/(ジェネレーター|デザイン|エフェクト|ビジュアライザー)$/, '<wbr>$1') : t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/?lang=${lang}#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a>${tongues(paths(x), lang)}</nav></div>
+<div><h1>${lang === 'ja' ? t.h.replace(/(ジェネレーター|デザイン|エフェクト|ビジュアライザー)$/, '<wbr>$1') : t.h}</h1><p>${t.lead}</p><nav><a class="btn" href="/?lang=${lang}#${x.ids[0]}">${b.open}</a><a class="lang" href="${b.path}">${b.more.h}</a><span class="tongues">${tongues(paths(x), lang)}</span></nav></div>
 <canvas class="mural" data-cols="3" aria-hidden="true"></canvas>
 </header>
 <main>
@@ -571,7 +571,7 @@ for (const [lang, p] of Object.entries(P)) {
   const html = `${head(t).replace(/<script type="application\/ld\+json">.*?<\/script>\n/s, '').replace('<!-- assets:importmap:start --><!-- assets:importmap:end -->\n', '')}<body>
 <div class="wrap">
 <header class="intro" style="background:#3aa1d8">
-<div><h1 style="font-size:${lang === 'ja' ? 'clamp(38px,6cqw,120px)' : 'clamp(52px,8cqw,150px)'}">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a>${tongues(paths(P), lang)}</nav></div>
+<div><h1 style="font-size:${lang === 'ja' ? 'clamp(38px,6cqw,120px)' : 'clamp(52px,8cqw,150px)'}">${p.h}</h1><p>${p.lead}</p><nav><a class="btn" href="/?lang=${key(t)}">${t.open}</a><span class="tongues">${tongues(paths(P), lang)}</span></nav></div>
 ${TILE}
 </header>
 <main>

@@ -1,5 +1,7 @@
+import { bindOwn } from './ownArt.js';
 import { randomSeed } from './seed.js';
 import { bindForms } from './shapeForm.js';
+import { t } from './i18n.js';
 
 // Estado "receita de ícone" compartilhado entre módulos (hoje: Azulejo e
 // Mosaico). É um singleton de módulo ES (avaliado uma única vez, não importa
@@ -85,6 +87,14 @@ export const patternState = {
 
 bindForms(() => patternState.shapeForms);
 
+/** Nome de arquivo na língua da interface: fileName('Tile', 'Terracotta') → kata-tile-terracotta. */
+export function fileName(...parts) {
+  const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  return [...new Set(['kata', ...parts.map(slug).filter(Boolean)])].join('-');
+}
+/** O tema da tela, pro nome do arquivo; cores mexidas à mão não entram. */
+export const themeInFile = () => (['custom', 'kata', 'blank', null, undefined].includes(patternState.themeKey) ? '' : t(`theme_${patternState.themeKey}`));
+
 // galeria de histórico ("regenerar"/trocar tema/variação/aplicar imagem) —
 // também um singleton de módulo, pelo mesmo motivo do objeto acima.
 export const patternHistory = [];
@@ -112,3 +122,4 @@ export function onPatternChange(cb) {
 export function notifyPatternChange() {
   listeners.forEach((cb) => cb());
 }
+bindOwn(() => patternState.customShapes);

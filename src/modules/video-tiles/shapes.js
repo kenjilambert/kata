@@ -18,6 +18,7 @@
 // Vídeo só usa preenchimento sólido — tempo real não sobra pra isso).
 import { SHAPE_KEYS } from '../grid-icons/shapes.js';
 import { formOf, formsNow, hasForm, paintForm } from '../../core/shapeForm.js';
+import { ownArt, paintOwn } from '../../core/ownArt.js';
 
 export const VIDEO_SHAPES = SHAPE_KEYS;
 
@@ -339,10 +340,12 @@ export function drawVideoShape(ctx, shapeKey, orientation, cx, cy, cellSize, sca
   const s = cellSize * clamped + snug;
   const draw = SHAPE_DRAWERS[shapeKey] || SHAPE_DRAWERS.disc;
   const form = (forms && formOf(shapeKey, forms)) || (!SHAPE_DRAWERS[shapeKey] && hasForm(shapeKey) && NO_CHANGE);
+  const own = shapeKey?.startsWith?.('custom:') && ownArt(shapeKey);
   ctx.fillStyle = color;
   ctx.save();
   ctx.translate(cx - s / 2, cy - s / 2);
-  if (form) paintForm(ctx, shapeKey, form, s, orientation);
+  if (own) paintOwn(ctx, own, s);
+  else if (form) paintForm(ctx, shapeKey, form, s, orientation);
   else draw(ctx, s, orientation);
   ctx.restore();
 }

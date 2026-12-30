@@ -1,6 +1,7 @@
 import { looseOn, looseReach } from '../../core/loose.js';
 import { formReach } from '../../core/shapeForm.js';
 import { buildIconGrid, renderGridToSvg, buildCustomShapeDefs, invertedSilhouetteInk } from '../grid-icons/generator.js';
+import { drawList } from '../../core/palette.js';
 import { hashStringToSeed } from '../../core/seed.js';
 import { resolveGradientFactor } from '../../core/gradient.js';
 import { sampleImageGridRect } from '../../core/imageSampling.js';
@@ -111,6 +112,18 @@ export function closeCycle({ arrange = 'all', offset = 'none', tilesX, tilesY },
     tilesY: fit(tilesY, offset === 'brick' ? Math.max(2, k) : k),
   };
 }
+/**
+ * O que impede o desenho de repetir lado a lado do jeito que está, ou '' se já
+ * repete: 'count' (o arranjo não fecha), 'gap' (falta espaço na beira),
+ * 'mask' (a densidade não casa) ou 'cut' (peça cortada na beira).
+ */
+export function seamOf({ arrange, offset, tilesX, tilesY, gap, densityMask: m, pattern, shapes }, max = 16) {
+  const whole = closeCycle({ arrange, offset, tilesX, tilesY }, max);
+  if (whole.tilesX !== tilesX || whole.tilesY !== tilesY) return 'count';
+  if (gap > 0) return 'gap';
+  if (m.enabled && (m.source !== 'gradient' || m.shape === 'linear' || (m.shape === 'reflected' && m.angleDeg % 90))) return 'mask';
+  return looseOn(pattern.loose) || formReach(shapes) > 0 ? 'cut' : '';
+}
 function turnOf(arrange, r, c, s) {
   if (arrange === 'fold' && (r % 2 || c % 2)) return `translate(${c % 2 ? s : 0} ${r % 2 ? s : 0}) scale(${c % 2 ? -1 : 1} ${r % 2 ? -1 : 1})`;
   if (arrange === 'spin') {
@@ -142,6 +155,7 @@ export function pickSome(list, n, key) {
 export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize, gap, mosaicSeed, densityMask, maskImageEl, uniformDensity = 1, arrange = 'all', offset = 'none', cells = 0, tileColors = 0, shapeCount = 0 }) {
   const keyOf = KEY_OF[arrange] || KEY_OF.all;
   const shapes = pickSome(pattern.shapesAllowed, shapeCount, `s${mosaicSeed}`);
+  const inks = tileColors > 0 ? drawList(pattern.colors) : pattern.colors;
   const maskGrid = densityMask.enabled ? computeMaskGrid({ tilesX, tilesY, densityMask, maskImageEl }) : null;
   const customShapeDefs = buildCustomShapeDefs(pattern.customShapes);
   const appearance = {
@@ -202,7 +216,7 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
           fillDensity: tileFillDensity,
           shapesAllowed: shapes,
           background: pattern.background,
-          colors: pickSome(pattern.colors, tileColors, `c${mosaicSeed}-${r}-${c}`),
+          colors: pickSome(inks, tileColors, `c${mosaicSeed}-${r}-${c}`),
           subdivisionChance: pattern.subdivisionChance,
           detailGradient: pattern.detailGradient,
           appearance,

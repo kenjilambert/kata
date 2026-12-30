@@ -1,12 +1,24 @@
 import { track, currentTab } from './usage.js';
 import { hooks } from './desktop.js';
 import { weldText, saveVector } from './vector.js';
+import { getLang } from './i18n.js';
 
 export function serializeSvgDocument(svgString) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${svgString}`;
 }
 
-export function downloadBlob(blob, filename) {
+// Os nomes nascem em português; em inglês e japonês o arquivo sai com o nome em inglês.
+const EN = { icone: 'tile', azulejo: 'tile', gradiente: 'gradient', mosaico: 'mosaic', objeto: 'object', fontes: 'type', textura: 'texture', mistura: 'blend', som: 'sound', quadro: 'frame', galeria: 'gallery', paleta: 'palette', receita: 'recipe', formas: 'shapes', estampa: 'repeat', fotos: 'photos', cores: 'colors', pacote: 'pack', relevo: 'relief', vetor: 'vector', tintas: 'inks', quadros: 'frames', transparente: 'transparent' };
+export function localName(filename, lang = getLang()) {
+  let name = String(filename).replace(/^icone-/, 'kata-icone-').replace('-sem-fundo', '-transparente');
+  if (lang === 'pt' || !/^kata-/.test(name)) return name.replace(/^kata-icone-/, 'kata-azulejo-');
+  const dot = name.search(/\.[a-z0-9]+$/i);
+  const [base, ext] = dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot)];
+  return base.split('-').map((w) => EN[w] || w).join('-') + ext;
+}
+
+export function downloadBlob(blob, original) {
+  const filename = localName(original);
   track('baixou', `${currentTab()} ${String(filename).split('.').pop()}`);
   if (hooks.save?.(blob, filename)) return;
   const url = URL.createObjectURL(blob);

@@ -182,22 +182,23 @@ export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 
 export const TONE = { ...FIELD, form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false, smooth: false, mesh: [], meshSoft: 0.45 };
 
 // de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
-export function formAt(form, x, y, o, time, bend) {
+export function formAt(form, x, y, o, time, bend, slow = time) {
   const a = (o.direction * Math.PI) / 180;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
   const along = x * dx + y * dy;
   const across = y * dx - x * dy;
   const go = time * 0.35;
+  const calm = slow * 0.35; // o balanço de dentro; no vídeo em loop ele vai e volta
   const n = o.bands;
   const wave = (v) => 0.5 - 0.5 * Math.cos(Math.PI * v);
   if (form === 'linear') return wave((along + 0.5 + bend) * n - go);
-  if (form === 'waves') return wave((along + 0.5 + 0.11 * Math.sin(across * 9 + go) + bend) * n - go);
-  if (form === 'cross') return 0.5 + 0.5 * Math.sin((along + bend) * n * Math.PI - go) * Math.sin((across + bend) * n * Math.PI + go * 0.5);
+  if (form === 'waves') return wave((along + 0.5 + 0.11 * Math.sin(across * 9 + calm) + bend) * n - go);
+  if (form === 'cross') return 0.5 + 0.5 * Math.sin((along + bend) * n * Math.PI - calm) * Math.sin((across + bend) * n * Math.PI + calm * 0.5);
   const r = Math.hypot(x, y) * 1.42;
   const th = Math.atan2(y, x) - a;
   if (form === 'spiral') return 0.5 + 0.5 * Math.cos(Math.PI * ((r + bend) * n * 1.5 - go) + th * Math.max(1, Math.round(n / 2)));
-  if (form === 'flower') return 0.5 + 0.5 * Math.cos(Math.PI * ((r * (1 + 0.32 * Math.cos(th * 6 + go * 0.4)) + bend) * n - go));
+  if (form === 'flower') return 0.5 + 0.5 * Math.cos(Math.PI * ((r * (1 + 0.32 * Math.cos(th * 6 + calm * 0.4)) + bend) * n - go));
   return 0.5 + 0.5 * Math.cos(Math.PI * ((r + bend) * n - go)); // circle
 }
 // sorteio fixo por casa
@@ -340,7 +341,7 @@ export function createGradientPainter() {
     const colSpan = Math.max(1, cols - 1);
     const rowSpan = Math.max(1, rows - 1);
     sampleField(field, fw, fh, options, time);
-    if (blend) {
+    if (blend?.k != null) {
       if (!fieldB || fieldB.length < samples) fieldB = new Float32Array(samples);
       sampleField(fieldB, fw, fh, options, blend.time);
       const k = blend.k;
@@ -393,7 +394,7 @@ export function createGradientPainter() {
     }
     const mesh = o.form === 'mesh';
     const at = mesh && meshAt(o, cols / rows, time);
-    const at2 = mesh && blend && meshAt(o, cols / rows, blend.time);
+    const at2 = mesh && blend?.k != null && meshAt(o, cols / rows, blend.time);
     const pix = [0, 0, 0, 0];
     const pix2 = [0, 0, 0, 0];
     // a cor do mesh num lugar; a turbulência entorta o papel
@@ -435,8 +436,8 @@ export function createGradientPainter() {
             if (!cloud) {
               const [X, Y] = [((u - o.cx) * cols) / small, ((v - o.cy) * rows) / small];
               const bend = (raw - 0.5) * o.turbulence * 0.7;
-              tone = formAt(o.form, X, Y, o, time, bend);
-              if (blend) tone += (formAt(o.form, X, Y, o, blend.time, bend) - tone) * blend.k;
+              tone = formAt(o.form, X, Y, o, blend?.main ?? time, bend, time);
+              if (blend?.k != null) tone += (formAt(o.form, X, Y, o, blend.time, bend) - tone) * blend.k;
             }
             let value = Math.min(1, Math.max(0, 0.5 + (tone - 0.5) * contrast + o.balance * 0.5));
             if (steps > 1) value = Math.min(steps - 1, Math.floor(value * steps)) / (steps - 1);
@@ -506,8 +507,8 @@ export function createGradientPainter() {
           const x = (c + 0.5 - cols * o.cx) / small;
           const y = (r + 0.5 - rows * o.cy) / small;
           const bend = (raw - 0.5) * o.turbulence * 0.7;
-          tone = formAt(o.form, x, y, o, time, bend);
-          if (blend) tone += (formAt(o.form, x, y, o, blend.time, bend) - tone) * blend.k;
+          tone = formAt(o.form, x, y, o, blend?.main ?? time, bend, time);
+          if (blend?.k != null) tone += (formAt(o.form, x, y, o, blend.time, bend) - tone) * blend.k;
         }
         tone = 0.5 + (tone - 0.5) * contrast + o.balance * 0.5;
         if (o.jitter) tone += (dice(id, 9) - 0.5) * o.jitter;

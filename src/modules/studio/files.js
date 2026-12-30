@@ -12,7 +12,7 @@ export const FILES = {
   en: {
     forEdit: 'To open in another app', psd: 'Photoshop with layers (PSD)', psdHint: 'Each photo, text and shape gets its own layer, and so does each effect. Opens in Photoshop, Photopea, Affinity and Procreate.', psdBg: 'Background', psdMix: 'All together', psdSmall: 'That’s a lot of layers: the PSD came out at {a} × {b} px.',
     asVector: 'As vector', vecN: 'How many colors', vecSmooth: 'Smooth outline', vecDirt: 'Remove specks', vec: 'Download as vector (SVG)', vecHint: 'Works with any piece and opens in Illustrator and Figma. At zero, the outline follows the pixels.', vecMany: 'Too much detail to become a vector. Use fewer colors or remove more specks.', vecOk: 'Vector ready, with {n} colors',
-    asTile: 'Seamless pattern', tileMode: 'Seam type', tileCut: 'Invisible seam', tileMirror: 'Mirrored', tileOver: 'Overlap', tileSoft: 'Soften the seam', tileSee: 'See it repeat', tileShut: 'Close the preview', tile: 'Download the pattern (PNG)', tileHint: 'The seam goes where the sides already match. Good for fabric, wallpaper and site backgrounds.', tileAlt: 'The piece repeated three times each way',
+    asTile: 'Seamless pattern', tileMode: 'Seam type', tileCut: 'Invisible seam', tileMirror: 'Mirrored', tileOver: 'Overlap', tileSoft: 'Soften the seam', tileSee: 'Check the repeat', tileShut: 'Close the preview', tile: 'Download the pattern (PNG)', tileHint: 'The seam goes where the sides already match. Good for fabric, wallpaper and site backgrounds.', tileAlt: 'The piece repeated three times each way',
   },
 };
 
@@ -26,7 +26,7 @@ export function psdSize([w, h], layers) {
   return [Math.round(w * k), Math.round(h * k)];
 }
 
-/** names: { bg, mix, layer(l), shadow(l), fx(f) }. tell(feito, total). */
+/** names: { bg, mix, layer(l), shadow(l), fx(f), group(g) }. tell(feito, total). */
 export async function makePsd(eng, size, { bg, dpi, names, tell }) {
   let psd = null;
   let blob = null;
@@ -42,8 +42,10 @@ export async function makePsd(eng, size, { bg, dpi, names, tell }) {
     if (!psd) {
       psd = createPsd(w, h, dpi || 72);
       const fill = new Uint32Array(w * h).fill((0xff000000 | (parseInt(bg.slice(5, 7), 16) << 16) | (parseInt(bg.slice(3, 5), 16) << 8) | parseInt(bg.slice(1, 3), 16)) >>> 0);
-      psd.add({ name: label(names.bg), data: new Uint8ClampedArray(fill.buffer) });
+      // a folha vazia já é o fundo: não precisa de outro
+      if (!(l && names.layer(l) === names.bg)) psd.add({ name: label(names.bg), data: new Uint8ClampedArray(fill.buffer) });
     }
+    psd.folder?.(flat || !l?.g ? '' : l.g, l?.g ? names.group(l.g) : ''); // grupo vira pasta
     if (flat) return void (blob = psd.finish(data));
     if (shadow) psd.add({ name: label(names.shadow(l)), data, opacity: l.op });
     else if (l) psd.add({ name: label(names.layer(l)), data, opacity: l.op, blend: (!first && BLEND_KEY[l.blend]) || 'norm', clip: !!l.clip && !first });

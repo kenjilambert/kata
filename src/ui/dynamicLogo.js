@@ -268,6 +268,14 @@ export function renderTypeLogo() {
 
 // Galeria: duas peças guardadas, uma por cima da outra, e o marcador
 // vermelho (o mesmo desenho do botão "Guardar na galeria") preso na da frente
+// Espelho: metade de um desenho e o reflexo dela, na cor trocada
+const HALVES = ['M20 4A16 16 0 0 0 20 36Z', 'M20 4L4 20L20 36Z', 'M20 4H12V12H4V28H12V36H20Z', 'M4 4A16 16 0 0 1 20 20A16 16 0 0 1 4 36Z', 'M20 20L4 4V36Z'];
+let halfAt = 0;
+export function renderMirrorLogo() {
+  const d = HALVES[halfAt++ % HALVES.length];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 0H40V40H20Z" fill="${BLUE}"/><path d="${d}" fill="${CREAM}"/><path d="${d}" transform="matrix(-1 0 0 1 40 0)" fill="#0a0a0a"/></svg>`;
+}
+
 export function renderGalleryLogo() {
   const S = LOGO_ICON_SIZE;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">` +

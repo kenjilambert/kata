@@ -672,7 +672,7 @@ export function spindle(L) {
   if (n < 3) return L.no('three');
   const P = { ...L.P };
   const S = f.series;
-  const left = L.o.axis ? Math.min(P.w * 0.2, Math.max(...f.names.map((t) => k.wide(L.day(t)))) + T) : 0;
+  const left = L.o.axis ? Math.min(P.w * (L.own ? 0.36 : 0.2), Math.max(...f.names.map((t) => k.wide(L.day(t)))) + T) : 0;
   const side = S.length > 1 ? P.w * 0.24 : 0;
   const cx = P.x + left + (P.w - left - side) / 2;
   const half = (P.w - left - side) / 2;
@@ -684,7 +684,7 @@ export function spindle(L) {
   if (L.o.axis) f.names.forEach((t, i) => {
     if (i % every) return;
     k.line(P.x + left, Y(i), P.x + P.w - side, Y(i));
-    k.text(P.x + left - T * 0.6, Y(i), L.day(t), { al: 'r', b: 'm' });
+    k.text(P.x + left - T * 0.6, Y(i), L.own ? k.fit(L.day(t), left - T * 0.6) : L.day(t), { al: 'r', b: 'm' });
   });
   const wob = (i, j) => (L.t == null ? 0 : Math.sin(TAU * (L.t + i / n + j * 0.17)) * half * 0.03);
   // de fora pra dentro: cada camada cobre o miolo da anterior

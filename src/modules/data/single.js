@@ -46,5 +46,7 @@ export function dressPieces(marks, edits, symbols) {
       } else m.c = e.c;
     }
     if (e.t && m.k === 'glyph' && symbols.includes(e.t)) (m.kind = e.t), (m.mine = true);
+    // no pictograma o ícone de um item é uma das formas do Kata
+    if (m.k === 'tile' && !m.art && String(e.t || '').startsWith('k:') && symbols.includes(e.t)) m.only = e.t.slice(2);
   }
 }

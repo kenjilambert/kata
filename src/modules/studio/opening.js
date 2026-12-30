@@ -34,7 +34,8 @@ export function nextCover(seen = [], rnd = Math.random) {
 }
 
 const lumOf = (hex) => [0.299, 0.587, 0.114].reduce((a, k, i) => a + k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16), 0);
-const inkFor = (pal) => {
+/** A cor das letras da capa, tirada da paleta. */
+export const inkFor = (pal) => {
   const bg = lumOf(pal?.background || '#0a0a0a');
   const best = (pal?.colors || []).map((c) => c.color).sort((a, b) => Math.abs(lumOf(b) - bg) - Math.abs(lumOf(a) - bg))[0] || '#f1eec0';
   // paleta toda clara: a mesma cor, mais funda, senão ninguém lê
@@ -83,7 +84,8 @@ export function openingLayers(make, r, measure = null, key = 'kata', pal = null)
   return [form(['rect', '#000000', -0.1, -0.1, 1.2, 1.2], -1), ...C.s.map(form), ...words];
 }
 /** A foto do exemplo: entra quando a pessoa escolhe um preset sem ter posto a dela. */
-export const examplePhoto = (make, r) => make('sample:' + OPEN_PHOTO, { ...fillBox({ asp: r }, { l: 0, r, t: 0, b: 1 }, 1, FOCUS), auto: false, set: true });
+// sem corte: a folha muda de tamanho depois, e a foto cortada na medida deixava uma faixa vazia
+export const examplePhoto = (make, r) => make('sample:' + OPEN_PHOTO, { ...fillBox({ asp: r }, { l: 0, r, t: 0, b: 1 }, 1, FOCUS), cl: 0, cr: 0, ct: 0, cb: 0, auto: false, set: true });
 
 const EXAMPLE = /^(sample:lens|(form|text):open-[a-z0-9-]+)$/;
 /** Na folha só tem coisa do exemplo: a foto da pessoa pode tomar o lugar. */

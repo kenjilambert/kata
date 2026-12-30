@@ -31,7 +31,7 @@ const L = {
     delSure: 'Apagar mesmo?',
     deleted: 'Apagado da galeria',
     emptyTitle: 'Nada guardado ainda',
-    emptyBody: 'Em qualquer modo, abra a setinha ao lado do PNG e aperte o marcador. No celular, aperte Salvar. A peça aparece aqui e abre de novo igualzinha.',
+    emptyBody: 'Em qualquer modo, aperte S, ou abra a barra azul do painel e clique no marcador. No celular, toque em Salvar e depois em Guardar na galeria.',
     note: 'A galeria fica neste navegador. Limpar os dados do site apaga ela: baixe uma cópia de vez em quando.',
     backup: 'Baixar cópia',
     folder: 'Guardar numa pasta',
@@ -67,7 +67,7 @@ const L = {
     delSure: 'Delete for real?',
     deleted: 'Deleted from the gallery',
     emptyTitle: 'Nothing saved yet',
-    emptyBody: 'In any mode, open the arrow next to PNG and press the bookmark. On a phone, press Save. The piece shows up here and opens again just as it was.',
+    emptyBody: 'In any mode, press S, or open the blue bar in the panel and click the bookmark. On a phone, tap Save, then Keep in the gallery.',
     note: 'The gallery lives in this browser. Clearing the site data deletes it: download a copy now and then.',
     backup: 'Download a copy',
     folder: 'Keep in a folder',
@@ -157,7 +157,10 @@ export const galleryModule = {
     note.className = 'gl-note';
     const foot = document.createElement('div');
     foot.className = 'gl-foot';
-    foot.append(note, copyRow);
+    const copies = document.createElement('div');
+    copies.className = 'gl-folder';
+    copies.append(note, copyRow);
+    foot.append(copies);
     root.append(head, grid, foot);
     const pick = document.createElement('input');
     pick.type = 'file';

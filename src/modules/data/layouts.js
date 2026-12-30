@@ -43,6 +43,31 @@ export const span = (list, zero = true) => {
   return [lo, hi];
 };
 
+/** Quantas casas depois da vírgula cada número da tabela da pessoa precisa: iguais na coluna toda. */
+const counted = new WeakMap();
+function decimalsOf(table, map, v) {
+  let cols = counted.get(table);
+  if (!cols) counted.set(table, (cols = new Map()));
+  const use = rolesOf(table, map).vals.map((c) => {
+    if (!cols.has(c)) {
+      let d = 0;
+      for (const r of table.rows) {
+        const t = r[c] == null || Number.isInteger(r[c]) ? '' : String(r[c]);
+        const n = t.includes('e') ? 2 : t.length - t.indexOf('.') - 1;
+        if (t) d = Math.max(d, n > 5 ? 1 : Math.min(n, 2)); // 33,333333 veio de conta
+      }
+      cols.set(c, { d, has: new Set(table.rows.map((r) => r[c])) });
+    }
+    return cols.get(c);
+  });
+  const a = Math.abs(v);
+  const least = Number.isInteger(v) ? 0 : a >= 100 ? 0 : a >= 1 ? 1 : a >= 0.01 ? 2 : 4;
+  const mine = use.find((c) => c.has.has(v));
+  if (mine) return a && a < 0.01 ? 4 : mine.d;
+  const deep = use.reduce((m, c) => Math.max(m, c.d), 0);
+  return Number.isInteger(v) && use.some((c) => !c.d) ? 0 : Math.max(deep, least);
+}
+
 // ---- ajudas de desenho ----------------------------------------------------
 export function kit(L) {
   const { u, P } = L;
@@ -65,7 +90,9 @@ export function kit(L) {
       if (wide(t.slice(0, m).trimEnd() + '…', s, w) <= room) a = m;
       else b = m - 1;
     }
-    return a > 0 ? t.slice(0, a).trimEnd() + '…' : '';
+    const cut = a > 0 ? t.slice(0, a).trimEnd() + '…' : '';
+    if (cut && L.cuts) L.cuts.set(cut, { t, room }), L.folds.set(cut, [t, 0]);
+    return cut;
   };
   /** De quantos em quantos rótulos mostrar pra não encostar. */
   /** Letra de uma lista em linhas: encolhe um pouco antes de pular nomes. */
@@ -101,16 +128,86 @@ export function kit(L) {
     const y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
     if (L.o.axis) for (const t of ticks(lo, hi, n || clamp(Math.round((y1 - y0) / (T * 4)), 2, 6))) {
       line(x0, y(t), x1, y(t), t === 0 ? { c: 'axis' } : {});
-      text(x0 - T * 0.5, y(t), L.fmt(t), { al: 'r', b: 'm' });
+      text(x0 - T * 0.5, y(t), L.tick(t), { al: 'r', b: 'm' });
     } else line(x0, y(Math.max(lo, 0)), x1, y(Math.max(lo, 0)), { c: 'axis' });
     return y;
   };
-  const axisRoom = (lo, hi) => (L.o.axis ? maxOf(ticks(lo, hi, 5).map((t) => wide(L.fmt(t)))) + T * 0.8 : 0);
+  const axisRoom = (lo, hi) => (L.o.axis ? maxOf(ticks(lo, hi, 5).map((t) => wide(L.tick(t)))) + T * 0.8 : 0);
   const names = (list, x, y, step, { al = 'c', turn = false } = {}) => {
     const n = every(list, step);
+    // na tabela da pessoa, nome comprido desce pra uma segunda fileira em vez de sumir
+    if (L.own && n > 1 && al === 'c' && list.length <= 24 && y + T * 2.1 < L.H) {
+      return list.forEach((t, i) => {
+        const s = fit(t, step * 2 - T * 0.5);
+        const w = wide(s) / 2;
+        text(clamp(x(i), T * 0.4 + w, Math.max(T * 0.4 + w, L.W - T * 0.4 - w)), y + (i % 2) * T * 1.1, s, { al, b: 't' });
+      });
+    }
+    if (L.own && n > 1 && !areaOfTime(list)) L.skipped.names = true;
     list.forEach((t, i) => i % n === 0 && text(x(i), y, fit(t, step * n - T * 0.4), { al, b: 't' }));
   };
-  return { T, u, P, text, wide, fit, block, small, every, line, vScale, axisRoom, names };
+  /** Parte o nome em linhas que cabem na largura; sem espaço (japonês), parte em qualquer letra. */
+  const folded = (t, room, s, most) => {
+    t = String(t);
+    const free = /[\u3040-\u30ff\u3400-\u9fff]/.test(t);
+    const out = [''];
+    for (const w of free ? [...t] : t.split(/\s+/)) {
+      const y = out.at(-1) ? out.at(-1) + (free ? '' : ' ') + w : w;
+      if (wide(y, s) <= room) out[out.length - 1] = y;
+      else if (!out.at(-1) || out.length === most || wide(w, s) > room) return null;
+      else out.push(w);
+    }
+    return foldOf(L, t, out);
+  };
+  /**
+   * Nomes embaixo das colunas da tabela da pessoa: todos aparecem. Em linhas, depois em
+   * duas fileiras, depois inclinados. Devolve a altura que pedem e quem escreve.
+   */
+  const plan = (list, x, step, { high = P.h * 0.32, ends = 'c' } = {}) => {
+    const n = every(list, step);
+    const old = { h: T * 1.9, put: null };
+    const time = areaOfTime(list);
+    if (!L.own || (n === 1 && list.every((t) => plain(t) <= step - T * 0.4)) || (time && (n === 1 || list.length > 24))) return old;
+    const [L0, R0] = [P.x - T * 0.5, Math.min(L.W - T * 0.6, P.x + P.w + T * 1.6)];
+    // o nome da ponta pode escorregar pra dentro em vez de quebrar
+    const room = (i, span) => Math.min(R0, x(i) + span / 2) - Math.max(L0, x(i) - span / 2);
+    const put = (i, y, t, s) => ((w) => text(clamp(x(i), L0 + w, Math.max(L0 + w, R0 - w)), y, t, { s, al: 'c', b: 't' }))(wide(t, s) / 2);
+    const big = list.reduce((a, t) => Math.max(a, L.grow?.(String(t)) || 1), 1);
+    const rows = (lots, s) => {
+      const gap = s * 1.12 * big;
+      let y = 0;
+      const at = lots.map((lot) => {
+        const top = y;
+        y += maxOf(lot.map((q) => q.lines.length)) * gap + s * 0.25;
+        return top;
+      });
+      return y + T * 0.75 > high ? null : { h: y + T * 0.75, put: (y0) => lots.forEach((lot, r) => lot.forEach(({ i, lines }) => lines.forEach((t, j) => put(i, y0 + at[r] + j * gap, t, s)))) };
+    };
+    for (const s of [T, T * 0.9, T * 0.8]) {
+      const lot = list.map((t, i) => ({ i, lines: folded(t, room(i, step - s * 0.4), s, 3) }));
+      const got = lot.every((q) => q.lines) && rows([lot], s);
+      if (got) return got;
+    }
+    if (list.length > 3) for (const s of [T, T * 0.9, T * 0.8]) {
+      const lot = list.map((t, i) => ({ i, lines: folded(t, room(i, step * 2 - s * 0.7), s, 3) }));
+      const got = lot.every((q) => q.lines) && rows([lot.filter((q) => q.i % 2 === 0), lot.filter((q) => q.i % 2)], s);
+      if (got) return got;
+    }
+    for (const [turn, need] of [[Math.PI / 4, 1.4], [Math.PI / 2, 1.02]]) {
+      const [c, d] = [Math.cos(turn), Math.sin(turn)];
+      // em pé, a letra ainda encolhe um pouco antes de cortar o nome
+      const s = c > 0.01 ? Math.min(T, step / need) : Math.min(T, step / need, Math.max(T * 0.68, (T * (high - T * 1.2)) / maxOf(list.map((t) => wide(t, T)))));
+      if (s < T * 0.6) continue;
+      const long = list.map((t) => wide(t, s));
+      if (c > 0.01 && long.some((w, i) => w * c > x(i) - L0)) continue;
+      const most = (high - T * 1.2) / d;
+      if (c > 0.01 && maxOf(long) > most) continue;
+      return { h: Math.min(maxOf(long), most) * d + T * 1.2, put: (y0) => list.forEach((t, i) => text(x(i) + (c > 0.01 ? s * 0.25 : 0), y0 + s * 0.2, fit(t, most, s), { s, al: 'r', b: 'm', rot: -turn })) };
+    }
+    if (n > 1) L.skipped.names = true;
+    return old;
+  };
+  return { T, u, P, text, wide, fit, block, small, every, line, vScale, axisRoom, names, plan };
 }
 
 /** A cor de cada barra quando só há uma série. */
@@ -193,20 +290,32 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
     // deitadas: os nomes ganham a coluna da esquerda
     const row = P.h / n;
     const show = k.every(f.names, row, false);
-    const z = k.small(row);
+    let z = k.small(row);
     const zv = Math.min(z, k.small(row / M));
-    const left = Math.min(P.w * 0.36, maxOf(f.names.map((t) => k.wide(t, z, 600))) + T * 0.9);
-    const valued = L.o.values && row / M > T * 0.6;
+    // a letra que a pessoa aumentou ganha mais da largura
+    const grown = f.names.some((t) => (L.grow?.(t) || 1) > 1);
+    const most = P.w * (grown ? 0.62 : 0.36);
+    const longest = () => maxOf(f.names.map((t) => k.wide(t, z, 600))) + T * 0.9;
+    let split = null; // nome comprido da tabela da pessoa: duas linhas, ou letra um pouco menor
+    if (L.own && !grown && longest() > most) {
+      if (row > z * 2.5) split = f.names.map((t) => (k.wide(t, z, 600) + T * 0.9 > most ? foldOf(L, t, halves(t)) : [t]));
+      const need = split ? maxOf(split.flat().map((t) => k.wide(t, z, 600))) + T * 0.9 : longest();
+      if (need > most) z *= Math.max(0.72, most / need);
+    }
+    const left = Math.min(most, split ? maxOf(split.flat().map((t) => k.wide(t, z, 600))) + T * 0.9 : longest());
+    const valued = L.o.values && row / M > T * (L.own ? 0.5 : 0.6);
+    if (show > 1) L.skipped.names = true;
+    if (L.o.values && !valued) L.skipped.values = true;
     const room = valued && !full ? maxOf([lo, hi, ...S.flatMap((s) => s.vals)].map((v) => k.wide(say(v || 0), T, 700))) + T * 0.9 : T * 0.4;
     const base = L.o.axis && !valued ? T * 1.8 : 0;
     const [x0, x1, y1] = [P.x + left + (lo < 0 && valued ? room : 0), P.x + P.w - room, P.y + P.h - base];
     const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
-    if (base) for (const t of ticks(lo, hi, 4)) (k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, say(t), { al: 'c', b: 't' }));
+    if (base) for (const t of ticks(lo, hi, 4)) (k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, full ? say(t) : L.tick(t), { al: 'c', b: 't' }));
     const h = (P.h - base) / n;
     const thick = (h * (1 - L.o.gap)) / M;
     for (let i = 0; i < n; i++) {
       const y = P.y + rank(i) * h + (h * L.o.gap) / 2;
-      if (i % show === 0) k.text(P.x + left - T * 0.7, y + (thick * M) / 2, k.fit(f.names[i], left - T * 0.8, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 });
+      if (i % show === 0) (split?.[i] || [f.names[i]]).forEach((t, j, all) => k.text(P.x + left - T * 0.7, y + (thick * M) / 2 + (j - (all.length - 1) / 2) * z * 1.1, k.fit(t, left - T * 0.8, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 }));
       let [neg, pos] = [0, 0];
       S.forEach((s, j) => {
         let v = s.vals[i];
@@ -233,14 +342,26 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
     return;
   }
   const left = k.axisRoom(lo, hi);
-  const low = T * 1.9;
-  const top = L.o.values ? T * 1.5 : 0;
-  const box = { x0: P.x + left, x1: P.x + P.w, y0: P.y + top, y1: P.y + P.h - low };
+  const w = (P.w - left) / n;
+  const under = k.plan(f.names, (i) => P.x + left + (i + 0.5) * w, w);
+  const low = under.h;
+  // o número que não cabe na largura da coluna encolhe; se ainda não der, fica em pé
+  const vw = L.o.values ? maxOf(S.flatMap((s) => (stack ? [] : s.vals)).concat(stack ? f.names.map((_, i) => sum(S.map((s) => s.vals[i]))) : []).map((v) => k.wide(say(v || 0), T, 700))) : 0;
+  let zv = T;
+  let stand = false;
+  if (L.own && L.o.values && vw > w / M) {
+    zv = (T * w * 0.97) / M / vw;
+    if (zv < T * 0.62) (stand = true), (zv = Math.min(T, (w / M) * 0.95));
+    if (zv < T * 0.55 || (stand && (vw * zv) / T > P.h * 0.3)) (zv = 0), (stand = false);
+  }
+  const top = !L.o.values ? 0 : stand ? (vw * zv) / T + T * 0.7 : T * 1.5;
+  const box = { x0: P.x + left, x1: P.x + P.w, y0: P.y + top, y1: P.y + P.h - low - (stand && lo < 0 ? (vw * zv) / T : 0) };
   if (full && L.o.axis) for (const t of [0, 0.5, 1]) (k.line(box.x0, box.y1 - t * (box.y1 - box.y0), box.x1, box.y1 - t * (box.y1 - box.y0)), k.text(box.x0 - T * 0.5, box.y1 - t * (box.y1 - box.y0), L.pct(t), { al: 'r', b: 'm' }));
   const Y = full ? (v) => box.y1 - v * (box.y1 - box.y0) : k.vScale(lo, hi, box);
-  const w = (box.x1 - box.x0) / n;
   const thick = (w * (1 - L.o.gap)) / M;
-  const valued = L.o.values && maxOf(S.flatMap((s) => s.vals).map((v) => k.wide(say(v || 0), T, 700))) < w / M + T * 0.2;
+  const valued = L.o.values && (L.own ? zv > 0 : maxOf(S.flatMap((s) => s.vals).map((v) => k.wide(say(v || 0), T, 700))) < w / M + T * 0.2);
+  if (L.o.values && !valued) L.skipped.values = true;
+  const num = (x, y, t, down, o) => k.text(x, y, t, { ...(L.own ? { s: zv } : {}), ...(stand ? { al: down ? 'r' : 'l', b: 'm', rot: -Math.PI / 2 } : { al: 'c', b: down ? 't' : 'b' }), w: 700, c: 'fg', o });
   for (let i = 0; i < n; i++) {
     const x = box.x0 + i * w + (w * L.o.gap) / 2;
     let [neg, pos] = [0, 0];
@@ -260,12 +381,13 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
         L.push({ k: 'rect', x: xx + thick / 2 - r * 0.16, y: a + r, w: r * 0.32, h: Math.max(0, b - a - r), c, from: 'b', o: wait(i, n), solid: true });
         L.push({ k: 'dot', x: xx + thick / 2, y: a + r, r, c, o: wait(i, n), tip });
       } else L.push({ k: 'rect', x: xx, y: a, w: thick - (M > 1 ? 2 * u : 0), h: Math.max(b - a, 1.5 * u), c, from: v < 0 ? 't' : 'b', cap: v < 0 ? 'b' : 't', stack: stack || full, o: wait(i, n), tip });
-      if (valued && !stack && !full) k.text(xx + thick / 2, v < 0 ? b + T * 0.3 : a - T * 0.3, say(drop ? f.series[0].vals[i] : v), { al: 'c', b: v < 0 ? 't' : 'b', w: 700, c: 'fg', o: wait(i, n) });
+      if (valued && !stack && !full) num(xx + thick / 2, v < 0 ? b + T * 0.3 : a - T * 0.3, say(drop ? f.series[0].vals[i] : v), v < 0, wait(i, n));
     });
-    if (valued && stack) k.text(x + thick / 2, Y(pos) - T * 0.3, say(sum(S.map((s) => s.vals[i]))), { al: 'c', b: 'b', w: 700, c: 'fg', o: wait(i, n) });
+    if (valued && stack) num(x + thick / 2, Y(pos) - T * 0.3, say(sum(S.map((s) => s.vals[i]))), false, wait(i, n));
   }
   if (goalOn(L, full || drop)) goalLine(L, k, [box.x0, Y(L.o.goal), box.x1, Y(L.o.goal)]);
-  k.names(f.names, (i) => box.x0 + (i + 0.5) * w, box.y1 + T * 0.6, w);
+  if (under.put) under.put(P.y + P.h - low + T * 0.6);
+  else k.names(f.names, (i) => box.x0 + (i + 0.5) * w, box.y1 + T * 0.6, w);
 }
 
 function radar(L) {
@@ -404,11 +526,14 @@ function picto(L) {
   const row = P.h / n;
   const tallest = Math.max(4 * u, row * (1 - L.o.gap));
   const room = P.w - left - (L.o.values ? maxOf(vals.map((v) => k.wide(L.fmt(v), T, 700))) + T : 0);
-  const s = L.o.perRow ? Math.min(tallest, room / L.o.perRow) : tallest;
-  const many = L.o.perRow || clamp(Math.floor(room / s), 1, 200);
+  // na tabela da pessoa a maior linha tem 8 peças ou mais: com menos, meses diferentes ficavam iguais
+  const fine = L.own && !L.o.perRow ? [10, 5, 2.5, 2, 1].flatMap((m) => [m, m / 10]).map((m) => m * 10 ** Math.floor(Math.log10(top / 8))).filter((v) => v <= (top / 8) * 1.001 && (v >= 1 || top < 8 || !vals.every(Number.isInteger))).sort((a, b) => b - a)[0] : 0;
+  const least = L.o.perRow || (fine ? Math.ceil(top / fine - 1e-9) : 0);
+  const s = least && (L.o.perRow || Math.floor(room / tallest) < least) ? Math.min(tallest, room / least) : tallest;
+  const many = L.o.perRow || clamp(Math.floor(room / s + 1e-9), 1, 200);
   const unit = ticks(0, top / many, 1).at(-1) || top / many;
   // quantos cabem na maior linha é escolha da pessoa; sem escolha, um número redondo
-  const each = L.o.perRow ? Number((top / many).toPrecision(3)) : [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(top / many))).find((v) => v >= (top / many) * 0.999) || unit;
+  const each = L.o.perRow ? Number((top / many).toPrecision(3)) : fine ? fine : [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(top / many))).find((v) => v >= (top / many) * 0.999) || unit;
   vals.forEach((v, i) => {
     const y = P.y + i * row + (row - s) / 2;
     if (row > T * 0.9 || i % k.every(f.names, row, false) === 0) k.text(P.x + left - T * 0.7, y + s / 2, k.fit(f.names[i], left - T * 0.8, T, 600), { al: 'r', b: 'm', c: 'fg', w: 600 });
@@ -416,7 +541,7 @@ function picto(L) {
     for (let j = 0; j < Math.ceil(q - 1e-9); j++) L.push({ k: 'tile', x: P.x + left + j * s, y, s, c: color(i, 0), shape: i, part: Math.min(1, q - j), o: clamp(wait(i, n) * 0.5 + (j / many) * 0.5, 0, 1), tip: [f.names[i], '', L.fmt(v)] });
     if (L.o.values && row > T * 0.9) k.text(P.x + left + Math.ceil(q) * s + T * 0.5, y + s / 2, L.fmt(v), { b: 'm', c: 'fg', w: 700, o: wait(i, n) });
   });
-  L.note = `${L.lang === 'pt' ? 'Cada peça vale' : 'Each piece is'} ${L.fmt(each)}`;
+  L.note = `${L.lang === 'pt' ? 'Cada peça vale' : 'Each piece is'} ${(L.own ? L.tick : L.fmt)(each)}`;
 }
 
 function gap(L) {
@@ -463,6 +588,11 @@ function gap(L) {
 
 // ---- tempo ------------------------------------------------------------------
 /** Nome repartido em duas linhas parecidas; palavra única fica como está. */
+/** Guarda de que nome veio cada linha: o que a pessoa muda no nome vale pra ele inteiro. */
+function foldOf(L, name, lines) {
+  if (lines.length > 1) lines.forEach((t, j) => L.folds?.set(t, [String(name), j]));
+  return lines;
+}
 function halves(name) {
   const w = String(name).split(/\s+/);
   if (w.length < 2) return [String(name)];
@@ -488,7 +618,10 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
   const endT = ends ? T * clamp(endRoom / Math.max(1, endWide), 0.45, 1) : T;
   const endH = endT * 1.12 * (ends ? maxOf(S.map((s) => L.grow?.(s.name) || 1)) : 1);
   const right = ends ? Math.min(endWide, endRoom) + T * 1.7 : T * 0.5;
-  const box = { x0: P.x + left, x1: P.x + P.w - right, y0: P.y + T * 0.4, y1: P.y + P.h - T * 1.9 };
+  const names = f.dated ? f.names.map((t) => L.day(t)) : f.names;
+  const pace = (P.w - right - left) / (n - 1);
+  const under = k.plan(names, (i) => P.x + left + i * pace, pace);
+  const box = { x0: P.x + left, x1: P.x + P.w - right, y0: P.y + T * 0.4, y1: P.y + P.h - under.h };
   const Y = river ? (v) => box.y1 - ((v - lo) / (hi - lo)) * (box.y1 - box.y0) : k.vScale(lo, hi, box);
   const X = (i) => box.x0 + (i / (n - 1)) * (box.x1 - box.x0);
   const curve = (p) => (L.o.curve ? smooth(p, n > 400 ? 1 : 8) : p);
@@ -521,7 +654,13 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       // o número foge do ponto e do número da outra linha: em cima, senão embaixo
       const gapY = 11 * u * L.o.weight + T * 0.35;
       const high = T * 1.05 * (L.grow?.('1') || 1);
-      for (let i = 0; i < n; i++) {
+      // número comprido na tabela da pessoa: encolhe, e o que ainda cairia em cima de outro fica de fora
+      const vw = L.own ? maxOf(S.flatMap((s) => s.vals).map((v) => (v == null ? 0 : k.wide(L.fmt(v), T, 700)))) : 0;
+      const zv = vw > pace - T * 0.3 ? T * clamp((pace - T * 0.3) / vw, 0.68, 1) : T;
+      const laid = [];
+      const all = S.flatMap((s) => s.vals).filter((v) => v != null);
+      const top = (i) => (S.some((s) => s.vals[i] === maxOf(all)) ? 0 : S.some((s) => s.vals[i] === minOf(all)) ? 1 : i === n - 1 ? 2 : i === 0 ? 3 : 4 + i);
+      for (const i of Array.from({ length: n }, (_, i) => i).sort((a, b) => (L.own ? top(a) - top(b) : a - b))) {
         const taken = [];
         const dots = S.map((s) => s.vals[i]).filter((v) => v != null).map(Y);
         const free = (a, b, own) => !taken.some(([c, d]) => a < d && b > c) && !dots.some((y) => y !== own && y > a - gapY * 0.6 && y < b + gapY * 0.6);
@@ -531,9 +670,16 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
           const y = Y(v);
           const spots = [[y - gapY - high, y - gapY, 'b', y - gapY], [y + gapY, y + gapY + high, 't', y + gapY]].filter((p) => p[1] < box.y1 + T * 0.2);
           const spot = S.length === 1 ? spots[0] : spots.find((p) => free(p[0], p[1], y)) || spots.find((p) => !taken.some(([c, d]) => p[0] < d && p[1] > c));
-          if (!spot) return;
+          if (!spot) return void (L.skipped.values = true);
+          const al = i === 0 ? 'l' : i === n - 1 ? 'r' : 'c';
+          if (L.own) {
+            const w = k.wide(L.fmt(v), zv, 700);
+            const x = X(i) - (al === 'l' ? 0 : al === 'r' ? w : w / 2);
+            if (laid.some(([a, b, c, d]) => x < b + zv * 0.25 && x + w > a - zv * 0.25 && spot[0] < d && spot[1] > c)) return void (L.skipped.values = true);
+            laid.push([x, x + w, spot[0], spot[1]]);
+          }
           taken.push(spot);
-          k.text(X(i), spot[3], L.fmt(v), { al: i === 0 ? 'l' : i === n - 1 ? 'r' : 'c', b: spot[2], w: 700, c: 'fg', o: i / n, plate: S.length > 1 || undefined });
+          k.text(X(i), spot[3], L.fmt(v), { ...(zv < T ? { s: zv } : {}), al, b: spot[2], w: 700, c: 'fg', o: i / n, plate: S.length > 1 || undefined });
         });
       }
     }
@@ -550,9 +696,11 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       });
     } else if (S.length > 1) L.legend = S.map((s) => ({ name: s.name, c: s.ci }));
   }
-  const names = f.dated ? f.names.map((t) => L.day(t)) : f.names;
+  if (under.put) return void under.put(box.y1 + T * 0.6);
   const each = k.every(names, (box.x1 - box.x0) / (n - 1));
-  names.forEach((t, i) => i % each === 0 && k.text(X(i), box.y1 + T * 0.6, t, { al: i === 0 && !left ? 'l' : i === n - 1 && !ends ? 'r' : 'c', b: 't' }));
+  // o último nome só encosta na borda se não bater no vizinho; senão fica no meio do ponto dele
+  const tight = k.wide(names.at(-1)) + k.wide(names[n - 1 - each] ?? '') / 2 + T * 0.5 > each * pace;
+  names.forEach((t, i) => i % each === 0 && k.text(X(i), box.y1 + T * 0.6, t, { al: i === 0 && !left ? 'l' : i === n - 1 && !ends && !tight ? 'r' : 'c', b: 't' }));
 }
 /** Curva que passa por todos os pontos sem inventar pico (monótona). */
 export function smooth(p, k = 8) {
@@ -740,8 +888,13 @@ function pie(L, { ring = false, rose = false } = {}) {
   const color = L.o.colorBy === 'group' || L.o.colorBy === 'value' || L.o.colorBy === 'one' ? tint(L, f) : (i) => i;
   L.legend = L.o.colorBy === 'group' ? L.legend : null;
   const out = list.every((d) => k.wide(d.name) < P.w * 0.22) && P.w > P.h * 0.9;
-  const R = Math.min(P.w / 2 - (out ? T * 5.5 : 0), P.h / 2 - (out ? T * 1.6 : 0));
+  // nome comprido na tabela da pessoa: duas colunas ao lado, cada um com a sua linha
+  const flank = L.own && !out && list.length <= 24;
+  const told = (d) => (L.o.values ? (rose ? L.fmt(d.v) : L.pct(d.v / all)) : '');
+  const col = flank ? Math.min(P.w * 0.27, maxOf(list.map((d) => Math.max(k.wide(told(d), T, 700), k.wide(d.name, T, 600))))) : 0;
+  const R = Math.min(P.w / 2 - (out ? T * 5.5 : flank ? col + T * 1.7 : 0), P.h / 2 - (out ? T * 1.6 : flank ? T * 0.4 : 0));
   const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
+  const spots = [];
   const r0 = ring || rose ? R * (rose ? 0.12 : L.o.hole) : 0;
   const top = maxOf(list.map((d) => d.v));
   const n = list.length;
@@ -758,7 +911,8 @@ function pie(L, { ring = false, rose = false } = {}) {
     const m = a + w / 2;
     const s = Math.sin(m);
     const co = Math.cos(m);
-    if (out && w * R > T * 0.9 && (rose || m - last > (T * 1.3) / R || n < 9)) {
+    if (flank) spots.push({ d, j, s, co, r1 });
+    else if (out && w * R > T * 0.9 && (rose || m - last > (T * 1.3) / R || n < 9)) {
       last = m;
       const beside = (t) => r0 + (R - r0) * Math.sqrt((list[(j + t + n) % n]?.v || 0) / top);
       const edge = rose ? Math.max(r1, beside(-1), beside(1)) : R;
@@ -775,6 +929,30 @@ function pie(L, { ring = false, rose = false } = {}) {
     }
     a += w;
   });
+  for (const right of [true, false]) {
+    const lot = spots.filter((q) => (q.s >= 0) === right).sort((p, q) => q.co * q.r1 - p.co * p.r1);
+    let z = T;
+    let size = 0;
+    // a letra encolhe até a coluna inteira caber na altura
+    for (; z >= T * 0.6; z -= T * 0.05) {
+      for (const q of lot) (q.lines = k.wide(q.d.name, z, 600) > col ? foldOf(L, q.d.name, halves(q.d.name)) : [q.d.name]), (q.h = (q.lines.length + (L.o.values ? 1 : 0)) * z * 1.08 + z * 0.4);
+      if ((size = sum(lot.map((q) => q.h))) <= P.h) break;
+    }
+    if (size > P.h) L.skipped.names = true;
+    let y = P.y;
+    for (const q of lot) (q.y = Math.max(y, cy - q.co * q.r1 * 0.92 - q.h / 2)), (y = q.y + q.h);
+    let end = P.y + P.h;
+    for (const q of [...lot].reverse()) (q.y = Math.min(q.y, end - q.h)), (end = q.y);
+    for (const q of lot) {
+      if (q.y < P.y - T * 0.2) continue;
+      const x = cx + (right ? 1 : -1) * (R + T * 1.5);
+      const mid = q.y + (q.h - z * 0.4) / 2;
+      const al = right ? 'l' : 'r';
+      k.line(cx + q.s * (q.r1 + T * 0.15), cy - q.co * (q.r1 + T * 0.15), x - (right ? 1 : -1) * T * 0.35, mid, { c: 'soft' });
+      q.lines.forEach((t, i) => k.text(x, q.y + i * z * 1.08, k.fit(t, col + T * 0.1, z, 600), { s: z, al, b: 't', c: 'fg', w: 600, o: wait(q.j, n) }));
+      if (L.o.values) k.text(x, q.y + q.lines.length * z * 1.08, told(q.d), { s: z, al, b: 't', c: 'fg', w: 700, o: wait(q.j, n) });
+    }
+  }
   if (ring && L.o.hole > 0.35) {
     k.text(cx, cy, L.fmt(all), { s: Math.min(R * L.o.hole * 0.5, (R * L.o.hole * 1.6 * R * L.o.hole * 0.5) / Math.max(1, k.wide(L.fmt(all), R * L.o.hole * 0.5, 700))), al: 'c', b: 'm', w: 700, c: 'fg' });
   }
@@ -1372,7 +1550,7 @@ function spread(L, kind) {
   const left = n > 1 ? Math.min(P.w * 0.3, maxOf(q.list.map((h) => k.wide(h.name, T, 700))) + T * 0.9) : T;
   const [x0, x1, y1] = [P.x + left, P.x + P.w - T * 0.5, P.y + P.h - T * 3.1];
   const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
-  for (const t of ticks(lo, hi, clamp(Math.round((x1 - x0) / (T * 6)), 2, 7))) (L.o.axis && k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, L.fmt(t), { al: 'c', b: 't' }));
+  for (const t of ticks(lo, hi, clamp(Math.round((x1 - x0) / (T * 6)), 2, 7))) (L.o.axis && k.line(X(t), P.y, X(t), y1), k.text(X(t), y1 + T * 0.5, L.tick(t), { al: 'c', b: 't' }));
   k.text(x1, P.y + P.h, q.valName, { al: 'r', b: 'b', c: 'fg', w: 600 });
   const h = (y1 - P.y) / (kind === 'ridge' ? n + 0.9 : n);
   const M = 90;
@@ -1958,16 +2136,16 @@ export const CHARTS = {
 };
 export const FAMILIES = [
   ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
-  ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
-  ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
-  ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
-  ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
   ['time', ['line', 'area', 'layers', 'river', 'calendar', 'events', 'rank', 'slope', 'spiral']],
   ['parts', ['pie', 'donut', 'rose', 'treemap', 'waffle', 'funnel', 'sunburst', 'mekko', 'venn']],
   ['relate', ['scatter', 'heat', 'flow', 'network', 'chord', 'arcs', 'parallel']],
   ['spread', ['histogram', 'swarm', 'box', 'violin', 'ridge', 'pyramid']],
   ['maps', ['mapelastic', 'mapscene', 'mapglobe', 'mapflow', 'maplines', 'mapletters', 'mapbubbles', 'map']],
   ['show', ['number', 'rings']],
+  ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
+  ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
+  ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
+  ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
 ];
 
 export const DEFAULTS = { cover: 'none', strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true, across: 'auto', icons: 'none', iconSize: 1, iconTop: 60, iconC: 'auto', jitter: 0, rimW: 0, rimC: 'bg', bare: false, lineW: 1, lineDash: 'solid', knots: 0, guide: 1, colorShift: 0, colorN: 0 };
@@ -2022,6 +2200,87 @@ function factsOf(table, q, o, fmt, day, lang) {
   FACTS.set(table, { key, list });
   return list;
 }
+/**
+ * Nome cortado na tabela da pessoa: antes de cortar, a letra encolhe um pouco ou o nome vira
+ * duas linhas. Só troca quando o lugar está livre de outros textos.
+ */
+function wholeNames(marks, cuts, m, W, H, folds) {
+  const boxOf = (x, t = x.t, s = x.s, y = x.y) => {
+    const w = m(t, s, x.w || 500);
+    const x0 = x.x - (x.al === 'r' ? w : x.al === 'c' ? w / 2 : 0);
+    const y0 = y - (x.b === 'm' ? s * 0.5 : x.b === 't' ? 0 : s * 0.85);
+    return [x0, y0, x0 + w, y0 + s];
+  };
+  const texts = marks.filter((x) => x.k === 'text' && x.t && !x.rot);
+  const free = (me, b) => b[0] >= 0 && b[1] >= 0 && b[2] <= W && b[3] <= H && !texts.some((x) => x !== me && ((q) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1])(boxOf(x)));
+  const turned = marks.filter((x) => x.k === 'text' && x.rot).length;
+  for (const x of marks.filter((x) => x.k === 'text' && x.t)) {
+    const c = cuts.get(x.t);
+    if (!c) continue;
+    const ratio = c.room / m(c.t, x.s, x.w || 500);
+    if (ratio >= 0.74) {
+      const s = x.s * Math.min(1, ratio);
+      if (x.rot || free(x, boxOf(x, c.t, s))) (x.t = c.t), (x.s = s);
+      continue;
+    }
+    const two = halves(c.t);
+    if (two.length < 2) continue;
+    if (x.rot) {
+      const s = x.s * Math.min(1, c.room / Math.max(...two.map((t) => m(t, x.s, x.w || 500))));
+      if (s < x.s * 0.66 || turned > 18) continue;
+      foldOf({ folds }, c.t, two);
+      const [dx, dy] = [-Math.sin(x.rot) * s * 0.54, Math.cos(x.rot) * s * 0.54];
+      const low = { ...x, t: two[1], s, x: x.x + dx, y: x.y + dy };
+      Object.assign(x, { t: two[0], s, x: x.x - dx, y: x.y - dy });
+      marks.splice(marks.indexOf(x) + 1, 0, low);
+      continue;
+    }
+    const s = x.s * Math.min(1, c.room / Math.max(...two.map((t) => m(t, x.s, x.w || 500))));
+    if (s < x.s * 0.7) continue;
+    const y = x.b === 'm' ? x.y - s * 0.54 : x.b === 't' ? x.y : x.y - s * 1.08;
+    if (!two.every((t, i) => free(x, boxOf(x, t, s, y + i * s * 1.08)))) continue;
+    foldOf({ folds }, c.t, two);
+    const low = { ...x, t: two[1], s, y: y + s * 1.08 };
+    Object.assign(x, { t: two[0], s, y });
+    marks.splice(marks.indexOf(x) + 1, 0, low);
+    texts.push(low);
+  }
+}
+
+/** Na tabela da pessoa, um texto nunca fica em cima do outro nem sai da arte: anda uma linha ou, sem lugar, some e o painel avisa. */
+function settle(marks, m, W, H, skipped, isName) {
+  const list = marks.filter((x) => x.k === 'text' && x.t && !x.rot);
+  if (list.length > 700) return;
+  const boxOf = (x) => {
+    const w = m(x.t, x.s, x.w || 500);
+    const x0 = x.x - (x.al === 'r' ? w : x.al === 'c' ? w / 2 : 0);
+    const y0 = x.y - (x.b === 'm' ? x.s * 0.4 : x.b === 't' ? 0 : x.s * 0.8);
+    return [x0, y0, x0 + w, y0 + x.s * 0.8];
+  };
+  const laid = [];
+  const gone = new Set();
+  const hits = (x, b) => laid.some((q) => Math.min(q[2], b[2]) - Math.max(q[0], b[0]) > x.s * 0.18 && Math.min(q[3], b[3]) - Math.max(q[1], b[1]) > x.s * 0.22);
+  // título e legenda primeiro, depois nomes, depois números
+  const turn = (x) => (x.head ? 0 : isName(x.t) ? 1 : 2);
+  for (const x of [...list].sort((a, b) => turn(a) - turn(b))) {
+    if (x.head) { laid.push(boxOf(x)); continue; }
+    let b = boxOf(x);
+    const w = b[2] - b[0];
+    if (w < W * 0.7) (x.x += Math.max(0, W * 0.008 - b[0]) - Math.max(0, b[2] - W * 0.992)), (b = boxOf(x));
+    if (hits(x, b)) {
+      const y = x.y;
+      const step = [-1, 1, -2, 2].find((k) => ((x.y = y + k * x.s * 1.1), (b = boxOf(x)), b[1] > 0 && b[3] < H && !hits(x, b)));
+      if (step === undefined) {
+        gone.add(x);
+        skipped[turn(x) === 1 ? 'names' : 'values'] = true;
+        continue;
+      }
+    }
+    laid.push(b);
+  }
+  if (gone.size) for (let i = marks.length - 1; i >= 0; i--) if (gone.has(marks[i])) marks.splice(i, 1);
+}
+
 export function layout(q) {
   // sem título, a capa vira só a arte, sangrando na página inteira
   const alone = q.heads === false;
@@ -2039,20 +2298,47 @@ export function layout(q) {
   const marks = [];
   const loc = q.ja ? 'ja-JP' : lang === 'en' ? 'en-US' : 'pt-BR';
   const nf = new Map();
-  const num = (v, d, compact) => {
-    const key = d + (compact ? 'c' : '');
-    return (nf.get(key) || nf.set(key, new Intl.NumberFormat(loc, { maximumFractionDigits: d, ...(compact ? { notation: 'compact' } : {}) })).get(key)).format(v);
+  const num = (v, d, compact, least = 0) => {
+    const key = d + (compact ? 'c' : '') + least;
+    return (nf.get(key) || nf.set(key, new Intl.NumberFormat(loc, { maximumFractionDigits: d, minimumFractionDigits: least, ...(compact ? { notation: 'compact' } : {}) })).get(key)).format(v);
   };
   // o texto de um valor volta a ser número: é assim que o apoio acha cada peça
   const read = new Map();
+  const want = ['0', '1', '2'].includes(String(o.decimals)) ? +o.decimals : null;
+  let clash = false; // dois valores diferentes escritos igual: 1,1 mi e 1,1 mi
+  let fine = false;
   const called = new Set();
   const isValue = (t) => read.has(t);
-  const isName = (t) => called.has(String(t)) && !(read.has(t) && !/\p{L}/u.test(String(t)));
+  const folds = new Map(); // pedaço de nome da tabela da pessoa → [o nome inteiro, qual linha]
+  const isName = (t) => (called.has(String(t)) || called.has(folds.get(String(t))?.[0])) && !(read.has(t) && !/\p{L}/u.test(String(t)));
   const fmt = (v) => {
     if (v == null || !Number.isFinite(v)) return '–';
     const a = Math.abs(v);
-    const t = o.short !== false && a >= 1e5 ? num(v, 1, true) : num(v, a >= 100 || Number.isInteger(v) ? 0 : a >= 1 ? 1 : a >= 0.01 ? 2 : 4);
+    const compact = o.short !== false && a >= 1e5;
+    let t;
+    if (compact) {
+      const base = q.ja ? 1e4 : 1e3;
+      const d = want ?? (fine ? (a / base ** Math.floor(Math.log(a) / Math.log(base) + 1e-9) >= 100 ? 1 : 2) : 1);
+      t = num(v, d, true, want ?? (fine ? d : 0));
+    } else if (want != null) t = num(v, want, false, want);
+    else if (q.own) {
+      const d = decimalsOf(table, q.map, v);
+      t = num(v, d, false, a >= 0.01 ? Math.min(d, 2) : 0);
+    } else t = num(v, a >= 100 || Number.isInteger(v) ? 0 : a >= 1 ? 1 : a >= 0.01 ? 2 : 4);
     const all = `${q.prefix || ''}${t}${q.suffix || ''}`;
+    if (compact && read.has(all) && Math.abs(read.get(all) - v) > a * 1e-9) clash = true;
+    read.set(all, v);
+    return all;
+  };
+  /** Número da escala: exato, com as casas que ele tiver. */
+  const tick = (v) => {
+    const a = Math.abs(v);
+    const compact = o.short !== false && a >= 1e5;
+    const base = q.ja ? 1e4 : 1e3;
+    const m = compact ? a / base ** Math.floor(Math.log(a) / Math.log(base) + 1e-9) : a;
+    let d = 0;
+    while (d < 4 && Math.abs(m - +m.toFixed(d)) > m * 1e-9) d++;
+    const all = `${q.prefix || ''}${num(v, Math.max(d, compact ? 1 : 0), compact)}${q.suffix || ''}`;
     read.set(all, v);
     return all;
   };
@@ -2194,7 +2480,7 @@ export function layout(q) {
   const caps = new Map(); // até quanto cada nome aumentado pode crescer
   const run = (box) => {
     const L = {
-      chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, day, month,
+      chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
       caps, out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
@@ -2264,6 +2550,7 @@ export function layout(q) {
     return L;
   };
   let L = run(inner);
+  if (clash && q.own && want == null) (fine = true), read.clear(), (L = run(inner));
   // a legenda só existe depois da conta: se houver, refaz com o espaço dela
   if (q.about || L.summed) L.note = [q.about, L.summed, L.note].filter(Boolean).join(', ');
   if (q.ja && L.note) L.note = L.note.split(/, (?=[A-Z])/).map(noteJa).join('、');
@@ -2341,7 +2628,17 @@ export function layout(q) {
   else if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
   for (const x of near) marks.push(x);
   if (q.edits) dressPieces(marks, q.edits, q.symbols || []);
-  dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName, measure: m, caps, W, H });
+  if (L.cuts?.size) wholeNames(marks, L.cuts, m, W, H, folds);
+  const room = dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName, measure: m, caps, W, H });
+  if (L.own) settle(marks, m, W, H, L.skipped, isName);
+  // a peça mostra só parte dos nomes da tabela: o painel avisa
+  const named = L.own ? rolesOf(table, q.map).name : -1;
+  if (L.own && !L.miss && o.axis !== false && q.tags !== false && named >= 0 && !L.skipped.names) {
+    const said = marks.flatMap((x) => (x.k === 'text' && !x.role ? [String(x.t)] : [])).join(' ');
+    const all = [...new Set(table.rows.map((r) => String(r[named] ?? '').trim()))].filter(Boolean);
+    const kept = all.filter((t) => t.split(/\s+/).every((w) => said.includes(w))).length;
+    if (kept && kept < all.length) L.skipped.names = true;
+  }
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
   // alinhar mexe dentro da coluna dos textos irmãos, sem cair em cima do desenho
   const span1 = (x) => m(x.t, x.s, x.w || 500, x.tk);
@@ -2361,11 +2658,14 @@ export function layout(q) {
   for (const x of marks) {
     if (x.k !== 'text') continue;
     const whole = x.role === 'title' || x.role === 'sub' || x.role === 'source';
-    const base = whole ? x.role : `${x.role || 'label'}|${x.t}`;
+    const [all, row] = (!whole && !called.has(x.t) && folds.get(x.t)) || [x.t, 0];
+    const main = `${x.role || 'label'}|${all}`;
+    const base = whole ? x.role : row ? `${main}|linha ${row}` : main;
     const z = seen.get(base) || 0;
     seen.set(base, z + 1);
     x.id = whole || !z ? base : `${base}|${z}`;
-    const e = edits[x.id];
+    // a segunda linha do nome acompanha a primeira, e some quando a pessoa escreve outro texto
+    const e = row && !edits[x.id] && edits[main] ? { ...edits[main], hide: edits[main].hide || !!edits[main].t, t: undefined } : edits[x.id];
     if (!whole) lay(x, e?.al || (x.tk === 'name' ? o.nameAlign : x.tk === 'num' ? o.numAlign : ''));
     if (!e) continue;
     if (e.hide) (x.hide = true), (gone += 1);
@@ -2383,6 +2683,7 @@ export function layout(q) {
   if (chart.own3 && ((o.zoom ?? 1) > 1 || o.panX || o.panY)) for (const m of marks) if (m.k === 'optic') m.soft = m.x > 1 ? 'l' : m.y > 1 ? 't' : m.y + m.h < H - 1 ? 'b' : '';
   // luz que ocupa a página toda fica embaixo do título
   if (marks.some((m) => m.under)) marks.sort((a, b) => (b.under ? 1 : 0) - (a.under ? 1 : 0));
-  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band, said };
-  return { marks, miss: L.miss, u, box: L.P, band, said };
+  const { skipped } = L;
+  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band, said, skipped, room };
+  return { marks, miss: L.miss, u, box: L.P, band, said, skipped, room };
 }

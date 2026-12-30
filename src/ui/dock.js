@@ -17,13 +17,13 @@ const STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-// só o desenho no botão; o nome vai no title e no leitor de tela
+// só o desenho no botão; o nome aparece no hover (data-tip, no CSS) e no leitor de tela
 function iconOnly(item, svg, className) {
   const el = elOf(item);
   if (!el) return null;
   const name = el.textContent.trim();
   el.innerHTML = svg;
-  el.title = name;
+  el.dataset.tip = name;
   el.setAttribute('aria-label', name);
   el.classList.add('dk-icon', className);
   return el;

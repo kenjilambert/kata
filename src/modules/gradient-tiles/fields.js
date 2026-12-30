@@ -56,12 +56,12 @@ const inksOf = (o) => {
   return list.length ? list : ['#ffffff'];
 };
 /** Um número em movimento: na emenda do vídeo, ele caminha até o do começo. */
-const mover = (time, blend) => (f) => (blend ? lerp(f(time), f(blend.time), blend.k) : f(time));
+const mover = (time, blend) => (f) => (blend?.k != null ? lerp(f(time), f(blend.time), blend.k) : f(time));
 const cutsAt = (n, uneven, seed, time, blend) => {
   if (!uneven || n < 2) return Array.from({ length: n + 1 }, (_, i) => i / n);
   const at = (t) => elasticCuts(n, t / 14, { force: (uneven / 100) * 1.3, seed, least: 0.18 });
   const a = at(time);
-  return blend ? ((b) => a.map((v, i) => lerp(v, b[i], blend.k)))(at(blend.time)) : a;
+  return blend?.k != null ? ((b) => a.map((v, i) => lerp(v, b[i], blend.k)))(at(blend.time)) : a;
 };
 
 /** Listras: blocos lado a lado, cada um com o próprio ritmo. */
@@ -108,7 +108,8 @@ function bars(ctx, W, H, o, time, blend) {
       const count = Math.max(1, Math.round(o.bBars * [0.35, 0.6, 1, 1, 1.7][Math.floor(luck(id, seed + 8) * 5)]));
       const way = luck(id, seed + 9) < 0.5 ? -1 : 1;
       const fade = (o.bFade / 100) * way;
-      const go = at((t) => t * 0.35 * way * (0.5 + luck(id, seed + 10)));
+      const pace = 0.35 * (0.5 + luck(id, seed + 10));
+      const go = way * (blend?.turn ? blend.turn(pace) : time * pace);
       const beat = at((t) => Math.sin(t * 0.7 + luck(id, seed + 12) * TAU)) * 0.12;
       const fat = (q) => clamp(o.bThick / 100 + beat * Math.min(1, o.bThick / 50) + fade * (q - 0.5), 0.03, 0.98);
       ctx.beginPath();

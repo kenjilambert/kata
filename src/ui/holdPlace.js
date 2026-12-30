@@ -156,7 +156,37 @@ function peekNew(el, grew) {
   requestAnimationFrame(step);
 }
 
+// Pelo teclado, o painel refeito derrubava o foco pro começo da página, e o
+// espaço seguinte caía em outro botão. Ele volta pro mesmo controle.
+let back = 0;
+function keepFocus(e) {
+  if (!/^(Enter| |Arrow.*|Home|End|Delete|Backspace)$/.test(e.key) && !((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key))) return;
+  // com uma lista aberta, quem recebe o foco é o botão que abriu a lista
+  const lists = PANEL.split(', ').map((p) => `${p} [aria-haspopup="listbox"][aria-expanded="true"]`).join(', ');
+  const el = document.querySelector(lists) || document.activeElement?.closest?.(ITEM);
+  if (!el?.closest(PANEL)) return;
+  const m = mark(el, ITEM);
+  // o nome do botão de uma lista é o valor, que acabou de mudar: vale o controle
+  const ctl = el.matches('[aria-haspopup]') && el.closest('.control');
+  const c = ctl && mark(ctl, '.control');
+  const now = ++back;
+  const until = performance.now() + 1500;
+  const look = () => {
+    if (now !== back) return;
+    const at = document.activeElement;
+    if (at && at !== document.body) return void (performance.now() < until && requestAnimationFrame(look));
+    let to = el.isConnected && seen(el) ? el : c ? c.find()?.querySelector('[aria-haspopup]') : m.find();
+    // desfazer chegou no fim: o vizinho é o refazer
+    if (to?.disabled) to = to.parentElement?.querySelector('button:not(:disabled)');
+    to?.focus({ preventScroll: true });
+    if (performance.now() < until) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
 export function initHoldPlace() {
+  document.addEventListener('keydown', keepFocus, true);
+  document.addEventListener('pointerdown', () => back++, true);
   document.addEventListener('click', (e) => {
     if (!e.isTrusted) return; // clique dado pelo próprio código não é da pessoa
     const el = e.target.closest?.(ITEM);

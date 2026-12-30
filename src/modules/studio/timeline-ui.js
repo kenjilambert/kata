@@ -87,7 +87,7 @@ export function createTimeline(K) {
   function paintHead() {
     const pos = eng.pos();
     el.style.setProperty('--at', pos.toFixed(4));
-    if (clock) clock.textContent = `${(pos * eng.secs()).toFixed(1)} / ${secs()} s`;
+    if (clock) clock.textContent = `${(pos * eng.secs()).toFixed(1)} / ${secs()} ${tl('secU')}`;
   }
   function run() {
     cancelAnimationFrame(raf);
@@ -135,7 +135,7 @@ export function createTimeline(K) {
         b.className = 'ph-key' + (on ? ' is-on' : '');
         b.style.left = key[0] / 10 + '%';
         const s = spec(x.o, x.k);
-        b.title = `${s.label}: ${key[1]}${s.unit}, ${((key[0] / 1000) * eng.secs()).toFixed(1)} s`;
+        b.title = `${s.label}: ${key[1]}${s.unit}, ${((key[0] / 1000) * eng.secs()).toFixed(1)} ${tl('secU')}`;
         b.setAttribute('aria-label', b.title);
         let moved = false;
         drag(
@@ -186,7 +186,7 @@ export function createTimeline(K) {
       play,
       clock,
       add,
-      createStepper({ label: tl('tlSecs'), min: 1, max: 30, step: 1, value: Math.min(30, Math.max(1, Math.round(eng.secs()))), onChange: (v) => ((S.secs = v), K.update(), paintHead()) }).el,
+      createStepper({ label: tl('tlSecs'), min: 1, max: 30, step: 1, formatValue: (v) => `${v} ${tl('secU')}`, value: Math.min(30, Math.max(1, Math.round(eng.secs()))), onChange: (v) => ((S.secs = v), K.update(), paintHead()) }).el,
       createToggleSwitch({ label: tl('tlLoop'), value: S.loop, onChange: (v) => ((S.loop = v), K.update()) }).el
     );
     const ruler = div('ph-lane ph-ruler');
