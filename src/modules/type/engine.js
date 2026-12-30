@@ -777,7 +777,7 @@ export function createTypeEngine(canvas) {
   }
   // a palavra de cada vez: fica parada, viaja, fica parada...
   function wordTiming() {
-    const n = opts.wordsOn ? parseWords(opts.wordList).length : 0;
+    const n = opts?.wordsOn ? parseWords(opts.wordList).length : 0;
     if (n < 2) return null;
     const hold = opts.wordHold;
     const move = (WAY_SEC[opts.wordWay] || 1.6) / opts.speed;
@@ -1194,7 +1194,7 @@ export function createTypeEngine(canvas) {
 
   // ---------- desenho ----------
   // quanto dura a volta inteira, em segundos
-  const period = () => wordTiming()?.all || LOOP_SEC / opts.speed;
+  const period = () => wordTiming()?.all || LOOP_SEC / (opts?.speed || 1);
   // trocando de palavra, o resto do movimento dá voltas inteiras dentro da
   // volta das palavras: tudo emenda junto
   function phaseAt(t) {

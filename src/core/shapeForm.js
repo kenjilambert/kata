@@ -665,6 +665,24 @@ export function formOf(key, forms = formsNow()) {
   return f && DRAW[key] && Object.keys(f).some((k) => k !== 'often') ? f : null;
 }
 
+/** Quanto as formas ajustadas passam da casa delas, em casas (0 = nenhuma sai). */
+export function formReach(keys, forms = formsNow()) {
+  let far = 0;
+  for (const key of keys) {
+    const f = forms?.[key];
+    if (!f || !Object.keys(f).some((k) => k !== 'often' && k !== 'see')) continue;
+    if (!DRAW[key]) {
+      for (const m of formMatrices(key, f)) far = Math.max(far, Math.abs(m[4]) + (Math.abs(m[0]) + Math.abs(m[2])) / 2 - 0.5, Math.abs(m[5]) + (Math.abs(m[1]) + Math.abs(m[3])) / 2 - 0.5);
+      continue;
+    }
+    for (const o of ORIENTED.has(key) ? Object.keys(QUARTERS) : ['tl']) {
+      const art = formArt(key, f, o);
+      for (const [, ...p] of art.cmds) for (const n of p) far = Math.max(far, (Math.abs(n - H) + art.line / 2) / U - 0.5);
+    }
+  }
+  return far < 0.004 ? 0 : far;
+}
+
 /** Desenha numa casa de lado s que começa em 0,0. A cor já está no ctx. */
 export function paintForm(ctx, key, form, s, orientation) {
   const art = formArt(key, form, orientation);

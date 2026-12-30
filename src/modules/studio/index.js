@@ -20,7 +20,7 @@ import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { hooks, isDesktop } from '../../core/desktop.js';
 import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
-import { EFFECT_WORDS } from '../../core/nicknames.js';
+import { EFFECT_WORDS, STUDIO_TOOLS } from '../../core/nicknames.js';
 import { workPhotos, loadWork, wasReloaded } from '../../core/work.js';
 import { isSimple, setSimple, readMode, easyStyles } from './simple.js';
 import { noteLastPhoto, lastPhoto } from '../../core/lastPhoto.js';
@@ -603,7 +603,7 @@ export const studioModule = {
     const topBar = div('pp-bar');
     let closeSheet = null;
     container.appendChild(root);
-    const panels = createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone: () => phone.matches, busy: () => nodesOpen || timeOpen, count: () => S.layers.length, simple: () => goSimple(true), rebuild: () => (buildSidebar(), layout()) });
+    const panels = createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alone: () => phone.matches, busy: () => nodesOpen || timeOpen, pulled: () => (nodesWas = 0), count: () => S.layers.length, simple: () => goSimple(true), rebuild: () => (buildSidebar(), layout()) });
     const prefs = createPrefs((id) => !!FX[id], (k) => {
       paintBack(stage, P);
       if (!here()) return;
@@ -635,8 +635,18 @@ export const studioModule = {
     const isFull = () => bare || onStage || document.fullscreenElement === previewWrap;
     // no celular: do topo até o painel, de borda a borda
     const phoneRoom = () => Math.max(120, sidebar.getBoundingClientRect().top - previewWrap.getBoundingClientRect().top);
-    let nodesWas = 0; // abrir os Nós encolhe a prévia, sem mudar o recorte da arte
-    const freeRatio = () => (nodesWas && !phone.matches ? nodesWas : phone.matches ? Math.max(0.4, Math.min(2.6, stage.clientWidth / phoneRoom())) : fillRatio(stage, previewWrap));
+    // abrir ou fechar painel (Avançado, Nós, Timeline) muda o espaço da prévia, não o
+    // recorte da arte. Só solta quando a janela muda, ou a pessoa puxa a divisória ou
+    // escolhe o formato
+    let nodesWas = 0;
+    let heldAt = '';
+    const winKey = () => `${window.innerWidth}x${window.innerHeight}`;
+    function holdFrame() {
+      if (nodesWas || S.format !== FILL_VALUE || phone.matches || isFull()) return;
+      nodesWas = shownRatio;
+      heldAt = winKey();
+    }
+    const freeRatio = () => (nodesWas && heldAt !== winKey() && !isFull() && (nodesWas = 0), nodesWas && !phone.matches ? nodesWas : phone.matches ? Math.max(0.4, Math.min(2.6, stage.clientWidth / phoneRoom())) : fillRatio(stage, previewWrap));
     const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : phone.matches && fillWas && typing ? fillWas : (fillWas = freeRatio())) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
     const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
@@ -832,7 +842,8 @@ export const studioModule = {
       // de onde cada camada estava, antes de mudar
       const before = user && !S.grid.lay ? new Map(S.layers.map((l) => [l, l.lock ? null : bounds(l, was)])) : null;
       // a foto que enchia o quadro continua enchendo quando a pessoa puxa os painéis
-      if (S.format === FILL_VALUE) for (const l of S.layers) if (!isPiece(l) && !l.lock) keepFull(l, was, r);
+      // e quando ela troca o formato: sobrava uma faixa preta do lado
+      for (const l of S.layers) if (!isPiece(l) && !l.lock) keepFull(l, was, r);
       for (const l of S.layers) {
         const d = drawn.get(l.src);
         if (!d?.canvas) continue;
@@ -1301,15 +1312,16 @@ export const studioModule = {
         const [x, y] = [(l.x / 100) * r, -l.y / 100];
         return { spare: [(h * m.aspect * kx - need[0]) / 2, (h * ky - need[1]) / 2], at: [c * x - s * y, s * x + c * y], need };
       };
-      const full = ({ spare, at }) => at.every((v, i) => spare[i] - Math.abs(v) > -0.015);
-      if (!full(look(was)) || full(look(asp))) return;
+      const full = ({ spare, at }, slack) => at.every((v, i) => spare[i] - Math.abs(v) > -slack);
+      if (!full(look(was), 0.015) || full(look(asp), 0.0005)) return;
       const { need } = look(asp);
       const unit = Math.max(asp / m.aspect, 1);
-      l.zoom = Math.round(Math.max(l.zoom, 100 * Math.max(need[0] / (unit * m.aspect * kx), need[1] / (unit * ky))) * 10) / 10;
+      l.zoom = Math.ceil(Math.max(l.zoom, 100 * Math.max(need[0] / (unit * m.aspect * kx), need[1] / (unit * ky))) * 10) / 10;
       const { spare, at } = look(asp);
       const [dx, dy] = at.map((v, i) => Math.min(Math.max(0, spare[i]), Math.max(-Math.max(0, spare[i]), v)));
-      l.x = Math.round(((c * dx + s * dy) / asp) * 1000) / 10;
-      l.y = Math.round(-(-s * dx + c * dy) * 1000) / 10;
+      // arredonda pro centro, senão sobra um fio na beirada
+      l.x = Math.trunc(((c * dx + s * dy) / asp) * 1000) / 10;
+      l.y = Math.trunc(-(-s * dx + c * dy) * 1000) / 10;
       queueMicrotask(() => here() && update());
     }
     function frame(l) {
@@ -2017,7 +2029,14 @@ export const studioModule = {
         shuffle: () => shuffleLay(),
         // a busca geral (Ctrl+K) acha e põe qualquer efeito
         effects: () => EFFECTS.map((e) => ({ name: nm(e.n), note: nm(GROUPS.find(([g]) => g === e.g)?.slice(1) || ['', '']), words: EFFECT_WORDS[e.id], id: e.id, run: () => addFx(e.id) })),
-        tools: () => [{ name: tl('rlTitle'), words: 'regua réguas ruler guia guias guide margem margin coluna columns grid snap medida 定規 ガイド グリッド', run: () => guidesMenu() }],
+        tools: () => {
+          const open = { guides: () => guidesMenu(), nodes: () => nodesOpen || openNodes(true), timeline: () => timeOpen || goTime(), reel: () => goReel(), stage: () => goStage(), prefs: () => showPrefs() };
+          return STUDIO_TOOLS.filter(([id]) => !phone.matches || id === 'nodes' || id === 'reel').map(([id, n, words]) => ({
+            id, name: nm(n), words,
+            // no Studio simples a ferramenta mora no Avançado
+            run: () => (isSimple() && goSimple(false), open[id]()),
+          }));
+        },
         png: () => savePng(),
         pause: () => {
           if (eng.moves()) held = true;
@@ -2343,7 +2362,7 @@ export const studioModule = {
     }
     function openNodes(on) {
       if (phone.matches) return goTab(on ? 'nodes' : wasTab);
-      nodesWas = on ? nodesWas || (S.format === FILL_VALUE && !phone.matches && !isFull() ? freeRatio() : 0) : 0;
+      holdFrame();
       nodesOpen = on;
       if (on) (timeOpen = false, picking = false, nodes.refit(), track('nos', 'abrir'));
       buildSidebar();
@@ -2384,8 +2403,9 @@ export const studioModule = {
         palette: () => ({ bg: patternState.background || '#0a0a0a', colors: patternState.colors.map((c) => c.color) }),
       });
     }
+    const goTime = () => (holdFrame(), (timeOpen = true), (nodesOpen = false), buildSidebar(), layout());
     function clockBtn() {
-      const b = iconBtn('clock', tl('timeline'), () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
+      const b = iconBtn('clock', tl('timeline'), () => (holdFrame(), (timeOpen = !timeOpen), (nodesOpen = false), buildSidebar(), layout()), timeOpen ? 'is-on' : '');
       b.setAttribute('aria-pressed', String(timeOpen));
       return b;
     }
@@ -3447,6 +3467,8 @@ export const studioModule = {
     stage.addEventListener('drop', onDrop);
 
     // ---- arquivos ----
+    // com vídeo ou som aberto, quem manda na duração é o arquivo
+    const filmLength = () => (clip || ear?.clip ? {} : { seconds: () => eng.secs(), length: [eng.secs(), (v) => ((S.secs = v), update())] });
     async function makePng(long) {
       if (busyRec()) return null;
       return eng.exportPNG(...outSize(long));
@@ -5558,7 +5580,7 @@ export const studioModule = {
       hands.cancel(true);
       S.drag = 'photo';
       timeOpen = nodesOpen = picking = false;
-      nodesWas = 0;
+      holdFrame();
       tab = on ? 'presets' : 'fx';
       leftTab = 'fx';
       if (!on) panels.openRail();
@@ -5998,7 +6020,7 @@ export const studioModule = {
     }
     function outSheet() {
       if (busyRec()) return;
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', fixed: () => S.format === OWN && [outSize(), tl('sizeBy')], extra: exportExtras() });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', fixed: () => S.format === OWN && [outSize(), tl('sizeBy')], extra: exportExtras(), ...filmLength() });
       const svgBtn = createButton({ label: tl('svg'), onClick: () => saveSvg(svgBtn) });
       pngBtn = createButton({ label: imageName(), onClick: savePng });
       recBtn = createButton({ label: tl('record'), onClick: recordVideo });
@@ -6284,6 +6306,7 @@ export const studioModule = {
         value: S.format,
         onChange: (v) => {
           S.format = v;
+          nodesWas = 0;
           reflow = true;
           layout();
           reflow = false;
@@ -6348,7 +6371,7 @@ export const studioModule = {
         );
       if (phone.matches) els.push(time.build());
       else {
-        const b = createButton({ label: tl('timeline'), onClick: () => ((timeOpen = !timeOpen), (nodesOpen = false), (nodesWas = 0), buildSidebar(), layout()) }).el;
+        const b = createButton({ label: tl('timeline'), onClick: () => (holdFrame(), (timeOpen = !timeOpen), (nodesOpen = false), buildSidebar(), layout()) }).el;
         b.classList.toggle('is-on', timeOpen);
         b.setAttribute('aria-pressed', String(timeOpen));
         els.push(b);
@@ -6400,7 +6423,7 @@ export const studioModule = {
       const themeSelect = createPatternTheme({ themes, onChange: () => (update(), buildSidebar()) });
       destroyers.push(themeSelect.destroy);
       const tool = () => [sec(tl('b_' + S.drag), toolEls(), 'ph-tool')];
-      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', fixed: () => S.format === OWN && [outSize(), tl('sizeBy')], extra: exportExtras(), open: true });
+      exportSec = createExportSection({ ratio: () => shownRatio, video: true, toTexture: makePng, from: 'studio', fixed: () => S.format === OWN && [outSize(), tl('sizeBy')], extra: exportExtras(), open: true, ...filmLength() });
       const pages = {
         add: addEls,
         fx: () => [fxPicker(), planSection()],

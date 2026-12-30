@@ -89,8 +89,58 @@ export function spaceOf(marks, o, box, u, at = 0) {
     const p = outlineOf(m);
     return p.length ? go(p.reduce((t, q) => t + q[0], 0) / p.length, p.reduce((t, q) => t + q[1], 0) / p.length)[1] : 0;
   };
-  const order = inside.map((m, i) => [m, far(m), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+  const fars = new Map(inside.map((m) => [m, far(m)]));
+  const order = inside.map((m, i) => [m, fars.get(m), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+  clearNames(order, { go, lift: (m) => lift(m) * k, fars });
   return { M, go, back, lift: (m) => lift(m) * k, order, solid: isSolid, high: highOf, glass: o.glass || 0, wall: o.wall || 'blend', fog: o.fog || 0, blur: (o.blur || 0) * u, focus: o.focus ?? 1, close: zoom > 1 };
+}
+/**
+ * Nenhum texto cortado por bloco: o nome que fica no chão e seria coberto passa
+ * pra frente, com contorno do fundo; o número coberto, ou o que está em cima de um
+ * bloco tapado por outro, some inteiro: na frente, pareceria do bloco errado.
+ */
+function clearNames(order, { go, lift, fars }) {
+  const texts = order.filter((m) => m.k === 'text' && !m.head);
+  const blocks = order.filter((m) => isSolid(m) && m.k !== 'cell' && lift(m) > 1);
+  if (!texts.length || !blocks.length || texts.length * blocks.length > 60000) return;
+  const shapes = blocks.map((m) => {
+    const h = lift(m);
+    const floor = outlineOf(m);
+    const top = floor.map((p) => go(...p)).map(([x, y]) => [x, y - h]);
+    const xs = top.map((p) => p[0]);
+    const ys = top.map((p) => p[1]);
+    return { m, z: fars.get(m), floor, faces: [top, ...wallsOf(floor, go, h).map((w) => w.p)], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys) + h] };
+  });
+  const over = [];
+  for (const t of texts) {
+    const w = t.m || t.t.length * t.s * 0.56;
+    const from = t.al === 'r' ? -w : t.al === 'c' ? -w / 2 : 0;
+    const mid = t.b === 't' ? t.s * 0.4 : t.b === 'm' ? 0 : -t.s * 0.45;
+    const [c, s] = [Math.cos(t.rot || 0), Math.sin(t.rot || 0)];
+    const h = lift(t);
+    const spots = [0.02, 0.26, 0.5, 0.74, 0.98].flatMap((f) => [-0.3, 0.3].map((v) => {
+      const [a, b] = [from + w * f, mid + t.s * v];
+      const p = go(t.x + a * c - b * s, t.y + a * s + b * c);
+      return [p[0], p[1] - h];
+    }));
+    const onTop = t.on !== undefined || t.plate;
+    // o bloco dele é o que tem o pé do texto dentro
+    const own = onTop ? shapes.find((b) => within([t.x, t.y], b.floor)) : null;
+    const hit = shapes.some((b) => b !== own && (!own || b.z > own.z + 0.5) && spots.some((p) => p[0] > b.box[0] && p[0] < b.box[2] && p[1] > b.box[1] && p[1] < b.box[3] && b.faces.some((f) => within(p, f))));
+    delete t.gone;
+    delete t.lit;
+    if (hit) onTop || t.tk === 'num' ? (t.gone = true) : ((t.lit = true), over.push(t));
+  }
+  // os que passaram pra frente são pintados por último
+  for (const t of over) order.splice(order.indexOf(t), 1), order.push(t);
+}
+function within([x, y], poly) {
+  let ok = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [[a, b], [c, d]] = [poly[i], poly[j]];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) ok = !ok;
+  }
+  return ok;
 }
 const isLine = (m) => m.k === 'line' && !['grid', 'axis', 'soft', 'fg', 'bg'].includes(m.c);
 

@@ -1,4 +1,5 @@
 import { looseOn, looseReach } from '../../core/loose.js';
+import { formReach } from '../../core/shapeForm.js';
 import { buildIconGrid, renderGridToSvg, buildCustomShapeDefs, invertedSilhouetteInk } from '../grid-icons/generator.js';
 import { hashStringToSeed } from '../../core/seed.js';
 import { resolveGradientFactor } from '../../core/gradient.js';
@@ -169,10 +170,12 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
   // azulejo muito fino, repetido dezenas de vezes, travava a aba: aqui ele vai até 14
   const across = cells || Math.min(pattern.resolution, 14);
   // peça solta passa por cima do azulejo do lado
-  const free = looseOn(pattern.loose);
+  // forma que a pessoa aumentou também: cortada na beira do bloco parecia defeito
+  const far = formReach(shapes);
+  const free = looseOn(pattern.loose) || far > 0;
   // sem emenda, a que sai por um lado entra pelo outro: os azulejos da beira
   // aparecem de novo do lado de fora (class "again"), cortados pela tela
-  const ring = free && wrap ? Math.ceil(looseReach(pattern.loose) / across) : 0;
+  const ring = free && wrap ? Math.min(Math.max(tilesX, tilesY), Math.ceil((looseReach(pattern.loose) + far) / across)) : 0;
   // meia peça que sai por um lado aparece de novo do outro
   const step = tileSize + gap;
   const sides = (i, n) => [0, ...(i < ring ? [n] : []), ...(i >= n - ring ? [-n] : [])];

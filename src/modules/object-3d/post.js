@@ -11,7 +11,7 @@
 //               com uma linha escura onde uma cor encontra a outra
 import { drawWhole } from '../../core/bigCanvas.js';
 import { drawVideoShape, VIDEO_SHAPES } from '../video-tiles/shapes.js';
-import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+import { atlasKeys, buildAtlas, putShapes } from '../illusion/atlas.js';
 
 // ---- Retícula e Chapado na placa de vídeo: um quadro em ~1 ms, em vez de
 // milhares de desenhos de forma no 2D. A imagem do objeto entra como
@@ -22,7 +22,8 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
 const GL_FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
-uniform sampler2D uAtlas;
+precision mediump sampler2DArray;
+uniform sampler2DArray uAtlas; // uma camada por forma
 uniform vec2 uRes;
 uniform int uOp;        // 0 retícula por cor, 1 retícula por luz, 2 chapado por cor, 3 chapado por luz
 uniform float uCell;    // tamanho da casa em px
@@ -60,9 +61,8 @@ float shapeMask(vec2 l, float k, float rq, float px) {
   else if (rq == 3.0) c = vec2(c.y, -c.x);
   if (max(abs(c.x), abs(c.y)) > 0.5) return 0.0;
   c = clamp(c + 0.5, 0.004, 0.996);
-  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
   float lod = max(0.0, log2(128.0 / max(px, 1.0)));
-  return textureLod(uAtlas, (cell + c) * 0.25, lod).a;
+  return textureLod(uAtlas, vec3(c, k), lod).a;
 }
 
 void main() {
@@ -185,7 +185,9 @@ function createGlPost({ onReady } = {}) {
         return t;
       };
       srcTex = mk();
-      atlasTex = mk();
+      atlasTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1);
+      putShapes(gl, atlasTex);
       gl.uniform1i(U.uSrc, 0);
       gl.uniform1i(U.uAtlas, 1);
       return true;
@@ -207,9 +209,7 @@ function createGlPost({ onReady } = {}) {
       .then((img) => {
         if (my !== job || !gl) return;
         gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        gl.generateMipmap(gl.TEXTURE_2D);
+        putShapes(gl, atlasTex, img);
         shapeN = keys.length;
         atlasReady = true;
         // a prévia parada mostrava a retícula da CPU até outro clique
@@ -238,7 +238,7 @@ function createGlPost({ onReady } = {}) {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTex);
     const list = [ink, ...colors].slice(0, 9);
     const ramp = [...list].sort((a, b) => lumH(a) - lumH(b));
     const fc = new Float32Array(27);

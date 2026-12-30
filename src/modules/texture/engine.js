@@ -5,7 +5,7 @@
 // Camadas de tinta (ink.js) é outro shader, ligado só quando alguém usa.
 import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
-import { atlasKeys, buildAtlas } from '../illusion/atlas.js';
+import { atlasKeys, buildAtlas, putShapes } from '../illusion/atlas.js';
 import { formDef, formsKey } from '../../core/shapeForm.js';
 import { shapeSegs, placeSegs, clipSegs } from '../../core/svgPath.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
@@ -40,7 +40,8 @@ uniform vec3 uTones[${MAX_TONES}]; // cores do tema, da clara pra escura
 uniform int uToneN;
 uniform vec3 uBg;
 uniform int uColor;       // 0 paleta, 1 duas cores, 2 cor da imagem
-uniform sampler2D uAtlas;
+precision mediump sampler2DArray;
+uniform sampler2DArray uAtlas; // uma camada por forma
 uniform int uShapeN;
 uniform float uOrder[16]; // formas da menos cheia pra mais cheia
 uniform int uMix;         // 1 = cada casa sorteia a forma
@@ -185,9 +186,7 @@ float shapeMask(vec2 l, float k, float rq, float f, float ang) {
 #else
   c = clamp(c + 0.5, 0.004, 0.996);
 #endif
-  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
-  float g = f * 0.25;
-  return textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
+  return textureGrad(uAtlas, vec3(c, k), vec2(f, 0.0), vec2(0.0, f)).a;
 }
 vec3 toneColor(float l) {
   // l alto = claro: a primeira cor; l baixo = a última, mais escura
@@ -616,7 +615,8 @@ export function createTextureEngine(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  const atlasTex = mkTex();
+  const atlasTex = gl.createTexture();
+  putShapes(gl, atlasTex);
   const srcTex = mkTex();
   gl.uniform1i(U.uAtlas, 0);
   gl.uniform1i(U.uSrc, 1);
@@ -949,10 +949,7 @@ export function createTextureEngine(canvas) {
         });
         atlasKeysNow = keys;
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        putShapes(gl, atlasTex, img);
         shapeN = keys.length;
         draw(time());
       })
@@ -1080,7 +1077,7 @@ export function createTextureEngine(canvas) {
     uploadLayer(paint);
     uploadLayer(mask);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTex);
     preMips(!!rev);
     if (!ink || opts.mode !== 'ink' || mixed) {
       const u = rev ? rev.u : U;

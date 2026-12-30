@@ -1,5 +1,5 @@
 // Tamanho do que sai do Kata: uma escolha só, valendo pra todas as abas.
-// Imagem: o lado maior, em px. Vídeo: o formato escolhido na aba, com o lado
+// Imagem: a medida inteira aparece no botão. Vídeo: o formato escolhido na aba, com o lado
 // menor em 1080 (9:16 dá 1080×1920, 16:9 dá 1920×1080, 1:1 dá 1080×1080),
 // ou o tamanho da prévia, mais leve de gravar.
 import { hooks, isDesktop } from './desktop.js';
@@ -61,7 +61,18 @@ function save() {
 }
 
 export const getPngChoice = () => state.png;
-export const getPngSize = () => (typeof state.png === 'string' ? longFor(state.png, ratioNow()) : state.png);
+export const getPngSize = () => (typeof state.png === 'string' ? longFor(state.png, ratioNow()) : pngLong(state.png, ratioNow()));
+/** 1080 é o lado menor, como no vídeo e nas redes (9:16 dá 1080 × 1920); os outros são o maior. */
+export function pngLong(v, ratio) {
+  if (v !== 1080) return v;
+  const r = ratio > 0 ? Math.max(ratio, 1 / ratio) : 1;
+  return Math.min(PNG_MAX, Math.round(v * r));
+}
+/** As medidas que dá pra escolher nesta proporção, da menor pra maior, sem repetir. */
+export function pngChoices(ratio) {
+  const seen = new Set();
+  return PNG_SIZES.map((v) => ({ v, long: pngLong(v, ratio) })).filter(({ long }) => !seen.has(long) && seen.add(long)).sort((a, b) => a.long - b.long).map(({ v, long }) => ({ value: v, size: sizeFor(ratio, long) }));
+}
 export function setPngSize(v) {
   if (fits(v)) state.png = v;
   save();

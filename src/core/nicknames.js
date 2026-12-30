@@ -17,6 +17,15 @@ export const MODE_WORDS = {
 };
 // O que mora dentro de cada seção ou grupo do painel, mesmo fechado ou desligado:
 // a busca leva até a porta dele.
+// as ferramentas do Studio: a busca acha de qualquer aba e abre lá
+export const STUDIO_TOOLS = [
+  ['guides', ['Ruler e guides', 'Ruler and guides'], 'regua reguas ruler guia guias guide guides margem margin coluna columns grid snap medida 定規 ガイド グリッド'],
+  ['nodes', ['Nós', 'Nodes'], 'nos nodes grafo graph fio ligar conectar connect ノード'],
+  ['timeline', ['Timeline', 'Timeline'], 'linha do tempo keyframe keyframes animar animate animacao animation video タイムライン アニメーション'],
+  ['reel', ['Um estilo por frame', 'One style per frame'], 'frame quadro video fita trocar estilo フレーム 動画'],
+  ['stage', ['Modo palco', 'Stage mode'], 'apresentar present show ao vivo live projetor tela cheia ステージ'],
+  ['prefs', ['Configurações do Studio', 'Studio settings'], 'preferencias preferences settings unidade unidades units dpi 設定 単位'],
+];
 export const PLACE_WORDS = {
   camera: 'angulo angle vista view perspectiva perspective girar rotate lente lens 角度 視点 アングル',
   framing: 'posicao position tamanho size centralizar center mover move margem margin 位置 配置',

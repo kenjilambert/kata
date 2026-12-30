@@ -55,6 +55,9 @@ export function kit(L) {
   const fit = (t, room, s = T, w = 500) => {
     t = String(t);
     if (wide(t, s, w) <= room) return t;
+    // só não cabe porque foi aumentada: fica inteira e cresce até onde dá
+    const own = plain(t, s, w);
+    if (own <= room && own > 0 && L.caps) return L.caps.set(t, Math.min(L.caps.get(t) ?? 99, room / own)), t;
     let a = 0;
     let b = t.length;
     while (a < b) {
@@ -459,6 +462,13 @@ function gap(L) {
 }
 
 // ---- tempo ------------------------------------------------------------------
+/** Nome repartido em duas linhas parecidas; palavra única fica como está. */
+function halves(name) {
+  const w = String(name).split(/\s+/);
+  if (w.length < 2) return [String(name)];
+  const cuts = w.slice(1).map((_, i) => [w.slice(0, i + 1).join(' '), w.slice(i + 1).join(' ')]);
+  return cuts.reduce((a, b) => (Math.max(...b.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? b : a));
+}
 function lines(L, { area = false, stack = false, river = false } = {}) {
   const f = L.frame({ wide: 12, sort: 'none', time: true, rest: stack || river });
   const k = kit(L);
@@ -471,7 +481,13 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
   if (goalOn(L, river)) [lo, hi] = [Math.min(lo, L.o.goal), Math.max(hi, L.o.goal * 1.04)];
   const left = river ? 0 : k.axisRoom(lo, hi);
   const ends = S.length > 1 && S.length <= 6 && !stack && !river && P.w > 500 * u;
-  const right = ends ? Math.min(P.w * 0.38, maxOf(S.map((s) => k.wide(s.name, T, 700))) + T * 1.7) : T * 0.5;
+  // nome comprido ou aumentado: quebra em duas linhas e, se ainda não couber, encolhe; nunca corta
+  const endRoom = P.w * 0.38 - T * 1.7;
+  const tags = ends ? S.map((s) => (k.wide(s.name, T, 700) > endRoom ? halves(s.name) : [s.name])) : [];
+  const endWide = maxOf(tags.flat().map((t) => k.wide(t, T, 700)));
+  const endT = ends ? T * clamp(endRoom / Math.max(1, endWide), 0.45, 1) : T;
+  const endH = endT * 1.12 * (ends ? maxOf(S.map((s) => L.grow?.(s.name) || 1)) : 1);
+  const right = ends ? Math.min(endWide, endRoom) + T * 1.7 : T * 0.5;
   const box = { x0: P.x + left, x1: P.x + P.w - right, y0: P.y + T * 0.4, y1: P.y + P.h - T * 1.9 };
   const Y = river ? (v) => box.y1 - ((v - lo) / (hi - lo)) * (box.y1 - box.y0) : k.vScale(lo, hi, box);
   const X = (i) => box.x0 + (i / (n - 1)) * (box.x1 - box.x0);
@@ -524,13 +540,13 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
     if (goalOn(L)) goalLine(L, k, [box.x0, Y(L.o.goal), box.x1, Y(L.o.goal)]);
     if (ends) {
       // nomes na ponta da linha, sem encostar
-      const list = S.map((s) => ({ s, y: Y(s.vals.findLast((v) => v != null) ?? lo) })).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].y, list[i - 1].y + T * 1.25);
-      const over = list.at(-1).y - (box.y1 + T * 0.3);
-      if (over > 0) for (let i = list.length - 1, lim = box.y1 + T * 0.3; i >= 0; i--, lim -= T * 1.25) list[i].y = Math.min(list[i].y, lim);
-      list.forEach(({ s, y }) => {
+      const list = S.map((s, i) => ({ s, tag: tags[i], y: Y(s.vals.findLast((v) => v != null) ?? lo) })).sort((a, b) => a.y - b.y);
+      const step = (a, b) => ((a.tag.length + b.tag.length) / 2) * endH + T * 0.13;
+      for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].y, list[i - 1].y + step(list[i - 1], list[i]));
+      for (let i = list.length - 1, lim = box.y1 + T * 0.3 - ((list.at(-1).tag.length - 1) * endH) / 2; i >= 0; i--) (list[i].y = Math.min(list[i].y, lim)), i && (lim = list[i].y - step(list[i - 1], list[i]));
+      list.forEach(({ s, tag, y }) => {
         L.push({ k: 'dot', x: box.x1 + T * 0.85, y, r: T * 0.3, c: s.ci, solid: true });
-        k.text(box.x1 + T * 1.35, y, k.fit(s.name, right - T * 1.3, T, 700), { b: 'm', w: 700, c: 'fg' });
+        tag.forEach((t, i) => k.text(box.x1 + T * 1.35, y + (i - (tag.length - 1) / 2) * endH, k.fit(t, right - T * 1.3, endT, 700), { s: endT, b: 'm', w: 700, c: 'fg' }));
       });
     } else if (S.length > 1) L.legend = S.map((s) => ({ name: s.name, c: s.ci }));
   }
@@ -2175,11 +2191,12 @@ export function layout(q) {
   const inner = { ...P };
   const nameAt = table.rows.length > 3000 ? rolesOf(table, q.map).name : -1;
   const huge = nameAt >= 0 && table.cols[nameAt].type === 'text';
+  const caps = new Map(); // até quanto cada nome aumentado pode crescer
   const run = (box) => {
     const L = {
       chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, day, month,
       pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
-      out: [], legend: null, scale: null, note: '', miss: '',
+      caps, out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
       no: (why) => void (L.miss = why),
       // uma peça dentro de outra
@@ -2324,7 +2341,7 @@ export function layout(q) {
   else if (!lost.length || !(x.k === 'text' && lost.some((b) => b.x === x.x && Math.abs(b.y - x.y) < 4 * x.s))) marks.push(x);
   for (const x of near) marks.push(x);
   if (q.edits) dressPieces(marks, q.edits, q.symbols || []);
-  dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName });
+  dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName, measure: m, caps, W, H });
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
   // alinhar mexe dentro da coluna dos textos irmãos, sem cair em cima do desenho
   const span1 = (x) => m(x.t, x.s, x.w || 500, x.tk);

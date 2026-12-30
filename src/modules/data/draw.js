@@ -79,6 +79,7 @@ export function inks(background, colors) {
 export function draw(ctx, S) {
   const { W, H, ink, u } = S;
   // o acabamento passa na arte; a letra pode vir depois, limpa, por cima
+  let V3 = false; // em 3D, nome coberto passa pra frente (ver space.js)
   const isText = (m) => m.k === 'text' || m.k === 'plate' || !!m.crisp;
   const mine = (m) => !m.ghost && (!S.only || isText(m) === (S.only === 'text'));
   const marks = S.marks.filter(mine);
@@ -665,6 +666,7 @@ export function draw(ctx, S) {
     else if (m.k === 'fig') fig(m, e);
     else if (m.k === 'optic') optic(m, e);
   };
+  V3 = !!S.space;
   const V = S.space && S.only ? { ...S.space, order: S.space.order.filter(mine) } : S.space;
   // símbolo maior que a célula: primeiro todos os chãos, depois os símbolos
   const huge = !V && marks.some((m) => m.k === 'glyph' && (m.size > 1 || m.rot));
@@ -879,6 +881,7 @@ export function draw(ctx, S) {
     ctx.restore();
   }
   function text(m, e) {
+    if (V3 && m.gone) return;
     const s = m.s;
     const type = m.f || (m.role === 'title' && S.titleFont ? S.titleFont : S.font);
     ctx.font = `${m.w || 500} ${s}px ${type}`;
@@ -910,7 +913,7 @@ export function draw(ctx, S) {
       ctx.fillStyle = col;
       ctx.globalAlpha = al * e;
     }
-    if (m.halo) {
+    if (m.halo || (V3 && m.lit)) {
       // contorno da cor do fundo: lê em cima do mapa sem tapar o mapa
       const paint = ctx.fillStyle;
       ctx.strokeStyle = ink.bg;

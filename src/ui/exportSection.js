@@ -4,20 +4,24 @@ import { getLang, words, dateLang } from '../core/i18n.js';
 import { createSection } from './controls/section.js';
 import { createSegmented } from './controls/segmented.js';
 import { createButton } from './controls/button.js';
+import { createStepper } from './controls/stepper.js';
+import { downloadBlob } from '../core/export.js';
 import { createToggleSwitch } from './controls/toggleSwitch.js';
 import { paintImageName } from './dock.js';
 import { IMAGE_TYPES, imageType, setImageType, isClear, setClear } from '../core/saveImage.js';
 import { showToast } from './toast.js';
-import { PNG_SIZES, PRINT_SIZES, PNG_MAX, getPngSize, getPngChoice, setPrintRatio, setPngSize, getVideoMode, setVideoMode, sizeFor, videoSize } from '../core/exportSize.js';
+import { pngChoices, PRINT_SIZES, PNG_MAX, getPngSize, getPngChoice, setPrintRatio, setPngSize, getVideoMode, setVideoMode, sizeFor, videoSize } from '../core/exportSize.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 import { projectRow } from './projectRow.js';
 
 const L = {
-  pt: { paper: 'Tamanho pra imprimir', sheet: (n) => `Cabe inteira numa folha ${n}`, dpi: 'em 300 dpi', loop: (n) => `${n} s, volta pro começo sem corte`, clearHint: 'O fundo sai do arquivo. Aqui ele continua, pra você ver a arte.', sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda de qualidade.', t_jpg: 'O mais leve pra mandar e postar. Sem transparência: o fundo volta.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', vector: 'Vetor (SVG)', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
-  en: { paper: 'Print size', sheet: (n) => `Fits whole on an ${n} sheet`, dpi: 'at 300 dpi', loop: (n) => `${n} s, loops back with no cut`, clearHint: 'The background leaves the file. It stays here so you can see the piece.', sizeTop: 'The most this device can handle.', material: '3D material', type: 'Image type', t_png: 'No quality loss.', t_jpg: 'The lightest to send and post. No transparency: the background comes back.', t_webp: 'Light and transparent, good for websites.', clear: 'Transparent background', title: 'Export', vector: 'Vector (SVG)', yours: 'What you make is yours. Use it in paid work, no credit needed.', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
+  pt: { paper: 'Tamanho pra imprimir', sheet: (n) => `Cabe inteira numa folha ${n}`, dpi: 'em 300 dpi', loop: (n) => `${n} s, volta pro começo sem corte`, clearHint: 'O fundo sai do arquivo. Aqui ele continua, pra você ver a arte.', sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda de qualidade.', t_jpg: 'O mais leve pra mandar e postar. Sem transparência: o fundo volta.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', vector: 'Vetor (SVG)', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', object: 'Levar pro Objeto', share: 'Compartilhar', shareNow: 'A imagem está pronta', shareGo: 'Compartilhar agora', secs: 'Duração do vídeo', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
+  en: { paper: 'Print size', sheet: (n) => `Fits whole on an ${n} sheet`, dpi: 'at 300 dpi', loop: (n) => `${n} s, loops back with no cut`, clearHint: 'The background leaves the file. It stays here so you can see the piece.', sizeTop: 'The most this device can handle.', material: '3D material', type: 'Image type', t_png: 'No quality loss.', t_jpg: 'The lightest to send and post. No transparency: the background comes back.', t_webp: 'Light and transparent, good for websites.', clear: 'Transparent background', title: 'Export', vector: 'Vector (SVG)', yours: 'What you make is yours. Use it in paid work, no credit needed.', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', object: 'Send to Object', share: 'Share', shareNow: 'The image is ready', shareGo: 'Share now', secs: 'Video length', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
 const tl = (k) => words(L)[k];
 let collapsed = null; // a pessoa ainda não abriu nem fechou
+const onPhone = () => matchMedia('(max-width: 768px)').matches && matchMedia('(pointer: coarse)').matches;
+const canShare = () => !!navigator.share && !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.png', { type: 'image/png' })] });
 
 /**
  * @param {object} o
@@ -25,6 +29,7 @@ let collapsed = null; // a pessoa ainda não abriu nem fechou
  * @param {boolean} [o.png]         mostra o tamanho da imagem (padrão: sim)
  * @param {boolean} [o.video]       mostra o tamanho do vídeo
  * @param {(long: number) => Promise<Blob>} [o.toTexture]  PNG pra levar pra Textura
+ * @param {[number, (s: number) => void] | null} [o.length]  duração do vídeo, em segundos, e quem guarda
  * @param {string} [o.from]         a própria aba (não leva pra ela mesma)
  * @param {boolean} [o.clear]       mostra o Fundo transparente (a aba salva com { cut: true })
  * @param {() => [number[], string] | false} [o.fixed]  tamanho decidido pela aba, com o aviso
@@ -41,12 +46,27 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
   const paints = [];
   if (png) {
     const h = hint();
-    const seg = createSegmented({
-      label: tl('png'),
-      options: PNG_SIZES.map((v) => ({ value: v, label: `${v} px` })),
-      value: getPngChoice(),
-      onChange: (v) => (setPngSize(v), paper?.setValue(v), paint()),
-    });
+    // o botão diz a medida inteira; mudou o formato, mudam os botões
+    let seg = null;
+    let shape = '';
+    const sizes = () => {
+      const list = pngChoices(ratio());
+      const key = JSON.stringify(list);
+      if (seg && key === shape) return;
+      shape = key;
+      const now = getPngSize();
+      const same = list.find((c) => c.value === getPngChoice()) || (typeof getPngChoice() === 'number' && list.find((c) => Math.max(...c.size) === now));
+      const next = createSegmented({
+        label: tl('png'),
+        options: list.map((c) => ({ value: c.value, label: c.size.join(' × ') })),
+        value: same ? same.value : getPngChoice(),
+        onChange: (v) => (setPngSize(v), paper?.setValue(v), paint()),
+      });
+      if (seg) next.el.hidden = seg.el.hidden, seg.el.replaceWith(next.el);
+      seg = next;
+    };
+    setPrintRatio(ratio);
+    sizes();
     // papel: a arte inteira dentro da folha, já na conta de 300 pontos por polegada
     const paper = PRINT_SIZES.length ? createSegmented({
       label: tl('paper'),
@@ -58,6 +78,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     function paint() {
       // a aba manda no tamanho (Studio com a folha livre)
       const own = fixed?.();
+      sizes();
       seg.el.hidden = !!own;
       if (paper) paper.el.hidden = !!own;
       const top = !own && PNG_MAX < 8192 && getPngSize() === PNG_MAX ? '. ' + tl('sizeTop') : '';
@@ -104,10 +125,42 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
       onChange: (v) => (setVideoMode(v), paint()),
     });
     paints.push(paint);
-    els.push(seg.el, ...(length ? [length] : []), h);
+    const long = Array.isArray(length)
+      ? createStepper({ label: tl('secs'), min: 1, max: 30, step: 1, value: Math.min(30, Math.max(1, Math.round(length[0]))), formatValue: (v) => `${v} s`, onChange: (v) => (length[1](v), paint()) }).el
+      : length;
+    els.push(seg.el, ...(long ? [long] : []), h);
   }
   let busy = false;
-  for (const target of toTexture && from !== 'texture' ? ['texture'] : []) {
+  // no celular a imagem vai direto pro app da pessoa
+  if (toTexture && onPhone() && canShare()) {
+    const b = createButton({
+      label: tl('share'),
+      variant: 'primary',
+      onClick: async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          const blob = await toTexture(getPngSize());
+          if (!blob) return;
+          const file = new File([blob], 'kata.png', { type: 'image/png' });
+          const go = () => navigator.share({ files: [file] });
+          await go().catch((err) => {
+            if (err?.name === 'AbortError') return;
+            // o preparo demorou e o toque já não vale mais: um toque novo resolve
+            showToast(tl('shareNow'), { duration: 15000, actions: [[tl('shareGo'), () => go().catch((e) => e?.name !== 'AbortError' && downloadBlob(blob, 'kata.png'))]] });
+          });
+        } catch (err) {
+          if (err?.quiet) return;
+          console.error(err);
+          showToast(tl('fail'), { kind: 'error' });
+        } finally {
+          busy = false;
+        }
+      },
+    });
+    els.unshift(b.el);
+  }
+  for (const target of toTexture ? ['texture', 'object'].filter((k) => k !== from) : []) {
     const b = createButton({
       label: tl(target),
       onClick: async () => {

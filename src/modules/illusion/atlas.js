@@ -49,6 +49,29 @@ export async function maskCell(url, S) {
   return c;
 }
 
+/**
+ * Sobe as formas pra placa, uma camada pra cada. Numa folha só, a casa pequena
+ * pegava um fiapo da forma do lado: riscos finos entre as casas.
+ */
+export function putShapes(gl, tex, canvas) {
+  const S = canvas ? canvas.width / ATLAS_GRID : 1;
+  const n = canvas ? ATLAS_MAX : 1;
+  const all = new Uint8Array(S * S * n * 4);
+  if (canvas) {
+    const x = canvas.getContext('2d');
+    for (let i = 0; i < n; i++) all.set(x.getImageData((i % ATLAS_GRID) * S, Math.floor(i / ATLAS_GRID) * S, S, S).data, i * S * S * 4);
+  }
+  const T = gl.TEXTURE_2D_ARRAY;
+  gl.bindTexture(T, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage3D(T, 0, gl.RGBA, S, S, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, all);
+  gl.generateMipmap(T);
+  gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
 export async function buildAtlas(keys, defs = SHAPES, S = ATLAS_CELL, forms = formsNow()) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S * ATLAS_GRID;

@@ -1,9 +1,10 @@
 // Um "canvas" que escreve SVG: recebe as mesmas chamadas de Canvas 2D que as
 // abas usam pra desenhar as formas e devolve o arquivo vetorial.
+import { letterPath } from './letterCurves.js';
 const n = (v) => String(Math.round(v * 100) / 100);
 
 const RGBA = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/;
-export function createSvgContext(width, height) {
+export function createSvgContext(width, height, { curves = false } = {}) {
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [];
   let d = '';
@@ -99,15 +100,17 @@ export function createSvgContext(width, height) {
       const keep = ctx.fillStyle;
       ctx.fillStyle = ctx.strokeStyle;
       ctx.fillText(text, x, y);
-      out.push(out.pop().replace('<text ', `<text stroke="${ctx.strokeStyle}" stroke-width="${n(ctx.lineWidth)}" stroke-linejoin="round" `));
+      out.push(out.pop().replace(/^<(text|path) /, (_, tag) => `<${tag} stroke="${ctx.strokeStyle}" stroke-width="${n(ctx.lineWidth)}" stroke-linejoin="round" `));
       ctx.fillStyle = keep;
       void k;
     },
-    // letra de verdade, editável no Figma e no Illustrator
+    // em curva, abre igual em qualquer programa; ou letra de verdade, editável
     fillText(text, x, y) {
       flush();
       const f = ctx.font.match(/^(\d+) ([\d.]+)px (.+)$/) || [0, '400', '16', 'sans-serif'];
       const a = { center: 'middle', right: 'end' }[ctx.textAlign];
+      const line = curves && letterPath(text, { weight: f[1], size: +f[2], family: f[3], align: ctx.textAlign, spacing: parseFloat(ctx.letterSpacing) || 0 });
+      if (line) return void out.push(`<path fill="${ctx.fillStyle}"${ctx.globalAlpha < 1 ? ` fill-opacity="${n(ctx.globalAlpha)}"` : ''} d="${line.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a, b) => pt(x + +a, y + +b))}"/>`);
       out.push(`<text transform="matrix(${[m[0], m[1], m[2], m[3]].map((v) => String(Math.round(v * 1e4) / 1e4)).join(' ')} ${pt(x, y)})" fill="${ctx.fillStyle}"${ctx.globalAlpha < 1 ? ` fill-opacity="${n(ctx.globalAlpha)}"` : ''} font-family="${f[3].replace(/"/g, "'")}" font-weight="${f[1]}" font-size="${n(+f[2])}"${a ? ` text-anchor="${a}"` : ''}${parseFloat(ctx.letterSpacing) ? ` letter-spacing="${n(parseFloat(ctx.letterSpacing))}"` : ''} xml:space="preserve">${esc(text)}</text>`);
     },
     translate: (x, y) => mul([1, 0, 0, 1, x, y]),

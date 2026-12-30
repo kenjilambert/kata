@@ -7,7 +7,7 @@ import { leave } from './motion.js';
 import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
 import { keepProject, askProject, projectWord } from './projectRow.js';
-import { EFFECT_WORDS, CHART_WORDS, PLACE_WORDS, alike } from '../core/nicknames.js';
+import { EFFECT_WORDS, CHART_WORDS, PLACE_WORDS, STUDIO_TOOLS, alike } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { macKeys } from '../core/keys.js';
 
@@ -180,14 +180,16 @@ function controlsHere() {
 }
 
 // efeito do Studio achado de outra aba: abre o Studio e põe o efeito lá
-async function putInStudio(id) {
+async function putInStudio(id, kind = 'effects') {
   openTab('studio');
   for (let i = 0; i < 100; i++) {
     await new Promise((r) => setTimeout(r, 100));
-    const fx = currentActions()?.effects?.().find((e) => e.id === id);
+    const fx = currentActions()?.effects && currentActions()[kind]?.().find((e) => e.id === id);
     if (fx) return fx.run();
   }
 }
+// e as ferramentas dele também: a régua, os Nós, a Timeline
+const studioTools = () => (currentActions()?.effects ? [] : STUDIO_TOOLS.filter(([id]) => !matchMedia('(max-width: 768px)').matches || id === 'nodes' || id === 'reel').map(([id, n, words]) => ({ name: pick(n), note: 'Studio', words, late: true, run: () => putInStudio(id, 'tools') })));
 async function studioEffects() {
   const { EFFECTS, GROUPS } = await import('../modules/studio/effects.js');
   const nm = (n) => pick(n) || '';
@@ -230,7 +232,7 @@ export function openFind() {
   closeMenu?.();
   const groups = [
     [tl('modes'), modesOf().map((m) => ({ ...m, run: () => openTab(m.id) }))],
-    [tl('doing'), [...doable(), ...(currentActions()?.tools?.() || []), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
+    [tl('doing'), [...doable(), ...(currentActions()?.tools?.() || []), ...studioTools(), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
     [tl('here'), controlsHere()],
     // só aparecem depois de escrever: são dezenas
     [tl('charts'), [], true],

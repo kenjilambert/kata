@@ -163,7 +163,8 @@ uniform vec2 uRes;
 uniform float uCell;
 uniform sampler2D uSep;
 uniform float uSepK;      // pixels da separação por pixel do quadro
-uniform sampler2D uAtlas;
+precision mediump sampler2DArray;
+uniform sampler2DArray uAtlas; // uma camada por forma
 uniform sampler2D uPaint;
 uniform int uWhere;       // 0 tudo, 1 só fora da pintura, 2 só dentro
 uniform int uShapeN;
@@ -186,8 +187,7 @@ float shapeMask(vec2 c, float k, float rq, float f) {
   if (max(abs(c.x), abs(c.y)) > 0.5) return 0.0;
   if (uShapeN < 1) return step(length(c), 0.45);
   c = clamp(c + 0.5, 0.012, 0.988);
-  float g = f * 0.25;
-  float m = textureGrad(uAtlas, (vec2(mod(k, 4.0), floor(k / 4.0)) + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
+  float m = textureGrad(uAtlas, vec3(c, k), vec2(f, 0.0), vec2(0.0, f)).a;
   // forma maior que o desenho guardado: a borda continua dura
   return clamp((m - 0.5) * max(1.0, 0.012 / f) + 0.5, 0.0, 1.0);
 }

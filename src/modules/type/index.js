@@ -213,6 +213,7 @@ export const typeState = {
   motion: 'none',
   amount: 40,
   speed: 'medium',
+  secs: 0, // segundos de uma volta; 0 segue a velocidade
   curveMove: false,
   marquee: false,
   hover: 'off',
@@ -261,7 +262,7 @@ const PRESETS = [
 const RANGES = {
   ...FINISH_RANGES,
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
-  glow: [0, 300], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 300], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], seed: [1, 996],
+  glow: [0, 300], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 300], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], secs: [0, 30], seed: [1, 996],
 };
 const ENUMS = {
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
@@ -441,7 +442,7 @@ export const typeModule = {
         text: text(),
         wordList: wordText(),
         cell: S.cell * dpr(),
-        speed: SPEEDS[S.speed] ?? 1,
+        speed: S.secs ? 6 / S.secs : SPEEDS[S.speed] ?? 1,
         fontRev,
         letters: structuredClone(S.letters),
         selLetter: sel,
@@ -1025,7 +1026,7 @@ export const typeModule = {
       // a velocidade vale também pro letreiro e pra curva andando (mesma regra do motor)
       const falling = S.motion === 'fall'; // a pilha é fixa: curva e fileiras ficam paradas
       const travels = S.words && parseWords(wordText()).length > 1;
-      if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove) || (S.sliceN > 1 && S.sliceMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed' }));
+      if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove) || (S.sliceN > 1 && S.sliceMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed', rebuild: true, after: () => (S.secs = 0) }));
       if (S.curve !== 'none' && !falling) motEls.push(toggle('curveMove', true));
       if (S.repeat && !falling) motEls.push(toggle('marquee', true));
       if (S.sliceN > 1 && !falling) motEls.push(toggle('sliceMove', true));
@@ -1050,7 +1051,7 @@ export const typeModule = {
           return res.blob;
         },
       });
-      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo, seconds: () => engine.period() });
+      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => pngBlob(long, { opaque: true }), extra: clearVideo, seconds: () => engine.period(), length: travels ? null : [S.secs || 6 / (SPEEDS[S.speed] ?? 1), (v) => ((S.secs = v), update())] });
       sidebar.appendChild(exportSec.el);
 
       // dock

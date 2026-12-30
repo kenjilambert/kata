@@ -145,9 +145,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     sideIcons.set(mod.id, b);
   });
 
+  // um só por vez: o ícone clicado some debaixo do mouse e não avisa que ele saiu
   function link(id, on) {
-    sideIcons.get(id)?.classList.toggle('is-linked', on);
-    tiles.find((x) => x.mod.id === id)?.b.classList.toggle('is-linked', on);
+    for (const [k, b] of sideIcons) b.classList.toggle('is-linked', on && k === id);
+    for (const { mod, b } of tiles) b.classList.toggle('is-linked', on && mod.id === id);
   }
 
   // A ordem dos modos é sempre a mesma, a da grade: quem vem antes do aberto fica
@@ -234,6 +235,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKey, true);
     } else {
+      link('', false);
       nav.classList.remove('open', 'settled');
       panel.classList.remove('open');
       syncTick();
@@ -316,6 +318,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       layoutSides();
       paintIcons(true);
     }
+    link('', false);
     tiles.forEach(({ mod: m, b }) => {
       const on = m === mod;
       b.classList.toggle('active', on);

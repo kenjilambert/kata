@@ -10,7 +10,7 @@
 import { drawWhole } from '../../core/bigCanvas.js';
 import { steadyRecorder } from '../../core/film.js';
 import { buildSequence, driftRoles, themeColors } from './sequence.js';
-import { atlasKeys, buildAtlas } from './atlas.js';
+import { atlasKeys, buildAtlas, putShapes } from './atlas.js';
 import { formsKey } from '../../core/shapeForm.js';
 // tamanho de cada forma na imagem: grande, pra curva seguir lisa bem de perto
 const ATLAS_PX = globalThis.matchMedia?.('(max-width: 768px)').matches ? 256 : 512;
@@ -44,7 +44,8 @@ uniform vec3 uInk;
 uniform vec3 uLight;
 uniform vec3 uDriftBg;
 uniform vec3 uDriftBody;
-uniform sampler2D uAtlas;
+precision mediump sampler2DArray;
+uniform sampler2DArray uAtlas; // uma camada por forma
 uniform int uShapeN;
 uniform int uShapes;
 uniform float uSeed;
@@ -134,8 +135,8 @@ float hash(vec2 p) {
 vec4 J;
 vec4 jp;
 const float ATLAS = ${ATLAS_PX}.0;
-float shapeAt(vec2 cell, vec2 c, vec2 dx, vec2 dy) {
-  return textureGrad(uAtlas, (cell + clamp(c, 0.004, 0.996)) * 0.25, dx * 0.25, dy * 0.25).a;
+float shapeAt(float k, vec2 c, vec2 dx, vec2 dy) {
+  return textureGrad(uAtlas, vec3(clamp(c, 0.004, 0.996), k), dx, dy).a;
 }
 // a partir do centro: dr é o que a casa anda pra fora, dt em volta
 void polar(vec2 p, vec2 dr, vec2 dt) {
@@ -154,26 +155,24 @@ float maskK(vec2 l, float k, float rq, float f) {
   else if (rq == 2.0) c = -c;
   else if (rq == 3.0) { c = vec2(c.y, -c.x); jx = vec2(jx.y, -jx.x); jy = vec2(jy.y, -jy.x); }
   c = clamp(c + 0.5, 0.004, 0.996);
-  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
   if (dot(J, J) > 0.0) {
     // a casa estica mais pra um lado que pro outro: a borda segue a curva da
     // distorção. n é pra onde a borda aponta; w, quanto da casa cabe num
     // pixel andando pra lá; W, a largura da rampa que a imagem devolve
     jx /= uShapeSize;
     jy /= uShapeSize;
-    float a = shapeAt(cell, c, jx, jy);
+    float a = shapeAt(k, c, jx, jy);
     if (a > 0.002 && a < 0.998) {
       float W = max(1.0 / ATLAS, max(length(jx), length(jy)));
       vec2 e = vec2(W * 0.5, 0.0);
-      vec2 n = vec2(shapeAt(cell, c + e.xy, jx, jy) - shapeAt(cell, c - e.xy, jx, jy), shapeAt(cell, c + e.yx, jx, jy) - shapeAt(cell, c - e.yx, jx, jy));
+      vec2 n = vec2(shapeAt(k, c + e.xy, jx, jy) - shapeAt(k, c - e.xy, jx, jy), shapeAt(k, c + e.yx, jx, jy) - shapeAt(k, c - e.yx, jx, jy));
       n /= max(length(n), 1e-4);
       float w = length(vec2(dot(n, jx), dot(n, jy)));
       a = clamp((a - 0.5) * W / max(w, W * 0.04) + 0.5, 0.0, 1.0);
     }
     return a;
   }
-  float g = f * 0.25;
-  float a = textureGrad(uAtlas, (cell + c) * 0.25, vec2(g, 0.0), vec2(0.0, g)).a;
+  float a = textureGrad(uAtlas, vec3(c, k), vec2(f, 0.0), vec2(0.0, f)).a;
   // casa maior que a imagem da forma: a borda viraria uma rampa borrada;
   // aperta pra ~1 pixel (igual a antes quando não está ampliada)
   float tpp = f * ATLAS / uShapeSize; // forma menor que a casa: mais texels por pixel
@@ -625,8 +624,7 @@ float hiddenDepth(vec2 p) {
   vec2 l = c * 0.5 + 0.5;
   if (l.x < 0.0 || l.y < 0.0 || l.x > 1.0 || l.y > 1.0 || uShapeN < 1) return 0.0;
   float k = mod(float(uHidden), float(uShapeN));
-  vec2 cell = vec2(mod(k, 4.0), floor(k / 4.0));
-  return textureLod(uAtlas, (cell + clamp(l, 0.01, 0.99)) * 0.25, 1.5).a;
+  return textureLod(uAtlas, vec3(clamp(l, 0.01, 0.99), k), 1.5).a;
 }
 vec3 stereo(vec2 p) {
   float aspect = uRes.x / min(uRes.x, uRes.y);
@@ -1423,8 +1421,7 @@ void main() {
     vec2 lc = (fc - 0.5 * uRes) / (uCutS * mn) + 0.5;
     float inside = 0.0;
     if (lc.x > 0.0 && lc.x < 1.0 && lc.y > 0.0 && lc.y < 1.0) {
-      vec2 cell = vec2(mod(uCutK, 4.0), floor(uCutK / 4.0));
-      inside = textureLod(uAtlas, (cell + clamp(vec2(lc.x, 1.0 - lc.y), 0.004, 0.996)) * 0.25, 0.0).a;
+      inside = textureLod(uAtlas, vec3(clamp(vec2(lc.x, 1.0 - lc.y), 0.004, 0.996), uCutK), 0.0).a;
       // a forma ampliada muitas vezes: borda de ~1 pixel, não uma rampa
       float tpp = ${ATLAS_PX}.0 / (uCutS * mn);
       if (tpp < 1.0) inside = clamp((inside - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
@@ -1521,8 +1518,7 @@ void main() {
     c = c / (uMixN > 1.5 ? 1.0 : 0.94) + 0.5;
     float m = 0.0;
     if (c.x > 0.0 && c.y > 0.0 && c.x < 1.0 && c.y < 1.0) {
-      vec2 cell = vec2(mod(uMixK, 4.0), floor(uMixK / 4.0));
-      m = textureLod(uAtlas, (cell + clamp(vec2(c.x, 1.0 - c.y), 0.004, 0.996)) * 0.25, 0.0).a;
+      m = textureLod(uAtlas, vec3(clamp(vec2(c.x, 1.0 - c.y), 0.004, 0.996), uMixK), 0.0).a;
       float tpp = ${ATLAS_PX}.0 * uMixN / mnR;
       if (tpp < 1.0) m = clamp((m - 0.5) / max(tpp, 0.04) + 0.5, 0.0, 1.0);
     }
@@ -1953,8 +1949,7 @@ export function createIllusionEngine(canvas) {
   // imagem das formas (atlas.js); refeita só quando as formas do tema mudam
   const tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  putShapes(gl, tex);
   let atlasKey = '';
   let shapeN = 0;
   let atlasJob = 0;
@@ -1967,13 +1962,8 @@ export function createIllusionEngine(canvas) {
     buildAtlas(keys, defs || undefined, ATLAS_PX)
       .then((img) => {
         if (job !== atlasJob || !gl) return;
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.activeTexture(gl.TEXTURE0);
+        putShapes(gl, tex, img);
         shapeN = keys.length;
         draw(time());
       })

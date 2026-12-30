@@ -240,7 +240,9 @@ void main(){
   if(uAdj[6]!=0.||uAdj[7]>0.){ float R=uAdj[7]>0.?uAdj[7]*uAdj[7]*.07+.001:.004; vec2 rr=vec2(R/uLA,R); float bl=max(lo,log2(max(1.,R*th*.45))); vec4 m=vec4(0.); for(int i=0;i<16;i++){ float f=float(i)+.5, r=sqrt(f/16.), an=f*2.39996; m+=textureLod(uL,q+vec2(cos(an),sin(an))*r*rr,bl); } m/=16.; if(uAdj[7]>0.) t=m; if(uAdj[6]>0.) t.rgb=clamp(t.rgb+(t.rgb-(uAdj[7]>0.?textureLod(uL,q,bl+2.):m).rgb)*uAdj[6]*2.2,0.,1.); }
   // textura: o contraste entre o ponto e a região em volta
   if(uAdj[12]!=0.){ float bl=max(lo,log2(max(1.,th*.03))); vec2 e2=vec2(.022/uLA,.022); vec3 m=(textureLod(uL,q+e2,bl).rgb+textureLod(uL,q-e2,bl).rgb+textureLod(uL,q+vec2(e2.x,-e2.y),bl).rgb+textureLod(uL,q+vec2(-e2.x,e2.y),bl).rgb)*.25; float g=lum(t.rgb); t.rgb=clamp(t.rgb+(g-lum(m))*uAdj[12]*1.5*(1.-abs(2.*g-1.)*.6),0.,1.); }
-  vec2 e=step(vec2(0.),q)*step(q,vec2(1.)); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
+  // na beirada da folha, a conta quebrada deixava um fio de fundo aparecer
+  vec2 rim=any(lessThan(min(vUv,1.-vUv)*uRes,vec2(1.6)))?1.5/(uRes.y*h*vec2(uLA,1.)*uStr):vec2(0.);
+  vec2 e=step(-rim,q)*step(q,1.+rim); float a=t.a*e.x*e.y*cq.x*cq.y; vec3 c=t.a>0.?t.rgb/max(t.a,.004):t.rgb;
   if(uKey>0.) a*=textureLod(uCut,q,0.).r;
   // o reflexo do pano na beirada: baixa o canal que manda na cor tirada
   if(uKt.x>0.){ a*=keyed(c); if(uKc.g>=max(uKc.r,uKc.b)) c.g=min(c.g,max(c.r,c.b)); else if(uKc.b>=max(uKc.r,uKc.g)) c.b=min(c.b,max(c.r,c.g)); }

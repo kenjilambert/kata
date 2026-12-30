@@ -8,6 +8,7 @@ import { spaceOf, outlineOf } from './space.js';
 import { SPACE } from './state.js';
 import { loadGeo, geoReady } from './geo.js';
 import { createSvgContext } from '../../core/svgContext.js';
+import { svgTextLive } from '../../core/letterCurves.js';
 import { createFinish2D, finishOn, FINISH_PLACE, FINISH_ZERO } from '../../core/finish.js';
 import { steadyRecorder } from '../../core/film.js';
 import { sizeFor } from '../../core/exportSize.js';
@@ -235,7 +236,7 @@ export function createDataEngine(canvas) {
     const P = m.at === undefined && page ? page : build(o, m.at);
     if (P.miss) throw new Error('sem gráfico');
     const [w, h] = sizeFor(o.ratio, 2000);
-    const g = createSvgContext(w, h);
+    const g = createSvgContext(w, h, { curves: !svgTextLive() });
     paint(g, w, h, o, P, m, { clear });
     return g.toBlob();
   }

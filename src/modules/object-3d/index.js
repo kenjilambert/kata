@@ -47,6 +47,7 @@ import { createSpan } from '../../ui/controls/span.js';
 import { readScan } from '../../core/scanFile.js';
 import { scanSource, scanSections, scanWord, isScanFile } from './scanPanel.js';
 import { canScanLive, scanLive } from './live.js';
+import { takePendingImage } from '../../core/gallery.js';
 import { photos, setPhoto, clearPhoto, hasPhotos, sourceFor, cropRect } from './photo.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { BUILTIN_PRESETS, snapshot, applyPreset, migrateState, loadSaved, storeSaved, presetFromHash, HASH_KEY } from './presets.js';
@@ -2348,7 +2349,7 @@ export const objectModule = {
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
       pngBtn = createButton({ label: tl('png'), variant: 'primary', onClick: savePng });
-      exportSec = createExportSection({ ratio, video: true, toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint')), ...createClearVideo({ name: () => `kata-objeto-${S.shape}`, seconds: clearSecs, loops: () => !!engine.loopPeriod(), locked: () => engine.isRecording() || engine.isStopping(), run: recordClear })] });
+      exportSec = createExportSection({ ratio, video: true, from: 'object', toTexture: (long) => engine.exportPNG(long), extra: [hint(tl('loopHint')), ...createClearVideo({ name: () => `kata-objeto-${S.shape}`, seconds: clearSecs, loops: () => !!engine.loopPeriod(), locked: () => engine.isRecording() || engine.isStopping(), run: recordClear })] });
       const luckyBtn = createButton({ label: tl('lucky'), onClick: () => lucky() });
       sidebar.appendChild(panelTab === 'bg' ? bgPane : objPane);
       sidebar.appendChild(exportSec.el);
@@ -2671,6 +2672,9 @@ export const objectModule = {
     });
 
     // atalho pra testes/automação: window.__kataObject
+    // veio de "Levar pro Objeto" em outra aba: vira a foto do cubo
+    const sent = takePendingImage('object');
+    if (sent) usePhotos([sent]);
     window.__kataObject = { state: S, engine, update, buildSidebar, layout, loadModelFile: loadObjFile, loadScanFiles };
     cleanupCombos = () => destroyers.forEach((d) => d());
   },
