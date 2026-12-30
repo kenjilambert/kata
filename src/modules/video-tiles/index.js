@@ -771,7 +771,7 @@ export const videoTilesModule = {
         resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
-          min: 5,
+          min: 15,
           max: 300,
           step: 1,
           soft: true,
@@ -827,12 +827,13 @@ export const videoTilesModule = {
       ];
       // o enquadramento: na imagem, arrastar muda de lugar e a rodinha dá zoom
       const spot = (k) => ({ min: 0, max: 100, step: 1, value: Math.round(videoState[k] * 100), def: 50, unit: '%' });
-      zoomBar = createSlider({ label: tl('zoom'), min: 100, max: 800, step: 1, soft: true, def: 100, value: Math.round(videoState.zoom * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.zoom = v / 100), view.paint(), applyOptionsAndMaybePalette()) });
+      zoomBar = createSlider({ label: tl('zoom'), min: 100, max: 800, step: 1, soft: true, def: 100, value: Math.round(videoState.zoom * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.zoom = v / 100), view.paint(), freePlace(), applyOptionsAndMaybePalette()) });
       placePad = createPad({ label: tl('place'), x: spot('panX'), y: spot('panY'), down: true, onChange: (x, y) => ((videoState.panX = x / 100), (videoState.panY = y / 100), applyOptionsAndMaybePalette()) });
       const tip = document.createElement('p');
       tip.className = 'control-hint';
       tip.textContent = tl(matchMedia('(pointer: coarse)').matches ? 'cropTouch' : 'cropTip');
       sidebar.appendChild(createSection(tl('crop'), [zoomBar.el, tip, placePad.el], { id: 'vid-crop' }));
+      freePlace();
       sidebar.appendChild(createSection(tl('picture'), pictureElements, { id: 'vid-picture' }));
       const effectsElements = [
         createSelect({
@@ -1003,16 +1004,22 @@ export const videoTilesModule = {
     stage.appendChild(resultTitle);
     stage.appendChild(previewWrap);
     // quanto da imagem aparece em cada eixo com um zoom z (1 = inteira)
-    const shows = (z) => {
+    function shows(z) {
       const { videoWidth: vw, videoHeight: vh } = engine.video;
       const r = canvas.width / canvas.height;
       const wide = vw && vh ? vw / vh : r;
       return wide > r ? [r / wide / z, 1 / z] : [1 / z, wide / r / z];
-    };
+    }
+    // imagem inteira na tela não tem pra onde andar: o lugar só aparece com sobra
+    function freePlace() {
+      if (placePad) placePad.el.hidden = shows(videoState.zoom).every((k) => k > 0.999);
+    }
+    engine.video.addEventListener('loadedmetadata', freePlace);
     const slide = (k, v) => (videoState[k] = Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000);
     const showCrop = () => {
       if (zoomBar) zoomBar.value = Math.round(videoState.zoom * 100);
       placePad?.set(Math.round(videoState.panX * 100), Math.round(videoState.panY * 100));
+      freePlace();
       view.paint();
       applyOptionsAndMaybePalette();
     };

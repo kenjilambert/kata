@@ -5,7 +5,7 @@ import { keyed } from './effects-make.js';
 export const TABS = ({ r, n, s, b, d }) => {
   const all = [
     {
-      id: 'reveal', g: 'kata', n: ['Revelar em formas', 'Reveal in shapes'], icons: true,
+      id: 'reveal', g: 'kata', n: ['Revelar em formas', 'Reveal in shapes'], icons: true, ramp: 'order',
       p: [
         n('count', 'Formas no lado maior', 'Shapes on the long side', 3, 160, 1, 26, 12, 60),
         r('show', 'Quanto aparece', 'How much shows', 0, 100, 1, 58, '%', 35, 80),
@@ -22,7 +22,7 @@ export const TABS = ({ r, n, s, b, d }) => {
       glsl: `vec4 fx(vec2 uv){ float K=$count, M=max(uRes.x,uRes.y); vec2 L=uRes/M*K, off=(L-floor(L+.5))*.5, P=uv*L-off, id=floor(P), f=P-id; vec2 at=(id+.5+off)/L; vec3 c=S(uv).rgb; int k=int($kind+.5); float o; vec2 q=(at-uC)*uRes/M;
         if(k==0) o=length(q)*1.5; else if(k==1){ vec2 e=vec2(cos(radians($ang)),sin(radians($ang))); o=dot(at-.5,e)/(abs(e.x)+abs(e.y))+.5; } else if(k==2) o=1.-lum(SL(clamp(at,0.,1.),log2(max(1.,M/K))).rgb); else o=hash(id+$seed);
         o=clamp(mix(o,hash(id+$seed+3.),min(1.,$mess*.005)),0.,1.); float w=max(.01,$soft*.01), pr=uMv>0.?mix($low*.01,1.04,smoothstep(0.,1.,.5-.5*cos(uPh))):$show*.01; float g=clamp((pr*(1.+w)-o)/w,0.,1.);
-        vec3 back=$back<.5?uBg:$back<1.5?c*.16:uRamp[0]; if(g>=.999) return vec4(c,1.); if(g<=.001) return vec4(back,1.);
+        vec3 back=$back<.5?uBg:$back<1.5?c*.16:uRamp[min(1,max(0,uRn-1))]; if(g>=.999) return vec4(c,1.); if(g<=.001) return vec4(back,1.);
         int ic=$one>.5?int(mod($seed,float(max(1,uIn)))):int(hash(id+$seed+9.)*float(max(1,uIn))); vec2 z=(f-.5)/max(.02,g*1.02)+.5; float D=max(abs(z.x-.5),abs(z.y-.5))-.5; float m=smoothstep(.02,-.02,icon(vec2(z.x,1.-z.y),ic)-mix(uCov[ic],1.02,smoothstep(.72,1.,g)))*step(D,0.); return vec4(mix(back,c,m),1.); }`,
     },
     {

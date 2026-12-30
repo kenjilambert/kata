@@ -121,6 +121,21 @@ vec4 fx(vec2 uv){ vec2 u=uv;
 // ajuste de cor já é acabamento, e estes têm conta própria
 const PLAIN = ['dither', 'curve', 'lut', 'hsl', 'tune', 'grade', 'mixer', 'swapc', 'formula', ...MIX_IDS, ...FIELD_IDS];
 
+// até onde cada um muda o desenho de verdade: medido, o resto da barra era parado
+const ENDS = {
+  edgeshade: { soft: 400 }, glint: { amt: 200 }, vhs: { foot: 220 }, mask: { size: 400, near: 175 }, matter: { rim: 84, size: 300 },
+  rand: { size: 1000 }, rays: { len: 150 }, coords: { zoom: 1200 },
+};
+// ajuste que só faz efeito com outro ligado: aparece junto com ele
+const NEEDS_ON = {
+  blades: { order: (v) => v.col === 0 }, crystal: { order: (v) => v.color === 1 }, disc: { order: (v) => v.col === 0 }, ferro: { order: (v) => v.color === 1 },
+  fire: { order: (v) => v.color === 1 }, flap: { order: (v) => v.col === 0 }, flatink: { order: (v) => v.by === 1 }, glint: { order: (v) => v.color === 1 },
+  snow: { order: (v) => v.color === 1 }, tilt: { order: (v) => v.mat === 2 }, toy: { order: (v) => v.col === 2 }, sheen: { order: (v) => v.tint > 0 },
+  echoicon: { order: (v) => v.fill === 3 }, clock: { angle: (v) => !v.ring && v.late > 0 }, grade: { mh: (v) => v.ms > 0 || v.duo > 0 },
+  limit: { ang: (v) => v.slope > 0 }, shimmer: { ang: (v) => [1, 3, 5, 6].includes(v.kind) }, coords: { y: (v) => v.kind > 0 },
+  cloud: { order: (v) => (v.color > 1 && v.color < 5) || v.scan > 0 },
+};
+
 export function enrich(EFFECTS, { r, n }) {
   const more = MORE(r, n);
   for (const e of EFFECTS) {
@@ -142,6 +157,12 @@ export function enrich(EFFECTS, { r, n }) {
     if (['glass', 'split', 'edgeshade'].includes(e.id)) e.mip = true;
     // o rumo do pincel só aparece com pincelada comprida ou cerdas
     if (e.id === 'brush') e.show = { ...e.show, dir: (v) => v.long !== 0 || v.rough > 0 };
+    if (NEEDS_ON[e.id]) e.show = { ...e.show, ...NEEDS_ON[e.id] };
+    for (const [k, max] of Object.entries(ENDS[e.id] || {})) {
+      const i = e.p.findIndex((p) => p.k === k);
+      if (i < 0) throw new Error(`${e.id}: ${k}`);
+      e.p[i] = { ...e.p[i], max, ...(e.p[i].hi > max && { hi: max }) };
+    }
     if (PLAIN.includes(e.id)) continue;
     if (e.glsl.split('vec4 fx(vec2 uv)').length !== 2) throw new Error(`${e.id}: sem entrada`);
     const fin = finish(r, n);

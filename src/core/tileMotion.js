@@ -84,15 +84,16 @@ export function poseOf(cell, i, p, opts, W, H) {
   if (chance(i, 1) >= o.amount) return rest;
   const d = o.order === 'together' ? 0 : queue(turnOf(cell, i, o.order, W, H), i);
   if (o.move === 'build') {
-    const inn = d * Math.min(0.44, 0.6 * o.spread);
-    const out = d * Math.min(0.2, 0.36 * o.spread);
+    // o teto de cada um cai no fim do slider, sem trecho parado
+    const inn = d * (o.spread <= 0.6 ? 0.6 * o.spread : 0.36 + 0.2 * (o.spread - 0.6));
+    const out = d * (o.spread <= 0.4 ? 0.36 * o.spread : 0.144 + 0.0933 * (o.spread - 0.4));
     const k = p < 0.6 ? back(clamp((p - inn) / 0.16)) : 1 - ease(clamp((p - 0.66 - out) / 0.14));
     const s = Math.max(0, p < 0.6 && p <= inn ? 0 : k);
     return { ...rest, sx: s, sy: s };
   }
   const steps = STEPS[o.move];
   const step = Math.min(steps - 1, Math.floor(p * steps));
-  const len = o.order === 'together' ? 0.6 : Math.max(0.08, 0.9 - 0.96 * o.spread);
+  const len = o.order === 'together' ? 0.6 : o.spread <= 0.8 ? 0.9 - 0.96 * o.spread : 0.132 - 0.36 * (o.spread - 0.8);
   const raw = clamp((p * steps - step - d * (0.9 - len)) / len);
   const u = ease(raw);
   const g = swell(raw);

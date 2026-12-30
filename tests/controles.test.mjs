@@ -110,3 +110,26 @@ test('Dataviz: o visual escolhido fica marcado e viaja no arquivo', () => {
   S.look = S.look || id;
   assert.equal(unpack(JSON.parse(JSON.stringify(pack(S)))).look, id);
 });
+
+test('Dataviz: mudar a forma ou a quantidade de um ícone refaz o desenho guardado', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/modules/data/engine.js', import.meta.url), 'utf8');
+  assert.match(src, /const sig = JSON\.stringify\(\[formsKey\(\)/);
+});
+
+test('Studio: ajuste que depende de outro só aparece com ele ligado', async () => {
+  const { FX, visible, makeFx } = await import('../src/modules/studio/effects.js');
+  const see = (id, k, over = {}) => visible(makeFx(id, over), FX[id].p.find((p) => p.k === k));
+  for (const [id, k, off, on] of [
+    ['fire', 'order', { color: 0 }, { color: 1 }], ['sheen', 'order', { tint: 0 }, { tint: 40 }], ['clock', 'angle', { late: 0 }, { late: 50 }],
+    ['limit', 'ang', { slope: 0 }, { slope: 30 }], ['coords', 'y', { kind: 0 }, { kind: 2 }], ['reveal', 'order', { back: 0 }, { back: 2 }],
+  ]) {
+    assert.equal(see(id, k, off), false, `${id}.${k} desligado`);
+    assert.equal(see(id, k, on), true, `${id}.${k} ligado`);
+  }
+});
+
+test('Studio: o valor de fábrica e a faixa usual cabem no slider', async () => {
+  const { EFFECTS } = await import('../src/modules/studio/effects.js');
+  for (const e of EFFECTS) for (const p of e.p) if (p.t === 'r' || p.t === 'n' || p.unit) assert.ok(p.def >= p.min && p.def <= p.max && p.hi <= p.max && p.lo >= p.min, `${e.id}.${p.k}`);
+});

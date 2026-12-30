@@ -1037,7 +1037,7 @@ export const soundTilesModule = {
         resolutionSlider.el,
         createSlider({
           label: t('videoShapeScaleLabel'),
-          min: 5,
+          min: 15,
           max: 300,
           step: 1,
           soft: true,

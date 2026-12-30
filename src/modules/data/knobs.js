@@ -45,14 +45,17 @@ export const PIECES = {
 // Até onde cada ajuste ainda muda o gráfico, medido em cinco formatos e tabelas.
 // Fora daqui a peça já chegou no limite dela, e o controle ficaria morto.
 const UP = [0, 90, 1]; // inclinação: só um dos lados existe na peça
+const UP8 = [8, 90, 1]; // e deitada de vez ela pararia antes do zero
 const RING = [0.15, 0.84];
 const REACH = {
-  silk: { sheer: [0.7, 2.75], rills: [0, 45, 1] }, veils: { overlap: [0, 2] }, city: { lean: UP, weight: [0.6, 6] }, flakes: { rills: [0, 10, 1] }, bokeh: { rills: [4, 16, 1] }, ferro: { rills: [2, 14, 1] }, prisma: { bend: [0, 2] }, tunnel: { weight: [0.2, 3.3] },
+  silk: { sheer: [0.7, 2.75], rills: [0, 45, 1] }, veils: { overlap: [0, 1.4] }, city: { lean: UP8, weight: [0.8, 6] }, flakes: { rills: [0, 10, 1] }, bokeh: { rills: [4, 16, 1] }, ferro: { rills: [2, 14, 1] }, prisma: { bend: [0, 2] }, tunnel: { weight: [0.2, 3.3] },
   gel: { weight: [0.2, 4.5] }, harmonic: { weight: [1, 6] }, bolts: { weight: [1, 6] }, jelly: { weight: [1, 6] }, swarm: { weight: [0.4, 6] }, rails: { weight: [0.4, 6] }, threads: { bend: [0, 2.35] }, strands: { sheer: [0.1, 4.5] }, cosmos: { weight: [0.75, 5.4], lean: UP },
   rain: { rills: [1, 6, 1] }, blobs: { levels: [2, 15, 1] }, partition: { levels: [2, 6, 1] }, histogram: { bins: [0, 90, 1] }, dashes: { weight: [0.2, 1.3] },
   dotring: { hole: [0.15, 0.87] }, wheel: { hole: [0.09, 0.87] }, radial: { hole: [0.09, 0.81] }, sunburst: { gap: [0.18, 0.6] }, pie: { gap: RING }, donut: { gap: RING }, rose: { gap: RING },
-  tower: { lean: [-70, 70, 1] }, mapscene: { lean: [10, 90, 1] }, mapflow: { lean: [10, 90, 1] },
-  ...Object.fromEntries(['torus', 'crystal', 'orbits', 'iris', 'petals', 'range', 'vortex', 'vinyl'].map((k) => [k, { lean: UP }])),
+  tower: { lean: [-70, 70, 1] }, mapscene: { lean: [10, 90, 1], tall: [0, 3.8] }, mapflow: { lean: [10, 90, 1], tall: [0, 3.8] },
+  ...Object.fromEntries(['torus', 'crystal', 'orbits'].map((k) => [k, { lean: UP }])),
+  ...Object.fromEntries(['petals', 'vortex', 'vinyl'].map((k) => [k, { lean: UP8 }])),
+  iris: { lean: UP8, sheer: [0.4, 2.4] }, range: { lean: [6, 90, 1] },
 };
 /** Os limites de um ajuste neste gráfico: os da peça, os medidos ou os de sempre. */
 export const reachOf = (chart, k, rule) => REACH[chart]?.[k] || (PIECES[chart]?.[k]?.length > 2 ? PIECES[chart][k].slice(2) : rule);

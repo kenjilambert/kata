@@ -96,7 +96,7 @@ export const NEW = ({ r, n, s, b, d }) => {
       id: 'stitch', g: 'kata', n: ['Bordado', 'Cross stitch'], mip: true, ramp: 'order',
       p: [px('size', 'Tamanho do ponto', 'Stitch size', 3, 80, 13, 8, 24), r('thick', 'Espessura do fio', 'Thread thickness', 10, 100, 1, 62, '%', 45, 80), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo']], 0), r('light', 'Relevo do fio', 'Thread relief', 0, 100, 5, 60, '%', 30, 85), swap],
       show: { order: (v) => v.color === 0 },
-      glsl: `${INK} vec4 fx(vec2 uv){ float s=max(3.,uP[0]*uU); vec2 px=uv*uRes, id=floor(px/s), f=fract(px/s)-.5; vec3 c=SL((id+.5)*s/uRes,log2(s)).rgb; c+=(hash(id)-.5)*.1; vec3 k=uP[2]<.5?uRamp[nearR(c)]:c; float a=(f.x+f.y)*.7071, e=(f.x-f.y)*.7071, w=uP[1]*.0025; float t=abs(e)<w?e/w:abs(a)<w?a/w:9.; bool top=abs(e)<w; float al=top?a:e;
+      glsl: `${INK} vec4 fx(vec2 uv){ float s=max(3.,uP[0]*uU); vec2 px=uv*uRes, id=floor(px/s), f=fract(px/s)-.5; vec3 c=SL((id+.5)*s/uRes,log2(s)).rgb; c+=(hash(id)-.5)*.1; vec3 k=uP[2]<.5?uRamp[uP[4]<1.5?nearR(c):int(clamp(lum(c),0.,.999)*float(uRn))]:c; float a=(f.x+f.y)*.7071, e=(f.x-f.y)*.7071, w=uP[1]*.0025; float t=abs(e)<w?e/w:abs(a)<w?a/w:9.; bool top=abs(e)<w; float al=top?a:e;
         if(t>2.||abs(al)>.68) return vec4(mix(uBg,k,.22),1.); float sh=1.-uP[3]*.01*(.55*t*t+(top?0.:.35*exp(-(abs(e)-w)*14.))); sh*=1.-uP[3]*.0016*step(.5,fract(al*9.+t*.7)); sh+=uMv*.18*sin(uPh+(id.x+id.y)*.35); return vec4(clamp(k*sh,0.,1.),1.); }`,
     },
     {
