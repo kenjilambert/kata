@@ -133,7 +133,14 @@ export function sanitizeSnapshot(raw, themeKeys = []) {
     ? raw.colors
         .filter((c) => c && typeof c === 'object' && isHexColor(c.color))
         .slice(0, SNAPSHOT_MAX_COLORS)
-        .map((c) => ({ color: c.color, weight: clampNumber(c.weight, 0, 100, false) ?? 1 }))
+        .map((c) => ({
+          color: c.color,
+          weight: clampNumber(c.weight, 0, 100, false) ?? 1,
+          // a cor com que o desenho foi sorteado (ver recolor em core/palette.js)
+          ...(isHexColor(c.was?.color)
+            ? { was: { color: c.was.color, weight: clampNumber(c.was.weight, 0, 100, false) ?? 1, ...(isHexColor(c.was.on) ? { on: c.was.on } : {}) } }
+            : {}),
+        }))
     : [];
   if (!colors.length) return null;
   out.colors = colors;

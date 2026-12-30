@@ -1,6 +1,6 @@
 import { looseOn, looseTransform } from '../../core/loose.js';
 import { createRng } from '../../core/seed.js';
-import { pickWeighted } from '../../core/palette.js';
+import { pickWeighted, drawnColors } from '../../core/palette.js';
 import { generateSymmetricGrid } from '../../core/symmetry.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { contrastRatio } from '../../core/color.js';
@@ -117,7 +117,7 @@ function outwardCorner(r, c, center) {
   return vertical + horizontal;
 }
 
-function invertHex(hex) {
+export function invertHex(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = 255 - ((n >> 16) & 255);
   const g = 255 - ((n >> 8) & 255);
@@ -303,8 +303,10 @@ export function buildIconGrid({
   // sub-células checam entre si (irmãs ortogonais já pintadas) e contra os
   // vizinhos de nível de cima da célula-mãe.
   const paintedColors = new Map();
-  const distinctPaletteColors = new Set(colors.map((entry) => entry.color)).size;
-  const paletteContrast = colors.map((entry) => contrastRatio(entry.color, background));
+  const { drawn, now } = drawnColors(colors);
+  const groundOf = new Map(drawn.map((entry) => [entry.color, entry.on || background]));
+  const distinctPaletteColors = new Set(drawn.map((entry) => entry.color)).size;
+  const paletteContrast = drawn.map((entry) => contrastRatio(entry.color, entry.on || background));
   const bestPaletteContrast = paletteContrast.reduce((best, ratio) => (Number.isNaN(ratio) ? best : Math.max(best, ratio)), 0);
   const NEIGHBOR_RETRIES = 3;
   const MIN_CONTRAST = 1.4;
@@ -328,22 +330,22 @@ export function buildIconGrid({
   // sorteio cru (sem resolveCellColor) já passado pelas regras. siblingColors:
   // cores cruas das sub-células irmãs ortogonais já pintadas (caso subdividido).
   function pickRawColor(r, c, siblingColors) {
-    let picked = pickWeighted(rng, colors);
+    let picked = pickWeighted(rng, drawn);
     if (!colorRules) return picked;
 
     if (distinctPaletteColors >= 3) {
       const taken = neighborRawColors(r, c, siblingColors);
       for (let attempt = 0; attempt < NEIGHBOR_RETRIES && taken.has(picked); attempt++) {
-        picked = pickWeighted(rng, colors);
+        picked = pickWeighted(rng, drawn);
       }
     }
 
     // (b) contraste: 1 re-sorteio se a cor mal se destaca do fundo E existe
     // alternativa melhor na paleta (se TODA a paleta é apagada contra o
     // fundo, re-sortear não resolve nada — só gastaria rng à toa).
-    const ratio = contrastRatio(picked, background);
+    const ratio = contrastRatio(picked, groundOf.get(picked) || background);
     if (!Number.isNaN(ratio) && ratio < MIN_CONTRAST && bestPaletteContrast > ratio) {
-      picked = pickWeighted(rng, colors);
+      picked = pickWeighted(rng, drawn);
     }
     return picked;
   }
@@ -356,7 +358,7 @@ export function buildIconGrid({
     // modo imagem-guia: cor vem da imagem, sem sorteio nem regras
     const raw = imageGuide ? nearestPaletteColor(imageGuide.grid[r][c], colors) : pickRawColor(r, c, siblingColors);
     if (record) paintedColors.set(`${r},${c}`, raw);
-    return { color: resolveCellColor(raw), raw };
+    return { color: resolveCellColor(imageGuide ? raw : now(raw)), raw };
   }
 
   function isFilled(r, c) {
@@ -493,7 +495,7 @@ export function renderGridToSvg({
   const outlineWidthPx = Math.max(0.5, strokeOutlineWidth * (iconSize / OUTLINE_REFERENCE_ICON_SIZE));
   const shapeDefs = formDefs({ ...SHAPES, ...customShapeDefs });
   // forma ajustada pode não encher mais a borda da casa
-  const covers = (key, edge, orientation) => !shapeDefs[key]?.formed && shapeCoversEdge(key, edge, orientation);
+  const covers = (key, edge, orientation) => key !== 'quarterCircle' && !shapeDefs[key]?.formed && shapeCoversEdge(key, edge, orientation);
   const { transparentBackground, silhouette, invert, inkColor } = { ...DEFAULT_APPEARANCE, ...appearance };
 
   // degradê interno: UMA receita só (lista de stops posição+cor, editada

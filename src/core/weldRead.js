@@ -169,7 +169,11 @@ export function readPath(d) {
     if (n === undefined) return null;
     const rel = c === k;
     if (k === 'z') {
-      if (cur) cur.shut = true;
+      if (cur) {
+        cur.shut = true;
+        // o lado que o Z fecha também é traço: sem ele o losango saía com três lados
+        if (Math.abs(x - sx) + Math.abs(y - sy) > 1e-9) cur.es.push([x, y, sx, sy]);
+      }
       [x, y] = [sx, sy];
       cur = null;
       prev = 'z';

@@ -137,7 +137,7 @@ function goTo(sec, el) {
     void spot.offsetWidth;
     spot.classList.add('cm-spot');
     setTimeout(() => spot.classList.remove('cm-spot'), 1600);
-    (el.matches('button') ? el : spot.querySelector('[aria-checked="true"], [aria-pressed="true"], .segmented-option.active') || spot.querySelector('button, input, select, [tabindex="0"]'))?.focus({ preventScroll: true });
+    (el.matches('button, [role="slider"], input, select') ? el : spot.matches('[role="slider"]') ? spot : spot.querySelector('[aria-checked="true"], [aria-pressed="true"], .segmented-option.active') || spot.querySelector('[role="slider"], input, select') || spot.querySelector('button, [tabindex="0"]'))?.focus({ preventScroll: true });
   }, 60);
 }
 function controlsHere() {
@@ -269,6 +269,7 @@ export function openFind() {
     // a que começa com o que foi escrito vem antes
     const rank = (o) => {
       const n = plain(o.name);
+      if (n === words.join(' ')) return -1;
       return n.startsWith(words[0]) ? 0 : n.split(/\s+/).some((w) => w.startsWith(words[0])) ? 1 : 2;
     };
     // o nome escrito vale mais que o parecido: só sem nada igual entram as irmãs
@@ -278,7 +279,10 @@ export function openFind() {
       const text = plain(`${o.name} ${o.note || ''} ${o.words || ''}`);
       return list.every((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : text.includes(w))));
     };
-    for (const [title, all, late] of groups) {
+    // com palavra escrita, o grupo que tem o nome mais parecido vem primeiro
+    const near = ([, all]) => Math.min(3, ...all.filter(has(same)).map(rank));
+    const order = words.length ? groups.map((x) => [near(x), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : groups;
+    for (const [title, all, late] of order) {
       const hit = words.length && !all.some(has(same)) ? has(kin) : has(same);
       let hits = words.length ? all.filter((o) => hit(o)) : late ? [] : all.filter((o) => !o.late);
       if (words.length) hits = hits.map((o) => [rank(o), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 24);

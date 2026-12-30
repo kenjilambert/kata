@@ -26,7 +26,7 @@ export const WORDS = {
     modulate: 'Modular', modWay: 'Controlado por', modOff: 'Nada', modAmt: 'Intensidade', modSpeed: 'Ciclos por loop', modSound: 'Ligue o microfone ou uma música em Movimento.', modG_time: 'no tempo', modG_image: 'pela imagem',
     find: 'Procurar efeito', all: 'Todos', noFind: 'Nenhum efeito com esse nome.', fxFull: 'Já são 48 efeitos, o limite. Tire um pra somar outro.',
     fxHeadColor: 'Cor', fxHeadMove: 'Movimento', pkPrev: 'anterior', pkNext: 'próxima', ptStart: 'Começar de uma fita', ptMine: 'Do meu jeito', ptOne: '1 mudado', ptMany: '{n} mudados', ptBack: 'Voltar esta parte ao padrão', ptAll: 'Geral',
-    vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Ver o artboard inteiro', vGrid: 'Regra dos terços', vBefore: 'Segurar pra ver sem efeitos', resetFx: 'Resetar',
+    vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Ver o artboard inteiro', vGrid: 'Regra dos terços', vBefore: 'Ver sem efeitos', resetFx: 'Resetar',
   },
   en: {
     tab_layer: 'Layer', layersT: 'Layers', newPhoto: 'Add photo', newText: 'Add text', newForm: 'Add shape', newFill: 'Color or gradient', newDraw: 'Draw', newCam: 'Open camera',
@@ -51,7 +51,7 @@ export const WORDS = {
     modulate: 'Modulate', modWay: 'Driven by', modOff: 'Nothing', modAmt: 'Amount', modSpeed: 'Cycles per loop', modSound: 'Turn on the microphone or a song in Motion.', modG_time: 'over time', modG_image: 'across the image',
     find: 'Find an effect', all: 'All', noFind: 'No effect with that name.', fxFull: 'That’s 48 effects, the limit. Remove one to add another.',
     fxHeadColor: 'Color', fxHeadMove: 'Motion', pkPrev: 'previous', pkNext: 'next', ptStart: 'Start from a tape', ptMine: 'My own', ptOne: '1 changed', ptMany: '{n} changed', ptBack: 'Reset this part', ptAll: 'General',
-    vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Fit artboard', vGrid: 'Rule of thirds', vBefore: 'Hold to see it without effects', resetFx: 'Reset',
+    vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Fit artboard', vGrid: 'Rule of thirds', vBefore: 'See it without effects', resetFx: 'Reset',
   },
 };
 for (const k of ['pt', 'en']) Object.assign(WORDS[k], TOOL_WORDS[k], CANVAS_WORDS[k]);

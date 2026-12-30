@@ -6,7 +6,7 @@ import { hooks, isDesktop } from './desktop.js';
 import { isFigma } from './figma.js';
 
 const KEY = 'kata.exportSize';
-const ALL = [1080, 2160, 3000, 3840, 6000, 8192];
+const ALL = [1080, 1920, 2160, 3000, 3840, 6000, 8192];
 /** O maior lado que este aparelho aguenta: placa de vídeo e memória. No celular
     fica em 4K (o iPhone não passa disso num canvas). */
 export function sizeLimit({ texture, memory = 8, phone = false, desktop = false }) {

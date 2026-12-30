@@ -9,7 +9,7 @@ const gap = [-0.12, 0.8];
 /** Os que nasceram aqui. titleSize, subSize, align e companhia já existiam em state.js. */
 export const TYPE_OPTS = {
   titleLead: [0.5, 2.5], titleWide: [0.2, 1], subLead: [0.5, 2.5], subWide: [0.2, 1], subLines: [1, 10, 1],
-  subAlign: SIDES, sourceAlign: SIDES,
+  subAlign: SIDES, sourceAlign: SIDES, nameAlign: SIDES, numAlign: SIDES,
   factSize: size, nameSize: size, numSize: size,
   subGap: gap, sourceGap: gap, factGap: gap, nameGap: gap, numGap: gap, legendGap: gap,
   subWeight: [300, 700, 100], sourceWeight: [300, 700, 100], factWeight: [300, 700, 100], legendWeight: [300, 700, 100],
@@ -17,7 +17,7 @@ export const TYPE_OPTS = {
   ...Object.fromEntries(TEXTS.map((k) => [k + 'C', INKS])),
 };
 export const TYPE_BASE = {
-  titleLead: 1, titleWide: 1, subLead: 1, subWide: 1, subLines: 2, subAlign: 'auto', sourceAlign: 'auto',
+  titleLead: 1, titleWide: 1, subLead: 1, subWide: 1, subLines: 2, subAlign: 'auto', sourceAlign: 'auto', nameAlign: 'auto', numAlign: 'auto',
   factSize: 1, nameSize: 1, numSize: 1, subSize: 1, sourceSize: 1, legendSize: 1, titleSize: 1,
   subGap: 0, sourceGap: 0, factGap: 0, nameGap: 0, numGap: 0, legendGap: 0,
   subWeight: 500, sourceWeight: 500, factWeight: 600, legendWeight: 600, nameWeight: 200, numWeight: 200,
@@ -29,8 +29,8 @@ export const HAS = {
   sub: ['Size', 'Weight', 'Gap', 'Lead', 'Wide', 'Lines', 'Align', 'C'],
   source: ['Size', 'Weight', 'Gap', 'Align', 'C'],
   fact: ['Size', 'Weight', 'Gap', 'C'],
-  name: ['Size', 'Weight', 'Gap', 'C'],
-  num: ['Size', 'Weight', 'Gap', 'C'],
+  name: ['Size', 'Weight', 'Gap', 'Align', 'C'],
+  num: ['Size', 'Weight', 'Gap', 'Align', 'C'],
   legend: ['Size', 'Weight', 'Gap', 'C'],
 };
 export const fontKey = (k) => k + 'Font';

@@ -66,6 +66,7 @@ import { TEXTS, HAS, fontKey } from './type.js';
 
 // zero apaga: estes ganham chave de ligar em vez de um slider que vai até o nada
 const LAMPS = ['glow', 'blur', 'split', 'shine', 'tint', 'pull'];
+const RATE = /pre[çc]o|price|m[ée]di[ao]|average|\bavg\b|\bmean\b|percent|porcent|taxa|\brate\b|%|平均|単価|価格|率|割合/i;
 const LIGHTS = new Set(['glow', 'blur', 'split', 'shine', 'tint', 'sheer', 'focus']); // nas peças de luz, isto é luz e não forma
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
@@ -386,6 +387,7 @@ export const dataModule = {
       S.map = { name: -1, group: -1, vals: [] };
       if (name) ((v) => v.length === 1 && (S.sub = String(table.cols[v[0]].name || '')))(rolesOf(table, S.map).vals); // o que está sendo contado
       S.prep = D.fresh().prep;
+      if (((v) => v.length && v.every((i) => RATE.test(table.cols[i].name)))(rolesOf(table, S.map).vals)) S.prep.join = 'mean'; // preço não se soma
       S.edits = {};
       S.auto = false;
       for (const k of ['sort', 'top', 'cutLo', 'cutHi', 'goal', 'pivot']) delete S.opts[k];
@@ -578,8 +580,14 @@ export const dataModule = {
           const b = make('button', 'da-chip' + (on.has(c) ? ' is-on' : ''), raw.cols[c].name);
           b.setAttribute('aria-pressed', String(on.has(c)));
           b.addEventListener('click', () => {
-            if (on.has(c) && on.size > 1) on.delete(c);
+            // com grupos cabe uma coluna por vez: o clique troca
+            if (used.pivot) (on.clear(), on.add(c));
+            else if (on.has(c) && on.size > 1) on.delete(c);
             else on.add(c);
+            // preço, média e porcentagem não se somam: o conjunto vira média sozinho
+            const rate = [...on].every((i) => RATE.test(raw.cols[i].name));
+            if (rate && S.prep.join === 'sum') S.prep = { ...S.prep, join: 'mean' };
+            else if (!rate && S.prep.join === 'mean' && !on.has(c)) S.prep = { ...S.prep, join: 'sum' };
             remap('vals', [...on].sort((a, b2) => a - b2));
           });
           chips.append(b);
@@ -1282,6 +1290,7 @@ export const dataModule = {
     function numberEls() {
       const els = [wordSwitch('tags')];
       if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')));
+      if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.tab = 'da-fonts'), (open.text = 'name'), buildSidebar()) }).el);
       return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
     }
     /** Bolinhas de cor: a de sempre, a do texto e as do tema. */
@@ -1373,7 +1382,7 @@ export const dataModule = {
       }
       const font = fontKey(k);
       const setFont = (v) => (history.record(), (S[font] = v), buildSidebar(), update());
-      const sides = (key, auto) => tabs(tl('align'), opt(key), [...(auto ? ['auto'] : []), 'l', 'c', 'r'].map((v) => ({ value: v, label: tl(v === 'auto' ? 'sameTitle' : 'a' + v) })), (v) => (history.record(), set(key, v)));
+      const sides = (key, auto) => tabs(tl('align'), opt(key), [...(auto ? ['auto'] : []), 'l', 'c', 'r'].map((v) => ({ value: v, label: tl(v === 'auto' ? (k === 'name' || k === 'num' ? 'auto' : 'sameTitle') : 'a' + v) })), (v) => (history.record(), set(key, v)));
       const build = {
         // o mesmo número da caixa em cima da arte: o que foi puxado na mão conta junto
         Size: () => slide(k + 'Size', tl('edSize'), { soft: true, get: () => opt(k + 'Size') * (S.edits[k]?.s || 1), put: (v) => { delete S.edits[k]?.s; set(k + 'Size', v); } }),
@@ -1388,6 +1397,7 @@ export const dataModule = {
       return createSection(tl('fontTab'), [
         all,
         make('div', 'control', make('span', 'control-label', tl('whichText')), chips),
+        ...(['title', 'sub', 'source'].includes(k) ? [field(k, tl('toWrite'), 300, k !== 'source')] : []),
         ...fontPicker(S[font], k === 'title' || !S.font ? 'Space Grotesk' : tl('auto'), setFont, k === 'title' ? opt('titleWeight') : 400),
         ...HAS[k].map((x) => build[x]()),
         fold('t-all', tl('allTexts'), () => [
@@ -1860,7 +1870,8 @@ export const dataModule = {
       if (show && phone) document.querySelector('.ps-bar .is-on')?.click();
     }
     function pickText(id) {
-      if (id && id !== chosen) seatBar(true);
+      const fresh = id && id !== chosen;
+      if (fresh) seatBar(true);
       chosen = id;
       over = null;
       piece = null;
@@ -1931,6 +1942,8 @@ export const dataModule = {
       bar.querySelector('.is-close').setAttribute('aria-label', tl('close'));
       bar.classList.toggle('is-low', hit.corners[0][1] < 0.5);
       mark();
+      // no computador já dá pra escrever; no celular o teclado taparia a arte
+      if (fresh && matchMedia('(hover: hover) and (pointer: fine)').matches) requestAnimationFrame(() => text.isConnected && (text.focus({ preventScroll: true }), text.select()));
     }
     /** Uma peça da arte: o valor dela, a cor e o ícone. Só dela ou do grupo todo. */
     let piece = null;

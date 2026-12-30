@@ -55,7 +55,16 @@ function foldButton(dock) {
       localStorage.setItem(FOLD, folded ? '1' : '0');
     } catch {}
     paint();
+    // o segundo toque de um duplo clique não pode cair no botão que apareceu ali
+    dock.style.pointerEvents = 'none';
+    setTimeout(() => (dock.style.pointerEvents = ''), 380);
     play(dock, [{ transform: 'translateY(14px)' }, { transform: 'none' }]);
+  });
+  dock.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || folded) return;
+    e.stopPropagation();
+    btn.click();
+    btn.focus();
   });
   paint();
   return btn;

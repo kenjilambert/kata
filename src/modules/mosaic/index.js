@@ -201,7 +201,6 @@ function cleanMosaicLink(snap, themeKeys) {
   number(src, m, 'cells', 0, MAX_CELLS, true);
   number(src, m, 'shapeCount', 0, 60, true);
   number(src, m, 'tileColors', 0, 16, true);
-  if (m.seamless) m.gap = 0;
   number(src, m, 'mosaicSeed', 0, 4294967295, true);
   number(src, m, 'uniformDensity', 0, 2);
   const mask = src.densityMask && typeof src.densityMask === 'object' ? src.densityMask : {};
@@ -341,7 +340,7 @@ export const mosaicModule = {
       state.shapeCount = Math.min(pick([0, 1, 2, 2, 3, 4]), Math.max(1, (pattern.shapesAllowed?.length || 1) - 1));
       state.tileColors = Math.min(pick([0, 0, 1, 2]), Math.max(1, (pattern.colors?.length || 1) - 1));
       state.uniformDensity = Math.round(r(100, 200)) / 100;
-      if (!state.seamless) state.gap = pick([0, 0, 0, 0, 4, 12, 30]);
+      state.gap = pick([0, 0, 0, 0, 4, 12, 30]);
       patternState.loose = rollLoose();
       const mask = state.densityMask;
       // a máscara de imagem ou desenho é da pessoa: fica
@@ -416,7 +415,8 @@ export const mosaicModule = {
     let pngButtonEl = null;
     let exportingPng = false;
     function sheetRatio() {
-      return (state.tilesX * (TILE_SIZE + state.gap) - state.gap) / (state.tilesY * (TILE_SIZE + state.gap) - state.gap);
+      const out = state.seamless ? 0 : state.gap; // sem emenda, meio espaço de cada lado
+      return (state.tilesX * (TILE_SIZE + state.gap) - out) / (state.tilesY * (TILE_SIZE + state.gap) - out);
     }
     function sayCm(v) {
       return String(Math.round(v * 10) / 10).replace('.', getLang() === 'en' ? '.' : ',');
@@ -512,16 +512,36 @@ export const mosaicModule = {
     repeatPreviewWrap.className = 'mo-repeat-preview-wrap';
     const repeatPreview = document.createElement('div');
     repeatPreview.className = 'mo-repeat-preview';
-    Array.from({ length: 9 }, (_, i) => {
-      const cell = document.createElement('div');
-      cell.className = 'mo-repeat-preview-cell';
-      if (i === 4) cell.classList.add('mo-repeat-preview-cell-center');
-      // as 9 células leem a MESMA URL via variável (--mo-tile, posta no pai
-      // a cada render) — antes cada uma guardava sua cópia do data URI
-      cell.style.backgroundImage = 'var(--mo-tile, none), repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%)';
-      repeatPreview.appendChild(cell);
-      return cell;
-    });
+    const repeatCanvas = document.createElement('canvas');
+    const repeatEdge = document.createElement('span');
+    repeatEdge.className = 'mo-repeat-edge';
+    repeatPreview.append(repeatCanvas, repeatEdge);
+    // cada módulo ocupa pixels inteiros: em fração, o navegador deixava um fio
+    // claro entre uma repetição e outra
+    async function paintRepeat() {
+      const url = repeatUrl;
+      if (!url || worn) return;
+      const img = new Image();
+      img.src = url;
+      await img.decode().catch(() => {});
+      const box = repeatPreview.getBoundingClientRect();
+      if (url !== repeatUrl || !img.naturalWidth || !box.width) return;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const W = (repeatCanvas.width = Math.round(box.width * dpr));
+      const H = (repeatCanvas.height = Math.round(box.height * dpr));
+      const ratio = state.tilesX / state.tilesY;
+      const w = Math.max(4, Math.round(Math.min(W / 2.6, (H / 1.7) * ratio)));
+      const h = Math.max(4, Math.round(w / ratio));
+      const one = document.createElement('canvas');
+      one.width = w;
+      one.height = h;
+      one.getContext('2d').drawImage(img, 0, 0, w, h);
+      const g = repeatCanvas.getContext('2d');
+      const x0 = Math.round((W - w) / 2);
+      const y0 = Math.round((H - h) / 2);
+      for (let y = y0 - Math.ceil(y0 / h) * h; y < H; y += h) for (let x = x0 - Math.ceil(x0 / w) * w; x < W; x += w) g.drawImage(one, x, y);
+      Object.assign(repeatEdge.style, { left: `${x0 / dpr}px`, top: `${y0 / dpr}px`, width: `${w / dpr}px`, height: `${h / dpr}px` });
+    }
     // a mesma estampa em tecido, papel e parede, na medida em cm
     let worn = '';
     let wornScene = null;
@@ -549,7 +569,8 @@ export const mosaicModule = {
     function paintWorn() {
       repeatPreview.hidden = !!worn;
       wornBox.hidden = !worn;
-      if (!worn || !wornScene || !lastSvg) return;
+      if (!worn) return void paintRepeat();
+      if (!wornScene || !lastSvg) return;
       const colors = pattern.colors.map((c) => c.color);
       const light = [...colors, pattern.background].reduce((a, b) => (parseInt(b.slice(3, 5), 16) > parseInt(a.slice(3, 5), 16) ? b : a));
       const inks = colors.filter((c) => c !== light && c !== pattern.background);
@@ -637,12 +658,9 @@ export const mosaicModule = {
       repeatPreviewWrap.style.display = state.seamless ? '' : 'none';
       if (state.seamless) {
         const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-        repeatPreview.style.aspectRatio = `${state.tilesX} / ${state.tilesY}`;
-        repeatPreview.style.setProperty('--mo-tile', `url("${url}")`);
         setRepeatUrl(url);
         paintWorn();
       } else if (repeatUrl) {
-        repeatPreview.style.removeProperty('--mo-tile');
         setRepeatUrl(null);
       }
     }
@@ -672,9 +690,6 @@ export const mosaicModule = {
 
     function setSeamless(value) {
       if (value) {
-        state.gapBeforeSeamless = state.gap;
-        state.gap = 0;
-
         if (state.densityMask.enabled) {
           state.densityMaskBeforeSeamless = {
             source: state.densityMask.source,
@@ -684,7 +699,6 @@ export const mosaicModule = {
           sanitizeDensityMaskForSeamless();
         }
       } else {
-        state.gap = state.gapBeforeSeamless;
         if (state.densityMaskBeforeSeamless) {
           Object.assign(state.densityMask, state.densityMaskBeforeSeamless);
           state.densityMaskBeforeSeamless = null;
@@ -824,8 +838,8 @@ export const mosaicModule = {
         gapHint.className = 'control-hint';
         gapHint.textContent = t('mosaicSeamlessGapHint');
         gridElements.push(gapHint);
-      } else {
-        gridElements.push(
+      }
+      gridElements.push(
           createSlider({
             label: t('mosaicGapLabel'),
             min: 0,
@@ -839,8 +853,7 @@ export const mosaicModule = {
               scheduleRender();
             },
           }).el
-        );
-      }
+      );
       sidebar.appendChild(createSection(t('mosaicGridSection'), gridElements, { id: 'ms-grid' }));
 
       // recriado a cada rebuild da sidebar — sempre limpa o listener do
@@ -928,12 +941,12 @@ export const mosaicModule = {
           const uploadInput = document.createElement('input');
           uploadInput.type = 'file';
           uploadInput.accept = 'image/*';
-          uploadInput.className = 'mo-file-input';
+          uploadInput.hidden = true;
           uploadInput.addEventListener('change', () => {
             const file = uploadInput.files?.[0];
             if (file) handleMaskImage(file);
           });
-          maskElements.push(uploadInput);
+          maskElements.push(createButton({ label: t('uploadImage'), onClick: () => uploadInput.click() }).el, uploadInput);
         } else if (state.densityMask.source === 'draw') {
           const drawRow = document.createElement('div');
           drawRow.className = 'reference-row';
@@ -1083,7 +1096,10 @@ export const mosaicModule = {
         const aiHint = document.createElement('p');
         aiHint.className = 'control-hint';
         aiHint.textContent = t('mosaicExportAiHint');
-        seamlessElements.push(aiHint);
+        // a prévia nasce depois da arte: no celular, fora da vista
+        const see = createButton({ label: t('mosaicSeeRepeat'), onClick: () => repeatPreviewWrap.scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+        see.el.classList.add('mo-see-repeat');
+        seamlessElements.push(see.el, aiHint);
       }
       sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam', lead: true }));
 
@@ -1168,6 +1184,7 @@ export const mosaicModule = {
     // recalcula tilesX/tilesY (a "razão" da grade) em vez de pixels de
     // canvas.
     let resizeRaf = null;
+    let base = null;
     const onResize = () => {
       fitHeight();
       if (state.format !== 'full') return;
@@ -1184,7 +1201,11 @@ export const mosaicModule = {
         const ratio = box.w / box.h;
         if (lastFullRatio && Math.abs(ratio / lastFullRatio - 1) <= 0.05) return;
         // sem piso de área: mantém o tamanho de grade que a pessoa escolheu
-        const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY, { minArea: 0 });
+        // a conta parte sempre da grade escolhida: arredondar em cima do
+        // arredondado fazia as colunas crescerem sozinhas a cada mudança
+        if (!base || state.tilesX !== base.nowX || state.tilesY !== base.nowY) base = { ratio: lastFullRatio || ratio, x: state.tilesX, y: state.tilesY };
+        const { tilesX, tilesY } = Math.abs(ratio / base.ratio - 1) <= 0.05 ? { tilesX: base.x, tilesY: base.y } : tilesForFormat(ratio, base.x, base.y, { minArea: 0 });
+        Object.assign(base, { nowX: tilesX, nowY: tilesY });
         rememberFullRatio(ratio);
         state.tilesX = tilesX;
         state.tilesY = tilesY;

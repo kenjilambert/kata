@@ -38,6 +38,11 @@ function scrollerOf(el) {
 
 // painel ficou curto demais pra segurar o lugar: sobra um respiro no fim, que
 // some conforme a pessoa rola pra cima
+function trimRoom(box, pad) {
+  const h = pad.offsetHeight;
+  const extra = box.scrollHeight - box.clientHeight - box.scrollTop;
+  if (h && extra > 1) pad.style.height = `${Math.max(0, h - extra)}px`;
+}
 function room(box, need) {
   let pad = box.querySelector(':scope > .hold-room');
   if (!pad) {
@@ -49,10 +54,7 @@ function room(box, need) {
     dock ? dock.before(pad) : box.append(pad);
     const trim = () => {
       if (!pad.isConnected) return box.removeEventListener('scroll', trim);
-      if (job) return;
-      const h = pad.offsetHeight;
-      const extra = box.scrollHeight - box.clientHeight - box.scrollTop;
-      if (h && extra > 1) pad.style.height = `${Math.max(0, h - extra)}px`;
+      if (!job) trimRoom(box, pad);
     };
     box.addEventListener('scroll', trim, { passive: true });
   }
@@ -142,7 +144,11 @@ export function initHoldPlace() {
       if (job !== mine) return;
       settle(mine);
       if (performance.now() < mine.until) requestAnimationFrame(tick);
-      else job = null;
+      else {
+        job = null;
+        // o que voltou a aparecer já enche o painel: o respiro não sobra embaixo
+        for (const pad of document.querySelectorAll('.hold-room')) trimRoom(pad.parentElement, pad);
+      }
     };
     requestAnimationFrame(tick);
   }, true);

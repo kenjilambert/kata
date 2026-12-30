@@ -32,7 +32,8 @@ export function createHexField(input) {
   field.addEventListener('change', take);
   field.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') take(), field.select();
+    // solta o campo: o Ctrl+Z seguinte desfaz a arte, não o texto
+    if (e.key === 'Enter') take(), field.blur();
     if (e.key === 'Escape') paint(), field.blur();
   });
   // colar a paleta inteira aqui é papel do Colar paleta: aqui entra uma cor só

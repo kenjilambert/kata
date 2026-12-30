@@ -164,7 +164,7 @@ export const CHART_WORDS = {
   box: 'caixa box plot quartis quartile',
   funnel: 'funil conversao conversion funnel',
   network: 'rede nos grafo network graph nodes',
-  picto: 'icones pictograma isotype icons',
+  picto: 'icones pictograma isotype icons アイコン',
   bubbles: 'bolhas bubble chart circulos circles',
   slope: 'antes depois slope chart',
   before: 'antes depois dumbbell before after',
@@ -189,6 +189,12 @@ const SAME = [
   'espaco spacing gap margem margin padding 余白 間隔',
   'camera vista view 3d perspectiva perspective tilt inclinar カメラ 視点',
   'legenda legend rotulo label labels 凡例 ラベル',
+  'luz light sombra shadow shade shading iluminacao lighting 光 照明 ライト 影 陰影',
+  'angulo angle girar giro rotacao rotation rotate turn 角度 回転',
+  'profundidade depth perspectiva perspective vista view 奥行き 深さ 視点',
+  'espessura grossura thickness contorno outline stroke linha line weight 太さ 線 輪郭',
+  'material acabamento finish superficie surface 素材 質感 仕上げ',
+  'comparar compare antes before original 比較 元の写真',
 ].map((s) => s.split(' '));
 /** Uma palavra escrita vira ela e as irmãs dela. */
 export const alike = (w) => (w.length < 3 ? [w] : [w, ...SAME.filter((l) => l.some((x) => x === w || (w.length > 3 && x.startsWith(w)))).flat()]);

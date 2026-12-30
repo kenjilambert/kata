@@ -3,7 +3,7 @@ import { rollLoose } from '../../core/loose.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { createLooseSection } from '../../ui/looseSection.js';
-import { PRESETS, clonePreset } from '../../core/palette.js';
+import { PRESETS, clonePreset, recolor, freshColors } from '../../core/palette.js';
 import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio, relativeLuminance } from '../../core/color.js';
 import { randomSeed } from '../../core/seed.js';
 import {
@@ -52,6 +52,7 @@ import {
   renderGridToSvg,
   buildCustomShapeDefs as buildCustomShapeDefsFromList,
   invertedSilhouetteInk,
+  invertHex,
 } from './generator.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 import { LINEAR_GRADIENT_DIRECTIONS, sanitizeSnapshot, packBlocks, readBlocks } from './snapshot.js';
@@ -329,8 +330,12 @@ export const gridIconsModule = {
       const preset = clonePreset(PRESETS[key]);
       pushToHistory();
       state.themeKey = 'custom';
+      // mesma quantidade de cor e todas aparecendo no fundo: só pinta de novo
+      const same = preset.colors.length === state.colors.length && preset.colors.every((c) => contrastRatio(c.color, preset.background) >= 1.4);
+      const before = paletteNow();
+      state.colors = same ? recolor(state.colors, preset.colors.map((c) => c.color), state.background) : preset.colors;
       state.background = preset.background;
-      state.colors = preset.colors;
+      if (same) repaintBlocks(before);
       // mesma razão do applyTheme: escolher uma paleta com nome deve mostrar
       // as cores dela de verdade, não uma versão invertida/silhueta que
       // ficou ligada de antes.
@@ -385,15 +390,20 @@ export const gridIconsModule = {
 
     // só com contorno, a linha é o desenho inteiro: grossa o bastante e na cor
     // da paleta que mais aparece no fundo
+    let lentLine = null; // o contorno que entrou só porque o preenchimento saiu
+    function seeLine() {
+      state.strokeOutlineWidth = Math.max(2.5, state.strokeOutlineWidth);
+      if (contrastRatio(state.strokeColor, state.background) >= 4) return;
+      const all = [...state.colors.map((c) => c.color), '#f2eec0', '#0a0a0a'];
+      const good = all.filter((c) => contrastRatio(c, state.background) >= 4);
+      state.strokeColor = good[0] || all.at(-1);
+    }
     function keepLineVisible() {
       if (state.fillEnabled || !state.strokeEnabled) return;
       state.strokeOutlineWidth = randomFloat(2.5, 6);
       state.invertColors = false;
       state.transparentBg = false;
-      if (contrastRatio(state.strokeColor, state.background) >= 4) return;
-      const all = [...state.colors.map((c) => c.color), '#f2eec0', '#0a0a0a'];
-      const good = all.filter((c) => contrastRatio(c, state.background) >= 4);
-      state.strokeColor = good[0] || all.at(-1);
+      seeLine();
     }
 
     function randomizeGradientSettings() {
@@ -467,6 +477,7 @@ export const gridIconsModule = {
       // variedade de formas, peso centrado, pouca repetição vizinha). O
       // botão continua surpreendendo — só erra menos. Grades são pequenas
       // (≤10x10), 12 sorteios custam poucos milissegundos.
+      state.colors = freshColors(state.colors);
       state.seed = pickBestSeed(LUCKY_CANDIDATES);
       refreshGridOverrideIfEditing();
       buildSidebar();
@@ -544,7 +555,14 @@ export const gridIconsModule = {
     const gridEditToggleRow = createPressButton({
       label: t('fineControlLabelShort'),
       value: state.gridEditEnabled,
-      onChange: setGridEditEnabled,
+      onChange: (v) => {
+        // editar é na peça grande: sai das miniaturas
+        if (v && !resultTabInput.checked) {
+          resultTabInput.checked = true;
+          resultTabInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        setGridEditEnabled(v);
+      },
     });
     gridEditToggleRow.el.classList.add('gi-grid-edit-toggle');
     gridEditToggleRow.el.title = t('fineControlLabel');
@@ -610,6 +628,7 @@ export const gridIconsModule = {
     function handleRegenerate() {
       pushToHistory();
       state.seed = randomSeed();
+      state.colors = freshColors(state.colors);
       refreshGridOverrideIfEditing();
       render();
     }
@@ -986,6 +1005,20 @@ export const gridIconsModule = {
       state.gridOverrideSignature = generationSignature();
     }
 
+    // trocar cor não desfaz o que foi arrumado à mão: os blocos só mudam de cor
+    const paletteNow = () => state.colors.map((c) => c.color);
+    function repaintBlocks(before) {
+      if (!state.gridOverride || state.blackIcon || before.length !== state.colors.length) return;
+      const ink = (c) => (state.invertColors ? invertHex(c) : c);
+      const map = new Map(before.map((c, i) => [ink(c), ink(state.colors[i].color)]));
+      const paint = (cell) => {
+        if (cell.subCells) Object.values(cell.subCells).forEach(paint);
+        else if (map.has(cell.color)) cell.color = map.get(cell.color);
+      };
+      state.gridOverride.flat().forEach(paint);
+      state.gridOverrideSignature = generationSignature();
+    }
+
     function clearGridOverride() {
       state.gridOverride = null;
       state.gridOverrideSignature = null;
@@ -1275,6 +1308,8 @@ export const gridIconsModule = {
         }
         function onUp(ev) {
           cleanup();
+          // toque simples também abre: segurar não aparece escrito em lugar nenhum
+          if (!dragStarted && isTouch && ev.type === 'pointerup') return openColorMenu(startX, startY, r, c);
           if (!dragStarted) return;
           const target = document.elementFromPoint(ev.clientX, ev.clientY);
           const targetCellEl = target && target.closest('.gi-grid-editor-cell');
@@ -1547,7 +1582,11 @@ export const gridIconsModule = {
         const thumb = document.createElement('button');
         thumb.type = 'button';
         thumb.className = 'gi-variation-thumb';
-        thumb.innerHTML = iconSvg(variationSeed, VARIATION_SIZE);
+        // no mesmo formato da tela: o que se vê aqui é o que entra
+        const ratio = lastFramedRatio || 1;
+        thumb.innerHTML = ratio === 1 ? iconSvg(variationSeed, VARIATION_SIZE) : generateFramedIcon(iconParams(variationSeed, VARIATION_SIZE), ratio);
+        thumb.style.width = `${Math.round(96 * Math.min(1, ratio))}px`;
+        thumb.style.height = `${Math.round(96 / Math.max(1, ratio))}px`;
         thumb.addEventListener('click', () => {
           pushToHistory();
           state.seed = variationSeed;
@@ -1563,6 +1602,7 @@ export const gridIconsModule = {
       thumb.type = 'button';
       thumb.className = 'gi-history-thumb';
       thumb.innerHTML = entry.svg;
+      if (entry.snapshot?.blackIcon && !entry.snapshot.invertColors) thumb.style.background = CREAM;
       // guarda o estado atual antes de voltar (sliders não geram histórico
       // sozinhos — sem isso o ajuste fino se perdia ao clicar numa miniatura)
       thumb.addEventListener('click', () => {
@@ -2300,13 +2340,27 @@ export const gridIconsModule = {
       themeRow.appendChild(themePrevButton);
       themeRow.appendChild(themeCombo);
       themeRow.appendChild(themeNextButton);
+      // a marca só pinta: grid e formas ficam como estão
+      const paintBrand = () => {
+        const p = clonePreset(PRESETS[themes.brand.preset]);
+        const before = paletteNow();
+        const same = p.colors.length === state.colors.length;
+        state.themeKey = 'brand';
+        state.colors = same ? recolor(state.colors, p.colors.map((c) => c.color), state.background) : p.colors;
+        state.background = p.background;
+        if (same) repaintBlocks(before);
+        else refreshGridOverrideIfEditing();
+        state.invertColors = false;
+        state.blackIcon = false;
+      };
       const themeBrand = brandButton((on) => {
         // a marca entra ou sai da lista de temas que já estava montada
         themeKeys.splice(0, themeKeys.length, ...Object.keys(themes));
         // desligar a marca só mexe na peça que está usando ela
         if (on || state.themeKey === 'brand') {
           pushToHistory();
-          applyTheme(on ? 'brand' : 'kata');
+          if (on && themes.brand) paintBrand();
+          else applyTheme('kata', true);
         }
         buildSidebar();
         render();
@@ -2535,8 +2589,16 @@ export const gridIconsModule = {
         value: state.fillEnabled,
         onChange: (checked) => {
           state.fillEnabled = checked;
-          // nunca deixa os dois desligados — religa o outro sozinho.
-          if (!state.fillEnabled && !state.strokeEnabled) state.strokeEnabled = true;
+          // nunca deixa os dois desligados — religa o outro sozinho, e desfaz
+          // isso quando o preenchimento volta
+          if (!state.fillEnabled && !state.strokeEnabled) {
+            lentLine = { strokeOutlineWidth: state.strokeOutlineWidth, strokeColor: state.strokeColor };
+            state.strokeEnabled = true;
+            seeLine();
+          } else if (checked && lentLine) {
+            Object.assign(state, lentLine, { strokeEnabled: false });
+            lentLine = null;
+          }
           buildSidebar();
           render();
         },
@@ -2547,6 +2609,7 @@ export const gridIconsModule = {
         label: t('strokeToggleLabel'),
         value: state.strokeEnabled,
         onChange: (checked) => {
+          lentLine = null;
           state.strokeEnabled = checked;
           if (!state.strokeEnabled && !state.fillEnabled) state.fillEnabled = true;
           buildSidebar();
@@ -2843,11 +2906,14 @@ export const gridIconsModule = {
       });
       cleanupPaletteSwapSelect = paletteSwapSelect.destroy;
 
+      let shown = paletteNow();
       const colorSwatches = createColorSwatches({
         label: t('paletteLabel'),
         colors: state.colors,
         onChange: (colors) => {
           state.colors = colors;
+          repaintBlocks(shown);
+          shown = paletteNow();
           // escolher cor manualmente descola do preset — sem isso o dropdown
           // "Preset palette" ficava mostrando o tema antigo mesmo depois de
           // trocar as cores, dando a impressão de que a mudança não "colou".
@@ -2865,10 +2931,12 @@ export const gridIconsModule = {
         label: t('rotateColorsButton'),
         onClick: () => {
           pushToHistory();
-          state.colors = state.colors.map((entry) => {
-            const { h, s, l } = hexToHsl(entry.color);
-            return { ...entry, color: hslToHex(h + ROTATE_COLORS_HUE_STEP, s, l) };
-          });
+          const before = paletteNow();
+          state.colors = recolor(state.colors, before.map((color) => {
+            const { h, s, l } = hexToHsl(color);
+            return hslToHex(h + ROTATE_COLORS_HUE_STEP, s, l);
+          }));
+          repaintBlocks(before);
           state.themeKey = 'custom';
           buildSidebar();
           render();
@@ -2886,7 +2954,9 @@ export const gridIconsModule = {
       backgroundColorInput.setAttribute('aria-label', t('backgroundColorLabel'));
       backgroundColorInput.value = state.background || '#ffffff';
       backgroundColorInput.addEventListener('input', () => {
+        state.colors = recolor(state.colors, paletteNow(), state.background);
         state.background = backgroundColorInput.value;
+        repaintBlocks(paletteNow());
         state.themeKey = 'custom';
         paletteSwapSelect.value = 'custom';
         render();

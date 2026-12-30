@@ -317,5 +317,7 @@ export function answerGuide(answer, tab) {
   current = '';
   if (id) tabOpened(id);
 }
+/** A abertura voltou pra tela: o tutorial sai da frente. */
+export const endGuide = () => close?.();
 export const askGuide = () => startGuide(current, { asked: true });
 export const guideLabel = () => tl('label');

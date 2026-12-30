@@ -13,8 +13,8 @@ import { setPendingImage, openTab } from '../core/gallery.js';
 import { projectRow } from './projectRow.js';
 
 const L = {
-  pt: { paper: 'Tamanho pra imprimir', sheet: (n) => `Cabe inteira numa folha ${n}`, dpi: 'em 300 dpi', loop: (n) => `${n} s, volta pro começo sem corte`, clearHint: 'O fundo sai do arquivo. Aqui ele continua, pra você ver a arte.', sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda de qualidade.', t_jpg: 'O mais leve pra mandar e postar. Não guarda transparência.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
-  en: { paper: 'Print size', sheet: (n) => `Fits whole on an ${n} sheet`, dpi: 'at 300 dpi', loop: (n) => `${n} s, loops back with no cut`, clearHint: 'The background leaves the file. It stays here so you can see the piece.', sizeTop: 'The most this device can handle.', material: '3D material', type: 'Image type', t_png: 'No quality loss.', t_jpg: 'The lightest to send and post. No transparency.', t_webp: 'Light and transparent, good for websites.', clear: 'Transparent background', title: 'Export', yours: 'What you make is yours. Use it in paid work, no credit needed.', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
+  pt: { paper: 'Tamanho pra imprimir', sheet: (n) => `Cabe inteira numa folha ${n}`, dpi: 'em 300 dpi', loop: (n) => `${n} s, volta pro começo sem corte`, clearHint: 'O fundo sai do arquivo. Aqui ele continua, pra você ver a arte.', sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda de qualidade.', t_jpg: 'O mais leve pra mandar e postar. Não guarda transparência.', t_webp: 'Leve e transparente, bom pra site.', clear: 'Fundo transparente', title: 'Exportar', vector: 'Vetor (SVG)', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
+  en: { paper: 'Print size', sheet: (n) => `Fits whole on an ${n} sheet`, dpi: 'at 300 dpi', loop: (n) => `${n} s, loops back with no cut`, clearHint: 'The background leaves the file. It stays here so you can see the piece.', sizeTop: 'The most this device can handle.', material: '3D material', type: 'Image type', t_png: 'No quality loss.', t_jpg: 'The lightest to send and post. No transparency.', t_webp: 'Light and transparent, good for websites.', clear: 'Transparent background', title: 'Export', vector: 'Vector (SVG)', yours: 'What you make is yours. Use it in paid work, no credit needed.', png: 'Image size', video: 'Video size', hd: '1080p', preview: 'On screen', texture: 'Send to Texture', busy: 'Sending…', fail: "Couldn't send the image", previewHint: 'Same size as on screen: lighter to record.' },
 };
 const tl = (k) => words(L)[k];
 let collapsed = null; // a pessoa ainda não abriu nem fechou
@@ -137,6 +137,11 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     b.el.classList.add('mt-open');
     els.push(b.el);
   }
+  const vec = createButton({ label: tl('vector'), onClick: () => svgOf()?.click() }).el;
+  vec.hidden = true;
+  const svgOf = () => [...(vec.closest('.gi-controls, .mo-controls, .ps-panel') || document).querySelectorAll('.ob-dock .dk-file')].find((b) => /svg/i.test(b.textContent));
+  requestAnimationFrame(() => (vec.hidden = !svgOf()));
+  els.push(vec);
   els.push(...extra);
   els.push(...projectRow());
   const yours = hint();

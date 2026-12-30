@@ -7,7 +7,7 @@ import { createModuleSwitcher } from './ui/module-switcher.js';
 import { initCustomCursor } from './ui/customCursor.js';
 import { initPress } from './ui/press.js';
 import { initHoldPlace } from './ui/holdPlace.js';
-import { tabOpened, answerGuide } from './ui/guide.js';
+import { tabOpened, answerGuide, endGuide } from './ui/guide.js';
 import { MODE_WORDS } from './core/nicknames.js';
 import { wantsOpening, showOpening } from './ui/opening.js';
 import { mountAbout } from './ui/about.js';
@@ -31,7 +31,7 @@ import { macKeys } from './core/keys.js';
 import { isFigma } from './core/figma.js';
 import { initFigmaBar } from './ui/figmaBar.js';
 
-const openOpening = () => showOpening(answerGuide);
+const openOpening = () => (endGuide(), showOpening(answerGuide));
 // em japonês, o dicionário chega antes do primeiro texto, até o da abertura
 if (langNow() === 'ja') await readyLang().catch(() => {});
 if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a abertura dele

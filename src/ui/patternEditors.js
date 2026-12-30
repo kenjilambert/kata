@@ -7,6 +7,7 @@ import { openBrand } from './brandSheet.js';
 import { t } from '../core/i18n.js';
 import { patternState } from '../core/patternState.js';
 import { hexToHsl, hslToHex, harmonize, HARMONIES } from '../core/color.js';
+import { recolor } from '../core/palette.js';
 import { SHAPES } from '../modules/grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../modules/grid-icons/generator.js';
 import { createColorSwatches } from './controls/colorSwatches.js';
@@ -71,12 +72,11 @@ export function createPatternColors({ onChange, onRebuild, background = true, cu
   const rotate = createButton({
     label: t('rotateColorsButton'),
     onClick: () => {
-      source.set(
-        source.get().map((e) => {
-          const { h, s, l } = hexToHsl(e.color);
-          return { ...e, color: hslToHex(h + HUE_STEP, s, l) };
-        })
-      );
+      const turned = source.get().map((e) => {
+        const { h, s, l } = hexToHsl(e.color);
+        return hslToHex(h + HUE_STEP, s, l);
+      });
+      source.set(source.get().map((e, i) => ({ ...e, ...recolor([e], [turned[i]])[0] })));
       touched();
       onChange?.();
       onRebuild?.();
@@ -100,6 +100,7 @@ export function createPatternBackground({ onChange, custom = markCustom, label =
   input.setAttribute('aria-label', label);
   input.value = patternState.background || '#0a0a0a';
   input.addEventListener('input', () => {
+    if (patternState.background) patternState.colors = recolor(patternState.colors, patternState.colors.map((c) => c.color), patternState.background);
     patternState.background = input.value;
     custom();
     onChange?.();

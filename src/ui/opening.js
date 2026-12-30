@@ -189,7 +189,7 @@ export function showOpening(done) {
     e.stopPropagation(); // os atalhos da aba ficam quietos atrás
     if (e.key === 'Escape') return finish('known');
     if (e.key !== 'Tab') return;
-    const list = [photo, first, known, what, pt, en];
+    const list = [photo, first, known, what, ...langs];
     const i = list.indexOf(document.activeElement);
     e.preventDefault();
     list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();

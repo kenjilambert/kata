@@ -18,11 +18,12 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
   el.append(face);
   const paint = (v) => face.style.setProperty('--turn', `${v}deg`);
   paint(now);
-  const round = max - min >= 360;
+  const round = max - min + step >= 360;
   const fit = (v) => {
+    v = Math.round(v / step) * step;
     if (round) while (v > max) v -= 360;
     if (round) while (v < min) v += 360;
-    return Math.min(max, Math.max(min, Math.round(v / step) * step));
+    return Math.min(max, Math.max(min, v));
   };
   const put = (v) => {
     if (v === now) return;
@@ -69,7 +70,7 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     if (d < -180) d += 360;
     held.at = a;
     held.v += d * (e.altKey ? 0.2 : 1);
-    if (round) held.v = held.v > max ? held.v - 360 : held.v < min ? held.v + 360 : held.v;
+    if (round) held.v = held.v > max + step ? held.v - 360 : held.v < min - step ? held.v + 360 : held.v;
     else held.v = Math.min(max, Math.max(min, held.v));
     // Shift encaixa de 15 em 15
     put(fit(e.shiftKey ? Math.round(held.v / 15) * 15 : held.v));

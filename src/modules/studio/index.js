@@ -125,7 +125,7 @@ const L = {
   },
   en: {
     clearAll: 'Clear all', cleared: 'All cleared. Undo brings it back.', blank: 'Background',
-    goFull: 'Advanced', goFullHint: 'Layers, tools, nodes and every effect.', goSimple: 'Simple Studio', easyNone: 'No effect', easySwap: 'Change photo', easyBig: 'This piece has more layers or effects. You can edit each one in Advanced.', tab_nodes: 'Nodes', toKnobs: 'Controls', ways: 'Editing mode', mineNow: 'Use my photo', emptyNow: 'Start empty', shpSave: 'Save pack', shpOpen: 'Open pack', shpHint: 'The pack carries the shapes, yours included, their order and the size of each band.', shpBad: 'That file isn’t a Kata shape pack.', fromPhoto: 'Colors from photo', fromPhotoNone: 'Add a photo to the piece to take its colors.', rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Tracking', outline: 'Stroke', outlineInk: 'Stroke color', plate: 'Text background', platePad: 'Background padding', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'Hold to see without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
+    goFull: 'Advanced', goFullHint: 'Layers, tools, nodes and every effect.', goSimple: 'Simple Studio', easyNone: 'No effect', easySwap: 'Change photo', easyBig: 'This piece has more layers or effects. You can edit each one in Advanced.', tab_nodes: 'Nodes', toKnobs: 'Controls', ways: 'Editing mode', mineNow: 'Use my photo', emptyNow: 'Start empty', shpSave: 'Save pack', shpOpen: 'Open pack', shpHint: 'The pack carries the shapes, yours included, their order and the size of each band.', shpBad: 'That file isn’t a Kata shape pack.', fromPhoto: 'Colors from photo', fromPhotoNone: 'Add a photo to the piece to take its colors.', rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Tracking', outline: 'Stroke', outlineInk: 'Stroke color', plate: 'Text background', platePad: 'Background padding', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'See without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_blocks: 'Blocks', s_mural: 'Tiles', s_maze: 'Rings', s_cube: 'Cube', s_waves: 'Waves', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
     adjust: 'Layer light and color', spot: 'Position and crop', wide: 'Width', tall: 'Height', flipV: 'Flip vertical', crop: 'Crop', cl: 'Crop left', cr: 'Crop right', ct: 'Crop top', cb: 'Crop bottom', light: 'Brightness', contrast: 'Contrast', shadows: 'Shadows', highlights: 'Highlights', sat: 'Saturation', temp: 'Temperature', sharp: 'Sharpness', blurry: 'Blur', resetLight: 'Reset adjustments', planOn: 'Draw as a blueprint', planHint: 'Redraws the photo or a Tile shape as a technical sheet: outlines, axes, measurements, hatched shade and a section. The SVG is all editable lines.', planOf: 'What to draw', planPhoto: 'The photo', planShape: 'A shape', planWhich: 'Shape', planLines: 'Detail', planPaper: 'Where', planSheet: 'Sheet', planOver: 'Over the photo', planHatch: 'Hatching', planDims: 'Measurements', planCut: 'Section A–A', planAt: 'Section height', planPaperC: 'Paper', planBlue: 'Blueprint blue', planInk: 'Line', planAuto: 'Whichever reads best', planSvg: 'The SVG button downloads the blueprint as vector. Measurements are those of the exported image.', pSource: 'Source', pSize: 'Size', pRatio: 'Format', pDate: 'Date', pCut: 'Section', pCenter: 'Center', pDetail: 'Detail', hidden: 'Hidden text', strong: 'Find a strong crop', isLocked: 'The bottom photo is locked.', sound: 'Move with sound', mic: 'Microphone', music: 'Music', soundOff: 'Stop sound', micOn: 'Listening to the microphone.', musicOn: 'Playing {n}', soundHint: 'Bass makes the dots bigger and treble clears the flat areas. With music, the video includes it, up to 60 seconds.', soundNeeds: 'Add a dot effect, like Dither, to see the sound at work.', micFail: "Couldn't open the microphone.", musicFail: "Couldn't play this file.", recipe: 'Recipe', recipeSave: 'Download', recipeOpen: 'Open', recipeHint: 'A recipe keeps effects, colors, texts and positions, without the photos. Opening one applies it to the photo on screen.', recipeOk: 'Recipe applied', recipeFail: 'This file isn’t a Studio recipe.', fitIn: 'Fit whole', bottom: 'Base', hideL: 'Hide', showL: 'Show', lockL: 'Lock in place', unlock: 'Unlock', double: 'Duplicate', downL: 'Send down', quarter: 'Rotate 90°', backHome: 'Reset position', layersFull: 'That’s 24 layers, the limit. Delete one to add another.', factsShort: 'Facts', chosen: 'Selected', blend: 'Blend mode', op: 'Opacity', tint: 'Tint', zoom: 'Zoom', rot: 'Rotation', auto: 'Auto adjust', neg: 'Negative', flip: 'Flip horizontal', cut: 'Remove background', cutTol: 'Tolerance', shape: 'Crop to an icon', shapeN: 'Which icon',
@@ -177,7 +177,7 @@ const FORMATS = [
 const OWN = 'own'; // a folha do tamanho que a pessoa escreveu
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
 const FONTS = { kata: 'Space Grotesk', sans: 'system-ui, sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, Consolas, monospace' };
-const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif', mincho: '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif' };
+const JP_FONTS = { gothic: '"Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif', mincho: '"Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif JP", "BIZ UDPMincho", "MS PMincho", serif' };
 const latinCss = (f) => (OWN_FONT.test(f) ? fontCss(f, '"Space Grotesk", sans-serif') : f === 'kata' ? '"Space Grotesk", system-ui, sans-serif' : FONTS[f]);
 const japanCss = (f) => (OWN_FONT.test(f) ? fontCss(f, JP_FONTS.gothic) : JP_FONTS[f]);
 // grupos da barra: mover, marcar, desenhar, deformar
@@ -1182,7 +1182,8 @@ export const studioModule = {
         loops: S.loop,
         sound: ear ? ear.levels : null,
         plan: planFor(),
-        motion: S.motion && !held,
+        // pausado segura o quadro onde parou, não volta pra pose de descanso
+        motion: S.motion,
         held,
         mouse,
         speed: SPEEDS[S.speed],
@@ -3141,7 +3142,7 @@ export const studioModule = {
       select: (o) => createSelect(o).el,
       hold: (v) => {
         held = v;
-        eng.setOptions({ held, motion: S.motion && !held });
+        eng.setOptions({ held, motion: S.motion });
       },
       resume: () => (held = false),
       addStroke: (pts) => {
@@ -5928,14 +5929,19 @@ export const studioModule = {
     // segurar mostra a peça sem os efeitos
     function compareBtn(label = tl('before')) {
       const b = iconOnly(PHONE_ICON.before, label);
+      let since = 0;
       const off = () => b.classList.contains('is-on') && (b.classList.remove('is-on'), update());
+      const on = () => (b.classList.add('is-on'), eng.setOptions({ stack: [], plan: null }));
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
-        b.classList.add('is-on');
-        eng.setOptions({ stack: [], plan: null });
+        if (b.classList.contains('is-on')) return void ((since = -1), off());
+        since = performance.now();
+        on();
       });
-      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off);
+      // toque rápido deixa ligado até o próximo; segurar mostra só enquanto segura
+      b.addEventListener('pointerup', () => since > 0 && performance.now() - since > 350 && off());
+      for (const n of ['pointercancel', 'blur']) b.addEventListener(n, off);
       b.addEventListener('contextmenu', (e) => e.preventDefault());
       b.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat && (e.preventDefault(), b.classList.add('is-on'), eng.setOptions({ stack: [], plan: null })));
       b.addEventListener('keyup', off);

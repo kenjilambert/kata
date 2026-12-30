@@ -7,6 +7,7 @@ import { createSelect } from '../../ui/controls/select.js';
 import { createClearVideo } from '../../ui/clearVideo.js';
 import { downloadBlob } from '../../core/export.js';
 import { showToast } from '../../ui/toast.js';
+import { getPngChoice } from '../../core/exportSize.js';
 import { PAPERS, blocksOf, csvOf, glbOf, jsonOf, pageOf, pdfOf, rgbOf, solidOf, stlOf } from './outFiles.js';
 
 const L = {
@@ -62,6 +63,7 @@ const dataUrl = (blob) => new Promise((r, no) => {
 const KINDS = ['page', 'pdf', 'psd', 'glb', 'stl', 'csv', 'json'];
 let kind = 'page';
 let paper = 'a3';
+let picked = false; // a pessoa escolheu a folha do PDF à mão
 let wide = 120;
 
 /** Os controles que entram no fim da seção Exportar. */
@@ -69,10 +71,13 @@ export function createOuts({ eng, name, table, info, size, seconds, moving, reco
   let busy = false;
   const hint = document.createElement('p');
   hint.className = 'ob-net-hint';
-  const papers = createSegmented({ label: tl('paper'), options: Object.keys(PAPERS).map((v) => ({ value: v, label: v.toUpperCase() })), value: paper, onChange: (v) => (paper = v) });
+  const papers = createSegmented({ label: tl('paper'), options: Object.keys(PAPERS).map((v) => ({ value: v, label: v.toUpperCase() })), value: paper, onChange: (v) => ((picked = true), (paper = v)) });
   const width = createSegmented({ label: tl('wide'), options: [60, 120, 180, 240].map((v) => ({ value: v, label: `${v} mm` })), value: wide, onChange: (v) => (wide = v) });
   const paint = () => {
     hint.textContent = tl('h_' + kind);
+    // a mesma folha do Tamanho pra imprimir
+    const sheet = String(getPngChoice()).toLowerCase();
+    if (!picked && PAPERS[sheet]) papers.setValue((paper = sheet));
     papers.el.hidden = kind !== 'pdf';
     width.el.hidden = kind !== 'stl';
   };

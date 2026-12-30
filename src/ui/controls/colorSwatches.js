@@ -1,5 +1,6 @@
 import { t } from '../../core/i18n.js';
 import { hslToHex } from '../../core/color.js';
+import { recolor } from '../../core/palette.js';
 import { createHexField } from './hexField.js';
 import { readPalette } from '../../core/palettePaste.js';
 import { showToast } from '../toast.js';
@@ -101,10 +102,8 @@ export function createColorSwatches({ label, colors, onChange }) {
       input.value = entry.color;
       input.title = entry.color;
       input.addEventListener('input', () => {
-        // recolorir zera o peso herdado do preset original — sem isso, duas
-        // cores escolhidas à mão podiam ter chances bem desiguais de aparecer
-        // (ex: 3x mais chance) sem nenhum jeito de perceber ou ajustar isso.
-        currentColors[i] = { color: input.value, weight: 1 };
+        // só a cor muda: o desenho fica como estava (recolor, em core/palette.js)
+        currentColors[i] = recolor([currentColors[i]], [input.value])[0];
         input.title = input.value;
         onChange(currentColors);
       });

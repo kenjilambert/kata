@@ -269,6 +269,27 @@ export function pickWeighted(rng, entries) {
   return entries[entries.length - 1].color;
 }
 
+// Trocar a cor de uma peça não pode mudar o desenho: o sorteio olha o peso e o
+// contraste de cada cor. Cada entrada guarda em `was` a cor com que o desenho
+// foi sorteado, e a cor nova só entra na hora de pintar.
+export function recolor(entries, next, background) {
+  if (entries.length !== next.length) return next.map((color) => ({ color, weight: 1 }));
+  return entries.map((e, i) => {
+    const d = e.was || { color: e.color, weight: e.weight ?? 1 };
+    return { color: next[i], weight: 1, was: background && !d.on ? { ...d, on: background } : d };
+  });
+}
+/** Desenho novo: o sorteio volta a olhar as cores de agora. */
+export const freshColors = (entries) => entries.map(({ was, ...e }) => e);
+/** As cores do sorteio e a tradução pras cores de agora. */
+export function drawnColors(entries) {
+  const drawn = entries.map((e) => e.was || e);
+  const plain = { drawn: entries, now: (c) => c };
+  if (!entries.some((e) => e.was) || new Set(drawn.map((d) => d.color)).size < drawn.length) return plain;
+  const map = new Map(drawn.map((d, i) => [d.color, entries[i].color]));
+  return { drawn, now: (c) => map.get(c) ?? c };
+}
+
 export function clonePreset(preset) {
   return {
     label: preset.label,

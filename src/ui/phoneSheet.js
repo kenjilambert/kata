@@ -159,7 +159,7 @@ function mountSheet(panel, id) {
     undo = iconOnly(PHONE_ICON.undo, tl('undo'), () => press('.kh-back'));
     redo = iconOnly(PHONE_ICON.redo, tl('redo'), () => press('.kh-forward'));
     saveBtn = make('button', 'pp-out', tl('save'));
-    saveBtn.addEventListener('click', () => show(open === 'save' ? null : 'save'));
+    saveBtn.addEventListener('click', () => (tops.delete('save'), show(open === 'save' ? null : 'save'))); // abre sempre no topo
     const star = panel.querySelector('.ob-dock .dk-star svg')?.outerHTML;
     top.replaceChildren(...[undo, redo, star && iconOnly(star, tl('lucky'), () => press('.dk-star'), 'pp-star'), saveBtn].filter(Boolean));
   }
@@ -218,9 +218,6 @@ function mountSheet(panel, id) {
         s.querySelector('.control-section-body-inner').inert = false;
       }
     }
-    // chave que abre controles: a folha já nasce na altura cheia, e nada muda
-    // de lugar quando eles aparecem
-    sheet.classList.toggle('is-steady', !!shown?.querySelector('.toggle-switch'));
     panel.querySelector('.ob-dock')?.classList.toggle('ps-on', open === 'save');
     panel.querySelector('.ob-switch')?.classList.toggle('ps-on', !!shown?.dataset.pane && open !== 'save');
     // pausar, ao contrário...: junto do movimento
@@ -229,7 +226,47 @@ function mountSheet(panel, id) {
     undo.disabled = !!panel.querySelector('.kh-back')?.disabled;
     redo.disabled = !!panel.querySelector('.kh-forward')?.disabled;
     panel.scrollTop = tops.get(open) || 0;
+    size();
     more();
+  }
+
+  // ---- a altura acompanha o conteúdo: cresce na hora, e só encolhe depois que a
+  // pessoa parou, pra um segundo toque na mesma chave não cair no vazio ----
+  let tallNow = 0;
+  let tabNow = null;
+  let calm = 0;
+  const slide = (from, to) => {
+    if (Math.abs(from - to) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    sheet.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  };
+  function size() {
+    if (!open) return void ((tallNow = 0), clearTimeout(calm), (sheet.style.height = ''));
+    const held = sheet.style.height;
+    sheet.style.height = '';
+    const to = sheet.offsetHeight;
+    const same = tabNow === open && tallNow;
+    tabNow = open;
+    if (!same || to >= tallNow) {
+      clearTimeout(calm);
+      if (same) slide(tallNow, to);
+      tallNow = to;
+      return;
+    }
+    if (to === tallNow) return;
+    sheet.style.height = `${tallNow}px`;
+    if (held) return; // já está esperando
+    const wait = () => {
+      clearTimeout(calm);
+      calm = setTimeout(() => {
+        if (tuning) return wait();
+        panel.querySelector(':scope > .hold-room')?.remove();
+        sheet.style.height = '';
+        const low = sheet.offsetHeight;
+        slide(tallNow, low);
+        tallNow = low;
+      }, 900);
+    };
+    wait();
   }
 
   function show(next) {
@@ -254,11 +291,18 @@ function mountSheet(panel, id) {
     if (!image) return;
     let k = 1;
     if (open) {
-      const y = image.getBoundingClientRect().top;
+      // rolada, a peça continua na mesma medida: a conta é com a tela no topo
+      let up = 0;
+      for (let p = image.parentElement; p; p = p.parentElement) up += p.scrollTop;
+      const y = image.getBoundingClientRect().top + up;
       const room = window.innerHeight - bar.offsetHeight - sheet.offsetHeight - y - AIR;
       k = Math.max(0.3, Math.min(1, room / Math.max(1, image.offsetHeight)));
     }
     image.style.setProperty('--ps-fit', k.toFixed(4));
+    // o que vem depois da peça sobe junto com ela e rola até passar da folha
+    const below = [...image.parentElement.children].some((e) => e.matches('.mo-repeat-preview-wrap') && e.offsetHeight);
+    image.style.marginBottom = below && k < 1 ? `${Math.round(image.offsetHeight * (k - 1))}px` : '';
+    document.body.style.setProperty('--ps-open', below && open ? `${sheet.offsetHeight}px` : '0px');
   }
 
   // ---- puxar a alça: pra cima aumenta, pra baixo recolhe ----
@@ -275,7 +319,9 @@ function mountSheet(panel, id) {
     const tall = sheet.classList.contains('is-tall');
     if (d < 0) sheet.classList.add('is-tall');
     else if (tall) sheet.classList.remove('is-tall');
-    else show(null);
+    else return show(null);
+    tabNow = null;
+    size();
   };
   grab.addEventListener('pointermove', pull);
   grab.addEventListener('pointerup', (e) => {

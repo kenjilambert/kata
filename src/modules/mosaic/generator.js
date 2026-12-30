@@ -162,8 +162,10 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
   const tileClipId = `mosaic-tile-clip-${globalTileClipCounter++}`;
   const tileClipDefs = `<clipPath id="${tileClipId}"><rect x="0" y="0" width="${tileSize}" height="${tileSize}" /></clipPath>`;
 
-  const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap;
-  const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap;
+  // sem emenda, metade do espaço fica em cada beira: repetido, ele fecha certo
+  const edge = wrap ? gap / 2 : 0;
+  const width = tilesX * tileSize + Math.max(0, tilesX - 1) * gap + edge * 2;
+  const height = tilesY * tileSize + Math.max(0, tilesY - 1) * gap + edge * 2;
   // azulejo muito fino, repetido dezenas de vezes, travava a aba: aqui ele vai até 14
   const across = cells || Math.min(pattern.resolution, 14);
   // peça solta passa por cima do azulejo do lado
@@ -180,8 +182,8 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
     for (let c = 0; c < tilesX; c++) {
       const slipX = offset === 'brick' && r % 2 === 1;
       const slipY = offset === 'drop' && c % 2 === 1;
-      const x = c * step + (slipX ? step / 2 : 0);
-      const y = r * step + (slipY ? step / 2 : 0);
+      const x = edge + c * step + (slipX ? step / 2 : 0);
+      const y = edge + r * step + (slipY ? step / 2 : 0);
 
       const gradientFactor = maskGrid ? densityCurve(maskGrid[r][c], densityMask.smoothness) : 1;
       const tileFillDensity = clamp01(scaleDensity(pattern.fillDensity, uniformDensity) * gradientFactor);

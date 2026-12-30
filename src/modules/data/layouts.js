@@ -462,7 +462,7 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
   if (goalOn(L, river)) [lo, hi] = [Math.min(lo, L.o.goal), Math.max(hi, L.o.goal * 1.04)];
   const left = river ? 0 : k.axisRoom(lo, hi);
   const ends = S.length > 1 && S.length <= 6 && !stack && !river && P.w > 500 * u;
-  const right = ends ? Math.min(P.w * 0.22, maxOf(S.map((s) => k.wide(s.name, T, 700))) + T * 1.7) : T * 0.5;
+  const right = ends ? Math.min(P.w * 0.38, maxOf(S.map((s) => k.wide(s.name, T, 700))) + T * 1.7) : T * 0.5;
   const box = { x0: P.x + left, x1: P.x + P.w - right, y0: P.y + T * 0.4, y1: P.y + P.h - T * 1.9 };
   const Y = river ? (v) => box.y1 - ((v - lo) / (hi - lo)) * (box.y1 - box.y0) : k.vScale(lo, hi, box);
   const X = (i) => box.x0 + (i / (n - 1)) * (box.x1 - box.x0);
@@ -492,7 +492,26 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       const dots = n <= 40;
       s.vals.forEach((v, i) => v != null && L.push({ k: 'dot', x: X(i), y: Y(v), r: dots ? 11 * u * L.o.weight : 0, hit: 16 * u, c: s.ci, o: i / n, solid: true, tip: [f.names[i], S.length > 1 ? s.name : '', L.fmt(v)] }));
     });
-    if (L.o.values && n * S.length <= 60) order.forEach((s) => s.vals.forEach((v, i) => v != null && k.text(X(i), Y(v) - 11 * u * L.o.weight - T * 0.35, L.fmt(v), { al: i === 0 ? 'l' : i === n - 1 ? 'r' : 'c', b: 'b', w: 700, c: 'fg', o: i / n })));
+    if (L.o.values && n * S.length <= 60) {
+      // o número foge do ponto e do número da outra linha: em cima, senão embaixo
+      const gapY = 11 * u * L.o.weight + T * 0.35;
+      const high = T * 1.05 * (L.grow?.('1') || 1);
+      for (let i = 0; i < n; i++) {
+        const taken = [];
+        const dots = S.map((s) => s.vals[i]).filter((v) => v != null).map(Y);
+        const free = (a, b, own) => !taken.some(([c, d]) => a < d && b > c) && !dots.some((y) => y !== own && y > a - gapY * 0.6 && y < b + gapY * 0.6);
+        [...S].sort((a, b) => (b.vals[i] ?? 0) - (a.vals[i] ?? 0)).forEach((s) => {
+          const v = s.vals[i];
+          if (v == null) return;
+          const y = Y(v);
+          const spots = [[y - gapY - high, y - gapY, 'b', y - gapY], [y + gapY, y + gapY + high, 't', y + gapY]].filter((p) => p[1] < box.y1 + T * 0.2);
+          const spot = S.length === 1 ? spots[0] : spots.find((p) => free(p[0], p[1], y)) || spots.find((p) => !taken.some(([c, d]) => p[0] < d && p[1] > c));
+          if (!spot) return;
+          taken.push(spot);
+          k.text(X(i), spot[3], L.fmt(v), { al: i === 0 ? 'l' : i === n - 1 ? 'r' : 'c', b: spot[2], w: 700, c: 'fg', o: i / n, plate: S.length > 1 || undefined });
+        });
+      }
+    }
     if (goalOn(L)) goalLine(L, k, [box.x0, Y(L.o.goal), box.x1, Y(L.o.goal)]);
     if (ends) {
       // nomes na ponta da linha, sem encostar
@@ -2174,11 +2193,14 @@ export function layout(q) {
         }
         if (e.inTime) f.inTime = true;
         if (f.names.length <= 400) for (const n of f.names) called.add(String(n));
+        // a tabela da pessoa: a arte diz qual coluna está sendo mostrada
+        if (q.own && f.pivot && f.measure && f.measure !== q.sub && f.measure !== q.title) L.summed = f.measure;
         // um valor por nome numa tabela com grupos: os grupos entram somados, e a arte conta isso
         if (q.own && e.wide === 1 && f.series.length === 1) {
           const { name, group } = rolesOf(table, q.map);
           const n = name >= 0 && group >= 0 && f.names.length < table.rows.length ? new Set(table.rows.map((r) => r[group])).size : 0;
           if (n > 1) L.summed = q.ja ? `${n}グループの合計（${table.cols[group].name}）` : lang === 'en' ? `Sum of ${n} groups (${table.cols[group].name})` : `Soma de ${n} grupos (${table.cols[group].name})`;
+          if (n > 1 && f.measure && f.measure !== q.sub && f.measure !== q.title) L.summed = `${f.measure}${q.ja ? '、' : ', '}${lang === 'en' && !q.ja ? 's' + L.summed.slice(1) : q.ja ? L.summed : 's' + L.summed.slice(1)}`;
         }
         if (cap && f.names.length === 1200 && !L.note) L.note = lang === 'en' ? 'Highest 1,200' : '1.200 maiores';
         if (f.cutCols && !L.note && !(o.pivot && f.groups)) L.note = lang === 'en' ? `First ${f.cutCols.shown} of ${f.cutCols.all} columns` : `${f.cutCols.shown} primeiras de ${f.cutCols.all} colunas`;
@@ -2215,7 +2237,7 @@ export function layout(q) {
   let L = run(inner);
   // a legenda só existe depois da conta: se houver, refaz com o espaço dela
   if (q.about || L.summed) L.note = [q.about, L.summed, L.note].filter(Boolean).join(', ');
-  if (q.ja && L.note) L.note = noteJa(L.note);
+  if (q.ja && L.note) L.note = L.note.split(/, (?=[A-Z])/).map(noteJa).join('、');
   if (!L.miss && o.legend && (L.legend?.length > 1 || L.scale || L.note)) {
     const s = 20 * u * S * (o.legendSize ?? 1);
     const keyed = marks.length;
@@ -2292,6 +2314,18 @@ export function layout(q) {
   if (q.edits) dressPieces(marks, q.edits, q.symbols || []);
   dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName });
   // edição fina: cada texto tem um nome fixo, e o que a pessoa mudou fica guardado nele
+  // alinhar mexe dentro da coluna dos textos irmãos, sem cair em cima do desenho
+  const span1 = (x) => m(x.t, x.s, x.w || 500, x.tk);
+  const cols = new Map();
+  const colOf = (x) => `${x.tk}|${x.al || 'l'}|${Math.round(x.x)}`;
+  for (const x of marks) if (x.k === 'text' && !x.rot) cols.set(colOf(x), Math.max(cols.get(colOf(x)) || 0, span1(x)));
+  const lay = (x, al) => {
+    if (!al || al === 'auto' || al === (x.al || 'l')) return;
+    const at = { l: 0, c: 0.5, r: 1 };
+    const w = cols.get(colOf(x)) || span1(x);
+    x.x += w * (at[al] - at[x.al || 'l']);
+    x.al = al;
+  };
   const seen = new Map();
   const edits = q.edits || {};
   let gone = 0;
@@ -2303,6 +2337,7 @@ export function layout(q) {
     seen.set(base, z + 1);
     x.id = whole || !z ? base : `${base}|${z}`;
     const e = edits[x.id];
+    if (!whole) lay(x, e?.al || (x.tk === 'name' ? o.nameAlign : x.tk === 'num' ? o.numAlign : ''));
     if (!e) continue;
     if (e.hide) (x.hide = true), (gone += 1);
     if (e.x) x.x += e.x * W;
@@ -2311,7 +2346,6 @@ export function layout(q) {
     if (e.f) x.f = e.f;
     if (e.w) x.w = e.w;
     if (e.g != null) x.gap = e.g;
-    if (e.al && !whole) x.al = e.al;
     if (e.c != null) (x.c = e.c), (x.on = undefined);
     if (e.t && !whole) x.t = e.t;
     if (e.r) x.rot = (x.rot || 0) + (e.r * Math.PI) / 180;

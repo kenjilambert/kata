@@ -136,8 +136,10 @@ export function frameOf(table, o = {}) {
     if (o.others) others = { n: rest.length, vals: series.map((s) => join(o.agg === 'mean' ? 'mean' : 'sum')(rest.map((i) => s.vals[i]))) };
   }
   const text = (a, b) => keys[a].localeCompare(keys[b], lang, { numeric: true });
-  if (o.sort === 'down') order.sort((a, b) => (series[0].vals[b] ?? -Infinity) - (series[0].vals[a] ?? -Infinity));
-  else if (o.sort === 'up') order.sort((a, b) => (series[0].vals[a] ?? Infinity) - (series[0].vals[b] ?? Infinity));
+  // com grupos, a ordem é a do total de todos eles, não a do primeiro
+  const rank = (i) => (pivot ? (series.some((s) => s.vals[i] != null) ? series.reduce((a, s) => a + (s.vals[i] || 0), 0) : null) : series[0].vals[i]);
+  if (o.sort === 'down') order.sort((a, b) => (rank(b) ?? -Infinity) - (rank(a) ?? -Infinity));
+  else if (o.sort === 'up') order.sort((a, b) => (rank(a) ?? Infinity) - (rank(b) ?? Infinity));
   else if (o.sort === 'az') order.sort(text);
   else if (name >= 0 && cols[name].type === 'date') order.sort((a, b) => (keys[a] < keys[b] ? -1 : 1));
   const f = {
@@ -153,6 +155,7 @@ export function frameOf(table, o = {}) {
     merged,
     cutCols,
     pivot,
+    measure: counting || merged ? '' : cols[vals[0]]?.name || '',
   };
   if (others) {
     f.names.push(`${LONG[lang]} (${others.n})`);
