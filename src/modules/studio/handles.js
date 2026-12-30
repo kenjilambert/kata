@@ -225,7 +225,10 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
     };
     // a foto pode ser maior que a tela: a alça para na borda e continua servindo
     const m = 12;
-    const hold = ([x, y]) => [Math.min(s.width - m, Math.max(m, x)), Math.min(s.height - m, Math.max(m, y))];
+    // no celular a folha de ajustes sobe por cima: a alça para na beira dela
+    const sheet = stage.closest('.is-phone')?.querySelector('.mo-controls')?.getBoundingClientRect();
+    const low = sheet?.height && sheet.top > s.top + 60 ? Math.min(s.height, sheet.top - s.top) : s.height;
+    const hold = ([x, y]) => [Math.min(s.width - m, Math.max(m, x)), Math.min(low - (low < s.height ? 18 : m), Math.max(m, y))];
     const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => px([(x * f.w) / 2, (y * f.h) / 2]));
     const pts = corner.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
     under.setAttribute('points', pts);

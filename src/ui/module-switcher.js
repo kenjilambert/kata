@@ -11,6 +11,7 @@
 // A Galeria (mod.aside) não é um modo: não entra na grade, abre pelo botão
 // próprio do canto (mod.asideButton, ver main.js).
 import { rememberTab, lastTab } from '../core/work.js';
+import { patternState } from '../core/patternState.js';
 import { t, onLangChange } from '../core/i18n.js';
 import { createDitherCover } from './ditherCover.js';
 import { showToast } from './toast.js';
@@ -303,7 +304,23 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     if (hadFocus) trigger.focus();
     // o modo aberto de novo não remonta (perderia gravação, câmera, .obj)
     if (mod === current && !busy) return;
+    sameColors(mod);
     activate(mod);
+  }
+
+  // o tema é um só pra todos os modos: quem volta e acha a cor trocada fica sabendo, uma vez
+  const wore = new Map();
+  function sameColors(mod) {
+    const theme = patternState.themeKey;
+    if (current) wore.set(current.id, theme);
+    const was = wore.get(mod.id);
+    try {
+      if (!was || was === theme || localStorage.getItem('kata-tema-avisado')) return;
+      localStorage.setItem('kata-tema-avisado', '1');
+    } catch {
+      return;
+    }
+    showToast(t('themeEverywhere'), { duration: 6000 });
   }
 
   function markActiveTab(mod) {

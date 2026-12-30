@@ -765,8 +765,7 @@ export const gradientTilesModule = {
           applyOptions();
         },
       });
-      const gridElements = [
-        resolutionSlider.el,
+      const shapeSize = () =>
         createSlider({
           label: t('videoShapeScaleLabel'),
           min: 5,
@@ -780,7 +779,9 @@ export const gradientTilesModule = {
             gradientState.shapeScale = value / 100;
             applyOptions();
           },
-        }).el,
+        }).el;
+      const gridElements = [
+        resolutionSlider.el,
       ];
       // estes desenhos não usam casa nem forma do catálogo
       const own = OWN.includes(gradientState.form);
@@ -798,7 +799,7 @@ export const gradientTilesModule = {
           applyOptions();
         },
       });
-      if (!plain) sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el], { id: 'shapes' }));
+      if (!plain) sidebar.appendChild(createSection(t('shapesSection'), [shapesGrid.el, shapeSize()], { id: 'shapes' }));
 
       // desenhos com faixas têm quantidade e centro; as manchas têm tamanho
       const G = gradientState;

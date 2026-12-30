@@ -310,6 +310,7 @@ export function torn(L) {
   const rough = 7 * u * opt(L, 'bend', 1);
   const lip = 7 * u * opt(L, 'weight', 1);
   // os pequenos por cima dos grandes, como quem cola
+  const far = opt(L, 'tall', 1);
   sheets.forEach((s, j) => {
     const { d } = s;
     const o = j / sheets.length;
@@ -343,7 +344,10 @@ export function torn(L) {
     const tone = groups ? (groups.indexOf(d.g) + 0.5) / groups.length : list.length > 1 ? 1 - j / (list.length - 1) : 1;
     const c = groups ? groups.indexOf(d.g) % L.n : shade(L, tone);
     const out = rip(0, d.i + 5, rough);
-    drop(L, out, 8 * u * opt(L, 'tall', 1) * size, o, 0.15);
+    drop(L, out, 8 * u * far * size, o, 0.15);
+    // passou do normal: cai também nas folhas de trás, que são as que aparecem
+    const more_ = Math.max(0, far - 1) * 5 * u * size;
+    if (more_) for (const z of [1, 0.7, 0.4]) L.push({ k: 'poly', p: out.map(([a, b]) => [a - more_ * z * 0.7, b - more_ * z]), c: '#000000', see: 0.16, solid: true, o });
     // o miolo branco do papel aparece onde rasgou
     L.push({ k: 'poly', p: out, c: lean(L, 'fg', 0) === 'fg' ? lean(L, c, 0.82) : 'fg', solid: true, o });
     L.push({ k: 'poly', p: rip(lip * size, d.i + 40, rough * 1.25), c, solid: true, o, tip: [d.name, d.g, L.fmt(f.series[0].vals[d.i])] });

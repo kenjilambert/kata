@@ -3377,6 +3377,8 @@ body {
     bottom: auto;
     max-width: none;
   }
+  /* o Azulejo tem a fila Editar/Resultado logo ali: o aviso desce pra baixo dela */
+  body:has(.gi-stage-tabs-row) .toast-region { top: calc(122px + env(safe-area-inset-top, 0px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

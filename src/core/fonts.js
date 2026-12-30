@@ -80,5 +80,29 @@ export async function takeLocalFont(family, weight = 400) {
   const best = pool.find((f) => (weight >= 600 ? /^(bold|semibold|demi)/i : /^(regular|roman|book|normal|medium)/i).test(f.style)) || pool[0];
   return addFont(await best.blob(), best.fullName || family);
 }
+/** Dos pesos pedidos, só os que saem diferentes nesta letra: muita fonte tem dois e repete. */
+const weighed = new Map();
+export function realWeights(css, list = [300, 400, 500, 600, 700]) {
+  if (weighed.has(css)) return weighed.get(css);
+  const g = Object.assign(document.createElement('canvas'), { width: 360, height: 90 }).getContext('2d', { willReadFrequently: true });
+  const ink = (w) => {
+    g.clearRect(0, 0, 360, 90);
+    g.font = `${w} 60px ${css}`;
+    g.fillText('Hag8nor', 4, 66);
+    const d = g.getImageData(0, 0, 360, 90).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) n += d[i];
+    return n;
+  };
+  const out = [];
+  let last = 0;
+  for (const w of list) {
+    const n = ink(w);
+    if (!out.length || Math.abs(n - last) > last * 0.012) out.push(w);
+    last = n;
+  }
+  weighed.set(css, out);
+  return out;
+}
 /** "own:Nome" → família pro CSS, com reserva se a fonte não estiver aqui. */
 export const fontCss = (value, fallback) => value.startsWith('sys:') ? SYSTEM_FONTS[value.slice(4)] : `"${cssName(value.slice(4))}", ${fallback}`;

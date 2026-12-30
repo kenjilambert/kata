@@ -241,7 +241,7 @@ const SAME = [
   'angulo angle girar giro rotacao rotation rotate turn 角度 回転',
   'profundidade depth perspectiva perspective vista view 奥行き 深さ 視点',
   'espessura grossura thickness contorno outline stroke linha line weight 太さ 線 輪郭',
-  'material acabamento finish superficie surface 素材 質感 仕上げ',
+  'material acabamento finish superficie surface aspereza rugosidade roughness rough aspero metal brilho gloss 素材 質感 仕上げ 粗さ',
   'comparar compare antes before original 比較 元の写真',
 ].map((s) => s.split(' '));
 /** Uma palavra escrita vira ela e as irmãs dela. */

@@ -13,7 +13,7 @@ import { CAMERA, VIEWS, ZOOM, cameraOf, panBy, zoomAt } from './camera.js';
 import { tabPanel } from '../../ui/steps.js';
 import { plain as plainText } from '../../core/find.js';
 import { CHART_WORDS } from '../../core/nicknames.js';
-import { rollFinish, FINISH_ZERO } from '../../core/finish.js';
+import { rollFinish, finishOn, FINISH_ZERO } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
 import { t, getLang, langNow, onLangChange, pick, say } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -47,7 +47,7 @@ import { PIECES, pieceOption } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
 import { getPngSize, getPngChoice, setPngSize, videoSize, sizeFor, PRINT_SIZES } from '../../core/exportSize.js';
 import { revealBody } from '../../ui/holdPlace.js';
-import { OWN_FONT, ANY_FONT, SYSTEM_FONTS, addFont, loadFonts, ownFonts, hasFont, fontCss, canListFonts, localFonts, findLocalFonts, takeLocalFont } from '../../core/fonts.js';
+import { OWN_FONT, ANY_FONT, SYSTEM_FONTS, addFont, loadFonts, ownFonts, hasFont, fontCss, realWeights, canListFonts, localFonts, findLocalFonts, takeLocalFont } from '../../core/fonts.js';
 import { pieceId, oneOf, canTint, infoOf } from './single.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../grid-icons/generator.js';
@@ -796,6 +796,7 @@ export const dataModule = {
     function pickChart(id) {
       if (id === S.chart) return eng.replay();
       history.record();
+      const worn = S.look;
       S.chart = id;
       S.look = '';
       S.edits = Object.fromEntries(Object.entries(S.edits).filter(([k]) => ['title', 'sub', 'source'].includes(k)));
@@ -808,6 +809,8 @@ export const dataModule = {
       buildSidebar();
       update();
       eng.replay();
+      // o acabamento do modelo anterior fica: dá pra tirar ali mesmo
+      if (worn && finishOn(S)) showToast(tl('fxStay'), { actions: [[tl('fxDrop'), (e) => { e.target.closest('.toast')?.remove(); history.record(); Object.assign(S, FINISH_ZERO); buildSidebar(); update(); }]], duration: 7000 });
     }
 
     const isArt = () => !!CHARTS[S.chart]?.art;
@@ -1420,7 +1423,15 @@ export const dataModule = {
       const build = {
         // o mesmo número da caixa em cima da arte: o que foi puxado na mão conta junto
         Size: () => slide(k + 'Size', tl('edSize'), { soft: true, get: () => opt(k + 'Size') * (S.edits[k]?.s || 1), put: (v) => { delete S.edits[k]?.s; set(k + 'Size', v); } }),
-        Weight: () => whole(k + 'Weight', tl('edWeight'), (v) => (v < 300 ? tl('auto') : String(v)), { step: 100, single: true }),
+        Weight: () => {
+          const has = realWeights(fontNow(S[font] || S.font) || FONT);
+          if (has.length > 4) return whole(k + 'Weight', tl('edWeight'), (v) => (v < 300 ? tl('auto') : String(v)), { step: 100, single: true });
+          if (has.length < 2) return '';
+          const v = opt(k + 'Weight');
+          const auto = D.OPTS[k + 'Weight'][0] < 300;
+          const now = v < 300 && auto ? '0' : String(has.filter((w) => w <= Math.max(v, 300)).at(-1));
+          return tabs(tl('edWeight'), now, [...(auto ? [{ value: '0', label: tl('auto') }] : []), ...has.map((w, i) => ({ value: String(w), label: has.length === 2 ? ['Regular', 'Bold'][i] : String(w) }))], (w) => (history.record(), set(k + 'Weight', w === '0' ? D.OPTS[k + 'Weight'][0] : +w)));
+        },
         Gap: () => slide(k + 'Gap', tl('titleGap')),
         Lead: () => slide(k + 'Lead', tl('edLead')),
         Wide: () => slide(k + 'Wide', tl('edWide')),

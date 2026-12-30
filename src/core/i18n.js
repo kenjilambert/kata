@@ -137,7 +137,7 @@ const STRINGS = {
     harmonyBaseColorLabel: 'Sua cor',
     harmonyCountLabel: 'Quantas cores a mais',
     harmonyKindLabel: 'Harmonia', harmony_mix: 'Mista', harmony_near: 'Análoga', harmony_against: 'Complementar', harmony_split: 'Complementar dividida', harmony_trio: 'Triádica', harmony_four: 'Tetrádica', harmony_one: 'Monocromática',
-    generateHarmonyButton: 'Achar cores que combinam',
+    generateHarmonyButton: 'Gerar paleta', themeEverywhere: 'O tema troca as cores em todos os modos.',
 
     appearanceSection: 'Aparência',
     transparentBgLabel: 'Fundo transparente',
@@ -510,7 +510,7 @@ const STRINGS = {
     harmonyBaseColorLabel: 'Your color',
     harmonyCountLabel: 'How many extra colors',
     harmonyKindLabel: 'Harmony', harmony_mix: 'Mixed', harmony_near: 'Analogous', harmony_against: 'Complementary', harmony_split: 'Split complementary', harmony_trio: 'Triadic', harmony_four: 'Tetradic', harmony_one: 'Monochromatic',
-    generateHarmonyButton: 'Find colors that match',
+    generateHarmonyButton: 'Generate palette', themeEverywhere: 'The theme changes the colors in every mode.',
 
     appearanceSection: 'Appearance',
     transparentBgLabel: 'Transparent background',

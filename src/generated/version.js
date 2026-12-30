@@ -1,2 +1,2 @@
 // GERADO por tools/build-assets.py: a versão é o número de mudanças no git.
-export const VERSION = { n: 319, at: '2026-12-30T03:55Z', since: '2026-07-22' };
+export const VERSION = { n: 320, at: '2026-12-30T04:03Z', since: '2026-07-22' };
