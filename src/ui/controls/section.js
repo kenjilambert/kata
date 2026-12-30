@@ -107,7 +107,9 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
   // o módulo muda o estado primeiro; quase todos refazem o painel em seguida
   lever?.addEventListener('click', () => ((isCollapsed = false), applyCollapsed()));
   toggleBtn.addEventListener('click', () => {
-    if (isOff()) return lever.click();
+    // no celular a seção não fecha: a linha toda é a chave. Fechar ali deixava os
+    // ajustes à vista e sem responder
+    if (isOff() || (lever && matchMedia('(max-width: 768px)').matches)) return lever.click();
     isCollapsed = !isCollapsed;
     applyCollapsed();
     if (onToggleCollapse) onToggleCollapse(isCollapsed);

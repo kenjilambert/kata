@@ -51,7 +51,7 @@ const L = {
     still: 'Still no camera. Allow it in this site’s permissions.', retry: 'Try again', file: 'Choose a photo', photo: 'Photo', video: 'Video', shot: 'Take photo', rec: 'Record video', stop: 'Stop recording',
     timer: 'Timer', off: 'off', flip: 'Flip camera', light: 'Light', mic: 'Video sound', format: 'Format', adjust: 'Adjust', colors: 'Colors', gallery: 'Gallery',
     leave: 'Leave camera', again: 'Take another', save: 'Save', saveClip: 'Save video', saving: 'Saving…', share: 'Share', keep: 'Save to Gallery', kept: 'In Gallery', studio: 'Open in Studio',
-    clean: 'No effect', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Motion', force: 'Strength', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
+    clean: 'None', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Motion', force: 'Strength', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
     pickFirst: 'Pick an effect to adjust it.', full: 'You can stack up to 5 effects here. Studio takes more.', prev: 'Previous', next: 'Next', close: 'Close', looks: 'Camera effects',
     camera: 'Camera', camOpen: 'Open camera', shotFail: 'The photo failed. Try again.', saveFail: 'Couldn’t save it. Try again.', keepFail: 'Couldn’t save it to the Gallery.', gone: 'This piece’s photo is no longer in this browser.', shareNow: 'Ready to save.', shareGo: 'Open',
   },

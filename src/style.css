@@ -2489,10 +2489,6 @@ body {
 .mo-repeat-preview canvas { display: block; width: 100%; height: 100%; }
 /* onde começa e termina o mosaico que se repete */
 .mo-repeat-edge { position: absolute; box-sizing: border-box; border: 2px dashed var(--accent); pointer-events: none; }
-body:not(.phone-ui) .mo-see-repeat { display: none; }
-@media (max-width: 768px) {
-  .phone-ui .mo-repeat-preview-wrap { padding-bottom: 16px; scroll-margin-top: 12px; }
-}
 
 .mo-actions {
   flex-shrink: 0;
@@ -5726,7 +5722,10 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .is-save .ob-dock .kh-strip { order: 1; }
   .is-save .ob-dock .kh-row > .kh-save:not(.kh-gallery) { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 0; padding: 0 4px; }
   .is-save .ob-dock .kh-row > .kh-save svg { flex: none; width: 16px; height: 16px; }
-  .is-save .ob-dock .kh-row > .kh-save:not(.kh-gallery)::after { content: attr(aria-label); min-width: 0; white-space: normal; font-size: 11.5px; font-weight: 600; line-height: 1.1; text-align: left; }
+  /* três ações iguais na mesma linha: só o nome, inteiro, como no Histórico */
+  .is-save .ob-dock .kh-row > .kh-save:not(.kh-gallery) svg { display: none; }
+  .is-save .ob-dock .ob-dock-row > .control-button { min-height: 44px; }
+  .is-save .ob-dock .kh-row > .kh-save:not(.kh-gallery)::after { content: attr(aria-label); min-width: 0; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1.1; text-align: center; }
   .is-save .ob-dock .kh-row > .kh-toggle { min-width: 0; padding: 0 4px; font-size: 12px; white-space: nowrap; }
   .is-save .ob-dock .kh-toggle svg { display: none; }
   .is-save .ob-dock .kh-word { display: inline; }
@@ -8243,3 +8242,11 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 
 /* o painel não muda de largura quando a barra de rolagem aparece */
 @media (min-width: 769px) { .gi-controls, .mo-controls, .ph-side { scrollbar-gutter: stable; } }
+
+/* no dedo: o desenho fica igual, só a área que responde cresce */
+@media (max-width: 768px) {
+  .swatch-tool, .da-dot, .ps-sheet .control-section-toggle, .ps-sheet .fx-line { position: relative; }
+  :is(.swatch-tool, .ps-sheet .control-section-toggle, .ps-sheet .fx-line)::after { content: ''; position: absolute; inset: -7px 0; }
+  .da-dot::after { content: ''; position: absolute; inset: -8px -5px; }
+  .span-knob::after { content: ''; position: absolute; inset: -11px -14px; }
+}

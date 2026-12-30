@@ -578,7 +578,13 @@ export const mosaicModule = {
       wornScene.size(print.cm);
       wornScene.art(lastSvg, sheetRatio(), [inks[0] || light, inks[1] || light, inks[2] || inks[0] || light, light]);
     }
-    cleanupScene = () => wornScene?.destroy();
+    // no celular ela mora na folha, fechada junto com a aba: pinta quando ganha tamanho
+    const sized = new ResizeObserver(() => repeatPreview.clientWidth && paintRepeat());
+    sized.observe(repeatPreview);
+    const small = matchMedia('(max-width: 768px)');
+    const moveRepeat = () => (small.matches || stage.insertBefore(repeatPreviewWrap, previewWrap.nextSibling), buildSidebar());
+    small.addEventListener('change', moveRepeat);
+    cleanupScene = () => (wornScene?.destroy(), sized.disconnect(), small.removeEventListener('change', moveRepeat));
     wornBox.hidden = true;
     repeatPreviewWrap.append(wornPick.el, repeatPreview, wornBox);
 
@@ -1096,10 +1102,9 @@ export const mosaicModule = {
         const aiHint = document.createElement('p');
         aiHint.className = 'control-hint';
         aiHint.textContent = t('mosaicExportAiHint');
-        // a prévia nasce depois da arte: no celular, fora da vista
-        const see = createButton({ label: t('mosaicSeeRepeat'), onClick: () => repeatPreviewWrap.scrollIntoView({ behavior: 'smooth', block: 'start' }) });
-        see.el.classList.add('mo-see-repeat');
-        seamlessElements.push(see.el, aiHint);
+        // no computador a prévia fica embaixo da arte; no celular, aqui junto da chave
+        if (small.matches) seamlessElements.push(repeatPreviewWrap);
+        seamlessElements.push(aiHint);
       }
       sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam', lead: true }));
 
@@ -1172,7 +1177,7 @@ export const mosaicModule = {
     buildSidebar();
     stage.appendChild(resultTitle);
     stage.appendChild(previewWrap);
-    stage.appendChild(repeatPreviewWrap);
+    if (!small.matches) stage.appendChild(repeatPreviewWrap);
     root.appendChild(sidebar);
     root.appendChild(stage);
     container.appendChild(root);
