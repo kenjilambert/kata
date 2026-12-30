@@ -26,11 +26,12 @@ const run = async (mode, fn) => {
 export const OWN_FONT = /^own:[\p{L}\p{N} ._+&()-]{1,60}$/u;
 /** Letras que todo aparelho já tem: o nome muda de um sistema pro outro, o jeito não. */
 export const SYSTEM_FONTS = {
-  serif: 'Georgia, "Times New Roman", "Noto Serif", serif',
-  sans: '"Helvetica Neue", Helvetica, Arial, Roboto, sans-serif',
-  round: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI", Nunito, sans-serif',
+  // as japonesas vêm antes da genérica: sem isso só os números mudavam de letra
+  serif: 'Georgia, "Times New Roman", "Noto Serif", "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "BIZ UDPMincho", "Noto Serif JP", "MS PMincho", serif',
+  sans: '"Helvetica Neue", Helvetica, Arial, Roboto, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif',
+  round: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI", Nunito, "Hiragino Maru Gothic ProN", "HGMaruGothicMPRO", "BIZ UDPGothic", sans-serif',
   tight: 'Impact, "Haettenschweiler", "Arial Narrow", "Roboto Condensed", sans-serif-condensed, sans-serif',
-  mono: 'ui-monospace, Menlo, Consolas, "Roboto Mono", monospace',
+  mono: 'ui-monospace, Menlo, Consolas, "Roboto Mono", "BIZ UDGothic", "Osaka-Mono", "MS Gothic", monospace',
 };
 export const ANY_FONT = /^(own:[\p{L}\p{N} ._+&()-]{1,60}|sys:(serif|sans|round|tight|mono))$/u;
 const cleanName = (s) => s.replace(/\.(ttf|otf|ttc|woff2?)$/i, '').replace(/[^\p{L}\p{N} ._+&()-]/gu, ' ').trim().slice(0, 60) || 'Fonte';

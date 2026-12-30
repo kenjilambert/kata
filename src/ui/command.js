@@ -7,7 +7,7 @@ import { leave } from './motion.js';
 import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
 import { keepProject, askProject, projectWord } from './projectRow.js';
-import { EFFECT_WORDS, CHART_WORDS, alike } from '../core/nicknames.js';
+import { EFFECT_WORDS, CHART_WORDS, PLACE_WORDS, alike } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { macKeys } from '../core/keys.js';
 
@@ -150,12 +150,12 @@ function controlsHere() {
     const title = sec.querySelector('.control-section-title');
     const tname = title?.textContent.trim();
     if (!tname || !(sec.offsetParent || sec.matches('.st-tabbed > .control-section'))) continue;
-    if (!seen.has(tname)) seen.add(tname), out.push({ name: tname, run: () => goTo(sec, title) });
+    if (!seen.has(tname)) seen.add(tname), out.push({ name: tname, words: PLACE_WORDS[sec.dataset.sectionId], run: () => goTo(sec, title) });
     for (const lab of sec.querySelectorAll('.control-label:not(.visually-hidden), .rs-layer:first-child > .rs-name, .da-fold-head > span:first-child')) {
       const name = lab.textContent.trim();
       if (!name || seen.has(name + tname) || name === tname) continue;
       seen.add(name + tname);
-      out.push({ name, note: tname, run: () => goTo(sec, lab) });
+      out.push({ name, note: tname, words: PLACE_WORDS[lab.closest('.da-fold-head')?.parentElement.dataset.fold], run: () => goTo(sec, lab) });
     }
     // os botões da seção: SVG, Inverter, Escolher na arte...
     for (const b of sec.querySelectorAll('.control-button, .toggle-group button')) {
@@ -278,15 +278,21 @@ export function openFind() {
     const kin = words.map(alike);
     const has = (list) => (o) => {
       const text = plain(`${o.name} ${o.note || ''} ${o.words || ''}`);
-      return list.every((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : text.includes(w))));
+      // apelido só vale do começo da palavra: "angle" não é "triangle"
+      const says = plain(`${o.name} ${o.note || ''}`);
+      const kinWords = plain(o.words || '').split(/\s+/);
+      const near = (w) => says.includes(w) || kinWords.some((x) => (/[^\x00-\x7f]/.test(w) ? x.includes(w) : x.startsWith(w)));
+      return list.every((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : near(w))));
     };
     // com palavra escrita, o grupo que tem o nome mais parecido vem primeiro
     const near = ([, all]) => Math.min(3, ...all.filter(has(same)).map(rank));
     const order = words.length ? groups.map((x) => [near(x), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : groups;
     for (const [title, all, late] of order) {
-      const hit = words.length && !all.some(has(same)) ? has(kin) : has(same);
-      let hits = words.length ? all.filter((o) => hit(o)) : late ? [] : all.filter((o) => !o.late);
-      if (words.length) hits = hits.map((o) => [rank(o), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 24);
+      // nos ajustes desta aba o parecido entra também, depois do igual; nos outros, só sem nada igual
+      const exact = words.length ? all.filter(has(same)) : [];
+      const alsoKin = words.length && (!exact.length || title === tl('here')) ? all.filter((o) => !exact.includes(o) && has(kin)(o)) : [];
+      let hits = words.length ? [...exact, ...alsoKin] : late ? [] : all.filter((o) => !o.late);
+      if (words.length) hits = hits.map((o) => [rank(o) + (exact.includes(o) ? 0 : 10), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 24);
       if (!hits.length) continue;
       const g = make('div', 'cm-group' + (hits[0].icon ? ' has-icons' : ''));
       g.setAttribute('role', 'group');
