@@ -3993,7 +3993,7 @@ export const studioModule = {
         inkPicker(tl('ink'), T.ink, set('ink')),
         ...fontPicker(T, 'font', tl('font'), FONTS, (change) => editText(l, change)),
         range('w', tl('weight'), 300, 900, 100, '', 700),
-        T.col ? null : createSegmented({ label: tl('align'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('al_' + v) })), value: String(T.align), onChange: (v) => set('align')(+v) }).el,
+        T.col ? null : createSegmented({ label: tl('alignText'), options: [0, 1, 2].map((v) => ({ value: String(v), label: tl('al_' + v) })), value: String(T.align), onChange: (v) => set('align')(+v) }).el,
         range('track', tl('track'), -20, 200, 1, '%', 0),
         range('lead', tl('lead'), -60, 300, 1, '%', 0),
         createStepper({ label: tl('rep'), min: 1, max: 30, step: 1, value: T.rep, onChange: (v) => (set('rep', true)(v), again()) }).el,

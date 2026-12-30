@@ -3614,7 +3614,10 @@ body:not(.phone-ui) .mo-see-repeat { display: none; }
 /* muitos desenhos numa caixa só: de três em três; se sobra um, os quatro primeiros vão em duplas */
 .segmented-row.segmented-tiles.tiles-many { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tiles-many > .segmented-option { grid-column: span 2; }
-.tiles-many.is-ten > .segmented-option:first-child { grid-column: 1 / -1; }
+/* 7, 10, 13 opções: quatro na primeira linha e três nas outras, sem sobrar buraco */
+.segmented-row.segmented-tiles.tiles-many.is-ten { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.tiles-many.is-ten > .segmented-option { grid-column: span 4; }
+.tiles-many.is-ten > .segmented-option:nth-child(-n + 4) { grid-column: span 3; }
 .pp-duo > button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 /* segmented em ladrilhos: desenho em cima do nome, tudo numa linha */
 .segmented-row.segmented-tiles {
@@ -5907,6 +5910,12 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .pin-ico svg { display: block; width: 26px; height: 26px; }
   /* dentro do Studio não precisa: o nome dele já está no topo */
   .studio-phone .phone-pins { display: none; }
+  /* menu de modos aberto: a barra de baixo sai, senão sobra pedaço dela pra tocar sem querer */
+  body:has(.mode-panel:not([hidden])) :is(.ps-bar, .phone-pins, .pp-more) { visibility: hidden; }
+  :is(.ps-sheet, .pp-all, .pp-host, dialog) .draw-close-btn, .phone-ui .draw-close-btn, .studio-phone .draw-close-btn { width: 40px; height: 40px; border-radius: 12px; }
+  :is(.is-phone, .studio-phone) .ph-time:not(:has(.ph-lane:not(.ph-ruler))) { --name: 0px; }
+  .ph-time:not(:has(.ph-lane:not(.ph-ruler))) .ph-row-t { gap: 0; padding-right: 0; }
+  .ph-time-key { grid-template-columns: minmax(0, 1fr); }
   .ps-bar { padding: 0 var(--bar-r, 82px) env(safe-area-inset-bottom, 0px) 0; }
   /* na Galeria não há ferramentas: ele ocupa a faixa toda */
   body:not(.studio-phone, .phone-ui) .phone-pins { left: 0; }
@@ -7595,6 +7604,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .da-need p { max-width: 24ch; margin: 0; font-size: clamp(20px, 2.4vw, 30px); font-weight: 700; line-height: 1.12; text-wrap: balance; }
 .da-need .control-button { width: auto; padding-inline: 22px; }
 .da-aim { width: 100%; margin-block: 14px 4px; }
+/* o que é botão ou aviso em cima da arte não encolhe junto com ela */
+.phone-ui :is(.vt-preview-wrap, .gi-preview-wrap, .mo-preview-wrap) > .da-pill { scale: calc(1 / var(--ps-fit, 1)); transform-origin: 100% 100%; }
 .phone-ui .da-need .control-button { min-height: calc(44px / var(--ps-fit, 1)); font-size: calc(15px / var(--ps-fit, 1)); }
 .da-bar { position: absolute; z-index: 5; left: 50%; top: 14px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(460px, calc(100% - 20px)); padding: 12px; border-radius: var(--radius-lg, 16px); background: color-mix(in srgb, var(--panel) 78%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); color: var(--text); transform: translateX(-50%); }
 .da-bar.is-low { top: auto; bottom: 14px; }

@@ -95,7 +95,7 @@ function frameOptions() {
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
     { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
-    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: PRINT_SIZES.slice(-3, -1).map((p) => p[0]).join(', ') || 'A4' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: PRINT_SIZES.map((p) => p[0]).filter((s) => s === 'A4' || s === 'A3').join(', ') || 'A4' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ].filter((o) => o.value === 'full' || EXPORT_FRAME_RATIOS[o.value]);
@@ -217,8 +217,9 @@ export const dataModule = {
       } else {
         const r = ratioNow();
         Object.assign(wrap.style, { width: '', height: '', aspectRatio: String(r), maxWidth: `${Math.round((innerHeight * 0.78 - pillRoom()) * r)}px` });
-        const b = wrap.getBoundingClientRect();
-        box = { w: Math.max(80, b.width), h: Math.max(80, b.width / r) };
+        // offsetWidth: a medida sem o encolhimento do painel do celular, que borrava o 16:9
+        const w = Math.max(80, wrap.offsetWidth);
+        box = { w, h: Math.max(80, w / r) };
       }
       canvas.style.objectFit = document.fullscreenElement === wrap && !isFull() ? 'contain' : '';
     }
@@ -2203,7 +2204,7 @@ export const dataModule = {
     const onResize = () => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(relayout)));
     window.addEventListener('resize', onResize);
     // o quadro cresceu sem a janela mudar (outro formato, folha que fechou): desenha de novo, senão estica
-    const grew = new ResizeObserver(() => !isFull() && wrap.getBoundingClientRect().width > box.w * 1.01 && onResize());
+    const grew = new ResizeObserver(() => !isFull() && wrap.offsetWidth > box.w * 1.01 && onResize());
     grew.observe(wrap);
     // no celular, abrir uma aba fecha o cartão da arte: nunca dois painéis juntos
     const onTab = (e) => e.target.closest?.('.pp-tabs .pp-tab') && !bar.hidden && (pickText(null), dropPiece());

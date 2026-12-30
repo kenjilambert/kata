@@ -53,6 +53,8 @@ export function showToast(message, { kind = 'info', duration = 4200, actions = [
   flipChildren(
     host,
     () => {
+      // o mesmo aviso de novo entra no lugar do anterior
+      for (const old of [...host.children]) if (old.textContent === el.textContent) old.remove();
       while (host.children.length >= 3) host.firstChild.remove();
       host.appendChild(el);
     },

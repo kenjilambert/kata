@@ -291,6 +291,21 @@ function mountSheet(panel, id) {
     wait();
   }
 
+  // Ligar uma chave faz o painel crescer pra cima, e ela sai de baixo do dedo. Um segundo
+  // toque no mesmo ponto cairia em outro ajuste: esse não vale, por meio segundo.
+  let tapped = null;
+  sheet.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    const sw = e.target.closest('[role="switch"]');
+    const now = { t: performance.now(), x: e.clientX, y: e.clientY, h: sheet.offsetHeight, id: sw?.getAttribute('aria-label') || sw?.textContent };
+    const p = tapped;
+    if (p && now.t - p.t < 550 && Math.hypot(now.x - p.x, now.y - p.y) < 24 && Math.abs(sheet.offsetHeight - p.h) > 12 && now.id !== p.id) {
+      e.preventDefault();
+      return e.stopImmediatePropagation();
+    }
+    tapped = sw ? now : null;
+  }, true);
+
   function show(next) {
     if (next && next !== last) sheet.classList.remove('is-tall');
     if (next) last = next;

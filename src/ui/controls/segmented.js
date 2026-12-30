@@ -29,7 +29,9 @@ function balance(row) {
   const fit = (list) => Math.floor((inner + gap) / (Math.max(...list) + gap));
   let cols = columnsFor(n, fit(wide));
   // sobraria um: a primeira opção (quase sempre "Nada") ganha uma linha inteira
-  const lone = !cols;
+  // três nomes compridos: um por linha, todos da mesma largura
+  const lone = !cols && n > 3;
+  if (!cols && n === 3) cols = 1;
   if (lone) cols = columnsFor(n - 1, fit(wide.slice(1))) || 1;
   row.style.setProperty('--cols', cols);
   row.classList.add('is-grid');

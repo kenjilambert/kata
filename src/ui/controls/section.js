@@ -81,7 +81,7 @@ export function createSection(title, elements, { collapsed = false, onToggleColl
   if (twin?.textContent.trim() === title) {
     // numa chave o nome precisa ficar: sozinha ela não diz o que liga
     const sw = elements[0].querySelector('.toggle-switch');
-    if (sw) sw.setAttribute('aria-label', (twin.textContent = `${tl('use')} ${title.toLowerCase()}`));
+    if (sw) sw.setAttribute('aria-label', (twin.textContent = getLang() === 'ja' ? `${title}を使う` : `${tl('use')} ${title.toLowerCase()}`));
     else twin.classList.add('visually-hidden');
   }
   body.appendChild(bodyInner);
