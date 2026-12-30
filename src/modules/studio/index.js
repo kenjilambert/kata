@@ -5784,11 +5784,26 @@ export const studioModule = {
         createSlider({ label: tl('tileSoft'), min: 0, max: 100, step: 1, value: tileOf.soft, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => ((tileOf.soft = v), again()) }).el
       );
       cutOnly.hidden = tileOf.mode !== 'cut';
+      // abre embaixo do botão, e o segundo toque fecha
+      const see = createButton({
+        label: tl('tileSee'),
+        onClick: async () => {
+          try {
+            if (view.hidden) await look();
+            else ((view.hidden = true), turn++);
+          } catch (err) {
+            console.error(err);
+            showToast(tl('pngFail'), { kind: 'error' });
+          }
+          see.querySelector('.control-button-label').textContent = tl(view.hidden ? 'tileSee' : 'tileShut');
+          see.setAttribute('aria-expanded', String(!view.hidden));
+        },
+      }).el;
       return [
         createSegmented({ label: tl('tileMode'), options: [{ value: 'cut', label: tl('tileCut') }, { value: 'mirror', label: tl('tileMirror') }], value: tileOf.mode, onChange: (v) => ((tileOf.mode = v), (cutOnly.hidden = v !== 'cut'), again()) }).el,
         cutOnly,
+        see,
         view,
-        job(tl('tileSee'), look),
         job(tl('tile'), async () => {
           const tile = await makeTile(await eng.exportPNG(...outSize()), tileOf);
           downloadBlob(await new Promise((r) => tile.toBlob(r, 'image/png')), fileName() + '-estampa.png');

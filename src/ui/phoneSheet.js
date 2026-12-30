@@ -393,6 +393,16 @@ function mountSheet(panel, id) {
   buildTop();
   document.querySelector('.header-actions')?.prepend(top);
   apply();
+  // gravando com o menu fechado: o botão de salvar avisa, e abre onde fica o parar
+  const sayRec = () => {
+    if (!saveBtn) return;
+    const on = !!panel.querySelector('.vt-recording, .ob-dock .is-busy');
+    if (on === saveBtn.classList.contains('is-rec')) return;
+    saveBtn.classList.toggle('is-rec', on);
+    saveBtn.textContent = on ? pick(['Gravando', 'Recording']) : tl('save');
+  };
+  const recs = new MutationObserver(sayRec);
+  recs.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   const mo = new MutationObserver(apply);
   mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   const ro = new ResizeObserver(() => (fit(), more()));
@@ -404,6 +414,7 @@ function mountSheet(panel, id) {
 
   return () => {
     mo.disconnect();
+    recs.disconnect();
     ro.disconnect();
     offLang();
     window.removeEventListener('pointermove', onMove, true);

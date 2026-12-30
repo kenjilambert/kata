@@ -266,7 +266,7 @@ export const EFFECTS = [
   {
     id: 'tiles', g: 'kata', n: ['Azulejo da foto', 'Photo tiles'], points: true, mip: true, icons: true, ramp: 'order',
     p: [n('count', 'Peças na largura', 'Tiles across', 1, 24, 1, 5, 3, 10), n('depth', 'Subdivisões', 'Subdivisions', 0, 4, 1, 3, 1, 4), r('detail', 'Divide no detalhe', 'Split on detail', 0, 100, 5, 70, '%', 40, 85), s('fill', 'Dentro da peça', 'Inside the tile', [['Cores do tema', 'Theme colors'], ['Foto e cor', 'Photo and color'], ['Foto e zoom', 'Photo and zoom']], 0), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), b('turn', 'Girar formas', 'Rotate shapes', 1), d()],
-    show: { order: (v) => v.fill < 2 },
+    show: { order: (v) => v.fill < 2, detail: (v) => v.depth > 0 },
     glsl: `vec4 fx(vec2 uv){
       float s=uRes.x/uP[0], sd=uP[6]*2.7; vec2 px=vec2(uv.x,1.-uv.y)*uRes, id=floor(px/s); float K=0.;
       for(int k=0;k<4;k++){ if(k>=int(uP[1])||s<uU*7.) break; id=floor(px/s); vec2 c=(id+.5)*s; float l=max(0.,log2(s*.5)), hi=0., lo=1.;

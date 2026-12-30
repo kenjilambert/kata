@@ -3,6 +3,9 @@
 import { weldSvg } from './weld.js';
 import { heavy } from './heavy.js';
 import { downloadBlob } from './export.js';
+import { finishOn } from './finish.js';
+import { pick } from './i18n.js';
+import { showToast } from '../ui/toast.js';
 
 const INLINE = 150000; // letras de SVG que dão pra juntar na hora
 /** O mesmo SVG, com as peças juntas de verdade. Nunca falha: na dúvida, devolve o original. */
@@ -33,8 +36,12 @@ export function createSvgView(host, wait = 140) {
     }, wait);
   };
 }
-/** Baixa um SVG (texto ou Blob) já montado. */
-export async function saveVector(svg, filename) {
+/**
+ * Baixa um SVG (texto ou Blob) já montado.
+ * @param {object} [look]  o estado da aba: com efeito ligado, avisa que ele não vai junto
+ */
+export async function saveVector(svg, filename, look) {
   const text = await weldText(typeof svg === 'string' ? svg : await svg.text());
   downloadBlob(new Blob([text.startsWith('<?xml') ? text : `<?xml version="1.0" encoding="UTF-8"?>\n${text}`], { type: 'image/svg+xml' }), filename);
+  if (finishOn(look)) showToast(pick(['O SVG foi sem os efeitos. Com eles, só em PNG, GIF ou vídeo.', 'The SVG went without the effects. They only come in PNG, GIF or video.']), { duration: 6000 });
 }

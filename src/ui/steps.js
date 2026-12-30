@@ -62,7 +62,8 @@ export function tabPanel(sidebar, { id, now, onShow }) {
     b.addEventListener('click', () => show(k, true));
     sec.addEventListener('kata:show', () => show(k, true));
     // a aba já é o abrir e fechar: a seção dela nunca fica recolhida
-    if (sec.classList.contains('collapsed')) sec.querySelector('.control-section-toggle')?.click();
+    // com chave no título, abrir é ligar: isso fica pra pessoa
+    if (sec.matches('.collapsed:not(.is-off)')) sec.querySelector('.control-section-toggle')?.click();
     nav.append(b);
     return b;
   });
@@ -169,7 +170,7 @@ function navOf(sidebar) {
     sidebar.scrollTop = 0;
     // toda fechada, a primeira abre: quem veio até aqui quer mexer
     const secs = mine.filter((el) => el.classList.contains('control-section'));
-    if (secs.length && secs.every((el) => el.classList.contains('collapsed'))) secs[0].querySelector('.control-section-toggle')?.click();
+    if (secs.length && secs.every((el) => el.classList.contains('collapsed')) && !secs[0].classList.contains('is-off')) secs[0].querySelector('.control-section-toggle')?.click();
     for (const el of mine) play(el, [{ transform: 'translateY(10px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
   }
   nav.addEventListener('keydown', (e) => {

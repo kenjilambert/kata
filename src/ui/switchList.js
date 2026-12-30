@@ -49,7 +49,9 @@ export function createSwitchList({ id, defs, get, put, needs = () => true, chang
       const mate = defs[defs.indexOf(d) + 1];
       const axis = (x) => ({ min: x.min, max: x.max, step: 1, value: get(x.k), def: x.def, unit: x.unit || '' });
       const set = (x, y) => (put(d.k, Math.round(x)), put(mate.k, Math.round(y)), changed());
-      return box.replaceChildren(createPad({ label: d.label, x: axis(d), y: axis(mate), onChange: set }).el, aimButton((x, y) => (set(x * 100, 100 - y * 100), draw(d))));
+      // na arte o zero fica em cima, como no Figma: só o número mostrado vira, o guardado não
+      const top = { ...axis(mate), value: mate.max + mate.min - get(mate.k), def: mate.max + mate.min - mate.def };
+      return box.replaceChildren(createPad({ label: d.label, x: axis(d), y: top, down: true, onChange: (x, y) => set(x, mate.max + mate.min - y) }).el, aimButton((x, y) => (set(x * 100, 100 - y * 100), draw(d))));
     }
     const dial = d.look === 'dial';
     const el = (dial ? createDial : createSlider)({

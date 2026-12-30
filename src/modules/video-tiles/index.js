@@ -446,7 +446,7 @@ export const videoTilesModule = {
     let pngBusy = false;
     async function downloadSvg(btn) {
       try {
-        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg');
+        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-video.svg', videoState);
         flashExportSuccess(btn.el);
       } catch (err) {
         console.error(err);

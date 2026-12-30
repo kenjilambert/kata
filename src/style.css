@@ -2830,6 +2830,7 @@ body:not(.phone-ui) .mo-see-repeat { display: none; }
   color: var(--accent-text);
   animation: vt-recording-pulse 1.4s ease-in-out infinite;
 }
+.phone-ui .control-section .control-button.vt-recording { background: var(--accent); color: var(--bg); font-weight: 700; }
 
 .control-button.vt-recording[data-time]::after { content: attr(data-time); margin-left: 8px; font-variant-numeric: tabular-nums; }
 @keyframes vt-recording-pulse {
@@ -4029,6 +4030,9 @@ body:not(.phone-ui) .mo-see-repeat { display: none; }
   color: var(--accent);
   font-weight: 700;
 }
+/* a pergunta de apagar cabe na mesma linha: nada desce debaixo do dedo */
+:has(> .gl-del.is-sure) > :not(.gl-del) { display: none; }
+.gl-del.is-sure { min-height: 32px; }
 .gl-empty {
   max-width: 420px;
   text-align: center;
@@ -5405,6 +5409,9 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   cursor: pointer;
 }
 .pp-out.is-busy { background: var(--text); color: var(--bg); }
+.pp-bar:has(.is-rec) .pp-star { display: none; }
+.pp-out.is-rec { background: var(--text); color: var(--bg); }
+.pp-out.is-rec::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--accent); }
 :is(.pp-top, .pp-out, .pp-chip, .pp-tab, .pp-thumb, .pp-fxbtn, .pp-theme):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 
 @media (max-width: 768px) {
@@ -5947,8 +5954,10 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .mode-small .pin-ico { flex: none; color: var(--accent-2); }
   .mode-small.is-gallery { background: var(--text); color: var(--bg); }
   .mode-small.is-gallery .pin-ico { color: var(--accent); }
-  .mode-langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 14px; background: var(--bg); }
+  .mode-langs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.7fr); gap: 1px; padding: 3px; border-radius: 14px; background: var(--bg); }
   .mode-langs button { justify-content: center; height: 44px; padding: 0; white-space: nowrap; border-radius: 10px; color: var(--text-muted); }
+  .mode-langs button[data-lang="ja"] { font-size: 12px; letter-spacing: 0; }
+  .mode-small.is-gallery { gap: 6px; padding-inline: 10px; }
   .mode-langs button[aria-pressed='true'] { background: var(--accent-2); color: var(--bg); }
 }
 
@@ -7747,6 +7756,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .fx-line:hover .control-label { color: var(--text); }
 .fx-line:hover > .fx-pill, .fx-sw:hover > .fx-pill { border-color: var(--text); }
 .fx-line .control-label { margin: 0; font-size: 13px; font-weight: 600; }
+/* no celular a caixa do número é mais alta: a chave acompanha o meio dela */
+@media (max-width: 768px) { .has-sw:not(.da-fold, .ph-fold-box, .nd-row):has(.rs-num):not(:has(> .rs-dial)) > .fx-sw { top: 2px; } }
 .da-fold.has-sw { position: relative; }
 .da-fold.has-sw > .da-fold-head::after { margin-left: 44px; }
 .da-fold.has-sw > .fx-sw { top: 8px; right: 36px; }
@@ -8027,7 +8038,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .cm-kind { height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: none; color: color-mix(in srgb, var(--text) 76%, transparent); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .cm-kind.is-on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .is-shot .cm-foot { box-sizing: border-box; width: min(420px, 100%); margin-inline: auto; align-items: stretch; }
-.is-shot .cm-foot .control-button { flex: 1; min-width: 0; min-height: 46px; padding-inline: 8px; }
+.is-shot .cm-foot .control-button { flex: 1 1 auto; min-width: 0; min-height: 46px; padding-inline: 8px; }
+.is-shot .cm-foot:has(> :nth-child(3)) .control-button { font-size: 13px; letter-spacing: -0.01em; }
 .cm-bar .cm-save { flex: 0 1 136px; width: auto; min-width: 0; padding-inline: 10px; min-height: 56px; border-radius: 28px; font-size: 17px; }
 
 .cm-say { position: absolute; z-index: 2; inset: 30% 0 auto; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; text-align: center; pointer-events: none; opacity: 0; }

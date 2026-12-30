@@ -916,7 +916,7 @@ export const gradientTilesModule = {
       const svgButton = createButton({
         label: 'SVG',
         onClick: async () => {
-          await saveVector(await eng.exportSVG(isClear()), 'kata-gradiente.svg');
+          await saveVector(await eng.exportSVG(isClear()), 'kata-gradiente.svg', gradientState);
           flashExportSuccess(svgButton.el);
         },
       });

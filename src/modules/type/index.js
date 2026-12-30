@@ -711,7 +711,7 @@ export const typeModule = {
     async function saveSVG(btn) {
       const blob = await engine.exportSVG();
       if (blob) {
-        await saveVector(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`);
+        await saveVector(blob, `kata-fontes-${S.mode}-${patternState.themeKey || 'kata'}.svg`, S);
         flashExportSuccess(btn.el);
       }
     }

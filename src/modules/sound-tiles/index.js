@@ -351,7 +351,7 @@ export const soundTilesModule = {
     let pngBusy = false;
     async function downloadSvg(btn) {
       try {
-        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-som.svg');
+        await saveVector(await engine.renderStill(...sizeFor(currentRatio(), 1500), { svg: true, clear: isClear() }), 'kata-som.svg', soundState);
         flashExportSuccess(btn.el);
       } catch (err) {
         console.error(err);

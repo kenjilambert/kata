@@ -626,6 +626,11 @@ export const gridIconsModule = {
     // as mesmas ações na barra do fim do painel (computador, ver createDock)
     // e na trilha de ícones embaixo do preview (celular).
     function handleRegenerate() {
+      // o azulejo novo aparece em Resultado: noutra aba o botão parecia morto
+      if (!resultTabInput.checked) {
+        resultTabInput.checked = true;
+        resultTabInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       pushToHistory();
       state.seed = randomSeed();
       state.colors = freshColors(state.colors);

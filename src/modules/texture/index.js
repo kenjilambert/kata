@@ -1143,7 +1143,7 @@ export const textureModule = {
           const res = engine.exportSVG(isClear());
           if (!res) return;
           if (res.tooMany) return showToast(tl('svgMany'), { kind: 'error' });
-          await saveVector(res.blob, `kata-textura-${S.mode}.svg`);
+          await saveVector(res.blob, `kata-textura-${S.mode}.svg`, S);
           const kb = res.blob.size / 1024;
           showToast(tl('svgDone').replace('{n}', res.cells.toLocaleString(getLang())).replace('{s}', kb < 1000 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`));
           flashExportSuccess(svgBtn.el);

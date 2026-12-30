@@ -128,7 +128,7 @@ function goTo(sec, el) {
   sec?.dispatchEvent(new CustomEvent('kata:show')); // pode estar em outra aba do painel
   const lid = el.closest('.da-fold')?.querySelector(':scope > .da-fold-head[aria-expanded="false"]');
   if (lid) lid.click();
-  if (sec?.classList.contains('collapsed')) sec.querySelector('.control-section-toggle')?.click();
+  if (sec?.matches('.collapsed:not(.is-off)')) sec.querySelector('.control-section-toggle')?.click();
   setTimeout(() => {
     if (!el.isConnected) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

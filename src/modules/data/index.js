@@ -1267,6 +1267,8 @@ export const dataModule = {
       if (fill) els.push(fill);
       if (!parts().native && !iconsOn() && !CHARTS[S.chart].lit) els.push(...spanFolds());
       els.push(...strokeFolds());
+      // nada pra ajustar aqui com esta tabela: diz onde é, em vez de um cartão vazio
+      if (els.length === 1) els.push(make('p', 'control-hint', tl('drawElse')));
       return createSection(tl('drawT'), els, { id: 'da-draw' });
     }
 
@@ -1843,7 +1845,7 @@ export const dataModule = {
         label: 'SVG',
         onClick: async () => {
           try {
-            await saveVector(await eng.exportSVG(isClear()), `kata-dataviz-${S.chart}.svg`);
+            await saveVector(await eng.exportSVG(isClear()), `kata-dataviz-${S.chart}.svg`, S);
             flashExportSuccess(svgBtn.el);
           } catch (err) {
             console.error(err);

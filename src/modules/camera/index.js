@@ -1,7 +1,7 @@
 // Câmera: a imagem ao vivo já com os efeitos do Studio, feita pro celular.
 // Tirou, a foto fica guardada SEM efeito e o efeito vai junto, editável: dá pra
 // trocar na hora, guardar na Galeria, abrir de novo depois ou levar pro Studio.
-import { t, words, pick, onLangChange } from '../../core/i18n.js';
+import { t, words, pick, onLangChange, langNow } from '../../core/i18n.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { cleanForms } from '../../core/shapeForm.js';
@@ -433,7 +433,7 @@ export const cameraModule = {
         });
         head.append(row);
       } else head.append(title(nm(FX[fx.id].n)));
-      const parts = partsOf(fx, nm, tl('finish'));
+      const parts = partsOf(fx, nm, langNow() === 'ja' ? '全体の仕上げ' : tl('finish'));
       part = Math.min(part, Math.max(0, parts.length - 1));
       if (parts.length > 1) {
         const row = div('cm-parts');
@@ -563,6 +563,8 @@ export const cameraModule = {
         main.disabled = !!working;
         if (typeof working === 'string') main.querySelector('.control-button-label').textContent = working;
         bar.replaceChildren(round('back', tl('again'), again), adjust, main, palet, shareable && !film ? round('share', tl('share'), () => share()) : div('cm-gap'));
+        // as cores mudaram em outra aba: o que está na tela já não é o que foi guardado
+        if (C.shot.kept && C.shot.ink && C.shot.ink !== JSON.stringify(palette())) C.shot.kept = false;
         const keep = createButton({ label: tl(C.shot.kept ? 'kept' : 'keep'), onClick: keepIt }).el;
         keep.disabled = !!C.shot.kept || !!working;
         const studio = createButton({ label: tl('studio'), onClick: toStudio }).el;
@@ -714,6 +716,7 @@ export const cameraModule = {
         const thumb = thumbFromCanvas(canvas);
         await addToGallery({ tab: 'camera', snap: snap(), thumb, ratio: ratio() });
         shot.kept = true;
+        shot.ink = JSON.stringify(palette());
         lastThumb = thumb;
       } catch (err) {
         console.error(err);
@@ -817,7 +820,7 @@ export const cameraModule = {
       if (kind === 'style' && styleOf(key)) ((C.list = 'style'), (C.group.style = STYLE_GROUPS.find((g) => g[3].split(' ').includes(key))?.[0] || C.group.style));
       if (kind === 'fx' && FX[key] && FX_GROUPS.some(([g]) => g === FX[key].g)) ((C.list = 'fx'), (C.group.fx = FX[key].g));
       await showPhoto(blob, base.src);
-      C.shot = { src: base.src, flip: base.flip === true, zoom: Number.isFinite(base.zoom) ? Math.min(800, Math.max(100, base.zoom)) : 100, format: FORMATS[s.format] ? s.format : 'story', kept: true };
+      C.shot = { src: base.src, flip: base.flip === true, zoom: Number.isFinite(base.zoom) ? Math.min(800, Math.max(100, base.zoom)) : 100, format: FORMATS[s.format] ? s.format : 'story', kept: true, ink: JSON.stringify(palette()) };
       return true;
     }
 

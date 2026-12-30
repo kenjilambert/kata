@@ -120,7 +120,9 @@ export async function saveImage(blob, name, { cut = false, dpi = 0 } = {}) {
   if (type === 'png' && !strip) return downloadBlob(await withDpi(blob, dpi), `${base}.png`);
   const out = await redraw(blob, (g, c, bmp) => {
     if (type === 'jpg') {
-      g.fillStyle = CREAM;
+      // silhueta preta fica no creme; no resto volta a cor de fundo da própria arte
+      const p = patternState;
+      g.fillStyle = p.transparentBg && !(p.blackIcon && !p.invertColors) && /^#[0-9a-f]{6}$/i.test(p.background || '') ? p.background : CREAM;
       g.fillRect(0, 0, c.width, c.height);
     }
     g.drawImage(bmp, 0, 0);
