@@ -9,8 +9,10 @@
 // (STORAGE_KEY), e qualquer um vira link: #object=<base64url do JSON>.
 
 import { FINISH_RANGES } from '../../core/finish.js';
+import { PRESETS } from '../../core/palette.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { decodeState } from '../../core/share.js';
+import { GROW_TOURS } from './growPlan.js';
 import { MIN_N, MAX_N, FACE_KEYS } from './rubik.js';
 
 export const STORAGE_KEY = 'kata-object-presets';
@@ -344,6 +346,22 @@ export const BUILTIN_PRESETS = [
       state: { shape: 'rubik', cubeN: 5, cubeH: 5, puzzle: 'cube', faces: Array.from({ length: 6 }, (_, i) => side(['diamond', 'quarterCircle'][i % 2])), camMove: 'vertigo', fov: 28, speed: 0, burstOn: true, bgMode: 'field', bgCells: 6, format: 'square' },
     },
   },
+  // estrutura que cresce: cada uma com outra paleta e outro caminho de câmera
+  ...[
+    ['grow-inside', 'kata', 'Por dentro', 'Fly through', {}],
+    ['grow-climb', 'brinquedo', 'Subida', 'Climb', { growTour: 'climb', growDur: 30, growSpin: true, growN: 90, growBig: 34, growSheets: 4, seed: 12 }],
+    ['grow-circuit', 'jacquard', 'Circuito', 'Circuit', { growTour: 'around', zoom: 1.05, growDur: 20, growN: 260, growTilesOn: false, growLine: 1.5, growTurn: 0.85, growSpread: 0.7, growFog: 0.75, seed: 5 }],
+    ['grow-walls', 'gel', 'Paredes de placas', 'Plate walls', { growTour: 'layers', growDur: 28, growN: 60, growBig: 12, growSheets: 18, growTiles: 0.3, growPulse: false, growFog: 0.7, seed: 8 }],
+    ['grow-plan', 'risografia', 'Vista de cima', 'Top view', { camMove: 'none', az: 0, el: 89, fov: 14, zoom: 1.4, growCycle: false, growSpin: true, growDur: 16, growTall: 0.2, growSpread: 0.8, growN: 130, growBig: 40, growSheets: 6, growFog: 0.35, seed: 21 }],
+    ['grow-bloom', 'ameixa', 'Placas grandes', 'Large plates', { growTour: 'around', growDur: 24, growShape: 'quarterCircle', growN: 80, growBig: 60, growSheets: 0, growTiles: 0.2, growTall: 0.4, growSpread: 0.6, growSpin: true, growPulse: false, seed: 3 }],
+  ].map(([id, theme, pt, en, state]) => ({
+    id, name: { pt, en },
+    preset: {
+      v: 1,
+      pattern: { themeKey: theme, background: PRESETS[theme].background, colors: PRESETS[theme].colors.map((c) => ({ color: c.color, weight: c.weight ?? 1 })) },
+      state: { shape: 'grow', az: 32, el: 20, zoom: 1, fov: 32, light: 0.4, speed: 0, bgMode: 'solid', camMove: 'journey', ...state },
+    },
+  })),
   // scans: a sala de exemplo (ou o scan que a pessoa abriu) em vários jeitos
   ...[
     ['scan-points', 'Sala em pontos', 'Room in points', { scanLook: 'points', scanN: 90, scanSize: 1.05, scanVary: 0.5, scanSweep: true }],
@@ -412,6 +430,19 @@ const RANGES = {
   scanScatter: [0, 2],
   scanWave: [0.05, 2],
   scanPace: [0.2, 4],
+  growN: [0, 400],
+  growTurn: [0, 1],
+  growTall: [0.05, 2],
+  growSpread: [0.05, 2],
+  growLine: [0.2, 12],
+  growTiles: [0.05, 1],
+  growSize: [0.3, 1.8],
+  growBig: [0, 60],
+  growSheets: [0, 24],
+  growFog: [0, 1],
+  growCut: [0, 1],
+  growDur: [8, 60],
+  growAt: [0, 1],
   cubeN: [MIN_N, MAX_N],
   cubeH: [MIN_N, MAX_N],
   scramble: [0, 60],
@@ -438,11 +469,11 @@ const RANGES = {
 };
 
 // contagens: número quebrado num link desalinhava as peças
-const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'photoArt', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed']);
+const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'photoArt', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed', 'growN', 'growBig', 'growSheets', 'growDur']);
 
 // opções conhecidas de cada seletor (as do painel e as de presets antigos)
 const ENUMS = {
-  shape: ['rubik', 'obj', 'scan', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
+  shape: ['rubik', 'grow', 'obj', 'scan', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
   impVariant: ['triangle', 'bars', 'hexagon', 'star', 'stairs', 'cube'],
@@ -458,7 +489,9 @@ const ENUMS = {
   reflectTint: ['real', 'color'],
   flatMode: ['color', 'light'],
   manyLayout: ['grid', 'ring', 'row'],
-  camMove: ['none', 'vertigo', 'orbit', 'dive', 'roll'],
+  camMove: ['none', 'vertigo', 'orbit', 'dive', 'roll', 'journey'],
+  growStyle: ['mix', 'solid', 'outline', 'double'],
+  growTour: GROW_TOURS,
   rubikAlgo: ['random', 'checker', 'stripes', 'cross', 'spiral'],
   liftAlgo: ['random', 'band', 'peel', 'burst'],
   algorithm: ['band', 'random', 'peel', 'burst', 'wave'],
@@ -554,7 +587,7 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     }
     if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
     if (k === 'mosaicText') v = v.slice(0, 60);
-    if (k === 'scanShape' && !okIcon(v)) continue;
+    if ((k === 'scanShape' || k === 'growShape') && !okIcon(v)) continue;
     // tinta escolhida à mão: só hex
     if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
@@ -588,6 +621,8 @@ const OLD_SHAPES = { cube: 'cube', tower: 'cube', sphere: 'sphere', capsule: 'ca
 
 // preset/link antigo: completa o que não existia (liga/desliga explícitos)
 export function migrateState(S, raw = S) {
+  // a câmera em viagem é só da estrutura
+  if (S.shape !== 'grow' && S.camMove === 'journey') S.camMove = 'none';
   if (!S.cubeH || raw.cubeH === undefined) S.cubeH = raw.cubeH ?? S.cubeN;
   if (OLD_SHAPES[S.shape]) {
     const old = S.shape;

@@ -48,6 +48,7 @@ import {
 import { buildFractal, createXray, createPush, springAt, drawIsoCubes } from './fx.js';
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { buildWall } from './wall.js';
+import { buildGrow } from './grow.js';
 import { buildScan, prepareScan, dropScan, sampleRoom } from './scan.js';
 import { PHOTO_VERT, photoUniforms, photoTexture, photoPalette, photoCells, sourceFor, cropRect } from './photo.js';
 import { PYRA_TIP, puzzleSolved, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, TETRA_V } from './puzzles.js';
@@ -762,6 +763,9 @@ export function createObjectEngine(outputCanvas) {
   let mosaic = null; // Parede de cubos (wall.js)
   let wallStale = false; // a proporção do quadro mudou: a parede cheia refaz
   let fractal = null; // Cubo dentro de cubo
+  let grow = null; // Estrutura que cresce (grow.js)
+  // espiar com a mão no meio da viagem: soma e volta sozinho pro caminho
+  const peek = { az: 0, el: 0, held: false };
   let scan = null; // o scan montado (scan.js)
   let scanSrc = null; // o scan lido, guardado enquanto a aba vive
   let scanOwn = false; // veio de um arquivo da pessoa
@@ -1023,6 +1027,8 @@ export function createObjectEngine(outputCanvas) {
     mosaic = fractal = null;
     scan?.dispose();
     scan = null;
+    grow?.dispose();
+    grow = null;
     push.reset();
     disposeCarved(carvedMesh);
     carvedMesh = null;
@@ -2050,6 +2056,17 @@ export function createObjectEngine(outputCanvas) {
         if (params.fractal && rubik && !rubik.carved && !photoOnCube(params)) attachFractal(params);
       }
     }
+    else if (params.shape === 'grow') {
+      const keys = params.growShape === 'random' ? iconPool : [params.growShape];
+      grow = buildGrow(params, {
+        icons: keys.flatMap((k) => ORIENTS.map((o) => iconIndex(k, o))),
+        iconGlsl: ICON_GLSL, lightDir: LIGHT_DIR, limit: params.growLimit,
+        atlas: { uAtlas: shared.uAtlas, uAtlasN: shared.uAtlasN, uAtlasPad: shared.uAtlasPad },
+      });
+      root.add(grow.mesh);
+      boundRadius = grow.boundRadius;
+      grow.pose(time, params, params.motion === false);
+    }
     else if (params.shape === 'scan') {
       scanSrc ||= prepareScan(sampleRoom());
       const keys = params.scanShape === 'random' ? iconPool : [params.scanShape];
@@ -2100,6 +2117,10 @@ export function createObjectEngine(outputCanvas) {
     let el = p.el;
     let roll = p.roll;
     const m = p.motion === false ? 'none' : p.camMove;
+    if (grow?.touring(p)) {
+      const c = grow.camera(time, p);
+      return { fov: Math.max(4, Math.min(110, p.fov * c.lens)), az: c.az + peek.az, el: Math.max(-89.8, Math.min(89.8, c.el + peek.el)), roll, zoom: c.zoom, ty: c.ty };
+    }
     // vertigem: a lente abre e fecha e a câmera anda junto (o objeto fica do
     // mesmo tamanho, o espaço em volta estica)
     if (m === 'vertigo') fov = Math.max(8, Math.min(100, p.fov * Math.exp(Math.sin(ph) * 1.15)));
@@ -2115,15 +2136,24 @@ export function createObjectEngine(outputCanvas) {
     const cp = camPose(p);
     camera.fov = cp.fov;
     camera.aspect = w / h;
-    const el = (Math.max(-89, Math.min(89, cp.el)) * Math.PI) / 180;
+    const top = cp.zoom ? 89.8 : 89;
+    const el = (Math.max(-top, Math.min(top, cp.el)) * Math.PI) / 180;
     const az = (cp.az * Math.PI) / 180;
     const half = (cp.fov * Math.PI) / 360;
     const fit = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
     // parede cheia: a frente dela encosta nas quatro bordas do quadro
-    const dist = mosaic && mosaic.fill ? (mosaic.area[0] * 0.998) / (Math.tan(half) * camera.aspect) / p.zoom + mosaic.s / 2 : (boundRadius * 1.08) / Math.sin(fit) / p.zoom;
+    let dist = mosaic && mosaic.fill ? (mosaic.area[0] * 0.998) / (Math.tan(half) * camera.aspect) / p.zoom + mosaic.s / 2 : (boundRadius * 1.08) / Math.sin(fit) / p.zoom;
+    if (grow) {
+      // alta e estreita: enquadra pela altura e pela largura, não pela bola em volta
+      const [gh, gw] = grow.fit.map((v) => v + 0.05);
+      const tall = gh * Math.cos(el) + gw * Math.abs(Math.sin(el));
+      dist = (gw * 0.6 + (Math.max(tall, gw / camera.aspect) * 1.06) / Math.tan(half)) / p.zoom / (cp.zoom || 1);
+    }
     camera.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
+    const ty = cp.ty || 0;
+    camera.position.y += ty;
     camera.up.set(0, 1, 0);
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(0, ty, 0);
     camera.rotateZ((cp.roll * Math.PI) / 180);
     // (0,01 gastava a precisão da profundidade: em cubo grande o corpo preto
     // furava os adesivos)
@@ -2418,7 +2448,7 @@ export function createObjectEngine(outputCanvas) {
     const budget = liveComposite ? 6e6 : 16e6;
     const sharp = carvedMesh ? Math.max(1, Math.min(2, 4096 / Math.max(w, h), Math.sqrt(budget / (w * h)))) : 1;
     // aparelho que não acompanha: menos pontos só enquanto se mexe
-    const ss = liveComposite && !recorder && !recDims ? Math.max(Math.min(sharp, 0.5), sharp * lean) : sharp;
+    const ss = liveComposite && !recorder && !recDims ? Math.max(grow ? 0.7 : Math.min(sharp, 0.5), sharp * lean) : sharp;
     const gw = Math.round(w * ss);
     const gh = Math.round(h * ss);
     // acima de ~33 Mpx o navegador corta a tela da placa: desenha em pedaços
@@ -2770,6 +2800,7 @@ export function createObjectEngine(outputCanvas) {
     if (mosaic && wallStale) rebuild();
     if (mosaic) mosaic.pose(time, params);
     if (scan) scan.pose(time, params, params.motion === false);
+    if (grow) grow.pose(time, params, params.motion === false);
     if (rubik) {
       // respirar no cubo: os cubinhos se afastam e voltam, devagar
       const p = withSpring(params.breathe ? { ...params, explode: params.explode + 0.09 * (1 - Math.cos(time * 1.6)) } : params);
@@ -2812,7 +2843,13 @@ export function createObjectEngine(outputCanvas) {
   // de fora: ele carrega quadros de antes do começo
   function loopPeriod() {
     if (!params || paused || params.echoOn || params.push || otherMotion(true)) return null;
-    const cam = camOn() && !impView; // a figura impossível não usa essa câmera
+    const cam = camOn() && !impView && !grow?.touring(params); // a figura impossível não usa essa câmera
+    // a estrutura tem a volta dela; outro movimento só entra se couber certinho
+    if (grow?.moving(params)) {
+      const D = grow.period(params);
+      const fits = (x) => Math.abs(D / x - Math.round(D / x)) < 1e-3;
+      return (!cam || fits(8)) && (params.speed === 0 || fits(360 / Math.abs(params.speed))) ? D : null;
+    }
     const spin = params.speed !== 0;
     // embaralhar e desfazer, com a câmera parada: uma volta inteira
     const turn = impWalks(params) ? impPeriod() : turnPeriod();
@@ -2850,6 +2887,7 @@ export function createObjectEngine(outputCanvas) {
     if (cheerT0) return true;
     if (mosaic && params.turnAnim && !noTurn) return true;
     if (scan && !noTurn && scan.moving(params)) return true;
+    if (grow && !noTurn && (grow.moving(params) || peek.held || peek.az || peek.el)) return true;
     if (fractal && params.turnAnim && params.motion !== false) return true;
     if (revealOn()) return true;
     if (params && params.spring && params.motion !== false && (rubik || puzzle)) return true;
@@ -2871,6 +2909,12 @@ export function createObjectEngine(outputCanvas) {
     if (film && recorder.busy) return void (rafId = requestAnimationFrame(loop));
     // pausado o tempo não anda; mão, empurrão e explosão têm relógio próprio
     if (lastTs != null && !paused && isAnimated()) time += film ? 1 / (recorder.fps || 60) : Math.min(0.1, (ts - lastTs) / 1000);
+    // largou: a câmera volta devagar pro caminho dela
+    if (!peek.held && (peek.az || peek.el)) {
+      const k = Math.exp(-Math.min(0.1, (ts - (lastTs ?? ts)) / 1000) * 1.6);
+      peek.az = Math.abs(peek.az) < 0.05 ? 0 : peek.az * k;
+      peek.el = Math.abs(peek.el) < 0.05 ? 0 : peek.el * k;
+    }
     lastTs = ts;
     // volta completa: este quadro seria igual ao primeiro, então não entra
     if (recLoop && time - recLoop.t0 >= recLoop.D - 1e-3) {
@@ -2940,6 +2984,15 @@ export function createObjectEngine(outputCanvas) {
       push.setPointer(x, y, inside, size.w / size.h);
       if (params && params.push) dirty = true;
     },
+    // olhar pro lado durante a viagem da câmera (null = largou)
+    touring: () => !!grow?.touring(params),
+    peek(az, el) {
+      if (az == null) peek.held = false;
+      else Object.assign(peek, { held: true, az, el });
+      dirty = true;
+    },
+    peekAt: () => ({ az: peek.az, el: peek.el }),
+    growInfo: () => grow?.counts || null,
     // explodir: as peças voam e voltam
     burst() {
       burstT0 = performance.now();
@@ -3055,6 +3108,7 @@ export function createObjectEngine(outputCanvas) {
       time = t;
       renderNow();
     },
+    getTime: () => time,
     setTime(t) {
       time = t;
       dirty = true;

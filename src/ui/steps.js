@@ -16,7 +16,7 @@ export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'end'];
 const IDS = {
   start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference'],
   color: ['theme', 'colors', 'appearance', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
-  move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
+  move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'grow-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
   fx: ['effects', 'il-fx', 'loose', 'poster', 'finish'],
   end: ['share', 'export', 'record'],
 };
@@ -157,6 +157,8 @@ function navOf(sidebar) {
   for (const el of parts) el.addEventListener('kata:show', () => show(el.dataset.step, false));
   function show(s, moved) {
     kept.set(key, s);
+    // trocar o tipo (cubo, estrutura, scan) muda as seções: o painel fica no mesmo passo
+    sidebar.dataset.at = s;
     for (const b of tabs) {
       const on = b.dataset.to === s;
       b.classList.toggle('is-on', on);
@@ -181,6 +183,6 @@ function navOf(sidebar) {
     next.click();
     next.focus();
   });
-  show(list.includes(kept.get(key)) ? kept.get(key) : list[0]);
+  show(list.includes((sidebar.dataset.at || kept.get(key))) ? (sidebar.dataset.at || kept.get(key)) : list[0]);
   return nav;
 }

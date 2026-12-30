@@ -115,7 +115,7 @@ export function createStudioRow({ still, canvas, seconds, play, from }) {
       let blob = null;
       if (moving) {
         play?.();
-        const total = Math.min(20, Math.max(1, seconds?.() || 6));
+        const total = Math.min(60, Math.max(1, seconds?.() || 6)); // a volta inteira: cortada, ela não emenda
         btn.classList.add('is-busy');
         // o painel pode ser refeito ao ligar o movimento: pinta o botão atual
         await new Promise((r) => setTimeout(r, 120));
