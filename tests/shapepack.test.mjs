@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packShapes, openShapes } from '../src/modules/studio/shapepack.js';
 import { makeFx, valuesOf, cleanStack } from '../src/modules/studio/effects.js';
-import { oldOpening, openingLayers, openingStack, isOpeningStack, isExample } from '../src/modules/studio/opening.js';
+import { oldOpening, openingLayers, openingStack, isOpeningStack, isExample, coverOf, nextCover, COVER_KEYS } from '../src/modules/studio/opening.js';
+import { PIECE } from '../src/modules/studio/pieces.js';
 
 const mask = (x) => ({ kind: 'mask', maskDataUrl: 'data:image/png;base64,' + x });
 test('pacote de formas: forma própria, ordem e tamanhos chegam iguais em outro navegador', () => {
@@ -30,17 +31,33 @@ test('Forma por tom de antes abre com as cinco faixas iguais', () => {
   assert.deepEqual([v.zHue, v.zCon], [40, -20]);
   assert.deepEqual([v.t1, v.t2, v.t3, v.t4], [20, 40, 60, 80]);
 });
-test('abertura do Studio: uma foto só, e a da pessoa toma o lugar', () => {
+test('abertura do Studio: cartaz em camadas, e a foto da pessoa toma o lugar', () => {
   const make = (src, over) => ({ src, ...over });
-  for (const r of [0.45, 1, 2.6]) {
-    const got = openingLayers(make, r);
-    assert.equal(got.length, 1);
-    assert.ok(isExample(got));
+  for (const key of COVER_KEYS) for (const r of [0.45, 1, 2.6]) {
+    const got = openingLayers(make, r, null, key);
+    assert.equal(coverOf(got), key);
+    assert.ok(isOpeningStack(openingStack(key, r), key));
+    for (const l of got) assert.ok(PIECE.test(l.src), l.src);
+    assert.equal(new Set(got.map((l) => l.src)).size, got.length);
+    assert.ok(got.length <= 24 && isExample(got));
+    // a letra cabe na folha
+    for (const l of got) assert.ok(Number.isFinite(l.x + l.y));
   }
   assert.equal(isExample([...openingLayers(make, 1), make('photo:1')]), false);
   assert.equal(isExample([]), false);
+  // todas as capas saem antes de qualquer uma repetir
+  let seen = [];
+  const out = [];
+  for (let i = 0; i < COVER_KEYS.length; i++) {
+    const [key, now] = nextCover(seen);
+    out.push(key);
+    seen = now;
+  }
+  assert.equal(new Set(out).size, COVER_KEYS.length);
+  assert.notEqual(nextCover(seen)[0], out.at(-1));
   assert.ok(isOpeningStack(openingStack()));
   assert.equal(isOpeningStack([makeFx('gouge')]), false);
   assert.ok(oldOpening([makeFx('gouge', { gap: 16, kind: 3, col: 2 })]));
+  assert.ok(oldOpening([makeFx('gouge', { gap: 13, kind: 3, col: 2, con: 100, edge: 60 })]));
   assert.equal(oldOpening(openingStack()) || oldOpening([makeFx('gouge')]), false);
 });

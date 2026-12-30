@@ -45,7 +45,7 @@ import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PA
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, STYLE_GROUPS, recipe, mixLocked, mutate } from './styles.js';
-import { openingLayers, openingStack, oldOpening, isOpeningStack, isExample } from './opening.js';
+import { OPEN_PHOTO, openingLayers, openingStack, examplePhoto, oldOpening, isOpeningStack, isExample, coverOf, nextCover } from './opening.js';
 import { isOff, isTwoWay, offOf, lookOf as knobLook, muted, pairs, parents, partOf, sideOf, turn as turnKnob, turnPart, workOrder } from './knobs.js';
 import { stepPick, swatchStrip, switchPill, switchRow, tileRow } from './fxRows.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -234,6 +234,9 @@ let pieceRatio = 0; // o formato em que os textos e as formas foram medidos
 const photoState = defaultState();
 let unborn = true; // a peça de abertura entra uma vez só, na primeira visita à aba
 let openAs = ''; // como ela ficou: igual a isto, ninguém mexeu
+let leaving = null;
+let homeTheme = null;
+let coverTheme = ''; // a paleta de antes da capa: volta quando a capa sai sem ninguém mexer
 let push = '';
 let painted = '';
 let stayed = '';
@@ -782,19 +785,57 @@ export const studioModule = {
     // o formato mudou: texto e forma continuam do mesmo tamanho na peça
     // ---- a peça de abertura: inteira na grade em qualquer proporção, até alguém mexer ----
     const openSig = () => JSON.stringify(S.layers.map((l, i) => (i ? [l.src, l.t, l.x, l.y, l.zoom, l.sx, l.sy, l.rot, l.on, l.op, l.blend] : [l.src, l.x, l.y, l.zoom, l.rot])));
-    const isOpening = () => !!openAs && openAs === openSig();
-    function placeOpening(r) {
-      S.layers = openingLayers(newLayer, r);
+    const isOpening = () => !!openAs && openAs === openSig() && isOpeningStack(S.stack, coverOf(S.layers) || 'kata');
+    // refaz a capa que está na folha, no formato de agora
+    function placeOpening(r, key = coverOf(S.layers) || 'kata') {
+      S.layers = openingLayers(newLayer, r, measure, key, patternState);
+      S.stack = openingStack(key, r);
+      openFx = S.stack[0];
       openAs = openSig();
+    }
+    // cada vez que o Studio abre, outra capa, com a paleta dela
+    function openCover(r) {
+      let seen = [];
+      try {
+        seen = JSON.parse(localStorage.getItem('kata:studio-covers')) || [];
+      } catch {}
+      const [key, now] = nextCover(Array.isArray(seen) ? seen : []);
+      try {
+        localStorage.setItem('kata:studio-covers', JSON.stringify(now));
+      } catch {}
+      homeTheme ||= structuredClone({ ...patternState });
+      if (themes[key]) applyTheme(key, themes, { keepShapes: true });
+      coverTheme = key;
+      placeOpening(r, key);
+    }
+    function backHome() {
+      // quem escolheu outra paleta com a capa aberta fica com a que escolheu
+      if (homeTheme && patternState.themeKey === coverTheme) Object.assign(patternState, structuredClone(homeTheme));
     }
     // entrou coisa da pessoa: o exemplo sai inteiro, com o efeito dele, e a foto cobre a folha
     const isBlank = () => S.layers.length === 1 && S.layers[0].src.startsWith('form:') && [tl('blank'), 'Fundo', 'Background'].includes(S.layers[0].name);
     function leaveOpening() {
       if (!isExample(S.layers) && !isBlank()) return;
-      if (isOpeningStack(S.stack)) (S.stack = []), (openFx = null);
+      if (isOpeningStack(S.stack, coverOf(S.layers) || 'kata')) {
+        S.stack = [];
+        openFx = null;
+        backHome();
+      }
       // sem corrigir a luz: a foto entra como ela é
       S.layers = [newLayer('sample:' + START, { auto: false })];
+      S.grid = newGrid();
       eng.sample(START);
+      sel = 0;
+      many.clear();
+      openAs = '';
+    }
+    // preset e Sorte trocam o efeito inteiro: o cartaz do exemplo dá lugar à foto dele
+    function exampleToPhoto() {
+      if (!isExample(S.layers) || pics().length) return;
+      backHome();
+      S.layers = [examplePhoto(newLayer, shownRatio)];
+      eng.sample(OPEN_PHOTO);
+      S.grid = newGrid();
       sel = 0;
       many.clear();
       openAs = '';
@@ -817,6 +858,7 @@ export const studioModule = {
     function clearAll() {
       if (busyRec()) return;
       history.record();
+      if (isOpening()) backHome();
       const now = snap();
       const fresh = defaultState();
       restoreSnap({ ...now, open: false, push: '', paint: '', stay: '', state: { ...fresh, format: S.format, page: S.page, layers: [newLayer(pieceId('form'), { t: newForm({ form: 'rect', ink: 0 }), auto: false, name: tl('blank'), sx: Math.max(100, shownRatio * 100), sy: Math.max(100, 100 / shownRatio) })], stack: [] } });
@@ -1693,7 +1735,7 @@ export const studioModule = {
     // as fotos de baixo pra uma miniatura, com a cópia que o estilo pede
     const baseLayers = (over) => {
       const own = pics();
-      const first = own[0] || S.layers[0];
+      const first = own[0] || (isExample(S.layers) ? examplePhoto(newLayer, 1) : S.layers[0]);
       if (!over) return [first];
       return [first, newLayer(own[1]?.src || first.src, { ...over, copy: true })];
     };
@@ -1729,6 +1771,7 @@ export const studioModule = {
     }
     function useStyle(st) {
       history.record();
+      exampleToPhoto();
       S.style = st.id;
       S.poster.id = '';
       S.stack = mixLocked(S.stack, st.stack());
@@ -1847,6 +1890,7 @@ export const studioModule = {
       if (busyRec()) return;
       if (S.poster.id) return luckyPoster();
       history.record();
+      exampleToPhoto();
       const long = 150;
       const w = Math.round(shownRatio >= 1 ? long : long * shownRatio);
       const h = Math.round(shownRatio >= 1 ? long / shownRatio : long);
@@ -1968,7 +2012,7 @@ export const studioModule = {
     const heldNow = () => Object.fromEntries(HELD.map((k) => [k, S[k]]));
     const snap = () => ({
       // a de abertura se refaz na tela: guardada sempre igual, virar o celular não vira versão
-      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1) } : rest))(S),
+      state: (({ drag, brush, how, tol, near, ...rest }) => structuredClone(isOpening() ? { ...rest, layers: openingLayers(newLayer, 1, null, coverOf(S.layers) || 'kata', patternState), stack: openingStack(coverOf(S.layers) || 'kata', 1) } : rest))(S),
       ...(isOpening() && { open: true }),
       theme: patternState.themeKey || null,
       pattern: { background: patternState.background, colors: structuredClone(patternState.colors || []), shapesAllowed: [...(patternState.shapesAllowed || [])], shapeForms: structuredClone(patternState.shapeForms || {}) },
@@ -1982,8 +2026,9 @@ export const studioModule = {
         const openAt = S.stack.indexOf(openFx);
         const { format } = S;
         Object.assign(S, cleanState(p.state), heldNow());
-        if (p.open === true) Object.assign(S, { layers: openingLayers(newLayer, 1) }, oldOpening(S.stack) && { stack: openingStack() });
-        openAs = p.open === true ? openSig() : '';
+        const cover = p.open === true ? coverOf(S.layers) || 'kata' : '';
+        if (cover) Object.assign(S, { layers: openingLayers(newLayer, 1, null, cover, p.pattern) }, oldOpening(S.stack) && { stack: openingStack(cover, 1) });
+        openAs = cover ? openSig() : '';
         if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
         if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
           patternState.themeKey = p.theme || 'custom';
@@ -5609,7 +5654,7 @@ export const studioModule = {
     }
     function simplePanel(theme) {
       const pickImg = filePick('image/*', (list) => useFiles(list.slice(0, 1), S.layers.findIndex((l) => !isPiece(l))));
-      const extra = S.layers.filter((l) => !l.copy).length > 1 || S.stack.length > 2;
+      const extra = !isExample(S.layers) && (S.layers.filter((l) => !l.copy).length > 1 || S.stack.length > 2);
       const knobs = easyKnobs();
       return div(
         'ph-simple',
@@ -6483,10 +6528,11 @@ export const studioModule = {
     if (push) eng.setPush(push);
     if (painted) eng.setPaint(painted);
     if (stayed) eng.setStay(stayed);
-    if (unborn && S.layers.length === 1 && S.layers[0].src === 'sample:' + START) placeOpening(fillRatio(stage, previewWrap));
+    if (isOpening() || (unborn && S.layers.length === 1 && S.layers[0].src === 'sample:' + START)) openCover(fillRatio(stage, previewWrap));
     unborn = false;
     layout();
     S.layers.forEach((l) => l.src.startsWith('sample:') && eng.sample(l.src.slice(7)));
+    if (isExample(S.layers)) eng.sample(OPEN_PHOTO); // as miniaturas dos efeitos usam a foto
     if (S.layers.some((l) => l.src === 'camera')) S.layers.forEach((l) => l.src === 'camera' && (l.src = 'sample:' + START));
     update();
     buildSidebar();
@@ -6559,8 +6605,13 @@ export const studioModule = {
       S.layers.forEach((l) => l.src === 'sample:' + START && (l.src = 'photo:lote'));
       update();
     }
+    // saiu sem mexer na capa: as outras abas ficam com a paleta que tinham
+    leaving = () => {
+      if (isOpening()) backHome();
+      homeTheme = null;
+    };
     const point = (x, y) => ((mouse[0] = x), (mouse[1] = y), lampAt(x, y), eng.invalidate());
-    window.__kataStudio = { point, leaveOpening, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip, hear: () => ear?.clip, mainLayer: () => S.layers.find((l) => !isPiece(l) && !l.copy), place, center: () => S.center, outSize, fileName, clearList: () => ({ all: [palette().bg, ...themeHex(), ...extraInks()], gone: [...clearInks()] }), busy: busyRec };
+    window.__kataStudio = { point, measure, leaveOpening, lendPhoto, goStage, openDaily, state: S, engine: eng, update, buildSidebar, layout, usePhoto, useVideo, lucky, shuffleLay, pickLay, clip: () => clip, hear: () => ear?.clip, mainLayer: () => S.layers.find((l) => !isPiece(l) && !l.copy), place, center: () => S.center, outSize, fileName, clearList: () => ({ all: [palette().bg, ...themeHex(), ...extraInks()], gone: [...clearInks()] }), busy: busyRec };
     loadFonts().then(() => here() && (fontsNew(), update(), buildSidebar(), checkFonts()));
     // veio de outra aba, parado ou animado: vira a primeira foto
     const sent = takePendingImage('studio');
@@ -6596,6 +6647,8 @@ export const studioModule = {
   },
 
   unmount() {
+    leaving?.();
+    leaving = null;
     cleanup.forEach((f) => f?.());
     cleanup = [];
     engine?.dispose();

@@ -115,12 +115,45 @@ const ALL = [
   { id: 'toy', n: ['Peças de montar', 'Building blocks'], stack: () => [makeFx('toy')] },
   { id: 'toybig', n: ['Parede de blocos', 'Block wall'], stack: () => [makeFx('toy', { kind: 3, count: 26, deep: 140 })] },
   { id: 'toykata', n: ['Blocos no tema', 'Theme blocks'], stack: () => [makeFx('toy', { kind: 2, count: 40, col: 2, stud: 3, big: 82 })] },
+  // feltro: a foto em peças de lã
+  { id: 'felt', n: ['Feltro', 'Felt'], stack: () => [makeFx('felt')] },
+  { id: 'feltphoto', n: ['Feltro nas cores da foto', 'Felt in photo colors'], stack: () => [makeFx('felt', { color: 2, count: 120, fill: 40 })] },
+  { id: 'feltsteps', n: ['Feltro em degraus', 'Stepped felt'], stack: () => [makeFx('felt', { way: 3, band: 8, count: 100 })] },
+  { id: 'feltsquares', n: ['Feltro em quadrados', 'Felt squares'], stack: () => [makeFx('felt', { way: 4, band: 5, count: 100 })] },
+  { id: 'felticons', n: ['Feltro de ícones', 'Icon felt'], stack: () => [makeFx('felt', { piece: 3, count: 44, size: 112 })] },
+  // os acabamentos do Dataviz, na foto
+  { id: 'loompic', n: ['Tear', 'Loom'], stack: () => [makeFx('loom', { count: 150 }), makeFx('halation', { amt: 60 })] },
+  { id: 'knitpic', n: ['Tricô', 'Knit'], stack: () => [makeFx('knit')] },
+  { id: 'knitbig', n: ['Tricô grosso', 'Chunky knit'], stack: () => [makeFx('tune', { con: 20, sat: 30 }), makeFx('knit', { count: 40, warp: 90, fuzz: 160 })] },
+  { id: 'risopic', n: ['Riso', 'Riso'], stack: () => [makeFx('misreg'), makeFx('patchy', { amt: 24, sheet: 1 }), makeFx('grain', { amt: 24 })] },
+  { id: 'crayonpic', n: ['Giz de cera', 'Crayon'], stack: () => [makeFx('crayon')] },
+  { id: 'aquapic', n: ['Aquarela', 'Watercolor'], stack: () => [makeFx('aqua')] },
+  { id: 'newspic', n: ['Jornal', 'Newsprint'], stack: () => [makeFx('cmyk', { size: 9 }), makeFx('patchy', { amt: 14, sheet: 1 })] },
+  { id: 'acidpic', n: ['Ácido', 'Acid'], stack: () => [makeFx('liquid'), makeFx('aberr', { amt: 420 }), makeFx('halation', { amt: 160 })] },
+  { id: 'dissolvepic', n: ['Desmanchado', 'Dissolved'], stack: () => [makeFx('dissolve'), makeFx('halation', { amt: 110 }), makeFx('grain', { amt: 14 })] },
+  { id: 'elasticpic', n: ['Grid elástico', 'Elastic grid'], stack: () => [makeFx('elastic'), makeFx('grain', { amt: 14 })] },
+  { id: 'signalpic', n: ['Sinal', 'Signal'], stack: () => [makeFx('groove'), makeFx('edgeecho'), makeFx('haze', { amt: 40 })] },
+  { id: 'flarepic', n: ['Clarão', 'Flare'], stack: () => [makeFx('streak', { amt: 150 }), makeFx('aberr', { amt: 220 }), makeFx('grain', { amt: 20 })] },
+  { id: 'gelpic', n: ['Gel', 'Gel'], stack: () => [makeFx('bleed'), makeFx('wobble', { amt: 200, redraw: 4 }), makeFx('haze', { amt: 40 })] },
+  { id: 'archivepic', n: ['Arquivo', 'Archive'], stack: () => [makeFx('groove', { count: 170, amt: 34 }), makeFx('faded'), makeFx('grain', { amt: 30 })] },
+  // o que veio das outras abas
+  { id: 'revealpic', n: ['Revelar em formas', 'Reveal in shapes'], stack: () => [makeFx('reveal')] },
+  { id: 'floorpic', n: ['Reflexo no chão', 'Floor reflection'], stack: () => [makeFx('reflect')] },
+  { id: 'flatpic', n: ['Chapado com contorno', 'Flat color with outline'], stack: () => [makeFx('flatink')] },
+  { id: 'opspiral', n: ['Espiral falsa', 'False spiral'], stack: () => [makeFx('optic', { kind: 1 })] },
+  { id: 'opwell', n: ['Poço no grid', 'Grid well'], stack: () => [makeFx('optic', { kind: 3, count: 16 })] },
+  { id: 'opburst', n: ['Explosão de barras', 'Burst of bars'], stack: () => [makeFx('optic', { kind: 4 })] },
+  { id: 'opfans', n: ['Leques de linha', 'Line fans'], stack: () => [makeFx('optic', { kind: 5, count: 18 })] },
+  { id: 'opcubes', n: ['Cubos', 'Cubes'], stack: () => [makeFx('optic', { kind: 6, count: 18 })] },
+  { id: 'opweave', n: ['Trama amassada', 'Crumpled weave'], stack: () => [makeFx('optic', { kind: 7, count: 18 })] },
   { id: 'pool', n: ['Piscina', 'Pool'], stack: () => [makeFx('pool', { tile: 60, tint: 45 })] },
 ];
 // os do Kata abrem a lista
 // a lista é grande: cada categoria abre sozinha
 export const STYLE_GROUPS = [
-  ['kata', 'Do Kata', 'From Kata', 'tiles kata maze window iconglass quads blocks type inks vitral swap toy toybig toykata penrose'],
+  ['kata', 'Do Kata', 'From Kata', 'tiles kata maze window iconglass quads blocks type inks vitral swap toy toybig toykata penrose revealpic flatpic'],
+  ['cloth', 'Lã e tecido', 'Wool, fabric', 'felt feltphoto feltsteps feltsquares felticons loompic knitpic knitbig'],
+  ['hand', 'Feito à mão', 'Handmade', 'risopic crayonpic aquapic newspic archivepic gelpic'],
   ['ground', 'Fundos de luz', 'Light grounds', 'drag flare strands jolts aurora'],
   ['rails', 'Faixas de luz', 'Light rails', 'railfan railsand railcurtain railribbon railwhirl railflower railmagnet railwire railpic'],
   ['screens', 'Telas', 'Screens', 'flipdots bussign airport airnum woodwall steelwall ledfan lenticard neontv lasers droneshow'],
@@ -128,9 +161,9 @@ export const STYLE_GROUPS = [
   ['matter', 'Matéria em dither', 'Dithered matter', 'inkwater roots bubbles fur drips lichen plaid torn mazeink'],
   ['glyphs', 'Símbolos', 'Symbols', 'totem border star5 atlas'],
   ['ink', 'Dither e papel', 'Dither, paper', 'grain grad sun blobs triple litdots alive lamps bloom bands gouge papers camo double'],
-  ['glass', 'Vidro e luz', 'Glass, light', 'glass litglass chrome pool flow topo track'],
+  ['glass', 'Vidro e luz', 'Glass, light', 'glass litglass chrome pool flow topo track acidpic dissolvepic elasticpic signalpic flarepic'],
   ['glitch', 'Glitch', 'Glitch', 'scan slices sort crt crtold vhs vhsrec'],
-  ['geo', 'Geometria', 'Geometry', 'sheet swell fall hole hyper band julia moire magic'],
+  ['geo', 'Geometria', 'Geometry', 'sheet swell fall hole hyper band julia moire magic opspiral opwell opburst opfans opcubes opweave floorpic'],
 ];
 export const STYLES = [...LEAD.map((id) => ALL.find((x) => x.id === id)), ...ALL.filter((x) => !LEAD.includes(x.id))];
 
