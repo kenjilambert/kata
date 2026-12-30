@@ -8,6 +8,7 @@ import { openTable } from './parse.js';
 import { FINISH_RANGES, FINISH_ZERO } from '../../core/finish.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { FIGURES, ELASTIC_MOVES } from '../../core/elastic.js';
+import { isFig } from './figs.js';
 import { FORMS, SPECKS } from './swarm.js';
 import { PARTS, STATES, PROJECTIONS } from './geo.js';
 
@@ -27,7 +28,7 @@ export const OPTS = {
   ...TYPE_OPTS,
   cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
   sheer: [0.1, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 60], orbit: true,
-  figure: ['mix', ...FIGURES], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
+  figure: ['mix', ...FIGURES], figBy: ['luck', 'value', 'row', 'col'], figTurn: ['fixed', 'quarter', 'any', 'value'], figSize: [0.1, 2], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
   area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-90, 90, 1], glow: [0, 4],
   fadeTo: ['next', 'ground', 'light'], fadeAt: [0, 0.9], fadeTurn: [-180, 180, 1], adds: true, back: ['none', 'dots', 'grid', 'lines', 'cross', 'haze'], backSize: [0.3, 5],
   photoHow: ['whole', 'each'], photoTint: [0, 1], photoZoom: [1, 8],
@@ -39,7 +40,7 @@ export const OPTS = {
   turnBy: BYS, turnLo: [-720, 720, 1], turnHi: [-720, 720, 1], turnCurve: [0.1, 8], turnSnap: [0, 90, 1],
   seeBy: BYS, seeLo: [0, 1], seeHi: [0, 1], seeCurve: [0.1, 8],
   plan: [0, 3, 1], wave: WAVES, force: [0, 6], smooth: true, mirror: true, tidy: [0, 1], spin: [0, 360, 1], bend: [0, 5],
-  gap: [0, 0.9], round: [0, 1], sort: ['auto', 'none', 'down', 'up', 'az'], top: [0, 60, 1], agg: ['sum', 'mean', 'max', 'min', 'median', 'count'], across: ['auto', 'sum', 'mean', 'max', 'first'],
+  gap: [0, 0.9], round: [0, 1], sort: ['auto', 'none', 'down', 'up', 'az'], top: [0, 500, 1], agg: ['sum', 'mean', 'max', 'min', 'median', 'count'], across: ['auto', 'sum', 'mean', 'max', 'first'],
   values: true, axis: true, legend: true, short: true, decimals: ['auto', '0', '1', '2'], hole: [0, 0.9], weight: [0.2, 6], curve: true, zero: true, scale: ['same', 'each', 'rank'],
   turns: [0, 40, 1], pieces: [10, 1000, 10], bins: [0, 120, 1], apart: true, soft: [0.2, 5], overlap: [0, 5], levels: [2, 40, 1], sized: true, trend: true, log: ['auto', 'yes', 'no'],
   icons: ['none', 'swap', 'over'], iconSize: [0.1, 6], iconTop: [1, 600, 1], iconC: ['auto', 'value', 'fg', 'bg'],
@@ -62,7 +63,7 @@ export const fresh = () => ({
   prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true, heads: true, tags: true,
   motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', ...Object.fromEntries(FONTS.map((k) => [k, ''])), photo: '', look: '', ...FINISH_ZERO,
 });
-export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 1], ground: true, crisp: true, heads: true, tags: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
+export const PLAIN = { fill: FILLS, cells: ['scale', 'full', 'tile'], cell: [4, 90, 0.1], ground: true, crisp: true, heads: true, tags: true, round: [0, 1], motion: ['none', 'grow', 'race'], live: true, turns: [1, 8, 1], seconds: [2, 30, 1] };
 
 const fit = (v, rule, or) => {
   if (rule === true) return typeof v === 'boolean' ? v : or;
@@ -94,6 +95,8 @@ export function tidy(raw, FONT = /^$/) {
   }
   const own = Array.isArray(r.opts?.own) ? r.opts.own.filter((g) => SYMBOLS.includes(g)).slice(0, MAX_RUNGS) : [];
   if (own.length) S.opts.own = own;
+  const figs = Array.isArray(r.opts?.figs) ? [...new Set(r.opts.figs.filter((g) => typeof g === 'string' && isFig(g)))].slice(0, 80) : [];
+  if (figs.length) S.opts.figs = figs;
   for (const [k, rule] of Object.entries(SPACE_OPTS)) S.space[k] = fit(r.space?.[k], rule, S.space[k]);
   const col = (v) => (Number.isInteger(v) && v >= -2 && v < 60 ? v : -1);
   S.map = { name: col(r.map?.name ?? -1), group: col(r.map?.group ?? -1), vals: (Array.isArray(r.map?.vals) ? r.map.vals : []).map(col).filter((v) => v >= 0).slice(0, 60) };
@@ -146,6 +149,6 @@ export function unpack(p) {
 /** Tudo o que um link pode trazer, com um exemplo de cada tipo. */
 export const shape = () => ({
   ...pack(fresh()), title: '', sub: '', source: '', parts: [''], texts: [{ id: '', x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', f: '', g: 0.5, hide: false }],
-  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''] },
+  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''], figs: [''] },
   map: { name: 0, group: 0, vals: [0] }, prep: { ...PREP, filters: [{ c: 0, op: '', v: '' }] },
 });

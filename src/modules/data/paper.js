@@ -3,6 +3,7 @@
 import { kit, shade, packed, squares } from './layouts.js';
 import { clothOf, oneOf, tell, sway, luck } from './art.js';
 import { elasticCuts, FIGURES } from '../../core/elastic.js';
+import { figAt } from './figs.js';
 import { blend } from './mix.js';
 
 const TAU = Math.PI * 2;
@@ -117,7 +118,7 @@ function tags(L, G) {
     if (s > 8 * L.u && G.k.wide(m.name, s, 700) < m.w - s) G.k.text(m.x + s * 0.4, m.y + m.h - s * 0.3, m.name, { s, w: 700, b: 'b', plate: true, c: 'fg' });
   }
 }
-const figureAt = (L, m, salt = 4) => (L.o.figure && L.o.figure !== 'mix' ? L.o.figure : FIGURES[Math.floor(luck(m.r * 31 + m.c * 17, salt + opt(L, 'order', 0)) * FIGURES.length)]);
+const figureAt = (L, m, salt = 4) => ((seed) => figAt(L, { r: m.r, c: m.c, q: m.v ?? 0.5, seed, usual: () => FIGURES[Math.floor(luck(m.r * 31 + m.c * 17, seed) * FIGURES.length)] }))(salt + opt(L, 'order', 0));
 const clock = (L, m) => (L.t == null ? 0 : L.t + luck(m.r * 13 + m.c, 9));
 
 // ---- leques: o valor abre o leque ------------------------------------------------------
@@ -380,7 +381,7 @@ export function torn(L) {
     }
     if (figure && Math.min(inner.w, inner.h) > 26 * u) {
       const e = Math.min(inner.w, inner.h) * 0.08;
-      L.push({ k: 'fig', kind: figureAt(L, { r: j, c: d.i }), x: inner.x + e, y: inner.y + e, w: inner.w - e * 2, h: inner.h - e * 2, v: clamp(d.real / hi, 0.2, 1), t: L.t == null ? 0 : L.t + luck(j, 9), c: c2, c2: c, g: null, o });
+      L.push({ k: 'fig', ...figureAt(L, { r: j, c: d.i, v: clamp(d.real / hi, 0, 1) }), x: inner.x + e, y: inner.y + e, w: inner.w - e * 2, h: inner.h - e * 2, v: clamp(d.real / hi, 0.2, 1), t: L.t == null ? 0 : L.t + luck(j, 9), c: c2, c2: c, g: null, o });
     } else if (L.o.values && !figure) label();
   });
   // tabela da pessoa: letra aumentada não fica embaixo da folha vizinha
@@ -401,7 +402,7 @@ export function corners(L) {
     const turn = Math.floor(luck(m.r * 7 + m.c * 3, 6 + opt(L, 'order', 0)) * 4);
     const [fx, fy] = [turn % 2, turn >> 1];
     const at = (x, y) => [m.x + (fx ? 1 - x : x) * m.w, m.y + (fy ? 1 - y : y) * m.h];
-    L.push({ k: 'fig', kind: figureAt(L, m), x: m.x, y: m.y, w: m.w, h: m.h, v: m.v, t: clock(L, m), c: z % 4 === 1 ? c : 'bg', c2, g: c2, o, tip: m.tip });
+    L.push({ k: 'fig', ...figureAt(L, m), x: m.x, y: m.y, w: m.w, h: m.h, v: m.v, t: clock(L, m), c: z % 4 === 1 ? c : 'bg', c2, g: c2, o, tip: m.tip });
     const bow = 0.12 * a * opt(L, 'bend', 1);
     // a linha da dobra é curva, como papel de verdade
     const crease = Array.from({ length: 9 }, (_, i) => ((t) => at(1 - a + a * t - bow * Math.sin(t * Math.PI), 1 - a * t - bow * Math.sin(t * Math.PI)))(i / 8));

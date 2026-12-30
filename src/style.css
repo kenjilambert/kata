@@ -8263,6 +8263,11 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .control > .da-bar-colors { padding: 4px 2px; }
 .is-aiming { cursor: crosshair !important; }
 .da-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.da-figs { display: flex; flex-direction: column; gap: 18px; }
+.da-figs > .control { margin: 0; }
+.da-samples { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+.da-samples .da-tile { font-size: 12px; }
+.da-samples .da-tile canvas { aspect-ratio: 240 / 170; }
 @media (min-width: 769px) {
   .st-tabbed:not(.st-steps) > .control-section { padding-top: 0; }
   .st-tab { font-size: 11px; letter-spacing: -0.03em; padding-inline: 0; }

@@ -1,8 +1,9 @@
 // Motor da aba Dados. O gráfico é montado uma vez num tamanho de papel fixo e
 // só repintado: tela, PNG, vídeo, GIF e SVG saem do mesmo desenho.
 import { layout, CHARTS, DEFAULTS } from './layouts.js';
+import { print } from './matters.js';
 import { draw, hitTest, inks } from './draw.js';
-import { tuneInk } from './fine.js';
+import { tuneInk, deepInk } from './fine.js';
 import { rolesOf } from './frame.js';
 import { spaceOf, outlineOf } from './space.js';
 import { SPACE } from './state.js';
@@ -12,6 +13,7 @@ import { svgTextLive } from '../../core/letterCurves.js';
 import { createFinish2D, finishOn, FINISH_PLACE, FINISH_ZERO } from '../../core/finish.js';
 import { steadyRecorder } from '../../core/film.js';
 import { sizeFor } from '../../core/exportSize.js';
+import { dayOf } from '../../core/color.js';
 
 const PAPER = 1100;
 export const FONT = '"Space Grotesk", sans-serif';
@@ -79,7 +81,8 @@ export function createDataEngine(canvas) {
   function build(q, at, t = null) {
     const W = PAPER * Math.sqrt(q.ratio);
     const H = PAPER / Math.sqrt(q.ratio);
-    const ink = tuneInk(inks(q.background, q.colors), q.opts);
+    const base = tuneInk(inks(q.background, q.colors), q.opts);
+    const ink = CHARTS[q.chart]?.lit || q.chart === 'gel' ? deepInk(base) : base;
     const r = layout({
       table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, cell: q.cell,
       ja: q.ja, own: q.own, about: q.about, edits: q.edits, symbols: q.symbols, fonts: q.fonts, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
@@ -103,6 +106,7 @@ export function createDataEngine(canvas) {
     const g = c.getContext('2d');
     if (!finishOn(q)) return paint(g, c.width, c.height, q, P, m, { clear });
     paint(g, c.width, c.height, q, P, m, { clear, only: q.crisp ? 'art' : '' });
+    q = { ...q, dayRgb: dayOf(P.ink.bg) };
     fx.run(c, q, p, moving);
     if (P.band && q.opts?.guard !== false && !clear) shield(c, q, P, fx, p, moving);
     if (q.crisp) paint(g, c.width, c.height, q, P, m, { clear, only: 'text' });
@@ -488,6 +492,13 @@ export function createDataEngine(canvas) {
       return [(b[0] - a[0]) / page.W, (b[1] - a[1]) / page.H];
     },
     /** Miniatura de outro gráfico com os mesmos dados. */
+    /** Uma impressão do gráfico com um ajuste trocado: igual quer dizer que nada mudou. */
+    sign(more = {}, opts = {}) {
+      const q = { ...o, ...more };
+      if (!q.table) return 0;
+      const r = build({ ...q, opts: { ...q.opts, ...opts } });
+      return r.miss || print(r);
+    },
     thumb(c, more) {
       if (!o) return false;
       const q = { ...o, title: '', sub: '', source: '', edits: null, bare: true, ...more };

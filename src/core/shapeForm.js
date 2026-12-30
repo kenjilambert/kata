@@ -69,14 +69,14 @@ const QUARTERS = { tl: 0, tr: 1, br: 2, bl: 3 };
 export const formRange = (key, k) => PARTS[key]?.[k] || FORM[k];
 export const formValue = (key, form, k) => form?.[k] ?? formRange(key, k)?.[2];
 /** Os ajustes que aquela forma aceita, os dela primeiro. */
-export const formKeys = (key) => (PARTS[key] ? [...Object.keys(PARTS[key]), ...Object.keys(FORM)] : PLAIN);
+export const formKeys = (key) => (PARTS[key] ? [...Object.keys(PARTS[key]), ...Object.keys(FORM)] : key.startsWith('f:') ? [...PLAIN, 'often'] : PLAIN);
 
 /** De link, preset ou histórico: só o que mudou, dentro da faixa. */
 export function cleanForms(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [key, form] of Object.entries(raw).slice(0, 80)) {
-    if (!/^(?:[a-zA-Z]{2,24}|custom:\d{1,7}|s:[a-z]{2,8}\d?)$/.test(key) || !form || typeof form !== 'object') continue;
+    if (!/^(?:[a-zA-Z]{2,24}|custom:\d{1,7}|s:[a-z]{2,8}\d?|f:[a-z]{2,8})$/.test(key) || !form || typeof form !== 'object') continue;
     const mine = {};
     for (const k of formKeys(key)) {
       const v = form[k];

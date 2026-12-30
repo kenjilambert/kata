@@ -42,8 +42,52 @@ export const PIECES = {
   flakes: { rills: ['Galhos', 'Branches', 0, 12], weight: ['Grossura do gelo', 'Ice thickness'], bend: ['Tamanho dos galhos', 'Branch size'], blur: ['Luz em volta', 'Light around it'] },
   vitral: { weight: ['Chumbo entre os vidros', 'Lead between panes'], bend: ['Corte irregular', 'Uneven cut'], sheer: ['Opacidade do vidro', 'Glass opacity', 0.1, 1], shine: ['Textura do vidro', 'Glass texture'], glow: ['Sol atrás', 'Sun behind'] },
 };
+// Até onde cada ajuste ainda muda o gráfico, medido em cinco formatos e tabelas.
+// Fora daqui a peça já chegou no limite dela, e o controle ficaria morto.
+const UP = [0, 90, 1]; // inclinação: só um dos lados existe na peça
+const RING = [0.15, 0.84];
+const REACH = {
+  silk: { sheer: [0.7, 2.75], rills: [0, 45, 1] }, veils: { overlap: [0, 2] }, city: { lean: UP, weight: [0.6, 6] }, flakes: { rills: [0, 10, 1] }, bokeh: { rills: [4, 16, 1] }, ferro: { rills: [2, 14, 1] }, prisma: { bend: [0, 2] }, tunnel: { weight: [0.2, 3.3] },
+  gel: { weight: [0.2, 4.5] }, harmonic: { weight: [1, 6] }, bolts: { weight: [1, 6] }, jelly: { weight: [1, 6] }, swarm: { weight: [0.4, 6] }, rails: { weight: [0.4, 6] }, threads: { bend: [0, 2.35] }, strands: { sheer: [0.1, 4.5] }, cosmos: { weight: [0.75, 5.4], lean: UP },
+  rain: { rills: [1, 6, 1] }, blobs: { levels: [2, 15, 1] }, partition: { levels: [2, 6, 1] }, histogram: { bins: [0, 90, 1] }, dashes: { weight: [0.2, 1.3] },
+  dotring: { hole: [0.15, 0.87] }, wheel: { hole: [0.09, 0.87] }, radial: { hole: [0.09, 0.81] }, sunburst: { gap: [0.18, 0.6] }, pie: { gap: RING }, donut: { gap: RING }, rose: { gap: RING },
+  tower: { lean: [-70, 70, 1] }, mapscene: { lean: [10, 90, 1] }, mapflow: { lean: [10, 90, 1] },
+  ...Object.fromEntries(['torus', 'crystal', 'orbits', 'iris', 'petals', 'range', 'vortex', 'vinyl'].map((k) => [k, { lean: UP }])),
+};
+/** Os limites de um ajuste neste gráfico: os da peça, os medidos ou os de sempre. */
+export const reachOf = (chart, k, rule) => REACH[chart]?.[k] || (PIECES[chart]?.[k]?.length > 2 ? PIECES[chart][k].slice(2) : rule);
+// Contas demoradas: por onde começar a procurar o menor ponto que ainda muda o gráfico.
+export const NEAR_END = { plait: 11, kirigami: 8, quilling: 12.5, maplines: 14.5, mapglobe: 11, mapelastic: 9.5, mapbubbles: 12.5, mapscene: 9.5, mapflow: 9.5, terrain: 17 };
+/**
+ * Entre quais valores alguma coisa muda. Compara a conta do gráfico com a das
+ * pontas e procura a virada no meio.
+ * @param {(v: number) => any} sign impressão do gráfico com aquele valor
+ * @param {number} tight até que distância procurar (na mesma medida de a e b)
+ * @returns {[number, number] | null} null: não muda nada
+ */
+export function reach(sign, a, b, tight, late = () => false, near = null) {
+  const t0 = performance.now();
+  const first = sign(a);
+  // uma conta só já demora: fica com o palpite medido, sem travar o painel
+  if (performance.now() - t0 > 45) return [a, near ?? b];
+  const last = sign(b);
+  const turn = (from, to, same, hint = null) => {
+    // um palpite que já está parado poupa metade da procura
+    if (hint != null && sign(hint) === same) from = hint;
+    if (late() || sign(from + Math.sign(to - from) * tight) !== same) return from;
+    let [dead, live] = [from, to];
+    while (Math.abs(live - dead) > tight && !late()) {
+      const mid = (dead + live) / 2;
+      sign(mid) === same ? (dead = mid) : (live = mid);
+    }
+    return dead;
+  };
+  if (first === last && [0.25, 0.5, 0.75].every((t) => sign(a + (b - a) * t) === first)) return null;
+  const end = turn(b, a, last, near);
+  return [turn(a, b, first), end];
+}
 /** Nome e limites de um ajuste nesta peça, ou null pra usar os de sempre. */
 export function pieceOption(chart, k) {
   const p = PIECES[chart]?.[k];
-  return p ? { name: pick(p), range: p.length > 2 ? [p[2], p[3]] : null } : null;
+  return p ? { name: pick(p), range: reachOf(chart, k, null) } : null;
 }

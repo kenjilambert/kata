@@ -8,7 +8,8 @@ const HOW = { pt: { how: 'Quantas formas', one: 'Uma só', many: 'Várias' }, en
 // art, names, formOf: de quem tem desenho próprio (Dataviz): a figura pronta, o
 // nome e de que forma são os sliders. A grade, o clique e o editor são os mesmos.
 // forms: os sliders de cada forma, embaixo da grade (o 3D não usa)
-export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true, art, names, formOf = (k) => k }) {
+// how: ['Um só', 'Vários'] quando o nome da coisa não é "forma"
+export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true, art, names, formOf = (k) => k, how: say }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-shape-grid';
 
@@ -24,7 +25,7 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
   const selected = new Set(value);
   // uma só: o clique troca; várias: o clique põe e tira
   let single = selected.size === 1;
-  const w = words(HOW);
+  const w = say ? { how: label, one: say[0], many: say[1] } : words(HOW);
   const paint = () => {
     for (const [k, b] of Object.entries(buttons)) {
       b.classList.toggle('active', selected.has(k));

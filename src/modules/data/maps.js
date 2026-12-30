@@ -4,6 +4,7 @@ import { kit, shade, hueAt } from './layouts.js';
 import { stitch, sway, luck } from './art.js';
 import { blend } from './mix.js';
 import { elasticCuts, FIGURES } from '../../core/elastic.js';
+import { figAt } from './figs.js';
 import { rolesOf } from './frame.js';
 import { getGeo, geoReady, gridOf, flatten, frameOfPart, greatCircle, STATES, PARTS } from './geo.js';
 
@@ -270,8 +271,8 @@ export function mapelastic(L) {
     const ramp = L.ramp;
     const g = z === 0 ? 'bg' : ramp[(Math.min(ramp.length - 1, Math.floor(q * ramp.length)) + 1 + (z % Math.max(1, ramp.length - 1))) % ramp.length];
     const set = FIGURES[Math.floor(luck(p.i, 2 + (L.o.order || 0)) * FIGURES.length)];
-    const kind = L.o.figure && L.o.figure !== 'mix' ? L.o.figure : n > 1 || luck(at, 4) < 0.55 ? set : ['oval', 'full', 'ring'][at % 3];
-    L.push({ k: 'fig', kind, x, y, w, h, v: q, t: L.t == null ? 0 : L.t + luck(at, 9), c: M.color(p), c2: g, g, o, z: q, tip: M.tip(p), block: true });
+    const fig = figAt(L, { r: j, c: i, q: p.q ?? 0, seed: 2 + (L.o.order || 0), usual: () => (n > 1 || luck(at, 4) < 0.55 ? set : ['oval', 'full', 'ring'][at % 3]) });
+    L.push({ k: 'fig', ...fig, x, y, w, h, v: q, t: L.t == null ? 0 : L.t + luck(at, 9), c: M.color(p), c2: g, g, o, z: q, tip: M.tip(p), block: true });
     void c;
     const s = spots.get(p) || spots.set(p, [0, 0, 0, 0]).get(p);
     ((s[0] += (x + w / 2) * w * h), (s[1] += (y + h / 2) * w * h), (s[2] += w * h));
@@ -408,7 +409,7 @@ export function mapbubbles(L) {
     if (r < 7 * u) L.push({ k: 'dot', x, y, r, c, solid: true, o: 1 - (p.q ?? 0), z: p.q, tip: M.tip(p), hit: 6 * u });
     else {
       L.push({ k: 'dot', x, y, r: r * 1.04, c: 'bg', solid: true, o: 1 - (p.q ?? 0), tip: M.tip(p), hit: 4 * u });
-      L.push({ k: 'fig', kind: L.o.figure && L.o.figure !== 'mix' ? L.o.figure : kinds[(n + (L.o.order || 0)) % kinds.length], x: x - r, y: y - r, w: r * 2, h: r * 2, v: p.big, t: L.t == null ? 0 : L.t + luck(p.i, 4), c, c2: 'bg', g: null, o: 1 - (p.q ?? 0), z: p.q, tip: M.tip(p) });
+      L.push({ k: 'fig', ...figAt(L, { r: p.i, c: n, q: p.q ?? 0, seed: 2 + (L.o.order || 0), usual: () => kinds[(n + (L.o.order || 0)) % kinds.length] }), x: x - r, y: y - r, w: r * 2, h: r * 2, v: p.big, t: L.t == null ? 0 : L.t + luck(p.i, 4), c, c2: 'bg', g: null, o: 1 - (p.q ?? 0), z: p.q, tip: M.tip(p) });
     }
   }
   nameTop(L, M, (p) => [...M.G.at(p.lonlat), Math.max(2.4 * u, most * p.big) + 7 * u]);

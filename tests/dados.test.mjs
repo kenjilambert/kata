@@ -15,6 +15,8 @@ import { PIECES } from '../src/modules/data/knobs.js';
 import { blocksOf } from '../src/modules/data/outFiles.js';
 import { FINISH_RANGES } from '../src/core/finish.js';
 import { PRESETS } from '../src/core/palette.js';
+import { reach } from '../src/modules/data/knobs.js';
+import { dayOf } from '../src/core/color.js';
 import { OPTS, FILLS } from '../src/modules/data/state.js';
 
 const geo = (k) => JSON.parse(readFileSync(new URL(`../src/modules/data/geo-${k}.json`, import.meta.url)));
@@ -235,4 +237,38 @@ test('mais nomes do que cabem: ficam os maiores com o valor certo, nunca a médi
   assert.ok(tips.length >= 80, String(tips.length));
   for (const [name, , v] of tips) assert.equal(Number(String(v).replace(/\D/g, '')), real.get(name), name);
   assert.ok(L.marks.some((m) => String(m.t).includes('90 maiores de 110')));
+});
+test('os ícones escolhidos são os que entram, na regra que a pessoa deu', () => {
+  const base = tidy({ chart: 'elastic' });
+  const of = (opts) => run('elastic', sampleTable(CHARTS.elastic.sample), tidy({ chart: 'elastic', opts }).opts).marks.filter((m) => m.k === 'fig');
+  assert.equal(base.opts.figs, undefined);
+  assert.ok(new Set(of({}).map((m) => m.kind)).size > 8);
+  const two = of({ figs: ['eye', 'k:asterisk', 'inventado', 7] });
+  assert.deepEqual([...new Set(two.map((m) => m.kind))].sort(), ['eye', 'k:asterisk']);
+  assert.ok(two.every((m) => m.rot === undefined && m.size === undefined));
+  assert.ok(of({ figs: ['eye'], figTurn: 'quarter' }).every((m) => (m.rot || 0) % 90 === 0));
+  assert.ok(of({ figs: ['eye'], figSize: 0.5 }).every((m) => m.size === 0.5));
+  // a lista vai no link e volta igual
+  assert.deepEqual(tidy(unpack(pack(tidy({ chart: 'elastic', opts: { figs: ['eye', 'k:asterisk'] } })))).opts.figs, ['eye', 'k:asterisk']);
+});
+test('o fim de cada slider é até onde o desenho muda', () => {
+  const seen = [];
+  const sign = (v) => (seen.push(v), v <= 40 ? v : 40);
+  const [a, b] = reach(sign, 0, 100, 1);
+  assert.ok(a <= 1 && b >= 39 && b <= 43, String([a, b]));
+  assert.equal(reach(() => 1, 0, 100, 1), null);
+  assert.ok(seen.length < 60);
+});
+test('papel claro é reconhecido pra luz virar tinta, e fundo escuro não', () => {
+  assert.ok(dayOf('#f6e7d3'));
+  assert.ok(!dayOf('#0a0a0a'));
+});
+test('a grade de ícones não se esconde depois que a pessoa escolhe', () => {
+  for (const chart of Object.keys(CHARTS).filter((c) => CHARTS[c].use?.includes('figure') && !CHARTS[c].geo)) {
+    for (const figs of [undefined, ['eye'], ['eye', 'k:asterisk']]) {
+      const opts = { ...(figs && { figs }), figTurn: 'quarter' };
+      const idle = idleOf({ table: sampleTable(CHARTS[chart].sample), chart, opts, map: CHARTS[chart].map || {}, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', cell: 14 }, ['figure', 'figTurn', 'figSize']);
+      assert.deepEqual([...idle], [], chart + ' ' + figs);
+    }
+  }
 });

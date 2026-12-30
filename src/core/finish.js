@@ -1,6 +1,7 @@
 // Acabamento: passa por cima do desenho pronto, igual em Textura, Fontes e
 // Ilusão. Vale na tela, no PNG, no GIF e no vídeo. Tudo zero = nada muda.
 // [chave, pt, en, mín, máx, unidade, faixa da Sorte]
+import { dayOf } from './color.js';
 import { drawWhole } from './bigCanvas.js';
 import { elasticCuts } from './elastic.js';
 export const FINISH = [
@@ -193,7 +194,7 @@ const VERT = `#version 300 es
 out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform float F[${FINISH.length}]; uniform float EC[41]; uniform float ER[41]; uniform float ph,mv,fr;
+in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform float F[${FINISH.length}]; uniform float EC[41]; uniform float ER[41]; uniform float ph,mv,fr; uniform vec4 DY;
 ${FINISH.map(([k], i) => `#define ${k} F[${i}]`).join('\n')}
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
@@ -206,6 +207,8 @@ vec4 S1(vec2 u,float l){ return textureLod(T,1.-abs(mod(u,2.)-1.),l); }
 // quatro toques giram em volta do ponto: o desfoque sai liso, sem quadrados
 // a cor do papel: a que a aba diz, ou a do canto da imagem
 vec4 pw(){ return Q.a>0.?Q:S1(vec2(.012,.988),0.); }
+// papel claro: quanto de tinta há ali, medida contra a cor do papel
+vec3 ik(vec3 s){ return clamp(1.-s/max(DY.rgb,.05),0.,1.); }
 vec4 S(vec2 u,float l){ if(l<=.01) return S1(u,0.); vec2 e=exp2(l)*.6/R; return (S1(u+e*vec2(.4,1.),l)+S1(u+e*vec2(-1.,.4),l)+S1(u+e*vec2(-.4,-1.),l)+S1(u+e*vec2(1.,-.4),l))*.25; }
 void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat=mv>0.?fr:0.; vec2 P=v*R/U;
   // malha: cada ponto pega a cor do meio dele
@@ -237,8 +240,8 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, db=length((v-vec2(fBlurX,fBlurY)*.01)*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(fBlurR*.01,fBlurR*.01+.75,db))-1.+fMelt*(.14+.2*fb(P*.012+beat*1.3)))*U), gl=log2(max(U,.25));
   vec4 c; if(fSplit>0.){ vec2 s=q*fSplit*.00028+vec2(fSplit*.00001,0.); vec4 a=S(u+s,l), b=S(u-s,l), g=S(u,l); c=vec4(a.r,g.g,b.b,max(g.a,max(a.a,b.a))); } else c=S(u,l);
   if(fSlice>0.){ float N=floor(clamp(fSliceN,2.,32.)+.5); vec2 dr=vec2(cos(radians(fSliceTurn)),sin(radians(fSliceTurn)))*fSlice*.00042*(1.+.35*mv*sin(ph)); vec3 z=vec3(0.); float al=0.;
-    for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; vec2 e=rot(t*fSliceSpin*.006)*(p+dr*t)*(1.+t*fSliceZoom*.006); vec4 s=S(e*M/R+.5,l); vec3 w=mix(vec3(1.),clamp(1.5-abs(4.*(t+.5)-vec3(3.,2.,1.)),0.,1.)*2.67,fSliceHue*.01); z+=clamp(s.rgb*N-k,0.,1.)*w; al=max(al,s.a); }
-    c=vec4(min(z/N,1.),al); c.rgb=min(c.rgb,vec3(al)); }
+    for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; vec2 e=rot(t*fSliceSpin*.006)*(p+dr*t)*(1.+t*fSliceZoom*.006); vec4 s=S(e*M/R+.5,l); vec3 w=mix(vec3(1.),clamp(1.5-abs(4.*(t+.5)-vec3(3.,2.,1.)),0.,1.)*2.67,fSliceHue*.01); z+=clamp((DY.a>.5?ik(s.rgb):s.rgb)*N-k,0.,1.)*w; al=max(al,s.a); }
+    c=vec4(DY.a>.5?DY.rgb*(1.-min(z/N,1.)):min(z/N,1.),al); c.rgb=min(c.rgb,vec3(al)); }
   // cada tinta é uma chapa: as quentes vão pra um lado, as frias pro outro, e onde se cruzam a cor soma
   if(fMis>0.){ float m=fMis*.00004; vec2 a=(vec2(hash(vec2(beat,1.)),hash(vec2(beat,2.)))-.5)*m*.7; vec4 A=S(u+vec2(m,-m*.45)+a,l), B=S(u-vec2(m*.8,-m*.7)-a,l), pq=pw(); vec3 q3=pq.a>.5?pq.rgb:vec3(1.);
     float wa=smoothstep(.07,.2,A.r-A.b), wb=smoothstep(.07,.2,B.b-B.r), wn=1.-smoothstep(.07,.2,abs(c.r-c.b)); vec3 k=max(q3,.02);
@@ -249,10 +252,16 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   // fita: a luz é nítida, a cor escorre pro lado
   if(fTape>0.){ vec3 z=vec3(0.); float n=0., w=fTape*.00007*M/R.x; for(int i=0;i<8;i++){ float k=float(i), a=exp(-k*.32); z+=S1(u-vec2(w*k,0.),1.).rgb*a; n+=a; } z/=n; float a=min(1.,fTape*.011); vec3 L=vec3(.299,.587,.114); float y=dot(c.rgb,L); c.rgb=mix(c.rgb,vec3(y)+(z-dot(z,L))*1.12,a); float e=y-dot(S1(u-vec2(w*1.6,0.),0.).rgb,L); c.rgb+=e*.28*a; float ln=floor(v.y*240.), d=hash(vec2(ln,beat*1.7)); c.rgb+=(d-.5)*.03*a; if(d>1.-.008*a){ float x0=hash(vec2(ln,beat+4.)); c.rgb+=.55*step(x0,v.x)*exp(-(v.x-x0)*24.); } c.rgb=clamp(c.rgb,0.,1.); }
   if(fDot>0.){ float z=(2.+fDot*.55)*U; vec4 k=vec4(0.); float an[4]=float[4](.26,1.31,0.,.785); for(int i=0;i<4;i++){ mat2 m=rot(an[i]); vec2 g=m*(v*R)/z, e=(floor(g)+.5)*z; vec4 s=S1(u+(e*m-v*R)/R,log2(max(1.,z*.5))); vec3 i3=1.-s.rgb/max(.001,s.a); float K=min(i3.r,min(i3.g,i3.b)); float h=i==3?K:(i==0?i3.r:i==1?i3.g:i3.b)-K*.9; float r=sqrt(clamp(h,0.,1.))*.76; k[i]=1.-smoothstep(r-.7/z*U-.06,r+.06,length(fract(g)-.5)); } vec3 pr=vec3(1.)*(1.-k.x*vec3(1.,.28,.06))*(1.-k.y*vec3(.08,.95,.42))*(1.-k.z*vec3(0.,.1,.95))*(1.-k.w*.93); c.rgb=pr*c.a; }
-  if(fSoft>0.){ vec4 g=(S(u,3.+gl)+S(u,4.5+gl)+S(u,6.+gl))/3.; c=mix(c,max(g,c*g*1.6),fSoft*.01); }
-  if(fHalo>0.){ vec3 g=S(u,3.2+gl).rgb*.9+S(u,4.6+gl).rgb+S(u,6.+gl).rgb*.8; float b=dot(g,vec3(.37)), h=smoothstep(.06,.62,b-dot(textureLod(T,vec2(.5),12.).rgb,vec3(.36))); vec3 t=mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb=1.-(1.-c.rgb)*(1.-clamp(t*h*(1.-.55*dot(c.rgb,vec3(.33)))*fHalo*.0062,0.,1.)); c.a=max(c.a,h*min(1.,fHalo*.004)); }
-  if(fGlow>0.){ vec4 g=(S(u,2.+gl)+S(u,3.5+gl)*1.2+S(u,5.+gl)*1.4+S(u,6.5+gl)*1.2)/4.8; vec4 k=g*g*fGlow*.018; c=1.-(1.-c)*(1.-clamp(k,0.,1.)); }
-  if(fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; vec3 s=S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb; z+=max(s*.5-.3,0.)*a; n+=a; } z/=n; c.rgb=1.-(1.-c.rgb)*(1.-clamp((z*.7+vec3(dot(z,vec3(.333)))*vec3(.22,.34,.62))*fStar*.028,0.,1.)); }
+  if(fSoft>0.){ vec4 g=(S(u,3.+gl)+S(u,4.5+gl)+S(u,6.+gl))/3.; c=mix(c,DY.a>.5?vec4(min(g.rgb,DY.rgb*(1.-ik(c.rgb)*ik(g.rgb)*1.6)),max(c.a,g.a)):max(g,c*g*1.6),fSoft*.01); }
+  // no papel claro não há luz pra somar: o brilho vira tinta que se espalha em volta
+  if(DY.a>.5){
+    if(fHalo>0.){ vec3 g=ik(S(u,3.2+gl).rgb)*.9+ik(S(u,4.6+gl).rgb)+ik(S(u,6.+gl).rgb)*.8; float h=smoothstep(.06,.9,dot(g,vec3(.37))-dot(ik(textureLod(T,vec2(.5),12.).rgb),vec3(.36))); vec3 t=1.-mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb*=1.-clamp(t*h*(1.-.55*dot(ik(c.rgb),vec3(.33)))*fHalo*.0044,0.,1.); }
+    if(fGlow>0.){ vec3 g=(ik(S(u,2.+gl).rgb)+ik(S(u,3.5+gl).rgb)*1.2+ik(S(u,5.+gl).rgb)*1.4+ik(S(u,6.5+gl).rgb)*1.2)/4.8; c.rgb*=1.-clamp(g*g*fGlow*.014,0.,.96); }
+    if(fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; z+=max(ik((S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb)*.5)-.12,0.)*a; n+=a; } c.rgb*=1.-clamp(z/n*fStar*.016,0.,.96); }
+  }
+  if(DY.a<.5&&fHalo>0.){ vec3 g=S(u,3.2+gl).rgb*.9+S(u,4.6+gl).rgb+S(u,6.+gl).rgb*.8; float b=dot(g,vec3(.37)), h=smoothstep(.06,.62,b-dot(textureLod(T,vec2(.5),12.).rgb,vec3(.36))); vec3 t=mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb=1.-(1.-c.rgb)*(1.-clamp(t*h*(1.-.55*dot(c.rgb,vec3(.33)))*fHalo*.0062,0.,1.)); c.a=max(c.a,h*min(1.,fHalo*.004)); }
+  if(DY.a<.5&&fGlow>0.){ vec4 g=(S(u,2.+gl)+S(u,3.5+gl)*1.2+S(u,5.+gl)*1.4+S(u,6.5+gl)*1.2)/4.8; vec4 k=g*g*fGlow*.018; c=1.-(1.-c)*(1.-clamp(k,0.,1.)); }
+  if(DY.a<.5&&fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; vec3 s=S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb; z+=max(s*.5-.3,0.)*a; n+=a; } z/=n; c.rgb=1.-(1.-c.rgb)*(1.-clamp((z*.7+vec3(dot(z,vec3(.333)))*vec3(.22,.34,.62))*fStar*.028,0.,1.)); }
   // cores sem a transparência misturada, senão o contraste comeria a beirada
   float A=c.a; vec3 x=A>.001?c.rgb/A:c.rgb;
   if(fHue!=0.){ float a=radians(fHue),s=sin(a),k=cos(a); vec3 w=vec3(.57735); x=x*k+cross(w,x)*s+w*dot(w,x)*(1.-k); }
@@ -304,7 +313,7 @@ export function createFinish(gl) {
       failed = true;
       return;
     }
-    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr', 'Q', 'EC', 'ER'].map((n) => [n, gl.getUniformLocation(P, n)]));
+    P.u = Object.fromEntries(['T', 'R', 'F', 'ph', 'mv', 'fr', 'Q', 'DY', 'EC', 'ER'].map((n) => [n, gl.getUniformLocation(P, n)]));
     tex = gl.createTexture();
   };
   // from: de onde vem a imagem (um canvas), ou nada = o que acabou de ser desenhado aqui
@@ -344,6 +353,9 @@ export function createFinish(gl) {
     }
     gl.uniform1f(P.u.ph, (((phase % 1) + 1) % 1) * Math.PI * 2);
     gl.uniform4f(P.u.Q, ...(opts.paperRgb ? [...opts.paperRgb, 1] : [0, 0, 0, 0]));
+    // quem não diz a cor do papel usa a cor de fundo da aba
+    const day = opts.dayRgb !== undefined ? opts.dayRgb : dayOf(opts.background ?? (opts.palette?.background || opts.palette?.bg));
+    gl.uniform4f(P.u.DY, ...(day ? [...day, 1] : [1, 1, 1, 0]));
     gl.uniform1f(P.u.mv, moving ? 1 : 0);
     // a mão redesenha tantas vezes por segundo; a conta fecha na volta do loop
     gl.uniform1f(P.u.fr, Math.floor((((phase % 1) + 1) % 1) * Math.max(1, Math.round((opts.fFps || 10) * (opts.seconds > 0 ? opts.seconds : 4)))));

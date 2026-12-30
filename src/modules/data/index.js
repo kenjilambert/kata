@@ -45,7 +45,9 @@ import { loadThemes, applyTheme } from '../../core/themes.js';
 import { PRESETS } from '../../core/palette.js';
 import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
-import { PIECES, pieceOption } from './knobs.js';
+import { FIGS, figForm, figList, figUsual } from './figs.js';
+import { FIGURES } from '../../core/elastic.js';
+import { NEAR_END, PIECES, pieceOption, reach, reachOf } from './knobs.js';
 import { saveImage, isClear, wantsClear } from '../../core/saveImage.js';
 import { getPngSize, getPngChoice, setPngSize, videoSize, sizeFor, PRINT_SIZES } from '../../core/exportSize.js';
 import { revealBody } from '../../ui/holdPlace.js';
@@ -54,7 +56,7 @@ import { pieceId, oneOf, canTint, infoOf } from './single.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../grid-icons/generator.js';
 import { createDataEngine, canRace, FONT } from './engine.js';
-import { CHARTS, FAMILIES } from './layouts.js';
+import { CHARTS, FAMILIES, DEFAULTS } from './layouts.js';
 import { idleOf, partsNow } from './matters.js';
 import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
@@ -497,10 +499,59 @@ export const dataModule = {
     /** Slider de uma opção guardada de 0 a 1 (ou mais) e mostrada de 0 a 100. */
     /** O valor de onde o ajuste saiu: o do visual escolhido, senão o do gráfico. */
     const homeOf = (k) => D.optOf({ opts: VISUALS.find(([id]) => id === S.look)?.[3].opts || {}, chart: S.chart }, k);
-    const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = D.OPTS[k], show = pc, soft, def, step = 1, single } = {}) =>
+    const ruleOf = (k) => reachOf(S.chart, k, D.OPTS[k]);
+    // Até onde o ajuste ainda muda o gráfico com esta tabela, este formato e este desenho.
+    // Uma tabela enorme ou um celular lento param a procura no meio, e vale o que já se sabe.
+    const reachMemo = new Map();
+    function reachNow(k) {
+      const key = JSON.stringify([k, thumbKey(S.chart), ratioNow(), { ...S.opts, [k]: 0 }]);
+      if (reachMemo.has(key)) return reachMemo.get(key);
+      if (reachMemo.size > 40) reachMemo.clear();
+      const t0 = performance.now();
+      const late = () => performance.now() - t0 > 160;
+      let got = null;
+      try {
+        const q = optionsNow();
+        const spot = (cell) => Math.log(90 / cell) / Math.log(22.5);
+        const look = isTextured() ? cellLook(q) : (cell) => eng.sign({ ...q, cell });
+        if (k === 'cell') got = reach((v) => look(90 / 22.5 ** v), 0, 1, 0.01, late, NEAR_END[S.chart] && !isTextured() ? spot(NEAR_END[S.chart]) : null);
+        else got = reach((v) => eng.sign(q, { [k]: Math.round(v) }), 1, Math.min(D.OPTS[k][1], Math.max(2, q.table?.rows.length || 2)), 1, late);
+      } catch {
+        got = undefined; // não deu pra medir: vale a faixa inteira
+      }
+      // poucas arrumações possíveis: guarda uma de cada, e todo passo do slider muda o desenho
+      if (k === 'cell' && got && !isTextured()) {
+        const q = optionsNow();
+        const [stops, n] = [[], 40];
+        let was = null;
+        let i = 0;
+        for (; i <= n && !late(); i++) {
+          const cell = +(90 / 22.5 ** (got[0] + ((got[1] - got[0]) * i) / n)).toFixed(1);
+          const now = eng.sign({ ...q, cell });
+          if (now !== was) stops.push(cell);
+          was = now;
+        }
+        if (i > n && stops.length > 1 && stops.length < 30) got.stops = stops;
+      }
+      reachMemo.set(key, got);
+      return got;
+    }
+    /** O preenchimento só aparece no desenho pronto: compara miniaturas. */
+    function cellLook(q) {
+      const c = Object.assign(document.createElement('canvas'), { width: 240, height: Math.round(240 / q.ratio) });
+      const pen = c.getContext('2d', { willReadFrequently: true });
+      return (cell) => {
+        if (eng.thumb(c, { ...q, cell, space: null }) !== '') throw 0;
+        const d = new Uint32Array(pen.getImageData(0, 0, c.width, c.height).data.buffer);
+        let h = 7;
+        for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + (d[i] & 0xf0f0f0f0)) | 0; // só o que o olho vê
+        return h;
+      };
+    }
+    const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = ruleOf(k), show = pc, soft, def, step = 1, single } = {}) =>
       createSlider({ label, single, min: Math.round(rule[0] * by), max: Math.round(rule[1] * by), step, value: Math.round(get() * by), formatValue: show, soft: !!soft, def: def ?? Math.round((homeOf(k) ?? (soft ? 1 : NaN)) * by), onChange: (v) => put(v / by) }).el;
     /** Um efeito que se liga e desliga: desligado é zero, e o valor volta ao ligar. */
-    const lamp = (k, label, { rule = D.OPTS[k] } = {}) => {
+    const lamp = (k, label, { rule = ruleOf(k) } = {}) => {
       const usual = Math.round((D.optOf({ opts: {}, chart: S.chart }, k) || 1) * 100);
       return switchOne(`dv:${S.chart}:${k}`, { label, min: 0, max: Math.round(rule[1] * 100), unit: '%', def: 0, start: usual, home: usual }, () => Math.round(opt(k) * 100), (v) => (S.opts[k] = v / 100), update);
     };
@@ -531,7 +582,7 @@ export const dataModule = {
       aim.classList.add('da-aim');
       return [tabs(tl('sharp'), near(get()), ['near', 'mid', 'far'].map((v) => ({ value: v, label: tl('fo_' + v) })), (v) => (history.record(), put({ near: 1, mid: 0.5, far: 0 }[v]), update())), aim];
     }
-    const turnOf = (k, label, rule = D.OPTS[k]) => createDial({ label, min: rule[0], max: rule[1], value: Math.round(opt(k)), def: D.optOf({ opts: {}, chart: S.chart }, k) || 0, onChange: (v) => set(k, v) }).el;
+    const turnOf = (k, label, rule = ruleOf(k)) => createDial({ label, min: rule[0], max: rule[1], value: Math.round(opt(k)), def: D.optOf({ opts: {}, chart: S.chart }, k) || 0, onChange: (v) => set(k, v) }).el;
     const whole = (k, label, show = String, more = {}) => slide(k, label, { by: 1, show, ...more });
     const space = (k, label, more = {}) => slide(k, label, { get: () => S.space[k], put: (v) => ((S.space[k] = v), update()), rule: D.SPACE_OPTS[k], def: Math.round(D.SPACE[k] * (more.by ?? 100)), ...more });
     const flip = (k, label, rebuild) => createToggleSwitch({ label, value: opt(k), onChange: (v) => (set(k, v), rebuild && buildSidebar()) }).el;
@@ -658,7 +709,7 @@ export const dataModule = {
       const put = (k, v) => (history.record(), (p[k] = v), buildSidebar(), update(), eng.replay());
       const els = [];
       if (canSort()) els.push(choose('sort', tl('sort'), D.OPTS.sort.map((v) => ({ value: v, label: tl('s_' + v) }))));
-      if (uses('top') && alive('top')) els.push(whole('top', tl('top'), (v) => (v ? String(v) : tl('all'))));
+      if (uses('top') && alive('top')) els.push(...topSlider());
       p.filters.forEach((f, i) => {
         const kind = raw.cols[f.c]?.type || 'text';
         const val = make('input', 'preset-name-input da-filter-in');
@@ -695,7 +746,8 @@ export const dataModule = {
     let queue = [];
     let waiting = [];
     let idle = 0;
-    const later = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 30));
+    // com prazo: um gráfico pesado animando nunca deixa o navegador livre
+    const later = globalThis.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 90 }) : (fn) => setTimeout(fn, 30);
     const drop = globalThis.cancelIdleCallback || clearTimeout;
     function thumbKey(c) {
       return JSON.stringify([c, !CHARTS[c]?.geo || eng.geoReady(), S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, colorsNow(), getLang(), patternState.shapesAllowed]);
@@ -766,7 +818,7 @@ export const dataModule = {
         if (looks.length) found.append(make('span', 'control-label', tl('pk_looks')), looksGrid(looks));
         if (!charts.length && !looks.length) found.append(hint(tl('findNone')));
       };
-      field.addEventListener('input', () => ((open.find = field.value), (queue = []), paint(), startThumbs()));
+      field.addEventListener('input', () => ((open.find = field.value), (queue = queue.filter((j) => !found.contains(j.c))), paint(), startThumbs()));
       field.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !field.value) return;
         e.stopPropagation();
@@ -925,7 +977,7 @@ export const dataModule = {
       if (usesGlyphs()) add('colorBy2', () => choose('colorBy2', tl('colorBy2'), byList()), fine);
       if (fine.length) els.push(fold('byval', tl('look'), () => fine));
       els.push(fold('back', tl('back2'), () => [
-        choose('back', tl('back2'), D.OPTS.back.map((v) => ({ value: v, label: tl('b_' + v) })), true),
+        sampleTiles('back', tl('back2'), D.OPTS.back.map((v) => ({ value: v, label: tl('b_' + v) })), { more: (v) => ({ opts: { back: v, backSize: 0.8 } }) }),
         ...(opt('back') !== 'none' ? [slide('backSize', tl('backSize'), { soft: true })] : []),
       ], tl('b_' + opt('back'))));
       return createSection(t('colorsSection'), els, { id: 'colors' });
@@ -938,7 +990,24 @@ export const dataModule = {
     const iconsOn = () => opt('icons') !== 'none' && canIcon();
     const hasIcons = () => !!parts().native || iconsOn() || hasForms();
     // a pergunta é "mais ou menos": pra direita sempre entra mais
-    const cellSlider = (icons = false) => createSlider({ label: tl(icons ? 'iconMany' : 'cellMany'), min: 0, max: 100, step: 1, value: Math.round(100 * Math.log(90 / S.cell) / Math.log(22.5)), onChange: (v) => own('cell', Math.max(4, Math.round(90 / 22.5 ** (v / 100)))) }).el;
+    // e as pontas são as do gráfico: em 0 é o mínimo que ele faz, em 100 o máximo
+    const cellSlider = (icons = false) => {
+      const span = reachNow('cell') || [0, 1];
+      const [a, b] = span;
+      const label = tl(icons ? 'iconMany' : 'cellMany');
+      if (span.stops) {
+        const all = span.stops;
+        const near = all.reduce((best, v, i) => (Math.abs(Math.log(v / S.cell)) < Math.abs(Math.log(all[best] / S.cell)) ? i : best), 0);
+        return createSlider({ label, min: 1, max: all.length, step: 1, value: near + 1, onChange: (v) => own('cell', all[v - 1]) }).el;
+      }
+      const at = Math.log(90 / S.cell) / Math.log(22.5);
+      return createSlider({ label, min: 0, max: 100, step: 1, value: Math.round((100 * (at - a)) / (b - a)), onChange: (v) => own('cell', Math.max(4, +(90 / 22.5 ** (a + ((b - a) * v) / 100)).toFixed(1))) }).el;
+    };
+    /** Quantos entram: até onde a tabela tem. */
+    const topSlider = () => {
+      const most = Math.round(reachNow('top')?.[1] || 0);
+      return most > 1 ? [whole('top', tl('top'), (v) => (v ? String(v) : tl('all')), { rule: [0, most, 1], get: () => Math.min(opt('top'), most) })] : [];
+    };
     const formsGrid = () => createShapeToggleGrid({ label: t('shapesSection'), shapes: { ...SHAPES, ...buildCustomShapeDefs(patternState.customShapes) }, value: patternState.shapesAllowed, onChange: (v) => {
       patternState.shapesAllowed = v;
       patternState.shapesByHand = true;
@@ -950,11 +1019,12 @@ export const dataModule = {
     /** O que preenche as peças: material, degradê ou foto. */
     function fillFold() {
       if (!isTextured()) return '';
-      const els = [createSelect({ label: tl('fill'), value: S.fill, options: D.FILLS.map((v) => ({ value: v, label: tl(v) })), onChange: (v) => (history.record(), own('fill', v), buildSidebar()) }).el];
+      const els = [sampleTiles('fill', tl('fill'), D.FILLS.map((v) => ({ value: v, label: tl(v) })), { now: S.fill, more: swatch, go: (v) => own('fill', v) })];
       const shaped = S.fill === 'shapes' || S.fill === 'mixed';
       if (shaped) els.push(createToggleSwitch({ label: tl('ground'), value: S.ground, onChange: (v) => ((S.opts.ground = v), own('ground', v)) }).el);
       els.push(...matterControls());
       if (shaped && !formsShown()) els.push(formsGrid());
+      if (fillKind() === 'figs') els.push(...figureEls().slice(0, -3));
       return fold('fill', tl('texture'), () => els, tl(S.fill));
     }
 
@@ -1071,6 +1141,67 @@ export const dataModule = {
           if (fresh || next.length < 3) buildSidebarSoon();
         },
       }).el;
+    }
+    /** As figuras da peça, na mesma grade: quais entram, quanto cada uma aparece, tamanho e giro. */
+    function figureEls() {
+      const all = [...FIGS, ...patternState.customShapes.map((c) => 'k:' + c.key)];
+      const nameOf = (k) => (k.startsWith('k:custom:') ? t('customShapeLabel') : k.startsWith('k:') ? t('shape_' + k.slice(2)) : valueName('figure', k));
+      const usual = figUsual(S.chart);
+      const now = (figList(S.opts) || usual).filter((k) => all.includes(k));
+      const put = (list) => {
+        history.record();
+        delete S.opts.figure;
+        // todas as figuras da peça é o de fábrica
+        list.length === usual.length && usual.every((k) => list.includes(k)) ? delete S.opts.figs : (S.opts.figs = list);
+      };
+      const grid = createShapeToggleGrid({
+        label: tl('figPick'), shapes: Object.fromEntries(all.map((k) => [k, {}])), value: now.length ? now : usual, art: figIcon, names: nameOf, formOf: figForm, how: [tl('figOne'), tl('figMany')],
+        onChange: (list) => {
+          const was = figList(S.opts) || usual;
+          if (list.length !== was.length || !list.every((k) => was.includes(k))) put(list);
+          update();
+        },
+        onRemoveCustom: (k) => {
+          history.record();
+          patternState.customShapes = patternState.customShapes.filter((c) => 'k:' + c.key !== k);
+          if (S.opts.figs) S.opts.figs = S.opts.figs.filter((q) => q !== k);
+          if (!S.opts.figs?.length) delete S.opts.figs;
+          (buildSidebar(), update());
+        },
+      }).el;
+      const by = (k, pre) => D.OPTS[k].map((v) => ({ value: v, label: tl(pre + v) }));
+      return [
+        grid,
+        ...(now.length < 2 ? [createButton({ label: tl('figAll'), onClick: () => (put([...FIGURES]), buildSidebar(), update()) }).el] : []),
+        ...createShapeUpload((entry) => {
+          history.record();
+          const key = `custom:${patternState.customShapeCounter++}`;
+          patternState.customShapes = [...patternState.customShapes, { key, ...entry }];
+          delete S.opts.figure;
+          // o primeiro entra sozinho; os outros somam
+          S.opts.figs = [...(S.opts.figs || []).filter((k) => k.startsWith('k:custom:')), 'k:' + key];
+          (buildSidebar(), update());
+        }, (err) => (console.error(err), showToast(t('shapeLoadErrorToast'), { kind: 'error' }))),
+        tabs(tl('figBy'), opt('figBy') || 'luck', by('figBy', 'fb_'), (v) => (history.record(), set('figBy', v), buildSidebar())),
+        tabs(tl('figTurn'), opt('figTurn') || 'fixed', by('figTurn', 'ft_'), (v) => (history.record(), set('figTurn', v))),
+        slide('figSize', tl('figSize')),
+      ];
+    }
+    /** O desenho de uma figura, com os ajustes dela. */
+    function figIcon(kind) {
+      const c = Object.assign(make('canvas'), { width: 56, height: 56 });
+      const fg = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#f4efe4';
+      try {
+        draw(c.getContext('2d'), { marks: [{ k: 'fig', kind, x: 5, y: 5, w: 46, h: 46, v: 0.55, t: 0, c: 0, c2: 'bg', g: null, o: 0, tip: null }], W: 56, H: 56, ink: { ...inks('#0a0a0a', [fg]), bg: '#0a0a0a' }, u: 1, fill: 'flat', cell: 8, shapes: ['disc'], grow: null, beat: null, clear: true, cells: 'scale', measure: () => 0, scale: 1, only: '', look: DEFAULTS });
+        // o furo é furo: marcado, o ícone fica preto e o vazado precisa continuar aparecendo
+        const g = c.getContext('2d');
+        const d = g.getImageData(0, 0, 56, 56);
+        for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = (d.data[i + 3] * Math.max(0, d.data[i + 1] - 10)) / 234;
+        g.putImageData(d, 0, 0);
+      } catch (err) {
+        console.warn('ícone', kind, err);
+      }
+      return c;
     }
     /** A ordem deles, do menor pro maior valor. */
     function orderRow() {
@@ -1245,6 +1376,34 @@ export const dataModule = {
       }
       return make('div', 'control', make('span', 'control-label', tl('plan')), grid);
     }
+    // a textura de perto: poucos blocos grandes, com as cores da paleta
+    const swatch = (v) => ({ chart: 'treemap', fill: v === 'auto' ? CHARTS[S.chart].fill || (isArt() ? 'flat' : 'riot') : v, cell: 46, opts: { top: 4, guard: false, values: false }, table: demo(CHARTS.treemap.sample), map: { name: -1, group: -1, vals: [], ...CHARTS.treemap.map } });
+    /** Escolher um desenho é olhar pra ele: cada opção é o próprio gráfico com ela. */
+    function sampleTiles(k, label, list, { now = opt(k), more = (v) => ({ opts: { [k]: v } }), go = (v) => set(k, v), rebuild = true } = {}) {
+      const grid = make('div', 'da-tiles da-samples');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', label);
+      for (const { value: v, label: name } of list) {
+        const b = make('button', 'da-tile' + (now === v ? ' is-on' : ''));
+        const key = 'pick' + k + v + (k === 'fill' ? '' : S.fill) + thumbKey(S.chart);
+        const c = thumbs.get(key)?.c || make('canvas');
+        if (!thumbs.has(key)) {
+          c.width = 240;
+          c.height = 170;
+          queue.push({ c, b, key, chart: S.chart, more: { chart: S.chart, fill: S.fill, cell: 34, space: null, ...FINISH_ZERO, opts: {}, ...more(v) } });
+        }
+        b.setAttribute('aria-pressed', String(now === v));
+        b.append(c, make('span', '', name));
+        b.addEventListener('click', () => {
+          history.record();
+          for (const el of grid.children) (el.classList.toggle('is-on', el === b), el.setAttribute('aria-pressed', String(el === b)));
+          go(v);
+          if (rebuild) buildSidebar();
+        });
+        grid.append(b);
+      }
+      return make('div', 'control', make('span', 'control-label', label), grid);
+    }
     /** Os ajustes que este gráfico tem, na ordem dele: [nome, monta]. */
     function setRows() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
@@ -1268,11 +1427,12 @@ export const dataModule = {
       };
       const deg = (v) => `${v}°`;
       const pickOne = (k, label, rebuild) => () => choose(k, label, D.OPTS[k].map((v) => ({ value: v, label: valueName(k, v) })), rebuild);
+      const pickLook = (k, label) => () => sampleTiles(k, label, D.OPTS[k].map((v) => ({ value: v, label: valueName(k, v) })));
       const swarm = S.chart === 'cosmos';
       const groups = isGroups();
       Object.assign(list, {
-        form: pickOne('form', tl('form'), true), dots: pickOne('dots', tl('dotsT')), strand: pickOne('strand', tl('strandT'), true), figure: pickOne('figure', tl('figure')), stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickOne('globe', tl('globeT')), wall: pickOne('wall', tl('wallT')),
-        lean: () => turnOf('lean', tl('lean'), swarm ? [0, 90] : D.OPTS.lean), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
+        form: pickLook('form', tl('form')), dots: pickLook('dots', tl('dotsT')), strand: pickLook('strand', tl('strandT')), figure: () => make('div', 'da-figs', ...figureEls()), figBy: null, figTurn: null, figSize: null, stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickLook('globe', tl('globeT')), wall: pickLook('wall', tl('wallT')),
+        lean: () => turnOf('lean', tl('lean')), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
         loupes: () => whole('loupes', tl('loupes'), (v) => (v ? String(v) : tl('none')), { put: (v) => { const was = !opt('loupes'); set('loupes', v); if (was !== !v) buildSidebarSoon(); } }), folds: () => whole('folds', tl('folds')), bands: () => slide('bands', tl('bands'), { by: 10, show: (v) => String(v / 10) }), rills: () => whole('rills', tl('rills')),
       });
       for (const k of ['density', 'tall', 'zoom', 'sheer', 'trail', 'melt']) list[k] = () => slide(k, tl(k), { soft: true });
@@ -1318,7 +1478,7 @@ export const dataModule = {
       rows.sort(([a], [b]) => COUNT.includes(b) - COUNT.includes(a));
       const els = [make('p', 'da-size', chartName(S.chart)), createButton({ label: tl('swapChart'), onClick: () => ((open.pick = 'charts'), (open.family = familyOf(S.chart)), (open.find = ''), openTab('da-model')) }).el];
       // só linhas: não tem área pra encher de pontos
-      if (!['chord', 'parallel'].includes(S.chart) && !hasIcons() && (isArt() ? alive('cell') : !['flat', 'fade', 'photo'].includes(fillKind()))) els.push(cellSlider());
+      if (!['chord', 'parallel', 'line', 'slope', 'rank', 'arcs'].includes(S.chart) && !hasIcons() && (isArt() ? alive('cell') : !['flat', 'fade', 'photo'].includes(fillKind())) && reachNow('cell') !== null) els.push(cellSlider());
       els.push(...rows.map(([, go]) => go()));
       const fill = fillFold();
       if (fill) els.push(fill);

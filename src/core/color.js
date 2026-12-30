@@ -162,3 +162,6 @@ export function contrastRatio(hexA, hexB) {
   const darker = Math.min(la, lb);
   return (lighter + 0.05) / (darker + 0.05);
 }
+
+/** A cor do papel em 0 a 1 quando ele é claro (o brilho vira tinta), ou null quando é escuro. */
+export const dayOf = (hex) => (/^#[0-9a-f]{6}$/i.test(hex || '') && relativeLuminance(hex) > 0.4 ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : null);

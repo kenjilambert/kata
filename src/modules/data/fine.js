@@ -5,6 +5,7 @@ import { looksOf, symbolOf } from './art.js';
 import { outlineOf } from './space.js';
 import { heartOf } from './aid.js';
 import { shade } from './layouts.js';
+import { contrastRatio, relativeLuminance } from '../../core/color.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const luck = (i, k) => ((((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1) + 1) % 1);
@@ -269,4 +270,16 @@ export function tuneInk(ink, o = {}) {
   const list = spin(ink.list).slice(0, most);
   const ramp = ink.ramp.map((i) => ink.list[i]).filter((c) => list.includes(c)).map((c) => list.indexOf(c));
   return { ...ink, list, ramp: most === n ? spin(ramp) : ramp };
+}
+
+/** Peça de luz em papel claro: a cor quase igual ao papel fica mais funda, no mesmo tom, até aparecer. */
+export function deepInk(ink, need = 2.3) {
+  if (relativeLuminance(ink.bg) <= 0.4) return ink;
+  const deep = (hex) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    let out = hex;
+    for (let g = 1.2; g < 7 && contrastRatio(out, ink.bg) < need; g += 0.2) out = `#${rgb.map((v) => Math.round(255 * Math.min(0.97, v) ** g).toString(16).padStart(2, '0')).join('')}`;
+    return out;
+  };
+  return { ...ink, list: ink.list.map(deep) };
 }

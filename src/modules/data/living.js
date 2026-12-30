@@ -3,6 +3,7 @@
 import { kit, shade, hueAt, contour, packed } from './layouts.js';
 import { clothOf, oneOf, tell, sway, luck } from './art.js';
 import { elasticCuts, FIGURES } from '../../core/elastic.js';
+import { figAt, figUsual } from './figs.js';
 
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -21,24 +22,21 @@ const legendOf = (L, D) => (L.scale = { lo: L.fmt(D.lo), hi: L.fmt(D.hi), cuts: 
 export function elastic(L) {
   const { P, u } = L;
   const k = kit(L);
-  const cell = Math.max(L.cell * 3, 34 * u);
-  const [most, wide] = [clamp(Math.floor(P.h / cell), 2, 26), clamp(Math.floor(P.w / cell), 2, 34)];
+  const cell = Math.max(L.cell * 3, 14 * u);
+  const [most, wide] = [clamp(Math.floor(P.h / cell), 2, 90), clamp(Math.floor(P.w / cell), 2, 90)];
   const f = L.frame({ keep: true, sort: 'none', wide: 60 });
   const list = f.series.length < 2 && !f.dated && f.names.length <= most * wide * 1.4;
   const { force = 1 } = L.o;
   const how = { move: L.o.stretch, seed: 2 + (L.o.order || 0) };
   const pull = 0.55 * (L.o.pull ?? 1);
   const gap = L.o.gap * 0.4 * cell;
-  const pick = (r, c, q) => {
-    if (L.o.figure && L.o.figure !== 'mix') return L.o.figure;
-    return FIGURES[Math.floor(luck(r * 31 + c * 17, 4 + (L.o.order || 0)) * FIGURES.length + q * 0) % FIGURES.length];
-  };
+  const seed = 4 + (L.o.order || 0);
   const put = (x, y, w, h, q, tone, r, c, tip) => {
     const z = r + c;
-    const kind = pick(r, c, q);
+    const fig = figAt(L, { r, c, q, seed, usual: () => FIGURES[Math.floor(luck(r * 31 + c * 17, seed) * FIGURES.length) % FIGURES.length] });
     const bare = z % 4 === 1;
     const live = L.t == null ? 0 : L.t + luck(r * 13 + c, 9);
-    L.push({ k: 'fig', kind, x: x + gap / 2, y: y + gap / 2, w: Math.max(0.5, w - gap), h: Math.max(0.5, h - gap), v: clamp(q, 0, 1), t: live, c: shade(L, tone), c2: bare ? 'bg' : pairOf(L, tone, z), g: bare ? 'bg' : pairOf(L, tone, z), o: (x - P.x + y - P.y) / (P.w + P.h), z: q, tip, block: true });
+    L.push({ k: 'fig', ...fig, x: x + gap / 2, y: y + gap / 2, w: Math.max(0.5, w - gap), h: Math.max(0.5, h - gap), v: clamp(q, 0, 1), t: live, c: shade(L, tone), c2: bare ? 'bg' : pairOf(L, tone, z), g: bare ? 'bg' : pairOf(L, tone, z), o: (x - P.x + y - P.y) / (P.w + P.h), z: q, tip, block: true });
   };
   if (list) {
     // uma lista: cada linha tem as divisas dela
@@ -125,7 +123,8 @@ export function rails(L) {
   const at = (v) => x0 + ((v - lo) / (hi - lo || 1)) * w;
   const rank = [...all].sort((a, b) => a - b);
   const tone = (v) => (rank.length > 1 ? rank.indexOf(v) / (rank.length - 1) : 1);
-  const kinds = ['comb', 'dots', 'blinds', 'eggs', 'checker', 'sheaf', 'lens', 'stairs'];
+  const kinds = figUsual('rails');
+  const figOf = (i, j, v) => figAt(L, { r: i, c: j, q: v, seed: 2 + (L.o.order || 0), usual: () => kinds[(j + (L.o.order || 0)) % kinds.length] });
   const live = (i, s = 0) => (L.t == null ? 0 : 0.045 * (L.o.force ?? 1) * Math.sin(TAU * (L.t * (1 + (i % 2)) + luck(i, s + 2))));
   const groups = f.groups && L.o.colorBy !== 'value' && !many;
   const spots = [];
@@ -156,9 +155,9 @@ export function rails(L) {
       const order = put.map((x, s) => [x, s]).filter((p) => p[0] != null).sort((p, q) => p[0] - q[0]);
       for (let j = 0; j < parts; j++) {
         const [p, q] = [order[j], order[j + 1]];
-        if (q[0] - p[0] > 1) drawn.push({ k: 'fig', kind: kinds[(p[1] + (L.o.order || 0)) % kinds.length], x: p[0], y: y - H * 0.42, w: q[0] - p[0], h: H * 0.84, v: 0.6, t: L.t == null ? 0 : L.t + i * 0.1, c: p[1], c2: 'bg', g: null, o: i / n, tip: [name, f.series[p[1]].name, L.fmt(vals[p[1]])] });
+        if (q[0] - p[0] > 1) drawn.push({ k: 'fig', ...figOf(i, p[1], 0.6), x: p[0], y: y - H * 0.42, w: q[0] - p[0], h: H * 0.84, v: 0.6, t: L.t == null ? 0 : L.t + i * 0.1, c: p[1], c2: 'bg', g: null, o: i / n, tip: [name, f.series[p[1]].name, L.fmt(vals[p[1]])] });
       }
-    } else if (b - a > 1) drawn.push({ k: 'fig', kind: kinds[((groups ? c : i) + (L.o.order || 0)) % kinds.length], x: a, y: y - H / 2, w: b - a, h: H, v: clamp(tone(v0), 0.15, 1), n: 0, t: L.t == null ? 0 : L.t + i * 0.1, c, c2: 'bg', g: null, o: i / n, z: tone(v0), tip: [name, groups ? f.groups[i] : '', L.fmt(v0)] });
+    } else if (b - a > 1) drawn.push({ k: 'fig', ...figOf(i, groups ? c : i, clamp(tone(v0), 0, 1)), x: a, y: y - H / 2, w: b - a, h: H, v: clamp(tone(v0), 0.15, 1), n: 0, t: L.t == null ? 0 : L.t + i * 0.1, c, c2: 'bg', g: null, o: i / n, z: tone(v0), tip: [name, groups ? f.groups[i] : '', L.fmt(v0)] });
     put.forEach((x, s) => {
       if (x == null) return;
       const col = many ? s : c;

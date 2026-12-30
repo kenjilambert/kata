@@ -5,7 +5,7 @@ import { OPTS, optOf } from './state.js';
 import { partsOf } from './fine.js';
 
 const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall', 'edgeW', 'dots', 'icon'];
-function print(r) {
+export function print(r) {
   let h = r.marks.length;
   const eat = (v) => {
     if (typeof v === 'number') h = (Math.imul(h, 31) + Math.round(v * 64)) | 0;
@@ -45,6 +45,7 @@ const others = (rule, now) => {
  */
 export function idleOf(q, keys) {
   const idle = new Set();
+  // com ícones escolhidos à mão, trocar `figure` sozinho não muda nada: sem isto a grade se escondia
   // uma amostra da tabela basta, e o painel abre na hora mesmo com milhares de linhas
   const rows = q.table.rows;
   const step = Math.ceil(rows.length / 160);
@@ -60,7 +61,7 @@ export function idleOf(q, keys) {
     const S = { opts: q.opts, chart: q.chart };
     for (const k of keys) {
       const list = k === 'top' ? [2, 5] : k === 'cell' ? [0] : others(OPTS[k], optOf(S, k));
-      if (!list.some((v) => (k === 'cell' ? run({}, base.cell * 1.7) : run({ [k]: v })) !== first)) idle.add(k);
+      if (!list.some((v) => (k === 'cell' ? run({}, base.cell * 1.7) : run(k === 'figure' ? { figure: v, figs: null } : { [k]: v })) !== first)) idle.add(k);
     }
   } catch {
     idle.clear(); // na dúvida, mostra tudo

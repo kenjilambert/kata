@@ -8,6 +8,7 @@ import { heartOf } from './aid.js';
 import { blend } from './mix.js';
 import { renderOptic } from './optics.js';
 import { drawFigure, FIGURES } from '../../core/elastic.js';
+import { figForm, figPool } from './figs.js';
 import { contrastRatio, relativeLuminance } from '../../core/color.js';
 
 const TAU = Math.PI * 2;
@@ -502,6 +503,7 @@ export function draw(ctx, S) {
       const w = Array.from({ length: n }, (_, i) => (long ? 0.45 + 1.1 * ((i + 0.5) / n) : 1) + alive * 0.3 * Math.sin((move + i / n) * TAU));
       const all = w.reduce((a, b) => a + b, 0);
       const back = long && ((flat && at.dx < 0) || (!flat && at.dy < 0));
+      const some = figPool(look) || FIGURES;
       for (let j = 0; j < rows; j++) for (let i = 0, p = 0; i < n; p += w[i++]) {
         const [a, b] = [p / all, (p + w[i]) / all];
         const [s0, s1] = back ? [1 - b, 1 - a] : [a, b];
@@ -509,7 +511,7 @@ export function draw(ctx, S) {
         const t = along(cut[0] + cut[2] / 2, cut[1] + cut[3] / 2);
         const seed = Math.floor(Math.abs(Math.sin(i * 12.7 + j * 31.3 + (typeof m.c === 'number' ? m.c * 5.1 : 2)) * 9973));
         const swap = (i + j) % 2;
-        drawFigure(ctx, FIGURES[seed % FIGURES.length], ...cut, { v: 0.25 + 0.7 * t, t: alive ? move + i * 0.13 : null, ink: swap ? (see ? low : ink.bg) : c, ink2: swap ? c : deep, ground: swap ? c : see && t < 0.5 ? low === c ? deep : low : deep, lap: svg ? 0 : 0.4 / (S.scale || 1) });
+        figure(some[seed % some.length], ...cut, { v: 0.25 + 0.7 * t, t: alive ? move + i * 0.13 : null, ink: swap ? (see ? low : ink.bg) : c, ink2: swap ? c : deep, ground: swap ? c : see && t < 0.5 ? low === c ? deep : low : deep, lap: svg ? 0 : 0.4 / (S.scale || 1) });
       }
       return;
     }
@@ -866,7 +868,36 @@ export function draw(ctx, S) {
     let { x, y, w, h } = m;
     if (e < 1) (x += (w * (1 - e)) / 2), (y += (h * (1 - e)) / 2), (w *= e), (h *= e);
     ctx.globalAlpha = m.see ?? 1;
-    drawFigure(ctx, m.kind, x, y, w, h, { v: m.v, t: m.t, n: m.n, ink: colorOf(m.c), ink2: colorOf(m.c2 ?? 'bg'), ground: m.g == null ? null : colorOf(m.g), shape: m.shape, lap: svg ? 0 : 0.6 / (S.scale || 1) });
+    figure(m.kind, x, y, w, h, { v: m.v, t: m.t, n: m.n, ink: colorOf(m.c), ink2: colorOf(m.c2 ?? 'bg'), ground: m.g == null ? null : colorOf(m.g), shape: m.shape, lap: svg ? 0 : 0.6 / (S.scale || 1) }, m.rot || 0, m.size ?? 1);
+  }
+  /** Uma figura no lugar dela, com o tamanho e o giro que a pessoa deu. Nunca sai da própria casa. */
+  function figure(kind, x, y, w, h, o, rot = 0, size = 1) {
+    const form = formsNow()?.[figForm(kind)];
+    const kata = kind.startsWith('k:');
+    if (!kata && !form && !rot && size === 1) return drawFigure(ctx, kind, x, y, w, h, o);
+    if (o.ground) (ctx.fillStyle = o.ground), ctx.fillRect(x, y, w + o.lap, h + o.lap);
+    const [cx, cy] = [x + w / 2, y + h / 2];
+    const see = ctx.globalAlpha;
+    const quarter = Math.abs(rot % 180) === 90;
+    const [a, b] = quarter ? [h * size, w * size] : [w * size, h * size]; // de lado, enche a casa do mesmo jeito
+    ctx.save();
+    // recorta só quem pode sair da casa: a borda do recorte deixa um fio entre cores iguais
+    if (size > 1 || rot % 90 || form) (ctx.beginPath(), ctx.rect(x, y, w + o.lap, h + o.lap), ctx.clip());
+    ctx.translate(cx, cy);
+    if (rot) ctx.rotate((rot * Math.PI) / 180);
+    if (kata) {
+      if (Math.min(a, b) > 0.6) ctx.scale(1, b / a), drawVideoShape(ctx, kind.slice(2), 'tl', 0, 0, a, 1, o.ink);
+    } else if (form) {
+      ctx.globalAlpha = (see * formValue(figForm(kind), form, 'see')) / 100;
+      for (const q of formMatrices(figForm(kind), form)) {
+        ctx.save();
+        ctx.transform(q[0], (q[1] * b) / a, (q[2] * a) / b, q[3], q[4] * a, q[5] * b);
+        drawFigure(ctx, kind, -a / 2, -b / 2, a, b, { ...o, ground: null });
+        ctx.restore();
+      }
+    } else drawFigure(ctx, kind, -a / 2, -b / 2, a, b, { ...o, ground: null });
+    ctx.restore();
+    ctx.globalAlpha = see;
   }
   function backdrop() {
     const s = 46 * u * (look.backSize || 1);
