@@ -39,6 +39,7 @@ if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a
 initCustomCursor();
 initPress();
 initHoldPlace();
+window.addEventListener('kata:baixou', (e) => showToast(`${t('downloadedToast')} ${e.detail}`, { kind: 'success', duration: 2600 }));
 watchGallery();
 initSkipLink();
 if (!isDesktop && !isFigma) initCookies();

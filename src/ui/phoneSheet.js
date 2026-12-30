@@ -137,6 +137,7 @@ function mountSheet(panel, id) {
   let last = null;
   let seen = null; // a aba que a faixa já mostrou
   let sig = '';
+  const faces = new Map(); // os dois primeiros ajustes de cada seção
   const tops = new Map(); // rolagem de cada seção
 
   const grab = make('button', 'ps-grab');
@@ -226,6 +227,10 @@ function mountSheet(panel, id) {
     paintBar(list);
     undo.disabled = !!panel.querySelector('.kh-back')?.disabled;
     redo.disabled = !!panel.querySelector('.kh-forward')?.disabled;
+    // a aba ganhou outros ajustes desde a última vez (trocou a figura): começa do topo
+    const sig = [...panel.querySelectorAll('.control-label, .rs-name')].filter((e) => e.getClientRects().length).slice(0, 2).map((e) => e.textContent).join('|');
+    if (faces.has(open) && faces.get(open) !== sig) tops.delete(open);
+    faces.set(open, sig);
     panel.scrollTop = tops.get(open) || 0;
     size();
     more();

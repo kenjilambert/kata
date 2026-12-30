@@ -422,9 +422,10 @@ function gap(L) {
   if (f.series.length < 2) return L.no('two');
   const k = kit(L);
   const { T, u, P } = k;
-  const [A, B] = [f.series[0], f.series.at(-1)];
+  // até quatro grupos, todos aparecem; muitas colunas (meses) ficam no começo e no fim
+  const S = f.series.length > 4 ? [f.series[0], f.series.at(-1)] : f.series;
   const n = f.names.length;
-  const [lo, hi] = span([...A.vals, ...B.vals], false);
+  const [lo, hi] = span(S.flatMap((s) => s.vals), false);
   const pad = (hi - lo) * 0.06;
   const z = k.small(P.h / n);
   const left = Math.min(P.w * 0.36, maxOf(f.names.map((t) => k.wide(t, z, 600))) + T);
@@ -434,19 +435,27 @@ function gap(L) {
   const r = Math.min(h * 0.5 * (1 - L.o.gap * 0.6), 24 * u);
   f.names.forEach((name, i) => {
     const y = P.y + (i + 0.5) * h;
-    const [a, b] = [A.vals[i], B.vals[i]];
+    const got = S.map((s, c) => ({ s, c, v: s.vals[i] })).filter((q) => q.v != null);
     if (i % k.every(f.names, h, false) === 0) k.text(P.x + left - T * 0.6, y, k.fit(name, left - T * 0.7, z, 600), { s: z, al: 'r', b: 'm', c: 'fg', w: 600 });
-    if (a == null || b == null) return;
-    L.push({ k: 'rect', x: Math.min(X(a), X(b)), y: y - r * 0.22, w: Math.abs(X(b) - X(a)), h: r * 0.44, c: 'grid', from: b > a ? 'l' : 'r', o: wait(i, n), solid: true });
-    L.push({ k: 'dot', x: X(a), y, r, c: 0, o: wait(i, n), tip: [name, A.name, L.fmt(a)] });
-    L.push({ k: 'dot', x: X(b), y, r, c: 1, o: wait(i, n), tip: [name, B.name, L.fmt(b)] });
+    if (got.length < 2) return;
+    const line = [...got].sort((a, b) => a.v - b.v);
+    const [p, q] = [line[0].v, line.at(-1).v];
+    L.push({ k: 'rect', x: X(p), y: y - r * 0.22, w: X(q) - X(p), h: r * 0.44, c: 'grid', from: got.at(-1).v > got[0].v ? 'l' : 'r', o: wait(i, n), solid: true });
+    for (const { s, c, v } of got) L.push({ k: 'dot', x: X(v), y, r, c, o: wait(i, n), tip: [name, s.name, L.fmt(v)] });
     if (L.o.values && h > T * 0.7) {
-      const [p, q] = a < b ? [a, b] : [b, a];
       k.text(X(p) - r - T * 0.4, y, L.fmt(p), { s: z, al: 'r', b: 'm' });
       k.text(X(q) + r + T * 0.4, y, L.fmt(q), { s: z, b: 'm' });
+      // os do meio levam o número em cima, quando cabe
+      let end = -Infinity;
+      if (h > r * 2 + z * 2.4) for (const m of line.slice(1, -1)) {
+        const w = k.wide(L.fmt(m.v), z, 500);
+        if (X(m.v) - w / 2 < end) continue;
+        end = X(m.v) + w / 2 + z * 0.4;
+        k.text(X(m.v), y - r - z * 0.25, L.fmt(m.v), { s: z, al: 'c', b: 'b' });
+      }
     }
   });
-  L.legend = [{ name: A.name, c: 0 }, { name: B.name, c: 1 }];
+  L.legend = S.map((s, c) => ({ name: s.name, c }));
 }
 
 // ---- tempo ------------------------------------------------------------------
@@ -554,7 +563,8 @@ function ranks(L, { ends = false } = {}) {
   if (f.series.length < 2) return L.no('two');
   const k = kit(L);
   const { T, u, P } = k;
-  const S = ends ? [f.series[0], f.series.at(-1)] : f.series;
+  // poucas colunas aparecem todas: sumir com a do meio sem avisar é mentir pra pessoa
+  const S = ends && f.series.length > 4 ? [f.series[0], f.series.at(-1)] : f.series;
   const n = f.names.length;
   const place = S.map((s) => {
     const o = s.vals.map((v, i) => i).sort((a, b) => (s.vals[b] ?? -Infinity) - (s.vals[a] ?? -Infinity) || a - b);

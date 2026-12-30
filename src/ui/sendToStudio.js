@@ -9,8 +9,8 @@ import { canMove } from './motion.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
 
 const L = {
-  pt: { still: 'Levar pro Studio', moving: 'Com movimento', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
-  en: { still: 'Send to Studio', moving: 'With motion', movingFull: 'Send to Studio animated', at: '{a} of {b} s', busy: 'Sending…', fail: "Couldn't send it to Studio." },
+  pt: { still: 'Levar pro Studio', moving: 'Levar animado', movingFull: 'Levar pro Studio animado', at: '{a} de {b} s', busy: 'Levando…', fail: 'Não deu pra levar pro Studio.' },
+  en: { still: 'Send to Studio', moving: 'Send animated', movingFull: 'Send to Studio animated', at: '{a} of {b} s', busy: 'Sending…', fail: "Couldn't send it to Studio." },
 };
 const tl = (k) => words(L)[k];
 const SIDE = 1500;

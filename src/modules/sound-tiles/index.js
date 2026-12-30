@@ -192,6 +192,9 @@ export const soundTilesModule = {
     const sourceHint = document.createElement('div');
     sourceHint.className = 'vt-source-hint';
     sourceHint.textContent = t('soundSourceHint');
+    // leu, tocou, sumiu
+    let hintShut = false;
+    sourceHint.addEventListener('click', () => ((hintShut = true), (sourceHint.hidden = true)));
     previewWrap.appendChild(sourceHint);
 
     const errorMsg = document.createElement('p');
@@ -276,7 +279,7 @@ export const soundTilesModule = {
     const currentRatio = () => (recLayout ? recLayout.ratio : soundState.format === 'full' ? fullRatio : soundState.ratio);
 
     function updateSourceHint() {
-      sourceHint.hidden = engine.hasSource();
+      sourceHint.hidden = hintShut || engine.hasSource();
     }
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas).
@@ -453,6 +456,8 @@ export const soundTilesModule = {
       recBusy = true;
       // enquanto grava, proporção e caixa ficam as de agora
       recLayout = measureLayout();
+      // medir zera o tamanho da prévia: devolve, senão ela grava achatada na tela
+      applyOptionsAndMaybePalette();
       try {
         if (whole && eng.isPaused()) toggleFreeze();
         const job = await eng.startRecording(videoSize(recLayout.ratio), { whole });

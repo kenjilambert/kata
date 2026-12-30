@@ -230,6 +230,9 @@ export const videoTilesModule = {
     const sourceHint = document.createElement('div');
     sourceHint.className = 'vt-source-hint';
     sourceHint.textContent = t('videoSourceHint');
+    // leu, tocou, sumiu
+    let hintShut = false;
+    sourceHint.addEventListener('click', () => ((hintShut = true), (sourceHint.hidden = true)));
     previewWrap.appendChild(sourceHint);
 
     const errorMsg = document.createElement('p');
@@ -331,7 +334,7 @@ export const videoTilesModule = {
     const currentRatio = () => (recLayout ? recLayout.ratio : videoState.format === 'full' ? lastFullRatio : videoState.ratio);
 
     function updateSourceHint() {
-      sourceHint.hidden = engine.hasSource();
+      sourceHint.hidden = hintShut || engine.hasSource();
     }
 
     function showError(text) {
@@ -544,6 +547,8 @@ export const videoTilesModule = {
       recBusy = true;
       // enquanto grava, proporção e caixa ficam as de agora
       recLayout = measureLayout();
+      // medir zera o tamanho da prévia: devolve, senão ela grava achatada na tela
+      applyOptionsAndMaybePalette();
       try {
         const job = await eng.startRecording(videoSize(recLayout.ratio));
         if (engine !== eng) return;

@@ -127,6 +127,27 @@ function settle({ marks, was }) {
   }
 }
 
+// ligou ou abriu a última linha da folha: o que nasceu ficou atrás da barra
+function peekNew(el, grew) {
+  const box = el.isConnected && scrollerOf(el);
+  if (!box) return;
+  const b = box.getBoundingClientRect();
+  const r = (el.closest('.sw-row, .control, .control-section-header, .da-fold-head') || el).getBoundingClientRect();
+  const by = Math.min(r.bottom + Math.min(grew, 150) - b.bottom, r.top - b.top - 8);
+  if (by < 3) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void (box.scrollTop += by);
+  // quadro a quadro: a rolagem suave do navegador morre quando a folha se mede no meio
+  const from = box.scrollTop;
+  const t0 = performance.now();
+  const step = (t) => {
+    if (!box.isConnected || job) return;
+    const p = Math.min(1, Math.max(0, (t - t0) / 220));
+    box.scrollTop = from + by * (1 - (1 - p) ** 3);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 export function initHoldPlace() {
   document.addEventListener('click', (e) => {
     if (!e.isTrusted) return; // clique dado pelo próprio código não é da pessoa
@@ -140,13 +161,18 @@ export function initHoldPlace() {
     if (ctl && ctl !== el) marks.push(mark(ctl, '.control'));
     const head = sec?.querySelector('.control-section-toggle');
     if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));
+    const box = document.body.classList.contains('phone-ui') && (el.matches('[role="switch"], [aria-expanded]')) ? scrollerOf(el) : null;
+    const tall = box?.scrollHeight;
     const mine = (job = { until: performance.now() + TIME, marks, was: rolls() });
     const tick = () => {
       if (job !== mine) return;
       settle(mine);
+      if (box?.isConnected) mine.grew = box.scrollHeight - (box.querySelector(':scope > .hold-room')?.offsetHeight || 0) - tall;
       if (performance.now() < mine.until) requestAnimationFrame(tick);
       else {
         job = null;
+        const now = mine.grew > 20 && (marks[0]?.find() || el);
+        if (now) peekNew(now, mine.grew);
         // o que voltou a aparecer já enche o painel: o respiro não sobra embaixo
         for (const pad of document.querySelectorAll('.hold-room')) trimRoom(pad.parentElement, pad);
       }

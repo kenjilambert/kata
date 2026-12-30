@@ -16,6 +16,8 @@ export function downloadBlob(blob, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  // o navegador do celular baixa calado: o Kata avisa (ver main.js)
+  window.dispatchEvent(new CustomEvent('kata:baixou', { detail: filename }));
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

@@ -7,6 +7,8 @@ setInterval(() => {
   for (const b of now) {
     if (!since.has(b)) since.set(b, performance.now());
     const s = Math.floor((performance.now() - since.get(b)) / 1000);
+    // o botão que já conta no próprio nome não ganha um segundo relógio
+    if (/\d:\d\d/.test(b.textContent)) continue;
     b.dataset.time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
   was = now;

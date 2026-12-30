@@ -77,7 +77,8 @@ function build(cls, onOpening, onCookies, onGuide) {
   mail.className = 'foot-mail';
   const paint = () => {
     version.textContent = `alpha v0.${VERSION.n}`;
-    if (!isDesktop) version.href = `${tl('page')}#novidades`;
+    // outra aba do navegador: ninguém perde o trabalho por curiosidade
+    if (!isDesktop) Object.assign(version, { href: `${tl('page')}#novidades`, target: '_blank', rel: 'noopener' });
     last.textContent = tl('last')(day(at, { day: 'numeric', month: 'short', year: 'numeric' }), at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }));
     when.textContent = tl('when')(day(new Date(`${VERSION.since}T12:00:00`), { month: 'long', year: 'numeric' }), VERSION.n);
     use.textContent = usesCookies ? 'Cookies' : tl('use');

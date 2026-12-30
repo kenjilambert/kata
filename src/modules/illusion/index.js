@@ -1508,16 +1508,16 @@ export const illusionModule = {
       // pincel: pintar por cima da figura, como num pôster
       const paintEls = [createToggleSwitch({ label: tl('paintOn'), value: S.paintOn, onChange: (v) => ((S.paintOn = v), buildSidebar()) }).el];
       // o que o pincel faz só aparece com ele ligado ou com algo pintado
-      if (S.paintOn || engine.hasPaint()) paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
+      if (S.paintOn) paintEls.push(seg('paintOp', ['invert', 'swap', 'bg'].map((k) => ({ value: k, label: tl('po_' + k) }))));
       if (S.paintOn)
         paintEls.push(
           createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, def: DEFAULT_STATE.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el,
           createToggleSwitch({ label: tl('eraser'), value: S.eraser, onChange: (v) => (S.eraser = v) }).el
         );
-      if (engine.hasPaint()) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), buildSidebar(), history.record()) }).el);
+      if (S.paintOn) paintEls.push(createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), update(), buildSidebar(), history.record()) }).el);
       paintEls.push(hint(tl('paintHint')));
       if (S.kind === 'avesso') paintEls.push(hint(tl('paintHintAv')));
-      pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', lead: !engine.hasPaint() }));
+      pane.appendChild(createSection(tl('paint'), paintEls, { id: 'il-paint', lead: true }));
 
       // cores
       const colEls = [];

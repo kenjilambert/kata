@@ -599,6 +599,8 @@ export const textureModule = {
             .catch((err) => console.error(err)); // sem espaço: vale só agora
         stopCamera();
         closeClip();
+        // a primeira foto entra inteira: a distorção do desenho de abertura não vale pra ela
+        if (S.source !== 'image' && !known && S.dist === 'flow' && S.amount === 35) S.dist = 'none';
         S.source = 'image';
         // a arte nasce no formato da foto, sem cortar; escolher outro continua valendo
         if (S.format === FILL_VALUE && !known) S.format = PHOTO_VALUE;

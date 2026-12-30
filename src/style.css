@@ -6689,7 +6689,13 @@ body:has(.is-noding) .cookie-card { display: none; }
 .control-section-title { font-size: 13px; color: var(--text); }
 .control-section-toggle { min-height: 28px; margin: -6px 0; }
 /* Som e Espelho abrem com um exemplo vivo; o aviso fica em cima, com base sólida */
-.vt-source-hint { inset: 16px auto auto 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 16px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-weight: 500; }
+.vt-source-hint { inset: 16px auto auto 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 16px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-weight: 500; text-wrap: balance; pointer-events: auto; cursor: pointer; }
+/* com a folha aberta a arte encolhe e o aviso ficaria ilegível em cima dela */
+.phone-ui:has(.ps-sheet:not(.is-shut)) .vt-source-hint { display: none; }
+/* pelo teclado, o ajuste em foco não para atrás da barra de salvar */
+@media (min-width: 769px) { :is(.gi-controls, .mo-controls):has(> .ob-dock) { scroll-padding: 70px 0 120px; } }
+.sf-open::after { content: ''; width: 8px; height: 8px; margin: -4px 0 0 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s ease; }
+.sf-open[aria-expanded='true']::after { margin-top: 4px; transform: rotate(-135deg); }
 
 .drop-veil { position: fixed; inset: 0; z-index: 390; display: grid; place-items: center; background: var(--accent-2); color: var(--bg); font-size: clamp(28px, 5vw, 72px); font-weight: 700; letter-spacing: -0.03em; text-align: center; pointer-events: none; }
 .drop-veil[hidden] { display: none; }
