@@ -382,9 +382,11 @@ export const dataModule = {
     const OWN_FILL = 'lines'; // a cor de cada grupo inteira, igual à legenda
     const FIELD = ['poster', 'stitch', 'terrain', 'globe', 'lens', 'currents', 'kinship', 'letters', 'mesh', 'relief', 'fan', 'heat'];
     /** name: nome do arquivo ('' quando foi colado). null = a mesma tabela, só editada. */
+    let born = null; // o título que veio com o arquivo: é pra ele que o original volta
     function useTable(table, name = '') {
       history.record();
       if (name !== null) Object.assign(S, { title: name, sub: '', source: '' });
+      if (name !== null) born = name;
       S.data = writeTable(table);
       S.map = { name: -1, group: -1, vals: [] };
       if (name) ((v) => v.length === 1 && (S.sub = String(table.cols[v[0]].name || '')))(rolesOf(table, S.map).vals); // o que está sendo contado
@@ -433,7 +435,6 @@ export const dataModule = {
           S.titleFont = font;
           open.text = 'title';
           openTab('da-fonts');
-          buildSidebar();
           return void (update(), showToast(tl('fontIn'), { kind: 'success' }));
         }
         const list = await readFile(file, getLang());
@@ -506,6 +507,7 @@ export const dataModule = {
         },
       }).el;
       aim.classList.toggle('control-button-primary', !!aiming);
+      aim.classList.add('da-aim');
       return [tabs(tl('sharp'), near(get()), ['near', 'mid', 'far'].map((v) => ({ value: v, label: tl('fo_' + v) })), (v) => (history.record(), put({ near: 1, mid: 0.5, far: 0 }[v]), update())), aim];
     }
     const turnOf = (k, label, rule = D.OPTS[k]) => createDial({ label, min: rule[0], max: rule[1], value: Math.round(opt(k)), def: D.optOf({ opts: {}, chart: S.chart }, k) || 0, onChange: (v) => set(k, v) }).el;
@@ -672,6 +674,7 @@ export const dataModule = {
         const def = CHARTS[job.chart];
         const own = !!S.data;
         const why = eng.thumb(job.c, job.more || { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } }) });
+        if (why && why !== 'geo' && own && !job.more) eng.thumb(job.c, { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } });
         job.b.classList.toggle('is-off', !!why);
         job.b.title = why ? tl('no_' + why) : '';
         // o mapa ainda está chegando: tenta de novo quando ele chegar
@@ -681,13 +684,22 @@ export const dataModule = {
       }
       if (queue.length) idle = later(nextThumb);
     }
+    // a mesma miniatura pode estar na busca e no grupo: a segunda é cópia
+    function thumbOf(had) {
+      if (!had) return make('canvas');
+      if (!had.c.isConnected && !had.c.parentNode) return had.c;
+      const c = make('canvas');
+      [c.width, c.height] = [had.c.width, had.c.height];
+      c.getContext('2d').drawImage(had.c, 0, 0);
+      return c;
+    }
     function chartTile(id) {
       const b = make('button', 'da-tile' + (S.chart === id ? ' is-on' : ''));
       b.dataset.chart = id;
       b.setAttribute('aria-pressed', String(S.chart === id));
       const key = thumbKey(id);
       const had = thumbs.get(key);
-      const c = had?.c || make('canvas');
+      const c = thumbOf(had);
       if (had) (b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : ''));
       else {
         c.width = 240;
@@ -743,10 +755,10 @@ export const dataModule = {
     /** O único lugar de escolher: visual pronto, só o gráfico, ou um que a pessoa salvou. */
     function modelSection() {
       queue = [];
-      const which = tabs(tl('pickT'), open.pick, ['looks', 'charts', 'mine'].map((v) => ({ value: v, label: tl('pk_' + v) })), (v) => ((open.pick = v), buildSidebar()));
+      const which = tabs(tl('pickT'), open.pick, ['looks', 'charts', 'mine'].map((v) => ({ value: v, label: tl('pk_' + v) })), (v) => ((open.pick = v), (open.find = ''), buildSidebar()));
       which.querySelector('.control-label')?.classList.add('visually-hidden');
       const els = { looks: lookEls, charts: chartEls, mine: mineEls }[open.pick]();
-      return createSection(tl('modelT'), [...(open.pick === 'mine' ? [which, hint(tl('pt_mine')), ...els] : [...findChart([which, ...els]), which, hint(tl('pt_' + open.pick)), ...els])], { id: 'da-model' });
+      return createSection(tl('modelT'), [which, ...(open.pick === 'mine' ? [] : findChart(els)), hint(tl('pt_' + open.pick)), ...els], { id: 'da-model' });
     }
     function mineEls() {
       const save = mine.saveButton(true).el;
@@ -759,7 +771,7 @@ export const dataModule = {
         const snap = mine.snap(value);
         const key = 'mine' + JSON.stringify([label, snap]).slice(0, 4000);
         const had = thumbs.get(key);
-        const c = had?.c || make('canvas');
+        const c = thumbOf(had);
         if (!had) {
           c.width = 240;
           c.height = 170;
@@ -949,7 +961,7 @@ export const dataModule = {
         const [bg, colors] = themeColors(v.theme);
         const key = 'visual' + JSON.stringify([id, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, getLang()]);
         const had = thumbs.get(key);
-        const c = had?.c || make('canvas');
+        const c = thumbOf(had);
         if (!had) {
           c.width = 240;
           c.height = 170;
@@ -1144,7 +1156,7 @@ export const dataModule = {
         flip('bare', tl('bare')),
       ], opt('bare') ? tl('bare') : opt('rimW') ? String(Math.round(opt('rimW'))) : tl('none')));
       if (p.line && !swapped) els.push(fold('lines', tl('lines'), () => [
-        slide('lineW', tl('weight'), { soft: true }),
+        slide('lineW', tl('lineWt'), { soft: true }),
         tabs(tl('lineDash'), opt('lineDash'), D.OPTS.lineDash.map((v) => ({ value: v, label: tl('ld_' + v) })), (v) => (history.record(), set('lineDash', v), buildSidebar())),
         slide('knots', tl('knots'), { show: (v) => (v ? `${v}%` : tl('none')) }),
       ], tl('ld_' + opt('lineDash'))));
@@ -1297,14 +1309,14 @@ export const dataModule = {
     };
     function wordEls() {
       const els = [wordSwitch('heads')];
-      if (S.heads) els.push(field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit')), hint(tl('textTip')));
+      if (S.heads) els.push(field('title', tl('title'), 300, true), field('sub', tl('sub'), 300, true), field('source', tl('credit')), hint(tl(matchMedia('(pointer: coarse)').matches ? 'textTipTouch' : 'textTip')));
       if (Object.keys(S.edits).length) els.push(createButton({ label: tl('restore'), onClick: () => (history.record(), (S.edits = {}), pickText(null), buildSidebar(), update()) }).el);
       return els;
     }
     function numberEls() {
       const els = [wordSwitch('tags')];
       if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), flip('short', tl('short')));
-      if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.tab = 'da-fonts'), (open.text = 'name'), buildSidebar()) }).el);
+      if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.text = 'name'), openTab('da-fonts')) }).el);
       return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
     }
     /** Bolinhas de cor: a de sempre, a do texto e as do tema. */
@@ -1857,6 +1869,15 @@ export const dataModule = {
       pill.paint();
     }
 
+    /** Leva a pessoa pra outra aba do painel; no celular quem troca é a barra de baixo. */
+    function openTab(k) {
+      open.tab = k;
+      buildSidebar();
+      if (!document.body.classList.contains('phone-ui')) return;
+      const tab = [...document.querySelectorAll('.pp-tab')].find((e) => e.dataset.tab === k || e.dataset.tab?.endsWith(':' + k));
+      if (tab && !tab.classList.contains('is-on')) tab.click();
+    }
+
     // ---- mão na arte: ler valor, mexer nos textos, girar o 3D
     const at = (e) => {
       const r = canvas.getBoundingClientRect();
@@ -1890,7 +1911,7 @@ export const dataModule = {
     }
     function pickText(id) {
       const fresh = id && id !== chosen;
-      if (fresh) seatBar(true);
+      if (fresh) (seatBar(true), (bar.scrollTop = 0));
       chosen = id;
       over = null;
       piece = null;
@@ -1956,7 +1977,7 @@ export const dataModule = {
         make('div', 'da-bar-row', text, small('×', () => pickText(null), 'is-close')),
         make('div', 'da-bar-row da-bar-sliders', size, turn),
         ...(open.item ? letter() : []),
-        make('div', 'da-bar-row', chips, small(tl(open.item ? 'edLess' : 'edMore'), () => ((open.item = !open.item), pickText(id))), small(tl('back'), () => { history.record(); delete S.edits[id]; if (head) S[id] = null; update(); buildSidebar(); requestAnimationFrame(() => requestAnimationFrame(() => pickText(id))); }), small(tl('hide'), hideText))
+        make('div', 'da-bar-row', chips, small(tl(open.item ? 'edLess' : 'edMore'), () => ((open.item = !open.item), pickText(id))), small(tl('back'), () => { history.record(); delete S.edits[id]; if (head) backHead(id); update(); buildSidebar(); requestAnimationFrame(() => requestAnimationFrame(() => pickText(id))); }), small(tl('hide'), hideText))
       );
       bar.querySelector('.is-close').setAttribute('aria-label', tl('close'));
       bar.classList.toggle('is-low', hit.corners[0][1] < 0.5);
@@ -2013,6 +2034,14 @@ export const dataModule = {
       if (!piece) return;
       piece = null;
       bar.hidden = true;
+    }
+    /** Título, subtítulo ou crédito como nasceu: o texto e tudo que foi mexido nele. */
+    function backHead(id) {
+      if (!S.data) S[id] = null;
+      else if (id === 'title' && born) S.title = born;
+      for (const k of ['Size', 'Weight', 'Gap', 'Lead', 'Wide', 'Align', 'C']) delete S.opts[id + k];
+      if (id === 'title') delete S.opts.align;
+      S[fontKey(id)] = D.fresh()[fontKey(id)];
     }
     function hideText() {
       if (!chosen) return;
@@ -2166,6 +2195,9 @@ export const dataModule = {
     let raf = 0;
     const onResize = () => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(relayout)));
     window.addEventListener('resize', onResize);
+    // o quadro cresceu sem a janela mudar (outro formato, folha que fechou): desenha de novo, senão estica
+    const grew = new ResizeObserver(() => !isFull() && wrap.getBoundingClientRect().width > box.w * 1.01 && onResize());
+    grew.observe(wrap);
     // no celular, abrir uma aba fecha o cartão da arte: nunca dois painéis juntos
     const onTab = (e) => e.target.closest?.('.pp-tabs .pp-tab') && !bar.hidden && (pickText(null), dropPiece());
     document.addEventListener('click', onTab);
@@ -2190,6 +2222,7 @@ export const dataModule = {
       document.querySelector('dialog.da-sheet')?.close();
       window.removeEventListener('resize', onResize);
       document.removeEventListener('click', onTab);
+      grew.disconnect();
       document.removeEventListener('fullscreenchange', onResize);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keydown', onSpace);

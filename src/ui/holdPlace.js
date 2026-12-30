@@ -183,6 +183,11 @@ export function initHoldPlace() {
         if (now) peekNew(now, mine.grew);
         // o que voltou a aparecer já enche o painel: o respiro não sobra embaixo
         for (const pad of document.querySelectorAll('.hold-room')) trimRoom(pad.parentElement, pad);
+        // no Studio do celular quem fecha o vazio é aqui; nas outras abas, a folha (phoneSheet.js)
+        if (matchMedia('(max-width: 768px)').matches && !document.body.classList.contains('phone-ui')) setTimeout(() => {
+          if (job) return;
+          for (const pad of document.querySelectorAll('.hold-room')) ((pad.style.transition = 'height 0.26s ease'), (pad.style.height = '0px'));
+        }, 300);
       }
     };
     requestAnimationFrame(tick);

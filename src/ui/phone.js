@@ -154,14 +154,15 @@ export function bundle(items, home) {
   for (const x of items) {
     const name = x.el && (x.el.dataset.with || home?.get(x.name));
     if (!name) out.push(x);
-    else if (at.has(name)) at.get(name).els.push(x.el);
+    else if (at.has(name)) (at.get(name).els.push(x.el), at.get(name).was.push(x.name));
     else {
-      const set = { name, els: [x.el], alone: x };
+      const set = { name, els: [x.el], was: [x.name], alone: x };
       at.set(name, set);
       out.push(set);
     }
   }
-  return out.map((x) => (!x.els ? x : x.els.length < 2 ? x.alone : { name: x.name, el: make('div', 'pp-box pp-with', ...x.els) }));
+  // was: por quais nomes a ficha já atendeu. Ganhou parente e mudou de nome, a escolha continua nela
+  return out.map((x) => (!x.els ? x : x.els.length < 2 ? { ...x.alone, was: [x.name] } : { name: x.name, was: x.was, el: make('div', 'pp-box pp-with', ...x.els) }));
 }
 
 /**
@@ -171,7 +172,7 @@ export function bundle(items, home) {
 export function createPager(id, items, pick, first = 0, home) {
   items = bundle(items, home);
   const shows = items.filter((x) => x.el);
-  let now = shows.find((x) => x.name === pick[id]) || shows[Math.min(first, shows.length - 1)];
+  let now = shows.find((x) => x.name === pick[id]) || shows.find((x) => pick[id] && x.was?.includes(pick[id])) || shows[Math.min(first, shows.length - 1)];
   const host = make('div', 'pp-host');
   const chips = roll('chips-' + id, 'pp-chips');
   chips.setAttribute('role', 'toolbar');
@@ -189,6 +190,8 @@ export function createPager(id, items, pick, first = 0, home) {
         now = x;
         pick[id] = x.name;
         paint();
+        // assunto novo começa do começo
+        for (const e of [host, now.el]) e.scrollTop = 0;
         b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
       });
     }
@@ -211,7 +214,12 @@ export function createOptionStrip({ label, options, value, onChange }) {
   for (const o of options) {
     const b = make('button', 'pp-chip', o.label);
     b.setAttribute('role', 'radio');
-    b.addEventListener('click', () => ((value = o.value), paint(), onChange(o.value)));
+    b.addEventListener('click', () => {
+      value = o.value;
+      paint();
+      b.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+      onChange(o.value);
+    });
     row.append(b);
   }
   paint();

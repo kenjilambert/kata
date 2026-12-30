@@ -129,7 +129,8 @@ export async function openMaterial(art) {
     // a prévia é sempre desenhada do mesmo jeito: o verde virado é só no arquivo
     return { ...o, wrap: O.seam !== 'no', flip: big ? O.flip : false };
   };
-  const look = () => view?.look({ form: O.form, see: O.see, repeat: O.seam === 'no' ? 1 : O.repeat });
+  // mapa plano não gira nem tem bola: a dica e os botões da prévia só aparecem no Pronto
+  const look = () => (note.classList.toggle('is-flat', !!view && O.see !== 'all'), view?.look({ form: O.form, see: O.see, repeat: O.seam === 'no' ? 1 : O.repeat }));
 
   const range = (k, label, min, max, unit, center) => createSlider({ label, min, max, step: 1, value: O[k], defaultValue: MATERIAL[k], ...(center ? { center } : {}), formatValue: (v) => v + unit, onChange: (v) => ((O[k] = v), refresh()) }).el;
   const pick = (k, label, list, then) => createSegmented({ label, options: list.map(([value, name]) => ({ value, label: name })), value: O[k], onChange: (v) => ((O[k] = v), then ? then() : refresh()) }).el;
@@ -145,9 +146,9 @@ export async function openMaterial(art) {
     const hint = make('p', 'ob-net-hint', tl('seamHint')[O.seam]);
     panel.replaceChildren(
       block(
-        pick('form', tl('form'), [['ball', tl('ball')], ['cube', tl('cube')], ['wall', tl('wall')]], look),
-        pick('see', tl('see'), ['all', 'color', 'normal', 'height', 'rough', 'metal', 'ao'].map((k) => [k, tl(k)]), look),
-        ...(O.seam === 'no' ? [] : [createSlider({ label: tl('repeat'), min: 1, max: 8, step: 1, value: O.repeat, formatValue: (v) => v + '×', onChange: (v) => ((O.repeat = v), look()) }).el])
+        pick('see', tl('see'), ['all', 'color', 'normal', 'height', 'rough', 'metal', 'ao'].map((k) => [k, tl(k)]), () => (look(), paint())),
+        ...(O.see !== 'all' ? [] : [pick('form', tl('form'), [['ball', tl('ball')], ['cube', tl('cube')], ['wall', tl('wall')]], look)]),
+        ...(O.seam === 'no' || O.see !== 'all' ? [] : [createSlider({ label: tl('repeat'), min: 1, max: 8, step: 1, value: O.repeat, formatValue: (v) => v + '×', onChange: (v) => ((O.repeat = v), look()) }).el])
       ),
       block(
         pick('from', tl('from'), [['light', tl('light')], ['ink', tl('ink')]], () => (paint(), refresh())),

@@ -104,7 +104,7 @@ import { PHONE, PHONE_ICON, iconOnly, loose, toItems, roll, keepScroll, restoreS
 
 const L = {
   pt: {
-    clearAll: 'Apagar tudo', cleared: 'Tudo apagado. Desfazer traz de volta.', blank: 'Fundo',
+    clearAll: 'Apagar tudo', clearSure: 'Toque de novo pra apagar tudo', cleared: 'Tudo apagado. Desfazer traz de volta.', blank: 'Fundo',
     goFull: 'Avançado', goFullHint: 'Camadas, ferramentas, Nós e todos os efeitos.', goSimple: 'Studio simples', easyNone: 'Sem efeito', easySwap: 'Trocar a foto', easyBig: 'Esta peça tem mais camadas ou efeitos. No Avançado dá pra mexer em cada um.', tab_nodes: 'Nós', toKnobs: 'Ajustes', ways: 'Modo de edição', mineNow: 'Usar minha foto', emptyNow: 'Começar vazio', shpSave: 'Salvar pacote', shpOpen: 'Abrir pacote', shpHint: 'O pacote leva as formas, inclusive as suas, a ordem e o tamanho de cada faixa.', shpBad: 'Esse arquivo não é um pacote de formas do Kata.', fromPhoto: 'Cores da foto', fromPhotoNone: 'Ponha uma foto na peça pra tirar as cores dela.', rect: 'Retângulo', addText: '+ Texto', tab_cam: 'Câmera', camOpen: 'Abrir câmera', camOpening: 'Abrindo a câmera', camAgain: 'Tirar outra', camShot: 'Tirar foto', camRec: 'Gravar vídeo', camStop: 'Parar de gravar', camWait: 'Esperar 3 segundos', camMic: 'Gravar com som', camFlip: 'Virar câmera', camClose: 'Fechar câmera', noCamera: 'Não achei nenhuma câmera neste aparelho.', addForm: '+ Forma', aboveFx: 'Por cima dos efeitos', fxMix: 'Opacidade do efeito', swapPhoto: 'Trocar foto', weight: 'Peso', align: 'Alinhar', al_0: 'Esquerda', al_1: 'Meio', al_2: 'Direita', track: 'Tracking', outline: 'Stroke', outlineInk: 'Cor do stroke', plate: 'Fundo do texto', platePad: 'Padding do fundo', hole: 'Foto dentro da letra', col: 'Uma letra embaixo da outra', anyInk: 'Outra cor', body: 'Tamanho da letra', formInk: 'Cor', zoomForm: 'Tamanho', tab_edit: 'Editar', tab_layers: 'Camadas', tab_presets: 'Presets', tab_colors: 'Cores', tab_format: 'Formato', tab_add: 'Adicionar', tab_fx: 'Efeitos', tab_light: 'Luz', tab_brush: 'Pincel', tab_motion: 'Movimento', tab_plan: 'Blueprint', b_center: 'Centro', b_push: 'Empurrar', b_paint: 'Pintar', b_erase: 'Apagar', acts: 'Ações', harmony: 'Harmonia', undo: 'Desfazer', redo: 'Refazer', before: 'Segure pra ver sem efeitos', moreMenu: 'Mais', out: 'Salvar', toGallery: 'Abrir a Galeria', fxBefore: 'Aplicar antes', fxAfter: 'Aplicar depois', photos: 'Fotos', addPhoto: '+ Foto', upload: 'Enviar foto', video: 'Vídeo', camera: 'Câmera',
     photoHint: 'Também dá pra colar ou soltar na imagem. As fotos enviadas ficam neste navegador e não vão no link.',
     examples: 'Fotos de exemplo', s_blocks: 'Peças', s_mural: 'Azulejos', s_maze: 'Anéis', s_cube: 'Cubo', s_waves: 'Ondas', s_lens: 'Lente', s_wheel: 'Roda', s_eye: 'Olho', s_flower: 'Flor', s_marbles: 'Bolas', s_dunes: 'Dunas', s_cloth: 'Tecido', own: 'Sua foto', s_video: 'Vídeo', s_camera: 'Câmera',
@@ -124,7 +124,7 @@ const L = {
     posters: 'Com letras', postersHint: 'Cada um monta fotos, textos e formas em camadas soltas. Depois de aplicar, mexa em cada uma em Camadas.', posterColors: 'Usar as cores do preset', base: 'Base atrás da letra quando a foto atrapalha', layout: 'Composição', name: 'Nome', jp: 'Em japonês', num: 'Número', facts: 'Dados, um por linha', factsHint: 'O que vier depois de | vai pro lado direito.', fillFacts: 'Usar os dados desta peça', jpFont: 'Fonte do japonês', f_gothic: 'Sem serifa', f_mincho: 'Com serifa', sendFont: 'Enviar fonte', pcFonts: 'Do computador', pcPick: 'Escolha uma fonte', fontsHint: 'A fonte fica só neste navegador. O link leva o nome dela.', noFont: 'Esta peça usa a fonte {n}, que não está neste navegador. Envie ela pra ver igual.', fontFail: 'Não deu pra abrir essa fonte.', fontDenied: 'O navegador não liberou as fontes do computador.', bars: 'Cores das barras', barsMix: 'Trocar cores das barras', stamp: 'Cor do carimbo', clear: 'PNG sem fundo', inks: 'Um PNG por cor', inksBusy: 'Separando…', svgPoster: 'O SVG leva só o que está embaixo dos efeitos. Nas camadas, desligue Por cima dos efeitos.',
   },
   en: {
-    clearAll: 'Clear all', cleared: 'All cleared. Undo brings it back.', blank: 'Background',
+    clearAll: 'Clear all', clearSure: 'Tap again to clear all', cleared: 'All cleared. Undo brings it back.', blank: 'Background',
     goFull: 'Advanced', goFullHint: 'Layers, tools, nodes and every effect.', goSimple: 'Simple Studio', easyNone: 'No effect', easySwap: 'Change photo', easyBig: 'This piece has more layers or effects. You can edit each one in Advanced.', tab_nodes: 'Nodes', toKnobs: 'Controls', ways: 'Editing mode', mineNow: 'Use my photo', emptyNow: 'Start empty', shpSave: 'Save pack', shpOpen: 'Open pack', shpHint: 'The pack carries the shapes, yours included, their order and the size of each band.', shpBad: 'That file isn’t a Kata shape pack.', fromPhoto: 'Colors from photo', fromPhotoNone: 'Add a photo to the piece to take its colors.', rect: 'Rectangle', addText: '+ Text', tab_cam: 'Camera', camOpen: 'Open camera', camOpening: 'Opening the camera', camAgain: 'Take another', camShot: 'Take photo', camRec: 'Record video', camStop: 'Stop recording', camWait: 'Wait 3 seconds', camMic: 'Record with sound', camFlip: 'Switch camera', camClose: 'Close camera', noCamera: "Couldn't find a camera on this device.", addForm: '+ Shape', aboveFx: 'Above the effects', fxMix: 'Effect opacity', swapPhoto: 'Replace photo', weight: 'Weight', align: 'Align', al_0: 'Left', al_1: 'Center', al_2: 'Right', track: 'Tracking', outline: 'Stroke', outlineInk: 'Stroke color', plate: 'Text background', platePad: 'Background padding', hole: 'Photo inside the letters', col: 'Letters stacked', anyInk: 'Other color', body: 'Letter size', formInk: 'Color', zoomForm: 'Size', tab_edit: 'Edit', tab_layers: 'Layers', tab_presets: 'Presets', tab_colors: 'Colors', tab_format: 'Format', tab_add: 'Add', tab_fx: 'Effects', tab_light: 'Light', tab_brush: 'Brush', tab_motion: 'Motion', tab_plan: 'Blueprint', b_center: 'Center', b_push: 'Push', b_paint: 'Paint', b_erase: 'Erase', acts: 'Actions', harmony: 'Harmony', undo: 'Undo', redo: 'Redo', before: 'See without effects', moreMenu: 'More', out: 'Save', toGallery: 'Open the Gallery', fxBefore: 'Apply earlier', fxAfter: 'Apply later', photos: 'Photos', addPhoto: '+ Photo', upload: 'Upload photo', video: 'Video', camera: 'Camera',
     photoHint: 'You can also paste or drop on the image. Uploaded photos stay in this browser and are not part of the link.',
     examples: 'Example photos', s_blocks: 'Blocks', s_mural: 'Tiles', s_maze: 'Rings', s_cube: 'Cube', s_waves: 'Waves', s_lens: 'Lens', s_wheel: 'Wheel', s_eye: 'Eye', s_flower: 'Flower', s_marbles: 'Balls', s_dunes: 'Dunes', s_cloth: 'Cloth', own: 'Your photo', s_video: 'Video', s_camera: 'Camera',
@@ -5955,13 +5955,26 @@ export const studioModule = {
     };
     // um botão da folha: fecha e faz (nessa ordem, pra o seletor de arquivo abrir)
     const sheetBtn = (label, fn, variant) => createButton({ label, variant, onClick: () => (closeSheet?.(), fn()) }).el;
+    // apagar tudo pede o segundo toque: na folha ele cai onde estava a barra
+    const wipeBtn = () => {
+      let sure = 0;
+      const b = createButton({ label: tl('clearAll'), onClick: () => {
+        if (Date.now() - sure < 4000) return (closeSheet?.(), clearAll());
+        sure = Date.now();
+        const say = b.querySelector('.control-button-label') || b;
+        say.textContent = tl('clearSure');
+        b.classList.add('control-button-primary');
+        setTimeout(() => b.isConnected && ((say.textContent = tl('clearAll')), b.classList.remove('control-button-primary')), 4000);
+      } }).el;
+      return b;
+    };
     function addSheet() {
       const img = filePick('image/*', (list) => here() && useFiles(list), true);
       const vid = filePick('video/*', ([f]) => here() && useVideo(f));
       show(tl('tab_add'), [
         img, vid,
         div('pp-duo', sheetBtn(tl('addPhoto').replace('+ ', ''), () => img.click(), 'primary'), sheetBtn(tl('addText').replace('+ ', ''), addText), sheetBtn(tl('addForm').replace('+ ', ''), addForm), sheetBtn(tl('newFill'), addFill), sheetBtn(tl('newDraw'), () => goTab('brush')), sheetBtn(tl('video'), () => vid.click()), sheetBtn(tl('camera'), () => goTab('cam')), ...(activeBrand()?.logo ? [sheetBtn(tl('myLogo'), addLogo)] : [])),
-        sheetBtn(tl('clearAll'), clearAll),
+        wipeBtn(),
       ]);
     }
     function outSheet() {
@@ -5984,7 +5997,7 @@ export const studioModule = {
           sheetBtn(tl('variations'), openVariations),
           sheetBtn(tl('lucky'), lucky),
           sheetBtn(tl('toGallery'), () => openTab('gallery')),
-          sheetBtn(tl('clearAll'), clearAll),
+          wipeBtn(),
           sheetBtn(tl(isSimple() ? 'goFull' : 'goSimple'), () => (closeSheet?.(), goSimple(!isSimple())))
         ),
       ]);
