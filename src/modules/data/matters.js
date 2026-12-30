@@ -5,14 +5,14 @@ import { OPTS, optOf } from './state.js';
 import { partsOf } from './fine.js';
 
 const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall', 'edgeW', 'dots', 'icon'];
-export function print(r) {
+export function print(r, all) {
   let h = r.marks.length;
   const eat = (v) => {
     if (typeof v === 'number') h = (Math.imul(h, 31) + Math.round(v * 64)) | 0;
     else for (let i = 0; i < v.length; i++) h = (Math.imul(h, 31) + v.charCodeAt(i)) | 0;
   };
   for (const m of r.marks) {
-    if (m.key) continue; // a legenda sozinha não conta
+    if (m.key && !all) continue; // a legenda sozinha não conta
     for (const f of FIELDS) if (m[f] != null && m[f] !== false) eat(m[f] === true ? 1 : m[f]);
     if (m.q) m.q.forEach(eat);
     if (m.pal) m.pal.forEach(eat);
@@ -51,15 +51,20 @@ export function idleOf(q, keys) {
   const step = Math.ceil(rows.length / 160);
   const table = step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
   const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1 } };
-  const run = (more, cell) => {
+  const run = (more, cell, all) => {
     const page = layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell });
-    return page.miss || print(page);
+    return page.miss || print(page, all);
   };
   try {
     const first = run({});
     if (typeof first === 'string') return idle; // sem desenho não dá pra saber o que muda
     const S = { opts: q.opts, chart: q.chart };
+    const whole = keys.includes('legend') ? run({}, undefined, true) : 0;
     for (const k of keys) {
+      if (k === 'legend') {
+        if (run({ legend: !optOf(S, k) }, undefined, true) === whole) idle.add(k);
+        continue;
+      }
       const list = k === 'top' ? [2, 5] : k === 'cell' ? [0] : others(OPTS[k], optOf(S, k));
       if (!list.some((v) => (k === 'cell' ? run({}, base.cell * 1.7) : run(k === 'figure' ? { figure: v, figs: null } : { [k]: v })) !== first)) idle.add(k);
     }

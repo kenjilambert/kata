@@ -231,7 +231,8 @@ function createTrackSlider({
 // O trilho antigo (createTrackSlider acima) continua só pros usos sem
 // rótulo ou em pé (player da aba Som).
 function parseShown(s) {
-  let t = String(s).replace(/[^\d.,+-]/g, '');
+  // o primeiro número do texto: 53×40 é 53, e não 5340
+  let t = String(s).replace(/−/g, '-').match(/[+-]?\s*(\d[\d.,]*|[.,]\d+)/)?.[0].replace(/\s/g, '');
   if (!t) return NaN;
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
@@ -267,16 +268,22 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     b.tabIndex = -1; // no teclado, as setas do próprio slider fazem isso
     b.setAttribute('aria-hidden', 'true');
     let timer = 0;
-    const stop = () => clearTimeout(timer);
+    let held = false;
+    const stop = () => ((held = false), clearTimeout(timer));
     b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.stopPropagation();
-      const go = (wait) => (commit(cur + dir * step), (timer = setTimeout(() => el.isConnected && go(55), wait)));
+      // página ocupada: o aviso de soltar pode estar na fila. Só repete depois de
+      // um quadro inteiro, quando ele já teria chegado
+      const go = (wait) => (commit(cur + dir * step), (timer = setTimeout(() => requestAnimationFrame(() => held && (timer = setTimeout(() => held && el.isConnected && go(40)))), wait)));
+      held = true;
       go(380);
       addEventListener('pointerup', stop, { once: true });
       addEventListener('pointercancel', stop, { once: true });
     });
     b.addEventListener('dblclick', (e) => e.stopPropagation());
+    // depois do clique as setas do teclado continuam daqui
+    b.addEventListener('click', () => el.focus?.({ preventScroll: true }));
     return b;
   };
   num.append(nudge(-1), make('span', 'rs-val'), nudge(1));
@@ -379,9 +386,9 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     let bestD = Infinity;
     for (let i = 0; i <= count; i++) {
       const v = stepify(min + i * step);
-      const shown = parseShown(formatValue(v));
-      if (!Number.isFinite(shown)) continue;
-      const d = Math.abs(shown - n);
+      const said = parseShown(formatValue(v));
+      // Contínuo, Auto: quem digita o número por trás da palavra também acerta
+      const d = Math.abs((Number.isFinite(said) ? said : v) - n);
       if (d < bestD) {
         bestD = d;
         best = v;
@@ -437,11 +444,11 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
       drag.armed = true;
       if (!drag.onValue) {
         // arrasto de lado confirmado: pula pro ponto do dedo e segue dali
-        drag.raw = Math.min(1, Math.max(0, (e.clientX - drag.left) / drag.w));
+        drag.raw = (e.clientX - drag.left) / drag.w;
         drag.x = e.clientX;
         drag.moved = true;
         el.classList.add('dragging');
-        commit(pick(drag.raw));
+        commit(pick(Math.min(1, Math.max(0, drag.raw))));
         return;
       }
     }
@@ -454,8 +461,9 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
     const away = Math.abs(e.clientY - drag.y0);
     const pace = blocks ? 1 : e.shiftKey || away > 130 ? 0.1 : away > 60 ? 0.35 : 1;
     el.classList.toggle('fine', pace < 1);
-    drag.raw = Math.min(1, Math.max(0, drag.raw + (dx / drag.w) * pace));
-    commit(pick(drag.raw, pace < 1));
+    // passou da ponta e voltou: o que passou também conta, senão a bolinha descola
+    drag.raw += (dx / drag.w) * pace;
+    commit(pick(Math.min(1, Math.max(0, drag.raw)), pace < 1));
   });
   const end = (e) => {
     if (!drag) return;
@@ -474,8 +482,9 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
       return;
     }
     if (d.onValue && !d.moved) openInput();
-    // toque parado (sem arrasto) num ponto da barra: vai pra lá
-    else if (d.touch && !d.armed && !d.onValue) commit(pick(Math.min(1, Math.max(0, d.raw))));
+    // toque parado (sem arrasto) num ponto da barra: vai pra lá. No nome, não
+    // (nem quando o dedo passou por cima pra rolar o painel)
+    else if (d.touch && !d.armed && !d.onValue && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 9 && e.clientY > track.getBoundingClientRect().top - 10) commit(pick(Math.min(1, Math.max(0, d.raw))));
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);

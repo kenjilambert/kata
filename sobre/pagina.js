@@ -414,3 +414,22 @@ for (const bar of document.querySelectorAll('.ba input')) {
   bar.addEventListener('input', show);
   show();
 }
+
+// rolar a página com o dedo em cima de um slider não muda o valor dele
+let held = null;
+document.addEventListener('pointerdown', (e) => {
+  held = e.pointerType === 'touch' && e.target.matches?.('input[type="range"]') ? { bar: e.target, value: e.target.value } : null;
+}, true);
+document.addEventListener('pointerup', () => (held = null), true);
+document.addEventListener('pointercancel', () => {
+  if (!held) return;
+  const { bar, value } = held;
+  held = null;
+  const back = () => {
+    if (bar.value === value) return;
+    bar.value = value;
+    bar.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  back();
+  setTimeout(back, 60);
+}, true);

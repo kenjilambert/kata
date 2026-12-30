@@ -46,6 +46,8 @@ function computeMaskGrid({ tilesX, tilesY, densityMask, maskImageEl }) {
       row.map((px) => (densityMask.source === 'draw' ? 1 - px.luminance : px.luminance))
     );
   }
+  // pediu uma imagem e ainda não mandou: nada por baixo decide a densidade
+  if (densityMask.source === 'image' || densityMask.source === 'draw') return Array.from({ length: tilesY }, () => Array(tilesX).fill(1));
   const grid = [];
   const denomX = Math.max(1, tilesX - 1);
   const denomY = Math.max(1, tilesY - 1);
@@ -104,13 +106,14 @@ export const OFFSETS = ['none', 'brick', 'drop'];
 // de quantas em quantas peças o desenho fecha o ciclo em cada direção: fora
 // disso a estampa abre emenda quando repete
 const CYCLE = { fold: 2, spin: 2, pair: 2, bands: 4 };
+export function cycleOf({ arrange = 'all', offset = 'none' }) {
+  const k = CYCLE[arrange] || 1;
+  return { x: offset === 'drop' ? Math.max(2, k) : k, y: offset === 'brick' ? Math.max(2, k) : k };
+}
 export function closeCycle({ arrange = 'all', offset = 'none', tilesX, tilesY }, max = 16) {
   const fit = (n, k) => Math.min(Math.floor(max / k) * k, Math.max(k, Math.round(n / k) * k));
-  const k = CYCLE[arrange] || 1;
-  return {
-    tilesX: fit(tilesX, offset === 'drop' ? Math.max(2, k) : k),
-    tilesY: fit(tilesY, offset === 'brick' ? Math.max(2, k) : k),
-  };
+  const { x, y } = cycleOf({ arrange, offset });
+  return { tilesX: fit(tilesX, x), tilesY: fit(tilesY, y) };
 }
 /**
  * O que impede o desenho de repetir lado a lado do jeito que está, ou '' se já

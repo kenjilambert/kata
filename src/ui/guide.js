@@ -29,6 +29,7 @@ const L = {
   pt: {
     label: 'Tutorial', skip: 'Pular tutorial', next: 'Próximo', start: 'Começar', studioGo: 'Abrir o Studio', all: 'Tutorial geral', done: 'Entendi', step: (a, b) => `Passo ${a} de ${b}`,
     modes: ['Troque de modo aqui', 'Cada ícone é um modo. Clique no nome pra ver a lista inteira.'],
+    modesFew: ['Troque de modo aqui', 'Clique pra ver todos os modos.'],
     modesTouch: ['Troque de modo aqui', 'Toque pra ver todos os modos.'],
     panel: ['Ajustes do modo', 'A prévia atualiza enquanto você ajusta.'],
     panelTouch: ['Ajustes do modo', 'Cada botão abre um grupo de ajustes. Toque de novo pra fechar.'],
@@ -40,6 +41,7 @@ const L = {
   en: {
     label: 'Tutorial', skip: 'Skip tutorial', next: 'Next', start: 'Start now', studioGo: 'Open Studio', all: 'Full tutorial', done: 'Got it', step: (a, b) => `Step ${a} of ${b}`,
     modes: ['Switch modes here', 'Each icon is a mode. Click the name to see the full list.'],
+    modesFew: ['Switch modes here', 'Click to see every mode.'],
     modesTouch: ['Switch modes here', 'Tap to see every mode.'],
     panel: ['Mode settings', 'The preview updates as you adjust.'],
     panelTouch: ['Mode settings', 'Each button opens a group of settings. Tap again to close.'],
@@ -73,7 +75,7 @@ const make = (tag, cls, text) => {
 
 // a parada de uma aba vira [nome, seletores, textos]
 const tabStops = (id) =>
-  (TAB_STOPS[id] || []).map(([where, pt, en]) => ['', where === 'art' ? ART : Array.isArray(where) ? where : [`.pp-tab[data-tab="${where}"]`, `#app .control-section[data-section-id="${where}"]`], { pt, en }]);
+  (TAB_STOPS[id] || []).map(([where, ptAny, enAny, ptTouch, enTouch]) => [where, phone.matches && ptTouch ? ptTouch : ptAny, phone.matches && enTouch ? enTouch : enAny]).map(([where, pt, en]) => ['', where === 'art' ? ART : Array.isArray(where) ? where : [`.pp-tab[data-tab="${where}"]`, `#app .control-section[data-section-id="${where}"]`], { pt, en }]);
 
 let close = null;
 let current = ''; // a aba aberta agora
@@ -127,7 +129,7 @@ export function startGuide(tab, { asked = false, intro: withIntro = true } = {})
 
   function paint() {
     const id = steps[i][0];
-    const [a, b] = (steps[i][2] && words(steps[i][2])) || (phone.matches && tl(id + 'Touch')) || tl(id);
+    const [a, b] = (steps[i][2] && words(steps[i][2])) || (phone.matches && tl(id + 'Touch')) || (matchMedia('(max-width: 1199px)').matches && tl(id + 'Few')) || tl(id);
     const lastOne = i === steps.length - 1;
     title.textContent = a;
     text.textContent = b;

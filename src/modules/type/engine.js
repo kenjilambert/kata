@@ -59,6 +59,7 @@ export function createTypeEngine(canvas) {
   let layerCv = null; // camada do recorte exato, reaproveitada entre quadros
   let atlasJob = null; // atlas em construção (não começa outro igual)
   let cellNow = 0; // a casa que está valendo na tela
+  let ringRoom = Infinity; // quantos anéis cabem dentro do traço da letra
   let lineSet = null; // as linhas da palavra que está sendo montada (trocar de palavra)
   let lastItems = []; // o que foi desenhado na tela (pra achar a letra clicada)
   const bursts = []; // ondas soltas pelo clique
@@ -408,7 +409,7 @@ export function createTypeEngine(canvas) {
       // big: a letra tem sempre o mesmo tanto de peças, da tela do celular ao monitor grande
       if (opts.big || own > fits) own = Math.max(2 * k, fits);
     }
-    const c = Math.max(3, Math.min(own, share?.cell || Infinity));
+    let c = Math.max(3, Math.min(own, share?.cell || Infinity));
     if (k === 1 && !share) cellNow = c;
     out.c = c;
     const blur = mode === 'tone' ? (opts.glow / 100) * c * 1.3 : 0;
@@ -419,6 +420,12 @@ export function createTypeEngine(canvas) {
     }
     let M = textMask(Math.round(W), Math.round(H), blur, 0, force);
     out.mask = M;
+    if (mode === 'outline' && opts.ringDir !== 'out') {
+      // tamanho automático: a forma encolhe até caberem os anéis pedidos dentro do traço
+      const half = strokeWidth(M, Math.round(W), Math.round(H)) / 2;
+      if (opts.cellAuto && !share && opts.rings > 1 && Number.isFinite(half)) c = out.c = Math.min(c, Math.max(3, half / (opts.rings - 0.4)));
+      if (k === 1 && !share) ((cellNow = c), (ringRoom = Math.max(1, Math.floor(half / c + 0.6))));
+    } else if (k === 1 && !share) ringRoom = Infinity;
     out.totalChars = Math.max(1, M.total);
     out.lines = M.chars.length;
     let cols = Math.ceil(W / c);
@@ -946,7 +953,8 @@ export function createTypeEngine(canvas) {
       return q === plateI ? (q + 1) % colors.length : q;
     };
     // centro de cada letra (pra crescer/encolher em volta dele)
-    const cen = new Map();
+    const cen = (L.cen = new Map());
+    L.parts = null;
     for (const cell of L.cells) {
       if (cell.bx == null) ((cell.bx = cell.x), (cell.by = cell.y));
       if (cell.bg) continue;
@@ -1095,7 +1103,14 @@ export function createTypeEngine(canvas) {
       const fill = 0.45 + amt * 0.55; // quanto da volta o texto ocupa
       const tw = Math.max(1, e.x1 - e.x0);
       const th0 = Math.max(1, e.y1 - e.y0);
-      const s = Math.min((TAU * R * fill) / tw, (R * 0.75) / th0);
+      if (opts.repeat) {
+        // fileiras viram anéis: de dentro pra fora, até encher o quadro
+        const s = (TAU * R * fill) / tw;
+        const r = R * Math.exp((-v * s) / R);
+        const th = (u * s) / R + an;
+        return { x: W / 2 + r * Math.sin(th), y: H / 2 - r * Math.cos(th), rot: th, sc: (s * r) / R };
+      }
+      const s = Math.min((TAU * R * fill) / tw, (R * (0.45 + 0.6 * amt)) / th0);
       const th = (u * s) / R + an;
       const r = R - v * s;
       if (r <= 0) return null;
@@ -1192,13 +1207,13 @@ export function createTypeEngine(canvas) {
         break;
       }
     }
-    const cv = curveAt(x, y, pm, L);
+    const cv = cell.flat ? { x, y, rot: 0, sc: 1 } : curveAt(x, y, pm, L);
     if (!cv) return null;
     x = cv.x;
     y = cv.y;
     rot += cv.rot;
     sc *= cv.sc;
-    if (slicing()) {
+    if (slicing() && !cell.flat) {
       const all = bgPattern() === 'full' && opts.knock; // vazado: o padrão todo anda, e o buraco vai junto
       if (!cell.bg || all) [x, y] = sliced(x, y, L, pm);
       if (all) ((x = ((x % L.CW) + L.CW) % L.CW), (y = ((y % L.CH) + L.CH) % L.CH));
@@ -1261,6 +1276,42 @@ export function createTypeEngine(canvas) {
     const laps = Math.max(1, Math.round((P * opts.speed) / LOOP_SEC));
     return ((((t / P) * laps) % 1) + 1) % 1;
   }
+  // com o texto em curva o fundo fica reto, no quadro todo, e a letra abre o lugar dela
+  const flatBg = () => bgPattern() !== 'none' && (opts.curve || 'none') !== 'none' && !opts.repeat && !opts.wordsOn;
+  function levelBg(L) {
+    if (!flatBg()) return;
+    const c = L.c || L.cells[0]?.s || opts.cell;
+    const cols = Math.ceil(L.W / c) + 1;
+    const rows = Math.ceil(L.H / c) + 1;
+    const ox = (L.W - cols * c) / 2;
+    const oy = (L.H - rows * c) / 2;
+    L.cells = L.cells.filter((cell) => !cell.bg);
+    L.level = { ox, oy, c };
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) L.cells.push({ i, j, x: ox + (i + 0.5) * c, y: oy + (j + 0.5) * c, s: c, rot: 0, shape: 0, tone: 0, ring: 0, ch: 0, line: 0, bg: true, flat: true });
+  }
+  // as casas do fundo que ficam embaixo da letra, já na curva
+  function underLetters(L, inst, pm) {
+    if (!L.level) return null;
+    const { ox, oy, c } = L.level;
+    const out = new Set();
+    for (const cell of L.cells) {
+      if (cell.bg || cell.edge) continue;
+      let p = curveAt(cell.x + inst.dx, cell.y + inst.dy, pm, L);
+      if (!p) continue;
+      const [x, y] = slicing() ? sliced(p.x, p.y, L, pm) : [p.x, p.y];
+      const R = (cell.s * p.sc) / 2 + c * 0.1;
+      const cr = Math.cos(p.rot);
+      const sr = Math.sin(p.rot);
+      const far = R * 1.42;
+      for (let j = Math.floor((y - far - oy) / c); j <= (y + far - oy) / c; j++)
+        for (let i = Math.floor((x - far - ox) / c); i <= (x + far - ox) / c; i++) {
+          const dx = ox + (i + 0.5) * c - x;
+          const dy = oy + (j + 0.5) * c - y;
+          if (Math.abs(dx * cr + dy * sr) <= R && Math.abs(dy * cr - dx * sr) <= R) out.add(j * 1e5 + i);
+        }
+    }
+    return out;
+  }
   const simpleLayout = () => !opts.repeat && (opts.curve || 'none') === 'none' && !slicing();
   const is3D = () => !!opts.depth3d && !(opts.mode === 'fill' && opts.crisp && simpleLayout());
 
@@ -1311,21 +1362,25 @@ export function createTypeEngine(canvas) {
     if (now) L = L.flow.Ls[now.w];
     if (now) collectWords(now, add);
     else if (opts.motion === 'fall') collectFall(add);
-    else for (const inst of instances(L, pm))
+    else for (const inst of instances(L, pm)) {
+      const hidden = underLetters(L, inst, pm);
       for (const cell of L.cells) {
         if (cell.edge && !crisp) continue;
+        if (cell.flat && hidden?.has(cell.j * 1e5 + cell.i)) continue;
         if (!cell.bg && knock && !crisp) continue;
         const f = frame(cell, L, inst, ph, pm, live);
         if (!f) continue;
         add(cell, inst, f, cell.size * f.sc);
       }
+    }
 
     // cair: a trajetória de cada forma já está calculada (dropPlan)
     function collectFall(add) {
       const insts = instances(L, 0);
       const still = (cell, inst) => place(cell, L, inst, 0, 0);
+      const hidden = underLetters(L, insts[0], 0);
       for (const inst of insts) for (const cell of L.cells) {
-        if (!cell.bg) continue;
+        if (!cell.bg || (cell.flat && hidden?.has(cell.j * 1e5 + cell.i))) continue;
         const f = still(cell, inst);
         if (f) add(cell, inst, live ? withMouse(f, cell, L) : f, cell.size * f.sc);
       }
@@ -1457,6 +1512,43 @@ export function createTypeEngine(canvas) {
     return { bgOps, txtOps, txt, crisp, knock, simple };
   }
 
+  // Preenchida com borda exata: a letra que mudou de tamanho leva o recorte dela junto.
+  // Devolve um recorte por letra mudada e um pro resto; null = todas em 100%
+  const resized = (L) => Object.entries(opts.letters || {}).filter(([ch, o]) => o?.size && o.size !== 100 && L.cen?.has(+ch)).map(([ch]) => +ch);
+  function cutLetters(L, src, k = 1) {
+    const own = resized(L);
+    if (!own.length) return null;
+    const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
+    const rest = make(src.width, src.height);
+    const rx = rest.getContext('2d');
+    rx.drawImage(src, 0, 0);
+    const parts = [{ ch: null, canvas: rest, x: 0, y: 0 }];
+    const rowsOf = L.mask.chars;
+    rowsOf.forEach((line, li) => {
+      const top = li ? (rowsOf[li - 1].y1 + line.y0) / 2 : 0;
+      const low = rowsOf[li + 1] ? (line.y1 + rowsOf[li + 1].y0) / 2 : L.H;
+      line.row.forEach((g, gi) => {
+        if (!own.includes(g.idx)) return;
+        const x0 = (gi ? (line.row[gi - 1].x1 + g.x0) / 2 : 0) * k;
+        const x1 = (line.row[gi + 1] ? (g.x1 + line.row[gi + 1].x0) / 2 : L.W) * k;
+        const [y0, y1] = [top * k, low * k];
+        const e = L.cen.get(g.idx);
+        const [cx, cy] = [(e[0] / e[2]) * k, (e[1] / e[2]) * k];
+        const s = opts.letters[g.idx].size / 100;
+        const at = (v, c) => c + (v - c) * s;
+        const bx = Math.max(0, Math.floor(at(x0, cx)));
+        const by = Math.max(0, Math.floor(at(y0, cy)));
+        const cv = make(Math.min(src.width, at(x1, cx)) - bx, Math.min(src.height, at(y1, cy)) - by);
+        cv.getContext('2d').drawImage(src, x0, y0, x1 - x0, y1 - y0, at(x0, cx) - bx, at(y0, cy) - by, (x1 - x0) * s, (y1 - y0) * s);
+        rx.clearRect(x0, y0, x1 - x0, y1 - y0);
+        parts.push({ ch: g.idx, canvas: cv, x: bx, y: by });
+      });
+    });
+    return parts;
+  }
+  const partsOf = (L) => (L.parts ??= cutLetters(L, L.mask.canvas) || [{ ch: null, canvas: L.mask.canvas, x: 0, y: 0, all: true }]);
+  const opsOf = (C, part, parts) => (part.all ? C.txtOps : C.txtOps.filter((_, i) => (part.ch == null ? !parts.some((p) => p.ch === C.txt[i].cell.ch) : C.txt[i].cell.ch === part.ch)));
+
   function drawOps(g, ops) {
     for (const o of ops) {
       if (o.k === 'poly') {
@@ -1513,12 +1605,13 @@ export function createTypeEngine(canvas) {
       // a letra cheia por baixo, na cor mais escura do tema; guardada no
       // layout (só muda com a máscara ou a cor), não refeita a cada quadro
       const col = solidColor();
-      if (!L.solidCv || L.solidColor !== col) {
+      if (!L.solidCv || L.solidColor !== col || L.solidOf !== partsOf(L)) {
+        L.solidOf = partsOf(L);
         const solid = L.solidCv || document.createElement('canvas');
         solid.width = L.W;
         solid.height = L.H;
         const sx = solid.getContext('2d');
-        sx.drawImage(L.mask.canvas, 0, 0);
+        for (const p of partsOf(L)) sx.drawImage(p.canvas, p.x, p.y);
         sx.globalCompositeOperation = 'source-in';
         sx.fillStyle = col;
         sx.fillRect(0, 0, L.W, L.H);
@@ -1537,14 +1630,17 @@ export function createTypeEngine(canvas) {
         layer.height = L.H;
       }
       const g = layer.getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalCompositeOperation = 'source-over';
-      g.clearRect(0, 0, L.W, L.H);
-      drawOps(g, C.txtOps);
-      g.globalCompositeOperation = 'destination-in';
-      g.drawImage(L.mask.canvas, 0, 0);
-      g.globalCompositeOperation = 'source-over';
-      c2.drawImage(layer, 0, 0);
+      const parts = partsOf(L);
+      for (const part of parts) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, L.W, L.H);
+        drawOps(g, opsOf(C, part, parts));
+        g.globalCompositeOperation = 'destination-in';
+        g.drawImage(part.canvas, part.x, part.y);
+        g.globalCompositeOperation = 'source-over';
+        c2.drawImage(layer, 0, 0);
+      }
     } else drawOps(c2, C.txtOps);
     // a letra escolhida pra editar ganha uma moldura (só na tela)
     if (live && opts.editLetters && opts.selLetter != null && opts.selLetter >= 0) {
@@ -1618,6 +1714,7 @@ export function createTypeEngine(canvas) {
     const L = Ls.find(Boolean);
     if (Ls.length > 1) L.flow = { Ls, trans: [], bg: null };
     fillCellsForCrisp(L);
+    levelBg(L);
     decorate(L);
     L.sig = sig;
     if (rec && W === rec.canvas.width && H === rec.canvas.height) recLayout = L;
@@ -1777,7 +1874,7 @@ export function createTypeEngine(canvas) {
   // Preenchida, o recorte é a letra de verdade (texto com a fonte embutida)
   // as letras viram contorno: o arquivo abre igual em qualquer programa, tendo
   // ou não a fonte
-  function lettersPath(M, W, H) {
+  function lettersPath(M, W, H, L = null) {
     const k = Math.min(4, 5000 / Math.max(W, H));
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(W * k), height: Math.round(H * k) });
     const x = c.getContext('2d', { willReadFrequently: true });
@@ -1791,6 +1888,14 @@ export function createTypeEngine(canvas) {
         pre += ch;
       });
     }
+    const parts = L && cutLetters(L, c, k);
+    if (parts)
+      return parts.map((p) => {
+        const full = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height });
+        const fx = full.getContext('2d', { willReadFrequently: true });
+        fx.drawImage(p.canvas, p.x, p.y);
+        return { ...p, d: outlinePath({ data: fx.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }, k) };
+      });
     return outlinePath({ data: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }, k);
   }
 
@@ -1836,10 +1941,13 @@ export function createTypeEngine(canvas) {
         extraDefs += `<mask id="kt-knock"><rect width="${W}" height="${H}" fill="#fff"/>${letter('fill="#000"')}</mask>`;
         body = `<g mask="url(#kt-knock)">${bgSvg}</g>`;
       } else {
+        const own = lettersPath(M, W, H, L);
+        const parts = Array.isArray(own) ? own : [{ d: shape, all: true }];
         // máscara, e não clipPath: o Illustrator ignora um recorte feito de texto
-        extraDefs += `<mask id="kt-clip" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${letter('fill="#fff"')}</mask>`;
-        const solid = opts.solid ? letter(`fill="${solidColor()}"`) : '';
-        body = `${solid}${bgSvg}<g mask="url(#kt-clip)">${svgOps(C.txtOps)}</g>`;
+        const edge = (d, extra) => `<path d="${d}" fill-rule="evenodd" ${extra}/>`;
+        parts.forEach((p, i) => (extraDefs += `<mask id="kt-clip${i || ''}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${edge(p.d, 'fill="#fff"')}</mask>`));
+        const solid = opts.solid ? parts.map((p) => edge(p.d, `fill="${solidColor()}"`)).join('') : '';
+        body = `${solid}${bgSvg}${parts.map((p, i) => `<g mask="url(#kt-clip${i || ''})">${svgOps(opsOf(C, p, parts))}</g>`).join('')}`;
       }
     } else body = bgSvg + svgOps(C.txtOps);
     const maskDefs = [...masks]
@@ -1960,6 +2068,7 @@ export function createTypeEngine(canvas) {
     exportPNG,
     exportSVG,
     shownCell,
+    ringRoom: () => (shownCell(), ringRoom),
     canWrap,
     recordLoop,
     isRecording: () => !!rec,

@@ -332,7 +332,7 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
           const r = Math.min(thick * 0.5, h * 0.42, 34 * u);
           L.push({ k: 'rect', x: a, y: yy + thick / 2 - r * 0.16, w: Math.max(0, b - a - r), h: r * 0.32, c, from: v < 0 ? 'r' : 'l', o: wait(i, n), solid: true });
           L.push({ k: 'dot', x: v < 0 ? a + r : b - r, y: yy + thick / 2, r, c, o: wait(i, n), tip });
-        } else L.push({ k: 'rect', x: a, y: yy, w: Math.max(b - a, 1.5 * u), h: thick - (M > 1 ? 2 * u : 0), c, from: v < 0 ? 'r' : 'l', cap: v < 0 ? 'l' : 'r', stack: stack || full, o: wait(i, n), tip });
+        } else L.push({ k: 'rect', x: a, y: yy, w: Math.max(b - a, 1.5 * u), h: thick - (M > 1 ? Math.min(2 * u, thick * 0.35) : 0), c, from: v < 0 ? 'r' : 'l', cap: v < 0 ? 'l' : 'r', stack: stack || full, o: wait(i, n), tip });
         if (valued && !stack && !full) k.text(v < 0 ? a - T * 0.4 : b + T * 0.4, yy + thick / 2, say(drop ? f.series[0].vals[i] : v), { s: zv, al: v < 0 ? 'r' : 'l', b: 'm', w: 700, c: 'fg', o: wait(i, n) });
       });
       if (valued && stack) k.text(X(pos) + T * 0.4, y + thick / 2, say(sum(S.map((s) => s.vals[i]))), { b: 'm', w: 700, c: 'fg', o: wait(i, n) });
@@ -380,7 +380,7 @@ function bars(L, { stack = false, full = false, stick = false, drop = false, fla
         const r = Math.min(thick * 0.5, 34 * u);
         L.push({ k: 'rect', x: xx + thick / 2 - r * 0.16, y: a + r, w: r * 0.32, h: Math.max(0, b - a - r), c, from: 'b', o: wait(i, n), solid: true });
         L.push({ k: 'dot', x: xx + thick / 2, y: a + r, r, c, o: wait(i, n), tip });
-      } else L.push({ k: 'rect', x: xx, y: a, w: thick - (M > 1 ? 2 * u : 0), h: Math.max(b - a, 1.5 * u), c, from: v < 0 ? 't' : 'b', cap: v < 0 ? 'b' : 't', stack: stack || full, o: wait(i, n), tip });
+      } else L.push({ k: 'rect', x: xx, y: a, w: thick - (M > 1 ? Math.min(2 * u, thick * 0.35) : 0), h: Math.max(b - a, 1.5 * u), c, from: v < 0 ? 't' : 'b', cap: v < 0 ? 'b' : 't', stack: stack || full, o: wait(i, n), tip });
       if (valued && !stack && !full) num(xx + thick / 2, v < 0 ? b + T * 0.3 : a - T * 0.3, say(drop ? f.series[0].vals[i] : v), v < 0, wait(i, n));
     });
     if (valued && stack) num(x + thick / 2, Y(pos) - T * 0.3, say(sum(S.map((s) => s.vals[i]))), false, wait(i, n));
@@ -655,12 +655,12 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       const gapY = 11 * u * L.o.weight + T * 0.35;
       const high = T * 1.05 * (L.grow?.('1') || 1);
       // número comprido na tabela da pessoa: encolhe, e o que ainda cairia em cima de outro fica de fora
-      const vw = L.own ? maxOf(S.flatMap((s) => s.vals).map((v) => (v == null ? 0 : k.wide(L.fmt(v), T, 700)))) : 0;
+      const vw = maxOf(S.flatMap((s) => s.vals).map((v) => (v == null ? 0 : k.wide(L.fmt(v), T, 700))));
       const zv = vw > pace - T * 0.3 ? T * clamp((pace - T * 0.3) / vw, 0.68, 1) : T;
       const laid = [];
       const all = S.flatMap((s) => s.vals).filter((v) => v != null);
       const top = (i) => (S.some((s) => s.vals[i] === maxOf(all)) ? 0 : S.some((s) => s.vals[i] === minOf(all)) ? 1 : i === n - 1 ? 2 : i === 0 ? 3 : 4 + i);
-      for (const i of Array.from({ length: n }, (_, i) => i).sort((a, b) => (L.own ? top(a) - top(b) : a - b))) {
+      for (const i of Array.from({ length: n }, (_, i) => i).sort((a, b) => top(a) - top(b))) {
         const taken = [];
         const dots = S.map((s) => s.vals[i]).filter((v) => v != null).map(Y);
         const free = (a, b, own) => !taken.some(([c, d]) => a < d && b > c) && !dots.some((y) => y !== own && y > a - gapY * 0.6 && y < b + gapY * 0.6);
@@ -672,7 +672,7 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
           const spot = S.length === 1 ? spots[0] : spots.find((p) => free(p[0], p[1], y)) || spots.find((p) => !taken.some(([c, d]) => p[0] < d && p[1] > c));
           if (!spot) return void (L.skipped.values = true);
           const al = i === 0 ? 'l' : i === n - 1 ? 'r' : 'c';
-          if (L.own) {
+          {
             const w = k.wide(L.fmt(v), zv, 700);
             const x = X(i) - (al === 'l' ? 0 : al === 'r' ? w : w / 2);
             if (laid.some(([a, b, c, d]) => x < b + zv * 0.25 && x + w > a - zv * 0.25 && spot[0] < d && spot[1] > c)) return void (L.skipped.values = true);
@@ -1528,7 +1528,7 @@ function histogram(L) {
     const parts = split ? r.groupNames.map((g, c) => [b.filter((d) => d.group === g).length, c, g]) : [[b.length, L.o.colorBy === 'one' ? 0 : step(L, b.length, 0, top), '']];
     for (const [c, ci, g] of parts) {
       if (!c) continue;
-      L.push({ k: 'rect', x, y: Y(y + c), w: bw, h: Y(y) - Y(y + c), c: ci, from: 'b', cap: split ? '' : 't', stack: split, o: wait(i, n), tip: [label, g, L.fmt(c)] });
+      L.push({ k: 'rect', x, y: Y(y + c), w: bw, h: Y(y) - Y(y + c), c: ci, from: 'b', cap: 't', stack: split, o: wait(i, n), tip: [label, g, L.fmt(c)] });
       y += c;
     }
     if (L.o.values && b.length && k.wide(L.fmt(b.length), T, 700) < step1) k.text(x + bw / 2, Y(b.length) - T * 0.3, L.fmt(b.length), { al: 'c', b: 'b', w: 700, c: 'fg' });
@@ -2394,12 +2394,24 @@ export function layout(q) {
     const wideOf = (t, s) => q.measure(t, s, titleW, 'title') + track0 * s * String(t).length;
     let best = null;
     const forced = paras(q.title) > 1 ? String(q.title).trim().split(/\s*\n\s*/) : null;
-    for (let lines = forced?.length || 1; lines <= (forced?.length || Math.min(wide ? 5 : 3, words)); lines++) {
+    const long = words > 9 && !forced;
+    // título comprido: uma quebra só por número de linhas, com as linhas parelhas
+    const even = (parts, lines) => {
+      const out = [];
+      const all = parts.join(' ').length;
+      let said = 0;
+      for (const p of parts) {
+        const at = Math.min(lines - 1, Math.floor(((said + p.length / 2) / all) * lines));
+        out[at] = out[at] ? `${out[at]} ${p}` : p;
+        said += p.length + 1;
+      }
+      return out.filter(Boolean);
+    };
+    for (let lines = forced?.length || (long ? 2 : 1); lines <= (forced?.length || (long ? Math.min(7, words) : Math.min(wide ? 5 : 3, words))); lines++) {
       // quebra que deixa as linhas do tamanho mais parecido
       const parts = String(q.title).split(/\s+/);
       const cut = (from, left) => (left === 1 ? [[parts.slice(from).join(' ')]] : Array.from({ length: parts.length - from - left + 1 }, (_, i) => cut(from + i + 1, left - 1).map((r) => [parts.slice(from, from + i + 1).join(' '), ...r])).flat());
-      if (parts.length > 9 && !forced) continue;
-      for (const c of forced ? [forced] : cut(0, lines)) {
+      for (const c of forced ? [forced] : long ? [even(parts, lines)] : cut(0, lines)) {
         const s = Math.min((T.w * o.titleWide) / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
         const w = c.map((t) => wideOf(t, 1));
         const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8 * (lines > 1 && c.some((t) => t.length < 3) ? 0.6 : 1); // artigo sozinho numa linha, só em último caso

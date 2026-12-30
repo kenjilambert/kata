@@ -9,13 +9,13 @@ import { showToast } from './toast.js';
 
 const L = {
   pt: {
-    go: 'Vídeo sem fundo pro After (PNGs)', at: '{i} de {n} frames', zip: 'Juntando os PNGs…', fps: 'Frames por segundo',
+    go: 'Vídeo sem fundo pro After (PNGs)', at: '{i} de {n} frames', zip: 'Juntando os PNGs…', fps: 'Frames por segundo dos PNGs',
     hint: 'Uma volta inteira, um PNG transparente por frame, num .zip. No After, importa o primeiro PNG e marca "Sequência PNG".',
     open: 'Esse movimento não fecha volta: saem {s} segundos.',
     fail: 'Não deu pra gravar. Tenta de novo.',
   },
   en: {
-    go: 'Transparent video for After Effects (PNGs)', at: '{i} of {n} frames', zip: 'Packing the PNGs…', fps: 'Frames per second',
+    go: 'Transparent video for After Effects (PNGs)', at: '{i} of {n} frames', zip: 'Packing the PNGs…', fps: 'PNG frames per second',
     hint: 'One full loop, one transparent PNG per frame, in a .zip. In After Effects, import the first PNG and tick "PNG Sequence".',
     open: "This motion doesn't loop: you get {s} seconds.",
     fail: "Couldn't record it. Try again.",

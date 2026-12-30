@@ -128,6 +128,7 @@ const ENDS = {
 };
 // ajuste que só faz efeito com outro ligado: aparece junto com ele
 const NEEDS_ON = {
+  negative: { soft: (v) => v.from > 0 }, // sem Threshold não há borda pra suavizar
   blades: { order: (v) => v.col === 0 }, crystal: { order: (v) => v.color === 1 }, disc: { order: (v) => v.col === 0 }, ferro: { order: (v) => v.color === 1 },
   fire: { order: (v) => v.color === 1 }, flap: { order: (v) => v.col === 0 }, flatink: { order: (v) => v.by === 1 }, glint: { order: (v) => v.color === 1 },
   snow: { order: (v) => v.color === 1 }, tilt: { order: (v) => v.mat === 2 }, toy: { order: (v) => v.col === 2 }, sheen: { order: (v) => v.tint > 0 },

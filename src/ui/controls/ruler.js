@@ -21,10 +21,36 @@ export function ticksOf({ min, max, step, ratio, soft }) {
   const t = soft ? tickOf(min, max, step, 20) : tickOf(min, max, step);
   const big = t * 5;
   const put = (v, on) => out.push([ratio(v), on]);
-  for (let v = Math.ceil(min / t - 1e-6) * t; v <= max + 1e-6; v += t) put(v, Math.abs(v / big - Math.round(v / big)) < 1e-6);
-  // a faixa comprida abre no começo: ali cabem os riscos menores
-  const small = [t / 5, t / 2].find((x) => x + 1e-9 >= step && Math.abs(x / step - Math.round(x / step)) < 1e-6);
-  if (soft && small) for (const s of [1, -1]) for (let v = small; v < t * 2 - 1e-6; v += small) if (Math.abs(v - t) > 1e-6 && s * v >= min && s * v <= max) put(s * v, false);
+  const isBig = (v) => Math.abs(v / big - Math.round(v / big)) < 1e-6;
+  // faixa comprida: o começo é aberto e o fim é apertado. O risco seguinte é o
+  // primeiro número redondo que fica a uma distância boa do anterior
+  if (soft) {
+    const steps = [0.01, 0.1, 1].flatMap((e) => NICE.map((n) => n * e)).filter((s) => s + 1e-9 >= step && s <= big && Math.abs(s / step - Math.round(s / step)) < 1e-6);
+    if (!steps.length) steps.push(t);
+    const zero = min <= 0 && max >= 0;
+    if (zero) put(0, true);
+    for (const s of zero ? [1, -1] : [1]) {
+      const end = s > 0 ? max : -min;
+      let v = zero ? 0 : min;
+      while (v < end - 1e-6) {
+        const far = (n) => Math.abs(ratio(s * n) - ratio(s * v));
+        // o número mais redondo que cai perto do ideal: nem grudado, nem com buraco
+        let next;
+        let best = Infinity;
+        for (let i = steps.length - 1; i >= 0 && best > 0.036; i--) {
+          const q = steps[i];
+          let n = (Math.floor(v / q + 1e-6) + 1) * q;
+          for (let c = 0; c < 400 && n <= end + 1e-6 && far(n) < 0.021; c++) n += q;
+          if (n <= end + 1e-6 && far(n) >= 0.021 && far(n) < best - 1e-9) [next, best] = [n, far(n)];
+        }
+        if (next === undefined) break;
+        put(s * next, isBig(next));
+        v = next;
+      }
+    }
+    return out;
+  }
+  for (let v = Math.ceil(min / t - 1e-6) * t; v <= max + 1e-6; v += t) put(v, isBig(v));
   return out;
 }
 

@@ -27,17 +27,21 @@ export function readCell(raw, type, lang) {
   return s;
 }
 /** Troca o tipo de uma coluna sem perder o que der pra ler. */
+const typed = new WeakMap(); // coluna: o que cada linha dizia antes de trocar de tipo
 export function castCol(table, c, type) {
   const lang = getLang();
-  const list = table.rows.map((r) => r[c]);
+  const was = typed.get(table.cols[c]);
+  const list = table.rows.map((r) => (was?.get(r)?.now === r[c] ? was.get(r).raw : r[c]));
   const words = list.map((v) => (v == null ? '' : String(v)));
   let out = words;
   if (type === 'num') {
-    const style = numberStyle(words, { lang });
+    // uma palavra no meio não muda o jeito de ler os números das outras linhas
+    const style = numberStyle(words.filter((w) => /\d/.test(w) && !/\p{L}{2}/u.test(w)), { lang });
     out = list.map((v) => (typeof v === 'number' ? v : toNumber(String(v ?? ''), style)));
   } else if (type === 'date') out = toDates(words, lang) || words.map(() => null);
   table.rows.forEach((r, i) => (r[c] = out[i] ?? (type === 'text' ? '' : null)));
   table.cols[c] = { ...table.cols[c], type };
+  typed.set(table.cols[c], new Map(table.rows.map((r, i) => [r, { raw: list[i], now: r[c] }])));
 }
 
 /** @param {object} table  @param {(table) => void} done */

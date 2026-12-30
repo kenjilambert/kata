@@ -112,6 +112,7 @@ export function createVideoTilesEngine(outputCanvas) {
   let destroyed = false;
   let demoSample = null; // o desenho do exemplo, pra ele também poder ser baixado
   let demoAt = 0; // último quadro do exemplo (ver renderDemo)
+  let demoClock = 0; // o tempo do exemplo: anda na Velocidade, e para quando pausa
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   // aviso pra UI quando a fonte some sozinha (câmera desplugada, arquivo que
   // o navegador não abre) — index.js atualiza botão/dica/mensagem.
@@ -345,10 +346,8 @@ export function createVideoTilesEngine(outputCanvas) {
   // decisão" é "espelhar de onde vem a cor": toda célula fora do quadrante
   // canônico (metade/quadrante superior-esquerdo) lê a cor de sua
   // equivalente DENTRO dele, em vez da própria posição — efeito
-  // caleidoscópio em cima do vídeo ao vivo. "rotational" só gira de verdade
-  // numa grade QUADRADA (cols===rows) — trocar linha por coluna não faz
-  // sentido geométrico num retângulo, então formatos não-quadrados caem de
-  // volta pro mesmo resultado de "mirror-full" nesse modo.
+  // caleidoscópio em cima do vídeo ao vivo. "rotational" gira de
+  // casa em casa na grade quadrada e, no retângulo, pelas proporções dele.
   function remapSampleCoord(r, c, cols, rows, symmetry) {
     if (symmetry === 'none') return [r, c];
     const hc = Math.floor(cols / 2);
@@ -356,7 +355,12 @@ export function createVideoTilesEngine(outputCanvas) {
     if (symmetry === 'mirror-h') return [r, c < hc ? c : cols - 1 - c];
     if (symmetry === 'mirror-full') return [r < hr ? r : rows - 1 - r, c < hc ? c : cols - 1 - c];
     if (symmetry === 'rotational') {
-      if (cols !== rows) return [r < hr ? r : rows - 1 - r, c < hc ? c : cols - 1 - c];
+      if (cols !== rows) {
+        // retângulo: o mesmo giro de quarto em quarto, nas proporções dele
+        let [v, u] = [(r + 0.5) / rows, (c + 0.5) / cols];
+        for (let k = 0; k < 3 && !(v <= 0.5 && u < 0.5); k++) [v, u] = [1 - u, v];
+        return [Math.min(rows - 1, Math.floor(v * rows)), Math.min(cols - 1, Math.floor(u * cols))];
+      }
       // giro de 90° até cair no quadrante de cima/esquerda. Grade ímpar: o
       // quadrante leva a linha do meio (H) mas não a coluna do meio (h), e a
       // casa central fica onde está — antes a última linha/coluna dava -1.
@@ -534,9 +538,10 @@ export function createVideoTilesEngine(outputCanvas) {
   // sem fonte: uma pessoa de mentira acenando, desenhada com o mesmo motor
   function renderDemo(now, force) {
     if (!force && (now - demoAt < 66 || (calm.matches && demoAt))) return;
+    if (!paused && demoAt) demoClock += (Math.min(200, now - demoAt) / 1000) * (options.speed || 1);
     demoAt = now;
     const { cols, rows } = options;
-    const t = calm.matches ? 0.6 : now / 1000;
+    const t = calm.matches ? 0.6 : demoClock;
     const g = sampleCtx;
     const u = Math.min(cols * 0.8, rows); // em pé, a mão que acena cabe no quadro
     const [red, blue, cream, ink] = ['#ea4530', '#3aa1d8', '#f1eec0', '#0a0a0a'];

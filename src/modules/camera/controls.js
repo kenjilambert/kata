@@ -40,13 +40,14 @@ export function partsOf(fx, nm, finish) {
  * @param {() => void} o.changed  mexeu num valor
  * @param {() => void} o.rebuild  mudou o que aparece na lista
  */
-export function effectRows({ fx, keys, tl, nm, palette, changed, rebuild }) {
+export function effectRows({ fx, born = null, keys, tl, nm, palette, changed, rebuild }) {
   const def = FX[fx.id];
   const list = () => def.p.map((q) => visible(fx, q)).join();
   const flip = (p, on) => (turn(fx, p, on), changed(), rebuild());
 
   function control(p, i) {
     const label = nm(p.n);
+    const home = born?.v[i] ?? p.def; // a setinha volta pro que o preset trouxe
     const set = (v) => {
       const before = list();
       fx.v[i] = v;
@@ -66,7 +67,7 @@ export function effectRows({ fx, keys, tl, nm, palette, changed, rebuild }) {
         },
       }).el;
     const look = lookOf(fx.id, p);
-    if (look === 'dial') return createDial({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, onChange: set }).el;
+    if (look === 'dial') return createDial({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: home, onChange: set }).el;
     if (look === 'order') {
       const tones = () => swapRamp(toneRamp(palette().colors.slice(0, 8), palette().bg), fx.v[i] || 1);
       const mid = make('span', 'fx-now', swatchStrip(tones()));
@@ -78,11 +79,11 @@ export function effectRows({ fx, keys, tl, nm, palette, changed, rebuild }) {
       return tileRow({ label, value: fx.v[i], items: p.opts.map((o, k) => ({ word: nm(o), paint: (b) => (b.style.background = tones[k % tones.length]) })), onChange: set });
     }
     if (p.t === 'r') {
-      const s = createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: p.def, soft: p.unit !== '°', formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
+      const s = createSlider({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: home, soft: p.unit !== '°', formatValue: (v) => `${v}${p.unit}`, onChange: set }).el;
       if (look === 'hue') s.classList.add('rs-tint', 'rs-hue');
       return s;
     }
-    if (p.t === 'n' && p.max - p.min > 30) return createSlider({ label, min: p.min, max: p.max, step: 1, value: fx.v[i], def: p.def, soft: true, onChange: set }).el;
+    if (p.t === 'n' && p.max - p.min > 30) return createSlider({ label, min: p.min, max: p.max, step: 1, value: fx.v[i], def: home, soft: true, onChange: set }).el;
     if (p.t === 'n') return createStepper({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], onChange: set }).el;
     if (p.t === 't') return switchRow(fx.v[i] === 1, label, (v) => flip(p, v));
     if (p.t === 'd') return createButton({ label, onClick: () => set(1 + Math.floor(Math.random() * 98)) }).el;
@@ -92,7 +93,7 @@ export function effectRows({ fx, keys, tl, nm, palette, changed, rebuild }) {
   function pair(k, [kind, k2, name, way]) {
     const [i, j] = [paramIndex(fx.id, k), paramIndex(fx.id, k2)];
     const [a, b] = [def.p[i], def.p[j]];
-    const one = (p, n) => ({ label: nm(p.n), min: p.min, max: p.max, step: p.step, value: fx.v[n], def: p.def, unit: p.unit || '' });
+    const one = (p, n) => ({ label: nm(p.n), min: p.min, max: p.max, step: p.step, value: fx.v[n], def: born?.v[n] ?? p.def, unit: p.unit || '' });
     const set = (x, y) => ((fx.v[i] = x), (fx.v[j] = y), changed());
     return kind === 'pad'
       ? createPad({ label: nm(name), x: one(a, i), y: one(b, j), ...way, onChange: set }).el

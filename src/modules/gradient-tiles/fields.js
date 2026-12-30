@@ -211,6 +211,17 @@ function mist(ctx, W, H, o, time, blend) {
     }
     spots.push(best);
   }
+  // tinta em cima de fundo escuro sumia: as formas se somam entre si, numa folha
+  // à parte, e a folha entra inteira por cima do fundo
+  const [br, bg, bb] = rgbOf(o.background);
+  const sheet = o.mBlend !== 'normal' && o.mBlend !== 'light' && !ctx.picture && br * 0.3 + bg * 0.59 + bb * 0.11 < 110 ? (globalThis.OffscreenCanvas ? new OffscreenCanvas(1, 1) : document.createElement('canvas')) : null;
+  const under = ctx;
+  if (sheet) {
+    sheet.width = under.canvas.width;
+    sheet.height = under.canvas.height;
+    ctx = sheet.getContext('2d');
+    ctx.setTransform(under.getTransform());
+  }
   ctx.save();
   if (o.mBlend !== 'normal') ctx.globalCompositeOperation = o.mBlend === 'light' ? 'screen' : 'multiply';
   // da borda cortada (0) até onde some (1)
@@ -300,6 +311,11 @@ function mist(ctx, W, H, o, time, blend) {
     ctx.restore();
   }
   ctx.restore();
+  if (!sheet) return;
+  under.save();
+  under.resetTransform();
+  under.drawImage(sheet, 0, 0);
+  under.restore();
 }
 const PAINT = { bars, blocks, mist };
 export const paintField = (form, ...rest) => PAINT[form](...rest);

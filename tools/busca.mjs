@@ -154,7 +154,7 @@ export const TOPICS = [
       modes: 'Modos pra ir além',
       faq: [
         ['O que é glitch?', 'É a cara de um erro de computador ou de TV usada de propósito: faixas fora do lugar, cores desalinhadas e pixels escorrendo.'],
-        ['Dá pra fazer datamosh e databending?', 'Sim, no Studio. Ele tem efeitos dos dois tipos, além de VHS, TV e jpeg quebrado. Aperte Ctrl K e procure por glitch.'],
+        ['Dá pra fazer datamosh e databending?', 'Sim, no Studio. Ele tem efeitos dos dois tipos, além de VHS, TV e jpeg quebrado. Abra a busca, na lupa, e procure por glitch.'],
         ['Funciona com vídeo?', 'Aqui só com foto. No Studio você abre um vídeo, aplica os efeitos e baixa em vídeo.'],
         ['É grátis? Posso usar em trabalho pago?', 'Sim pros dois, sem cadastro e sem marca d’água. O que você cria é seu, e não precisa citar o Kata.'],
       ],
@@ -170,7 +170,7 @@ export const TOPICS = [
       modes: 'Modes to go further',
       faq: [
         ['What is a glitch effect?', 'It’s the look of a computer or TV error, used on purpose: slices out of place, colors out of line and pixels running down.'],
-        ['Can I make datamosh and databending?', 'Yes, in Studio. It has effects of both kinds, plus VHS, TV and broken JPEG. Press Ctrl K and search for glitch.'],
+        ['Can I make datamosh and databending?', 'Yes, in Studio. It has effects of both kinds, plus VHS, TV and broken JPEG. Open search, the magnifying glass, and look for glitch.'],
         ['Does it work with video?', 'Only with photos on this page. In Studio you can open a video, add effects and export it as video.'],
         ['Is it free? Can I use it in paid work?', 'Yes to both, with no sign-up and no watermark. What you make is yours, and you don’t have to credit Kata.'],
       ],
@@ -255,7 +255,7 @@ export const TOPICS = [
       lead: 'Escreva uma palavra. Cada letra é montada com círculos, quadrados e triângulos.',
       tool: ['Escreva alguma coisa', 'Quer só as formas, sem letra? Use o', 'gerador de padrões geométricos'],
       how: 'Como fazer letras com formas',
-      steps: ['Escreva uma palavra curta. Ela fica maior e lê melhor de longe.', 'Escolha as formas: misturadas, redondas ou retas.', 'Aumente a bagunça se quiser um desenho mais solto.', 'Baixe em SVG pra editar ou em PNG pra usar direto.'],
+      steps: ['Escreva uma palavra curta. Ela fica maior e lê melhor de longe.', 'Escolha as formas: misturadas, redondas ou retas.', 'Aumente o Random se quiser um desenho mais solto.', 'Baixe em SVG pra editar ou em PNG pra usar direto.'],
       modes: 'Modos pra ir além',
       faq: [
         ['Funciona com acento?', 'Sim. Acento, til e cedilha também são feitos de formas.'],
@@ -271,7 +271,7 @@ export const TOPICS = [
       lead: 'Type a word. Each letter is built from circles, squares and triangles.',
       tool: ['Type something', 'Want the shapes without the letters? Use the', 'geometric pattern generator'],
       how: 'How to make lettering from shapes',
-      steps: ['Type a short word. It gets bigger and reads better from far away.', 'Choose the shapes: mixed, round or straight.', 'Add mess if you want a looser drawing.', 'Download SVG to edit it, or PNG to use it right away.'],
+      steps: ['Type a short word. It gets bigger and reads better from far away.', 'Choose the shapes: mixed, round or straight.', 'Raise Random if you want a looser drawing.', 'Download SVG to edit it, or PNG to use it right away.'],
       modes: 'Modes to go further',
       faq: [
         ['Does it work with accents?', 'Yes. Accents, tildes and cedillas are made of shapes too.'],

@@ -133,7 +133,7 @@ vec2 distort(vec2 uv, float row) {
   } else if (uDist == 3) {
     vec2 c = uv - 0.5;
     float r = length(c);
-    float a = A * 4.0 * exp(-r * 3.0) * sin(uTh);
+    float a = A * 4.0 * exp(-r * 3.0) * cos(uTh); // parado, a volta está inteira
     uv = 0.5 + mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
   } else if (uDist == 4) {
     float band = floor(row / 3.0);
@@ -150,7 +150,7 @@ vec2 distort(vec2 uv, float row) {
     float m = 6.0;
     float a = mod(atan(c.y, c.x) + uTh / m, TAU / m);
     a = min(a, TAU / m - a);
-    float r = length(c) * (1.0 + A * 0.4 * sin(uTh));
+    float r = length(c) * (1.0 + A * 0.4 * cos(uTh));
     uv = 0.5 + r * vec2(cos(a), sin(a)) / vec2(uRes.x / uRes.y, 1.0);
   }
   if (uLens.z > 0.001) {
@@ -299,6 +299,7 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
       float idx = clamp((v - bs) > b ? bs + 1.0 : bs, 0.0, float(n));
       C.ci = idx < 0.5 ? 8 : int(float(n) - idx);
     }
+    if (uEdge > 0.001 && t > 0.93) C.ci = 8; // só as bordas: a área lisa fica vazia
   } else if (mode == 4) {
     // encaixe: a forma e o giro que mais parecem com os quatro quartos da casa
     vec2 o = cs / uRes;
@@ -1169,7 +1170,7 @@ export function createTextureEngine(canvas) {
     // nas tintas as casas são iguais e não tem camada por cima
     const inky = opts.mode === 'ink';
     gl.uniform1i(U.uSub, inky ? 0 : Math.max(0, Math.min(2, opts.sub || 0)));
-    gl.uniform1f(U.uSubT, 0.08 + (1 - (opts.detail ?? 50) / 100) * 0.4);
+    gl.uniform1f(U.uSubT, 0.01 + 0.47 * (1 - (opts.detail ?? 50) / 100) ** 2.5);
     gl.uniform1i(U.uFlowAlign, opts.flowAlign && !inky ? 1 : 0);
     gl.uniform1i(U.uLayer2, inky ? 0 : { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
     gl.uniform1f(U.uL2Mult, opts.l2Mult || 3);

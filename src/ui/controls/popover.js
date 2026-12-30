@@ -54,7 +54,7 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
     s.width = `${r.width}px`;
     s.maxHeight = `${room}px`;
     // abre pra cima e tem categorias: altura fixa, senão a linha tocada foge do dedo
-    if (up && panel.querySelector('.control-select-group')) s.height = `${Math.min(room, 300)}px`;
+    if (up && panel.querySelector('.control-select-group')) s.height = `${Math.min(room, 300, panel.scrollHeight + 2)}px`;
     if (!base) {
       s.left = s.top = '0px';
       s.animation = 'none';
@@ -108,6 +108,9 @@ export function anchorPanel({ trigger, panel, wrap, gap = 0, onSide, close }) {
   document.addEventListener('pointerdown', outside, true);
   document.addEventListener('keydown', keys, true);
   place();
+  // a seção ainda estava entrando: mede de novo quando ela parar
+  const moving = document.getAnimations().filter((a) => a.effect?.target?.contains?.(trigger) && a.effect.target !== trigger && a.playState === 'running' && a.effect.getComputedTiming().endTime < 2000);
+  if (moving.length) Promise.allSettled(moving.map((a) => a.finished)).then(() => panel.isConnected && trigger.isConnected && ((base = null), place()));
   // abre já na opção marcada
   const on = panel.querySelector('.active');
   if (on) panel.scrollTop = on.offsetTop - (panel.clientHeight - on.offsetHeight) / 2;

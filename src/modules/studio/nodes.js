@@ -1053,10 +1053,13 @@ export function createNodes(K) {
       if (!q) return show(openCat.add);
       const kept = own.filter((x) => wordHit(plainWord(x.name), q));
       if (kept.length) spare.append(mk('p', 'nd-group', tl('ndMine')), ...kept.map(mineEl));
-      for (const [g, ...name] of order) {
-        const hits = Object.values(FX).filter((e) => e.g === g && wordHit(fxWords(e, name), q));
-        if (hits.length) spare.append(mk('p', 'nd-group', nm(name)), ...hits.map(fxEl));
-      }
+      // o que tem o nome escrito vem antes do que só é do mesmo assunto
+      const rank = (e) => {
+        const n = plainWord(nm(e.n));
+        return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3;
+      };
+      const found = order.map(([g, ...name]) => [name, Object.values(FX).filter((e) => e.g === g && wordHit(fxWords(e, name), q)).sort((a, b) => rank(a) - rank(b))]).filter(([, hits]) => hits.length);
+      for (const [name, hits] of found.sort((a, b) => rank(a[1][0]) - rank(b[1][0]))) spare.append(mk('p', 'nd-group', nm(name)), ...hits.map(fxEl));
       if (!spare.firstChild) spare.append(mk('p', 'nd-group', tl('noFind')));
       spare.querySelector('.nd-opt')?.classList.add('is-first');
     };

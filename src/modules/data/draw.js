@@ -990,7 +990,7 @@ export function draw(ctx, S) {
     if (m.mirror) box.x = m.x + m.w / 2 - Math.ceil(m.w / 2 / m.h) * m.h, (box.w = (m.x + m.w / 2 - box.x) * 2);
     const r = m.solid || m.key ? 0 : (S.round || 0) * (Math.min(m.w, m.h) / 2);
     const R = Math.min(r, w / 2, h / 2);
-    const on = m.block || m.mirror ? 'tlbr' : m.stack ? '' : m.cap || '';
+    const on = m.block || m.mirror || m.stack ? 'tlbr' : m.cap || '';
     const c = on === 'tlbr' ? [R, R, R, R] : on === 'r' ? [0, R, R, 0] : on === 'l' ? [R, 0, 0, R] : on === 't' ? [R, R, 0, 0] : on === 'b' ? [0, 0, R, R] : [0, 0, 0, 0];
     paint(m, () => {
       if (!R || !on) return ctx.rect(x, y, w, h);

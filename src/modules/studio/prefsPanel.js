@@ -156,7 +156,7 @@ export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change,
       el('h4', '', tl('rlLay')),
       num('cols', 'rlCols', 24), len('gx', 'rlGx', 0), len('mx', 'rlMx', 0),
       num('rows', 'rlRows', 24), len('gy', 'rlGy', 1), len('my', 'rlMy', 1),
-      el('div', 'ob-dock-row',
+      el('div', 'ob-dock-row ph-fitrow',
         createButton({ label: tl('rlMid'), onClick: () => ((S.gd = { x: [...new Set([...(S.gd?.x || []), 0.5])], y: [...new Set([...(S.gd?.y || []), 0.5])] }), P.guides || set('guides', true), change(), record()) }).el,
         createButton({ label: tl('rlClear'), onClick: () => (Object.assign(lay, { cols: 0, rows: 0, mx: 0, my: 0 }), (made = { x: [], y: [] }), clear(), fill()) }).el
       ),

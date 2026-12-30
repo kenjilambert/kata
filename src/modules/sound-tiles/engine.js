@@ -118,8 +118,13 @@ export function createSoundTilesEngine(outputCanvas) {
     return bandCountOf(options);
   }
 
+  // mudou o número de barras: as novas nascem na altura das antigas, senão
+  // pausado o desenho zerava
   function rebuildLevels() {
-    levels = new Float32Array(bandCount());
+    const old = levels;
+    const n = bandCount();
+    levels = new Float32Array(n);
+    if (old?.length) for (let b = 0; b < n; b++) levels[b] = old[Math.round((b / Math.max(1, n - 1)) * (old.length - 1))];
   }
 
   // --- backend: worker ou main thread -------------------------------------
@@ -515,13 +520,18 @@ export function createSoundTilesEngine(outputCanvas) {
     return out;
   }
 
+  let demoWas = null; // o quadro anterior do exemplo, pra Suavização
   function demoBands(n, t) {
+    const was = demoWas?.length === n ? demoWas : null;
+    const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.min(0.95, options.smoothing) * 0.8;
+    const gain = options.sensitivity / 1.4;
     const beat = Math.exp(-((t * 1.9) % 1) * 3.5);
-    return Float32Array.from({ length: n }, (_, b) => {
+    return (demoWas = Float32Array.from({ length: n }, (_, b) => {
       const u = b / Math.max(1, n - 1);
       const wave = 0.5 + 0.5 * Math.sin(u * 9 + t * 2.1) * Math.sin(u * 23 - t * 3.3);
-      return Math.min(0.95, 0.12 + beat * 0.6 * (1 - u) ** 2 + wave * 0.55 * (1 - u * 0.45));
-    });
+      const now = Math.min(0.95, (0.12 + beat * 0.6 * (1 - u) ** 2 + wave * 0.55 * (1 - u * 0.45)) * gain);
+      return was ? was[b] * slow + now * (1 - slow) : now;
+    }));
   }
 
   // sobe rápido/desce devagar em direção ao valor novo — ver rise/fall.

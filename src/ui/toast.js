@@ -24,7 +24,7 @@ function ensureRegion() {
   return region;
 }
 
-export function showToast(message, { kind = 'info', duration = 4200, actions = [] } = {}) {
+export function showToast(message, { kind = 'info', duration = 4200, actions = [], until } = {}) {
   if (!message) return;
   const host = ensureRegion();
   const el = document.createElement('div');
@@ -78,6 +78,8 @@ export function showToast(message, { kind = 'info', duration = 4200, actions = [
   el.addEventListener('mouseenter', () => clearTimeout(timer));
   el.addEventListener('mouseleave', arm);
   el.addEventListener('click', dismiss);
+  // aviso de espera: some junto com o que ele anuncia
+  until?.then(dismiss, dismiss);
   arm();
 }
 

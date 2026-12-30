@@ -10,6 +10,7 @@ import { hexToHsl, hslToHex, generateHarmoniousPalette, harmonize, contrastRatio
 import { randomSeed } from '../../core/seed.js';
 import {
   patternState,
+  PATTERN_START,
   patternHistory,
   isPatternStateInitialized,
   markPatternStateInitialized,
@@ -67,10 +68,10 @@ import { createMyPresets } from '../../ui/myPresets.js';
 import { addToGallery, removeFromGallery, takeOpenedId, openTab, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
-  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem',
+  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareTurns: 'Rotação e simetria só mudam o desenho no formato 1:1.', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem',
     editHint: 'Clique numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editHintTouch: 'Toque numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editPairs: 'Com a simetria ligada, a mudança vale também pras cópias.', samePiece: 'Com a simetria ligada, estas duas são cópias da mesma peça',
     turnPiece: 'Girar 90°', flipPiece: 'Espelhar', flipPieceUp: 'Espelhar de cabeça pra baixo', toMosaic: 'Levar pro Mosaico', themeAll: 'O tema troca as cores, as formas e o grid.', themeInk: 'O tema troca só as cores: as formas foram escolhidas à mão.' },
-  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image",
+  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareTurns: 'Rotation and symmetry only change the drawing in the 1:1 format.', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image",
     editHint: 'Click a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editHintTouch: 'Tap a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editPairs: 'With symmetry on, the change also applies to the copies.', samePiece: 'With symmetry on, these two are copies of the same piece',
     turnPiece: 'Rotate 90°', flipPiece: 'Mirror', flipPieceUp: 'Mirror upside down', toMosaic: 'Send to Mosaic', themeAll: 'The theme changes the colors, the shapes and the grid.', themeInk: 'The theme only changes the colors: the shapes were picked by hand.' },
 };
@@ -1460,6 +1461,11 @@ export const gridIconsModule = {
     }
 
     function render() {
+      // com as variações na frente, o ajuste do painel mudava uma peça escondida
+      if (variationsTabInput?.checked) {
+        resultTabInput.checked = true;
+        resultTabInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       if (savedPieces.size) queueMicrotask(paintSaved);
       // qualquer ajuste (resolução, densidade, formas, cores...) feito depois
       // de congelar a grade invalida a edição manual — sem isso os sliders
@@ -1646,7 +1652,9 @@ export const gridIconsModule = {
     }
 
     function onFrameChange(value) {
+      const turned = (value === 'square') !== (exportFrame === 'square');
       exportFrame = value;
+      if (turned) buildSidebar(); // rotação e simetria só existem no 1:1
       if (value === 'paper' && typeof getPngChoice() !== 'string') setPngSize('A4');
       if (value !== 'square' && wholePiece().blocks && state.gridOverride) showToast(tl('squareOnly'));
       // troca de formato com cross-fade rápido (ver ui/viewTransition.js)
@@ -1665,8 +1673,9 @@ export const gridIconsModule = {
         // no mesmo formato da tela: o que se vê aqui é o que entra
         const ratio = lastFramedRatio || 1;
         thumb.innerHTML = ratio === 1 ? iconSvg(variationSeed, VARIATION_SIZE) : generateFramedIcon(iconParams(variationSeed, VARIATION_SIZE), ratio);
-        thumb.style.width = `${Math.round(96 * Math.min(1, ratio))}px`;
-        thumb.style.height = `${Math.round(96 / Math.max(1, ratio))}px`;
+        // o lado maior vem do style.css e acompanha a tela
+        thumb.style.width = `calc(var(--thumb) * ${Math.min(1, ratio).toFixed(4)})`;
+        thumb.style.height = `calc(var(--thumb) * ${(1 / Math.max(1, ratio)).toFixed(4)})`;
         thumb.addEventListener('click', () => {
           pushToHistory();
           state.seed = variationSeed;
@@ -1696,6 +1705,7 @@ export const gridIconsModule = {
     function renderHistory() {
       historyRow.innerHTML = '';
       history.forEach((entry) => historyRow.appendChild(createHistoryThumb(entry)));
+      if (!history.length) historyRow.append(Object.assign(document.createElement('p'), { className: 'gi-history-none', textContent: t('historyNone') }));
     }
 
     // campos que dá pra guardar em JSON (localStorage) — exclui imagem de
@@ -1909,6 +1919,7 @@ export const gridIconsModule = {
         showToast(t('nothingToUndoToast'), { duration: 1400 });
         return;
       }
+      mine.mark();
       const entry = history.shift();
       redoStack.push(buildHistoryEntry());
       restoreHistoryEntry(entry);
@@ -1922,6 +1933,7 @@ export const gridIconsModule = {
     function redo() {
       const entry = redoStack.pop();
       if (!entry) return;
+      mine.mark();
       history.unshift(buildHistoryEntry());
       releaseUnreferencedUrls(trimHistory(), entry);
       restoreHistoryEntry(entry);
@@ -1948,6 +1960,7 @@ export const gridIconsModule = {
       } else {
         refreshGridOverrideIfEditing();
       }
+      mine.sync();
       buildSidebar();
       render();
     }
@@ -2279,7 +2292,9 @@ export const gridIconsModule = {
       }
 
       function cycleTheme(direction) {
-        const baseIndex = themeKeys.indexOf(state.themeKey);
+        // fora da lista (Personalizado): pra trás cai no último, pra frente no primeiro
+        const at = themeKeys.indexOf(state.themeKey);
+        const baseIndex = at < 0 && direction < 0 ? 0 : at;
         const nextIndex = (baseIndex + direction + themeKeys.length) % themeKeys.length;
         pushToHistory();
         applyTheme(themeKeys[nextIndex], true);
@@ -2445,6 +2460,7 @@ export const gridIconsModule = {
         step: 1,
         soft: true, // metade da barra até 11: grade grande é a mais usada
         value: state.resolution,
+        def: 3, // o Azulejo abre em 3×3
         formatValue: (v) => `${v}×${v}`,
         onChange: (value) => {
           state.resolution = value;
@@ -2461,6 +2477,7 @@ export const gridIconsModule = {
         max: 100,
         step: 5,
         value: Math.round(state.fillDensity * 100),
+        def: Math.round(PATTERN_START.fillDensity * 100),
         formatValue: (v) => `${v}%`,
         onChange: (value) => {
           state.fillDensity = value / 100;
@@ -2474,10 +2491,13 @@ export const gridIconsModule = {
         max: 100,
         step: 5,
         value: Math.round(state.subdivisionChance * 100),
+        def: Math.round(PATTERN_START.subdivisionChance * 100),
         formatValue: (v) => `${v}%`,
         onChange: (value) => {
+          const was = state.subdivisionChance;
           state.subdivisionChance = value / 100;
-          render();
+          detailGradientSelect.el.hidden = !value;
+          if (was !== state.subdivisionChance) render();
         },
       });
 
@@ -2491,9 +2511,12 @@ export const gridIconsModule = {
         },
       });
 
-      const gridElements = [resolutionSlider.el, densitySlider.el, rotationSelect.el];
+      const square = exportFrame === 'square';
+      const gridElements = [resolutionSlider.el, densitySlider.el, ...(square ? [rotationSelect.el] : [])];
 
-      if (state.useImageGuide || state.densityGradient !== 'none') {
+      if (!square) {
+        gridElements.push(Object.assign(document.createElement('p'), { className: 'control-hint', textContent: tl('squareTurns') }));
+      } else if (state.useImageGuide || state.densityGradient !== 'none') {
         const note = document.createElement('p');
         note.className = 'control-hint';
         note.textContent = state.useImageGuide
@@ -2570,6 +2593,8 @@ export const gridIconsModule = {
         )
       );
 
+      detailGradientSelect.el.hidden = !state.subdivisionChance; // sem formas menores, não há onde
+
       // --- Preenchimento (fill e stroke independentes, tipo Illustrator) ---
       const fillElements = [];
 
@@ -2632,6 +2657,7 @@ export const gridIconsModule = {
           max: 12,
           step: 0.1,
           value: state.strokeOutlineWidth,
+          def: PATTERN_START.strokeOutlineWidth,
           formatValue: (v) => `${v}px`,
           onChange: (value) => {
             state.strokeOutlineWidth = value;
@@ -2660,6 +2686,7 @@ export const gridIconsModule = {
             max: 345,
             step: 15,
             value: state.gradientFillAngle,
+            def: PATTERN_START.gradientFillAngle,
             onChange: (value) => {
               state.gradientFillAngle = value;
               render();
@@ -2689,6 +2716,7 @@ export const gridIconsModule = {
               max: 100,
               step: 5,
               value: Math.round(state.grainIntensity * 100),
+              def: Math.round(PATTERN_START.grainIntensity * 100),
               formatValue: (v) => `${v}%`,
               onChange: (value) => {
                 state.grainIntensity = value / 100;
@@ -2703,6 +2731,7 @@ export const gridIconsModule = {
               max: 100,
               step: 5,
               value: Math.round(state.grainSize * 100),
+              def: Math.round(PATTERN_START.grainSize * 100),
               formatValue: (v) => `${v}%`,
               onChange: (value) => {
                 state.grainSize = value / 100;
@@ -3089,6 +3118,7 @@ export const gridIconsModule = {
           render();
         },
       });
+      transparentBgToggle.el.dataset.clear = '1';
       const blackIconToggle = createToggleSwitch({
         label: t('blackIconLabel'),
         value: state.blackIcon,

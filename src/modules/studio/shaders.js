@@ -104,6 +104,8 @@ export const ONLY = `uniform sampler2D uUnder,uStay; void main(){ outC=vec4(mix(
 // Nós: o mapa diz onde o efeito aparece
 export const BYMAP = `uniform sampler2D uUnder; void main(){ outC=vec4(mix(textureLod(uUnder,vUv,0.).rgb,S(vUv).rgb,clamp(lum(textureLod(uJ,vUv,0.).rgb),0.,1.)),1.); }`;
 export const PACK = `void main(){ outC=vec4(lum(textureLod(uJ,vUv,0.).rgb)); }`;
+// a imagem numa medida fixa: a média de cada área sai igual na prévia, na miniatura e no arquivo
+export const EVEN = `void main(){ vec2 z=uC; float l=max(0.,log2(max(uRes.x/z.x,uRes.y/z.y)*.25)); vec4 a=vec4(0.); for(int j=0;j<16;j++) a+=SL(vUv+(vec2(j%4,j/4)-1.5)*.25/z,l); outC=a/16.; }`;
 export const COPY = `void main(){ outC=vec4(S(vUv).rgb,1.); }`;
 
 // ordem dos controles em effects.js: pat, dot, size, color, order, flat, hard,

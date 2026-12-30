@@ -48,7 +48,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'mosh', g: 'break', n: ['Datamosh', 'Datamosh'], mip: true,
       p: [r('amt', 'Força', 'Strength', 0, 500, 1, 70, '%', 30, 160), px('size', 'Bloco', 'Block', 2, 120, 18, 8, 40), r('bad', 'Blocos perdidos', 'Lost blocks', 0, 100, 1, 25, '%', 5, 50), r('res', 'A foto volta', 'Photo comes back', 0, 200, 5, 50, '%', 0, 100), d()],
-      glsl: `${MIR} vec4 fx(vec2 uv){ float B=max(2.,uP[1]*uU), T=uP[4]*3.7; vec2 u=uv; for(int i=0;i<20;i++){ vec2 id=floor(u*uRes/B); vec2 c=(id+.5)*B/uRes; if(hash(id+T)<uP[2]*.004) id+=floor((hash(id+T+5.)-.5)*9.); vec2 q=Q(c)*3.2+T; float a=(noise(q)+.45*noise(q*2.7+9.))*8.6+uMv*sin(uPh)*.6; float g=smoothstep(.22,.6,noise(q*.8+31.)+.25*(lum(SL(c,log2(B)).rgb)-.4));
+      glsl: `${MIR} vec4 fx(vec2 uv){ float B=max(2.,uP[1]*uU), T=uP[4]*3.7; vec2 u=uv; for(int i=0;i<20;i++){ vec2 id=floor(u*uRes/B); if(hash(id+T)<uP[2]*.004) id+=floor((hash(id+T+5.)-.5)*9.); vec2 c=(id+.5)*B/uRes; vec2 q=Q(c)*3.2+T; float a=(noise(q)+.45*noise(q*2.7+9.))*8.6+uMv*sin(uPh)*.6; float g=smoothstep(.22,.6,noise(q*.8+31.)+.25*(lum(SL(c,log2(B)).rgb)-.4));
           vec2 v=floor(vec2(cos(a),sin(a))*4.+.5)/4.; u-=v*g*uP[0]*.00026*max(uRes.x,uRes.y)/uRes; }
         vec3 c=MR(u,0.).rgb; float hi=lum(S(uv).rgb)-lum(SL(uv,log2(B)).rgb); hi=floor(hi*7.+.5)/7.; return vec4(clamp(c+hi*uP[3]*.01,0.,1.),1.); }`,
     },

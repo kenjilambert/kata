@@ -35,7 +35,7 @@ import { openDrawCanvas } from '../../ui/drawCanvas.js';
 import { randomSeed } from '../../core/seed.js';
 import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { gradientPreviewBackground } from '../../core/gradient.js';
-import { buildMosaicSvg, closeCycle, seamOf, pickSome, ARRANGES, OFFSETS } from './generator.js';
+import { buildMosaicSvg, closeCycle, cycleOf, seamOf, pickSome, ARRANGES, OFFSETS } from './generator.js';
 import { loadThemes, applyTheme } from '../../core/themes.js';
 import { createPatternShapes, createPatternColors, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createHistory } from '../../ui/history.js';
@@ -135,13 +135,14 @@ const OWN_GRID = 'own';
 // nem dobra a densidade de repente.
 // minArea 0 = só reajusta a proporção mantendo a área que a pessoa escolheu
 // (usado no resize da janela, que não deve inflar uma grade pequena).
-function tilesForFormat(ratio, currentTilesX, currentTilesY, { minArea = MIN_FORMAT_AREA, exact = false } = {}) {
+function tilesForFormat(ratio, currentTilesX, currentTilesY, { minArea = MIN_FORMAT_AREA, exact = false, by = { x: 1, y: 1 } } = {}) {
   const area = Math.max(minArea, currentTilesX * currentTilesY);
   if (exact) {
     // 2:3 sai 2:3: entre as grades que dão a proporção certa, a de tamanho mais perto
     let best = null;
     for (let y = MIN_TILES; y <= MAX_TILES; y++) {
       const x = Math.round(y * ratio);
+      if (x % by.x || y % by.y) continue; // sem emenda: só grades que fecham o desenho
       if (x < MIN_TILES || x > MAX_TILES || Math.abs(x / y / ratio - 1) > 0.011) continue;
       const off = Math.abs(y - Math.sqrt(area / ratio));
       const times = (x * y) / area;
@@ -355,9 +356,8 @@ export const mosaicModule = {
     // inteiros, então a proporção nunca bate exata com a da área livre
     function fitHeight() {
       const vb = preview.querySelector('svg')?.viewBox.baseVal;
-      const wide = window.matchMedia('(min-width: 769px)').matches;
       preview.style.margin = '0 auto';
-      preview.style.maxWidth = wide && vb?.height && !document.fullscreenElement ? `${Math.floor((computeFullBox().h * vb.width) / vb.height)}px` : '';
+      preview.style.maxWidth = vb?.height && !document.fullscreenElement ? `${Math.floor((computeFullBox().h * vb.width) / vb.height)}px` : '';
     }
 
     function shuffle() {
@@ -497,7 +497,7 @@ export const mosaicModule = {
         return { m, p: pickPattern(PATTERN_KEYS), t: pickMotion() };
     };
     const restore = (snap) => {
-      mine.clear();
+      mine.mark();
         const m = snap?.m && typeof snap.m === 'object' ? snap.m : {};
         for (const [k, v] of Object.entries(m)) {
           if (MOSAIC_SKIP.includes(k) || !(k in state)) continue;
@@ -507,6 +507,7 @@ export const mosaicModule = {
         if (!OFFSETS.includes(m.offset)) state.offset = 'none'; // peça de antes da Repetição
         restorePattern(snap?.p);
         restoreMotion(snap?.t);
+        mine.sync();
         buildSidebar();
         render();
     };
@@ -651,6 +652,9 @@ export const mosaicModule = {
       paintOnly();
       // as bolinhas do Tema seguem a cor que está sendo mexida
       if (patternState.themeKey === 'custom' && builtTheme === 'custom') themeSelect.value = 'custom';
+      // somou ou tirou uma cor: o Tema já não é o de fábrica
+      else if (patternState.themeKey !== builtTheme && document.activeElement?.tagName !== 'INPUT') queueMicrotask(() => root.isConnected && buildSidebar());
+      paintMix?.();
       scheduleRender();
     };
     function scheduleRender() {
@@ -759,8 +763,11 @@ export const mosaicModule = {
       if (repeatNote.textContent !== text) repeatNote.textContent = text;
     }
 
+    let gridBefore = null; // colunas e linhas de antes de fechar o ciclo
     function setSeamless(value) {
       if (value) {
+        const whole = closeCycle(state, MAX_TILES);
+        gridBefore = { from: { tilesX: state.tilesX, tilesY: state.tilesY }, to: whole };
         if (state.densityMask.enabled) {
           state.densityMaskBeforeSeamless = {
             source: state.densityMask.source,
@@ -770,6 +777,9 @@ export const mosaicModule = {
           sanitizeDensityMaskForSeamless();
         }
       } else {
+        // ninguém mexeu na grade no meio do caminho: volta a que estava
+        if (gridBefore && gridBefore.to.tilesX === state.tilesX && gridBefore.to.tilesY === state.tilesY) Object.assign(state, gridBefore.from);
+        gridBefore = null;
         if (state.densityMaskBeforeSeamless) {
           Object.assign(state.densityMask, state.densityMaskBeforeSeamless);
           state.densityMaskBeforeSeamless = null;
@@ -798,6 +808,7 @@ export const mosaicModule = {
     }
 
     // guardados pra o resize atualizar a grade sem reconstruir o painel
+    let paintMix = null; // o máximo das misturas muda com as formas e as cores
     let columnsSlider = null;
     let rowsSlider = null;
 
@@ -829,7 +840,7 @@ export const mosaicModule = {
             const box = computeFullBox();
             ratio = box.w / box.h;
           }
-          const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY, { exact: value !== 'full' });
+          const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY, { exact: value !== 'full', by: state.seamless ? cycleOf(state) : undefined });
           state.tilesX = tilesX;
           state.tilesY = tilesY;
           rememberFullRatio(ratio);
@@ -847,11 +858,12 @@ export const mosaicModule = {
         state.format = OWN_GRID;
         framePicker.setValue('');
       };
+      // sem emenda, a grade anda de ciclo em ciclo
+      const by = state.seamless ? cycleOf(state) : { x: 1, y: 1 };
+      const span = (k) => ({ min: Math.ceil(MIN_TILES / k) * k, max: Math.floor(MAX_TILES / k) * k, step: k });
       columnsSlider = createSlider({
         label: t('mosaicColumnsLabel'),
-        min: MIN_TILES,
-        max: MAX_TILES,
-        step: 1,
+        ...span(by.x),
         value: state.tilesX,
         formatValue: (v) => `${v}`,
         onChange: (value) => {
@@ -862,9 +874,7 @@ export const mosaicModule = {
       });
       rowsSlider = createSlider({
         label: t('mosaicRowsLabel'),
-        min: MIN_TILES,
-        max: MAX_TILES,
-        step: 1,
+        ...span(by.y),
         value: state.tilesY,
         formatValue: (v) => `${v}`,
         onChange: (value) => {
@@ -880,6 +890,7 @@ export const mosaicModule = {
         onChange: (value) => {
           state.arrange = value;
           render();
+          if (state.seamless) buildSidebar();
         },
       }).el;
       const count = (key, label, max, first) =>
@@ -902,6 +913,7 @@ export const mosaicModule = {
         onChange: (value) => {
           state.offset = value;
           render();
+          if (state.seamless) buildSidebar();
         },
       }).el;
       const gridElements = [arrangeEl, offsetEl, columnsSlider.el, rowsSlider.el, count('cells', 'mosaicCells', MAX_CELLS, 'mosaicAsTile')];
@@ -941,22 +953,31 @@ export const mosaicModule = {
       // escala pra cima ou pra baixo o fillDensity já configurado no
       // Azulejo, uniformemente em todo tile; o gradiente (se ligado) varia
       // em cima dessa base, não substitui ela.
+      const mixBox = document.createElement('div');
+      mixBox.className = 'mo-mix';
       const densityElements = [
         createSlider({
           label: t('mosaicUniformDensityLabel'),
           min: 0,
-          max: 200,
+          max: pattern.fillDensity >= 1 ? 100 : 200, // já cheio: não há o que encher
           step: 1,
-          value: Math.round(state.uniformDensity * 100),
+          def: 100,
+          value: Math.round(Math.min(state.uniformDensity, pattern.fillDensity >= 1 ? 1 : 2) * 100),
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
             state.uniformDensity = value / 100;
             scheduleRender();
           },
         }).el,
-        count('shapeCount', 'mosaicShapeCount', Math.max(1, (pattern.shapesAllowed?.length || 1) - 1), 'mosaicEvery'),
-        count('tileColors', 'mosaicTileColors', Math.max(1, (pattern.colors?.length || 1) - 1), 'mosaicEvery'),
+        mixBox,
       ];
+      paintMix = () =>
+        mixBox.replaceChildren(
+          // com uma forma ou uma cor só não há mistura pra contar
+          ...(pattern.shapesAllowed?.length > 1 ? [count('shapeCount', 'mosaicShapeCount', pattern.shapesAllowed.length - 1, 'mosaicEvery')] : []),
+          ...(pattern.colors?.length > 1 ? [count('tileColors', 'mosaicTileColors', pattern.colors.length - 1, 'mosaicEvery')] : [])
+        );
+      paintMix();
       sidebar.appendChild(createSection(t('mosaicDensitySection'), densityElements, { id: 'ms-density' }));
 
       const maskElements = [];
@@ -1172,6 +1193,7 @@ export const mosaicModule = {
         if (small.matches) seamlessElements.push(repeatPreviewWrap);
         seamlessElements.push(aiHint);
       }
+      repeatNote.dataset.keep = ''; // desligado, o aviso continua dizendo se já repete
       seamlessElements.splice(1, 0, repeatNote);
       sayRepeat();
       sidebar.appendChild(createSection(t('mosaicSeamlessSectionTitle'), seamlessElements, { id: 'ms-seam', lead: true }));
@@ -1182,16 +1204,17 @@ export const mosaicModule = {
       themeSelect = createPatternTheme({ themes, onChange: () => (paintOnly(), render(), buildSidebar()) });
       destroyTheme = themeSelect.destroy;
       sidebar.appendChild(createSection(t('themeSectionTitle'), [themeSelect.el], { id: 'theme' }));
-      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: () => ((lentHand = false), scheduleRender()) })], { id: 'shapes' }));
+      sidebar.appendChild(createSection(t('shapesSection'), [createPatternShapes({ onChange: () => ((lentHand = false), paintMix?.(), scheduleRender()) })], { id: 'shapes' }));
       sidebar.appendChild(createSection(t('colorsSection'), createPatternColors({ onChange: recolored, onRebuild: buildSidebar }), { id: 'colors' }));
       sidebar.appendChild(createPatternHarmonySection({ onChange: recolored, onRebuild: buildSidebar }));
       sidebar.appendChild(createLooseSection({ changed: scheduleRender, rebuild: buildSidebar, options: { collapsed: !looseOpen, onToggleCollapse: (v) => (looseOpen = !v) } }));
       sidebar.appendChild(motion.section());
+      const clearOnly = (el) => ((el.dataset.clear = '1'), el);
       exportSection = createExportSection({
         ratio: sheetRatio,
         fixed: printNote,
         extra: [
-          createToggleSwitch({ label: t('transparentBgLabel'), value: !!pattern.transparentBg, onChange: (v) => ((pattern.transparentBg = v), scheduleRender(), history.recordSoon?.()) }).el,
+          clearOnly(createToggleSwitch({ label: t('transparentBgLabel'), value: !!pattern.transparentBg, onChange: (v) => ((pattern.transparentBg = v), scheduleRender(), history.recordSoon?.()) }).el),
           ...printControls(),
         ],
         video: motion.isOn(),
@@ -1302,8 +1325,10 @@ export const mosaicModule = {
         if (state.format !== 'full' || !root.isConnected) return;
         const box = computeFullBox();
         const ratio = box.w / box.h;
-        const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY);
         rememberFullRatio(ratio);
+        // voltou pra aba (ou abriu o que estava salvo): a grade que já cabe fica
+        if (Math.abs(state.tilesX - state.tilesY * ratio) <= 0.75 || Math.abs(state.tilesY - state.tilesX / ratio) <= 0.75) return render();
+        const { tilesX, tilesY } = tilesForFormat(ratio, state.tilesX, state.tilesY);
         state.tilesX = tilesX;
         state.tilesY = tilesY;
         history.amend();

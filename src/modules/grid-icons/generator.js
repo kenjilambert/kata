@@ -182,10 +182,13 @@ function detailMultiplierFor(ring, maxRing, detailGradient) {
 }
 
 // Silhueta invertida = cor do fundo do tema sobre a "tinta". Tema escuro sobre
-// preto não se lê, então aí a tinta vira creme. Vale pro Azulejo e pro Mosaico.
+// preto não se lê: aí a peça é creme e o fundo, preto. Vale pro Azulejo e pro Mosaico.
 export function invertedSilhouetteInk(background) {
+  return '#000000';
+}
+function invertedSilhouetteShape(background) {
   const ratio = contrastRatio(background || '#000000', '#000000');
-  return Number.isFinite(ratio) && ratio < 3 ? '#f1eec0' : '#000000';
+  return Number.isFinite(ratio) && ratio < 3 ? '#f1eec0' : background;
 }
 
 const DEFAULT_APPEARANCE = { transparentBackground: false, silhouette: false, invert: false, inkColor: '#000000' };
@@ -262,7 +265,7 @@ export function buildIconGrid({
   }
 
   function resolveCellColor(pickedColor) {
-    if (silhouette) return invert ? background : inkColor;
+    if (silhouette) return invert ? invertedSilhouetteShape(background) : inkColor;
     return invert ? invertHex(pickedColor) : pickedColor;
   }
 
@@ -644,16 +647,25 @@ export function renderGridToSvg({
           // canto compartilhado — aninhar dois clips (topo E esquerda) já
           // faz a interseção certa sozinho.
           const band = Math.max(1, localOutlineWidthPx * 1.5);
+          // onde a faixa começa e acaba, na beirada e do lado de dentro: nas pontas passa
+          // o traço do lado vizinho (reto) ou o da diagonal que chega no canto (inclinado)
+          const ends = (side, gone) => {
+            if (gone) return [0, 0];
+            if (covers(cell.shape, side, cell.orientation)) return [localOutlineWidthPx, localOutlineWidthPx];
+            return [localOutlineWidthPx * 1.42, localOutlineWidthPx * 1.42 + band];
+          };
+          const far = (v) => cellBoxSize - v;
           if (suppressed.top) {
             const id = `cell-edge-hole-${globalClipCounter++}`;
-            const bandRect = `M 0 0 H ${cellBoxSize} V ${band} H 0 Z`;
-            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" fill-rule="evenodd" /></clipPath>\n`;
+            // sem as pontas: ali passa o traço do lado, que tem que chegar até a borda
+            const bandRect = ((a, b) => `M ${a[0]} 0 L ${far(b[0])} 0 L ${far(b[1])} ${band} L ${a[1]} ${band} Z`)(ends('left', suppressed.left), ends('right'));
+            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" clip-rule="evenodd" fill-rule="evenodd" /></clipPath>\n`;
             strokeGroup = `<g clip-path="url(#${id})">${strokeGroup}</g>`;
           }
           if (suppressed.left) {
             const id = `cell-edge-hole-${globalClipCounter++}`;
-            const bandRect = `M 0 0 V ${cellBoxSize} H ${band} V 0 Z`;
-            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" fill-rule="evenodd" /></clipPath>\n`;
+            const bandRect = ((a, b) => `M 0 ${a[0]} L 0 ${far(b[0])} L ${band} ${far(b[1])} L ${band} ${a[1]} Z`)(ends('top', suppressed.top), ends('bottom'));
+            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" clip-rule="evenodd" fill-rule="evenodd" /></clipPath>\n`;
             strokeGroup = `<g clip-path="url(#${id})">${strokeGroup}</g>`;
           }
         }

@@ -14,12 +14,13 @@ import { t } from './i18n.js';
 // isPatternStateInitialized()/markPatternStateInitialized() abaixo. Sem essa
 // trava, remontar o Azulejo (ex.: voltar da aba Mosaico) reaplicaria o tema
 // padrão por cima de qualquer customização já feita.
+/** Os números de fábrica: pra onde a seta de voltar leva. */
+export const PATTERN_START = { resolution: 6, fillDensity: 0.7, subdivisionChance: 0.15, strokeOutlineWidth: 2, gradientFillAngle: 45, grainIntensity: 0.6, grainSize: 0.5 };
+
 export const patternState = {
+  ...PATTERN_START,
   themeKey: null,
   seed: randomSeed(),
-  resolution: 6,
-  fillDensity: 0.7,
-  subdivisionChance: 0.15,
   detailGradient: 'uniform',
   // fill e stroke são independentes (tipo Illustrator/Figma): dá pra ter só
   // fill, só stroke, ou os dois juntos — nunca os dois desligados ao mesmo
@@ -32,13 +33,11 @@ export const patternState = {
   // (não proporcional à célula, ao contrário de strokeWidth acima, que também
   // é usado como espessura GEOMÉTRICA de formas como cruz/anel/xis) — assim
   // o traço parece do mesmo tamanho em qualquer resolução de grade.
-  strokeOutlineWidth: 2,
   // degradê interno: UMA receita só (lista de stops posição+cor, tipo editor
   // de degradê do Photoshop), a MESMA aplicada em toda forma preenchida —
   // não confundir com densityGradient/gradientDirection abaixo, que varia
   // QUANTIDADE de forma pela grade, não a cor de dentro de cada uma.
   gradientFillEnabled: false,
-  gradientFillAngle: 45,
   gradientStops: [
     { position: 0, color: '#c1502e' },
     { position: 1, color: '#e0a458' },
@@ -46,8 +45,6 @@ export const patternState = {
   // grão granulado por cima do degradê interno (filtro SVG feTurbulence,
   // multiply blend, cor livre — preto por padrão)
   grainEnabled: false,
-  grainIntensity: 0.6,
-  grainSize: 0.5,
   grainColor: '#000000',
   rotation: 0,
   // peças soltas (core/loose.js): só o que saiu do padrão

@@ -33,10 +33,21 @@ function iconOnly(item, svg, className) {
 const FOLD = 'kata-dock-folded';
 const CHEVRON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let folded = false;
+const lowScreen = () => innerHeight < 1000 && innerWidth > 768;
 try {
   // tela baixa de notebook: abre dobrada, com PNG e Vídeo à mão. Quem já escolheu, manda
-  folded = (localStorage.getItem(FOLD) ?? (innerHeight < 1000 && innerWidth > 768 ? '1' : '0')) === '1';
+  folded = (localStorage.getItem(FOLD) ?? (lowScreen() ? '1' : '0')) === '1';
 } catch {}
+// girou o tablet ou mudou a janela: sem escolha guardada, a conta é refeita
+let repaint = null;
+addEventListener('resize', () => {
+  try {
+    if (localStorage.getItem(FOLD) !== null) return;
+  } catch {}
+  if (folded === lowScreen()) return;
+  folded = lowScreen();
+  repaint?.();
+});
 function foldButton(dock) {
   const w = { save: pick(['Salvar e baixar', 'Save and download']), open: pick(['Abrir', 'Open']), fold: pick(['Recolher', 'Fold']) };
   const btn = document.createElement('button');
@@ -67,6 +78,7 @@ function foldButton(dock) {
     btn.focus();
   });
   paint();
+  repaint = () => dock.isConnected && paint();
   return btn;
 }
 const elOf = (x) => x?.el ?? x;

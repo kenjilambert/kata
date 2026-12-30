@@ -1,5 +1,5 @@
 // Todo o texto da aba Dataviz, nas duas línguas.
-import { getLang, words, pick } from '../../core/i18n.js';
+import { getLang, words, pick, forTouch } from '../../core/i18n.js';
 
 export const L = {
   pt: {
@@ -79,6 +79,10 @@ export const L = {
     table: 'Table', asText: 'Text', use: 'Use this data', cancel: 'Cancel', addRow: 'Add row', addCol: 'Add column', dropRow: 'Remove row', dropCol: 'Remove column', t_text: 'Text', t_num: 'Numeric', t_date: 'Date', first: 'Showing the first {n} rows. The other {m} stay in the table.', pasteHere: 'Paste a table from Excel, Google Sheets or a CSV here.', noTable: "Can't find a table here yet.",
   },
 };
+forTouch(L, {
+  pt: { oneText: 'Pra mudar um texto só, toque nele no canvas.' },
+  en: { oneText: 'To change just one, tap it on the canvas.' },
+});
 export const tl = (k, more = {}) => {
   let s = words(L)[k] ?? k;
   for (const [a, b] of Object.entries(more)) s = s.replace(`{${a}}`, b);

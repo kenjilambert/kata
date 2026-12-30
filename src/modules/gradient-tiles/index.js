@@ -38,6 +38,7 @@ import { KINDS, LOOK_IDS, meshOf, cleanMesh, lookOf, rollMesh, scatter, shuffleC
 import { createMeshEdit } from './meshEdit.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
+import { fitPreview } from '../../ui/fillFormat.js';
 
 const L = {
   pt: {
@@ -205,6 +206,9 @@ function cleanGradientLink(snap, themes) {
   };
 }
 
+const MESH_LOOK = ['smooth', 'soft', 'turbulence', 'contrast'];
+const meshSet = { smooth: true, soft: true, turbulence: 0, contrast: 1 };
+let beforeMesh = null; // o que o Mesh trocou ao entrar pela primeira vez, pra devolver na saída
 const FRESH = structuredClone(gradientState); // o começo da aba, de onde todo preset pronto parte
 let cleanupLang = null;
 let cleanupThemeSelect = null;
@@ -301,6 +305,8 @@ export const gradientTilesModule = {
       // volta pro width:100% do CSS e quem manda na largura é o layout.
       previewWrap.style.width = '';
       previewWrap.style.height = '';
+      previewWrap.style.aspectRatio = '';
+      previewWrap.style.maxWidth = '';
       // tecla F: a caixa é a tela inteira
       if (document.fullscreenElement === previewWrap) return { w: window.innerWidth, h: window.innerHeight };
       void stage.offsetWidth; // força o reflow antes de ler as medidas
@@ -367,18 +373,19 @@ export const gradientTilesModule = {
         previewWrap.style.width = '';
         previewWrap.style.height = '';
         previewWrap.style.aspectRatio = `${cols} / ${rows}`;
-        const maxWidthFromHeight = window.innerHeight * 0.78 * (cols / rows);
-        previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
+        // cabe na largura e na altura livres do palco
+        fitPreview(stage, previewWrap, cols / rows);
       }
     }
 
     // histórico: cada ajuste vira uma versão (Voltar/Avançar + miniaturas)
     const capture = () => ({ g: structuredClone(gradientState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      mine.clear();
+      mine.mark();
       // peça de antes do mesh não traz os pontos nem o liso
       if (snap?.g && typeof snap.g === 'object') Object.assign(gradientState, FINISH_ZERO, { smooth: false, secs: LOOP_SECONDS, meshSoft: TONE.meshSoft }, structuredClone(snap.g), { mesh: cleanMesh(snap.g.mesh) });
       restorePattern(snap?.p);
+      mine.sync();
       buildSidebar();
       applyOptions();
     };
@@ -532,10 +539,10 @@ export const gradientTilesModule = {
     function ownEls(G) {
       const row = ([k, min, max, def, unit, on]) => {
         const set = (v) => { G[k] = v; applyOptions(); };
-        if (on != null) return switchOne('gradient-tiles:' + k, { label: tl(k), min, max, unit, def: 0, start: on }, () => G[k], (v) => (G[k] = v), applyOptions);
+        if (on != null) return switchOne('gradient-tiles:' + k, { label: tl(k), min, max, unit, def: 0, start: on, home: def || on }, () => G[k], (v) => (G[k] = v), applyOptions);
         return (unit === '°' ? createDial : createSlider)({ label: tl(k), min, max, step: 1, def, value: G[k], formatValue: (v) => v + unit, onChange: set }).el;
       };
-      const pickOne = (k, list, pre) => createSegmented({ label: tl(k), options: list.map((v) => ({ value: v, label: tl(pre + v) })), value: G[k], onChange: (v) => { history.record(); G[k] = v; applyOptions(); } }).el;
+      const pickOne = (k, list, pre) => createSegmented({ label: tl(k), options: list.map((v) => ({ value: v, label: tl(pre + v) })), value: G[k], onChange: (v) => { history.record(); G[k] = v; if (k === 'mKind') buildSidebar(); applyOptions(); } }).el;
       return [...(G.form === 'mist' ? [pickOne('mKind', MIST, 'mk_')] : []), ...KNOBS[G.form].map(row), ...(G.form === 'mist' ? [pickOne('mBlend', BLEND, 'mb_')] : [])];
     }
 
@@ -575,7 +582,7 @@ export const gradientTilesModule = {
       const p = G.mesh[i];
       const mine = [];
       if (p) {
-        const live = (key, label, min, max, get, set, unit) => (unit === '°' ? createDial : createSlider)({ label: tl(label), min, max, step: 1, value: get(p[key]), formatValue: (v) => v + unit, onChange: (v) => ((p[key] = set(v)), applyOptions()) }).el;
+        const live = (key, label, min, max, get, set, unit) => (unit === '°' ? createDial : createSlider)({ label: tl(label), min, max, step: 1, value: get(p[key]), def: get(p[key]), formatValue: (v) => v + unit, onChange: (v) => ((p[key] = set(v)), applyOptions()) }).el;
         const inks = document.createElement('div');
         inks.className = 'gm-inks';
         [...G.colors.map((c, n) => [n, c.color]), [-1, patternState.background]].forEach(([n, hex]) => {
@@ -604,7 +611,7 @@ export const gradientTilesModule = {
         hint,
         ...mine,
         createSegmented({ label: tl('addKnot'), options: KINDS.map((v) => ({ value: v, label: '+ ' + tl(v) })), value: '', onChange: (k) => meshEdit.add({ k, x: 0.2 + Math.random() * 0.6, y: 0.2 + Math.random() * 0.6, c: G.mesh.length % Math.max(1, G.colors.length), a: Math.floor(Math.random() * 360), l: k === 'beam' ? 0.12 : 0.28 }) }).el,
-        createSlider({ label: tl('meshSoft'), min: 0, max: 100, step: 1, value: Math.round(G.meshSoft * 100), formatValue: (v) => v + '%', onChange: (v) => ((G.meshSoft = v / 100), applyOptions()) }).el,
+        createSlider({ label: tl('meshSoft'), min: 0, max: 100, step: 1, value: Math.round(G.meshSoft * 100), def: Math.round(FRESH.meshSoft * 100), formatValue: (v) => v + '%', onChange: (v) => ((G.meshSoft = v / 100), applyOptions()) }).el,
         createSegmented({ label: tl('look'), options: LOOK_IDS.map((v) => ({ value: v, label: tl('l_' + v) })), value: '', onChange: (v) => { history.record(); G.mesh = lookOf(v); meshEdit.choose(-1); again(); } }).el,
         row(btn(tl('swap'), () => ((G.mesh = shuffleColors(G.mesh, Math.random)), again())), btn(tl('spread'), () => ((G.mesh = scatter(G.mesh, Math.random, 0.3)), again()))),
         btn(tl('fromPhoto'), () => photoIn.click()),
@@ -758,6 +765,7 @@ export const gradientTilesModule = {
         max: 96,
         step: 1,
         value: gradientState.resolution,
+        def: FRESH.resolution,
         formatValue: (v) => {
           const { cols, rows } = framedGridDims(v, currentRatio());
           return `${cols}×${rows}`;
@@ -807,13 +815,13 @@ export const gradientTilesModule = {
       const G = gradientState;
       // zero é desligado: a linha é uma chave, e o controle abre com ela ligada
       const some = (key, max, start) => switchOne('gradient-tiles:' + key, { label: tl(key), min: 0, max, unit: '%', def: 0, start }, () => Math.round(G[key] * 100), (v) => (G[key] = v / 100), applyOptions);
-      const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(G[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { G[key] = v / 100; applyOptions(); }, ...more }).el;
-      const whole = (key, min, max, formatValue = String) => createSlider({ label: tl(key), min, max, step: 1, value: G[key], formatValue, onChange: (v) => { G[key] = v; applyOptions(); } }).el;
+      const pct = (key, min, max, more = {}) => createSlider({ label: tl(key), min, max, step: 1, value: Math.round(G[key] * 100), def: Math.round(FRESH[key] * 100), formatValue: (v) => `${v}%`, onChange: (v) => { G[key] = v / 100; applyOptions(); }, ...more }).el;
+      const whole = (key, min, max, formatValue = String) => createSlider({ label: tl(key), min, max, step: 1, value: Math.max(min, G[key]), def: Math.max(min, FRESH[key]), formatValue, onChange: (v) => { G[key] = v; applyOptions(); } }).el;
       // fora das manchas, o tamanho delas só conta quando elas entortam a forma
       let scaleRow = null;
       const showScale = () => (scaleRow.hidden = ['bars', 'mist'].includes(G.form) || (!['cloud', 'blocks'].includes(G.form) && !G.turbulence));
       const gradientElements = [
-        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; if (v === 'mesh' && !G.mesh.length) Object.assign(G, { mesh: lookOf('beams'), smooth: true, soft: true, turbulence: 0, contrast: 1 }); buildSidebar(); applyOptions(); } }).el,
+        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; if (beforeMesh && v !== 'mesh') (MESH_LOOK.every((k) => G[k] === meshSet[k]) && Object.assign(G, beforeMesh)), (beforeMesh = null); if (v === 'mesh' && !G.mesh.length) (beforeMesh = Object.fromEntries(MESH_LOOK.map((k) => [k, G[k]]))), Object.assign(G, { mesh: lookOf('beams'), smooth: true, soft: true, turbulence: 0, contrast: 1 }); buildSidebar(); applyOptions(); } }).el,
         ...(own ? ownEls(G) : []),
         !own && createToggleSwitch({ label: tl('smoothOn'), value: G.smooth, onChange: (v) => { history.record(); G.smooth = v; buildSidebar(); applyOptions(); } }).el,
         ...(own || ['cloud', 'mesh'].includes(G.form) ? [] : [whole('bands', 1, 40)]),
@@ -834,18 +842,24 @@ export const gradientTilesModule = {
         }).el),
         !['bars', 'mist'].includes(G.form) && switchOne('gradient-tiles:turbulence', { label: t('gradientTurbulenceLabel'), min: 0, max: 400, unit: '%', def: 0, start: 50, home: 50 }, () => Math.round(gradientState.turbulence * 100), (v) => (gradientState.turbulence = v / 100), () => (showScale(), applyOptions())),
         // no círculo não há lado: girar não muda nada
-        ...(['circle', 'mesh', 'bars', 'blocks'].includes(G.form) ? [] : [createDial({
+        ...(['circle', 'mesh', 'bars', 'blocks'].includes(G.form) || (G.form === 'mist' && G.mKind === 'ring') ? [] : [createDial({
           label: G.form === 'mist' ? tl('mLit') : t('gradientDirectionLabel'),
           min: 0,
           max: 359,
           step: 1,
           value: gradientState.direction,
+          def: FRESH.direction,
           onChange: (value) => {
             gradientState.direction = value;
             applyOptions();
           },
         }).el]),
       ].filter(Boolean);
+      if (!['cloud', 'blocks'].includes(G.form)) {
+        // aparece e some com a Turbulência: embaixo dela, pra não empurrar o slider na mão
+        gradientElements.splice(gradientElements.indexOf(scaleRow), 1);
+        gradientElements.push(scaleRow);
+      }
       showScale();
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
       sidebar.appendChild(createSection(tl('motion'), [
@@ -868,7 +882,7 @@ export const gradientTilesModule = {
       if (!['bars', 'mist'].includes(G.form)) sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
         pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}` }),
-        ...(own || G.form === 'mesh' ? [] : [whole('levels', 0, 12, (v) => (v < 2 ? tl('smooth') : String(v)))]),
+        ...(own || G.form === 'mesh' ? [] : [whole('levels', 1, 12, (v) => (v < 2 ? tl('smooth') : String(v)))]),
         ...(plain ? [] : [some('jitter', 200, 40), pct('minSize', 0, 100), some('empty', 95, 25)]),
         ...(own || G.form === 'mesh' ? [] : [whole('colorLoop', 1, 12)]),
         ...(plain ? [] : [createToggleSwitch({ label: tl('flip'), value: G.flip, onChange: (v) => { G.flip = v; applyOptions(); } }).el]),
@@ -923,7 +937,7 @@ export const gradientTilesModule = {
           flashExportSuccess(svgButton.el);
         },
       });
-      const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => LOOP_SECONDS } });
+      const dock = createDock({ history, preset: mine.select(), presetName: mine.nameField(), savePreset: mine.saveButton(), deletePreset: mine.deleteButton(), lucky: luckyButton, make: [mixButton, freezeButton], other: [svgButton, gifButton], png: pngButton, video: loopButton, studio: { still: (long) => eng.exportPNG(long), canvas: () => canvas, seconds: () => gradientState.secs } });
       sidebar.appendChild(dock);
       exportSection = createExportSection({ ratio: currentRatio, video: true, toTexture: (long) => eng.exportPNG(long), clear: true, extra: [recordButton.el], seconds: () => gradientState.secs, length: [gradientState.secs, (v) => ((gradientState.secs = v), history.recordSoon())] });
       sidebar.appendChild(exportSection.el);
@@ -955,7 +969,7 @@ export const gradientTilesModule = {
     // listener de window sobrevive à troca de aba se ninguém tirar.
     let resizeRaf = null;
     const onResize = () => {
-      if (gradientState.format === 'full') relayout();
+      relayout(); // formato fixo também depende da altura da janela
     };
     const relayout = () => {
       if (resizeRaf != null) return;

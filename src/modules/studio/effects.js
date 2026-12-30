@@ -267,15 +267,16 @@ export const EFFECTS = [
 
   // ---- do Kata: a foto cruzada com o que as outras abas fazem ----
   {
-    id: 'tiles', g: 'kata', n: ['Azulejo da foto', 'Photo tiles'], points: true, mip: true, icons: true, ramp: 'order',
+    id: 'tiles', g: 'kata', n: ['Azulejo da foto', 'Photo tiles'], points: true, mip: true, even: true, icons: true, ramp: 'order',
     p: [n('count', 'Peças na largura', 'Tiles across', 1, 24, 1, 5, 3, 10), n('depth', 'Subdivisões', 'Subdivisions', 0, 4, 1, 3, 1, 4), r('detail', 'Divide no detalhe', 'Split on detail', 0, 100, 5, 70, '%', 40, 85), s('fill', 'Dentro da peça', 'Inside the tile', [['Cores do tema', 'Theme colors'], ['Foto e cor', 'Photo and color'], ['Foto e zoom', 'Photo and zoom']], 0), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), b('turn', 'Girar formas', 'Rotate shapes', 1), d()],
     show: { order: (v) => v.fill < 2, detail: (v) => v.depth > 0 },
-    glsl: `vec4 fx(vec2 uv){
+    glsl: `#define EV(u,l) textureLod(uAux,u,max(0.,(l)+ez))
+    vec4 fx(vec2 uv){ vec2 es=vec2(textureSize(uAux,0)); float ez=.5*log2(es.x*es.y/(uRes.x*uRes.y));
       float s=uRes.x/uP[0], sd=uP[6]*2.7; vec2 px=vec2(uv.x,1.-uv.y)*uRes, id=floor(px/s); float K=0.;
-      for(int k=0;k<4;k++){ if(k>=int(uP[1])||s<uU*7.) break; id=floor(px/s); vec2 c=(id+.5)*s; float l=max(0.,log2(s*.5)), hi=0., lo=1.;
-        for(int j=0;j<4;j++){ vec2 q=c+vec2((j&1)==0?-.25:.25,j<2?-.25:.25)*s; float t=lum(SL(vec2(q.x,uRes.y-q.y)/uRes,l).rgb); hi=max(hi,t); lo=min(lo,t); }
+      for(int k=0;k<4;k++){ if(k>=int(uP[1])||s<uU*7.) break; id=floor(px/s); vec2 c=(id+.5)*s; float l=log2(s*.5), hi=0., lo=1.;
+        for(int j=0;j<4;j++){ vec2 q=c+vec2((j&1)==0?-.25:.25,j<2?-.25:.25)*s; float t=lum(EV(vec2(q.x,uRes.y-q.y)/uRes,l).rgb); hi=max(hi,t); lo=min(lo,t); }
         if(hi-lo+(hash(id*1.31+sd+K)-.5)*.08<.45*pow(1.-uP[2]*.01,1.7)+.02) break; s*=.5; K+=1.; }
-      id=floor(px/s); vec2 g=fract(px/s)-.5; g.y=-g.y; vec2 cc=(id+.5)*s; vec2 cu=vec2(cc.x,uRes.y-cc.y)/uRes; float lv=max(0.,log2(s)); vec3 m=SL(cu,lv).rgb; float t=lum(m);
+      id=floor(px/s); vec2 g=fract(px/s)-.5; g.y=-g.y; vec2 cc=(id+.5)*s; vec2 cu=vec2(cc.x,uRes.y-cc.y)/uRes; float lv=max(0.,log2(s)); vec3 m=EV(cu,log2(s)).rgb; float t=lum(m);
       int R=max(2,uRn); float x=clamp(t*1.04-.02+uMv*.12*sin(uPh+hash(id)*6.28),0.,.999)*float(R-1); int i=int(x); float fr=x-float(i);
       // a forma que cobre o tanto de tinta que o tom pede
       int L=0; float bd=9.; for(int j=0;j<16;j++){ if(j>=uIn) break; float w=abs(uCov[j]-fr)+hash(id+float(j)*7.1+sd+K)*.42; if(w<bd){bd=w;L=j;} }

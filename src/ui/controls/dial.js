@@ -23,6 +23,9 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     v = Math.round(v / step) * step;
     if (round) while (v > max) v -= 360;
     if (round) while (v < min) v += 360;
+    // meia volta (0 a 180): do outro lado do círculo a reta é a mesma
+    if (!round && max - min === 180) while (v > max) v -= 180;
+    if (!round && max - min === 180) while (v < min) v += 180;
     return Math.min(max, Math.max(min, v));
   };
   const put = (v) => {
@@ -32,6 +35,25 @@ export function createDial({ label, min, max, step = 1, value, def, onChange }) 
     paint(v);
     onChange?.(v);
   };
+  // tocar no nome não é apontar: o ângulo só muda na bolinha, no número ou puxando
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.rs-side, .rs-input, .dial-face')) return;
+    e.stopImmediatePropagation();
+    const from = { x: e.clientX, y: e.clientY, v: now, on: false, id: e.pointerId };
+    const move = (m) => {
+      if (m.pointerId !== from.id) return;
+      const dx = m.clientX - from.x;
+      if (!from.on && (Math.abs(dx) < 5 || Math.abs(dx) <= Math.abs(m.clientY - from.y))) return;
+      if (!from.on) (el.setPointerCapture?.(from.id), (from.on = true), el.classList.add('dragging'));
+      put(fit(from.v + (dx / 2) * (m.shiftKey ? 0.2 : 1)));
+    };
+    const stop = (m) => {
+      if (m.type === 'pointercancel' && from.on) put(from.v);
+      el.classList.remove('dragging');
+      for (const [k, f] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]]) removeEventListener(k, f, true);
+    };
+    for (const [k, f] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]]) addEventListener(k, f, true);
+  }, true);
   let held = null;
   const angle = (e) => {
     const r = face.getBoundingClientRect();

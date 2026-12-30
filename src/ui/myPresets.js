@@ -12,6 +12,8 @@ const L = {
 };
 const tl = (k) => words(L)[k];
 
+const kept = new Map(); // o escolhido de cada aba, enquanto a página está aberta
+
 /**
  * @param {object} o
  * @param {string} o.id
@@ -27,7 +29,17 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
   const key = `kata.presets.${id}`;
   const ready = (wear && READY[id]) || [];
   let list = [];
-  let sel = '';
+  let sel = kept.get(id) || '';
+  // que preset valia em cada ponto do desfazer
+  const trail = [];
+  const shot = () => {
+    try {
+      return JSON.stringify(capture());
+    } catch {
+      return '';
+    }
+  };
+  const pin = () => (trail.push([shot(), sel]), trail.length > 40 && trail.shift(), kept.set(id, sel));
   try {
     const v = box ? box.load() : JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(v)) list = v.filter((p) => p && typeof p.name === 'string' && p.snap && typeof p.snap === 'object');
@@ -51,23 +63,34 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
   function apply(v) {
     const r = /^r:/.test(v) && ready.find(([k]) => `r:${k}` === v);
     if (r) {
+      pin();
       before();
       wear(structuredClone(r));
       sel = v;
+      pin();
       rebuild();
       return true;
     }
     const p = at(v);
     if (!p) return ((sel = ''), false);
+    pin();
     before();
     restore(structuredClone(p.snap));
     sel = v;
+    pin();
     rebuild();
     return true;
   }
   return {
     options: own,
-    clear: () => (sel = ''), // Sorte, Voltar: já não é o preset escolhido
+    clear: () => (pin(), (sel = ''), kept.set(id, '')), // Sorte: já não é o preset escolhido
+    mark: pin, // antes de desfazer: guarda o nome do que está na tela
+    // desfez ou refez: o nome volta pro que valia ali
+    sync() {
+      const now = shot();
+      const at = trail.findLast(([s]) => s === now);
+      if (at) ((sel = at[1]), kept.set(id, sel));
+    },
     snap: (v) => at(v)?.snap, // pra miniatura
     apply, // false: não é um dos meus
     get value() {

@@ -275,7 +275,10 @@ export function createHandles({ stage, wrap, ratio, get, set, commit, keys, bar,
     const ys = corner.map((p) => p[1]);
     const bw = bar.offsetWidth;
     const left = window.innerWidth > 768 ? 60 : 6; // as ferramentas ficam desse lado
-    const mid = Math.max(bw / 2 + left, Math.min(s.width - bw / 2 - 6, (Math.min(...xs) + Math.max(...xs)) / 2));
+    // com os Nós ao lado, a barra para antes deles
+    const nd = root.parentElement.querySelector(':scope > .ph-nodes');
+    const room = nd && root.parentElement.classList.contains('nd-side') ? nd.getBoundingClientRect().left - s.left : s.width;
+    const mid = Math.max(bw / 2 + 6, Math.min(Math.max(bw / 2 + left, room - bw / 2 - 6), (Math.min(...xs) + Math.max(...xs)) / 2));
     const top = Math.max(root.parentElement.classList.contains('has-ruler') ? 28 : 6, Math.min(s.height - bar.offsetHeight - 2, Math.min(...ys) - bar.offsetHeight - 26));
     bar.style.transform = `translate(${mid - bw / 2}px, ${top}px)`;
     body.setAttribute('aria-label', o.name);

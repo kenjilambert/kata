@@ -57,6 +57,7 @@ export function createDataEngine(canvas) {
   let last = 0;
   let job = null;
   let small = null; // acabamento das miniaturas
+  let pulse = null; // a última resposta de alive()
   let onMiss = null;
   let onGeo = null;
   let fetching = false;
@@ -493,6 +494,31 @@ export function createDataEngine(canvas) {
       return [(b[0] - a[0]) / page.W, (b[1] - a[1]) / page.H];
     },
     /** Miniatura de outro gráfico com os mesmos dados. */
+    /** A Textura viva mexe em alguma coisa neste gráfico? Desenha pequeno em dois momentos e compara. */
+    alive(measureArt = false) {
+      // três ficam paradas sem acabamento por cima
+      if (['helix', 'strips', 'sorted'].includes(o?.chart) && !finishOn(o)) return false;
+      // as outras peças de arte se mexem e custam caro pra desenhar duas vezes
+      if (!o?.table?.rows?.length || (CHARTS[o.chart]?.art && !measureArt) || (finishOn(o) && !measureArt)) return true;
+      const mark = [key, o.fill, o.cells, o.photoUrl, o.space?.on].join('|');
+      if (pulse?.mark === mark) return pulse.on;
+      const art = !!CHARTS[o.chart]?.art;
+      const c = document.createElement('canvas');
+      c.width = 260;
+      c.height = Math.max(2, Math.round(260 / o.ratio));
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const shot = (beat) => {
+        const P = build(o, undefined, art ? beat : null);
+        if (P.miss) return null;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        paint(g, c.width, c.height, o, P, { grow: null, beat, p: 0, art });
+        return g.getImageData(0, 0, c.width, c.height).data;
+      };
+      const [a, b] = [shot(0.12), shot(0.43)];
+      if (!a || !b) return true;
+      pulse = { mark, on: a.some((v, i) => Math.abs(v - b[i]) > 6) };
+      return pulse.on;
+    },
     /** Uma impressão do gráfico com um ajuste trocado: igual quer dizer que nada mudou. */
     sign(more = {}, opts = {}) {
       const q = { ...o, ...more };

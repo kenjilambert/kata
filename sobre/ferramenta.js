@@ -275,7 +275,7 @@ const MAKE = {
       if (!best || s > best.s) best = { rows, tall, s };
     }
     const list = [];
-    if (!best) return { w, h, bg, list };
+    if (!best) return { w, h, bg, list, snap: true };
     const { rows, tall, s } = best;
     let y = (h - tall * s) / 2;
     // canto solto vira curva ou chanfro, ponta vira bola ou losango, e o meio fica cheio
@@ -308,7 +308,7 @@ const MAKE = {
       }
       y += (high + row.bottom + 2) * s;
     }
-    return { w, h, bg, list };
+    return { w, h, bg, list, snap: true };
   },
   sound(w, h) {
     const n = num('count');
@@ -388,7 +388,11 @@ function paint(q, art, k = 1, dx = 0, dy = 0) {
       q.fill(new Path2D(n), 'evenodd');
       continue;
     }
-    q.setTransform(k, 0, 0, k, (dx + x + w / 2) * k, (dy + y + h / 2) * k);
+    // peça reta encosta na vizinha em pixel inteiro: não sobra linha na emenda
+    if (art.snap && spin % 90 === 0) {
+      const [a, b, c, d] = [(dx + x) * k, (dy + y) * k, (dx + x + w) * k, (dy + y + h) * k].map(Math.round);
+      q.setTransform((c - a) / w, 0, 0, (d - b) / h, (a + c) / 2, (b + d) / 2);
+    } else q.setTransform(k, 0, 0, k, (dx + x + w / 2) * k, (dy + y + h / 2) * k);
     if (spin) q.rotate((spin * Math.PI) / 180);
     q.scale(w, h);
     q.translate(-0.5, -0.5);
@@ -684,7 +688,15 @@ function svg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}" height="${f(h)}" viewBox="0 0 ${f(w)} ${f(h)}">\n<path fill="${bg}" d="M0 0H${f(w)}V${f(h)}H0Z"/>\n${body}\n</svg>\n`;
 }
 const DO = {
-  svg: () => save(new Blob([svg()], { type: 'image/svg+xml' }), 'svg'),
+  async svg() {
+    let text = svg();
+    try {
+      text = (await import('../src/core/weld.js')).weldSvg(text); // peças da mesma cor viram uma só
+    } catch {
+      /* sem juntar, sai peça por peça */
+    }
+    save(new Blob([text], { type: 'image/svg+xml' }), 'svg');
+  },
   png() {
     if (pixel) return (kind === 'vhs' ? tape : smash)(3000).toBlob((b) => b && save(b, 'png'), 'image/png');
     const art = MAKE[kind](2000, 2000, true);

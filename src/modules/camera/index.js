@@ -29,6 +29,7 @@ import { createCamera } from '../studio/camera.js';
 import { newLayer } from '../studio/layer.js';
 import { newGrid } from '../studio/grid.js';
 import { switchRow } from '../studio/fxRows.js';
+import { rowScroll } from '../../ui/rowScroll.js';
 import { effectRows, partsOf, bornAs, sameValues } from './controls.js';
 import { forCamera, overForCamera, followTheme } from './live.js';
 
@@ -40,7 +41,7 @@ const L = {
     still: 'Ainda não deu. Libere a câmera nas permissões do site.', retry: 'Tentar de novo', file: 'Escolher foto', photo: 'Foto', video: 'Vídeo', shot: 'Tirar foto', rec: 'Gravar vídeo', stop: 'Parar de gravar',
     timer: 'Timer', off: 'desligado', flip: 'Virar câmera', light: 'Luz', mic: 'Som do vídeo', format: 'Formato', adjust: 'Ajustar', colors: 'Cores', gallery: 'Galeria',
     leave: 'Sair da câmera', again: 'Tirar outra', save: 'Salvar', saveClip: 'Salvar vídeo', saving: 'Salvando…', share: 'Compartilhar', keep: 'Guardar na Galeria', kept: 'Na Galeria', studio: 'Abrir no Studio',
-    clean: 'Sem efeito', lucky: 'Sorte', add: 'Somar', ready: 'Prontos', fx: 'Efeitos', motion: 'Movimento', force: 'Força', finish: 'Acabamento', main: 'Efeito', reset: 'Voltar ao início', drop: 'Tirar', theme: 'Tema',
+    clean: 'Sem efeito', lucky: 'Sorte', add: 'Somar', ready: 'Prontos', fx: 'Efeitos', motion: 'Animar', force: 'Mistura com a imagem', finish: 'Acabamento', main: 'Efeito', reset: 'Voltar ao início', drop: 'Tirar', theme: 'Tema',
     pickFirst: 'Escolha um efeito pra ajustar.', full: 'Dá pra somar até 5 efeitos aqui. No Studio cabem mais.', prev: 'Anterior', next: 'Próximo', close: 'Fechar', looks: 'Efeitos da câmera',
     camera: 'Câmera', camOpen: 'Abrir câmera', shotFail: 'A foto não saiu. Tente de novo.', saveFail: 'Não deu pra salvar. Tente de novo.', keepFail: 'Não deu pra guardar na Galeria.', gone: 'A foto desta peça não está mais neste navegador.', shareNow: 'Pronto pra salvar.', shareGo: 'Abrir',
   },
@@ -51,7 +52,7 @@ const L = {
     still: 'Still no camera. Allow it in this site’s permissions.', retry: 'Try again', file: 'Choose a photo', photo: 'Photo', video: 'Video', shot: 'Take photo', rec: 'Record video', stop: 'Stop recording',
     timer: 'Timer', off: 'off', flip: 'Flip camera', light: 'Light', mic: 'Video sound', format: 'Format', adjust: 'Adjust', colors: 'Colors', gallery: 'Gallery',
     leave: 'Leave camera', again: 'Take another', save: 'Save', saveClip: 'Save video', saving: 'Saving…', share: 'Share', keep: 'Save to Gallery', kept: 'In Gallery', studio: 'Open in Studio',
-    clean: 'None', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Motion', force: 'Strength', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
+    clean: 'None', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Animate', force: 'Mix with the image', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
     pickFirst: 'Pick an effect to adjust it.', full: 'You can stack up to 5 effects here. Studio takes more.', prev: 'Previous', next: 'Next', close: 'Close', looks: 'Camera effects',
     camera: 'Camera', camOpen: 'Open camera', shotFail: 'The photo failed. Try again.', saveFail: 'Couldn’t save it. Try again.', keepFail: 'Couldn’t save it to the Gallery.', gone: 'This piece’s photo is no longer in this browser.', shareNow: 'Ready to save.', shareGo: 'Open',
   },
@@ -180,7 +181,9 @@ export const cameraModule = {
       if (here() && ready()) eng.setOptions(options());
     }
     /** Mexeu: o que estava guardado na Galeria já não é igual ao que se vê. */
+    let sayReset = null; // Voltar ao início aparece na hora em que algo muda
     function changed() {
+      sayReset?.();
       if (C.shot?.kept) ((C.shot.kept = false), paint());
       update();
     }
@@ -284,6 +287,18 @@ export const cameraModule = {
         paintStrip();
       }
       const was = C.add;
+      // com Somar ligado, troca só o último da soma; os de baixo ficam
+      if (was && C.list === 'fx' && C.stack.length > 1) {
+        const has = (sel) => C.stack.some((f) => 'fx:' + f.id === sel);
+        const n = list.length;
+        let j = list.indexOf('fx:' + C.stack.at(-1).id);
+        for (let k = 0; k < n && (j < 0 || has(list[j])); k++) j = (j + d + n) % n;
+        if (has(list[j])) return;
+        C.stack.pop();
+        born.pop();
+        choose(list[j], true);
+        return mark(true);
+      }
       C.add = false;
       choose(list[i], true);
       C.add = was;
@@ -392,9 +407,15 @@ export const cameraModule = {
       paintSheet();
       paint();
     }
+    let wasOpen = false;
     function paintSheet() {
-      const keep = sheet.dataset.open === open ? sheet.querySelector('.cm-body')?.scrollTop : 0;
+      // outro efeito ou outra parte: a folha começa de cima
+      const of = open + (open === 'adjust' ? `:${C.stack.length}:${C.stack[at]?.id}:${part}` : '');
+      const keep = sheet.dataset.of === of ? sheet.querySelector('.cm-body')?.scrollTop : 0;
+      sheet.dataset.of = of;
       sheet.dataset.open = open;
+      sayReset = null;
+      if (root.classList.toggle('has-sheet', !!open) !== wasOpen) ((wasOpen = !!open), layout());
       sheet.classList.toggle('is-open', !!open);
       sheet.inert = !open;
       if (!open) return;
@@ -446,12 +467,15 @@ export const cameraModule = {
         body.append(row);
       }
       if (part === 0) {
-        body.append(createSlider({ label: tl('force'), min: 0, max: 100, step: 1, value: fx.m, def: 100, formatValue: (v) => `${v}%`, onChange: (v) => ((fx.m = v), changed()) }).el);
+        body.append(createSlider({ label: tl('force'), min: 0, max: 100, step: 1, value: fx.m, def: born[at]?.m ?? 100, formatValue: (v) => `${v}%`, onChange: (v) => ((fx.m = v), changed()) }).el);
         body.append(switchRow(C.motion, tl('motion'), (v) => ((C.motion = v), changed(), paintSheet(), paint())));
       }
-      if (parts[part]) body.append(...effectRows({ fx, keys: parts[part][1], tl, nm, palette, changed, rebuild: () => here() && open === 'adjust' && paintSheet() }));
+      if (parts[part]) body.append(...effectRows({ fx, born: born[at], keys: parts[part][1], tl, nm, palette, changed, rebuild: () => here() && open === 'adjust' && paintSheet() }));
       const acts = div('cm-acts');
-      if (!sameValues(fx, born[at]) || C.motion !== MOVES) acts.append(createButton({ label: tl('reset'), onClick: () => ((fx.v = [...born[at].v]), (fx.m = born[at].m), delete fx.z, (C.motion = MOVES), changed(), paintSheet(), paint()) }).el);
+      const back = createButton({ label: tl('reset'), onClick: () => ((fx.v = [...born[at].v]), (fx.m = born[at].m), delete fx.z, (C.motion = MOVES), changed(), paintSheet(), paint()) }).el;
+      acts.append(back);
+      sayReset = () => (back.hidden = !born[at] || (sameValues(fx, born[at]) && C.motion === MOVES));
+      sayReset();
       if (C.stack.length > 1)
         acts.append(createButton({ label: tl('drop'), onClick: () => (C.stack.splice(at, 1), born.splice(at, 1), (C.sel = 'mine:'), changed(), mark(), paintSheet()) }).el);
       if (acts.children.length) body.append(acts);
@@ -581,7 +605,9 @@ export const cameraModule = {
         shutter.title = word;
         shutter.classList.toggle('is-film', C.kind === 'video');
         shutter.classList.toggle('is-busy', k.busy || k.opening);
-        bar.replaceChildren(...(k.time ? [shutter] : [last, adjust, shutter, palet, turn]));
+        // gravando, o relógio chama isto 4 vezes por segundo: tirar e pôr o botão no meio
+        // do clique fazia o navegador perder o clique de parar
+        if (!(k.time && bar.children.length === 1 && bar.firstChild === shutter)) bar.replaceChildren(...(k.time ? [shutter] : [last, adjust, shutter, palet, turn]));
         const kinds = k.canClip ? ['photo', 'video'].map((id) => {
           const b = button('cm-kind', tl(id), '', () => ((C.kind = id), paint()));
           b.textContent = tl(id);
@@ -792,7 +818,7 @@ export const cameraModule = {
     };
     async function toStudio() {
       if (!C.shot || working) return;
-      const p = snap();
+      const p = { ...snap(), from: 'camera' };
       const { file } = C.shot;
       if (file) (await import('../studio/index.js')).lendClip(file);
       setPendingOpen('studio', p);
@@ -914,7 +940,7 @@ export const cameraModule = {
     cleanup = [
       () => cam.close(), () => clip?.close(), () => clearInterval(beat), () => clearTimeout(thumbT), () => clearTimeout(sayT), () => seen.disconnect(), () => sizes.disconnect(),
       () => window.removeEventListener('keydown', onKey), () => document.removeEventListener('visibilitychange', onHide), () => full.removeEventListener('change', onFull),
-      offLang, offGal, () => eng.dispose(), () => document.body.classList.remove('cam-full'),
+      offLang, offGal, rowScroll(root), () => eng.dispose(), () => document.body.classList.remove('cam-full'),
     ];
 
     // o que já tinha: peça da Galeria, a foto de antes, ou a câmera direto

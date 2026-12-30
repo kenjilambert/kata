@@ -5,8 +5,12 @@ import { SCAN_FILES } from '../../core/scanFile.js';
 const L = {
   pt: {
     kind: 'O que é', k_rubik: 'Quebra-cabeça', k_grow: 'Estrutura', k_marks: 'Símbolos', k_hatch: 'Hachuras', k_figures: 'Figuras', k_pipes: 'Canos', k_scan: 'Scan 3D', k_obj: 'Modelo',
-    open: 'Abrir scan ou modelo 3D', live: 'Escanear com este celular', room: 'Usar a sala de exemplo', now: 'Aberto', reading: 'Lendo o scan…',
-    openHint: 'Escaneie um lugar com Polycam, Scaniverse ou outro app, exporte em GLB e abra aqui. Também lê PLY, SPLAT, OBJ, STL e XYZ. O arquivo não sai do seu aparelho.',
+    open: 'Abrir scan ou modelo 3D', live: 'Escanear em pontos (sensor 3D)', byCam: 'Escanear o cômodo (câmera)', keep: 'Baixar este scan em GLB', room: 'Voltar pra sala de exemplo',
+    front: 'Esconder as paredes da frente', startTitle: 'Use o seu scan', startNote: 'A sala da imagem é só um exemplo.', startCam: 'Escanear o cômodo', startLive: 'Escanear em pontos', startOpen: 'Abrir arquivo', startHow: 'Como escanear', startSample: 'Ficar com o exemplo',
+    how1: 'iPhone com LiDAR: escaneie no Scaniverse ou no Polycam, exporte em GLB ou PLY e abra aqui. O navegador do iPhone não dá acesso ao LiDAR, por isso ele passa por um app.',
+    how2: 'Sem app: abra o Kata no celular, escolha Objeto, Scan 3D e Escanear o cômodo. A câmera mede as paredes e fotografa tudo. Os móveis ficam planos nas paredes.',
+    room_sensor: 'O Kata precisa do sensor de movimento do celular. Libere o acesso no navegador e tente de novo.', now: 'Aberto', reading: 'Lendo o scan…',
+    openHint: 'Escaneie um lugar com Polycam, Scaniverse ou outro app, exporte em GLB e abra aqui. Também lê PLY, SPZ, SPLAT, OBJ, STL, XYZ e ZIP. O arquivo não sai do seu aparelho.',
     
     look: 'Aparência', skin: 'Superfície', points: 'Pontos', tiles: 'Ladrilhos', blocks: 'Blocos',
     shape: 'Forma', n: 'Quantos pontos', size: 'Tamanho', vary: 'Tamanho varia', res: 'Blocos por lado', cell: 'Tamanho do dither', scatter: 'Espalha',
@@ -19,8 +23,12 @@ const L = {
   },
   en: {
     kind: 'What it is', k_rubik: 'Puzzle', k_grow: 'Structure', k_marks: 'Symbols', k_hatch: 'Hatching', k_figures: 'Figures', k_pipes: 'Pipes', k_scan: '3D scan', k_obj: 'Model',
-    open: 'Open a scan or 3D model', live: 'Scan with this phone', room: 'Use the sample room', now: 'Open now', reading: 'Reading the scan…',
-    openHint: 'Scan a place with Polycam, Scaniverse or another app, export as GLB and open it here. PLY, SPLAT, OBJ, STL and XYZ work too. The file never leaves your device.',
+    open: 'Open a scan or 3D model', live: 'Scan as points (3D sensor)', byCam: 'Scan the room (camera)', keep: 'Download this scan as GLB', room: 'Back to the sample room',
+    front: 'Hide the front walls', startTitle: 'Use your own scan', startNote: 'The room in the picture is only a sample.', startCam: 'Scan the room', startLive: 'Scan as points', startOpen: 'Open a file', startHow: 'How to scan', startSample: 'Keep the sample',
+    how1: 'iPhone with LiDAR: scan with Scaniverse or Polycam, export as GLB or PLY and open it here. The iPhone browser gives no access to LiDAR, so it goes through an app.',
+    how2: 'No app: open Kata on the phone, choose Object, 3D scan and Scan the room. The camera measures the walls and photographs everything. Furniture stays flat on the walls.',
+    room_sensor: 'Kata needs the phone’s motion sensor. Allow access in the browser and try again.', now: 'Open now', reading: 'Reading the scan…',
+    openHint: 'Scan a place with Polycam, Scaniverse or another app, export as GLB and open it here. PLY, SPZ, SPLAT, OBJ, STL, XYZ and ZIP work too. The file never leaves your device.',
     
     look: 'Look', skin: 'Surface', points: 'Points', tiles: 'Laid tiles', blocks: 'Voxels',
     shape: 'Shape', n: 'How many points', size: 'Size', vary: 'Size varies', res: 'Voxels per side', cell: 'Dither size', scatter: 'Scatter',
@@ -34,26 +42,63 @@ const L = {
 };
 export const scanWord = (k) => words(L)[k];
 
-/** o começo da seção Forma: abrir, escanear, voltar pra sala. */
-export function scanSource({ S, h, engine, onFiles, onLive, onRoom, canLive }) {
-  const w = scanWord;
+/** o seletor de arquivos: um só, usado pelo painel e pelo cartão de entrada. */
+export function scanPicker(onFiles) {
   const pickFile = document.createElement('input');
   pickFile.type = 'file';
   pickFile.multiple = true;
   // no celular a lista de tipos escondia o .glb e o .ply
-  if (!matchMedia('(pointer: coarse)').matches) pickFile.accept = '.glb,.gltf,.bin,.ply,.splat,.obj,.mtl,.stl,.xyz,.pts,.png,.jpg,.jpeg,.webp';
+  if (!matchMedia('(pointer: coarse)').matches) pickFile.accept = '.glb,.gltf,.bin,.ply,.splat,.spz,.zip,.obj,.mtl,.stl,.xyz,.pts,.png,.jpg,.jpeg,.webp';
   pickFile.hidden = true;
   pickFile.addEventListener('change', () => {
     const list = [...(pickFile.files || [])];
     pickFile.value = '';
     if (list.length) onFiles(list);
   });
+  return pickFile;
+}
+
+/** o começo da seção Forma: escanear, abrir, salvar, voltar pra sala. */
+export function scanSource({ S, h, engine, onOpen, onLive, onCam, onKeep, onRoom, canLive, canCam, canKeep }) {
+  const w = scanWord;
   const mine = engine.scanInfo();
-  const els = [h.button(w('open'), () => pickFile.click()), pickFile];
+  const els = [];
+  if (canCam) els.push(h.button(w('byCam'), onCam));
   if (canLive) els.push(h.button(w('live'), onLive));
-  if (S.shape === 'scan' && mine.own) els.push(h.hint(`${w('now')}: ${mine.name}`), h.button(w('room'), onRoom));
+  els.push(h.button(w('open'), onOpen));
+  if (S.shape === 'scan' && mine.own) {
+    els.push(h.hint(`${w('now')}: ${mine.name}`));
+    if (canKeep) els.push(h.button(w('keep'), onKeep));
+    els.push(h.button(w('room'), onRoom));
+  }
   els.push(h.hint(w('openHint')));
   return els;
+}
+/** o cartão em cima da sala de exemplo: de onde vem o scan da pessoa. */
+export function scanStart({ canCam, canLive, onCam, onLive, onOpen, onSample }) {
+  const w = scanWord;
+  const el = Object.assign(document.createElement('section'), { className: 'sc-start' });
+  el.setAttribute('aria-label', w('startTitle'));
+  const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  const row = make('div', 'sc-row', '');
+  const btn = (text, on, main) => {
+    const b = make('button', main ? 'is-main' : '', text);
+    b.type = 'button';
+    b.addEventListener('click', on);
+    return b;
+  };
+  const how = make('div', 'sc-how', '');
+  how.append(make('p', '', w('how1')), make('p', '', w('how2')));
+  how.hidden = true;
+  const more = btn(w('startHow'), () => ((how.hidden = !how.hidden), more.setAttribute('aria-expanded', String(!how.hidden))));
+  more.setAttribute('aria-expanded', 'false');
+  if (canCam) row.append(btn(w('startCam'), onCam, true));
+  if (canLive) row.append(btn(w('startLive'), onLive));
+  row.append(btn(w('startOpen'), onOpen, !canCam), more, btn(w('startSample'), onSample));
+  // mexer no cartão não gira a peça embaixo dele
+  for (const t of ['pointerdown', 'wheel', 'touchstart']) el.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
+  el.append(make('b', '', w('startTitle')), make('span', 'sc-note', w('startNote')), row, how);
+  return el;
 }
 export const isScanFile = (f) => SCAN_FILES.test(f.name);
 
@@ -69,7 +114,7 @@ export function scanSections({ S, h, engine, still, rebuild }) {
   else if (S.scanLook === 'blocks') look.push(of('scanRes', 'res', 8, 90, 1, { structural: true }), h.icon('scanShape', w('shape')), of('scanSize', 'size', 20, 120, 1, { fmt: pct, scale: 100 }), of('scanVary', 'vary', 0, 100, 1, { fmt: pct, scale: 100 }));
   else look.push(h.icon('scanShape', w('shape')), of('scanN', 'n', 1, 200, 1, { fmt: (v) => (v * 1000).toLocaleString(dateLang()), soft: true }), of('scanSize', 'size', 20, 500, 1, { fmt: pct, scale: 100, soft: true }), of('scanVary', 'vary', 0, 200, 1, { fmt: pct, scale: 100 }));
   if (S.scanLook !== 'skin') look.push(of('scanScatter', 'scatter', 0, 200, 1, { fmt: pct, scale: 100, soft: true }));
-  look.push(h.span('scanLow', 'scanHigh', w('cut'), w('cutLow'), w('cutHigh')), h.hint(w('cutHint')), h.toggle('scanSliceOn', w('slice'), rebuild));
+  look.push(h.span('scanLow', 'scanHigh', w('cut'), w('cutLow'), w('cutHigh')), h.hint(w('cutHint')), ...(info.own && info.normals ? [h.toggle('scanFront', w('front'))] : []), h.toggle('scanSliceOn', w('slice'), rebuild));
   if (S.scanSliceOn) look.push(of('scanSlices', 'slices', 3, 120, 1));
   const color = [h.seg('scanColor', (info.color ? ['photo', 'real', 'height', 'light'] : ['height', 'light']).map((k) => ({ value: k, label: w(k) })), { label: w('from'), value: info.color ? S.scanColor : S.scanColor === 'light' ? 'light' : 'height', after: rebuild })];
   if (!info.color) color.push(h.hint(w('noColor')));

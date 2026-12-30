@@ -12,7 +12,7 @@ import { newField, FIELD, liquify, packField, openField, wholeField, recordedTra
 import { layerAt, animated } from './timeline.js';
 import { formulaGlsl } from './formula.js';
 import { LINE_FX, linesSvg } from './lines.js';
-import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, ONLY, BYMAP, PACK, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
+import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, EVEN, ONLY, BYMAP, PACK, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
 import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
@@ -237,6 +237,7 @@ export function createPhotoEngine(canvas) {
   const reduceProg = () => program('#reduce', () => HEAD + REDUCE);
   const downProg = () => program('#down', () => HEAD + DOWN);
   const flowProg = () => program('#flow', () => HEAD + FLOW);
+  const evenProg = () => program('#even', () => HEAD + EVEN);
   const copyProg = () => program('#copy', () => HEAD + COPY);
 
   const mkTex = (filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE) => {
@@ -908,6 +909,27 @@ export function createPhotoEngine(canvas) {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   };
+  // lados em potência de 2: a cadeia de reduções não perde fileira pelo caminho
+  function evenOut(from, w, h) {
+    const pr = evenProg();
+    if (!pr) return false;
+    const two = (v) => 2 ** Math.max(5, Math.min(10, Math.round(Math.log2(v))));
+    const [ew, eh] = [two(512 * Math.sqrt(w / h)), two(512 * Math.sqrt(h / w))];
+    const to = pool('even', ew, eh).t[0];
+    gl.useProgram(pr.p);
+    gl.uniform2f(pr.u.uRes, w, h);
+    gl.uniform2f(pr.u.uC, ew, eh);
+    bind(0, from.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+    gl.viewport(0, 0, ew, eh);
+    tri();
+    bind(2, to.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return true;
+  }
   // o caminho desenhado, como distância e direção
   const pathTexs = new Map();
   function pathTex(flat, asp) {
@@ -1196,10 +1218,12 @@ export function createPhotoEngine(canvas) {
           gl.uniform1fv(q.u.uP, Float32Array.from({ length: def.p.length }, (_, i) => f.v[i] ?? 0));
           if (f.c) gl.uniform2f(q.u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
         })) return;
+        if (def.even && !evenOut(from || P.t[P.i], w, h)) return;
         common(pr);
         if (def.icons) useIcons(u, icons);
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
         if (def.cpu) bind(2, sortTex);
+        if (def.even) bind(2, pools.even.t[0].tex);
       }
       const vals = Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0);
       // o ponto só tem tamanho inteiro: o desenho do padrão compensa o arredondado e

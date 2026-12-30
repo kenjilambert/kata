@@ -56,6 +56,8 @@ const PRESET_GROUPS = [
   { pt: 'Glitch', en: 'Glitch', ids: 'scan glitch mirror divide' },
   { pt: 'Formas e linhas', en: 'Shapes and lines', ids: 'birth grow fit edges contour word grain' },
 ];
+// iguais dos quatro lados: girar 90° não muda nada
+const SAME_TURNED = new Set('square disc diamond circle prism ring burst sparkle dot cross diagonalCross clover'.split(' '));
 const L = {
   pt: {
     fmtPhoto: 'Foto', source: 'Origem', s_noise: 'Noise', s_gradient: 'Gradiente', s_image: 'Imagem', s_camera: 'Câmera', s_video: 'Vídeo', s_reaction: 'Reação',
@@ -441,7 +443,7 @@ export const textureModule = {
         engine.setPaint(p.paint || '');
         engine.setMaskText(S.maskText);
         presetSel = typeof p.preset === 'string' ? p.preset : '';
-        mine.clear();
+        mine.sync();
         syncSource();
         layout();
         update();
@@ -887,7 +889,9 @@ export const textureModule = {
             if (v === 'camera') return startCamera();
             stopCamera();
             S.source = v;
+            previewWrap.querySelector('.cc-float')?.remove(); // Da foto ou Do Kata: já não há foto
             syncSource();
+            layout();
             update();
             buildSidebar();
           },
@@ -896,7 +900,8 @@ export const textureModule = {
       if (S.source === 'noise')
         srcEls.push(
           seg('noise', ['cloud', 'cells', 'veins', 'grain'], { rebuild: true }),
-          createSlider({ label: tl('scale'), min: 1, max: 8, step: 0.5, value: S.scale, formatValue: (v) => `${v}`, onChange: (v) => ((S.scale = v), update()) }).el
+          // o grão tem o tamanho da célula
+          ...(S.noise === 'grain' ? [] : [createSlider({ label: tl('scale'), min: 1, max: 8, step: 0.5, value: S.scale, def: DEFAULT_STATE.scale, formatValue: (v) => `${v}`, onChange: (v) => ((S.scale = v), update()) }).el])
         );
       if (S.source === 'image') {
         const file = document.createElement('input');
@@ -964,7 +969,7 @@ export const textureModule = {
       const modeEls = [
         seg('mode', ['tone', 'halftone', 'dither', 'fit', 'contour', 'lines', 'ink'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
-        createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
+        createSlider({ label: tl('cell'), min: 3, max: 40, step: 1, value: S.cell, def: DEFAULT_STATE.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
       ];
       const inky = S.mode === 'ink';
       if (S.mode === 'contour')
@@ -985,8 +990,11 @@ export const textureModule = {
           );
       }
       // no encaixe a forma e o giro já vêm da imagem
-      if (S.mode === 'halftone' || S.mode === 'dither' || S.mode === 'contour' || inky) modeEls.push(toggle('mix'));
-      if (!['lines', 'fit', 'contour'].includes(S.mode)) modeEls.push(toggle('turn'));
+      const many = (patternState.shapesAllowed || []).length > 1;
+      const mixes = S.mode === 'halftone' || S.mode === 'dither' || S.mode === 'contour' || inky;
+      if (mixes && many) modeEls.push(toggle('mix', true));
+      // sem misturar, a forma é uma só: se ela é igual dos quatro lados, girar não muda nada
+      if (!['lines', 'fit', 'contour'].includes(S.mode) && (!mixes || (S.mix && many) || !SAME_TURNED.has(patternState.shapesAllowed?.[0]))) modeEls.push(toggle('turn'));
       if (!['lines', 'fit', 'contour'].includes(S.mode) && !inky) modeEls.push(toggle('flowAlign'));
       if (S.mode !== 'lines' && !inky) {
         modeEls.push(
@@ -1008,19 +1016,21 @@ export const textureModule = {
         }).el
       );
       if (S.layer2 !== 'none' && !inky)
-        modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
+        modeEls.push(createSlider({ label: tl('l2Mult'), min: 2, max: 10, step: 1, value: S.l2Mult, def: DEFAULT_STATE.l2Mult, formatValue: (v) => `${v}×`, onChange: (v) => ((S.l2Mult = v), update()) }).el);
       sidebar.appendChild(createSection(tl('texture'), modeEls, { id: 'tx-texture' }));
 
       // ajustes da imagem
       const adjEls = [
         slider('contrast', 10, 600, 1),
         createSlider({ label: tl('bright'), min: -60, max: 60, step: 1, value: S.bright, def: DEFAULT_STATE.bright, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.bright = v), update()) }).el,
-        toggle('invert'),
-        toggle('posterize', true),
+        ...(S.edges && !inky && S.mode !== 'contour' ? [] : [toggle('invert')]), // a borda é a mesma no negativo
+        // as curvas já são degraus do tom
+        ...(S.mode === 'contour' ? [] : [toggle('posterize', true)]),
       ];
-      if (S.posterize) adjEls.push(createStepper({ label: tl('levels'), min: 2, max: 6, step: 1, value: S.levels, onChange: (v) => ((S.levels = v), update()) }).el);
-      if (!inky) adjEls.push(toggle('edges', true));
-      if (S.edges && !inky) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
+      if (S.posterize && S.mode !== 'contour') adjEls.push(createStepper({ label: tl('levels'), min: 2, max: 6, step: 1, value: S.levels, onChange: (v) => ((S.levels = v), update()) }).el);
+      const edgy = !inky && S.mode !== 'contour';
+      if (edgy) adjEls.push(toggle('edges', true));
+      if (S.edges && edgy) adjEls.push(slider('edgeAmt', 0, 100, 5), hint(tl('edgesHint')));
       sidebar.appendChild(createSection(tl('adjust'), adjEls, { id: 'tx-adjust' }));
 
       // distorção
@@ -1036,18 +1046,22 @@ export const textureModule = {
       const clearPaintBtn = () => createButton({ label: tl('clearPaint'), onClick: () => (engine.clearPaint(), buildSidebar(), history.record()) }).el;
       // o que o pincel faz só aparece com o pincel ligado ou com algo já pintado
       const painting = S.paintOn || engine.hasPaint();
+      // o pincel de outro modo começa num modo diferente do que já está na tela
+      if (painting && S.paintOp === 'mode' && S.mode2 === S.mode) (S.mode2 = S.mode === 'halftone' ? 'dither' : 'halftone'), update();
       if (painting) paintEls.push(seg('paintOp', ['invert', 'color', 'erase', 'mode'], { rebuild: true, label: 'paintOp' }));
       if (painting && S.paintOp === 'mode')
         paintEls.push(
           createSegmented({
             label: tl('mode2'),
-            options: ['tone', 'halftone', 'dither', 'fit', 'contour', ...(inky ? [] : ['ink'])].map((v) => ({ value: v, label: tl('m_' + v) })),
+            options: ['tone', 'halftone', 'dither', 'fit', 'contour', ...(inky ? [] : ['ink'])].filter((v) => v !== S.mode).map((v) => ({ value: v, label: tl('m_' + v) })),
             value: S.mode2,
             onChange: (v) => ((S.mode2 = v), update()),
           }).el
         );
-      if (S.paintOn) paintEls.push(createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el, toggle('eraser'));
+      if (S.paintOn) paintEls.push(createSlider({ label: tl('brush'), min: 1, max: 20, step: 1, value: S.brush, def: DEFAULT_STATE.brush, formatValue: (v) => `${v}`, onChange: (v) => (S.brush = v) }).el, toggle('eraser'));
       if (painting) paintEls.push(clearPaintBtn());
+      // desligado, a pintura continua na imagem: o botão de apagar fica à vista
+      if (engine.hasPaint()) paintEls.at(-1).dataset.keep = '';
       paintEls.push(hint(tl('paintHint')));
       sidebar.appendChild(createSection(tl('paint'), paintEls, { id: 'tx-paint', lead: true }));
 
@@ -1078,8 +1092,8 @@ export const textureModule = {
       sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', lead: true }));
 
       // formas e cores: os blocos de todas as abas
-      if (S.mode !== 'lines')
-        sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
+      if (S.mode !== 'lines' || S.layer2 !== 'none')
+        sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: () => (update(), (patternState.shapesAllowed.length > 1 !== many || (mixes && !S.mix)) && buildSidebar()) }), hint(tl('shapesHint'))], { id: 'shapes' }));
       const colorModes = ['palette', 'two', ...(own() ? ['image'] : [])];
       if (!colorModes.includes(S.color)) S.color = 'palette';
       sidebar.appendChild(

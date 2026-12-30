@@ -27,7 +27,8 @@ export const FILL_STYLES = {
 // baseFrequency do feTurbulence — 0 = grão bem fino, 1 = manchas grandes.
 export function buildGrainFilterMarkup(id, { intensity, grainSize, color = '#000000' }) {
   const baseFrequency = Math.max(0.01, 0.9 - grainSize * 0.85);
-  const mid = 0.5 - intensity / 2;
+  // no zero não sobra nem véu: o meio do grão some junto com ele
+  const mid = (0.5 - intensity / 2) * Math.min(1, intensity * 5);
   return `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%">
     <feTurbulence type="fractalNoise" baseFrequency="${baseFrequency}" numOctaves="2" seed="7" stitchTiles="stitch" result="noise" />
     <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.33 0.33 0.33 0 0" result="noiseAlpha" />

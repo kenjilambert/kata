@@ -276,7 +276,7 @@ footer{padding:16px 20px 24px}}
 .try legend,.sl span{padding:0;font-size:17px;font-weight:700}
 .try fieldset>div{display:flex;gap:8px;margin-top:8px}
 .sl{display:grid;gap:2px}
-.sl input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#0a0a0a,#0a0a0a) center/100% 4px no-repeat;cursor:grab}
+.sl input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#0a0a0a,#0a0a0a) center/100% 4px no-repeat;cursor:grab;touch-action:pan-y}
 .sl input::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
 .sl input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#0a0a0a}
 .wd{display:grid;gap:8px}.wd span{font-size:17px;font-weight:700}.wd input{width:100%;min-height:56px;padding:0 16px;border:2px solid #0a0a0a;border-radius:10px;background:none;color:#0a0a0a;font:inherit;font-size:26px;font-weight:700}.wd input:focus-visible{outline:3px solid #f1eec0;outline-offset:3px}

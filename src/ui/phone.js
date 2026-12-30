@@ -198,6 +198,8 @@ export function createPager(id, items, pick, first = 0, home) {
     chips.append(b);
   }
   paint();
+  // sem fileira de fichas o nome fica no próprio ajuste
+  host.classList.toggle('is-lone', items.length < 2);
   return items.length > 1 ? [chips, host] : [host];
 }
 
@@ -257,11 +259,18 @@ export function openSheet(title, kids, closeName) {
   const close = () => {
     if (!back.isConnected) return;
     document.removeEventListener('keydown', onKey, true);
+    removeEventListener('popstate', gone);
+    wide.removeEventListener('change', gone);
     back.remove();
     from?.focus?.({ preventScroll: true });
   };
   const onKey = (e) => e.key === 'Escape' && (e.stopPropagation(), close());
   document.addEventListener('keydown', onKey, true);
+  // trocou de aba pelo navegador, ou virou o aparelho: a folha era da tela de antes
+  const wide = matchMedia('(max-width: 768px)');
+  const gone = () => close();
+  addEventListener('popstate', gone);
+  wide.addEventListener('change', gone);
   // só fecha se o toque começou fora: soltar o dedo de um slider não fecha
   let out = false;
   back.addEventListener('pointerdown', (e) => (out = e.target === back));

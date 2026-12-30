@@ -3114,7 +3114,7 @@ export function createObjectEngine(outputCanvas) {
       scanSrc = next;
       scanOwn = !!src;
     },
-    scanInfo: () => ({ own: scanOwn, name: scanSrc?.name || '', mesh: !scanSrc || !!scanSrc.parts, color: !scanSrc || !!scanSrc.cloud.col, normals: !scanSrc?.cloud.flat, points: scanSrc?.cloud.n || 0 }),
+    scanInfo: () => ({ own: scanOwn, name: scanSrc?.name || '', mesh: !scanSrc || !!scanSrc.parts, color: !scanSrc || !!scanSrc.cloud.col, normals: !scanSrc?.cloud.flat, roomy: !!scanSrc?.cloud.roomy, points: scanSrc?.cloud.n || 0 }),
     start() {
       if (running) return;
       running = true;

@@ -116,7 +116,7 @@ function figurePicker(S, scan, pick) {
   return box;
 }
 
-export function inkSections({ S, h, still, rebuild, scan, setFigures }) {
+export function inkSections({ S, h, still, rebuild, scan, setFigures, few }) {
   const w = inkWord;
   const of = (key, name, min, max, step, o = {}) => h.slider(key, min, max, step, { label: w(name), ...o });
   const off = (key, start, name, build) => h.maybe(key, start, w(name), build);
@@ -155,7 +155,7 @@ export function inkSections({ S, h, still, rebuild, scan, setFigures }) {
     return [[w('sheets'), form, 'ink-form'], [w('lines'), lines, 'ink-draw'], [w('moving'), move, 'ink-move'], [w('depth'), [off('hatchLift', 0.5, 'lift', () => of('hatchLift', 'lift', 0, 200, 1, { ...live, soft: true }))], 'ink-depth']];
   }
   if (S.shape === 'figures') {
-    const form = [figurePicker(S, scan, setFigures), h.hint(w('figHint')), of('figN', 'points', 400, 12000, 100, { soft: true }), off('figScatter', 0.6, 'scatter', () => of('figScatter', 'scatter', 0, 200, 1, { ...live, soft: true })), off('figDust', 0.2, 'dust', () => of('figDust', 'dust', 0, 100, 1, part))];
+    const form = [figurePicker(S, scan, setFigures), h.hint(w('figHint')), of('figN', 'points', 400, few ? 4200 : 12000, 100, { soft: true }), off('figScatter', 0.6, 'scatter', () => of('figScatter', 'scatter', 0, 200, 1, { ...live, soft: true })), off('figDust', 0.2, 'dust', () => of('figDust', 'dust', 0, 100, 1, part))];
     const draw = [
       seg('figMarks', 'marks', FIG_MARKS, 'k_', { after: rebuild }),
       ...(S.figMarks === 'icon' ? [h.icon('figShape', w('shape'))] : []),
@@ -176,7 +176,7 @@ export function inkSections({ S, h, still, rebuild, scan, setFigures }) {
     seg('pipeJoint', 'joint', PIPE_JOINTS, 'j_'),
     h.toggle('pipePots', w('pots'), undefined, true),
   ];
-  const space = [of('pipeGrid', 'wide', 4, 30, 1), of('pipeDeep', 'deep', 5, 200, 5, part), off('pipeFog', 0.35, 'fog', () => of('pipeFog', 'fog', 0, 100, 1, live))];
+  const space = [of('pipeGrid', 'wide', 4, few ? 20 : 30, 1), of('pipeDeep', 'deep', 5, 200, 5, part), off('pipeFog', 0.35, 'fog', () => of('pipeFog', 'fog', 0, 100, 1, live))];
   const move = [time, ...(still ? [] : [of('pipeTogether', 'together', 1, 12, 1), seg('pipeEnd', 'end', PIPE_ENDS, 'e_')])];
   return [[w('pipes'), form, 'ink-form'], [w('look'), [seg('pipeLook', 'look', PIPE_LOOKS, 'l_'), h.toggle('pipeOne', w('one'))], 'ink-draw'], [w('space'), space, 'ink-depth'], [w('moving'), move, 'ink-move']];
 }

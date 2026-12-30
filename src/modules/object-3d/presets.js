@@ -401,12 +401,12 @@ export const BUILTIN_PRESETS = [
   })),
   // scans: a sala de exemplo (ou o scan que a pessoa abriu) em vários jeitos
   ...[
-    ['scan-points', 'Sala em pontos', 'Room in points', { scanLook: 'points', scanN: 90, scanSize: 1.05, scanVary: 0.5, scanSweep: true }],
-    ['scan-dither', 'Sala em dither', 'Dithered room', { scanLook: 'skin', scanCell: 4, scanContrast: 1.25, scanDither: 1 }],
-    ['scan-blocks', 'Sala em blocos', 'Voxel room', { scanLook: 'blocks', scanRes: 44, scanShape: 'none', scanSize: 0.92, scanVary: 0, scanDither: 0.15, light: 0.9 }],
+    ['scan-points', 'Scan em pontos', 'Scan in points', { scanLook: 'points', scanN: 90, scanSize: 1.05, scanVary: 0.5, scanSweep: true }],
+    ['scan-dither', 'Scan em dither', 'Dithered scan', { scanLook: 'skin', scanCell: 4, scanContrast: 1.25, scanDither: 1 }],
+    ['scan-blocks', 'Scan em blocos', 'Voxel scan', { scanLook: 'blocks', scanRes: 44, scanShape: 'none', scanSize: 0.92, scanVary: 0, scanDither: 0.15, light: 0.9 }],
     ['scan-stamps', 'Blocos com formas', 'Stamped voxels', { scanLook: 'blocks', scanRes: 15, scanShape: 'random', scanSize: 1, scanVary: 0, scanDither: 0.1 }],
-    ['scan-tiles', 'Sala de ladrilhos', 'Tiled room', { scanLook: 'tiles', scanN: 5, scanShape: 'random', scanSize: 1.25, scanVary: 0.5, scanDither: 0.3 }],
-    ['scan-slices', 'Sala em fatias', 'Sliced room', { scanLook: 'points', scanN: 150, scanSize: 0.75, scanSliceOn: true, scanSlices: 34, scanColor: 'height', scanDither: 0.5, scanWaveOn: true, scanWave: 0.45 }],
+    ['scan-tiles', 'Scan de ladrilhos', 'Tiled scan', { scanLook: 'tiles', scanN: 5, scanShape: 'random', scanSize: 1.25, scanVary: 0.5, scanDither: 0.3 }],
+    ['scan-slices', 'Scan em fatias', 'Sliced scan', { scanLook: 'points', scanN: 150, scanSize: 0.75, scanSliceOn: true, scanSlices: 34, scanColor: 'height', scanDither: 0.5, scanWaveOn: true, scanWave: 0.45 }],
     ['scan-dust', 'Desmanchando', 'Falling apart', { scanLook: 'points', scanN: 120, scanSize: 0.9, scanShape: 'random', scanVary: 1.4, scanScatter: 0.9 }],
   ].map(([id, pt, en, state]) => ({ id, name: { pt, en }, preset: { v: 1, pattern: KATA_PATTERN, state: { shape: 'scan', az: 45, el: 30, zoom: 1.16, offY: 0.09, bgMode: 'solid', speed: 0, light: 0.6, scanShape: 'disc', scanDither: 0.6, ...state } } })),
 ];

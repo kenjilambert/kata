@@ -25,7 +25,7 @@ export const PIECES = {
   torus: { tall: ['Altura dos blocos', 'Block height'], weight: ['Grossura do anel', 'Ring thickness', 0.2, 3], bend: ['Torção', 'Twist'], gap: ['Espaço entre blocos', 'Gap between blocks'] },
   helix: { rills: ['Voltas', 'Turns', 0, 20], tall: ['Largura', 'Width', 0.1, 4], weight: ['Grossura', 'Thickness'], bend: ['Degraus inclinados', 'Tilted steps'], sheer: ['Luz dos degraus', 'Step light'], shine: ['Fitas', 'Strands'] },
   city: { tall: ['Altura dos prédios', 'Building height'], gap: ['Largura das ruas', 'Street width'], weight: ['Janelas por andar', 'Windows per floor'], blur: ['Névoa ao longe', 'Distant fog', 0, 2], sheer: ['Luz das janelas', 'Window light'], shine: ['Contorno dos prédios', 'Building edges'], glow: ['Luz da rua', 'Street light'] },
-  vinyl: { rills: ['Sulcos', 'Grooves', 1, 60], bend: ['Onda dos sulcos', 'Groove wobble'] },
+  vinyl: { rills: ['Sulcos', 'Grooves', 1, 24], bend: ['Onda dos sulcos', 'Groove wobble'] },
   harmonic: { rills: ['Voltas do pêndulo', 'Pendulum swings', 1, 40], weight: ['Grossura do traço', 'Line thickness'], bend: ['Perda de força', 'Losing momentum'], gap: ['Espaço', 'Spacing'], shine: ['Troca de cor no traço', 'Color change along the line'], blur: ['Luz em volta', 'Light around it'] },
   ferro: { rills: ['Quantidade de espinhos', 'Number of spikes', 1, 14], tall: ['Altura dos espinhos', 'Spike height'], bend: ['Espinhos mais cheios', 'Fuller spikes', 0, 2] },
   bokeh: { rills: ['Lados', 'Sides', 3, 16], weight: ['Grossura do contorno', 'Outline thickness'] },

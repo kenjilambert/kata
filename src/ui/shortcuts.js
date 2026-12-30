@@ -7,8 +7,8 @@ import { askGuide } from './guide.js';
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', reset: 'Começar de novo', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', space: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', reset: 'Start over', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', space: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', reset: 'Começar de novo', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', spaceKey: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', reset: 'Start over', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', spaceKey: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
 };
 const tl = (k) => words(L)[k];
 export const actionName = tl;
@@ -72,7 +72,7 @@ export function openShortcuts() {
   const a = active || {};
   const rows = [
     [a.shuffle, ['R'], 'shuffle'],
-    [a.lucky, a.handSpace ? ['Shift', 'L'] : [tl('space')], 'lucky'],
+    [a.lucky, a.handSpace ? ['Shift', 'L'] : [tl('spaceKey')], 'lucky'],
     [a.save, ['S'], 'save'],
     [a.png, ['E'], 'png'],
     [active && !isDesktop, ['Ctrl', 'S'], 'project'],

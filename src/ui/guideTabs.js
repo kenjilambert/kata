@@ -4,7 +4,8 @@
 export const ART = ['.gi-preview-wrap', '.mo-preview-wrap', '.vt-preview-wrap'];
 export const TAB_STOPS = {
   'grid-icons': [
-    ['art', ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Clique numa forma pra trocar, girar ou mudar a cor.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Click a shape to swap it, rotate it or change its color.']],
+    ['art', ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Clique numa forma pra trocar, girar ou mudar a cor.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Click a shape to swap it, rotate it or change its color.'],
+      ['Azulejo faz ícones', 'Monta desenhos num grid de formas simples. Toque em Editar pra trocar, girar ou mudar a cor das formas.'], ['Tile makes icons', 'Builds drawings on a grid of simple shapes. Tap Edit to swap, rotate or recolor the shapes.']],
     ['grid', ['Comece pelo Grid', 'Mais células, mais detalhe. Simetria deixa o desenho espelhado.'], ['Start with the Grid', 'More cells, more detail. Symmetry mirrors the drawing.']],
     ['reference', ['Use um desenho seu', 'Envie uma imagem ou desenhe, e o Kata refaz com as formas.'], ['Use your own drawing', 'Upload an image or draw one, and Kata rebuilds it with shapes.']],
   ],
@@ -58,6 +59,11 @@ export const TAB_STOPS = {
     ['art', ['Studio edita suas fotos', 'Distorça, use dither e misture camadas. A foto não sai do seu aparelho.'], ['Studio edits your photos', 'Distort, dither and mix layers. The photo never leaves your device.']],
     [['.pp-tab[data-tab="fx"]', '.ph-easy', '.ph-picker'], ['Escolha um efeito', 'Os ajustes dele abrem na hora. Dá pra somar vários.'], ['Pick an effect', 'Its settings open right away. You can stack several.']],
     [['.pp-tab[data-tab="add"]', '.ph-more-b', '#ph-rail-add'], ['Some camadas', 'Junte fotos, textos e formas, uma por cima da outra.'], ['Add layers', 'Stack photos, text and shapes on top of each other.']],
+  ],
+  camera: [
+    [['.cm-lists', '.cm-gate-acts'], ['Câmera com efeito', 'Escolha um pronto ou um efeito. Ele aparece na câmera na hora.'], ['Camera with effects', 'Pick a preset or an effect. It shows on the camera right away.']],
+    [['.cm-shutter'], ['Foto ou vídeo', 'O botão tira a foto ou grava, já com o efeito.'], ['Photo or video', 'The button takes the photo or records, effect included.']],
+    [['.cm-bar'], ['Ajuste o efeito', 'Os controles mudam a força, a cor e o acabamento.'], ['Adjust the effect', 'The controls change the strength, color and finish.']],
   ],
   gallery: [
     [['.gl-grid > *', '.gl-page'], ['Galeria', 'Abra uma peça pra continuar de onde parou. Elas ficam só neste navegador.'], ['Gallery', 'Open a piece to keep working on it. They stay only in this browser.']],

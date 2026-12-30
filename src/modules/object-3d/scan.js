@@ -140,7 +140,11 @@ function toCloud(src) {
     const l = Float32Array.from({ length: some }, (_, i) => (0.299 * col[i * 3] + 0.587 * col[i * 3 + 1] + 0.114 * col[i * 3 + 2]) / 255).sort();
     [lo, hi, lift] = exposure(l[Math.floor(some * 0.02)], l[Math.floor(some * 0.5)], l[Math.floor(some * 0.98)]);
   }
-  return { n, pos, nor, col, mid, half, levels: [lo, hi], lift, flat: !!src.points && !src.points.nor };
+  // cômodo ou objeto? No cômodo as superfícies olham pra dentro
+  const flat = !!src.points && !src.points.nor;
+  let into = 0;
+  if (!flat) for (let i = 0; i < some; i++) if (pos[i * 3] * nor[i * 3] + pos[i * 3 + 1] * nor[i * 3 + 1] + pos[i * 3 + 2] * nor[i * 3 + 2] < 0) into++;
+  return { n, pos, nor, col, mid, half, levels: [lo, hi], lift, flat, roomy: into / some > 0.62 };
 }
 
 const TURN = { y: [1, 0, 0, 0, 1, 0, 0, 0, 1], z: [1, 0, 0, 0, 0, 1, 0, -1, 0], '-z': [1, 0, 0, 0, 0, -1, 0, 1, 0], x: [0, -1, 0, 1, 0, 0, 0, 0, 1], '-y': [1, 0, 0, 0, -1, 0, 0, 0, -1] };
@@ -189,7 +193,8 @@ vec3 paint(vec3 raw, vec3 n, float h, float dice) {
   float shade = mix(1.0, 0.5 + 0.7 * lam, uLight);
   if (uMode > 2.5) return rampAt(lam, dice);
   if (uMode > 1.5) return rampAt(h, dice) * mix(1.0, shade, 0.6);
-  vec3 c = (raw - uLevels.x) / (uLevels.y - uLevels.x);
+  // na cor real vale a cor da foto; nas cores do tema, o tom é esticado antes
+  vec3 c = uMode > 0.5 ? raw : (raw - uLevels.x) / (uLevels.y - uLevels.x);
   // clareia pelo meio, sem mexer na cor
   float y = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.001, 1.0);
   c *= pow(y, (uMode > 0.5 ? mix(1.0, uLift, 0.5) : uLift) - 1.0);
@@ -228,6 +233,8 @@ vec3 moved(vec3 p, vec3 n, vec4 r, float h) {
   return p;
 }
 `;
+// parede que dá as costas pra câmera some: dá pra ver o cômodo por dentro
+const FRONT_GLSL = /* glsl */ `if (uFront > 0.5 && dot(iNor, iNor) > 0.1 && dot(mat3(modelViewMatrix) * iNor, (modelViewMatrix * vec4(iPos, 1.0)).xyz) > 0.0) on = 0.0;`;
 const POINT_VERT = /* glsl */ `
 ${MOVE_GLSL}
 attribute vec3 iPos;
@@ -238,6 +245,7 @@ attribute float iIcon;
 uniform float uSize;
 uniform float uVary;
 uniform float uLay;
+uniform float uFront;
 varying vec2 vUv;
 varying vec3 vN;
 flat varying vec3 vRaw;
@@ -266,6 +274,7 @@ void main() {
     mv.xy += position.xy * s;
     gl_Position = projectionMatrix * mv;
   }
+  ${FRONT_GLSL}
   if (on < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
@@ -301,11 +310,13 @@ void main() {
 const BLOCK_VERT = /* glsl */ `
 ${MOVE_GLSL}
 attribute vec3 iPos;
+attribute vec3 iNor;
 attribute vec3 iCol;
 attribute vec4 iRnd;
 attribute float iIcon;
 uniform float uSize;
 uniform float uVary;
+uniform float uFront;
 varying vec2 vUv;
 varying vec3 vN;
 flat varying vec3 vRaw;
@@ -314,6 +325,7 @@ void main() {
   float h = hOf(iPos);
   vec2 sw = sweepAt(h, iRnd.w);
   float on = step(uCut.x, h) * step(h, uCut.y) * sw.x;
+  ${FRONT_GLSL}
   float s = uSize * max(0.1, 1.0 - uVary * iRnd.x * 0.8) * (1.0 - 0.35 * sw.y) * on;
   vec3 P = moved(iPos, vec3(0.0), iRnd, h) + position * s;
   vUv = uv;
@@ -371,6 +383,7 @@ uniform sampler2D uMap;
 uniform float uHasMap;
 uniform vec3 uTint;
 uniform float uCell;
+uniform float uFront;
 varying vec2 vUv;
 varying vec3 vCol;
 varying vec3 vP;
@@ -388,6 +401,7 @@ float bayer(vec2 a) {
   return r + 0.5 / 64.0;
 }
 void main() {
+  if (uFront > 0.5 && !gl_FrontFacing) discard;
   vec3 raw = texture2D(uMap, vUv).rgb;
   raw = mix(vec3(1.0), raw, uHasMap) * uTint * vCol;
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
@@ -464,6 +478,7 @@ export function buildScan(scan, p, { atlas, lightDir, icons }) {
     uVary: { value: 0 },
     uLay: { value: look === 'tiles' ? 1 : 0 },
     uFigure: { value: 0 },
+    uFront: { value: 0 },
     uCell: { value: 2 },
     ...atlas,
   };
@@ -524,18 +539,21 @@ export function buildScan(scan, p, { atlas, lightDir, icons }) {
         if (c.some((v) => Math.abs(v) > R * 1.5)) continue;
         const key = (c[0] + 512) * 1048576 + (c[1] + 512) * 1024 + c[2] + 512;
         let b = box.get(key);
-        if (!b) box.set(key, (b = [c[0], c[1], c[2], 0, 0, 0, 0]));
+        if (!b) box.set(key, (b = [c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 0]));
         b[6]++;
         if (cloud.col) for (let k = 0; k < 3; k++) b[3 + k] += cloud.col[i * 3 + k];
+        for (let k = 0; k < 3; k++) b[7 + k] += scan.nor[i * 3 + k];
       }
       const few = Math.max(1, Math.min(4, (cloud.n / box.size) * 0.06));
       const list = [...box.values()].filter((b) => b[6] >= few);
       n = list.length;
       pos = new Float32Array(n * 3);
+      nor = new Float32Array(n * 3);
       col = new Uint8Array(n * 3).fill(200);
       list.forEach((b, i) => {
         for (let k = 0; k < 3; k++) {
           pos[i * 3 + k] = (b[k] + 0.5) * side;
+          nor[i * 3 + k] = b[7 + k] / b[6];
           if (cloud.col) col[i * 3 + k] = b[3 + k] / b[6];
         }
       });
@@ -595,6 +613,7 @@ export function buildScan(scan, p, { atlas, lightDir, icons }) {
       U.uTime.value = still ? 0 : time;
       U.uVary.value = q.scanVary;
       U.uCell.value = q.scanCell;
+      U.uFront.value = q.scanFront && !cloud.flat ? 1 : 0;
       if (look === 'blocks') {
         U.uSize.value = (2 / Math.round(q.scanRes)) * q.scanSize;
         U.uFigure.value = q.scanShape === 'none' ? 0 : 1;

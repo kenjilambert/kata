@@ -46,7 +46,9 @@ import { getPngSize, videoSize } from '../../core/exportSize.js';
 import { wallTextN } from './wall.js';
 import { createSpan } from '../../ui/controls/span.js';
 import { readScan } from '../../core/scanFile.js';
-import { scanSource, scanSections, scanWord, isScanFile } from './scanPanel.js';
+import { scanSource, scanSections, scanWord, isScanFile, scanStart, scanPicker } from './scanPanel.js';
+import { canScanRoom, scanRoom } from './roomCam.js';
+import { scanGlb } from './scanOut.js';
 import { canScanLive, scanLive } from './live.js';
 import { growSections, growWord } from './growPanel.js';
 import { GROW_TOURS } from './growPlan.js';
@@ -146,8 +148,8 @@ const L = {
 };
 macWords(L);
 forTouch(L, {
-  pt: { handHint: 'Arraste uma camada pra girar.', push: 'Empurrar com o dedo', pushHint: 'Arraste o dedo no objeto: as peças perto dele saem e voltam como mola.' },
-  en: { handHint: 'Drag a layer to turn it.', push: 'Push with your finger', pushHint: 'Drag your finger over the object: the pieces near it pop out and spring back.' },
+  pt: { handOn: 'Girar com o dedo', photoHint: 'A foto fica só nesta página aberta: não vai no link nem na galeria.', handHint: 'Arraste uma camada pra girar.', handHintPz: 'Pegue perto de uma ponta e arraste: a metade dela gira. Na pirâmide, bem na ponta gira só a ponta.', push: 'Empurrar com o dedo', pushHint: 'Arraste o dedo no objeto: as peças perto dele saem e voltam como mola.' },
+  en: { handOn: 'Turn it with your finger', photoHint: 'The photo stays only on this open page: it is not saved in the link or the gallery.', handHint: 'Drag a layer to turn it.', handHintPz: 'Grab near a corner and drag: its half turns. On the pyramid, right at the tip only the tip turns.', push: 'Push with your finger', pushHint: 'Drag your finger over the object: the pieces near it pop out and spring back.' },
 });
 const tl = (k) => words(L)[k] ?? k;
 
@@ -358,6 +360,7 @@ export const objectState = {
   scanDither: 0.6,
   scanLow: 0,
   scanHigh: 1,
+  scanFront: false,
   scanSliceOn: false,
   scanSlices: 28,
   scanScatter: 0,
@@ -919,8 +922,10 @@ export const objectModule = {
       return els;
     }
 
+    let paintView = () => {}; // o selo de zoom em cima da imagem
     function update(structural = true) {
       syncPalette();
+      paintView();
       // empurrar no celular: o dedo não rola a página em cima do objeto
       previewWrap.style.touchAction = S.push ? 'none' : '';
       const iconPool = patternState.shapesAllowed || [];
@@ -1055,6 +1060,9 @@ export const objectModule = {
     // ao rebuild da barra
     let armedIcon = null;
     let spinBefore = null; // o giro de antes de uma peça que fica parada
+    let chips = []; // as vistas da Câmera, pra marcar só a de agora
+    let place = null; // o ponto do Enquadramento
+    const paintChips = () => chips.forEach(([b, id]) => b.classList.toggle('is-on', Math.round(S.az) === VIEW[id][0] && Math.round(S.el) === VIEW[id][1]));
     let beforeImp = null; // ícones e fundo de antes da figura impossível
     let bgBeforeWall = null; // o fundo de antes de escolher a Parede
 
@@ -1248,6 +1256,7 @@ export const objectModule = {
     }
 
     // --- helpers de controle ---
+    const homeOf = (key) => CALM[S.shape]?.[key] ?? DEFAULT_STATE[key];
     function slider(key, min, max, step, { fmt, structural = true, scale = 1, label, soft = false } = {}) {
       // ângulo é um botão que gira
       const s = (unit(fmt) && key !== 'fov' ? createDial : createSlider)({
@@ -1257,7 +1266,8 @@ export const objectModule = {
         max,
         step,
         value: Math.round(S[key] * scale * 1000) / 1000,
-        def: typeof DEFAULT_STATE[key] === 'number' ? Math.round(DEFAULT_STATE[key] * scale * 1000) / 1000 : undefined,
+        // a câmera de fábrica é a do tipo que está na tela
+        def: typeof homeOf(key) === 'number' ? Math.round(homeOf(key) * scale * 1000) / 1000 : undefined,
         formatValue: fmt || ((v) => String(v)),
         onChange: (v) => {
           S[key] = v / scale;
@@ -1438,6 +1448,7 @@ export const objectModule = {
       destroyers.forEach((d) => d());
       destroyers = [];
       sidebar.innerHTML = '';
+      paintStart();
 
       // ---- presets: Padrão (o começo), os do Kata e os seus ----
       const lang = getLang();
@@ -1579,7 +1590,7 @@ export const objectModule = {
             Object.assign(S, { bgMove: false, camMove: 'none' });
           } else if (bgBefore) {
             if (!S.bgMove) S.bgMove = bgBefore.bgMove;
-            if (S.camMove === 'none') S.camMove = bgBefore.camMove;
+            if (S.camMove === 'none' && (bgBefore.camMove !== 'journey' || canTravel(S.shape))) S.camMove = bgBefore.camMove;
             bgBefore = null;
           }
           update(false);
@@ -1656,6 +1667,7 @@ export const objectModule = {
               if (!PUZZLE_SILS[v].includes(S.silhouette) && PUZZLE_SILS[v].length) S.silhouette = 'cube';
               // a figura impossível é de olhar com calma: começa parada
               if (v === 'impossible') {
+                if (['vertigo', 'orbit'].includes(S.camMove)) S.camMove = 'none';
                 S.motion = false;
                 engine.setPaused(false);
                 // cada lado de uma cor só, sem forma atrás: é assim que a
@@ -1678,6 +1690,10 @@ export const objectModule = {
                 Object.assign(S, { wallView: 'front', wallFill: true, az: 0, el: 0, yaw: 0, speed: 0, roll: 0, offX: 0, offY: 0, zoom: 1, camMove: 'none', motion: true, turnAnim: true, assembled: false });
                 S.mosaicN = Math.max(8, S.mosaicN);
                 if (S.photoOn) S.mosaicPic = 'photo';
+              } else if (from === 'mosaic' && v === 'impossible') {
+                // a impossível também pede fundo liso: o de antes volta quando sair dela
+                if (bgBeforeWall && beforeImp) beforeImp.bgMode = bgBeforeWall;
+                Object.assign(S, { az: DEFAULT_STATE.az, el: DEFAULT_STATE.el, zoom: DEFAULT_STATE.zoom });
               } else if (from === 'mosaic' && v !== 'mosaic') Object.assign(S, { az: DEFAULT_STATE.az, el: DEFAULT_STATE.el, zoom: DEFAULT_STATE.zoom, ...(bgBeforeWall ? { bgMode: bgBeforeWall } : {}) });
               update(true);
               layout();
@@ -1716,9 +1732,9 @@ export const objectModule = {
               },
             }).el,
             stepper('impSize', 3, 9, { fmt: (v) => `${v} ${tl('cubies')}` }),
-            ...(S.impVariant === 'cube' ? [] : [toggle('impWalk', false)]),
+            ...(S.impVariant === 'cube' ? [] : [toggle('impWalk', false, (v) => v && S.motion === false && ((S.motion = true), engine.setPaused(false), update(false), buildSidebar()))]),
             hint(tl('impHint')),
-            toggle('impReveal', false),
+            toggle('impReveal', false, () => buildSidebar()),
             ...(S.impReveal ? [hint(tl('impRevealHint'))] : [])
           );
         if (pzKind === 'mosaic') {
@@ -1779,7 +1795,8 @@ export const objectModule = {
                 if (S.mosaicN !== n && !sidebar.contains(document.activeElement)) buildSidebar();
               }, 220);
             });
-            field.addEventListener('change', () => buildSidebar());
+            // sai do campo clicando num botão: o painel só se refaz depois do clique
+            field.addEventListener('change', () => setTimeout(() => field.isConnected && buildSidebar(), 300));
             formEls.push(field, hint(tl('wallTextHint')));
           } else
             formEls.push(
@@ -1879,8 +1896,8 @@ export const objectModule = {
           }).el,
       };
       const source = scanSource({
-        S, h: kitScan, engine, canLive: liveOk, onFiles: loadScanFiles, onLive: goLive,
-        onRoom: () => (engine.setScan(null), (S.modelUp = 'y'), update(true), buildSidebar()),
+        S, h: kitScan, engine, canLive: liveOk, canCam: canScanRoom(), canKeep: !!madeHere, onOpen: () => pickScan.click(), onLive: goLive, onCam: goRoom, onKeep: keepScan,
+        onRoom: () => (engine.setScan(null), (madeHere = null), Object.assign(S, { modelUp: 'y', scanFront: false, scanHigh: 1 }), update(true), buildSidebar()),
       });
       // no scan, abrir o arquivo é a primeira coisa; nos outros, a última
       if (isScan) formEls.splice(1, 0, ...source);
@@ -1956,7 +1973,7 @@ export const objectModule = {
           );
         const fin = faceValue('finish') || 'auto';
         if (pzKind !== 'pyramid' && fin !== 'auto' && fin !== 'solid') sub.append(stepper('finishCells', 2, 10, { structural: false, fmt: (v) => `${v} × ${v}` }));
-        if (!plainStickers)
+        if (!plainStickers && faceValue('icon') !== 'none')
           sub.append(
             createStepper({
               label: tl('iconCount'),
@@ -1984,7 +2001,7 @@ export const objectModule = {
               max: 120,
               step: 1,
               value: Math.round(faceValue('iconScale') * 100),
-              formatValue: (v) => `${v}% ${tl('ofSticker')}`,
+              formatValue: (v) => `${v}%`,
               onChange: (v) => setFace('iconScale', v / 100),
             }).el,
             slider('iconStrength', 0, 100, 1, { fmt: pct, scale: 100, structural: false })
@@ -1993,10 +2010,10 @@ export const objectModule = {
         objPane.appendChild(createSection(tl('sides'), sideEls, { id: 'sides' }));
         }
       } else if (isScan) {
-        for (const [title, els, id] of scanSections({ S, h: kitScan, engine, still, rebuild: () => buildSidebar() })) objPane.appendChild(createSection(title, els, { id }));
+        for (const [title, els, id] of scanSections({ S, h: kitScan, engine, still, rebuild: () => (engine.setPaused(false), buildSidebar()) })) objPane.appendChild(createSection(title, els, { id }));
       } else if (inked) {
         const sections = inkSections({
-          S, h: kitScan, still, rebuild: () => buildSidebar(), scan: engine.scanInfo().own,
+          S, h: kitScan, still, few: isTouch(), rebuild: () => buildSidebar(), scan: engine.scanInfo().own,
           setFigures: (v) => ((S.figList = v), update(true)),
         });
         for (const [title, els, id] of sections) objPane.appendChild(createSection(title, els, { id }));
@@ -2036,14 +2053,14 @@ export const objectModule = {
       const colorEls = createPatternColors({ background: false, custom: customized, onChange: () => update(true), onRebuild: () => buildSidebar() });
       // com foto, a cor do adesivo é a da foto
       const photoCube = isLayers && S.photoOn;
-      if (isRubik && pzKind !== 'mosaic' && !photoCube)
+      if (isLayers && !photoCube)
         colorEls.push(
           seg('stickerMode', [
             { value: 'face', label: tl('byFace') },
             { value: 'ramp', label: tl('byRamp') },
           ], { after: () => buildSidebar() })
         );
-      if (isObj || (S.stickerMode === 'ramp' && isRubik && pzKind !== 'mosaic' && !photoCube)) {
+      if (isObj || (S.stickerMode === 'ramp' && isLayers && !photoCube)) {
         const g = document.createElement('div');
         g.className = 'ob-sub';
         g.append(
@@ -2059,7 +2076,8 @@ export const objectModule = {
       colorEls.push(
         colorInput('ink', () => S.palette.ink, (v) => (S.inkOverride = v)),
         ...(S.inkOverride ? [createButton({ label: tl('inkAuto'), onClick: () => { S.inkOverride = null; update(true); buildSidebar(); } }).el] : []),
-        slider('light', 0, 100, 1, { fmt: pct, scale: 100 })
+        // desenho de tinta não tem lado na sombra
+        ...(inked && S.shape !== 'pipes' ? [] : [slider('light', 0, 100, 1, { fmt: pct, scale: 100 })])
       );
       objPane.appendChild(createSection(tl('objColors'), colorEls, { id: 'colors' }));
 
@@ -2195,11 +2213,13 @@ export const objectModule = {
         return g;
       };
       const colorOpts = ['ink', 'c0', 'c1', 'c2'].map((v) => ({ value: v, label: tl('oc_' + v) }));
-      fxEls.push(toggle('outlineOn', false, () => buildSidebar()));
-      if (S.outlineOn)
+      // parede de ponta a ponta não tem silhueta: contorno, eco e reflexo não apareciam
+      const edgeless = pzKind === 'mosaic' && S.wallFill;
+      if (!edgeless) fxEls.push(toggle('outlineOn', false, () => buildSidebar()));
+      if (S.outlineOn && !edgeless)
         fxEls.push(sub(slider('outlineW', 1, 24, 1, { fmt: (v) => `${v}`, structural: false }), seg('outlineColor', colorOpts, { structural: false }), toggle('outlineDouble', false)));
-      fxEls.push(toggle('echoOn', false, () => buildSidebar()));
-      if (S.echoOn)
+      if (!edgeless) fxEls.push(toggle('echoOn', false, () => buildSidebar()));
+      if (S.echoOn && !edgeless)
         fxEls.push(
           sub(
             stepper('echoN', 2, 6, { structural: false }),
@@ -2225,8 +2245,8 @@ export const objectModule = {
             hint(tl('dotHint'))
           )
         );
-      fxEls.push(toggle('reflectOn', false, () => buildSidebar()));
-      if (S.reflectOn)
+      if (!edgeless) fxEls.push(toggle('reflectOn', false, () => buildSidebar()));
+      if (S.reflectOn && !edgeless)
         fxEls.push(
           sub(
             slider('reflectAmt', 5, 100, 5, { fmt: pct, scale: 100, structural: false }),
@@ -2247,12 +2267,13 @@ export const objectModule = {
           )
         );
       // a parede já é um monte de cubos
-      if (pzKind !== 'mosaic' || (!S.wallFill && S.wallView !== 'iso')) objPane.appendChild(createSection(tl('many'), manyEls, { id: 'many', collapsed: S.manyN <= 1 }));
+      if (!isImp && (pzKind !== 'mosaic' || (!S.wallFill && S.wallView !== 'iso'))) objPane.appendChild(createSection(tl('many'), manyEls, { id: 'many', collapsed: S.manyN <= 1 }));
 
       // ---- câmera e giro do objeto ----
       // isométrica não tem lente (nem vertigem)
       const isoWall = pzKind === 'mosaic' && S.wallView === 'iso';
       const axis = (k) => ({ min: -100, max: 100, step: 1, value: Math.round(S[k] * 100), def: 0, unit: '%' });
+      chips = [];
       const orbitRow = () => {
         orbit = createOrbit({
           label: tl('orbitBall'), turn: -S.az, elev: S.el, range: [-89, 89],
@@ -2269,19 +2290,21 @@ export const objectModule = {
           b.type = 'button';
           b.className = 'da-chip';
           b.textContent = viewWord(id);
-          b.classList.toggle('is-on', Math.round(S.az) === VIEW[id][0] && Math.round(S.el) === VIEW[id][1]);
+          chips.push([b, id]);
           b.addEventListener('click', () => (history.record(), stopSpin(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })));
           list.append(b);
         }
+        paintChips();
         box.append(orbit.el, list);
         return box;
       };
       const touring = canTravel(S.shape) && S.camMove === 'journey' && !still;
       const camEls = [
-        ...(touring ? [] : [orbitRow()]),
+        // a figura impossível só fecha de um ângulo: a câmera não dá a volta nela
+        ...(touring || isImp ? [] : [orbitRow()]),
         slider('zoom', 40, 300, 1, { fmt: pct, scale: 100, structural: false }),
-        ...(touring ? [] : [hint(tl(matchMedia('(pointer: coarse)').matches ? 'camTouch' : 'camTip'))]),
-        ...(touring
+        ...(touring || isImp ? [] : [hint(tl(matchMedia('(pointer: coarse)').matches ? 'camTouch' : 'camTip'))]),
+        ...(touring || isImp
           ? []
           : [
               slider('az', -180, 180, 1, { fmt: deg, structural: false }),
@@ -2292,18 +2315,18 @@ export const objectModule = {
         ...(handActive()
           ? []
           : [
-              seg('camMove', [...(canTravel(S.shape) ? ['journey'] : []), 'none', 'vertigo', 'orbit', 'dive', 'roll'].filter((v) => v !== 'vertigo' || !isoWall).map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
+              seg('camMove', [...(canTravel(S.shape) ? ['journey'] : []), 'none', 'vertigo', 'orbit', 'dive', 'roll'].filter((v) => (v !== 'vertigo' || !isoWall) && !(isImp && (v === 'vertigo' || v === 'orbit'))).map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
               ...(touring && inked ? [seg('inkTour', toursOf(S.shape).map((v) => ({ value: v, label: inkWord(v) })), { label: inkWord('tour'), structural: false }), hint(growWord('tourHint'))] : touring ? [seg('growTour', GROW_TOURS.map((v) => ({ value: v, label: growWord(v) })), { label: growWord('tour'), structural: false }), hint(growWord('tourHint'))] : S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
             ]),
       ];
       objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: !canTravel(S.shape) }));
       const frameEls = [
-        ...(isoWall ? [] : [slider('fov', 10, 110, 1, { fmt: deg, structural: false })]),
+        ...(isoWall || isImp ? [] : [slider('fov', 10, 110, 1, { fmt: deg, structural: false })]),
         slider('roll', -180, 180, 1, { fmt: deg, structural: false }),
-        createPad({
+        (place = createPad({
           label: tl('camPlace'), x: axis('offX'), y: axis('offY'),
           onChange: (x, y) => ((S.offX = x / 100), (S.offY = y / 100), update(false)),
-        }).el,
+        })).el,
       ];
       objPane.appendChild(createSection(tl('framing'), frameEls, { id: 'framing', collapsed: true }));
 
@@ -2334,12 +2357,12 @@ export const objectModule = {
           seg('bgColors', [
             { value: 'mono', label: tl('bgMono') },
             { value: 'theme', label: tl('bgTheme') },
-          ], { structural: false })
+          ], { structural: false, after: () => buildSidebar() })
         );
         g.append(
           slider('bgCells', 2, 80, 1, { structural: false, fmt: (v) => `${v} ${tl('perRow')}` }),
           toggle('bgFull', false),
-          slider('bgScale', 20, 300, 1, { fmt: (v) => `${(v / 100).toFixed(1)}×`, scale: 100, structural: false }),
+          S.bgColors === 'mono' ? '' : slider('bgScale', 20, 300, 1, { fmt: (v) => `${(v / 100).toFixed(1)}×`, scale: 100, structural: false }),
           slider('bgTurb', 0, 100, 1, { fmt: pct, scale: 100, structural: false }),
           slider('bgFade', 0, 95, 1, { fmt: pct, scale: 100, structural: false }),
           select(
@@ -2617,6 +2640,7 @@ export const objectModule = {
 
     // sai do quebra-cabeça pro scan: fundo liso e parado, que o lugar já é cheio
     let beforeScan = null;
+    const CAM_KEYS = ['bgMode', 'az', 'el', 'zoom', 'speed', 'light', 'fov', 'offX', 'offY', 'yaw', 'roll', 'camMove'];
     const CALM = {
       scan: { az: 45, el: 30, zoom: 1.2, light: 0.6 },
       grow: { az: 32, el: 20, zoom: 1, light: 0.4, fov: 32, offX: 0, offY: 0, camMove: 'journey' },
@@ -2628,24 +2652,39 @@ export const objectModule = {
     function goShape(v) {
       history.record();
       const from = S.shape;
-      if (v !== from && CALM[from] && beforeScan) {
-        Object.assign(S, beforeScan);
+      if (v !== from && CALM[from]) {
+        // veio de preset ou de recarga: não há vista guardada, vale a de fábrica
+        Object.assign(S, beforeScan || Object.fromEntries(CAM_KEYS.map((k) => [k, DEFAULT_STATE[k]])));
         beforeScan = null;
       }
       if (v !== from && CALM[v]) {
-        beforeScan = Object.fromEntries(['bgMode', 'az', 'el', 'zoom', 'speed', 'light', 'fov', 'offX', 'offY', 'yaw', 'roll', 'camMove'].map((k) => [k, S[k]]));
+        beforeScan = Object.fromEntries(CAM_KEYS.map((k) => [k, S[k]]));
         Object.assign(S, { bgMode: S.bgMode === 'none' ? 'none' : 'solid', yaw: 0, roll: 0, speed: 0, ...CALM[v] });
         engine.setPaused(false);
         // cresce do começo
         if (canTravel(v)) engine.setTime(0);
       }
       if (!canTravel(v) && S.camMove === 'journey') S.camMove = 'none';
+      if (v !== from) presetSel = ''; // outro tipo já não é o preset
       S.shape = v;
       S.faceSel = 'all';
       update(true);
       layout();
       buildSidebar();
       history.record();
+    }
+    // entrou no scan sem um scan próprio: o cartão mostra como trazer o seu
+    const pickScan = scanPicker((list) => loadScanFiles(list));
+    root.append(pickScan);
+    let startEl = null;
+    let sampleOk = false;
+    let madeHere = null; // o que foi escaneado aqui, pra poder baixar
+    function paintStart() {
+      startEl?.remove();
+      startEl = null;
+      if (S.shape !== 'scan' || sampleOk || engine.scanInfo().own) return;
+      startEl = scanStart({ canCam: canScanRoom(), canLive: liveOk, onCam: goRoom, onLive: goLive, onOpen: () => pickScan.click(), onSample: () => ((sampleOk = true), paintStart()) });
+      previewWrap.append(startEl);
     }
     let liveOk = false;
     canScanLive().then((ok) => ok && engine && ((liveOk = true), buildSidebar()));
@@ -2654,6 +2693,9 @@ export const objectModule = {
         const src = await read();
         if (!engine || !src) return src === null && showToast(scanWord('live_empty'), { kind: 'error' });
         engine.setScan(src);
+        madeHere = src.here ? src : null;
+        // cômodo fechado visto de fora: as paredes da frente saem do caminho
+        S.scanFront = engine.scanInfo().roomy;
         // mancha de splat costuma vir de ponta-cabeça
         S.modelUp = src.points?.splat ? '-y' : 'y';
         if (!src.parts && S.scanLook === 'skin') S.scanLook = 'points';
@@ -2669,16 +2711,24 @@ export const objectModule = {
         const got = await scanLive({ colors: S.palette.colors, words: scanWord });
         // quem escaneia de dentro do quarto pega o teto: já abre sem ele
         if (got) Object.assign(S, { scanLow: 0, scanHigh: 0.86 });
-        return got;
+        return got && { ...got, here: true };
       });
+    const goRoom = () =>
+      openScan(async () => {
+        const got = await scanRoom({ colors: [...S.palette.colors, '#f1eec0', '#ea4530', '#3aa1d8'].slice(0, 3) });
+        return got && { ...got, here: true };
+      });
+    const keepScan = async () => madeHere && downloadBlob(await scanGlb(madeHere), `kata-scan-${madeHere.name}.glb`);
     async function loadScanFiles(list) {
       // .stl, e .obj sem foto nem cor: seguem no Modelo de sempre
       const stl = list.find((f) => /\.stl$/i.test(f.name));
       if (stl) return loadObjFile(stl);
-      showToast(scanWord('reading'));
+      let done;
+      showToast(scanWord('reading'), { duration: 60000, until: new Promise((ok) => (done = ok)) });
       await new Promise((ok) => setTimeout(ok, 60)); // o aviso aparece antes da conta
       const obj = list.length === 1 && /\.obj$/i.test(list[0].name) ? list[0] : null;
       await openScan(() => readScan(list));
+      done();
       if (obj && engine && !engine.scanInfo().color) await loadObjFile(obj);
     }
 
@@ -2695,6 +2745,8 @@ export const objectModule = {
     const VIEW = { iso: [-45, 35], top: [0, 89], front: [0, 0], side: [-90, 0] };
     const showCam = () => {
       orbit?.set(-S.az, S.el);
+      paintChips();
+      place?.set?.(Math.round(S.offX * 100), Math.round(S.offY * 100));
       for (const [k, scale] of [['az', 1], ['el', 1], ['yaw', 1], ['zoom', 100]]) if (sliders[k]) sliders[k].ctl.value = Math.round(S[k] * scale);
       view.paint();
     };
@@ -2705,10 +2757,10 @@ export const objectModule = {
       S.speed = 0;
       if (sliders.speed) sliders.speed.ctl.value = 0;
     }
-    function flyTo(to) {
+    function flyTo(to, tour = false) {
       cancelAnimationFrame(flying);
       // pediu uma vista: a câmera sai da viagem e fica nela
-      if (S.camMove === 'journey' && 'az' in to) {
+      if (S.camMove === 'journey' && 'az' in to && !tour) {
         S.camMove = 'none';
         buildSidebar();
       }
@@ -2731,6 +2783,7 @@ export const objectModule = {
       };
       flying = requestAnimationFrame(step);
     }
+    queueMicrotask(() => (paintView = () => view.paint()));
     const view = createStageView({
       stage: previewWrap, area: () => canvas, range: [0.4, 3], history, views: ['iso', 'top', 'front'],
       zoom: () => S.zoom,
@@ -2747,10 +2800,16 @@ export const objectModule = {
       pan: (du, dv) => {
         S.offX = Math.max(-1, Math.min(1, S.offX + du * 2));
         S.offY = Math.max(-1, Math.min(1, S.offY - dv * 2));
+        showCam();
         update(false);
       },
       fly: (id) => (stopSpin(), flyTo({ az: VIEW[id][0], el: VIEW[id][1], yaw: 0 })),
-      home: () => flyTo({ az: DEFAULT_STATE.az, el: DEFAULT_STATE.el, yaw: DEFAULT_STATE.yaw, zoom: DEFAULT_STATE.zoom, offX: DEFAULT_STATE.offX, offY: DEFAULT_STATE.offY }),
+      home: () => {
+        // cada tipo tem a sua vista de abertura
+        const wall = S.shape === 'rubik' && S.puzzle === 'mosaic';
+        const from = wall ? (S.wallView === 'iso' ? { az: 45, el: 35.264, zoom: 1 } : { az: 0, el: 0, zoom: 1 }) : CALM[S.shape] || {};
+        flyTo(Object.fromEntries(['az', 'el', 'yaw', 'zoom', 'offX', 'offY'].map((k) => [k, from[k] ?? DEFAULT_STATE[k]])), true);
+      },
     });
     previewWrap.classList.add('can-turn');
 

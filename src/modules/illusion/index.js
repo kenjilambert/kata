@@ -81,6 +81,17 @@ function countFor(kind, shapes, d, N, q) {
   }
   return null;
 }
+// Abaixo de certa densidade o shader desenha sempre o mesmo tanto: esses valores
+// não entram no + e no −.
+// até onde o zoom ainda mostra desenho (20 = dobro); depois disso é uma cor só
+const ZOOM_END = { wave: 280, shimmer: 280, infinite: 280, pulse: 280, spiral: 280, droste: 280, tunnel: 280, squares: 280, fraser: 280, weave: 160, drift: 160, floor: 100, truchet: 100, maze: 100, swell: 80, moire: 80, stairs: 80, disk: 60, swirl: 60, burst: 40 };
+const zoomTop = (k) => 100 * 2 ** ((ZOOM_END[k] ?? 120) / 20);
+const FIXED_TWO = ['cubes', 'truchet', 'stairs', 'avesso', 'maze', 'bloom', 'well', 'fans', 'weave', 'burst'];
+const LEAST = {
+  cubes: (d) => Math.max(2, d * 0.16), avesso: (d) => Math.max(2, d * 0.16), cafe: (d) => Math.max(3, d * 0.22), stereo: (d) => Math.max(5, fl(d * 0.3)),
+  truchet: (d) => Math.max(2, d * 0.22), bloom: (d) => Math.max(2, d * 0.2), well: (d) => Math.max(3, d * 0.17), fans: (d) => Math.max(1, d * 0.07),
+  weave: (d) => Math.max(2, d * 0.24), floor: (d) => Math.max(2, d * 0.13), fraser: (d) => `${Math.max(3, fl(d * 0.22))} ${Math.max(8, fl(d * 0.6))} ${Math.max(12, fl(d * 1.2))}`,
+};
 
 const L = {
   pt: {
@@ -103,7 +114,7 @@ const L = {
     k_droste: 'Efeito Droste', k_cubes: 'Cubos', k_cafe: 'Linhas tortas',
     k_disk: 'Disco infinito', k_bend: 'Dobra', k_stereo: '3D escondido', k_truchet: 'Caminhos',
     h_disk: 'Quadrados do Azulejo num disco que nunca acaba: cada vez menores até a borda, e nenhum sobra.',
-    h_bend: 'Listras retas dobradas por ondas largas. Passe o mouse: onde ele está, uma lente afasta as linhas.',
+    h_bend: 'Listras retas dobradas por ondas largas. Com Seguir o mouse ligado, uma lente afasta as linhas embaixo dele.',
     h_stereo: 'Tem uma forma escondida em 3D. Olhe através da tela, como se focasse longe, até as faixas se juntarem.',
     h_truchet: 'Cada célula tem dois arcos que se ligam com os vizinhos em caminhos sem fim; as células giram e refazem os caminhos.',
     k_magnet: 'Ímã', k_fraser: 'Espiral falsa', k_stairs: 'Escada sem fim', k_avesso: 'Avesso',
@@ -184,7 +195,7 @@ const L = {
     k_droste: 'Droste effect', k_cubes: 'Cubes', k_cafe: 'Crooked lines',
     k_disk: 'Endless disk', k_bend: 'Bend', k_stereo: 'Hidden 3D', k_truchet: 'Paths',
     h_disk: 'Tile squares in a disk that never ends: smaller and smaller toward the edge, none left over.',
-    h_bend: 'Straight stripes bent by wide waves. Move the mouse: where it is, a lens pushes the lines apart.',
+    h_bend: 'Straight stripes bent by wide waves. With Follow the mouse on, a lens pushes the lines apart under it.',
     h_stereo: 'There is a shape hidden in 3D. Look through the screen, as if focusing far away, until the strips merge.',
     h_truchet: 'Each cell has two arcs that join the neighbors into endless paths; the cells turn and remake the paths.',
     k_magnet: 'Magnet', k_fraser: 'False spiral', k_stairs: 'Endless stairs', k_avesso: 'Inside out',
@@ -247,12 +258,12 @@ const L = {
   },
 };
 forTouch(L, {
-  pt: { zoomHint: '', centerHint: 'Segure um instante e arraste na imagem pra mudar o centro.', av_mouse: 'Dedo', avMouseHint: 'Passe o dedo: os anéis saem de onde ele está.', lookOn: 'Seguir o dedo',
-    h_bend: 'Listras retas dobradas por ondas largas. Passe o dedo: onde ele está, uma lente afasta as linhas.',
+  pt: { mazePick1: 'Toque na borda do labirinto, onde o caminho começa.', mazePick2: 'Agora toque onde ele termina.', varHint: 'Toque numa pra usar. Variar de novo sorteia outras nove.', zoomHint: '', centerHint: 'Segure um instante e arraste na imagem pra mudar o centro.', av_mouse: 'Dedo', avMouseHint: 'Passe o dedo: os anéis saem de onde ele está.', lookOn: 'Seguir o dedo',
+    h_bend: 'Listras retas dobradas por ondas largas. Com Seguir o dedo ligado, uma lente afasta as linhas embaixo dele.',
     h_magnet: 'O grid é puxado pra onde o dedo está e torce em volta dele. Sem o dedo, o ímã passeia sozinho.',
     lookHint: 'Passe o dedo na imagem: ela inclina pro lado dele e o fundo anda mais que a frente. Onde ele para, a imagem fica, e é assim que sai no PNG e no vídeo.' },
-  en: { zoomHint: '', centerHint: 'Hold for a moment, then drag on the picture to move the center.', av_mouse: 'Finger', avMouseHint: 'Move your finger: the rings come out of where it is.', lookOn: 'Follow your finger',
-    h_bend: 'Straight stripes bent by wide waves. Move your finger: where it is, a lens pushes the lines apart.',
+  en: { mazePick1: 'Tap the edge of the maze where the path starts.', mazePick2: 'Now tap where it ends.', varHint: 'Tap one to use it. Vary again draws nine more.', zoomHint: '', centerHint: 'Hold for a moment, then drag on the picture to move the center.', av_mouse: 'Finger', avMouseHint: 'Move your finger: the rings come out of where it is.', lookOn: 'Follow your finger',
+    h_bend: 'Straight stripes bent by wide waves. With Follow your finger on, a lens pushes the lines apart under it.',
     h_magnet: 'The grid is pulled toward your finger and twists around it. Without it, the magnet wanders on its own.',
     lookHint: 'Move your finger over the picture: it tilts toward it and the back moves more than the front. Where it stops, the picture stays, and that is what goes into the PNG and video.' },
 });
@@ -520,7 +531,7 @@ export const illusionModule = {
         else clean[k] = v;
       }
       Object.assign(S, structuredClone(DEFAULT_STATE), clean);
-      S.zoom = clampZoom(S.zoom);
+      S.zoom = Math.min(zoomTop(S.kind), clampZoom(S.zoom));
       if (S.kind === 'disk') S.diskQ = clampTo(S.diskQ, diskMinQ(S.diskP), diskMinQ(S.diskP) + 3);
       if (typeof p.theme === 'string' && Object.hasOwn(themes, p.theme)) applyTheme(p.theme, themes);
       const cols = p.pattern && typeof p.pattern === 'object' ? cleanColors(p.pattern.colors) : null;
@@ -599,6 +610,7 @@ export const illusionModule = {
       return isFull() ? window.innerWidth / window.innerHeight : fillRatio(stage, previewWrap);
     };
     let play = null;
+    const PLAY_TOP = 58; // o mesmo padding de .il-playing
     let playAspect = 0; // proporção do labirinto que está sendo jogado
     let exportSec = null;
     function layout() {
@@ -607,6 +619,12 @@ export const illusionModule = {
       const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       let w = rect.width;
       canvas.style.cssText = '';
+      if (play && !isFull()) {
+        // o relógio mora em cima: a imagem encolhe inteira, sem achatar
+        rect.height -= PLAY_TOP;
+        w = Math.min(rect.width, rect.height * r);
+        canvas.style.cssText = `width:${w}px;height:${w / r}px;margin:0 ${(rect.width - w) / 2}px`;
+      }
       if (isFull()) {
         // tela cheia: a figura cabe inteira no meio, sem esticar
         w = Math.min(rect.width, rect.height * r);
@@ -631,6 +649,7 @@ export const illusionModule = {
       return pal;
     }
     function update() {
+      previewWrap.style.touchAction = S.lookOn ? 'none' : 'pan-y'; // seguindo o dedo, ele é do desenho
       const tpal = illusionPalette();
       const tcols = [tpal.ramp[0] || '#f1eec0', ...themeColors(tpal)];
       if (play && S.kind !== 'maze') stopPlay();
@@ -665,14 +684,16 @@ export const illusionModule = {
       play = null;
       playAspect = 0;
       previewWrap.classList.remove('il-playing');
+      layout();
     }
     function startPlay() {
       S.paintOn = false;
       setPicking(0);
       playAspect = canvas.width / canvas.height;
       play = { sync() {}, stop() {} }; // o update de baixo já desenha o labirinto limpo
-      update();
       previewWrap.classList.add('il-playing');
+      layout();
+      update();
       play = createMazePlay({
         host: previewWrap,
         canvas,
@@ -728,10 +749,10 @@ export const illusionModule = {
     // histórico: cada mudança vira uma versão (com cores e pintura)
     const history = createHistory({
       id: 'illusion',
-      capture: () => ({ ...snap(), paintFull: engine?.getPaint?.(true) || null }),
+      capture: () => ({ ...snap(), preset: presetSel, paintFull: engine?.getPaint?.(true) || null }),
       restore: (p) => {
         applySnap(p);
-        presetSel = '';
+        presetSel = typeof p.preset === 'string' ? p.preset : '';
         layout();
         update();
         buildSidebar();
@@ -943,6 +964,7 @@ export const illusionModule = {
         try {
           previewWrap.setPointerCapture(e.pointerId);
         } catch {}
+        document.activeElement?.blur?.(); // o teclado volta pro jogo
         play.drag(e);
         const pm = (ev) => play?.drag(ev);
         const pu = () => {
@@ -1019,7 +1041,7 @@ export const illusionModule = {
         const [x, y] = figPoint(e);
         engine.setPointer(x - S.center[0], y - S.center[1]);
       }
-      if (dragging || !S.lookOn || e.pointerType === 'touch') return;
+      if (dragging || !S.lookOn) return;
       const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
       const y = Math.max(-1, Math.min(1, -(((e.clientY - r.top) / r.height) * 2 - 1)));
       S.look = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
@@ -1033,7 +1055,7 @@ export const illusionModule = {
       if (play) return;
       // sem arredondar e sem teto: o zoom vai até onde a figura aguentar
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      S.zoom = clampZoom(S.zoom * Math.exp(-dy * 0.0015));
+      S.zoom = Math.min(zoomTop(S.kind), clampZoom(S.zoom * Math.exp(-dy * 0.0015)));
       update();
       clearTimeout(wheelT);
       wheelT = setTimeout(buildSidebar, 250);
@@ -1196,6 +1218,7 @@ export const illusionModule = {
           value: S.kind,
           onChange: (v) => {
             S.kind = v;
+            presetSel = ''; // outra figura já não é o preset
             S.twist = twistStart(v);
             setPicking(0);
             update();
@@ -1318,10 +1341,18 @@ export const illusionModule = {
         let last;
         for (let d = 6; d <= 64; d += 2) {
           const c = countFor(S.kind, S.shapesOn, d, N, q);
-          if (c === null) vals.push({ d, c: d });
+          if (c === null) {
+            const k = LEAST[S.kind]?.(d) ?? d;
+            if (k === last) vals.at(-1).d = d;
+            else vals.push({ d, c: d });
+            last = k;
+          }
           else if (c !== last) vals.push({ d, c }), (last = c);
         }
-        let idx = vals.findIndex((v) => v.d >= S.density);
+        // o número mostrado é o do que está na tela, mesmo com a densidade entre dois passos
+        const keyOf = (d) => String(countFor(S.kind, S.shapesOn, d, N, q) ?? LEAST[S.kind]?.(d) ?? d);
+        let idx = vals.findLastIndex((v) => keyOf(v.d) === keyOf(S.density));
+        if (idx < 0) idx = vals.findIndex((v) => v.d >= S.density);
         if (idx < 0) idx = vals.length - 1;
         const counted = countFor(S.kind, S.shapesOn, 24, N, q) !== null;
         drawEls.push(
@@ -1363,8 +1394,8 @@ export const illusionModule = {
           ...(play ? [] : [toggle('mazePath')])
         );
         if (!play) {
-        if (picking) drawEls.push(hint(tl('mazePick' + picking)), createButton({ label: tl('mazeCancel'), onClick: () => (setPicking(0), buildSidebar()) }).el);
-        else drawEls.push(createButton({ label: tl('mazePickBtn'), onClick: () => (setPicking(1), buildSidebar()) }).el);
+        if (picking) drawEls.push(hint(tl('mazePick' + picking)), createButton({ label: tl('mazeCancel'), onClick: () => (setPicking(0), update(), buildSidebar()) }).el);
+        else drawEls.push(createButton({ label: tl('mazePickBtn'), onClick: () => (setPicking(1), update(), buildSidebar()) }).el);
         if (S.mazePick && !picking) drawEls.push(createButton({ label: tl('mazePickOff'), onClick: () => redraw({ mazePick: false }) }).el);
         }
       }
@@ -1416,7 +1447,7 @@ export const illusionModule = {
         drawEls.push(
           createToggleSwitch({ label: tl('checker'), value: S.checker, onChange: (v) => ((S.checker = v), update(), buildSidebar()) }).el
         );
-      if (S.kind !== 'stereo') drawEls.push(seg('repeat', [1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? '1' : `${n}×${n}` }))));
+      if (S.kind !== 'stereo' && !play) drawEls.push(seg('repeat', [1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? '1' : `${n}×${n}` }))));
       const center = createButton({
         label: tl('recenter'),
         onClick: () => {
@@ -1424,8 +1455,8 @@ export const illusionModule = {
           update();
         },
       });
-      drawEls.push(
-        createSlider({ label: tl('zoom'), min: -120, max: 280, step: 1, value: Math.round(Math.log2(clampZoom(S.zoom || 100) / 100) * 20), def: 0, formatValue: (v) => fmtZoom(100 * 2 ** (v / 20)), onChange: (v) => ((S.zoom = clampZoom(100 * 2 ** (v / 20))), update()) }).el,
+      if (!play) drawEls.push(
+        createSlider({ label: tl('zoom'), min: -120, max: ZOOM_END[S.kind] ?? 120, step: 1, value: Math.round(Math.log2(clampZoom(S.zoom || 100) / 100) * 20), def: 0, formatValue: (v) => fmtZoom(100 * 2 ** (v / 20)), onChange: (v) => ((S.zoom = clampZoom(100 * 2 ** (v / 20))), update()) }).el,
         hint(tl('zoomHint')),
         hint(tl('centerHint')),
         center.el
@@ -1492,31 +1523,43 @@ export const illusionModule = {
       textArea.addEventListener('input', () => {
         const had = !!S.text.trim();
         S.text = textArea.value;
+        fillText.canAlign?.();
         update();
-        if (had !== !!S.text.trim()) {
-          buildSidebar();
-          sidebar.querySelector('.control-textarea')?.focus();
-        }
+        // os ajustes entram sem refazer o painel: o teclado do celular fica aberto
+        if (had !== !!S.text.trim()) fillText();
       });
       const textLabel = document.createElement('label');
       textLabel.className = 'control-label';
       textLabel.textContent = tl('textInput');
-      const textEls = [textLabel, textArea];
-      if (S.text.trim()) {
+      const textMore = document.createElement('div');
+      textMore.className = 'mo-mix';
+      const fillText = () => {
+        textMore.replaceChildren();
+        if (!S.text.trim()) return;
+        const textEls = [];
         textEls.push(seg('textOp', ['inside', 'cut', 'over', 'invert'].map((k) => ({ value: k, label: tl('to_' + k) })), { rebuild: true }));
         if (S.textOp === 'over' || S.textOp === 'inside') {
           const tpal = illusionPalette();
           const tcols = [tpal.ramp[0] || '#f1eec0', ...themeColors(tpal)];
-          textEls.push(seg('textColor', tcols.map((c, i) => ({ value: i, label: i === 0 ? tl('tc_light') : tl('tc_n') + ' ' + i }))));
+          const firstOf = (c) => tcols.findIndex((x) => x.toLowerCase() === c.toLowerCase());
+          S.textColor = firstOf(tcols[Math.min(tcols.length - 1, S.textColor || 0)]);
+          textEls.push(seg('textColor', tcols.map((c, i) => ({ value: i, label: i === 0 ? tl('tc_light') : tl('tc_n') + ' ' + i })).filter((o) => firstOf(tcols[o.value]) === o.value)));
         }
+        const align = seg('textAlign', ['left', 'center', 'right'].map((k) => ({ value: k, label: tl('ta_' + k) })));
+        // uma linha na largura toda: os três lados dão no mesmo
+        const canAlign = () => (align.hidden = S.textSize >= 100 && !S.text.trim().includes('\n'));
+        canAlign();
         textEls.push(
-          createSlider({ label: tl('textSize'), min: 30, max: 100, step: 5, value: S.textSize, def: DEFAULT_STATE.textSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.textSize = v), update()) }).el,
+          createSlider({ label: tl('textSize'), min: 30, max: 100, step: 5, value: S.textSize, def: DEFAULT_STATE.textSize, formatValue: (v) => `${v}%`, onChange: (v) => ((S.textSize = v), canAlign(), update()) }).el,
           seg('textPos', ['top', 'middle', 'bottom'].map((k) => ({ value: k, label: tl('tp_' + k) }))),
-          seg('textAlign', ['left', 'center', 'right'].map((k) => ({ value: k, label: tl('ta_' + k) }))),
+          align,
           hint(tl('textHint'))
         );
-      }
-      pane.appendChild(createSection(tl('textSec'), textEls, { id: 'il-text', collapsed: !S.text.trim() }));
+        textMore.append(...textEls);
+        fillText.canAlign = canAlign;
+      };
+      fillText();
+      pane.appendChild(createSection(tl('textSec'), [textLabel, textArea, textMore], { id: 'il-text', collapsed: !S.text.trim() }));
 
       // moldura: recorte numa forma grande, margem e grade fina
       const nShapes = Math.max(1, Math.min(16, (patternState.shapesAllowed || []).length));
@@ -1555,7 +1598,8 @@ export const illusionModule = {
       if (S.kind === 'drift') colEls.push(hint(tl('driftColors')));
       else {
         colEls.push(seg('colorMode', [{ value: 'two', label: tl('c_two') }, { value: 'ink', label: tl('c_ink') }, { value: 'colors', label: tl('c_colors') }], { rebuild: true }));
-        colEls.push(createButton({ label: tl('colorShift'), onClick: () => ((S.colorShift = ((S.colorShift || 0) + 1) % 12), update()) }).el);
+        // nestas, as duas cores têm lugar fixo
+        if (S.colorMode !== 'two' || !FIXED_TWO.includes(S.kind)) colEls.push(createButton({ label: tl('colorShift'), onClick: () => ((S.colorShift = ((S.colorShift || 0) + 1) % 12), update()) }).el);
       }
       colEls.unshift(...createPatternColors({ onChange: () => update(), onRebuild: () => buildSidebar() }));
       pane.appendChild(createSection(tl('colors'), colEls, { id: 'colors' }));
@@ -1582,6 +1626,8 @@ export const illusionModule = {
       const free = S.kind !== 'maze' && !(S.mixOn && (S.mixWay === 'turns' || S.mixKind === 'maze'));
       exportSec = createExportSection({ ratio, video: true, toTexture: exportBlob, clear: true, seconds: secs, length: free ? createStepper({ label: tl('vidSecs'), min: 2, max: 30, step: 1, value: S.vidSecs, formatValue: (v) => `${v} s`, onChange: (v) => ((S.vidSecs = v), history.record(), exportSec.refresh?.()) }).el : null });
       pane.appendChild(exportSec.el);
+      // jogando, o labirinto é limpo: o que não aparece nele sai do painel até o fim do jogo
+      if (play) for (const id of ['il-mix', 'shapes', 'il-look', 'il-fx', 'finish', 'il-text', 'il-frame', 'il-paint']) pane.querySelector(`[data-section-id="${id}"]`)?.remove();
       sidebar.appendChild(pane);
 
       // dock: presets e exportar

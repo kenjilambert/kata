@@ -215,7 +215,7 @@ export function createPanels({ root, sidebar, stage, side, div, iconBtn, tl, alo
       if (b.dataset.arrow) b.firstChild.title = tl(shut ? 'spOpen' : 'spFold');
     }
     menuBtn.classList.toggle('is-on', !!menu || (P.away.main && (single || P.away.side)));
-    stage.classList.toggle('is-tight', stage.clientWidth < 470);
+    stage.classList.toggle('is-tight', stage.clientWidth - (stage.classList.contains('nd-side') ? parseFloat(stage.style.getPropertyValue('--ndw')) || 0 : 0) < 470);
     fitList();
   }
   let frame = 0;

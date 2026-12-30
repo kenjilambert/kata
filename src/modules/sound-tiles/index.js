@@ -40,6 +40,7 @@ import { showToast } from '../../ui/toast.js';
 import { videoExt } from '../video-tiles/recorder.js';
 import { between, cleanPattern, cleanSettings, linkPattern, luckyTheme, pick, themeGradient } from '../video-tiles/recipe.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+import { fitPreview } from '../../ui/fillFormat.js';
 
 // textos só desta aba (pt/en)
 const L = {
@@ -137,6 +138,7 @@ const FRESH = structuredClone(soundState); // o começo da aba, de onde todo pre
 let cleanupLang = null;
 let cleanupHistory = null;
 let engine = null;
+let kept = null; // o áudio enviado: continua aqui depois de passar por outra aba
 let recordTimerId = null;
 let gifTimerId = null;
 let cleanupThemeSelect = null;
@@ -278,8 +280,8 @@ export const soundTilesModule = {
         previewWrap.style.width = '';
         previewWrap.style.height = '';
         previewWrap.style.aspectRatio = `${cols} / ${rows}`;
-        const maxWidthFromHeight = window.innerHeight * 0.78 * (cols / rows);
-        previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
+        // cabe na largura e na altura livres do palco
+        fitPreview(stage, previewWrap, cols / rows);
       }
     }
 
@@ -300,9 +302,10 @@ export const soundTilesModule = {
     // Guarda só os ajustes — a fonte (áudio/microfone) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(soundState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      mine.clear();
+      mine.mark();
       if (snap?.s && typeof snap.s === 'object') Object.assign(soundState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
+      mine.sync();
       buildSidebar();
       applyOptionsAndMaybePalette();
     };
@@ -460,6 +463,7 @@ export const soundTilesModule = {
       }
     }
 
+    let dropped = false; // a pessoa cancelou a gravação
     async function handleRecordClick(whole = false) {
       if (recBusy) return;
       if (engine.isRecording()) {
@@ -487,8 +491,10 @@ export const soundTilesModule = {
         syncRecordButtons();
         if (whole) showToast(tl('keepVisible'), { duration: 6000 });
         // termina por aqui sempre: botão, fim da música, erro do gravador ou troca de aba
+        dropped = false;
         job.done.then((blob) => {
-          if (blob) downloadBlob(blob, `${fileName(t('tabSound'))}.${videoExt(blob)}`);
+          if (!blob?.size && !dropped) showToast(tl('recordFail'), { kind: 'error' });
+          if (blob?.size) downloadBlob(blob, `${fileName(t('tabSound'))}.${videoExt(blob)}`);
           if (engine !== eng) return; // saiu da aba: só o arquivo interessa
           releaseRecording();
           if (wasPaused && !eng.isPaused()) toggleFreeze(); // estava parado antes de gravar
@@ -599,6 +605,7 @@ export const soundTilesModule = {
       micSelectSlot.hidden = false;
     }
 
+    let openFile = null; // abre um áudio: do computador ou o que ficou de antes
     function buildSidebar() {
       if (cleanupThemeSelect) {
         cleanupThemeSelect();
@@ -641,17 +648,26 @@ export const soundTilesModule = {
       uploadInput.type = 'file';
       uploadInput.accept = 'audio/*';
       uploadInput.className = 'mo-file-input vt-file-input';
-      uploadInput.addEventListener('change', async () => {
+      uploadInput.addEventListener('change', () => {
         const file = uploadInput.files?.[0];
         // limpa já: escolher o MESMO arquivo de novo precisa disparar 'change'
         uploadInput.value = '';
-        if (!file) return;
+        if (file) openFile(file);
+      });
+      openFile = async (file, back = null) => {
         errorMsg.hidden = true;
         micButton.el.querySelector('.control-button-label').textContent = t('soundMicButton');
         try {
           await engine.loadFile(file);
+          kept = { file, at: 0, on: true };
+          // voltou de outra aba: no mesmo ponto, e calado se estava pausado
+          if (back) {
+            engine.seekTo(back.at);
+            if (!back.on && engine.isFilePlaying()) engine.toggleFilePlayback();
+          }
         } catch (err) {
           if (isAbort(err)) return;
+          kept = null;
           // formato que o navegador não toca: a fonte já foi limpa no motor
           hasFileLoaded = false;
           updateUploadButtonAppearance();
@@ -665,7 +681,7 @@ export const soundTilesModule = {
         updateSourceHint();
         refreshMicSelect();
         const playing = engine.isFilePlaying();
-        if (!playing) showToast(tl('tapPlay'));
+        if (!playing && !back) showToast(tl('tapPlay'));
         playButton.el.setAttribute('aria-label', playing ? t('soundPauseButton') : t('soundPlayButton'));
         playButton.el.querySelector('.control-button-icon').innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
         playerBlock.hidden = false;
@@ -673,7 +689,7 @@ export const soundTilesModule = {
         updatePlayerProgress();
         hasFileLoaded = true;
         updateUploadButtonAppearance();
-      });
+      };
       // "Enviar áudio" vira "Cancelar" enquanto há um arquivo carregado —
       // MESMO botão, não dois; clicar cancela em vez de abrir o seletor de
       // arquivo de novo (só faz sentido enviar um novo depois de tirar o
@@ -695,6 +711,7 @@ export const soundTilesModule = {
         onClick: () => {
           if (hasFileLoaded) {
             engine.clearFile();
+            kept = null;
             hasFileLoaded = false;
             updateUploadButtonAppearance();
             playerBlock.hidden = true;
@@ -734,6 +751,7 @@ export const soundTilesModule = {
             // junto (engine.enableMic já chama clearSource por baixo) — o
             // botão Enviar áudio volta a dizer isso mesmo, não "Cancelar".
             hasFileLoaded = false;
+            kept = null;
             updateUploadButtonAppearance();
             playerBlock.hidden = true;
             updateSourceHint();
@@ -801,7 +819,8 @@ export const soundTilesModule = {
       function updatePlayerProgress() {
         playerDurationSec = engine.getDuration();
         playerCurrentSec = engine.getCurrentTime();
-        progressSlider.value = playerDurationSec > 0 ? playerCurrentSec / playerDurationSec : 0;
+        // com o dedo no ponteiro, quem manda é o dedo
+        if (!progressSlider.el.querySelector('.dragging') && !progressSlider.el.classList.contains('dragging')) progressSlider.value = playerDurationSec > 0 ? playerCurrentSec / playerDurationSec : 0;
         timeCurrentEl.textContent = formatSeconds(playerCurrentSec * 1000);
         timeDurationEl.textContent = formatSeconds(playerDurationSec * 1000);
       }
@@ -904,10 +923,12 @@ export const soundTilesModule = {
         orientation: 'vertical',
         onChange: (v) => {
           engine.setVolume(v / 100);
-          muteButton.el.querySelector('.control-button-icon').innerHTML = v > 0 ? VOLUME_ICON : MUTE_ICON;
+          sayVolume();
         },
       });
 
+      // os dois alto-falantes, o de fora e o de dentro, dizem se está mudo
+      const sayVolume = () => [muteButton, volumeButton].forEach((b) => (b.el.querySelector('.control-button-icon').innerHTML = engine.getVolume() > 0 ? VOLUME_ICON : MUTE_ICON));
       let volumeBeforeMute = engine.getVolume() || 1;
       const muteButton = iconButton({
         icon: engine.getVolume() > 0 ? VOLUME_ICON : MUTE_ICON,
@@ -919,7 +940,7 @@ export const soundTilesModule = {
           const next = muting ? 0 : volumeBeforeMute || 1;
           engine.setVolume(next);
           volumeSlider.value = Math.round(next * 100);
-          muteButton.el.querySelector('.control-button-icon').innerHTML = next > 0 ? VOLUME_ICON : MUTE_ICON;
+          sayVolume();
         },
       });
 
@@ -945,7 +966,7 @@ export const soundTilesModule = {
       const volumeWrap = document.createElement('div');
       volumeWrap.className = 'sound-player-volume';
       const volumeButton = iconButton({
-        icon: VOLUME_ICON,
+        icon: engine.getVolume() > 0 ? VOLUME_ICON : MUTE_ICON,
         ariaLabel: t('soundVolumeButton'),
         onClick: () => {
           if (!volumePopover.hidden) {
@@ -1133,7 +1154,7 @@ export const soundTilesModule = {
             applyOptionsAndMaybePalette();
           },
         }).el,
-        createSelect({
+        striped && createSelect({
           label: t('soundScrollAxisLabel'),
           options: [
             { value: 'vertical', label: t('soundScrollAxisVertical') },
@@ -1252,7 +1273,7 @@ export const soundTilesModule = {
       });
       wholeButton = createButton({
         label: tl('whole'),
-        onClick: () => (engine.isRecordingWhole() ? engine.stopRecording(true) : handleRecordClick(true)),
+        onClick: () => (engine.isRecordingWhole() ? ((dropped = true), engine.stopRecording(true)) : handleRecordClick(true)),
       });
       syncRecordButtons();
       gifButton = createButton({
@@ -1286,6 +1307,7 @@ export const soundTilesModule = {
     }
 
     buildSidebar();
+    if (kept) openFile(kept.file, { at: kept.at, on: kept.on });
     updateSourceHint();
 
     stage.appendChild(resultTitle);
@@ -1309,7 +1331,6 @@ export const soundTilesModule = {
     // trocar de aba sozinho, senão).
     let resizeRaf = null;
     const onResize = () => {
-      if (soundState.format !== 'full') return;
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
@@ -1346,6 +1367,7 @@ export const soundTilesModule = {
     stopRecordTimerCleanup();
     stopGifTimerCleanup();
     if (engine) {
+      if (kept) kept = { file: kept.file, at: engine.getCurrentTime(), on: engine.isFilePlaying() };
       engine.destroy();
       engine = null;
     }

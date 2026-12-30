@@ -41,6 +41,7 @@ import { showToast } from '../../ui/toast.js';
 import { videoExt } from './recorder.js';
 import { between, cleanPattern, cleanSettings, linkPattern, luckyTheme, pick, themeGradient } from './recipe.js';
 import { pickPattern, restorePattern } from '../../core/patternSnapshot.js';
+import { fitPreview } from '../../ui/fillFormat.js';
 
 // o que o Espelho lê da receita compartilhada (o resto é videoState)
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter', 'harmonyBaseColor', 'harmonyCount', 'harmonyKind'];
@@ -117,6 +118,7 @@ const FRESH = structuredClone(videoState); // o começo da aba, de onde todo pre
 let cleanupLang = null;
 let cleanupHistory = null;
 let engine = null;
+let kept = null; // o vídeo enviado: continua aqui depois de passar por outra aba
 let recordTimerId = null;
 let gifTimerId = null;
 // destroy() do combo de Tema (createIconSelect) — ele registra 2 listeners em
@@ -267,6 +269,9 @@ export const videoTilesModule = {
     function computeFullBox() {
       previewWrap.style.width = '';
       previewWrap.style.height = '';
+      // a proporção do formato anterior encolhia o palco na hora de medir
+      previewWrap.style.aspectRatio = '';
+      previewWrap.style.maxWidth = '';
       void stage.offsetWidth; // força o reflow antes de ler as medidas
       const cs = getComputedStyle(stage);
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
@@ -327,14 +332,8 @@ export const videoTilesModule = {
       // então o aspect-ratio do preview usa exatamente os mesmos números da
       // grade, sem repetir a conta aqui.
       previewWrap.style.aspectRatio = `${cols} / ${rows}`;
-      // limita a LARGURA (não só a altura) num formato bem vertical (story
-      // 9:16): só travar max-height deixaria width:100% esticando/cortando
-      // o canvas, já que aspect-ratio sozinho não "encolhe de volta" a
-      // largura quando a altura bate no teto. Calculando o max-width em px
-      // a partir da altura disponível (78% da viewport) as duas travas
-      // (largura do stage E altura da tela) valem ao mesmo tempo.
-      const maxWidthFromHeight = window.innerHeight * 0.78 * (cols / rows);
-      previewWrap.style.maxWidth = `${Math.round(maxWidthFromHeight)}px`;
+      // cabe na largura e na altura livres do palco
+      fitPreview(stage, previewWrap, cols / rows);
     }
 
     // proporção da última caixa medida em "Tela cheia" — o rótulo de
@@ -358,8 +357,10 @@ export const videoTilesModule = {
 
     // botão/dica/seletor sempre a partir do estado real do motor (a câmera
     // pode ter caído, um pedido pode ter falhado no meio)
+    let paceEl = null; // Velocidade: some com a câmera, que é ao vivo
     function syncSourceUi() {
       if (!engine) return;
+      if (paceEl) paceEl.hidden = Boolean(engine.isWebcamActive());
       const labelEl = webcamButton?.el.querySelector('.control-button-label');
       if (labelEl) labelEl.textContent = engine.isWebcamActive() ? t('videoWebcamStopButton') : t('videoWebcamButton');
       updateSourceHint();
@@ -367,6 +368,7 @@ export const videoTilesModule = {
     }
 
     engine.setOnSourceChange((reason) => {
+      if (reason === 'file-error') kept = null;
       showError(reason === 'file-error' ? tl('fileError') : tl('camLost'));
       syncSourceUi();
     });
@@ -380,6 +382,7 @@ export const videoTilesModule = {
       errorMsg.hidden = true;
       try {
         await eng.enableWebcam(deviceId);
+        kept = null;
       } catch (err) {
         // saiu da aba no meio do pedido: nada a mostrar
         if (engine !== eng) return;
@@ -398,9 +401,10 @@ export const videoTilesModule = {
     // Guarda só os ajustes — a fonte (câmera/vídeo) fica a que estiver tocando.
     const capture = () => ({ s: structuredClone(videoState), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      mine.clear();
+      mine.mark();
       if (snap?.s && typeof snap.s === 'object') Object.assign(videoState, FINISH_ZERO, snap.s);
       restorePattern(snap?.p);
+      mine.sync();
       buildSidebar();
       applyOptionsAndMaybePalette();
     };
@@ -467,7 +471,8 @@ export const videoTilesModule = {
         showToast(tl('pngFail'), { kind: 'error' });
       }
     }
-    const setPace = () => (engine.video.playbackRate = Math.min(4, Math.max(0.1, videoState.speed || 1)));
+    // trocar de arquivo volta o vídeo pra velocidade padrão dele: as duas mudam juntas
+    const setPace = () => (engine.video.defaultPlaybackRate = engine.video.playbackRate = Math.min(4, Math.max(0.1, videoState.speed || 1)));
     async function downloadPng() {
       if (pngBusy) return;
       pngBusy = true;
@@ -573,7 +578,8 @@ export const videoTilesModule = {
         syncRecordButtons();
         // termina por aqui sempre: botão, erro do gravador ou troca de aba
         job.done.then((blob) => {
-          if (blob) downloadBlob(blob, `${fileName(t('tabVideo'))}.${videoExt(blob)}`);
+          if (blob?.size) downloadBlob(blob, `${fileName(t('tabVideo'))}.${videoExt(blob)}`);
+          else showToast(tl('recordFail'), { kind: 'error' });
           if (engine !== eng) return; // saiu da aba: só o arquivo interessa
           releaseRecording();
           if (blob) flashExportSuccess(recordButton.el);
@@ -690,8 +696,8 @@ export const videoTilesModule = {
         engine.stopWebcam();
         webcamButton.el.querySelector('.control-button-label').textContent = t('videoWebcamButton');
         engine.loadFile(file);
-        updateSourceHint();
-        refreshCameraSelect();
+        kept = { file, at: 0 };
+        syncSourceUi();
       });
       const uploadButton = createButton({
         label: t('videoUploadButton'),
@@ -822,7 +828,8 @@ export const videoTilesModule = {
         pct('contrast', 10, 600, { soft: true, def: 100 }),
         some('cut', 100, 30),
         createSlider({ label: tl('levels'), min: 1, max: 12, step: 1, value: videoState.levels || 1, formatValue: (v) => (v > 1 ? String(v) : tl('smooth')), onChange: (v) => { videoState.levels = v > 1 ? v : 0; applyOptionsAndMaybePalette(); } }).el,
-        pct('vivid', 0, 500, { soft: true, def: 100 }),
+        // com uma cor só, a cor do vídeo não aparece
+        ...(videoState.colorMode === 'custom' ? [] : [pct('vivid', 0, 500, { soft: true, def: 100 })]),
         some('sharp', 500, 100),
       ];
       // o enquadramento: na imagem, arrastar muda de lugar e a rodinha dá zoom
@@ -847,7 +854,8 @@ export const videoTilesModule = {
         }).el,
       ];
       // o ritmo do arquivo; a câmera é ao vivo, não tem o que acelerar
-      const pace = createSlider({ label: tl('speed'), min: 10, max: 400, step: 5, soft: true, def: 100, value: Math.round((videoState.speed || 1) * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.speed = v / 100), setPace()) });
+      const pace = createSlider({ label: tl('speed'), min: 10, max: 400, step: 5, soft: true, def: 100, value: Math.round((videoState.speed || 1) * 100), formatValue: (v) => `${v}%`, onChange: (v) => ((videoState.speed = v / 100), setPace(), applyOptionsAndMaybePalette()) });
+      paceEl = pace.el;
       pace.el.hidden = Boolean(engine.isWebcamActive?.());
       setPace();
       sidebar.appendChild(createSection(tl('motion'), [
@@ -999,6 +1007,11 @@ export const videoTilesModule = {
     }
 
     buildSidebar();
+    if (kept) {
+      const { at } = kept;
+      engine.loadFile(kept.file);
+      engine.video.addEventListener('loadedmetadata', () => engine && (engine.video.currentTime = at), { once: true });
+    }
     updateSourceHint();
 
     stage.appendChild(resultTitle);
@@ -1058,7 +1071,6 @@ export const videoTilesModule = {
     // celular gira) — mesma lógica do Gradiente/Som.
     let resizeRaf = null;
     const onResize = () => {
-      if (videoState.format !== 'full') return;
       if (resizeRaf != null) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
@@ -1099,6 +1111,7 @@ export const videoTilesModule = {
       // sair da aba no meio da gravação não joga o arquivo fora: destroy()
       // para o gravador e handleRecordClick baixa o que já foi gravado
       engine.stopGifRecording().then((blob) => blob && downloadBlob(blob, `${fileName(t('tabVideo'))}.gif`));
+      if (kept) kept.at = engine.video.currentTime || 0;
       engine.destroy();
       engine = null;
     }

@@ -56,8 +56,8 @@ const WHY = [
   ["Célula", "Cell", "o ícone cresce, ocupa tudo ou se repete", "the icon grows, fills or repeats"],
   ["Fundo nas células", "Background in cells", "um quadro atrás de cada ícone", "a square behind each icon"],
   ["Conjunto pronto", "Ready-made set", "troca todos de uma vez", "swaps them all at once"],
-  ["Ícones em uso", "Icons in use", "clique pra pôr ou tirar", "click to add or remove"],
-  ["Formas", "Shapes", "clique pra pôr ou tirar", "click to add or remove"],
+  ["Ícones em uso", "Icons in use", "os marcados entram no desenho", "the selected ones are used"],
+  ["Formas", "Shapes", "os marcados entram no desenho", "the selected ones are used"],
   ["Relevo", "Relief", "quanto o valor sobe do chão", "how high values rise"],
   ["Turbulência", "Turbulence", "quanto a forma se agita", "how restless the shape gets"],
   ["Curvas de nível", "Contour lines", "linhas de altura, como num mapa", "height lines, like a map"],
@@ -116,10 +116,11 @@ const WHY = [
   ["Repetir as cores", "Color repeats", "a paleta passa de novo", "the palette runs again"],
 ];
 let book = new Map();
-const CLICK = ['clique pra pôr ou tirar', 'click to add or remove'];
+const CLICK = ['os marcados entram no desenho', 'the selected ones are used'];
 const load = () => (book = new Map(WHY.map(([pt, en, p, e]) => [pick([pt, en]), pick([p, e])])));
 const NAMES = '.control-section .control-label, .control-section .rs-name, .control-section .da-fold-head > span:first-child, .ph-pane .control-label, .ph-pane .rs-name';
 const tell = (el) => {
+  if (el.hasAttribute('data-own')) return; // já veio com a explicação dele
   const why = book.get(el.textContent.trim());
   // o mesmo nome num ajuste de quantidade não tem o que clicar
   if (why === pick(CLICK) && !el.closest('.control')?.querySelector('[aria-pressed], [role="checkbox"], .shape-toggle')) return void delete el.dataset.why;

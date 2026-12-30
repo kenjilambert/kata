@@ -44,6 +44,9 @@ export function withViewTransition(updateFn, targets) {
     }
     return runP;
   };
+  // com o nome só na peça, o resto da página segue vivo e recebe o clique
+  const root = document.documentElement;
+  if (list.length) root.style.viewTransitionName = 'none';
   const transition = document.startViewTransition(run);
   // Um startViewTransition devolve 3 promises (ready/updateCallbackDone/
   // finished); quando uma troca chega em cima da outra rápido demais (ex.:
@@ -55,6 +58,7 @@ export function withViewTransition(updateFn, targets) {
   // um .catch vazio nas 3, não só na que a gente efetivamente usa (.finished).
   transition.ready.catch(() => {});
   transition.finished.catch(() => {}).finally(() => {
+    if (list.length) root.style.viewTransitionName = '';
     list.forEach(({ element, name }) => {
       if (element && name) element.style.viewTransitionName = '';
     });

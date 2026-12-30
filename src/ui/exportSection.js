@@ -110,6 +110,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
     const paintType = () => {
       th.textContent = tl(`t_${imageType()}`);
       if (cut) cut.hidden = isSolid();
+      extra.forEach((el) => el?.dataset.clear && (el.hidden = isSolid())); // JPG não tem transparência
       ch.hidden = !cut || cut.hidden || !isClear();
     };
     const kind = createSegmented({

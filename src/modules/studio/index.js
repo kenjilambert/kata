@@ -673,7 +673,9 @@ export const studioModule = {
     }
     const ratio = () => (S.format === FILL_VALUE ? (isFull() ? Math.max(0.4, Math.min(2.6, window.innerWidth / window.innerHeight)) : freeRatio()) : S.format === OWN ? S.page.w / S.page.h : (FORMATS.find((f) => f.value === S.format) || FORMATS[0]).ratio);
     // o tamanho do arquivo: o da folha livre, ou o lado maior escolhido em Exportar
-    const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, getPngSize()));
+    // o modo simples não mostra medida: a de poucos cm escolhida noutra aba não encolhe a imagem
+    const pngLongNow = () => (isSimple() ? Math.max(1080, getPngSize()) : getPngSize());
+    const outSize = (long) => (long ? sizeFor(shownRatio, long) : S.format === OWN ? pagePixels(S.page).size : sizeFor(shownRatio, pngLongNow()));
     // no programa a prévia sai inteira, até 4K; se a placa não acompanhar, ela encolhe sozinha
     let livePixels = isDesktop ? 8.3e6 : 1.6e6;
     let shownRatio = 1;
@@ -1742,7 +1744,7 @@ export const studioModule = {
     let thumbRaf = 0;
     let thumbTimer = 0;
     let look = ''; // muda quando a foto, as cores ou as formas mudam
-    const lookKey = () => JSON.stringify([pics()[0], pics()[1]?.src, S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, shownRatio.toFixed(2), S.poster.colors]);
+    const lookKey = () => JSON.stringify([eng.hasMedia('sample:' + START), pics()[0], pics()[1]?.src, S.center, patternState.colors, patternState.background, patternState.shapesAllowed, S.letters, shownRatio.toFixed(2), S.poster.colors]);
     function freshThumbs() {
       clearTimeout(thumbTimer);
       thumbTimer = setTimeout(() => {
@@ -1900,6 +1902,8 @@ export const studioModule = {
       update();
       buildSidebar();
       history.record();
+      // a foto de exemplo só é baixada quando alguém usa
+      if (S.layers.some((l) => !isPiece(l) && !eng.hasMedia(l.src))) ensureAll();
     }
     const miniOf = (made, w, h, unit) =>
       eng.mini(w, h, {
@@ -2094,10 +2098,14 @@ export const studioModule = {
       stay: here() ? eng.getStay() : stayed,
     });
     let history = null;
+    const sameLayer = (l) => l.src; // texto, forma e foto têm cada um o seu
     function restoreSnap(p) {
         if (!p || typeof p.state !== 'object') return;
         const openAt = S.stack.indexOf(openFx);
+        const openId = openFx?.id;
         const { fill } = S;
+        const wasAt = S.layers.map(sameLayer);
+        const was = wasAt[sel];
         Object.assign(S, cleanState(p.state), heldNow());
         const cover = p.open === true ? coverOf(S.layers) || 'kata' : '';
         if (cover) Object.assign(S, { layers: openingLayers(newLayer, 1, null, cover, p.pattern) }, oldOpening(S.stack) && { stack: openingStack(cover, 1) });
@@ -2118,8 +2126,14 @@ export const studioModule = {
         eng.setStay(typeof p.stay === 'string' ? p.stay : '');
         time?.forget();
         hands?.cancel(true);
+        // a escolhida acompanha a camada, não o lugar na lista; a que voltou fica escolhida
+        const nowAt = S.layers.map(sameLayer);
+        if (nowAt[sel] !== was && nowAt.includes(was)) sel = nowAt.indexOf(was);
+        const back = nowAt.length > wasAt.length ? nowAt.findIndex((x) => !wasAt.includes(x)) : -1;
+        if (back >= 0) sel = back;
         sel = Math.min(sel, S.layers.length - 1);
-        openFx = S.stack[openAt] || S.stack.at(-1) || null;
+        // aberto continua o mesmo efeito, mesmo que a ordem tenha mudado
+        openFx = (S.stack[openAt]?.id === openId && S.stack[openAt]) || S.stack.find((f) => f.id === openId) || S.stack[openAt] || S.stack.at(-1) || null;
         pieceRatio = !cover && p.asp > 0 ? p.asp : 0;
         if (pieceRatio) syncPieces(S.layers);
         layout();
@@ -2499,7 +2513,9 @@ export const studioModule = {
     function roomNodes() {
       if (!nodesOpen || phone.matches) return;
       stage.classList.toggle('nd-side', innerWidth >= 1000);
-      stage.style.setProperty('--ndw', Math.round(stage.clientWidth * nodeRoom[0]) + 'px');
+      const wide = Math.round(stage.clientWidth * nodeRoom[0]);
+      stage.style.setProperty('--ndw', wide + 'px');
+      stage.classList.toggle('is-tight', stage.clientWidth - (stage.classList.contains('nd-side') ? wide : 0) < 470);
       stage.style.setProperty('--ndh', Math.round(stage.clientHeight * nodeRoom[1]) + 'px');
     }
     // a divisa entre a imagem e o quadro dos nós, de arrastar
@@ -3222,7 +3238,9 @@ export const studioModule = {
       set: setBox,
       commit: () => (buildSidebar(), history.record()),
       // setas movem um tanto fixo; com Shift, dez vezes mais
-      keys: (e) => {
+      keys: boxKeys,
+    });
+    function boxKeys(e) {
         const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         const f = boxOf();
         if (by && f) {
@@ -3235,8 +3253,7 @@ export const studioModule = {
         else return;
         e.preventDefault();
         e.stopPropagation();
-      },
-    });
+    }
     function paintBox() {
       if (!here()) return;
       paintBar();
@@ -3398,6 +3415,15 @@ export const studioModule = {
       removeLayer(sel);
     };
     document.addEventListener('keydown', onDelete);
+    // as setas movem a camada escolhida mesmo sem clicar nela antes: recém-criada, girada ou escolhida na lista
+    const onArrow = (e) => {
+      if (!/^Arrow/.test(e.key) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !stage.classList.contains('ph-live') || S.drag !== 'photo' || S.layers[sel]?.lock) return;
+      const t = e.target;
+      if (t !== document.body && !(t.closest?.('.mo-stage, .ph-layer') && !t.closest('.ph-toolbox, .ph-view, .ph-time, .ph-nodes, .ph-space, input, textarea, select, [contenteditable], [role=slider], [role=dialog], [role=radiogroup], [role=menu]'))) return;
+      if (document.querySelector('.il-var-overlay, [aria-modal=true], dialog[open]')) return;
+      boxKeys(e);
+    };
+    document.addEventListener('keydown', onArrow);
     // uma letra por ferramenta, e Ctrl+D duplica
     const KEYS = { v: 'photo', h: 'hand', m: 'rect', o: 'oval', l: 'lasso', w: 'wand', b: 'draw', k: 'paint', x: 'erase', g: 'cell', u: 'push', c: 'center', i: 'pick', n: 'mesh', j: 'path', t: 'trail', z: 'stay', y: 'fxbrush', a: 'pen', d: 'clone', q: 'heal' };
     const onTool = (e) => {
@@ -3544,7 +3570,7 @@ export const studioModule = {
     const moreKeys = () => {
       const [sp, dr, wh] = [tl('kySpace'), tl('kyDrag'), tl('kyWheel')];
       return [
-        [tl('kyTools'), Object.values(KEYS).map((v) => [[LETTER[v]], tl('d_' + v).replace(/ \(.\)$/, '').split(':')[0]]).concat([[['[', ']'], tl('kyBrush')]])],
+        [tl('kyTools'), Object.values(KEYS).map((v) => [[LETTER[v]], tl('d_' + v).replace(/ ?[(（].[)）]$/, '').split(':')[0]]).concat([[['[', ']'], tl('kyBrush')]])],
         [tl('kyCanvas'), [[[sp, dr], tl('kyPan')], [['Ctrl', wh], tl('kyZoom')], [['Ctrl', '+'], tl('vIn')], [['Ctrl', '-'], tl('vOut')], [['Ctrl', '0'], tl('kyFit')], [['Ctrl', '1'], tl('kyReal')], [['Shift', '2'], tl('kySel')], [['Shift', 'R'], tl('kyRuler')], [['Ctrl', ';'], tl('kyGuides')], [['Ctrl', 'Alt', ';'], tl('kyLock')], [['Ctrl', 'Shift', ';'], tl('kySnap')], [['Ctrl', "'"], tl('kyGrid')], [['\\'], tl('kyPanels')], [['Ctrl', ','], tl('kyPrefs')], [['Esc'], tl('kyEsc')]]],
         [tl('kyLayer'), [[['Ctrl', 'D'], tl('kyDup')], [['Alt', dr], tl('kyAltDrag')], [['Shift', dr], tl('kyShiftDrag')], [['Ctrl', dr], tl('kyCtrlDrag')], [['Ctrl', 'A'], tl('kyAll')], [['Ctrl', 'G'], tl('kyGroup')], [['Ctrl', 'Shift', 'G'], tl('kyUngroup')], [['Ctrl', ']'], tl('kyUp')], [['Ctrl', '['], tl('kyDown')], [['Shift', 'H'], tl('flip')], [['Shift', 'V'], tl('flipV')], [['Shift', 'F'], tl('cvFill')], [['Shift', 'I'], tl('cvFit')], ...['A', 'H', 'D', 'W', 'V', 'S'].map((x, i) => [['Alt', x], i === 1 || i === 4 ? tl('al' + i) : `${tl('kyAlign')} ${tl('al' + i).toLowerCase()}`]), [['← → ↑ ↓'], tl('kyMove')], [['Delete'], tl('kyDel')]]],
         [tl('kyFx'), [...P.slots.map((id, i) => id && [[String(i + 1)], nm(FX[id].n)]).filter(Boolean), [['Shift', '0'], tl('kyOff')], [['Shift', 'E'], tl('reel')], [['Ctrl', 'K'], tl('kyMore')]]],
@@ -4153,6 +4179,11 @@ export const studioModule = {
       const again = () => many !== T.rep * T.repX > 1 && buildSidebar();
       const range = (key, label, min, max, step, unit, def, grow = false) => createSlider({ label, min, max, step, value: T[key], def, formatValue: (v) => `${v}${unit}`, onChange: set(key, grow) }).el;
       const flag = (key, label, grow = true) => createToggleSwitch({ label, value: T[key], onChange: (v) => (set(key, grow)(v), buildSidebar()) }).el;
+      // refazer o painel soltaria o slider no meio do arrasto: estes só aparecem e somem
+      const waves = createStepper({ label: tl('wn'), min: 1, max: 12, step: 1, value: T.wn, onChange: set('wn', true) }).el;
+      waves.hidden = !T.wv;
+      const lineInk = inkPicker(tl('outlineInk'), T.lineInk, set('lineInk'));
+      lineInk.hidden = !(T.line > 0);
       const body = createSlider({ label: tl('body'), min: 1, max: 200, step: 0.5, value: Math.round(bodyOf(l) * 2) / 2, formatValue: (v) => `${v}%`, onChange: (v) => (setBody(l, v), update()) });
       paintZoom = () => (body.value = Math.min(200, Math.round(bodyOf(l) * 2) / 2));
       return [
@@ -4176,13 +4207,13 @@ export const studioModule = {
           ? []
           : [
               range('arc', tl('arc'), -360, 360, 1, '°', 0, true),
-              createSlider({ label: tl('wv'), min: -200, max: 200, step: 1, value: T.wv, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => { const had = !!T.wv; set('wv', true)(v); if (had !== !!v) buildSidebar(); } }).el,
-              ...(T.wv ? [createStepper({ label: tl('wn'), min: 1, max: 12, step: 1, value: T.wn, onChange: set('wn', true) }).el] : []),
+              createSlider({ label: tl('wv'), min: -200, max: 200, step: 1, value: T.wv, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => (set('wv', true)(v), (waves.hidden = !v)) }).el,
+              waves,
             ]),
         T.col ? null : flag('fit', tl('fit')),
         flag('col', tl('col')),
-        range('line', tl('outline'), 0, 40, 0.5, '%', 0),
-        T.line > 0 ? inkPicker(tl('outlineInk'), T.lineInk, set('lineInk')) : null,
+        createSlider({ label: tl('outline'), min: 0, max: 40, step: 0.5, value: T.line, def: 0, formatValue: (v) => `${v}%`, onChange: (v) => (set('line')(v), (lineInk.hidden = !(v > 0))) }).el,
+        lineInk,
         inkPicker(tl('plate'), T.plate, (v) => (set('plate')(v), buildSidebar()), true),
         T.plate !== '' ? range('pad', tl('platePad'), 0, 200, 1, '%', 20) : null,
         createToggleSwitch({
@@ -4866,6 +4897,13 @@ export const studioModule = {
           t.textContent = tl(side === 'color' ? 'fxHeadColor' : 'fxHeadMove');
           out.push(t);
         }
+        // parado, este ajuste não muda a imagem: a chave que liga fica junto dele
+        if (!S.motion && !timeOpen && sideOf(p) === 'move' && !out.some((x) => x.classList.contains('fx-still'))) {
+          const on = createToggleSwitch({ label: tl('move_'), value: false, onChange: () => ((S.motion = true), (held = timeHeld = false), update(), buildSidebar(), history.record()) }).el;
+          on.classList.add('fx-still');
+          Object.assign(on.querySelector('.control-label').dataset, { own: '', why: tl('stillWhy') });
+          out.push(on);
+        }
         out.push(el);
         if (p.k === 'mod' && fx.v[i] === 5) out.push(textInput(tl('hidden'), S.hidden, 24, 0, (v) => ((S.hidden = v), touched())));
       }
@@ -5301,7 +5339,7 @@ export const studioModule = {
     const fxOwn = (fx) => fxMain(fx, true);
     function fxMain(fx, only = false) {
       if (!only && onFinish(fx)) return fxParams(fx);
-      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...(only ? [] : fxParams(fx)), ...(fx.id === 'bands' && !only ? packEls(fx) : []), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ \(.\)$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
+      return [...(FX[fx.id].lut ? lutEls(fx) : []), ...(FX[fx.id].data ? dataEls(fx) : []), ...(FX[fx.id].pic ? picEls(fx) : []), ...(fx.id === 'formula' ? formulaEls(fx) : []), ...(only ? [] : fxParams(fx)), ...(fx.id === 'bands' && !only ? packEls(fx) : []), ...centerEls(fx), ...(FX[fx.id].path ? [createButton({ label: tl('d_path').replace(/ ?[(（].[)）]$/, ''), onClick: () => (phone.matches && (tab = 'brush'), useTool('path')) }).el] : [])];
     }
     function fxParams(fx) {
       const def = FX[fx.id];
@@ -5558,7 +5596,7 @@ export const studioModule = {
       const find = document.createElement('input');
       find.type = 'search';
       find.className = 'preset-name-input ph-text';
-      find.placeholder = tl('find');
+      find.placeholder = tl('findS');
       find.setAttribute('aria-label', tl('find'));
       find.value = fxWord;
       const chips = div('ph-cats');
@@ -6569,6 +6607,7 @@ export const studioModule = {
       const scrollTop = sidebar.scrollTop;
       const listTop = root.querySelector('.ph-layers')?.scrollTop || 0;
       const sideTop = side.querySelector('.ph-pane')?.scrollTop || 0;
+      const wholeTop = side.scrollTop; // em janela baixa quem rola é o painel inteiro
       destroyers.forEach((d) => d());
       destroyers = [];
       clearThumbs();
@@ -6648,6 +6687,7 @@ export const studioModule = {
       sidebar.scrollTop = scrollTop;
       const open = side.querySelector('.ph-pane');
       if (open) open.scrollTop = sideTop;
+      side.scrollTop = wholeTop;
       const rows = root.querySelector('.ph-layers');
       if (rows) {
         rows.scrollTop = listTop;
@@ -6723,6 +6763,7 @@ export const studioModule = {
       () => destroyers.forEach((d) => d()),
       () => nodes.destroy(),
       () => document.removeEventListener('keydown', onDelete),
+      () => document.removeEventListener('keydown', onArrow),
       () => document.removeEventListener('keydown', onTool),
       () => window.removeEventListener('keydown', onHold, true),
       () => window.removeEventListener('keyup', onHold, true),

@@ -70,7 +70,7 @@ const L = {
     h_icons: 'Cada letra é um grid de 5×7 células, e cada célula acesa é uma forma.',
     cell: 'Tamanho da célula', scale: 'Tamanho da forma', mix: 'Misturar formas', turn: 'Girar formas', t_none: 'Não', t_rhythm: 'Ritmo', t_random: 'Aleatório',
     corners: 'Arredondar pontas', cornersHint: 'As células da ponta viram um canto (quarto de círculo ou triângulo, se estiver ligado).',
-    rings: 'Anéis', ringDir: 'Direção', r_in: 'Pra dentro', r_out: 'Pra fora', spacing: 'Espaço entre formas', follow: 'Seguir a borda', glow: 'Blur', crisp: 'Borda exata da fonte', solid: 'Letra cheia por baixo',
+    h_bent: 'Em curva, fileiras ou fatias, a borda da letra é feita de células.', ringsHint: 'Nem todos cabem dentro do traço. Diminua o tamanho da forma.', rings: 'Anéis', ringDir: 'Lado dos anéis', r_in: 'Pra dentro', r_out: 'Pra fora', spacing: 'Espaço entre formas', follow: 'Seguir a borda', glow: 'Blur', crisp: 'Borda exata da fonte', solid: 'Letra cheia por baixo',
     backdrop: 'Formas no fundo', mixTone: 'Uma forma pra cada tom',
     shapes: 'Formas', shapesHint: 'As mesmas formas do Azulejo.',
     colors: 'Cores', colorBy: 'Cor por', c_cell: 'Célula', c_letter: 'Letra', c_line: 'Linha', c_tone: 'Tom', c_ring: 'Anel',
@@ -81,11 +81,11 @@ const L = {
     defaultText: 'KA\nTA',
     curve: 'Curva', cv_none: 'Reta', cv_arc: 'Arco', cv_circle: 'Círculo', cv_wave: 'Onda', cv_bulge: 'Bulge', cv_skew: 'Skew', bend: 'Intensidade',
     repeat: 'Repetir em fileiras', rows: 'Fileiras', offset: 'Offset', rowAlt: 'Alternar', ra_none: 'Nada', ra_mirror: 'Espelho', ra_colors: 'Cores',
-    depth3d: 'Blocos 3D', depth: 'Profundidade', extDir: 'Direção', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
+    depth3d: 'Blocos 3D', depth: 'Profundidade', extDir: 'Direção do bloco', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
     h_depth3d: 'Cada célula vira um bloco: lado e topo nas cores do tema.',
     bg: 'Fundo', bgPat: 'Padrão no fundo', bp_none: 'Liso', bp_dots: 'Pontos', bp_full: 'Cheio', knock: 'Vazar a letra', h_knock: 'O padrão enche o quadro e a letra vira o buraco.',
     letters: 'Letra a letra', editLetters: 'Editar letras', h_edit: 'Clique numa letra na imagem pra mudar só ela.', h_pick: 'Clique numa letra na imagem.',
-    letterSel: 'Letra', lcolor: 'Cor', lauto: 'Auto', lsize: 'Tamanho', lshape: 'Forma', lturn: 'Rotação', clearOne: 'Limpar esta', clearAll: 'Limpar todas',
+    letterSel: 'Letra', lcolor: 'Cor', lauto: 'Auto', lsize: 'Tamanho', lshape: 'Forma', lturn: 'Rotação', clearOne: 'Limpar esta', lettersBack: 'Limpar todas',
     curveMove: 'Mexer a curva', marquee: 'Fileiras andando', clickWave: 'Clique na imagem solta uma onda.',
     words: 'Trocar de palavra', wordList: 'Palavras', h_words: 'Uma por linha, de 2 a 6. Frase longa quebra sozinha.', h_wordsOne: 'Escreva mais uma palavra na linha de baixo pra troca começar.', h_wordsMax: 'Só as 6 primeiras entram.',
     defaultWords: 'KATA\nFORMA\nRITMO', wordHold: 'Tempo parado', wordWay: 'Transição', ww_hop: 'Salto', ww_swirl: 'Giro', ww_burst: 'Explode', ww_rain: 'Cascata', c_word: 'Palavra', moveSpeed: 'Velocidade da transição',
@@ -114,7 +114,7 @@ const L = {
     h_icons: 'Each letter is a 5×7 grid, and each cell that is on is a shape.',
     cell: 'Cell size', scale: 'Shape size', mix: 'Mix shapes', turn: 'Rotate shapes', t_none: 'No', t_rhythm: 'Rhythm', t_random: 'Random',
     corners: 'Round the tips', cornersHint: 'Cells at the tips become a corner (quarter circle or triangle, if on).',
-    rings: 'Rings', ringDir: 'Direction', r_in: 'Inward', r_out: 'Outward', spacing: 'Space between shapes', follow: 'Follow the edge', glow: 'Blur', crisp: 'Exact font edge', solid: 'Solid letter behind',
+    h_bent: 'With a curve, rows or slices, the edge of the letter is made of cells.', ringsHint: 'Not all of them fit inside the stroke. Make the shape size smaller.', rings: 'Rings', ringDir: 'Ring side', r_in: 'Inward', r_out: 'Outward', spacing: 'Space between shapes', follow: 'Follow the edge', glow: 'Blur', crisp: 'Exact font edge', solid: 'Solid letter behind',
     backdrop: 'Shapes in the background', mixTone: 'One shape per tone',
     shapes: 'Shapes', shapesHint: 'The same shapes as Tile.',
     colors: 'Colors', colorBy: 'Color by', c_cell: 'Cell', c_letter: 'Letter', c_line: 'Line', c_tone: 'Tone', c_ring: 'Ring',
@@ -125,11 +125,11 @@ const L = {
     defaultText: 'KA\nTA',
     curve: 'Curve', cv_none: 'Straight', cv_arc: 'Arc', cv_circle: 'Circle', cv_wave: 'Wave', cv_bulge: 'Bulge', cv_skew: 'Skew', bend: 'Amount',
     repeat: 'Repeat in rows', rows: 'Rows', offset: 'Offset', rowAlt: 'Alternate', ra_none: 'None', ra_mirror: 'Mirror', ra_colors: 'Colors',
-    depth3d: '3D blocks', depth: 'Depth', extDir: 'Direction', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
+    depth3d: '3D blocks', depth: 'Depth', extDir: 'Block direction', e_ur: '↗', e_ul: '↖', e_dr: '↘', e_dl: '↙',
     h_depth3d: 'Each cell becomes a block: side and top in the theme colors.',
     bg: 'Background', bgPat: 'Background pattern', bp_none: 'Plain', bp_dots: 'Dots', bp_full: 'Full', knock: 'Cut out the letter', h_knock: 'The pattern fills the frame and the letter becomes the hole.',
     letters: 'Letter by letter', editLetters: 'Edit letters', h_edit: 'Click a letter on the image to change only it.', h_pick: 'Click a letter on the image.',
-    letterSel: 'Letter', lcolor: 'Color', lauto: 'Auto', lsize: 'Size', lshape: 'Shape', lturn: 'Rotation', clearOne: 'Clear this one', clearAll: 'Clear all',
+    letterSel: 'Letter', lcolor: 'Color', lauto: 'Auto', lsize: 'Size', lshape: 'Shape', lturn: 'Rotation', clearOne: 'Clear this one', lettersBack: 'Clear all',
     curveMove: 'Move the curve', marquee: 'Moving rows', clickWave: 'Clicking the image sends out a wave.',
     words: 'Change words', wordList: 'Words', h_words: 'One per line, 2 to 6. Long phrases wrap on their own.', h_wordsOne: 'Write one more word on the next line to start the change.', h_wordsMax: 'Only the first 6 are used.',
     defaultWords: 'KATA\nSHAPE\nBEAT', wordHold: 'Hold time', wordWay: 'Transition', ww_hop: 'Hop', ww_swirl: 'Swirl', ww_burst: 'Burst', ww_rain: 'Cascade', c_word: 'Word', moveSpeed: 'Transition speed',
@@ -474,7 +474,7 @@ export const typeModule = {
         speed: S.secs ? 6 / S.secs : SPEEDS[S.speed] ?? 1,
         fontRev,
         letters: structuredClone(S.letters),
-        selLetter: sel,
+        selLetter: letterOpen() ? sel : null,
         palette: paletteFromPattern(patternState, themeName()),
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
@@ -510,9 +510,10 @@ export const typeModule = {
       }
     }
     const restore = (p) => {
+      mine.mark();
       applySnap(p);
       presetSel = typeof p.preset === 'string' ? p.preset : '';
-      mine.clear();
+      mine.sync();
       sel = -1;
       layout();
       loadFont();
@@ -794,7 +795,7 @@ export const typeModule = {
       if (sel >= gl.length) sel = -1;
       if (sel < 0 || !gl[sel]?.trim()) {
         els.push(hint(tl('h_pick')));
-        if (Object.keys(S.letters).length) els.push(createButton({ label: tl('clearAll'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
+        if (Object.keys(S.letters).length) els.push(createButton({ label: tl('lettersBack'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
         return els;
       }
       const ov = S.letters[sel] || {};
@@ -842,7 +843,7 @@ export const typeModule = {
       crow.append(sw(tl('lauto'), null, null), ...pal.colors.map((c, i) => sw(c, c, i)));
       cwrap.append(cl, crow);
       els.push(cwrap);
-      els.push(createSlider({ label: tl('lsize'), min: 40, max: 200, step: 5, value: ov.size ?? 100, formatValue: (v) => `${v}%`, onChange: (v) => setLetter({ size: v === 100 ? null : v }) }).el);
+      els.push(createSlider({ label: tl('lsize'), min: 40, max: 200, step: 5, value: ov.size ?? 100, def: 100, formatValue: (v) => `${v}%`, onChange: (v) => setLetter({ size: v === 100 ? null : v }) }).el);
       const nShapes = Math.max(1, (patternState.shapesAllowed || []).length);
       els.push(createStepper({ label: tl('lshape'), min: 0, max: nShapes, step: 1, value: ov.shape == null ? 0 : ov.shape + 1, formatValue: (v) => (v ? String(v) : tl('shapeAuto')), onChange: (v) => setLetter({ shape: v ? v - 1 : null }) }).el);
       els.push(
@@ -855,14 +856,30 @@ export const typeModule = {
       );
       const row = document.createElement('div');
       row.className = 'ob-dock-row';
-      row.append(createButton({ label: tl('clearOne'), onClick: () => (delete S.letters[sel], update(), buildSidebar()) }).el, createButton({ label: tl('clearAll'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
+      row.append(createButton({ label: tl('clearOne'), onClick: () => (delete S.letters[sel], update(), buildSidebar()) }).el, createButton({ label: tl('lettersBack'), onClick: () => ((S.letters = {}), update(), buildSidebar()) }).el);
       els.push(row);
       return els;
     }
 
     // a casa que vale na tela: com texto comprido ela é menor que a escolhida
     const cellShown = () => (S.cellAuto && S.mode !== 'icons' && !S.words ? Math.min(S.big ? 48 : S.cell, Math.max(4, Math.round((engine.shownCell() || S.cell * dpr()) / dpr()))) : S.cell);
+    // o tracejado da letra escolhida só vale com a parte de Letras na tela
+    function letterOpen() {
+      const s = sidebar.querySelector('[data-section-id="tp-letters"]');
+      return !!s?.getClientRects().length && !s.closest('.ps-sheet.is-shut');
+    }
+    let wasLetter = false;
+    const checkLetter = () => setTimeout(() => {
+      if (!engine || !S.editLetters || letterOpen() === wasLetter) return;
+      wasLetter = !wasLetter;
+      update();
+    }, 40);
+    document.addEventListener('click', checkLetter);
+    let autoCell = 0; // o tamanho que o Kata escolhe sozinho: é pra ele que a setinha volta
+    let ringsHint = null;
+    const tellRings = () => ringsHint && (ringsHint.hidden = S.ringDir === 'out' || S.rings <= engine.ringRoom());
     function freshText() {
+      tellRings();
       if (!engine || !wrapSwitch) return;
       if (cellSlider) cellSlider.value = cellShown();
       if (engine.canWrap() === couldWrap) return;
@@ -994,6 +1011,8 @@ export const typeModule = {
 
       // composição
       const fit = S.fitWidth && canFit();
+      const single = !canFit();
+      const hole = S.knock && S.bgPat === 'full'; // vazado: a letra é buraco, sem peça nenhuma dentro
       wrapSwitch = createToggleSwitch({ label: tl('wrap'), value: S.wrap, onChange: (v) => ((S.wrap = v), update(), freshText()) }).el;
       wrapSwitch.hidden = !(couldWrap = engine.canWrap());
       sidebar.appendChild(
@@ -1003,10 +1022,11 @@ export const typeModule = {
             wrapSwitch,
             ...(canFit() ? [toggle('fitWidth', true), ...(fit ? [hint(tl('h_fit'))] : [])] : []),
             createSlider({ label: tl(fit ? 'fitSize' : 'size'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el,
-            createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
-            createSlider({ label: tl(fit ? 'fitGap' : 'leading'), min: 70, max: 200, step: 5, value: S.leading, def: DEFAULT_STATE.leading, formatValue: (v) => `${v}%`, onChange: (v) => ((S.leading = v), update()) }).el,
+            createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, def: 0, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
+            // em arco, círculo e fileiras o texto é uma linha só
+            ...(single ? [] : [createSlider({ label: tl(fit ? 'fitGap' : 'leading'), min: 70, max: 200, step: 5, value: S.leading, def: DEFAULT_STATE.leading, formatValue: (v) => `${v}%`, onChange: (v) => ((S.leading = v), update()) }).el]),
             // enchendo a largura toda linha já encosta nos dois lados
-            ...(fit ? [] : [seg('align', ['left', 'center', 'right'])]),
+            ...(fit || single ? [] : [seg('align', ['left', 'center', 'right'])]),
             seg('curve', ['none', ...(fit ? [] : ['arc', 'circle']), 'wave', 'bulge', 'skew'], { rebuild: true, prefix: 'cv_' }),
             ...(S.curve !== 'none' ? [slider('bend', 0, 100, 5)] : []),
             ...(fit ? [] : [toggle('repeat', true)]),
@@ -1039,26 +1059,30 @@ export const typeModule = {
       // desenho
       const m = S.mode;
       cellSlider = null;
+      ringsHint = null;
       const drawEls = [seg('mode', MODES, { rebuild: true }), hint(tl('h_' + m))];
-      if (m !== 'icons') drawEls.push((cellSlider = createSlider({ label: tl('cell'), min: 4, max: 48, step: 1, value: cellShown(), formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), (S.cellAuto = false), update()) })).el);
+      if (m !== 'icons') drawEls.push((cellSlider = createSlider({ label: tl('cell'), min: 4, max: 48, step: 1, value: cellShown(), def: (autoCell = S.cellAuto ? cellShown() : autoCell || DEFAULT_STATE.cell), formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), (S.cellAuto = v === autoCell), update(), tellRings()) })).el);
       drawEls.push(slider('scale', 40, 140, 5));
       drawEls.push(createToggleSwitch({ label: tl(m === 'tone' ? 'mixTone' : 'mix'), value: S.mix, onChange: (v) => ((S.mix = v), update()) }).el);
       if (m !== 'fill' && !(m === 'outline' && S.follow)) drawEls.push(seg('turn', ['none', 'rhythm', 'random']));
       if (m === 'pixel' || m === 'icons') drawEls.push(toggle('corners', true), ...(S.corners ? [hint(tl('cornersHint'))] : []));
       if (m === 'outline')
         drawEls.push(
-          createStepper({ label: tl('rings'), min: 1, max: 6, step: 1, value: S.rings, onChange: (v) => ((S.rings = v), update()) }).el,
-          seg('ringDir', ['in', 'out'], { prefix: 'r_' }),
-          slider('spacing', 70, 250, 10),
-          toggle('follow', true)
+          createStepper({ label: tl('rings'), min: 1, max: 6, step: 1, value: S.rings, onChange: (v) => ((S.rings = v), update(), cellSlider && (cellSlider.value = cellShown()), tellRings()) }).el,
+          (ringsHint = hint(tl('ringsHint'))),
+          seg('ringDir', ['in', 'out'], { prefix: 'r_', after: () => tellRings() }),
+          ...(hole ? [] : [slider('spacing', 70, 250, 10), toggle('follow', true)])
         );
+      tellRings();
       if (m === 'tone') drawEls.push(slider('glow', 0, 300, 1));
       // com as formas viajando (trocar de palavra, cair) não tem borda exata
       const loose = S.words || S.motion === 'fall';
-      if (m === 'fill') drawEls.push(...(loose ? [hint(tl('h_tiles'))] : [toggle('crisp', true), toggle('solid')]));
+      // borda exata e letra cheia só com a letra reta, inteira e parada
+      const plain = !loose && !S.repeat && S.curve === 'none' && S.sliceN < 2;
+      if (m === 'fill') drawEls.push(...(plain ? [toggle('crisp', true), ...(hole ? [] : [toggle('solid')])] : [hint(tl(loose ? 'h_tiles' : 'h_bent'))]));
       // blocos 3D (na Preenchida com borda exata a letra é plana: não entra)
-      const flatFill = m === 'fill' && S.crisp && !loose && !S.repeat && S.curve === 'none' && S.sliceN < 2;
-      if (!flatFill) {
+      const flatFill = m === 'fill' && S.crisp && plain;
+      if (!flatFill && !hole) {
         drawEls.push(toggle('depth3d', true));
         if (S.depth3d) drawEls.push(hint(tl('h_depth3d')), slider('depth', 20, 200, 10), seg('extDir', ['ul', 'ur', 'dl', 'dr'], { prefix: 'e_' }));
       }
@@ -1072,7 +1096,7 @@ export const typeModule = {
       sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion !== 'none' || S.marquee || S.curveMove || S.sliceMove }));
 
       // letra a letra
-      if (!S.words) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters', lead: true }));
+      if (!S.words && !hole) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters', lead: true }));
 
       // formas e cores: os blocos de todas as abas
       sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
@@ -1234,6 +1258,7 @@ export const typeModule = {
       offKeys,
       () => lent && (S.motion = 'none'), // fechou a aba no meio da gravação
       () => history.destroy(),
+      () => document.removeEventListener('click', checkLetter),
       () => previewWrap.removeEventListener('pointermove', onMove),
       () => previewWrap.removeEventListener('pointerleave', onLeave),
       () => previewWrap.removeEventListener('pointerdown', onDown),

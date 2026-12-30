@@ -1,7 +1,7 @@
 // Escanear ao vivo: a câmera 3D do celular Android (WebXR com profundidade,
 // no Chrome) vira pontos do Kata enquanto a pessoa anda. No fim, a nuvem vai
 // pra aba Objeto como qualquer scan. O Safari do iPhone não abre a
-// profundidade pra sites: lá o botão nem aparece, e o caminho é abrir o GLB.
+// profundidade pra sites: lá vale a câmera comum (roomCam.js) ou abrir o GLB.
 const CELL = 0.025; // um ponto a cada 2,5 cm
 const MAX = 200000;
 const COLS = 48;

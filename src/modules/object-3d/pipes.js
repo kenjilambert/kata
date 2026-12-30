@@ -22,6 +22,8 @@ export function pipePlan({ seed, grid, deep, count, turn, together, ratio, pots 
   // cada fila desenha um cano atrás do outro
   const lanes = new Array(Math.max(1, Math.round(together))).fill(0);
   let longest = 0;
+  // muitos canos no mesmo espaço: cada um anda menos, senão os primeiros ocupam tudo
+  const share = Math.min(1, (used.length * 0.9) / (count * L * 4.4));
   for (let c = 0; c < count; c++) {
     let p;
     for (let t = 0; t < 60; t++) {
@@ -39,7 +41,7 @@ export function pipePlan({ seed, grid, deep, count, turn, together, ratio, pots 
     let dir = -1;
     let from = p;
     let t0 = t;
-    const steps = Math.round((L * 3 + rng() * L * 5) * 0.8);
+    const steps = Math.max(2, Math.round((L * 3 + rng() * L * 5) * 0.8 * share));
     for (let s = 0; s < steps; s++) {
       const ways = DIRS.map((d, i) => i).filter((i) => free(p.map((v, k) => v + DIRS[i][k])));
       if (!ways.length) break;

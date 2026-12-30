@@ -256,7 +256,8 @@ export const dataModule = {
     }
     function paint() {
       const o = optionsNow();
-      if (!o.table.rows.length) return showNeed('rows');
+      noRows = !o.table.rows.length;
+      if (noRows) return showNeed('rows');
       eng.setOptions(o);
       canvas.setAttribute('aria-label', [chartName(S.chart), o.title, o.sub].filter(Boolean).join('. '));
       requestAnimationFrame(() => mounted === me && (mark(), sayFit()));
@@ -275,6 +276,7 @@ export const dataModule = {
 
     // ---- falta alguma coisa na tabela pra este gráfico
     let missing = null;
+    let noRows = false; // o filtro tirou todas as linhas: o aviso fica até voltar alguma
     function showNeed(why) {
       if (why === missing) return;
       missing = why;
@@ -302,7 +304,7 @@ export const dataModule = {
         need.append(b);
       }
     }
-    eng.onMiss(showNeed);
+    eng.onMiss((why) => showNeed(noRows ? 'rows' : why));
     eng.onGeo(() => {
       idleMemo.clear();
       queue.push(...waiting.splice(0));
@@ -358,10 +360,11 @@ export const dataModule = {
     const cleanFont = { test: (v) => !v || ANY_FONT.test(v) };
     const capture = () => ({ d: structuredClone(S), p: pickPattern(PATTERN_KEYS) });
     const restore = (snap) => {
-      mine.clear();
+      mine.mark();
       pickText(null);
       S = D.tidy(snap?.d, cleanFont);
       restorePattern(snap?.p);
+      mine.sync();
       open.family = familyOf(S.chart);
       buildSidebar();
       relayout();
@@ -624,7 +627,7 @@ export const dataModule = {
       ];
       const scale = scaleEls();
       if (scale.length) els.push(fold('d-scale', tl('scaleT'), () => scale));
-      els.push(fold('d-order', tl(canSort() ? 'orderT' : 'mathT'), orderEls, S.prep.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: rawTable().rows.length.toLocaleString(getLang()) }) : ''));
+      els.push(fold('d-order', tl(canSort() ? 'orderT' : 'mathT'), orderEls, () => (S.prep.filters.length ? tl('kept', { n: tableNow().rows.length.toLocaleString(getLang()), all: rawTable().rows.length.toLocaleString(getLang()) }) : '')));
       return createSection(tl('source'), els, { id: 'source' });
     }
     function tableEls() {
@@ -906,6 +909,7 @@ export const dataModule = {
     const uses = (k) => CHARTS[S.chart]?.use.includes(k);
     const usesGlyphs = () => uses('glyphs') || S.chart === 'quilt';
     /** Os ajustes que não mudam nada neste gráfico, com estes dados. Ficam fora do painel. */
+    const WORDY = ['values', 'axis', 'legend', 'short', 'icons'];
     const LOOK = ['across', 'tones', 'contrast', 'colorCurve', 'from', 'to', 'flip', 'even', 'colorBy2', 'colorBy', 'cell', 'glyphs', 'climb', 'symbolBy', 'symbolCurve', 'steps', 'order', 'warp', 'sizeLo', 'sizeHi', 'turnLo', 'turnHi', 'seeLo', 'seeHi', 'sort', 'top'];
     const partsMemo = new Map();
     /** Do que o gráfico é feito agora: peças, linhas, símbolos. Decide quais ajustes finos aparecem. */
@@ -925,12 +929,12 @@ export const dataModule = {
       if (CHARTS[S.chart].idle) return new Set(CHARTS[S.chart].idle);
       const own = CHARTS[S.chart].lit ? [] : CHARTS[S.chart].use.filter((k) => D.OPTS[k] && !['goal', 'ground', 'round', 'photo'].includes(k));
       // só o que pode ligar ou desligar outro ajuste entra na chave
-      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth', 'icons', 'iconC'].map(opt), opt('own')?.length, opt('levels') > 0]);
+      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth', 'icons', 'iconC', 'values', 'axis', 'legend', 'short'].map(opt), S.tags, opt('own')?.length, opt('levels') > 0]);
       if (!idleMemo.has(key)) {
         if (idleMemo.size > 60) idleMemo.clear();
         const q = optionsNow();
         const ink = tuneInk(inks(q.background, q.colors), q.opts);
-        idleMemo.set(key, q.table ? idleOf({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }, [...new Set([...LOOK, ...own])]) : new Set());
+        idleMemo.set(key, q.table ? idleOf({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }, [...new Set([...LOOK, ...own, ...(CHARTS[S.chart].lit ? [] : WORDY)])]) : new Set());
       }
       return idleMemo.get(key);
     }
@@ -983,10 +987,11 @@ export const dataModule = {
       return createSection(t('colorsSection'), els, { id: 'colors' });
     }
     const own = (k, v) => ((S[k] = v), update());
-    const isTextured = () => !isArt() || !!CHARTS[S.chart].fills;
+    // só linha não tem área pra receber textura
+    const isTextured = () => (!isArt() || !!CHARTS[S.chart].fills) && (S.space.on || !['line', 'slope', 'rank', 'arcs', 'chord'].includes(S.chart));
     const inCells = () => ['heat', 'calendar', 'tiles', 'map', 'mesh'].includes(S.chart);
     const hasForms = () => inCells() || ['picto', 'waffle', 'letters'].includes(S.chart);
-    const canIcon = () => { const p = parts(); return !p.native && (p.body || p.line || p.hits > 0); };
+    const canIcon = () => { const p = parts(); return !p.native && (p.body || p.line || p.hits > 0) && alive('icons'); };
     const iconsOn = () => opt('icons') !== 'none' && canIcon();
     const hasIcons = () => !!parts().native || iconsOn() || hasForms();
     // a pergunta é "mais ou menos": pra direita sempre entra mais
@@ -1548,7 +1553,8 @@ export const dataModule = {
     }
     function numberEls() {
       const els = [wordSwitch('tags')];
-      if (S.tags) els.push(flip('values', tl('showValues')), flip('axis', tl('showAxis')), flip('legend', tl('showLegend')), fitNote(), flip('short', tl('short')), tabs(tl('decimals'), opt('decimals'), D.OPTS.decimals.map((v) => ({ value: v, label: v === 'auto' ? tl('auto') : v })), (v) => (history.record(), set('decimals', v))));
+      const show = (k, name, redo) => (alive(k) ? [flip(k, tl(name), redo)] : []);
+      if (S.tags) els.push(...show('values', 'showValues', true), ...show('axis', 'showAxis'), ...show('legend', 'showLegend'), fitNote(), ...show('short', 'short'), tabs(tl('decimals'), opt('decimals'), D.OPTS.decimals.map((v) => ({ value: v, label: v === 'auto' ? tl('auto') : v })), (v) => (history.record(), set('decimals', v))));
       if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.text = 'name'), openTab('da-fonts')) }).el);
       return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
     }
@@ -1857,7 +1863,8 @@ export const dataModule = {
       const less = btn('', ico('<path d="M5 12h14"/>'), nudge(1 / 1.25));
       const plus = btn('', ico('<path d="M12 5v14M5 12h14"/>'), nudge(1.25));
       const zooms = make('span', 'da-pill-set', less, now, plus);
-      el.append(words, three, views, zooms);
+      // a barra cresce pra esquerda: Aa e 3D ficam na ponta fixa, embaixo do mouse
+      el.append(views, zooms, words, three);
       return {
         el,
         paint() {
@@ -1971,15 +1978,17 @@ export const dataModule = {
 
     /** Arrastar o fundo gira a peça? */
     const canTurn = () => !!cam() && (cam().turns || cam().pans);
-    const isMoving = () => S.motion !== 'none' || S.live || (S.space.on && S.space.move !== 'none') || (S.fPulse > 0 && true);
+    const lively = () => S.live && eng.alive();
+    const isMoving = () => S.motion !== 'none' || lively() || (S.space.on && S.space.move !== 'none') || (S.fPulse > 0 && true);
     function motionSection() {
       const kinds = ['none', 'grow', ...(canRace({ ...S, table: tableNow(), map: mapAfter() }) ? ['race'] : [])];
       const els = [
         tabs(tl('enter'), kinds.includes(S.motion) ? S.motion : 'none', kinds.map((v) => ({ value: v, label: tl('m_' + v) })), (v) => (history.record(), (S.motion = v), buildSidebar(), update())),
-        createToggleSwitch({ label: tl('live'), value: S.live, onChange: (v) => (history.record(), (S.live = v), buildSidebar(), update()) }).el,
+        // linha lisa não tem textura pra mexer: a chave só aparece onde ela funciona
+        ...(eng.alive() ? [createToggleSwitch({ label: tl('live'), value: S.live, onChange: (v) => (history.record(), (S.live = v), buildSidebar(), update()) }).el] : []),
       ];
-      if (S.live && isArt()) els.push(choose('wave', tl('wave'), D.WAVES.map((v) => ({ value: v, label: tl('v_' + v) }))), slide('force', tl('force'), { soft: true }));
-      if (S.live) els.push(createSlider({ label: tl('loops'), min: 1, max: 8, step: 1, value: S.turns, onChange: (v) => ((S.turns = v), update()) }).el);
+      if (lively() && isArt()) els.push(choose('wave', tl('wave'), D.WAVES.map((v) => ({ value: v, label: tl('v_' + v) }))), slide('force', tl('force'), { soft: true }));
+      if (lively()) els.push(createSlider({ label: tl('loops'), min: 1, max: 8, step: 1, value: S.turns, onChange: (v) => ((S.turns = v), update()) }).el);
       if (isMoving()) els.push(createSlider({ label: tl('seconds'), min: 2, max: 30, step: 1, value: S.seconds, formatValue: (v) => `${v} s`, onChange: (v) => ((S.seconds = v), update()) }).el, createButton({ label: tl('replay'), onClick: () => (eng.setPaused(false), eng.replay()) }).el);
       return createSection(tl('motion'), els, { id: 'da-motion' });
     }
@@ -2045,7 +2054,7 @@ export const dataModule = {
     const recLabel = (text) => recBtn.el.isConnected && (recBtn.el.querySelector('.control-button-label').textContent = text);
     function setMoving() {
       if (isMoving()) return;
-      if (isArt()) S.live = true;
+      if (isArt() && eng.alive()) S.live = true;
       else S.motion = 'grow';
       buildSidebar();
       update();
@@ -2228,7 +2237,7 @@ export const dataModule = {
       bar.classList.toggle('is-low', hit.corners[0][1] < 0.5);
       mark();
       // no computador já dá pra escrever; no celular o teclado taparia a arte
-      if (fresh && matchMedia('(hover: hover) and (pointer: fine)').matches) requestAnimationFrame(() => text.isConnected && (text.focus({ preventScroll: true }), text.select()));
+      if (fresh && matchMedia('(hover: hover) and (pointer: fine)').matches) requestAnimationFrame(() => text.isConnected && !hold?.moved && (text.focus({ preventScroll: true }), text.select()));
     }
     /** Uma peça da arte: o valor dela, a cor e o ícone. Só dela ou do grupo todo. */
     let piece = null;
@@ -2384,6 +2393,7 @@ export const dataModule = {
       if (h.moved) {
         if (canTurn() && !h.hit) buildSidebar();
         history.record();
+        if (h.hit) bar.querySelector('.da-bar-text')?.blur(); // arrastou: Ctrl+Z desfaz o arrasto, não a letra
         return;
       }
       if (e.type === 'pointercancel') return;
@@ -2501,8 +2511,11 @@ export const dataModule = {
       window.removeEventListener('keyup', onSpace);
       cancelAnimationFrame(flying);
       window.removeEventListener('paste', onPaste);
+      if (window.__kataData?.engine === eng) delete window.__kataData;
       eng.destroy();
     };
+    // pra testes, como nas outras abas
+    window.__kataData = { state: S, engine: eng, update, buildSidebar };
   },
 
   unmount() {

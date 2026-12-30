@@ -63,9 +63,11 @@ export function createPatternColors({ onChange, onRebuild, background = true, cu
     label,
     colors: source.get(),
     onChange: (colors) => {
+      const many = source.get().length;
       source.set(colors);
       touched();
       onChange?.();
+      if (colors.length !== many) onRebuild?.();
     },
   });
   els.push(swatches.el);

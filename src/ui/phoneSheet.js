@@ -15,12 +15,12 @@ const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
     'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Desenho', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
-    loose: 'Variar', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'grow-lines': 'Linhas', 'grow-tiles': 'Placas', 'grow-move': 'Crescer', 'grow-depth': 'Camadas', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
+    'ink-depth': '3D', loose: 'Variar', 'gr-knots': 'Mesh', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'grow-lines': 'Linhas', 'grow-tiles': 'Placas', 'grow-move': 'Crescer', 'grow-depth': 'Camadas', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
     'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Shape', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
-    loose: 'Vary', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'grow-lines': 'Lines', 'grow-tiles': 'Plates', 'grow-move': 'Growth', 'grow-depth': 'Layers', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
+    'ink-depth': '3D', loose: 'Vary', 'gr-knots': 'Mesh', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'grow-lines': 'Lines', 'grow-tiles': 'Plates', 'grow-move': 'Growth', 'grow-depth': 'Layers', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
   },
 };
 const tl = (k) => words(L)[k];
@@ -57,6 +57,7 @@ const I = {
   blocks: svg('<path d="M4 4h7v7H4z" fill="currentColor"/><path d="M20 4v7h-7a7 7 0 0 1 7-7zM4 13h7v7a7 7 0 0 1-7-7z"/><circle cx="16.5" cy="16.5" r="3.5"/>'),
   blend: svg('<path d="M4 4h11v11H4z"/><path d="M9 9h11v11H9z"/>'),
   save: svg('<path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/>'),
+  mesh: svg('<path d="M4 5c5 3 11-3 16 0M4 12c5 3 11-3 16 0M4 19c5 3 11-3 16 0M5 4c3 5-3 11 0 16M12 4c3 5-3 11 0 16M19 4c3 5-3 11 0 16"/>'),
   mix: svg('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),
 };
 const ICONS = {
@@ -69,7 +70,7 @@ const ICONS = {
   'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.shapes, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
   'grow-lines': I.turn, 'grow-tiles': I.blocks, 'grow-move': I.apart, 'grow-depth': PHONE_ICON.layers, 'ink-form': I.grid, 'ink-draw': I.shapes, 'ink-move': I.turn, 'ink-depth': PHONE_ICON.layers,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
-  'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
+  'gr-knots': I.mesh, 'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
 /** O ícone de cada passo do painel no computador (steps.js). */
 export const stepIcon = (s) => ({ start: I.poster, draw: I.shapes, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, end: I.save })[s];
@@ -123,9 +124,12 @@ export function createPhoneSheet() {
   }
   mq.addEventListener('change', () => {
     if (!mod) return;
+    // girou o tablet: o painel do outro formato abre na mesma seção
+    const at = document.querySelector('.ps-panel .control-section.ps-on[data-section-id]');
     detach();
     prepare(mod);
     attach(content, mod);
+    if (at?.isConnected && !document.body.classList.contains('phone-ui')) at.dispatchEvent(new CustomEvent('kata:show'));
     window.dispatchEvent(new Event('resize'));
   });
   return { prepare, attach, detach };
@@ -140,6 +144,7 @@ function mountSheet(panel, id) {
   let sig = '';
   const faces = new Map(); // os dois primeiros ajustes de cada seção
   const tops = new Map(); // rolagem de cada seção
+  let facing = null; // a seção que já estava à mostra: mexer nela não rola de volta
 
   const grab = make('button', 'ps-grab');
   const sheet = make('div', 'ps-sheet is-shut');
@@ -179,6 +184,8 @@ function mountSheet(panel, id) {
   const nameOf = (s) => (tl(`${id}:${keyOf(s)}`) || tl(keyOf(s)) || s.querySelector('.control-section-title').textContent).replace('グラデーション', 'グラデ');
   const sections = () => [...panel.querySelectorAll('.control-section[data-section-id]')].filter((s) => !s.parentElement.closest('.control-section'));
 
+  // a barra do celular tem 57px por nome: este não cabe em japonês
+  const brief = (n) => (n === 'アニメーション' ? '動き' : n);
   function paintBar(list) {
     const next = list.map((s) => keyOf(s) + nameOf(s)).join('|');
     if (next !== sig) {
@@ -189,7 +196,7 @@ function mountSheet(panel, id) {
           const k = keyOf(s);
           const ico = make('i', 'pp-ico');
           ico.innerHTML = ICONS[`${id}:${k}`] || ICONS[k] || I.grid;
-          const b = make('button', 'pp-tab', ico, make('span', '', nameOf(s)));
+          const b = make('button', 'pp-tab', ico, make('span', '', brief(nameOf(s))));
           b.dataset.tab = k;
           b.addEventListener('click', () => {
             show(open === k ? null : k);
@@ -218,7 +225,8 @@ function mountSheet(panel, id) {
     const list = all.filter((s) => !SAVE.includes(keyOf(s)));
     list.sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b)));
     // Objeto | Fundo troca as seções: a aberta pode ter sumido
-    if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) open = keyOf(list.find((s) => s.dataset.pane) || list[0]);
+    if (missing && open !== 'save' && list.some((s) => keyOf(s) === missing)) ((open = missing), (missing = null));
+    else if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) ((missing ??= open), (open = keyOf(list.find((s) => s.dataset.pane) || list[0])));
     let shown = null;
     for (const s of all) {
       const on = open === 'save' ? SAVE.includes(keyOf(s)) : keyOf(s) === open;
@@ -237,7 +245,8 @@ function mountSheet(panel, id) {
     redo.disabled = !!panel.querySelector('.kh-forward')?.disabled;
     // a aba ganhou outros ajustes desde a última vez (trocou a figura): começa do topo
     const sig = [...panel.querySelectorAll('.control-label, .rs-name')].filter((e) => e.getClientRects().length).slice(0, 2).map((e) => e.textContent).join('|');
-    if (faces.has(open) && faces.get(open) !== sig) tops.delete(open);
+    if (open !== facing && faces.has(open) && faces.get(open) !== sig) tops.delete(open);
+    facing = open;
     faces.set(open, sig);
     panel.scrollTop = tops.get(open) || 0;
     size();
@@ -272,7 +281,7 @@ function mountSheet(panel, id) {
         if (tuning) return;
         pad.style.transition = 'height 0.26s ease';
         pad.style.height = '0px';
-      }, 900);
+      }, 1600);
     }
     const same = tabNow === open && tallNow;
     tabNow = open;
@@ -294,7 +303,7 @@ function mountSheet(panel, id) {
         const low = sheet.offsetHeight;
         slide(tallNow, low);
         tallNow = low;
-      }, 900);
+      }, 1600);
     };
     wait();
   }
@@ -314,7 +323,17 @@ function mountSheet(panel, id) {
     tapped = sw ? now : null;
   }, true);
 
+  // o que rola em volta da peça
+  const rails = () => {
+    const l = [];
+    for (let p = image?.parentElement; p; p = p.parentElement) l.push(p);
+    return l;
+  };
+  let missing = null; // a seção aberta sumiu (Sorte num desenho sem formas): volta com ela
   function show(next) {
+    missing = null;
+    // rolada pra baixo, a peça sumia atrás do topo quando a folha abria
+    if (next && !open) for (const p of rails()) if (p.scrollTop) p.scrollTop = 0;
     if (next && next !== last) sheet.classList.remove('is-tall');
     if (next) last = next;
     // o respiro era da aba que estava aberta (holdPlace.js)
@@ -341,7 +360,7 @@ function mountSheet(panel, id) {
       for (let p = image.parentElement; p; p = p.parentElement) up += p.scrollTop;
       const y = image.getBoundingClientRect().top + up;
       const room = window.innerHeight - bar.offsetHeight - sheet.offsetHeight - y - AIR;
-      k = Math.max(0.3, Math.min(1, room / Math.max(1, image.offsetHeight)));
+      k = Math.max(0.08, Math.min(1, room / Math.max(1, image.offsetHeight)));
     }
     image.style.setProperty('--ps-fit', k.toFixed(4));
     // o que vem depois da peça sobe junto com ela e rola até passar da folha
@@ -366,7 +385,10 @@ function mountSheet(panel, id) {
     else if (tall) sheet.classList.remove('is-tall');
     else return show(null);
     tabNow = null;
+    const was = sheet.offsetHeight;
     size();
+    // já cabia inteira: não tem estado alto pra desfazer depois
+    if (d < 0 && Math.abs(sheet.offsetHeight - was) < 2 && sheet.scrollHeight <= sheet.clientHeight + 2) sheet.classList.remove('is-tall');
   };
   grab.addEventListener('pointermove', pull);
   grab.addEventListener('pointerup', (e) => {

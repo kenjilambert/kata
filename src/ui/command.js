@@ -141,6 +141,15 @@ function goTo(sec, el) {
     setTimeout(() => spot.classList.remove('cm-spot'), 1600);
     (el.matches('button, [role="slider"], input, select') ? el : spot.matches('[role="slider"]') ? spot : spot.querySelector('[aria-checked="true"], [aria-pressed="true"], .segmented-option.active') || spot.querySelector('[role="slider"], input, select') || spot.querySelector('button, [tabindex="0"]'))?.focus({ preventScroll: true });
   }, 60);
+  // a seção ainda crescia na primeira conta: confere de novo com ela parada
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    const r = el.getBoundingClientRect();
+    let box = el.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    const b = box?.getBoundingClientRect() || { top: 0, bottom: innerHeight };
+    if (r.top < b.top + 8 || r.bottom > Math.min(b.bottom, innerHeight) - 8) el.scrollIntoView({ block: 'center' });
+  }, 620);
 }
 function controlsHere() {
   // no celular o painel é uma folha com abas próprias: o controle pode nem estar nela
@@ -208,7 +217,7 @@ async function putChart(id) {
 }
 async function allCharts() {
   const [{ FAMILIES }, { chartName, tl: say }] = await Promise.all([import('../modules/data/layouts.js'), import('../modules/data/words.js')]);
-  return FAMILIES.flatMap(([fam, ids]) => ids.map((id) => ({ name: chartName(id), note: `Dataviz, ${say('f_' + fam)}`, words: `${id} ${CHART_WORDS[id] || ''}`, run: () => putChart(id) })));
+  return FAMILIES.flatMap(([fam, ids]) => ids.map((id) => ({ name: chartName(id), note: `${say('Dataviz')}, ${say('f_' + fam)}`, words: `${id} ${CHART_WORDS[id] || ''}`, run: () => putChart(id) })));
 }
 
 let modesOf = () => [];
@@ -278,11 +287,6 @@ export function openFind() {
     };
     // o nome escrito vale mais que o parecido: só sem nada igual entram as irmãs
     let loose = false; // nada tem todas as palavras: vale quem tem alguma
-    if (words.length > 1) {
-      loose = false;
-      const any = (l) => groups.some(([, all]) => all.some(has(l)));
-      if (!any(words.map((w) => [w])) && !any(words.map(alike))) loose = true;
-    }
     const same = words.map((w) => [w]);
     const kin = words.map(alike);
     const has = (list) => (o) => {
@@ -293,6 +297,10 @@ export function openFind() {
       const near = (w) => says.includes(w) || kinWords.some((x) => (/[^\x00-\x7f]/.test(w) ? x.includes(w) : x.startsWith(w)));
       return list[loose ? 'some' : 'every']((l) => l.some((w) => (w.length < 4 && l.length > 1 ? text.split(/\s+/).includes(w) : near(w))));
     };
+    if (words.length > 1) {
+      const any = (l) => groups.some(([, all]) => all.some(has(l)));
+      loose = !any(same) && !any(kin);
+    }
     // com palavra escrita, o grupo que tem o nome mais parecido vem primeiro
     const near = ([, all]) => Math.min(3, ...all.filter(has(same)).map(rank));
     const order = words.length ? groups.map((x) => [near(x), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : groups;
@@ -336,8 +344,14 @@ export function openFind() {
   }
   input.addEventListener('input', paint);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') pick(at + 1);
-    else if (e.key === 'ArrowUp') pick(at - 1);
+    // os modos ficam em colunas: a seta segue a grade
+    const box = rows[at]?.el.parentElement;
+    const cols = box?.classList.contains('has-icons') ? getComputedStyle(box).gridTemplateColumns.split(' ').length : 1;
+    const first = rows.findIndex((r) => r.el.parentElement === box);
+    const last = first + rows.filter((r) => r.el.parentElement === box).length - 1;
+    if (e.key === 'ArrowDown') pick(cols > 1 && at < last ? Math.min(at + cols, Math.floor((at - first) / cols) === Math.floor((last - first) / cols) ? last + 1 : last) : at + 1);
+    else if (e.key === 'ArrowUp') pick(cols > 1 && at - first >= cols ? at - cols : cols > 1 ? first - 1 : at - 1);
+    else if (cols > 1 && !input.value && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) pick(at + (e.key === 'ArrowRight' ? 1 : -1));
     else if (e.key === 'Enter' && rows[at] && !e.isComposing) run(rows[at].o);
     else return;
     e.preventDefault();

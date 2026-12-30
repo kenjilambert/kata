@@ -45,7 +45,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform float uP[32]; uniform sampler2D uIcons; uniform float uCov[16]; uniform int uIn; uniform float uAgo; flat in vec4 vC; flat in vec4 vK; out vec4 o;
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
 void main(){ vec2 g=gl_PointCoord*2.-1.; float r=length(g), aa=2./max(1.,vK.y), soft=1.-vK.x/vK.y, a=1.; int k=int($dot+.5);
-  if(vK.y>1.6){ float disc=smoothstep(1.,1.-aa-soft,r); a=disc; if(soft<.35&&vK.y>3.){ vec2 b=abs(g); if(k==1) a=1.; else if(k==2) a=smoothstep(aa,0.,abs(r-.7)-.24); else if(k==3) a=step(min(b.x,b.y),.3); else if(k==4) a=step(b.y,.3); else if(k==5) a=step(b.x+b.y,1.); else if(k==6){ int n=max(1,uIn), L=int(clamp(vK.z*.98+(vK.w-.5)*.12,0.,.999)*float(n)); vec2 p=clamp(gl_PointCoord,.003,.997); a=step(textureLod(uIcons,(vec2(float(L%4),float(L/4))+p)/4.,0.).r,uCov[L]); } } }
+  a=.785; if(vK.y>1.6){ float disc=smoothstep(1.+aa*.5,1.-aa*.5-soft,r); a=disc; if(soft<.35&&vK.y>3.){ vec2 b=abs(g); if(k==1) a=1.; else if(k==2) a=smoothstep(aa,0.,abs(r-.7)-.24); else if(k==3) a=step(min(b.x,b.y),.3); else if(k==4) a=step(b.y,.3); else if(k==5) a=step(b.x+b.y,1.); else if(k==6){ int n=max(1,uIn), L=int(clamp(vK.z*.98+(vK.w-.5)*.12,0.,.999)*float(n)); vec2 p=clamp(gl_PointCoord,.003,.997); a=step(textureLod(uIcons,(vec2(float(L%4),float(L/4))+p)/4.,0.).r,uCov[L]); } } }
   a*=vC.a; if(a<.004) discard;
   // sólido: quem está na frente cobre, e o que é macio vira grão
   if($add<.5&&uAgo<.5){ if(a<hash(gl_FragCoord.xy+vK.w*91.)) discard; o=vec4(vC.rgb,1.); } else o=vec4(vC.rgb*a,a); }`;

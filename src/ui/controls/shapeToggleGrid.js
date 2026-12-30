@@ -9,6 +9,9 @@ const HOW = { pt: { how: 'Quantas formas', one: 'Uma só', many: 'Várias' }, en
 // nome e de que forma são os sliders. A grade, o clique e o editor são os mesmos.
 // forms: os sliders de cada forma, embaixo da grade (o 3D não usa)
 // how: ['Um só', 'Vários'] quando o nome da coisa não é "forma"
+// o que estava em Várias quando a pessoa passou por Uma só, por nome da grade
+const many = new Map();
+
 export function createShapeToggleGrid({ label, shapes, value, onChange, onRemoveCustom, forms = true, art, names, formOf = (k) => k, how: say }) {
   const wrap = document.createElement('div');
   wrap.className = 'control control-shape-grid';
@@ -24,7 +27,9 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
 
   const selected = new Set(value);
   // uma só: o clique troca; várias: o clique põe e tira
-  let single = selected.size === 1;
+  const was = many.get(label);
+  // o painel refeito não muda de modo sozinho
+  let single = selected.size === 1 && !(was?.on && was.one === [...selected][0]);
   const w = say ? { how: label, one: say[0], many: say[1] } : words(HOW);
   const paint = () => {
     for (const [k, b] of Object.entries(buttons)) {
@@ -36,12 +41,15 @@ export function createShapeToggleGrid({ label, shapes, value, onChange, onRemove
     label: w.how, options: [{ value: 'one', label: w.one }, { value: 'many', label: w.many }], value: single ? 'one' : 'many',
     onChange: (v) => {
       single = v === 'one';
-      if (!single || selected.size < 2) return;
       const [first] = selected;
+      if (single) many.set(label, { list: [...selected], one: first });
+      const back = single ? [first] : (many.get(label)?.one === first && many.get(label).list.filter((k) => shapes[k])) || [first];
+      if (!single) many.set(label, { list: back, one: first, on: true });
+      if (back.length === selected.size) return;
       selected.clear();
-      selected.add(first);
+      for (const k of back) selected.add(k);
       paint();
-      onChange([first]);
+      onChange([...selected]);
       editor?.refresh();
     },
   }).el;

@@ -93,7 +93,7 @@ export function revealBody(sec) {
 // celular, uma grade com rolagem): o painel refeito nasce no começo. Guarda
 // onde cada uma estava e devolve no elemento novo, uma vez só.
 const INNER = PANEL.split(', ').concat('.pp-host', '.ph-side').map((s) => `${s} *`).join(', ');
-const keyOf = (el) => `${el.closest('.control-section')?.dataset.sectionId || ''}|${el.classList[0] || el.tagName}|${el.classList[1] || ''}`;
+const keyOf = (el) => `${el.closest('.control-section')?.dataset.sectionId || ''}|${el.classList[0] || el.tagName}|${el.classList[1] || ''}|${el.dataset.roll || ''}`;
 function rolls() {
   const seenKeys = new Map();
   return [...document.querySelectorAll(INNER)].flatMap((el) => {
@@ -178,6 +178,8 @@ function keepFocus(e) {
     let to = el.isConnected && seen(el) ? el : c ? c.find()?.querySelector('[aria-haspopup]') : m.find();
     // desfazer chegou no fim: o vizinho é o refazer
     if (to?.disabled) to = to.parentElement?.querySelector('button:not(:disabled)');
+    // a seta escolheu a vizinha: o foco vai pra marcada, não pra que tinha antes
+    if (/^(Arrow|Home|End)/.test(e.key) && to?.getAttribute('role') === 'radio') to = to.closest('[role=radiogroup]')?.querySelector('[role=radio][aria-checked=true]') || to;
     to?.focus({ preventScroll: true });
     if (performance.now() < until) requestAnimationFrame(look);
   };

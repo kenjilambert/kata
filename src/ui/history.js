@@ -493,7 +493,8 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
         record();
         if (incomingId != null && st.list[st.index]) st.list[st.index].saved = incomingId;
         paintSaved();
-        showToast(tl(openedMsg), { kind: 'success', duration: openedMsg === 'opened' ? 1800 : 6500 });
+        // da Câmera pro Studio a pessoa acabou de tocar no botão: não veio da Galeria
+        if (incoming?.from !== 'camera') showToast(tl(openedMsg), { kind: 'success', duration: openedMsg === 'opened' ? 1800 : 6500 });
       }, 120);
     }, 150);
   }

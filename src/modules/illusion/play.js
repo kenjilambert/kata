@@ -201,8 +201,15 @@ export function createMazePlay({ host, canvas, maze, tl, onWin, onQuit }) {
     if (now.m !== was) restart();
     else draw();
   }
+  // depois de um clique o navegador já trata a seta como teclado; aqui vale o último gesto
+  let tabbed = false;
+  const onPoint = () => (tabbed = false);
   function onKey(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target?.closest?.(BUSY) || document.querySelector('dialog[open], .mode-panel:not([hidden])')) return;
+    if (e.key === 'Tab') tabbed = true;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector('dialog[open], .mode-panel:not([hidden])')) return;
+    // quem clicou no painel com o mouse continua jogando; quem chegou nele pelo teclado usa as setas ali
+    const at = e.target?.closest?.(BUSY);
+    if (at && (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || at.isContentEditable || (e.key !== 'Escape' && tabbed))) return;
     if (e.key === 'Escape' && !document.fullscreenElement) return onQuit();
     const dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (!dir) return;
@@ -211,6 +218,7 @@ export function createMazePlay({ host, canvas, maze, tl, onWin, onQuit }) {
     moved(walk.push(dir));
   }
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('pointerdown', onPoint, true);
   sync();
   return {
     sync,
@@ -220,6 +228,7 @@ export function createMazePlay({ host, canvas, maze, tl, onWin, onQuit }) {
     stop() {
       clearInterval(tick);
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPoint, true);
       layer.remove();
       chip.remove();
     },

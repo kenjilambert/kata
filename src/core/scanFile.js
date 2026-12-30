@@ -5,7 +5,8 @@
 
 const err = (code) => Object.assign(new Error(code), { code });
 const toS = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(Math.min(1, v), 1 / 2.4) - 0.055));
-export const SCAN_FILES = /\.(glb|gltf|ply|splat|obj|stl|xyz|pts)$/i;
+import { unzipFiles } from './unzip.js';
+export const SCAN_FILES = /\.(glb|gltf|ply|splat|spz|obj|stl|xyz|pts|zip)$/i;
 
 // ---- glTF ----
 const KIND = { 5120: [Int8Array, 127], 5121: [Uint8Array, 255], 5122: [Int16Array, 32767], 5123: [Uint16Array, 65535], 5125: [Uint32Array, 1], 5126: [Float32Array, 1] };
@@ -260,6 +261,34 @@ export function readSplat(buf) {
 }
 
 // ---- lista de pontos em texto: x y z [luz] [r g b] ----
+// ---- .spz: as manchas do Scaniverse, compactadas (versões 2 e 3) ----
+export async function readSpz(buf) {
+  const raw = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().catch(() => null);
+  if (!raw || raw.byteLength < 16) throw err('scan_other');
+  const v = new DataView(raw);
+  const version = v.getUint32(4, true);
+  if (v.getUint32(0, true) !== 0x5053474e || version < 2 || version > 3) throw err('scan_other');
+  const n = v.getUint32(8, true);
+  const unit = 1 / (1 << v.getUint8(13));
+  if (16 + n * 13 > raw.byteLength) throw err('scan_bad');
+  const b = new Uint8Array(raw, 16);
+  const pos = new Float32Array(n * 3);
+  const col = new Uint8Array(n * 3);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    if (b[n * 9 + i] < 64) continue; // névoa quase transparente
+    for (let c = 0; c < 3; c++) {
+      const at = i * 9 + c * 3;
+      pos[k * 3 + c] = (((b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) << 8) >> 8) * unit;
+      const dc = (b[n * 10 + i * 3 + c] / 255 - 0.5) / 0.15;
+      col[k * 3 + c] = Math.max(0, Math.min(255, (0.5 + 0.28209479 * dc) * 255));
+    }
+    k++;
+  }
+  if (!k) throw err('scan_empty');
+  return { points: { pos: pos.slice(0, k * 3), col: col.slice(0, k * 3) } };
+}
+
 export function readXyz(text) {
   const pos = [];
   const col = [];
@@ -346,9 +375,15 @@ async function pixels(blob) {
 
 /** Os arquivos escolhidos (o principal e o que ele usa) → o scan lido. */
 export async function readScan(files) {
-  const list = [...files];
-  const main = list.find((f) => /\.(glb|gltf|ply|splat|obj|xyz|pts)$/i.test(f.name));
-  if (!main) throw err(list.some((f) => /\.(usdz|usdc|fbx|las|laz|e57|spz|zip)$/i.test(f.name)) ? 'scan_other' : 'scan_bad');
+  let list = [...files];
+  // Polycam e outros mandam o modelo e as imagens dentro de um .zip
+  const pack = list.find((f) => /\.zip$/i.test(f.name));
+  if (pack) {
+    if (pack.size > 400e6) throw err('scan_big');
+    list = [...list.filter((f) => f !== pack), ...(await unzipFiles(pack, /\.(glb|gltf|bin|ply|splat|spz|obj|mtl|xyz|pts|png|jpe?g|webp|usdz|usdc|fbx|las|laz|e57)$/i))];
+  }
+  const main = list.find((f) => /\.(glb|gltf|ply|splat|spz|obj|xyz|pts)$/i.test(f.name));
+  if (!main) throw err(list.some((f) => /\.(usdz|usdc|fbx|las|laz|e57)$/i.test(f.name)) ? 'scan_other' : 'scan_bad');
   if (main.size > 400e6) throw err('scan_big');
   const by = (name) => list.find((f) => f.name.toLowerCase() === decodeURIComponent(name).split('/').at(-1).toLowerCase());
   const ext = main.name.split('.').at(-1).toLowerCase();
@@ -384,6 +419,7 @@ export async function readScan(files) {
       images[id] = blob && (await pixels(blob));
     }
   } else if (ext === 'ply') out = readPly(await main.arrayBuffer());
+  else if (ext === 'spz') out = await readSpz(await main.arrayBuffer());
   else if (ext === 'splat') out = readSplat(await main.arrayBuffer());
   else if (ext === 'obj') {
     const mtl = list.find((f) => /\.mtl$/i.test(f.name));

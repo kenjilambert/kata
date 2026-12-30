@@ -59,7 +59,7 @@ const STRINGS = {
     copyCodeButton: 'Copiar código',
     copyCodeButtonCopied: 'Copiado!',
     copyCodeButtonError: 'Não copiou',
-    pasteCodePlaceholder: 'Cole um código aqui',
+    pasteCodePlaceholder: 'Cole um código',
     loadCodeButton: 'Abrir código',
     loadCodeButtonError: 'Esse código não funciona',
 
@@ -174,6 +174,7 @@ const STRINGS = {
     exportFrame_landscape: 'Paisagem (16:9)',
     variationsLabel: 'Variações',
     historyLabel: 'Histórico',
+    historyNone: 'As versões aparecem aqui quando você sorteia ou troca o padrão.',
 
     theme_blank: 'Limpo',
     theme_brand: 'Minha marca',
@@ -433,7 +434,7 @@ const STRINGS = {
     copyCodeButton: 'Copy code',
     copyCodeButtonCopied: 'Copied!',
     copyCodeButtonError: 'Didn’t copy',
-    pasteCodePlaceholder: 'Paste a code here',
+    pasteCodePlaceholder: 'Paste a code',
     loadCodeButton: 'Open code',
     loadCodeButtonError: 'That code doesn’t work',
 
@@ -545,6 +546,7 @@ const STRINGS = {
     exportFrame_landscape: 'Landscape (16:9)',
     variationsLabel: 'Variations',
     historyLabel: 'History',
+    historyNone: 'Versions show up here when you shuffle or change the pattern.',
 
     theme_blank: 'Blank',
     theme_brand: 'My brand',
@@ -795,8 +797,8 @@ export function forTouch(L, words) {
 }
 
 forTouch(STRINGS, {
-  pt: { pasteHintStructure: 'A imagem vira o ícone.' },
-  en: { pasteHintStructure: 'The image becomes the icon.' },
+  pt: { pasteHintStructure: 'A imagem vira o ícone.', mosaicImageMaskHint: 'Envie uma imagem em preto e branco. O branco fica cheio e o preto fica vazio.' },
+  en: { pasteHintStructure: 'The image becomes the icon.', mosaicImageMaskHint: 'Upload a black and white image. White gets filled, black stays empty.' },
 });
 
 // ---- japonês ----

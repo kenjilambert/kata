@@ -213,6 +213,7 @@ export const galleryModule = {
         showToast(tl('folderFail'), { kind: 'error' });
       }
     };
+    let warn = ''; // quantas ainda não têm cópia
     async function paintFolder() {
       const [{ state, name }, loose] = await Promise.all([folderState(), uncopied().catch(() => 0)]);
       if (!root.isConnected) return;
@@ -227,7 +228,8 @@ export const galleryModule = {
       folderRow.classList.toggle('is-on', state === 'on');
       folderRow.replaceChildren(...kids);
       folderRow.hidden = !kids.length;
-      note.textContent = isIn() ? tl('noteIn') : (state !== 'on' && loose ? tl('loose')(loose) : '') + tl('note');
+      warn = state !== 'on' && loose ? tl('loose')(loose) : '';
+      note.textContent = isIn() ? tl('noteIn') : warn + tl('note');
     }
     container.appendChild(root);
 
@@ -244,7 +246,7 @@ export const galleryModule = {
       title.textContent = tl('title');
       today.el.querySelector('.control-button-label').textContent = tl('daily');
       count.textContent = tl('count')(items.length);
-      note.textContent = tl('note');
+      note.textContent = isIn() ? tl('noteIn') : warn + tl('note');
       note.hidden = !items.length;
       copyRow.replaceChildren(...(items.length ? [createButton({ label: tl('backup'), onClick: download }).el] : []), createButton({ label: tl('restore'), onClick: () => pick.click() }).el);
 
@@ -264,6 +266,7 @@ export const galleryModule = {
           b.addEventListener('click', () => {
             filter = id;
             render();
+            filters.querySelector('.is-active')?.focus({ preventScroll: true });
           });
           filters.appendChild(b);
         }

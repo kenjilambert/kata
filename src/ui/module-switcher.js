@@ -264,12 +264,17 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     }
     const i = tiles.findIndex((x) => x.b === document.activeElement);
     if (i < 0) return;
-    const cols = 3;
+    // janela baixa abre em 4 colunas (style.css)
+    const cols = getComputedStyle(tiles[0].b.parentElement).gridTemplateColumns.split(' ').length || 3;
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
     if (!step) return;
     e.preventDefault();
     const n = tiles.length;
-    tiles[(i + step + n) % n].b.focus();
+    // pra cima e pra baixo fica na mesma coluna; a última fila pode ser mais curta
+    let to = Math.abs(step) === 1 ? (i + step + n) % n : i + step;
+    if (to >= n) to = Math.floor(i / cols) < Math.floor((n - 1) / cols) ? n - 1 : i % cols;
+    else if (to < 0) for (to = i; to + cols < n; ) to += cols;
+    tiles[to].b.focus();
   }
   // fechado, os ícones dos lados ficam parados; animam com o mouse em cima
   let hovering = false;
@@ -543,6 +548,10 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   function writeAddress(id) {
     const first = firstId === null;
     if (first) firstId = fromHash ? '' : id;
+    // a aba do endereço limpo fica anotada nele: recarregar não esquece
+    if (first && !fromHash) history.replaceState({ ...history.state, kataTab: id }, '');
+    // já tem outra aba na fila: só a última escreve o endereço
+    if (pending && pending !== current) return;
     const moved = byHistory;
     byHistory = false;
     if (location.hash === `#${id}` || (first && !fromHash) || (moved && !location.hash)) return;
@@ -552,8 +561,11 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   window.addEventListener('popstate', () => {
     // link de peça colado com o Kata aberto: a peça só é lida ao carregar
     if (/^#[\w-]+=/.test(location.hash)) return location.reload();
-    const mod = fromAddress() || modules.find((m) => m.id === (firstId || modules[0].id));
-    if (!mod || mod === current) return;
+    const mod = fromAddress() || modules.find((m) => m.id === (history.state?.kataTab || firstId)) || modules[0];
+    // a busca e as outras janelas eram da aba de antes
+    document.querySelectorAll('dialog[open]').forEach((d) => d.shut?.());
+    setOpen(false);
+    if (!mod || (mod === current && !busy)) return;
     byHistory = true;
     activate(mod);
   });

@@ -43,6 +43,7 @@ const rankOf = (el, i) => {
  * @param {{ id: string, now: string, onShow: (k: string) => void }} o
  */
 export function tabPanel(sidebar, { id, now, onShow }) {
+  sidebar.style.overflowAnchor = 'none'; // quem segura a rolagem é a aba (e o holdPlace)
   const secs = [...sidebar.querySelectorAll(':scope > .control-section[data-section-id]')];
   const nav = document.createElement('div');
   nav.className = 'st-nav st-tabs';
