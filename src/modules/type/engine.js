@@ -378,6 +378,20 @@ export function createTypeEngine(canvas) {
     return B ? (2 * st * A) / B : Infinity;
   }
 
+  // onde o texto começa, em pixels (esquerda e topo)
+  function corner(M, Wi, Hi) {
+    let x0 = Wi;
+    let y0 = Hi;
+    for (let y = 0; y < Hi; y++)
+      for (let x = 0; x < x0 || (y0 === Hi && x < Wi); x++)
+        if (M.a[(y * Wi + x) * 4 + 3] > 127) {
+          if (x < x0) x0 = x;
+          if (y < y0) y0 = y;
+          break;
+        }
+    return y0 < Hi ? [x0, y0] : null;
+  }
+
   // monta a lista de casas pro tamanho W×H (k = escala, pra exportar grande)
   // share: o que as palavras da troca dividem (casa, ladrilho), ver buildWords
   function build(W, H, k = 1, share = null) {
@@ -390,8 +404,9 @@ export function createTypeEngine(canvas) {
     if (opts.cellAuto && !share && !oneLine()) {
       // kana, kanji e minúscula têm traço mais junto: pedem mais casas
       const all = lines().join('');
-      const fits = wordCell(W, H, null, /[\u3040-\u30ff\u3400-\u9fff]/.test(all) ? 15 : /\p{Ll}/u.test(all) ? 12 : 8);
-      if (own > fits) own = Math.max(2 * k, fits);
+      const fits = wordCell(W, H, null, /[\u3040-\u30ff\u3400-\u9fff]/.test(all) ? 15 : /\p{Ll}/u.test(all) ? 12 : opts.big ? 10.77 : 8);
+      // big: a letra tem sempre o mesmo tanto de peças, da tela do celular ao monitor grande
+      if (opts.big || own > fits) own = Math.max(2 * k, fits);
     }
     const c = Math.max(3, Math.min(own, share?.cell || Infinity));
     if (k === 1 && !share) cellNow = c;
@@ -406,13 +421,29 @@ export function createTypeEngine(canvas) {
     out.mask = M;
     out.totalChars = Math.max(1, M.total);
     out.lines = M.chars.length;
-    const cols = Math.ceil(W / c);
-    const rows = Math.ceil(H / c);
-    const ox = (W - cols * c) / 2;
-    const oy = (H - rows * c) / 2;
+    let cols = Math.ceil(W / c);
+    let rows = Math.ceil(H / c);
+    let ox = (W - cols * c) / 2;
+    let oy = (H - rows * c) / 2;
+    // o encaixe da grade na primeira letra é o do desenho aprovado (KA/TA): haste de
+    // duas casas, pontas redondas e pé do A inteiro, em qualquer tamanho de tela
+    const from = opts.big && opts.cellAuto && !share && !oneLine() ? corner(M, Math.round(W), Math.round(H)) : null;
+    if (from) {
+      const wrap = (v) => (((v % c) + c) % c) - c;
+      const x0 = from[0] + 0.17 * c;
+      const y0 = from[1] - 0.44 * c;
+      ox = wrap(x0);
+      oy = wrap(y0);
+      // e o sorteio conta a partir da letra, não da tela: KA/TA sai sempre com as
+      // mesmas formas e cores
+      out.di = 20 - Math.round((x0 - ox) / c);
+      out.dj = 4 - Math.round((y0 - oy) / c);
+      cols = Math.ceil((W - ox) / c);
+      rows = Math.ceil((H - oy) / c);
+    }
     const Wi = Math.round(W);
     const Hi = Math.round(H);
-    const SS = 4;
+    const SS = opts.big && opts.cellAuto ? 10 : 4; // no encaixe da abertura, meia casa de erro muda a ponta da letra
     // Pixel com traço fino (peso leve, casa grande): a máscara usada pra ligar
     // as casas ganha um traço por fora até ficar da largura de uma casa, e a
     // letra não quebra no meio
@@ -931,8 +962,8 @@ export function createTypeEngine(canvas) {
     let y1 = -Infinity;
     for (const cell of L.cells) {
       const { i, j } = cell;
-      const h = hash(i, j, seed);
-      const h2 = hash(j, i, seed + 7);
+      const h = hash(i + (L.di || 0), j + (L.dj || 0), seed);
+      const h2 = hash(j + (L.dj || 0), i + (L.di || 0), seed + 7);
       const ov = cell.bg ? null : ovs[cell.ch];
       // forma
       let shape;
@@ -1662,7 +1693,7 @@ export function createTypeEngine(canvas) {
   function setOptions(o) {
     const prev = opts;
     opts = normal(o);
-    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'cellAuto', 'wrap', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
+    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'cellAuto', 'big', 'wrap', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
     if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = recLayout = null;
     else if (decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) {

@@ -30,6 +30,7 @@ import { initSkipLink } from './ui/skipLink.js';
 import { macKeys } from './core/keys.js';
 import { isFigma } from './core/figma.js';
 import { initFigmaBar } from './ui/figmaBar.js';
+import { watchVersion } from './ui/newVersion.js';
 
 const openOpening = () => (endGuide(), showOpening(answerGuide));
 // em japonês, o dicionário chega antes do primeiro texto, até o da abertura
@@ -407,6 +408,8 @@ mountAbout(document.getElementById('mode-panel'), openOpening, () => switcher.cl
 // e o hash do build não é rodado a cada edição. Registrado depois do `load`
 // pra não competir com a carga inicial pela rede.
 const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+// o programa de computador tem o próprio aviso
+if (!isDesktop && !isFigma) watchVersion();
 if ('serviceWorker' in navigator && !isLocalDev && !isDesktop && !isFigma) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {

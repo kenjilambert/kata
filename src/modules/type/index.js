@@ -24,7 +24,7 @@ import { withIcons } from '../../ui/optionIcons.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, fileName, themeInFile, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
-import { loadThemes, applyTheme } from '../../core/themes.js';
+import { loadThemes, applyTheme, themeNow, putTheme } from '../../core/themes.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { showToast } from '../../ui/toast.js';
 import { paletteFromPattern } from '../object-3d/palettes.js';
@@ -176,6 +176,7 @@ export const typeState = {
   mode: 'pixel',
   cell: 18,
   cellAuto: true, // enquanto ninguém mexe no tamanho, a casa encolhe pro texto comprido
+  big: true, // o visual de abertura: umas 11 peças de altura por letra, em qualquer tela
   scale: 100,
   mix: true,
   turn: 'none',
@@ -232,6 +233,14 @@ export const typeState = {
   ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(typeState);
+
+// A aba abre com este tema. Quem ainda está no tema de fábrica recebe ele
+// emprestado: as outras abas voltam a ficar como estavam ao sair daqui, a não
+// ser que a pessoa troque a cor ou a forma.
+const OPENING_THEME = 'brinquedo';
+let homeTheme = null;
+let lentTheme = '';
+let ownColors = false;
 
 // cada preset mostra um jeito diferente; quase todos parados (só os três
 // últimos andam)
@@ -377,6 +386,18 @@ export const typeModule = {
       markPatternStateInitialized();
       applyTheme(themeKeys.find((k) => k !== 'blank') ?? themeKeys[0], themes);
     }
+    const factory = themeKeys.find((k) => k !== 'blank') ?? themeKeys[0];
+    if (!ownColors && patternState.themeKey === factory && themes[OPENING_THEME]) {
+      const now = themeNow();
+      applyTheme(factory, themes);
+      const clean = JSON.stringify(themeNow().colors) === JSON.stringify(now.colors) && String(themes[factory].shapes) === String(now.shapesAllowed) && !now.shapesByHand;
+      putTheme(now);
+      if (clean) {
+        homeTheme = now;
+        applyTheme(OPENING_THEME, themes);
+        lentTheme = JSON.stringify(themeNow());
+      }
+    }
     const S = typeState;
     let destroyers = [];
     let sampleText = null; // texto de exemplo que um preset pôs
@@ -477,7 +498,7 @@ export const typeModule = {
     function applySnap(p) {
       if (!p || typeof p.state !== 'object') return;
       // peça de antes destes dois ajustes: abre como foi feita
-      Object.assign(S, structuredClone(DEFAULT_STATE), { wrap: false, cellAuto: false }, p.state);
+      Object.assign(S, structuredClone(DEFAULT_STATE), { wrap: false, cellAuto: false, big: false }, p.state);
       settle();
       if (p.theme && themes[p.theme]) applyTheme(p.theme, themes);
       if (p.pattern && Array.isArray(p.pattern.colors) && p.pattern.colors.length) {
@@ -678,6 +699,7 @@ export const typeModule = {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       S.mode = pick(MODES);
       S.cell = pick([8, 10, 12, 14, 18]);
+      S.big = false;
       S.scale = pick([80, 90, 100, 100, 115]);
       S.mix = Math.random() < 0.5;
       S.turn = pick(['none', 'none', 'rhythm', 'random']);
@@ -839,7 +861,7 @@ export const typeModule = {
     }
 
     // a casa que vale na tela: com texto comprido ela é menor que a escolhida
-    const cellShown = () => (S.cellAuto && S.mode !== 'icons' && !S.words ? Math.min(S.cell, Math.max(4, Math.round((engine.shownCell() || S.cell * dpr()) / dpr()))) : S.cell);
+    const cellShown = () => (S.cellAuto && S.mode !== 'icons' && !S.words ? Math.min(S.big ? 48 : S.cell, Math.max(4, Math.round((engine.shownCell() || S.cell * dpr()) / dpr()))) : S.cell);
     function freshText() {
       if (!engine || !wrapSwitch) return;
       if (cellSlider) cellSlider.value = cellShown();
@@ -1115,7 +1137,8 @@ export const typeModule = {
           if (sampleText && S.text === sampleText) keep.text = null; // o exemplo do preset anterior sai com ele
           Object.assign(S, structuredClone(DEFAULT_STATE), keep);
           const p = PRESETS.find((x) => x.id === v);
-          if (p) Object.assign(S, structuredClone(p.state));
+          if (v === 'default' && themes[OPENING_THEME]) applyTheme(OPENING_THEME, themes);
+          if (p) Object.assign(S, { big: false }, structuredClone(p.state));
           // texto de exemplo só entra se a pessoa ainda não escreveu nada
           sampleText = p?.text && S.text == null ? p.text[getLang()] || p.text.pt : null;
           if (sampleText) S.text = sampleText;
@@ -1227,6 +1250,11 @@ export const typeModule = {
     if (window.__kataType?.engine === engine) delete window.__kataType;
     engine?.dispose();
     engine = null;
+    if (homeTheme) {
+      if (JSON.stringify(themeNow()) === lentTheme) putTheme(homeTheme);
+      else ownColors = true;
+      homeTheme = null;
+    }
     localSel = null; // os ouvintes dela eram da montagem que saiu
   },
 };

@@ -128,7 +128,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     words.className = 'mode-tile-words';
     words.append(name, line);
     b.append(iconSpan(mod), words);
-    b.addEventListener('click', () => choose(mod));
+    b.addEventListener('click', (e) => choose(mod, e.detail > 0));
     b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
     b.addEventListener('pointerleave', () => link(mod.id, false));
     b.addEventListener('focus', () => prefetch(mod));
@@ -155,14 +155,16 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     for (const el of [goo, tip]) el.setAttribute('aria-hidden', 'true');
     pill.textContent = tip.textContent = resolveLabel(mod);
     b.append(goo, iconSpan(mod), tip);
-    b.addEventListener('click', () => choose(mod));
+    b.addEventListener('click', (e) => choose(mod, e.detail > 0));
     b.addEventListener('pointerenter', () => (prefetch(mod), link(mod.id, true)));
     b.addEventListener('pointerleave', () => (b.classList.remove('is-quiet'), link(mod.id, false)));
     sideIcons.set(mod.id, b);
   });
 
-  // um só por vez: o ícone clicado some debaixo do mouse e não avisa que ele saiu
+  // ícone e quadrado se acendem juntos só com a grade aberta: fechada, quem marca
+  // o ícone é o próprio mouse, que nunca deixa dois acesos
   function link(id, on) {
+    on = on && open;
     for (const [k, b] of sideIcons) b.classList.toggle('is-linked', on && k === id);
     for (const { mod, b } of tiles) b.classList.toggle('is-linked', on && mod.id === id);
   }
@@ -299,11 +301,12 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   panel.addEventListener('focusout', onFocusOut);
   nav.addEventListener('focusout', onFocusOut);
 
-  function choose(mod) {
+  function choose(mod, byMouse = false) {
     // o quadrado some ao fechar: devolve o foco pro botão em vez de deixá-lo cair no <body>
     const hadFocus = panel.contains(document.activeElement);
     setOpen(false);
-    if (hadFocus) trigger.focus();
+    if (byMouse) document.activeElement?.blur(); // no mouse o foco ficaria como mais um anel aceso
+    else if (hadFocus) trigger.focus();
     // o modo aberto de novo não remonta (perderia gravação, câmera, .obj)
     if (mod === current && !busy) return;
     sameColors(mod);

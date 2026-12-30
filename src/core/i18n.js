@@ -138,7 +138,7 @@ const STRINGS = {
     harmonyBaseColorLabel: 'Sua cor',
     harmonyCountLabel: 'Quantas cores a mais',
     harmonyKindLabel: 'Harmonia', harmony_mix: 'Mista', harmony_near: 'Análoga', harmony_against: 'Complementar', harmony_split: 'Complementar dividida', harmony_trio: 'Triádica', harmony_four: 'Tetrádica', harmony_one: 'Monocromática',
-    generateHarmonyButton: 'Gerar paleta', themeEverywhere: 'O tema troca as cores em todos os modos.',
+    generateHarmonyButton: 'Gerar paleta', themeEverywhere: 'O tema troca as cores em todos os modos.', newVersion: 'Saiu uma versão nova do Kata.', newVersionGo: 'Atualizar', newVersionLater: 'Depois',
 
     appearanceSection: 'Aparência',
     transparentBgLabel: 'Fundo transparente',
@@ -512,7 +512,7 @@ const STRINGS = {
     harmonyBaseColorLabel: 'Your color',
     harmonyCountLabel: 'How many extra colors',
     harmonyKindLabel: 'Harmony', harmony_mix: 'Mixed', harmony_near: 'Analogous', harmony_against: 'Complementary', harmony_split: 'Split complementary', harmony_trio: 'Triadic', harmony_four: 'Tetradic', harmony_one: 'Monochromatic',
-    generateHarmonyButton: 'Generate palette', themeEverywhere: 'The theme changes the colors in every mode.',
+    generateHarmonyButton: 'Generate palette', themeEverywhere: 'The theme changes the colors in every mode.', newVersion: 'A new version of Kata is out.', newVersionGo: 'Update', newVersionLater: 'Later',
 
     appearanceSection: 'Appearance',
     transparentBgLabel: 'Transparent background',

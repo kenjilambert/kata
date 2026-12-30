@@ -68,6 +68,11 @@ export function loadThemes() {
 // esses campos ao vivo, Mosaico e Espelho incluídos, vê a troca na hora).
 // Não mexe em nada específico de UI de um módulo só (ex.: o modo de edição
 // manual de blocos do Azulejo) — quem chama cuida disso depois, se precisar.
+// o que um tema mexe: dá pra guardar antes de emprestar outro e devolver depois
+const THEME_FIELDS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapesByHand', 'resolution', 'symmetry', 'fillDensity', 'subdivisionChance', 'detailGradient', 'fillEnabled', 'strokeEnabled', 'strokeColor', 'strokeWidth', 'strokeOutlineWidth', 'gradientFillEnabled', 'gradientFillAngle', 'gradientStops', 'grainEnabled', 'grainIntensity', 'grainSize', 'grainColor', 'rotation', 'invertColors', 'blackIcon', 'symmetryBeforeImageGuide'];
+export const themeNow = () => structuredClone(Object.fromEntries(THEME_FIELDS.map((k) => [k, patternState[k]])));
+export const putTheme = (saved) => Object.assign(patternState, structuredClone(saved));
+
 export function applyTheme(themeKey, themes, { keepShapes = false } = {}) {
   const theme = themes[themeKey];
   if (!theme) return;

@@ -15,7 +15,7 @@ import { createSegmented } from '../../ui/controls/segmented.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
-import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
+import { loadThemes, applyTheme, themeNow, putTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { downloadBlob } from '../../core/export.js';
 import { getPngSize, sizeFor, videoSize } from '../../core/exportSize.js';
 import { hooks, isDesktop } from '../../core/desktop.js';
@@ -838,14 +838,14 @@ export const studioModule = {
       try {
         localStorage.setItem('kata:studio-covers', JSON.stringify(now));
       } catch {}
-      homeTheme ||= structuredClone({ ...patternState });
+      homeTheme ||= themeNow();
       if (themes[key]) applyTheme(key, themes, { keepShapes: true });
       coverTheme = key;
       placeOpening(r, key);
     }
     function backHome() {
       // quem escolheu outra paleta com a capa aberta fica com a que escolheu
-      if (homeTheme && patternState.themeKey === coverTheme) Object.assign(patternState, structuredClone(homeTheme));
+      if (homeTheme && patternState.themeKey === coverTheme) putTheme(homeTheme);
     }
     // entrou coisa da pessoa: o exemplo sai inteiro, com o efeito dele, e a foto cobre a folha
     const isBlank = () => S.layers.length === 1 && S.layers[0].src.startsWith('form:') && [tl('blank'), 'Fundo', 'Background'].includes(S.layers[0].name);
