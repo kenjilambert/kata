@@ -67,7 +67,7 @@ const ICONS = {
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
   'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.shapes, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
-  'grow-lines': I.turn, 'grow-tiles': I.blocks, 'grow-move': I.apart, 'grow-depth': PHONE_ICON.layers,
+  'grow-lines': I.turn, 'grow-tiles': I.blocks, 'grow-move': I.apart, 'grow-depth': PHONE_ICON.layers, 'ink-form': I.grid, 'ink-draw': I.shapes, 'ink-move': I.turn, 'ink-depth': PHONE_ICON.layers,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };

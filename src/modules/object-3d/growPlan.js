@@ -236,7 +236,7 @@ const TOURS = {
 export const GROW_TOURS = Object.keys(TOURS);
 
 // curva que passa por todas as paradas sem passar do ponto, e emenda no fim
-function smooth(keys, k, ph, wrap) {
+export function smooth(keys, k, ph, wrap) {
   const n = keys.length;
   const T = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
   const X = (i) => keys[((i % n) + n) % n][k] + Math.floor(i / n) * wrap;

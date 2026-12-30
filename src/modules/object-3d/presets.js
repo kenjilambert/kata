@@ -13,6 +13,14 @@ import { PRESETS } from '../../core/palette.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { decodeState } from '../../core/share.js';
 import { GROW_TOURS } from './growPlan.js';
+import { INK_RANGES, INK_INTS, INK_ENUMS, INK_KINDS, canTravel } from './inkState.js';
+
+const INK_VIEW = {
+  marks: { az: 0, el: 0, fov: 30, camMove: 'journey', inkTour: 'tilt' },
+  hatch: { az: 0, el: 0, fov: 30, camMove: 'none', inkTour: 'tilt' },
+  figures: { az: 0, el: 8, fov: 34, camMove: 'journey', inkTour: 'around' },
+  pipes: { az: 0, el: 0, fov: 55, light: 0.75, camMove: 'none', inkTour: 'around' },
+};
 import { MIN_N, MAX_N, FACE_KEYS } from './rubik.js';
 
 export const STORAGE_KEY = 'kata-object-presets';
@@ -362,6 +370,35 @@ export const BUILTIN_PRESETS = [
       state: { shape: 'grow', az: 32, el: 20, zoom: 1, fov: 32, light: 0.4, speed: 0, bgMode: 'solid', camMove: 'journey', ...state },
     },
   })),
+  // símbolos, hachuras, figuras e canos: cada um com outra paleta
+  ...[
+    ['marks-split', 'marks', 'risografia', 'Grade que divide', 'Split grid', { camMove: 'none', markDepth: 4, markUneven: 0.2, markLift: 0, seed: 4 }],
+    ['marks-wave', 'marks', 'kata', 'Onda em camadas', 'Layered wave', { markLayout: 'grid', markN: 26, markUneven: 0, markField: 0.85, markWave: 0.9, markRelief: 0.4, markLift: 1.3, markLayers: 3, markDraw: 'mix', markWeight: 1.3, markGaps: 0.12, inkDur: 18, seed: 9 }],
+    ['marks-shapes', 'marks', 'gel', 'Vira forma', 'Form shapes', { camMove: 'none', markLayout: 'shape', markN: 34, markUneven: 0, markForms: 3, markLayers: 3, markDraw: 'mix', markWeight: 1.7, markSize: 1.1, markMorph: 3, markLift: 0, inkDur: 18, seed: 12 }],
+    ['marks-mixed', 'marks', 'ameixa', 'Tamanhos misturados', 'Mixed sizes', { camMove: 'none', markLayout: 'grid', markN: 18, markUneven: 0.75, markGaps: 0.2, markLift: 0, markDraw: 'flower', inkDur: 20, seed: 7 }],
+    ['marks-drops', 'marks', 'fachada', 'Gotas', 'Drops', { camMove: 'none', markDraw: 'drops', markFill: 'solid', markDepth: 3, markUneven: 0.4, markLayers: 2, markMorph: 6, markLift: 0, seed: 3 }],
+    ['marks-zoom', 'marks', 'brinquedo', 'De perto', 'Close up', { inkTour: 'close', markDepth: 5, markUneven: 0.5, markDraw: 'star', inkDur: 26, seed: 21 }],
+    ['hatch-paper', 'hatch', 'risografia', 'Papel', 'Paper', { seed: 2 }],
+    ['hatch-depth', 'hatch', 'kata', 'Folhas separadas', 'Separate sheets', { camMove: 'journey', hatchFrame: false, hatchLift: 1.1, hatchN: 14, hatchGap: 0.6, seed: 6 }],
+    ['hatch-bars', 'hatch', 'jacquard', 'Faixas', 'Bars', { hatchShape: 'bars', hatchN: 26, hatchGap: 0.32, hatchGuides: 0.2, seed: 11 }],
+    ['hatch-dots', 'hatch', 'gel', 'Círculos', 'Circles', { hatchShape: 'circles', hatchFill: 'dots', hatchN: 15, hatchGap: 0.7, hatchGuides: 0, seed: 5 }],
+    ['fig-rose', 'figures', 'risografia', 'Rosa e borboletas', 'Rose and butterflies', { inkDur: 24, figN: 6500 }],
+    ['fig-sea', 'figures', 'gel', 'Peixe e cardume', 'Fish and school', { figList: 'fish,school', inkDur: 24, figN: 7000, figSize: 0.95, seed: 5 }],
+    ['fig-run', 'figures', 'terracota', 'Corrida na grade', 'Runner on a grid', { figList: 'runner,fish,butterfly', figSnap: true, figCell: 0.42, figSize: 1.15, figWeight: 1.5, figBand: true, inkDur: 24, figN: 7000, camMove: 'none', az: 12, el: 6, seed: 8 }],
+    ['fig-bug', 'figures', 'kata', 'Joaninha', 'Ladybug', { figList: 'ladybug,butterflies', figMarks: 'icon', figSize: 1.5, inkDur: 22, figN: 5000, camMove: 'none', az: -24, el: 14, seed: 2 }],
+    ['fig-planet', 'figures', 'brinquedo', 'Planeta e nó', 'Planet and knot', { figList: 'globe,knot', figMarks: 'dots', figSize: 1.1, figDust: 0.6, inkDur: 20, figN: 9000, seed: 4 }],
+    ['pipes-2000', 'pipes', 'kata', 'Canos dos anos 2000', '2000s pipes', { seed: 7 }],
+    ['pipes-dither', 'pipes', 'jacquard', 'Canos em dither', 'Dithered pipes', { pipeLook: 'dots', pipeThick: 0.8, pipeGrid: 12, seed: 3 }],
+    ['pipes-square', 'pipes', 'brinquedo', 'Quadrados', 'Square pipes', { pipeSquare: true, pipeJoint: 'plain', pipeLook: 'flat', pipeThick: 0.72, pipeEnd: 'retract', camMove: 'journey', inkTour: 'tilt', pipeGrid: 13, pipeDeep: 0.9, seed: 14 }],
+    ['pipes-inside', 'pipes', 'gel', 'Volta completa', 'Full circle', { pipeLook: 'stripes', camMove: 'journey', inkTour: 'around', pipeDeep: 1, pipeThick: 0.6, inkDur: 26, seed: 22 }],
+  ].map(([id, shape, theme, pt, en, state]) => ({
+    id, name: { pt, en },
+    preset: {
+      v: 1,
+      pattern: { themeKey: theme, background: PRESETS[theme].background, colors: PRESETS[theme].colors.map((c) => ({ color: c.color, weight: c.weight ?? 1 })) },
+      state: { shape, bgMode: 'solid', speed: 0, zoom: 1, ...INK_VIEW[shape], ...state },
+    },
+  })),
   // scans: a sala de exemplo (ou o scan que a pessoa abriu) em vários jeitos
   ...[
     ['scan-points', 'Sala em pontos', 'Room in points', { scanLook: 'points', scanN: 90, scanSize: 1.05, scanVary: 0.5, scanSweep: true }],
@@ -443,6 +480,7 @@ const RANGES = {
   growCut: [0, 1],
   growDur: [8, 60],
   growAt: [0, 1],
+  ...INK_RANGES,
   cubeN: [MIN_N, MAX_N],
   cubeH: [MIN_N, MAX_N],
   scramble: [0, 60],
@@ -469,11 +507,11 @@ const RANGES = {
 };
 
 // contagens: número quebrado num link desalinhava as peças
-const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'photoArt', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed', 'growN', 'growBig', 'growSheets', 'growDur']);
+const INTS = new Set(['cubeN', 'cubeH', 'scramble', 'impSize', 'mosaicN', 'mosaicShape', 'photoArt', 'fractalN', 'finishCells', 'manyN', 'echoN', 'swapCount', 'seed', 'growN', 'growBig', 'growSheets', 'growDur', ...INK_INTS]);
 
 // opções conhecidas de cada seletor (as do painel e as de presets antigos)
 const ENUMS = {
-  shape: ['rubik', 'grow', 'obj', 'scan', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
+  shape: ['rubik', 'grow', ...INK_KINDS, 'obj', 'scan', 'cube', 'tower', 'sphere', 'capsule', 'cylinder', 'torus', 'knot'],
   silhouette: ['cube', 'round', 'sphere', 'cylinder', 'capsule', 'ball'],
   puzzle: ['cube', 'skewb', 'pyramid', 'impossible', 'mosaic'],
   impVariant: ['triangle', 'bars', 'hexagon', 'star', 'stairs', 'cube'],
@@ -492,6 +530,7 @@ const ENUMS = {
   camMove: ['none', 'vertigo', 'orbit', 'dive', 'roll', 'journey'],
   growStyle: ['mix', 'solid', 'outline', 'double'],
   growTour: GROW_TOURS,
+  ...INK_ENUMS,
   rubikAlgo: ['random', 'checker', 'stripes', 'cross', 'spiral'],
   liftAlgo: ['random', 'band', 'peel', 'burst'],
   algorithm: ['band', 'random', 'peel', 'burst', 'wave'],
@@ -587,7 +626,8 @@ export function applyPreset(preset, objectState, patternState, { hasObj = false 
     }
     if (ENUMS[k] && !ENUMS[k].includes(v)) continue;
     if (k === 'mosaicText') v = v.slice(0, 60);
-    if ((k === 'scanShape' || k === 'growShape') && !okIcon(v)) continue;
+    if (k === 'figList') v = v.replace(/[^a-z,]/g, '').slice(0, 80);
+    if (['scanShape', 'growShape', 'markShape', 'figShape'].includes(k) && !okIcon(v)) continue;
     // tinta escolhida à mão: só hex
     if (k === 'inkOverride' && !isHex(v)) continue;
     objectState[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
@@ -622,7 +662,7 @@ const OLD_SHAPES = { cube: 'cube', tower: 'cube', sphere: 'sphere', capsule: 'ca
 // preset/link antigo: completa o que não existia (liga/desliga explícitos)
 export function migrateState(S, raw = S) {
   // a câmera em viagem é só da estrutura
-  if (S.shape !== 'grow' && S.camMove === 'journey') S.camMove = 'none';
+  if (!canTravel(S.shape) && S.camMove === 'journey') S.camMove = 'none';
   if (!S.cubeH || raw.cubeH === undefined) S.cubeH = raw.cubeH ?? S.cubeN;
   if (OLD_SHAPES[S.shape]) {
     const old = S.shape;

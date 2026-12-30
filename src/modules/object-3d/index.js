@@ -16,6 +16,7 @@ import { t, getLang, onLangChange, forTouch, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
+import { optional } from '../../ui/optional.js';
 import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createColorSwatches } from '../../ui/controls/colorSwatches.js';
@@ -49,6 +50,9 @@ import { scanSource, scanSections, scanWord, isScanFile } from './scanPanel.js';
 import { canScanLive, scanLive } from './live.js';
 import { growSections, growWord } from './growPanel.js';
 import { GROW_TOURS } from './growPlan.js';
+import { inkSections, inkWord, inkIcon } from './inkPanel.js';
+import { FIGURES } from './figurePlan.js';
+import { INK_ZERO, INK_KINDS, MARK_LAYOUTS, MARK_DRAWS, HATCH_SHAPES, FIG_MARKS, FIG_COLORS, PIPE_JOINTS, PIPE_LOOKS, PIPE_ENDS, toursOf, canTravel, isInk } from './inkState.js';
 import { takePendingImage } from '../../core/gallery.js';
 import { photos, setPhoto, clearPhoto, hasPhotos, sourceFor, cropRect } from './photo.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -61,6 +65,10 @@ import { macWords } from '../../core/keys.js';
 const PRESET_GROUPS = [
   { pt: 'Objetos', en: 'Objects', ids: 'totem egg column staircase many-ring cube-sign' },
   { pt: 'Estrutura', en: 'Structure', ids: 'grow-inside grow-climb grow-circuit grow-walls grow-plan grow-bloom' },
+  { pt: 'Símbolos', en: 'Symbols', ids: 'marks-split marks-wave marks-shapes marks-mixed marks-drops marks-zoom' },
+  { pt: 'Hachuras', en: 'Hatching', ids: 'hatch-paper hatch-depth hatch-bars hatch-dots' },
+  { pt: 'Figuras', en: 'Figures', ids: 'fig-rose fig-sea fig-run fig-bug fig-planet' },
+  { pt: 'Canos', en: 'Pipes', ids: 'pipes-2000 pipes-dither pipes-square pipes-inside' },
   { pt: 'Scan 3D', en: '3D scan', ids: 'scan-points scan-dither scan-blocks scan-stamps scan-tiles scan-slices scan-dust' },
   { pt: 'Desmontado', en: 'Taken apart', ids: 'apart fans cube-wall vertigo' },
   { pt: 'Com imagem', en: 'With an image', ids: 'picture-puzzle shape-cat mural' },
@@ -378,6 +386,7 @@ export const objectState = {
   growDur: 24,
   growAt: 1,
   growTour: 'layers',
+  ...INK_ZERO,
   ...FINISH_ZERO,
 };
 
@@ -931,6 +940,7 @@ export const objectModule = {
           handOn: handActive(),
           iconPool,
           growLimit: isTouch() ? 6000 : 14000,
+          inkLight: isTouch(),
           bgShapes: iconPool,
         },
         { structural }
@@ -1580,8 +1590,8 @@ export const objectModule = {
       pauseBtn = null;
       if (S.motion !== false && !handActive()) {
         // na viagem quem anda é a câmera: o giro sozinho tirava as vistas do prumo
-        if (S.shape !== 'grow' || S.camMove !== 'journey') moveEls.push(slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false }));
-        if (!['scan', 'grow'].includes(S.shape) && (S.shape !== 'rubik' || S.puzzle !== 'mosaic')) moveEls.push(toggle('breathe', false));
+        if (!canTravel(S.shape) || S.camMove !== 'journey') moveEls.push(slider('speed', -60, 60, 1, { fmt: (v) => `${v}°/s`, structural: false }));
+        if (!['scan', 'grow', ...INK_KINDS].includes(S.shape) && (S.shape !== 'rubik' || S.puzzle !== 'mosaic')) moveEls.push(toggle('breathe', false));
         pauseBtn = createButton({ label: tl('pause'), onClick: togglePause });
         paintPause();
         moveEls.push(pauseBtn.el);
@@ -1589,7 +1599,7 @@ export const objectModule = {
       objPane.appendChild(createSection(tl('motion'), moveEls, { id: 'tile-motion', lead: true }));
       // montado (resolvido e inteiro) e mexer à mão: abrem Movimentos
       // no impossível não há peça solta pra montar
-      const poseEls = ['scan', 'grow'].includes(S.shape) || (S.shape === 'rubik' && S.puzzle === 'impossible') ? [] : [toggle('assembled', true, () => buildSidebar())];
+      const poseEls = ['scan', 'grow', ...INK_KINDS].includes(S.shape) || (S.shape === 'rubik' && S.puzzle === 'impossible') ? [] : [toggle('assembled', true, () => buildSidebar())];
       if (S.shape === 'rubik' && !['impossible', 'mosaic'].includes(S.puzzle || 'cube')) {
         poseEls.push(
           toggle('handOn', false, () => {
@@ -1613,6 +1623,7 @@ export const objectModule = {
       const isObj = S.shape === 'obj';
       const isScan = S.shape === 'scan';
       const isGrow = S.shape === 'grow';
+      const inked = isInk(S);
       // parado ou à mão: update() anula giro, velocidade, respirar e mola;
       // esses controles somem em vez de ficarem mortos no painel
       const still = S.motion === false || handActive();
@@ -1622,8 +1633,9 @@ export const objectModule = {
       formEls.push(
         createSegmented({
           label: scanWord('kind'),
-          options: ['rubik', 'grow', 'scan', ...(engine.hasObj() ? ['obj'] : [])].map((v) => ({ value: v, label: scanWord('k_' + v) })),
-          value: isScan || isObj || isGrow ? S.shape : 'rubik',
+          tiles: true,
+          options: ['rubik', 'grow', ...INK_KINDS, 'scan', ...(engine.hasObj() ? ['obj'] : [])].map((v) => ({ value: v, label: scanWord('k_' + v), renderIcon: () => inkIcon(v) })),
+          value: isScan || isObj || isGrow || inked ? S.shape : 'rubik',
           onChange: (v) => goShape(v),
         }).el
       );
@@ -1845,6 +1857,9 @@ export const objectModule = {
           slider('twist', -360, 360, 1, { fmt: deg })
         );
       const kitScan = {
+        // zerado não faz nada: vira chave, e o slider só aparece ligado
+        maybe: (key, start, label, build) =>
+          optional({ id: 'obj:' + key, label, zero: 0, start, get: () => S[key], put: (v) => (S[key] = v), build, redo: () => (update(true), buildSidebar()) }),
         button: (label, onClick) => createButton({ label, onClick }).el,
         hint,
         slider,
@@ -1869,7 +1884,7 @@ export const objectModule = {
       });
       // no scan, abrir o arquivo é a primeira coisa; nos outros, a última
       if (isScan) formEls.splice(1, 0, ...source);
-      else if (!isGrow) formEls.push(...source);
+      else if (!isGrow && !inked) formEls.push(...source);
       objPane.appendChild(createSection(tl('form'), formEls, { id: 'shape' }));
 
       // ---- lados (cubo aberto) + o que vale pro lado escolhido ----
@@ -1979,6 +1994,12 @@ export const objectModule = {
         }
       } else if (isScan) {
         for (const [title, els, id] of scanSections({ S, h: kitScan, engine, still, rebuild: () => buildSidebar() })) objPane.appendChild(createSection(title, els, { id }));
+      } else if (inked) {
+        const sections = inkSections({
+          S, h: kitScan, still, rebuild: () => buildSidebar(), scan: engine.scanInfo().own,
+          setFigures: (v) => ((S.figList = v), update(true)),
+        });
+        for (const [title, els, id] of sections) objPane.appendChild(createSection(title, els, { id }));
       } else if (isGrow) {
         for (const [title, els, id] of growSections({ S, h: kitScan, still, rebuild: () => buildSidebar() })) objPane.appendChild(createSection(title, els, { id }));
       } else if (!isRubik) {
@@ -2255,7 +2276,7 @@ export const objectModule = {
         box.append(orbit.el, list);
         return box;
       };
-      const touring = isGrow && S.camMove === 'journey' && !still;
+      const touring = canTravel(S.shape) && S.camMove === 'journey' && !still;
       const camEls = [
         ...(touring ? [] : [orbitRow()]),
         slider('zoom', 40, 300, 1, { fmt: pct, scale: 100, structural: false }),
@@ -2271,11 +2292,11 @@ export const objectModule = {
         ...(handActive()
           ? []
           : [
-              seg('camMove', [...(isGrow ? ['journey'] : []), 'none', 'vertigo', 'orbit', 'dive', 'roll'].filter((v) => v !== 'vertigo' || !isoWall).map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
-              ...(touring ? [seg('growTour', GROW_TOURS.map((v) => ({ value: v, label: growWord(v) })), { label: growWord('tour'), structural: false }), hint(growWord('tourHint'))] : S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
+              seg('camMove', [...(canTravel(S.shape) ? ['journey'] : []), 'none', 'vertigo', 'orbit', 'dive', 'roll'].filter((v) => v !== 'vertigo' || !isoWall).map((v) => ({ value: v, label: tl('cm_' + v) })), { structural: false, after: () => buildSidebar() }),
+              ...(touring && inked ? [seg('inkTour', toursOf(S.shape).map((v) => ({ value: v, label: inkWord(v) })), { label: inkWord('tour'), structural: false }), hint(growWord('tourHint'))] : touring ? [seg('growTour', GROW_TOURS.map((v) => ({ value: v, label: growWord(v) })), { label: growWord('tour'), structural: false }), hint(growWord('tourHint'))] : S.camMove !== 'none' ? [hint(tl('camMoveHint'))] : []),
             ]),
       ];
-      objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: !isGrow }));
+      objPane.appendChild(createSection(tl('camera'), camEls, { id: 'camera', collapsed: !canTravel(S.shape) }));
       const frameEls = [
         ...(isoWall ? [] : [slider('fov', 10, 110, 1, { fmt: deg, structural: false })]),
         slider('roll', -180, 180, 1, { fmt: deg, structural: false }),
@@ -2474,6 +2495,28 @@ export const objectModule = {
       buildSidebar();
       layout();
     }
+    // a Sorte nos quatro de tinta: muda o desenho, a organização e o caminho
+    function rollInk(rng, pick, r) {
+      const some = (n, a) => [...a].sort(() => rng() - 0.5).slice(0, n);
+      const own = {
+        marks: () => ({
+          markLayout: pick(['split', 'split', ...MARK_LAYOUTS]), markN: Math.round(r(5, 34)), markDepth: Math.round(r(2, 5)), markUneven: rng() < 0.6 ? r(0.15, 0.7) : 0, markSize: r(0.85, 1.15), markGaps: rng() < 0.4 ? r(0.2, 0.55) : 0, markForms: Math.round(r(1, 4)),
+          markDraw: pick(['mix', 'mix', ...MARK_DRAWS]), markShape: 'random', markKinds: Math.round(r(4, 20)), markLayers: Math.round(r(2, 5)), markFill: pick(['mix', 'mix', 'outline', 'solid']), markWeight: r(0.6, 1.8),
+          markMorph: Math.round(r(2, 6)), markTurn: rng() < 0.7, markField: rng() < 0.4 ? r(0.3, 1) : 0, markWave: r(0.7, 3), markBand: rng() < 0.2, markLift: r(0.2, 1), markRelief: rng() < 0.3 ? r(0.3, 1.2) : 0,
+        }),
+        hatch: () => ({ hatchShape: pick(['mix', 'mix', ...HATCH_SHAPES]), hatchN: Math.round(r(8, 26)), hatchLooks: Math.round(r(3, 6)), hatchFrame: rng() < 0.6, hatchGuides: rng() < 0.7 ? r(0.2, 1.2) : 0, hatchFill: pick(['lines', 'lines', 'lines', 'dots', 'cross']), hatchGap: r(0.25, 1), hatchLine: r(0.35, 0.7), hatchDrift: r(0, 0.7), hatchLift: r(0.2, 1) }),
+        figures: () => ({ figList: some(Math.round(r(2, 4)), FIGURES.filter((k) => k !== 'scan')).join(','), figN: Math.round(r(35, 90)) * 100, figScatter: r(0.2, 1.4), figDust: r(0, 0.5), figMarks: pick(['signs', 'signs', ...FIG_MARKS]), figShape: 'random', figSize: r(0.6, 1.15), figWeight: r(0.7, 1.5), figColor: pick(FIG_COLORS), figSnap: rng() < 0.3, figCell: r(0.35, 0.7), figBand: rng() < 0.3 }),
+        pipes: () => ({ pipeN: Math.round(r(10, 45)), pipeGrid: Math.round(r(9, 22)), pipeDeep: r(0.3, 1.1), pipeTurn: r(0.15, 0.8), pipeThick: r(0.3, 0.9), pipeSquare: rng() < 0.35, pipeJoint: pick(PIPE_JOINTS), pipeLook: pick(PIPE_LOOKS), pipeOne: rng() < 0.15, pipeFog: r(0.1, 0.6), pipeTogether: Math.round(r(1, 6)), pipeEnd: pick(PIPE_ENDS) }),
+      }[S.shape]();
+      Object.assign(S, own, {
+        inkDur: Math.round(r(14, 28)), inkMix: 'auto', inkTour: S.shape === 'figures' ? pick(['around', 'around', 'tilt']) : pick(toursOf(S.shape)), camMove: S.shape === 'figures' || rng() < 0.5 ? 'journey' : 'none',
+        az: 0, el: S.shape === 'figures' ? 8 : 0, zoom: 1, offX: 0, offY: 0, yaw: 0, roll: 0, speed: 0, bgMode: 'solid', manyN: 1, flatOn: false, seed: Math.floor(r(1, 999)),
+      });
+      rollFinish(S, 0.2, rng);
+      update(true);
+      buildSidebar();
+      layout();
+    }
     function rollLucky() {
       presetSel = '';
       // o que a peça impossível e a parede desligam não sobra pro próximo
@@ -2486,6 +2529,7 @@ export const objectModule = {
       S.inkOverride = null;
       if (S.shape === 'scan') return rollScan(rng, pick, r);
       if (S.shape === 'grow') return rollGrow(rng, pick, r);
+      if (isInk(S)) return rollInk(rng, pick, r);
       if (S.shape !== 'obj') S.shape = 'rubik';
       S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
       // metade das vezes cubo; senão uma das silhuetas; às vezes torre
@@ -2576,6 +2620,10 @@ export const objectModule = {
     const CALM = {
       scan: { az: 45, el: 30, zoom: 1.2, light: 0.6 },
       grow: { az: 32, el: 20, zoom: 1, light: 0.4, fov: 32, offX: 0, offY: 0, camMove: 'journey' },
+      marks: { az: 0, el: 0, zoom: 1, fov: 30, offX: 0, offY: 0, camMove: 'journey', inkTour: 'tilt' },
+      hatch: { az: 0, el: 0, zoom: 1, fov: 30, offX: 0, offY: 0, camMove: 'none', inkTour: 'tilt' },
+      figures: { az: 0, el: 8, zoom: 1, fov: 34, offX: 0, offY: 0, camMove: 'journey', inkTour: 'around' },
+      pipes: { az: 0, el: 0, zoom: 1, light: 0.75, fov: 55, offX: 0, offY: 0, camMove: 'none', inkTour: 'around' },
     };
     function goShape(v) {
       history.record();
@@ -2589,9 +2637,9 @@ export const objectModule = {
         Object.assign(S, { bgMode: S.bgMode === 'none' ? 'none' : 'solid', yaw: 0, roll: 0, speed: 0, ...CALM[v] });
         engine.setPaused(false);
         // cresce do começo
-        if (v === 'grow') engine.setTime(0);
+        if (canTravel(v)) engine.setTime(0);
       }
-      if (v !== 'grow' && S.camMove === 'journey') S.camMove = 'none';
+      if (!canTravel(v) && S.camMove === 'journey') S.camMove = 'none';
       S.shape = v;
       S.faceSel = 'all';
       update(true);

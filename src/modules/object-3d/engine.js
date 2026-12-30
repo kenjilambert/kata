@@ -49,6 +49,11 @@ import { buildFractal, createXray, createPush, springAt, drawIsoCubes } from './
 import { createCarvedMaterial, createCarvedMesh, SHELL, shellBox, shellRadius, fitShell } from './carved.js';
 import { buildWall } from './wall.js';
 import { buildGrow } from './grow.js';
+import { buildMarks } from './marks.js';
+import { buildHatch } from './hatch.js';
+import { buildFigures } from './figures.js';
+import { buildPipes } from './pipes.js';
+import { isInk } from './inkState.js';
 import { buildScan, prepareScan, dropScan, sampleRoom } from './scan.js';
 import { PHOTO_VERT, photoUniforms, photoTexture, photoPalette, photoCells, sourceFor, cropRect } from './photo.js';
 import { PYRA_TIP, puzzleSolved, createSkewb, createPyraminx, resetPuzzle, applyTurns, invertTurns, planTurns, inTurn, TETRA_V } from './puzzles.js';
@@ -763,7 +768,7 @@ export function createObjectEngine(outputCanvas) {
   let mosaic = null; // Parede de cubos (wall.js)
   let wallStale = false; // a proporção do quadro mudou: a parede cheia refaz
   let fractal = null; // Cubo dentro de cubo
-  let grow = null; // Estrutura que cresce (grow.js)
+  let grow = null; // Estrutura, Símbolos, Hachuras, Figuras ou Canos: todos com volta própria
   // espiar com a mão no meio da viagem: soma e volta sozinho pro caminho
   const peek = { az: 0, el: 0, held: false };
   let scan = null; // o scan montado (scan.js)
@@ -2067,6 +2072,19 @@ export function createObjectEngine(outputCanvas) {
       boundRadius = grow.boundRadius;
       grow.pose(time, params, params.motion === false);
     }
+    else if (isInk(params)) {
+      const keys = (k) => (k === 'random' ? iconPool : [k]).flatMap((x) => ORIENTS.map((o) => iconIndex(x, o)));
+      const atlasOf = { uAtlas: shared.uAtlas, uAtlasN: shared.uAtlasN, uAtlasPad: shared.uAtlasPad };
+      const few = params.inkLight;
+      if (params.shape === 'marks') grow = buildMarks(params, { atlas: atlasOf, icons: keys(params.markDraw === 'icon' ? params.markShape : 'random'), ratio: size.ratio, limit: few ? 16000 : 60000 });
+      else if (params.shape === 'hatch') grow = buildHatch(params, { ratio: size.ratio });
+      else if (params.shape === 'figures') grow = buildFigures(params, { atlas: atlasOf, icons: keys(params.figMarks === 'icon' ? params.figShape : 'random'), limit: few ? 4200 : 16000, cloud: scanOwn ? scanSrc?.cloud : null });
+      else grow = buildPipes(params, { lightDir: LIGHT_DIR, ratio: size.ratio, limit: few ? 20 : 34 });
+      wallStale = false;
+      root.add(grow.mesh);
+      boundRadius = grow.boundRadius;
+      grow.pose(time, params, params.motion === false);
+    }
     else if (params.shape === 'scan') {
       scanSrc ||= prepareScan(sampleRoom());
       const keys = params.scanShape === 'random' ? iconPool : [params.scanShape];
@@ -2119,7 +2137,7 @@ export function createObjectEngine(outputCanvas) {
     const m = p.motion === false ? 'none' : p.camMove;
     if (grow?.touring(p)) {
       const c = grow.camera(time, p);
-      return { fov: Math.max(4, Math.min(110, p.fov * c.lens)), az: c.az + peek.az, el: Math.max(-89.8, Math.min(89.8, c.el + peek.el)), roll, zoom: c.zoom, ty: c.ty };
+      return { fov: Math.max(4, Math.min(110, p.fov * c.lens)), az: c.az + peek.az, el: Math.max(-89.8, Math.min(89.8, c.el + peek.el)), roll, zoom: c.zoom, tx: c.tx, ty: c.ty };
     }
     // vertigem: a lente abre e fecha e a câmera anda junto (o objeto fica do
     // mesmo tamanho, o espaço em volta estica)
@@ -2145,15 +2163,19 @@ export function createObjectEngine(outputCanvas) {
     let dist = mosaic && mosaic.fill ? (mosaic.area[0] * 0.998) / (Math.tan(half) * camera.aspect) / p.zoom + mosaic.s / 2 : (boundRadius * 1.08) / Math.sin(fit) / p.zoom;
     if (grow) {
       // alta e estreita: enquadra pela altura e pela largura, não pela bola em volta
-      const [gh, gw] = grow.fit.map((v) => v + 0.05);
+      const [gh, gw] = grow.fit.map((v) => v + (grow.flat || grow.deep ? 0 : 0.05));
       const tall = gh * Math.cos(el) + gw * Math.abs(Math.sin(el));
-      dist = (gw * 0.6 + (Math.max(tall, gw / camera.aspect) * 1.06) / Math.tan(half)) / p.zoom / (cp.zoom || 1);
+      // placa de frente: encosta nas bordas. Os outros têm corpo, e a câmera recua ele
+      const body = grow.flat ? 0 : grow.deep ?? gw * 0.6;
+      dist = (body + (Math.max(tall, gw / camera.aspect) * (grow.flat ? 1.02 : grow.deep ? 0.98 : 1.06)) / Math.tan(half)) / p.zoom / (cp.zoom || 1);
     }
     camera.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
     const ty = cp.ty || 0;
+    const tx = cp.tx || 0;
     camera.position.y += ty;
+    camera.position.x += tx;
     camera.up.set(0, 1, 0);
-    camera.lookAt(0, ty, 0);
+    camera.lookAt(tx, ty, 0);
     camera.rotateZ((cp.roll * Math.PI) / 180);
     // (0,01 gastava a precisão da profundidade: em cubo grande o corpo preto
     // furava os adesivos)
@@ -2797,7 +2819,7 @@ export function createObjectEngine(outputCanvas) {
       outputCanvas.height = h;
     }
     push.frame();
-    if (mosaic && wallStale) rebuild();
+    if ((mosaic || grow?.fill) && wallStale) rebuild();
     if (mosaic) mosaic.pose(time, params);
     if (scan) scan.pose(time, params, params.motion === false);
     if (grow) grow.pose(time, params, params.motion === false);
@@ -3070,7 +3092,8 @@ export function createObjectEngine(outputCanvas) {
     wallInfo: () => (mosaic ? { cubes: mosaic.cubes, iso: mosaic.iso, fill: mosaic.fill } : null),
     setSize(w, h) {
       size = { w: Math.max(2, Math.round(w)), h: Math.max(2, Math.round(h)), ratio: w / h };
-      if (mosaic && mosaic.fill && Math.abs(mosaic.ratio / size.ratio - 1) > 0.01) wallStale = true;
+      const filled = mosaic?.fill ? mosaic : grow?.fill ? grow : null;
+      if (filled && Math.abs(filled.ratio / size.ratio - 1) > 0.01) wallStale = true;
       dirty = true;
     },
     // arquivo de modelo (.obj ou .stl) vindo do input/arrastar

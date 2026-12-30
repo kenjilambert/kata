@@ -8357,3 +8357,8 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .is-fetching {
   visibility: hidden;
 }
+
+/* várias figuras: o número é a vez de cada uma */
+.fig-picker > .segmented-option { position: relative; }
+.fig-turn { position: absolute; top: 4px; right: 6px; z-index: 1; font: 700 11px/1 var(--font, inherit); font-style: normal; }
+.fig-picker > .segmented-option[aria-pressed='true'] { color: var(--bg); }

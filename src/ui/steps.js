@@ -16,7 +16,7 @@ export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'end'];
 const IDS = {
   start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference'],
   color: ['theme', 'colors', 'appearance', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
-  move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'grow-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
+  move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'grow-move', 'ink-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
   fx: ['effects', 'il-fx', 'loose', 'poster', 'finish'],
   end: ['share', 'export', 'record'],
 };

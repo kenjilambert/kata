@@ -4,7 +4,7 @@ import { SCAN_FILES } from '../../core/scanFile.js';
 
 const L = {
   pt: {
-    kind: 'O que é', k_rubik: 'Quebra-cabeça', k_grow: 'Estrutura', k_scan: 'Scan 3D', k_obj: 'Modelo',
+    kind: 'O que é', k_rubik: 'Quebra-cabeça', k_grow: 'Estrutura', k_marks: 'Símbolos', k_hatch: 'Hachuras', k_figures: 'Figuras', k_pipes: 'Canos', k_scan: 'Scan 3D', k_obj: 'Modelo',
     open: 'Abrir scan ou modelo 3D', live: 'Escanear com este celular', room: 'Usar a sala de exemplo', now: 'Aberto', reading: 'Lendo o scan…',
     openHint: 'Escaneie um lugar com Polycam, Scaniverse ou outro app, exporte em GLB e abra aqui. Também lê PLY, SPLAT, OBJ, STL e XYZ. O arquivo não sai do seu aparelho.',
     
@@ -18,7 +18,7 @@ const L = {
     live_no: 'A câmera 3D não abriu neste celular.', live_empty: 'Quase nada foi escaneado. Ande devagar, apontando pras paredes e objetos.', live_go: 'Ande devagar pelo lugar', live_done: 'Pronto', live_points: 'pontos',
   },
   en: {
-    kind: 'What it is', k_rubik: 'Puzzle', k_grow: 'Structure', k_scan: '3D scan', k_obj: 'Model',
+    kind: 'What it is', k_rubik: 'Puzzle', k_grow: 'Structure', k_marks: 'Symbols', k_hatch: 'Hatching', k_figures: 'Figures', k_pipes: 'Pipes', k_scan: '3D scan', k_obj: 'Model',
     open: 'Open a scan or 3D model', live: 'Scan with this phone', room: 'Use the sample room', now: 'Open now', reading: 'Reading the scan…',
     openHint: 'Scan a place with Polycam, Scaniverse or another app, export as GLB and open it here. PLY, SPLAT, OBJ, STL and XYZ work too. The file never leaves your device.',
     
