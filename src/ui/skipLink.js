@@ -3,8 +3,8 @@
 import { getLang, onLangChange, words } from '../core/i18n.js';
 
 const L = {
-  pt: { panel: 'Ir pros controles', stage: 'Ir pra arte', panelName: 'Controles', stageName: 'Arte' },
-  en: { panel: 'Skip to the controls', stage: 'Skip to the art', panelName: 'Controls', stageName: 'Artwork' },
+  pt: { panel: 'Ir pros controles', stage: 'Ir pro canvas', panelName: 'Controles', stageName: 'Arte' },
+  en: { panel: 'Skip to the controls', stage: 'Skip to canvas', panelName: 'Controls', stageName: 'Artwork' },
 };
 const tl = (k) => words(L)[k];
 const STAGE = '#app :is(.mo-stage, .gi-stage)';

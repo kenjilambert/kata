@@ -1,10 +1,10 @@
-// "Escolher na arte": o próximo clique na arte diz o lugar. Esc desiste.
+// "Escolher no canvas": o próximo clique na arte diz o lugar. Esc desiste.
 import { getLang, words } from '../core/i18n.js';
 import { createButton } from './controls/button.js';
 
 const L = {
-  pt: { aim: 'Escolher na arte', now: 'Clique no lugar que fica nítido' },
-  en: { aim: 'Pick on the artwork', now: 'Click where it should stay sharp' },
+  pt: { aim: 'Escolher no canvas', now: 'Clique no lugar que fica nítido' },
+  en: { aim: 'Pick on canvas', now: 'Click where it should stay sharp' },
 };
 let stop = null;
 

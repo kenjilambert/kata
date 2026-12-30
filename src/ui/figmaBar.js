@@ -10,12 +10,12 @@ import { showToast } from './toast.js';
 
 const L = {
   pt: {
-    label: 'Figma', none: 'Nada selecionado', noneSay: 'Selecione uma camada no Figma', many: (n) => `${n} camadas, entra a primeira`, use: 'Usar no Kata', edit: 'Continuar editando', colors: 'Usar as cores', where: 'Onde a arte entra', fresh: 'Camada nova', fill: 'Na seleção', vector: 'Vetor', put: 'Pôr no Figma', busy: 'Levando…',
+    label: 'Figma', none: 'Nada selecionado', noneSay: 'Selecione uma camada no Figma', many: (n) => `${n} camadas, entra a primeira`, use: 'Usar no Kata', edit: 'Continuar editando', colors: 'Usar as cores', where: 'Onde a imagem entra', fresh: 'Camada nova', fill: 'Na seleção', vector: 'Vetor', put: 'Pôr no Figma', busy: 'Levando…',
     done: 'Pronto, está no Figma.', filled: 'Pronto. O que estava antes continua embaixo.', gotColors: 'Cores do Figma aplicadas.', oneColor: 'Selecione algo com duas cores ou mais.',
     empty: 'Essa camada não vira imagem. Selecione outra.', fail: 'Não deu pra pôr no Figma. Tente de novo ou use um tamanho menor.', video: 'O Figma não aceitou o vídeo. Ele só entra em plano pago do Figma; GIF entra em qualquer um.', size: 'Mudar o tamanho da janela',
   },
   en: {
-    label: 'Figma', none: 'Nothing selected', noneSay: 'Select a layer in Figma', many: (n) => `${n} layers, the first one is used`, use: 'Use in Kata', edit: 'Keep editing', colors: 'Use its colors', where: 'Where the art goes', fresh: 'New layer', fill: 'In selection', vector: 'Vector', put: 'Place in Figma', busy: 'Sending…',
+    label: 'Figma', none: 'Nothing selected', noneSay: 'Select a layer in Figma', many: (n) => `${n} layers, the first one is used`, use: 'Use in Kata', edit: 'Keep editing', colors: 'Use its colors', where: 'Where the image goes', fresh: 'New layer', fill: 'In selection', vector: 'Vector', put: 'Place in Figma', busy: 'Sending…',
     done: 'Done, it’s in Figma.', filled: 'Done. What was there before is still underneath.', gotColors: 'Figma colors applied.', oneColor: 'Select something with two or more colors.',
     empty: 'This layer can’t become an image. Select another one.', fail: 'Couldn’t place it in Figma. Try again or use a smaller size.', video: 'Figma didn’t take the video. Video needs a paid Figma plan; GIF works on any plan.', size: 'Resize the window',
   },

@@ -12,14 +12,14 @@ const L = {
     free: 'Baixe em PNG, SVG ou vídeo. De graça, sem cadastro e sem marca d’água. O que você cria é seu, até pra trabalho pago.',
     photo: 'Abrir minha foto', what: 'O que é o Kata', page: '/sobre/',
     first: 'É minha primeira vez', known: 'Já conheço, pular tutoriais',
-    hint: 'Ou clique numa arte do mural pra abrir.', hintTouch: 'Ou toque numa arte do mural pra abrir.',
+    hint: 'Ou clique num exemplo do mural pra abrir.', hintTouch: 'Ou toque num exemplo do mural pra abrir.',
   },
   en: {
     say: 'Make patterns, dither and effects from your photos, videos and sounds.',
     free: 'Download PNG, SVG or video. Free, no sign‑up, no watermark. What you make is yours, even for paid work.',
     photo: 'Open my photo', what: 'What is Kata', page: '/en/',
     first: 'It’s my first time', known: 'I know Kata, skip tutorials',
-    hint: 'Or click any piece on the wall to open it.', hintTouch: 'Or tap any piece on the wall to open it.',
+    hint: 'Or click an example on the wall to open it.', hintTouch: 'Or tap an example on the wall to open it.',
   },
 };
 const tl = (k) => words(L)[k];

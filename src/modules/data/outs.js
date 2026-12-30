@@ -15,13 +15,13 @@ import { PAPERS, blocksOf, csvOf, glbOf, jsonOf, pageOf, pdfOf, rgbOf, solidOf, 
 const L = {
   pt: {
     kind: 'Outros formatos', svgText: 'Texto editável no SVG', svgHint: 'Desligado, a letra sai em curva e abre igual em qualquer programa. Ligado, dá pra reescrever, mas o computador precisa ter a fonte.', page: 'Página interativa (HTML)', pdf: 'PDF pra imprimir', psd: 'Photoshop em camadas (PSD)', glb: 'Modelo 3D (GLB)', stl: 'Impressão 3D (STL)', csv: 'Tabela (CSV)', json: 'Tabela (JSON)',
-    h_page: 'Um arquivo só. Abre em qualquer navegador e mostra o valor de cada peça no mouse ou no toque.', h_pdf: 'A arte em alta no meio da folha, com o fundo indo até a borda.', h_psd: 'Fundo, desenho e textos separados.',
+    h_page: 'Um arquivo só. Abre em qualquer navegador e mostra o valor de cada peça no mouse ou no toque.', h_pdf: 'Alta resolução, centralizado na folha, com o fundo até a borda.', h_psd: 'Fundo, desenho e textos separados.',
     h_glb: 'Cada peça vira um bloco, com a altura do valor e a cor dela. Abre no Blender, Cinema 4D e Spline.', h_stl: 'Os mesmos blocos em milímetros, com base, prontos pro fatiador.', h_csv: 'Já filtrada e calculada, do jeito que está no gráfico.', h_json: 'Já filtrada e calculada, do jeito que está no gráfico.',
     paper: 'Papel', save: 'Salvar', busy: 'Montando…', fail: 'Não deu pra salvar. Tenta de novo.', light: 'Este visual é feito de luz: a altura seguiu o brilho.', l_bg: 'Fundo', l_art: 'Desenho', l_text: 'Textos', l_done: 'Com acabamento', wide: 'Largura', table: 'Ver a tabela', more: 'Mostrando as primeiras {n} de {all} linhas.',
   },
   en: {
     kind: 'Other formats', svgText: 'Editable text in the SVG', svgHint: 'Off, letters leave as curves and look the same in any app. On, you can rewrite them, but the computer needs the font.', page: 'Interactive page (HTML)', pdf: 'PDF for print', psd: 'Layered Photoshop (PSD)', glb: '3D model (GLB)', stl: '3D print (STL)', csv: 'Table (CSV)', json: 'Table (JSON)',
-    h_page: 'A single file. Opens in any browser and shows each piece’s value on hover or tap.', h_pdf: 'The art in high resolution, centered, with the background running to the edge.', h_psd: 'Background, drawing and text on separate layers.',
+    h_page: 'A single file. Opens in any browser and shows each piece’s value on hover or tap.', h_pdf: 'High resolution, centered on the sheet, with the background running to the edge.', h_psd: 'Background, drawing and text on separate layers.',
     h_glb: 'Each piece becomes a block with its value as height and its own color. Opens in Blender, Cinema 4D and Spline.', h_stl: 'The same blocks in millimeters, on a base, ready for the slicer.', h_csv: 'Already filtered and calculated, as shown in the chart.', h_json: 'Already filtered and calculated, as shown in the chart.',
     paper: 'Paper', save: 'Save', busy: 'Building…', fail: 'Couldn’t save it. Try again.', light: 'This look is made of light, so height followed brightness.', l_bg: 'Background', l_art: 'Drawing', l_text: 'Text', l_done: 'With finishing', wide: 'Width', table: 'See the table', more: 'Showing the first {n} of {all} rows.',
   },
