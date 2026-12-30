@@ -197,7 +197,7 @@ export function createDataEngine(canvas) {
       canvas.height = h;
     }
     // só refaz a conta do gráfico quando o que ele mostra mudou
-    const sig = JSON.stringify([next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font]);
+    const sig = JSON.stringify([next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font, next.heads, next.tags, next.ja, next.about, next.own]);
     if (sig !== key || before?.table !== next.table) (key = sig), (page = null);
     if (before && (before.motion !== next.motion || before.chart !== next.chart || before.table !== next.table)) replay();
     wake();

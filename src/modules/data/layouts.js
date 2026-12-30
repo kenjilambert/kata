@@ -2010,6 +2010,8 @@ export function layout(q) {
   // sem título, a capa vira só a arte, sangrando na página inteira
   const alone = q.heads === false;
   if (alone) q = { ...q, title: '', sub: '', source: '' };
+  // texto tirado não deixa buraco: o gráfico ocupa o lugar dele
+  else for (const k of ['title', 'sub', 'source']) if (q.edits?.[k]?.hide && q[k]) q = { ...q, [k]: '' };
   const { table, W, H, lang } = q;
   const chart = CHARTS[q.chart] || CHARTS.bars;
   // peça de arte usa a cor lisa: a trama já é o desenho

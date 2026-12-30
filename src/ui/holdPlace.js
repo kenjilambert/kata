@@ -23,9 +23,17 @@ function mark(el, sel) {
   const name = textOf(el);
   const sec = sectionOf(el);
   const same = () => [...document.querySelectorAll(PANEL)].flatMap((p) => [...p.querySelectorAll(sel)]).filter((e) => textOf(e) === name && sectionOf(e) === sec && seen(e));
-  const n = same().indexOf(el);
+  const all = same();
+  const n = all.indexOf(el);
   let now = el;
-  return { top: el.getBoundingClientRect().top, find: () => (seen(now) ? now : (now = same()[n] ?? same()[0] ?? now), seen(now) ? now : null) };
+  return { top: el.getBoundingClientRect().top, find: () => {
+    if (seen(now)) return now;
+    const l = same();
+    // um item da lista foi embora (o × de uma cor): o vizinho não é ele
+    if (l.length < all.length) return null;
+    now = l[n] ?? now;
+    return seen(now) ? now : null;
+  } };
 }
 
 function scrollerOf(el) {

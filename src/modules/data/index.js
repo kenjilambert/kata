@@ -243,6 +243,7 @@ export const dataModule = {
     }
     function update() {
       paint();
+      sayFolds();
       history.recordSoon();
       exportSection?.refresh();
     }
@@ -515,9 +516,13 @@ export const dataModule = {
     const tabs = (label, value, list, go) => createSegmented({ label, value, options: list, onChange: go }).el;
     const byList = () => ['value', 'row', 'col', 'centre', 'noise'].map((v) => ({ value: v, label: tl('by' + v[0].toUpperCase() + v.slice(1)) }));
     /** Um pedaço do painel que abre e fecha, dentro de uma seção. */
+    let folds = [];
+    const sayFolds = () => (folds = folds.filter((f) => f.now.isConnected)).forEach((f) => (f.now.textContent = f.say()));
     function fold(key, title, build, summary = '') {
       const box = make('div', 'da-fold');
-      const head = make('button', 'da-fold-head', make('span', '', title), make('span', 'da-fold-now', summary));
+      const head = make('button', 'da-fold-head', make('span', '', title), make('span', 'da-fold-now', typeof summary === 'function' ? summary() : summary));
+      // o resumo do título acompanha o controle que está sendo mexido
+      if (typeof summary === 'function') folds.push({ now: head.lastChild, say: summary });
       const isOpen = open.folds.has(key);
       head.setAttribute('aria-expanded', String(isOpen));
       box.classList.toggle('is-open', isOpen);
@@ -1070,7 +1075,15 @@ export const dataModule = {
       // o desenho do ponto da própria peça vem antes de qualquer ícone
       els.push(...setRows().filter(([k]) => ofIcon(k)).map(([, go]) => go()));
       // uma chave só: liga e as peças viram ícones (ou ganham um, nas peças de luz)
-      if (!p.native && canIcon() && (!hasForms() || opt('icons') !== 'none')) els.push(createToggleSwitch({ label: tl(swaps ? 'useIcons' : 'addIcons'), value: opt('icons') !== 'none', onChange: (v) => (history.record(), set('icons', v ? (swaps ? 'swap' : 'over') : 'none'), buildSidebar()) }).el);
+      if (!p.native && canIcon() && (!hasForms() || opt('icons') !== 'none')) els.push(createToggleSwitch({ label: tl(swaps ? 'useIcons' : 'addIcons'), value: opt('icons') !== 'none', onChange: (v) => {
+        history.record();
+        // tamanho, giro e opacidade dos ícones saem junto: sem ícone, entortavam as barras
+        const keys = ['sizeLo', 'sizeHi', 'sizeBy', 'sizeCurve', 'turnLo', 'turnHi', 'turnBy', 'turnCurve', 'turnSnap', 'seeLo', 'seeHi', 'seeBy', 'seeCurve'];
+        if (!v) for (const k of ((open.iconSet = {}), keys)) if (k in S.opts) ((open.iconSet[k] = S.opts[k]), delete S.opts[k]);
+        if (v && open.iconSet) (Object.assign(S.opts, open.iconSet), (open.iconSet = null));
+        set('icons', v ? (swaps ? 'swap' : 'over') : 'none');
+        buildSidebar();
+      } }).el);
       const on = p.native || iconsOn();
       if (on && (iconsOn() || alive('glyphs'))) {
         els.push(setPick());
@@ -1115,9 +1128,9 @@ export const dataModule = {
         return kind() === 2 ? [...ends, choose(k + 'By', tl('by'), byList()), slide(k + 'Curve', tl('curve'), { soft: true })] : ends;
       };
       return [
-        ['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)],
-        ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, unit: '°' }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], `${opt('turnLo')}° – ${opt('turnHi')}°`)],
-        ['see', () => fold('see', tl('seeT'), () => span('see'), `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)],
+        ['size', () => fold('size', tl('sizeT'), () => span('size', { soft: true }), () => `${Math.round(opt('sizeLo') * 100)}% – ${Math.round(opt('sizeHi') * 100)}%`)],
+        ['turn', () => fold('turn', tl('turnT'), () => [...span('turn', { by: 1, unit: '°' }), ...(opt('turnLo') || opt('turnHi') ? [whole('turnSnap', tl('snap'), (v) => (v ? deg(v) : tl('free')))] : [])], () => `${opt('turnLo')}° – ${opt('turnHi')}°`)],
+        ['see', () => fold('see', tl('seeT'), () => span('see'), () => `${Math.round(opt('seeLo') * 100)}% – ${Math.round(opt('seeHi') * 100)}%`)],
       ].filter(([k]) => alive(k + 'Lo') || alive(k + 'Hi')).map((x) => x[1]());
     }
     /** Contorno, linhas e desalinho: vale pra toda peça desenhada, não pras de luz. */
@@ -1367,7 +1380,8 @@ export const dataModule = {
     /** Só letra: escolhe qual texto, e embaixo está tudo dele. */
     function fontSection() {
       const there = new Set([...(parts().texts || []), ...eng.textKinds()]);
-      const list = TEXTS.filter((k) => there.has(k) && (['title', 'sub', 'source', 'fact'].includes(k) ? S.heads : S.tags));
+      const gone = (k) => !!S.edits[k]?.hide && ['title', 'sub', 'source'].includes(k);
+      const list = TEXTS.filter((k) => (there.has(k) || gone(k)) && (['title', 'sub', 'source', 'fact'].includes(k) ? S.heads : S.tags));
       const all = createToggleSwitch({ label: tl('showAll'), value: S.heads || S.tags, onChange: (v) => (history.record(), (S.heads = S.tags = v), pickText(null), buildSidebar(), update()) }).el;
       if (!list.length) return createSection(tl('fontTab'), [all, hint(tl('noWords'))], { id: 'da-fonts' });
       if (!list.includes(open.text)) open.text = list[0];
@@ -1395,9 +1409,13 @@ export const dataModule = {
         Align: () => (k === 'title' ? sides('align') : sides(k + 'Align', true)),
         C: () => make('div', 'control', make('span', 'control-label', tl('edColor')), inkDots(opt(k + 'C'), (v) => set(k + 'C', v))),
       };
+      const which = make('div', 'control', make('span', 'control-label', tl('whichText')), chips);
+      // tirado da arte: aqui ele volta, do jeito que estava
+      const back = gone(k) && createToggleSwitch({ label: tl('showThis'), value: false, onChange: () => { history.record(); delete S.edits[k].hide; buildSidebar(); update(); } }).el;
+      if (back) return createSection(tl('fontTab'), [all, which, back], { id: 'da-fonts' });
       return createSection(tl('fontTab'), [
         all,
-        make('div', 'control', make('span', 'control-label', tl('whichText')), chips),
+        which,
         ...(['title', 'sub', 'source'].includes(k) ? [field(k, tl('toWrite'), 300, k !== 'source')] : []),
         ...fontPicker(S[font], k === 'title' || !S.font ? 'Space Grotesk' : tl('auto'), setFont, k === 'title' ? opt('titleWeight') : 400),
         ...HAS[k].map((x) => build[x]()),
@@ -2148,6 +2166,9 @@ export const dataModule = {
     let raf = 0;
     const onResize = () => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(relayout)));
     window.addEventListener('resize', onResize);
+    // no celular, abrir uma aba fecha o cartão da arte: nunca dois painéis juntos
+    const onTab = (e) => e.target.closest?.('.pp-tabs .pp-tab') && !bar.hidden && (pickText(null), dropPiece());
+    document.addEventListener('click', onTab);
     document.addEventListener('fullscreenchange', onResize);
     const offLang = onLangChange(() => {
       resultTitle.textContent = t('tabData');
@@ -2168,6 +2189,7 @@ export const dataModule = {
       cancelAnimationFrame(raf);
       document.querySelector('dialog.da-sheet')?.close();
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('click', onTab);
       document.removeEventListener('fullscreenchange', onResize);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keydown', onSpace);

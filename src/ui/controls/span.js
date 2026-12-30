@@ -88,18 +88,26 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
   };
   track.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    e.preventDefault();
+    const touch = e.pointerType === 'touch';
+    if (!touch) e.preventDefault();
     const v = at(e);
     const near = (max - min) * 0.05;
     const inside = v > Math.min(a, b) + near && v < Math.max(a, b) - near;
     const who = e.target === kA ? 'a' : e.target === kB ? 'b' : inside ? 'both' : Math.abs(v - a) <= Math.abs(v - b) ? 'a' : 'b';
-    held = { who, v, a, b };
+    // no dedo, primeiro vê se é rolagem: só mexe quando ele anda de lado (ou num toque)
+    held = { who, v, a, b, wait: touch ? e.clientX : null };
+    if (touch) return;
     (who === 'b' ? kB : kA).focus({ preventScroll: true });
     track.setPointerCapture?.(e.pointerId);
     if (who !== 'both') who === 'a' ? put(v, b) : put(a, v);
   });
   track.addEventListener('pointermove', (e) => {
     if (!held) return;
+    if (held.wait != null) {
+      if (Math.abs(e.clientX - held.wait) < 6) return;
+      held.wait = null;
+      track.setPointerCapture?.(e.pointerId);
+    }
     const v = at(e);
     if (held.who === 'a') put(v, b);
     else if (held.who === 'b') put(a, v);
@@ -108,6 +116,7 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
       put(held.a + d, held.b + d);
     }
   });
+  track.addEventListener('pointerup', () => held?.wait != null && held.who !== 'both' && (held.who === 'a' ? put(held.v, b) : put(a, held.v)));
   for (const k of ['pointerup', 'pointercancel']) track.addEventListener(k, () => (held = null));
   track.addEventListener('dblclick', () => put(from.def, to.def));
   for (const [k, who] of [[kA, 'a'], [kB, 'b']])

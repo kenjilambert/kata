@@ -322,9 +322,11 @@ function createRowSlider({ label, min, max, step = 1, value, def, soft = false, 
   if (blocks) {
     el.classList.add('rs-blocks');
     const words = Array.from({ length: count }, (_, i) => formatValue(stepify(min + i * step)));
-    const said = words.every((w) => w.length <= 3);
+    // Automático não cabe no quadradinho; Auto cabe, e os outros mostram o número
+    if (/^autom/i.test(words[0]) && words.slice(1).every((w) => w.length <= 3)) words[0] = 'Auto';
+    const said = words.every((w, i) => w.length <= (i ? 3 : 4));
     el.classList.toggle('rs-said', said);
-    track.replaceChildren(...words.map((w) => (cells.push(make('i', 'rs-cell', said ? w : '')), cells.at(-1))));
+    track.replaceChildren(...words.map((w) => (cells.push(make('i', 'rs-cell' + (w.length > 2 ? ' is-long' : ''), said ? w : '')), cells.at(-1))));
   } else {
     const ticks = ticksOf({ min, max, step, ratio: ratioOf, soft: long });
     track.prepend(rulerSvg(ticks));
