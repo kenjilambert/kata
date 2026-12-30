@@ -23,7 +23,7 @@ import { takePendingImage, listGallery, openTab } from '../../core/gallery.js';
 import { EFFECT_WORDS, STUDIO_TOOLS } from '../../core/nicknames.js';
 import { workPhotos, loadWork, wasReloaded } from '../../core/work.js';
 import { isSimple, setSimple, readMode, easyStyles } from './simple.js';
-import { noteLastPhoto, lastPhoto } from '../../core/lastPhoto.js';
+import { noteLastPhoto, lastPhoto, lastPhotoId } from '../../core/lastPhoto.js';
 import { savePhoto, loadPhoto, shrinkPhoto, photoIdsIn, dropUnusedPhotos } from '../../core/photos.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
@@ -2058,6 +2058,11 @@ export const studioModule = {
     history = createHistory({
       id: 'studio',
       limit: 80,
+      // a capa com que o Studio abre, como veio
+      sample: (p) => {
+        const key = p.open === true ? coverOf(p.state?.layers || []) || 'kata' : '';
+        return key && (p.theme || 'kata') === key && p.state.format === defaultState().format ? key : '';
+      },
       capture: snap,
       restore: restoreSnap,
       canvas: () => canvas,
@@ -6627,10 +6632,16 @@ export const studioModule = {
     }
     async function bringLast() {
       if (wasReloaded() && (await loadWork('studio'))?.list?.length) return;
-      const blob = await lastPhoto();
-      if (!blob || !here() || !untouched()) return;
-      leaveOpening();
-      usePhoto(blob, 0);
+      if (!lastPhotoId()) return;
+      previewWrap.classList.add('is-fetching');
+      try {
+        const blob = await lastPhoto();
+        if (!blob || !here() || !untouched()) return;
+        leaveOpening();
+        await usePhoto(blob, 0);
+      } finally {
+        previewWrap.classList.remove('is-fetching');
+      }
     }
     // pedido na Galeria ou por link
     if (takeDaily() || location.hash === DAILY_HASH) {

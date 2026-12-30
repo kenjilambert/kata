@@ -14,7 +14,7 @@ import { showToast } from './toast.js';
 import { iconIn, swapIn, foldIn, foldOut } from './motion.js';
 import { bindShortcuts } from './shortcuts.js';
 import { copyPngToClipboard } from '../core/export.js';
-import { saveWork, loadWork, trimWork, wasReloaded } from '../core/work.js';
+import { saveWork, loadWork, trimWork, lastWork, wasReloaded } from '../core/work.js';
 import { buildLink, takeLinkState, matchShape, MAX_LINK_CODE } from '../core/share.js';
 import { macKeys } from '../core/keys.js';
 
@@ -148,9 +148,10 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
  * @param {(snap: any) => boolean} [o.losesPhoto]  true quando a peça usa foto ou vídeo da pessoa, que o link não leva
  * @param {(snap: any) => any} [o.cleanLink]  confere limites do que veio de um link; null recusa
  * @param {(snap: any) => any} [o.linkShape]  completa o estado de agora com o que um link pode trazer a mais
+ * @param {(snap: any) => string} [o.sample]  nome do exemplo de abertura que ninguém tocou: ele não conta como trabalho
  * @param {boolean} [o.readLink]  false quando a própria aba lê o #<aba>= (padrão: sim)
  */
-export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, onPaint, share = true, forLink, losesPhoto, cleanLink, linkShape, readLink = true }) {
+export function createHistory({ id, capture, restore, canvas, limit = 40, skipKeys, exportBlob, actions = {}, stage, onPaint, share = true, forLink, losesPhoto, cleanLink, linkShape, sample, readLink = true }) {
   if (!stores.has(id)) stores.set(id, { list: [], index: -1, open: false });
   const st = stores.get(id);
   let restoring = false;
@@ -182,9 +183,16 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     } catch {
       return;
     }
-    if (st.list[st.index]?.snap === snap) return paintSaved();
+    const was = st.list[st.index];
+    if (was?.snap === snap) return paintSaved();
+    // um exemplo no lugar do outro, sem ninguém mexer: troca, não vira versão
+    const name = sample?.(JSON.parse(snap)) || '';
+    if (name && was?.sample && was.sample !== name) {
+      Object.assign(was, { snap, thumb: thumb(), sample: name, saved: null });
+      return render();
+    }
     st.list = st.list.slice(0, st.index + 1);
-    st.list.push({ snap, thumb: thumb() });
+    st.list.push({ snap, thumb: thumb(), sample: name });
     if (st.list.length > limit) st.list.shift();
     st.index = st.list.length - 1;
     render();
@@ -483,13 +491,24 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
   if (st.loaded === undefined) {
     st.loaded = false;
     const again = !incoming && fromLink === undefined && wasReloaded();
+    // enquanto não sabe se tem trabalho pra trazer, a prévia espera: senão a
+    // peça de abertura aparecia e trocava sozinha
+    const veil = (on) => stage?.()?.classList.toggle('is-returning', on);
+    if (again) {
+      queueMicrotask(() => !st.loaded && veil(true));
+      setTimeout(() => veil(false), 2500);
+    }
     // espera a aba registrar a peça com que abriu
     const opened = async () => {
       for (let i = 0; i < 30 && !st.list.length; i++) await new Promise((r) => setTimeout(r, 60));
     };
     loadWork(id).then(async (w) => {
-      await opened();
-      const old = (w?.list || []).filter((e) => typeof e.snap === 'string');
+      const { list: old, at: landed } = lastWork(w, sample);
+      const back = again && landed >= 0;
+      if (!back) {
+        veil(false);
+        await opened();
+      } else await new Promise((r) => setTimeout(r, 60)); // a aba termina de montar
       const mine = st.list.length;
       st.list = [...old, ...st.list];
       while (st.list.length > limit) st.list.shift();
@@ -498,13 +517,19 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
       st.base = kept + 1;
       st.loaded = true;
       // recarregou e ainda não mexeu em nada: volta pra versão em que estava
-      if (kept && again && mine <= 1 && !timer) {
-        const at = Math.min(kept - 1, Math.max(0, w.index - (old.length - kept)));
+      if (kept && back && mine <= 1) {
+        const at = Math.min(kept - 1, Math.max(0, landed - (old.length - kept)));
         // a peça sorteada ao abrir não vira versão
         if (mine) st.list.pop();
         st.base = kept;
         st.index = -1;
-        go(at);
+        try {
+          go(at);
+        } finally {
+          // já desenhada; em aba de fundo o quadro demora, então tem prazo
+          requestAnimationFrame(() => requestAnimationFrame(() => veil(false)));
+          setTimeout(() => veil(false), 200);
+        }
       } else render();
       if (st.list.length > st.base) keepWork();
     });

@@ -3312,8 +3312,11 @@ export const gridIconsModule = {
     const soonWork = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(putWork, 900)));
     const hideWork = () => document.visibilityState === 'hidden' && putWork();
     const freshKey = () => ((n) => JSON.stringify([n.snapshot, n.gridOverride, n.motion]))(lean(buildHistoryEntry()));
+    // recarregou: a prévia espera o que ficou guardado, sem mostrar outro antes
+    const veil = (on) => previewWrap.classList.toggle('is-returning', on);
     if (workLoaded) kept = freshKey();
-    else
+    else {
+      if (wasReloaded() && !arrived && !fromGallery) veil(true);
       loadWork('grid-icons').then((w) => {
         workLoaded = true;
         if (!root.isConnected) return;
@@ -3328,7 +3331,8 @@ export const gridIconsModule = {
         trimHistory();
         renderHistory();
         paintHistoryRow();
-      });
+      }).finally(() => veil(false));
+    }
     for (const n of ['pointerup', 'keyup', 'change']) window.addEventListener(n, soonWork);
     document.addEventListener('visibilitychange', hideWork);
     cleanupWork = () => {

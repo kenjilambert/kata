@@ -45,6 +45,27 @@ export function trimWork(list, index, size = (e) => (e.snap?.length || 0) + (e.t
   return { list: list.slice(a, b), index: at - a };
 }
 
+/**
+ * O que ficou da outra vez, sem as aberturas que ninguém tocou no fim da lista.
+ * `at` é a versão pra onde voltar; -1 quando ela era só uma abertura.
+ * @param {{ list?: object[], index?: number } | null} w
+ * @param {(snap: any) => string} [sample] nome da abertura intocada, ou ''
+ */
+export function lastWork(w, sample) {
+  const list = (w?.list || []).filter((e) => typeof e.snap === 'string');
+  const isSample = (e) => {
+    try {
+      return !!(e && sample?.(JSON.parse(e.snap)));
+    } catch {
+      return false;
+    }
+  };
+  let at = list.length ? Math.min(list.length - 1, Math.max(0, w.index | 0)) : -1;
+  if (at < 0 || !isSample(list[at])) return { list, at };
+  if (at === list.length - 1) while (list.length && isSample(list.at(-1))) list.pop();
+  return { list, at: -1 };
+}
+
 let held = false; // outro projeto já tomou o lugar: a aba que sai não grava por cima
 export const saveWork = (tab, value) => held ? Promise.resolve() : run('readwrite', (s) => s.put({ tab, at: Date.now(), ...value })).catch(() => {});
 export const loadWork = (tab) => run('readonly', (s) => s.get(tab)).catch(() => null);

@@ -8252,3 +8252,9 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
   .da-dot::after { content: ''; position: absolute; inset: -8px -5px; }
   .span-knob::after { content: ''; position: absolute; inset: -11px -14px; }
 }
+
+/* recarregou: a prévia espera o trabalho guardado, sem mostrar outra peça antes */
+.is-returning,
+.is-fetching {
+  visibility: hidden;
+}
