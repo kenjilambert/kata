@@ -538,7 +538,7 @@ export function draw(ctx, S) {
           ctx.lineTo(X(w * 0.36), y + h * 0.12);
           ctx.lineTo(X(w * 0.485), y + h * 1.22);
           ctx.lineTo(X(w * 0.18), y + h * 0.92);
-          ctx.closePath();
+          if (svg) ctx.closePath(); // na tela o preenchimento fecha sozinho, e fechar milhares custa 2 s por quadro
         }
         ctx.fill();
       });
