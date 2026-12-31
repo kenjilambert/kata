@@ -155,7 +155,8 @@ function snug(svg, k) {
   for (const r of svg.querySelectorAll('clipPath[id^="mosaic-tile-clip"]:not([id$="-all"]) > rect')) {
     const e = 0.5 / k;
     const [w, h] = ['width', 'height'].map((q) => Number(r.getAttribute(q)));
-    for (const [q, v] of [['x', -e], ['y', -e], ['width', w + 2 * e], ['height', h + 2 * e]]) r.setAttribute(q, v);
+    const [x0, y0] = ['x', 'y'].map((q) => Number(r.getAttribute(q)) || 0);
+    for (const [q, v] of [['x', x0 - e], ['y', y0 - e], ['width', w + 2 * e], ['height', h + 2 * e]]) r.setAttribute(q, v);
   }
 }
 
@@ -235,14 +236,15 @@ export function createTileMotion({ size, backdrop }) {
         const at = loose.transformPoint({ x: mx, y: my });
         far = 0.71 * side * Math.max(Math.hypot(loose.a, loose.b), Math.hypot(loose.c, loose.d)) + Math.hypot(at.x - mx, at.y - my);
       }
-      cells.push({ x, y, s: side, sheet, loose, far });
+      cells.push({ x, y, s: side, sheet, loose, far, lip: Math.min(side / 2 - 2, ((Number(el.dataset.line) || 0) * side) / s / 2) });
     }
     const band = cells.reduce((v, c) => Math.max(v, c.s), 1);
     for (const c of cells) c.band = band;
     pairUp(cells);
     const bare = svg.cloneNode(true);
     bare.querySelectorAll('.cell').forEach((el) => el.remove());
-    svg.querySelectorAll('#background, svg > rect').forEach((el) => el.remove());
+    // fundo e cor de trás ficam parados: na folha das peças, sairiam girando juntos
+    svg.querySelectorAll('#background, svg > rect, .under').forEach((el) => el.remove());
     // esticada a peça cresce muito: a folha dela nasce maior pra borda não embaçar
     const fine = motionState.move === 'elastic' ? Math.max(1, Math.min(2.5, Math.sqrt(7e6 / (W * H)))) : 1;
     const sheets = groups.map((ids) => {
@@ -296,10 +298,10 @@ export function createTileMotion({ size, backdrop }) {
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
       // 1 px de folga: a borda suave da peça vem inteira
-      const x = Math.floor(c.x) - 1;
-      const y = Math.floor(c.y) - 1;
-      const sw = Math.ceil(c.x + c.s) + 1 - x;
-      const sh = Math.ceil(c.y + c.s) + 1 - y;
+      const x = Math.floor(c.x - c.lip) - 1;
+      const y = Math.floor(c.y - c.lip) - 1;
+      const sw = Math.ceil(c.x + c.s + c.lip) + 1 - x;
+      const sh = Math.ceil(c.y + c.s + c.lip) + 1 - y;
       const pic = atlas[c.sheet];
       if (sw < 1 || sh < 1) continue;
       const q = lines ? stretched(c, lines) : poseOf(c, i, p, motionState, W, H);

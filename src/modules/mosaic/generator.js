@@ -177,8 +177,10 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
   // grão parecer que cobria o mosaico inteiro em vez de só os ícones.
   const tileAppearance = { ...appearance, transparentBackground: true };
 
+  // encostados, os azulejos dividem a linha da beira: cada um passa metade dela
+  const lip = pattern.strokeEnabled && gap === 0 ? Math.max(0.5, pattern.strokeOutlineWidth * (tileSize / 420)) / 2 : 0;
   const tileClipId = `mosaic-tile-clip-${globalTileClipCounter++}`;
-  const tileClipDefs = `<clipPath id="${tileClipId}"><rect x="0" y="0" width="${tileSize}" height="${tileSize}" /></clipPath>`;
+  const tileClipDefs = `<clipPath id="${tileClipId}"><rect x="${-lip}" y="${-lip}" width="${tileSize + lip * 2}" height="${tileSize + lip * 2}" /></clipPath>`;
 
   // sem emenda, metade do espaço fica em cada beira: repetido, ele fecha certo
   const edge = wrap ? gap / 2 : 0;
@@ -246,6 +248,7 @@ export function buildMosaicSvg({ wrap = false, pattern, tilesX, tilesY, tileSize
           appearance: tileAppearance,
           customShapeDefs,
           loose: pattern.loose,
+          bleed: gap === 0,
           looseAt: { id: hashStringToSeed(`l-${keyOf(r, c)}`), wrap, place: placeOf(arrange, r, c, tileSize, x, y, width, height) },
         });
       }

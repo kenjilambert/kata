@@ -9,7 +9,7 @@ import { listGallery, openTab, setPendingOpen } from '../core/gallery.js';
 import { account, isIn, onAccount } from '../core/account.js';
 import { macKeys } from '../core/keys.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
-import { keepProject, keepProjectAs, canKeepAs, askProject, projectWord } from './projectRow.js';
+import { keepProject, keepProjectAs, keepJson, canKeepAs, askProject, projectWord } from './projectRow.js';
 import { openFind, findLabel } from './command.js';
 import { settingsPages, openSettings } from './settings.js';
 import { askGuide, guideLabel } from './guide.js';
@@ -94,6 +94,7 @@ function items() {
     a.save && { name: actionName('save'), keys: ['S'], run: keepNow, gap: true },
     file && getPiece() && { name: projectWord('save'), keys: ['Ctrl', 'S'], run: keepProject },
     file && getPiece() && canKeepAs && { name: tl('as'), keys: ['Ctrl', 'Shift', 'S'], run: keepProjectAs },
+    getPiece() && !isFigma && { name: projectWord('json'), run: keepJson },
     out.length && { name: tl('out'), sub: () => out },
     { name: tl('edit'), gap: true, sub: () => [
       a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo },

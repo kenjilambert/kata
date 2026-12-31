@@ -6,7 +6,7 @@ import { openTab } from '../core/gallery.js';
 import { leave } from './motion.js';
 import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
-import { keepProject, askProject, projectWord } from './projectRow.js';
+import { keepProject, keepJson, askProject, projectWord } from './projectRow.js';
 import { openSettings, settingsLabel } from './settings.js';
 import { EFFECT_WORDS, CHART_WORDS, PLACE_WORDS, STUDIO_TOOLS, alike } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
@@ -43,6 +43,7 @@ function doable() {
     a.png && { name: actionName('png'), keys: ['E'], run: a.png },
     a.save && { name: actionName('save'), keys: ['S'], run: a.save },
     !isDesktop && { name: projectWord('save'), keys: ['Ctrl', 'S'], run: keepProject },
+    { name: projectWord('json'), run: keepJson },
     !isDesktop && { name: projectWord('open'), run: askProject },
     send && { name: tl('studioSend'), run: () => send.click() },
     a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo, gap: true },

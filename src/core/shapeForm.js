@@ -751,7 +751,7 @@ export function formDraw(key, form = {}) {
       if (strokeOn) {
         const sw = (style?.paintStrokeWidth != null ? Math.max(0.5, style.paintStrokeWidth) : Math.max(1, size * (style?.strokeWidth ?? 0.22) * 0.4)) / k;
         // com a forma engordada, o contorno anda por fora dela
-        body += `<path fill="none" stroke="${style?.strokeColor ?? color}" stroke-width="${r1(sw)}" stroke-linejoin="${art.join}" d="${art.d}"/>`;
+        body += `<path fill="none" stroke="${style?.strokeColor ?? color}" stroke-width="${r1(sw)}" stroke-linejoin="${art.join}" stroke-miterlimit="1.5" d="${art.d}"/>`;
       }
       return `<g transform="scale(${k})"${see}>${body}</g>`;
   };

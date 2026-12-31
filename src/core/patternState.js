@@ -64,6 +64,10 @@ export const patternState = {
   densityGradient: 'none',
   gradientDirection: 'left-to-right',
   gradientStrength: 0.9,
+  // composição do Azulejo (grid-icons/layouts.js), cor atrás da forma e contraste mínimo
+  layout: 'none',
+  backs: 0,
+  seen: 1.8,
   transparentBg: false,
   blackIcon: false,
   invertColors: false,

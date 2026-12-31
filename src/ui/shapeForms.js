@@ -1,4 +1,4 @@
-// Os ajustes de cada forma, embaixo da grade de formas: a mesma parte em toda
+// Os ajustes de uma forma, abertos no lugar dela na grade: a mesma parte em toda
 // aba que usa o catálogo. Vale pro projeto inteiro, igual às cores do tema.
 import { createSlider } from './controls/slider.js';
 import { createDial } from './controls/dial.js';
@@ -11,12 +11,12 @@ import { cleanForms, formKeys, formRange, formValue, PARTS, rollForm } from '../
 
 const WORDS = {
   pt: {
-    open: 'Ajustar cada forma', shape: 'Forma', place: 'Tamanho e lugar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', times: (n) => `${n}×`,
+    shape: 'Forma', place: 'Transformar', copy: 'Cópias', roll: 'Sortear', all: 'Pôr em todas', clear: 'Voltar esta', clearAll: 'Voltar todas', times: (n) => `${n}×`,
     size: 'Tamanho', wide: 'Largura', tall: 'Altura', turn: 'Giro', skew: 'Inclinação', x: 'Pro lado', y: 'Pra baixo', round: 'Cantos redondos', fat: 'Engrossar', line: 'Só o contorno', copies: 'Quantas cópias', fan: 'Giro de cada cópia', step: 'Cópias menores', apart: 'Espaço entre elas', see: 'Opacidade', often: 'Aparece mais',
     sides: 'Lados', pinch: 'Lados pra dentro', slice: 'Fatia', hole: 'Furo', tip: 'Lugar da ponta', notch: 'Entalhe', waist: 'Cintura', cut: 'Corte', rings: 'Anéis', thick: 'Espessura', flare: 'Ponta larga', arms: 'Pontas', deep: 'Profundidade', swirl: 'Torção', bars: 'Quantas listras', grow: 'Vai engrossando', steps: 'Degraus', cells: 'Quantos por lado', pieces: 'Quantos cacos', mix: 'Outra mistura', open_: 'Abertura',
   },
   en: {
-    open: 'Adjust each shape', shape: 'Shape', place: 'Size and position', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', times: (n) => `${n}×`,
+    shape: 'Shape', place: 'Transform', copy: 'Copies', roll: 'Shuffle', all: 'Put on all', clear: 'Reset this', clearAll: 'Reset all', times: (n) => `${n}×`,
     size: 'Size', wide: 'Width', tall: 'Height', turn: 'Rotation', skew: 'Skew', x: 'Sideways', y: 'Down', round: 'Round corners', fat: 'Thicken', line: 'Stroke only', copies: 'How many copies', fan: 'Turn per copy', step: 'Smaller copies', apart: 'Space between', see: 'Opacity', often: 'Shows up more',
     sides: 'Sides', pinch: 'Sides inward', slice: 'Slice', hole: 'Hole', tip: 'Tip position', notch: 'Notch', waist: 'Waist', cut: 'Cut', rings: 'Rings', thick: 'Thickness', flare: 'Wide tip', arms: 'Points', deep: 'Depth', swirl: 'Twist', bars: 'How many stripes', grow: 'Gets thicker', steps: 'Steps', cells: 'How many per side', pieces: 'How many chips', mix: 'Another mix', open_: 'Opening',
   },
@@ -34,13 +34,13 @@ const COUNT = new Set(['copies', 'sides', 'rings', 'arms']);
 // ficam como a pessoa deixou, em qualquer aba
 let page = 'shape';
 let current = '';
-let open = false;
 
 /**
- * keys(): as formas que dá pra ajustar agora. icon(key): o desenho dela já
- * ajustado. alone: sem botão de abrir, direto nos sliders (escada do Dataviz).
+ * keys(): as formas que dá pra ajustar agora; com mais de uma, aparece a fila
+ * pra escolher (escada do Dataviz). all(): as ligadas, pro "Pôr em todas".
+ * icon(key): o desenho dela já ajustado.
  */
-export function createFormEditor({ keys, icon, name = (k) => k, changed, touched, alone = false }) {
+export function createFormEditor({ keys, icon, name = (k) => k, changed, touched, all = keys }) {
   const w = words(WORDS);
   const el = document.createElement('div');
   el.className = 'control sf';
@@ -56,13 +56,6 @@ export function createFormEditor({ keys, icon, name = (k) => k, changed, touched
     el.replaceChildren();
     const list = keys();
     if (!list.length) return;
-    if (!alone) {
-      const b = createButton({ label: w.open, onClick: () => ((open = !open), build()) }).el;
-      b.classList.add('sf-open');
-      b.setAttribute('aria-expanded', String(open));
-      el.append(b);
-      if (!open) return;
-    }
     if (!list.includes(current)) current = list[0];
     const strip = document.createElement('div');
     strip.className = 'sf-strip';
@@ -93,7 +86,7 @@ export function createFormEditor({ keys, icon, name = (k) => k, changed, touched
       const many = formValue(key, form(key), 'copies') > 1;
       for (const k of ['fan', 'step', 'apart']) if (rows[k]) rows[k].hidden = !many;
       back.hidden = !form(key);
-      every.hidden = !form(key) || list.length < 2;
+      every.hidden = !form(key) || all().length < 2;
       wipe.hidden = Object.keys(patternState.shapeForms || {}).length < 2;
     };
     const btn = (label, go) => createButton({ label, onClick: go }).el;
@@ -101,7 +94,7 @@ export function createFormEditor({ keys, icon, name = (k) => k, changed, touched
     // o que é só daquela forma fica com ela
     const every = btn(w.all, () => {
       const mine = Object.fromEntries(Object.entries(form(key) || {}).filter(([k]) => !own.includes(k)));
-      save({ ...patternState.shapeForms, ...Object.fromEntries(list.map((k) => [k, { ...form(k), ...mine }])) });
+      save({ ...patternState.shapeForms, ...Object.fromEntries(all().map((k) => [k, { ...form(k), ...mine }])) });
       build();
     });
     const back = btn(w.clear, () => {

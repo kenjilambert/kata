@@ -234,7 +234,7 @@ test('SVG do ícone: raiz única, tags balanceadas, width/height/viewBox, fills 
   }
 });
 
-test('SVG com contorno: bem formado, stroke sempre na cor do contorno, clipPaths dentro de <defs>', () => {
+test('SVG com contorno: bem formado, stroke sempre na cor do contorno, sem recorte por casa', () => {
   for (const [key, theme] of THEME_ENTRIES.slice(0, 6)) {
     const preset = PRESETS[theme.preset];
     const allowed = new Set([preset.background, ...preset.colors.map((c) => c.color)]);
@@ -249,9 +249,7 @@ test('SVG com contorno: bem formado, stroke sempre na cor do contorno, clipPaths
         if (fill === 'none' || fill.startsWith('url(#')) continue;
         assert.ok(allowed.has(fill), `${label}: fill ${fill}`);
       }
-      const defsEnd = svg.indexOf('</defs>');
-      assert.ok(defsEnd > 0, `${label}: sem <defs>`);
-      assert.equal(svg.indexOf('<clipPath', defsEnd), -1, `${label}: clipPath fora de <defs>`);
+      assert.ok(!svg.includes('<clipPath'), `${label}: linha recortada`);
       // toda referência url(#id) aponta pra um id definido
       const ids = new Set(collectAttr(svg, 'id'));
       for (const ref of [...svg.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])) assert.ok(ids.has(ref), `${label}: url(#${ref}) sem definição`);

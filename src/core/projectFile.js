@@ -55,6 +55,19 @@ export async function saveProject() {
   return { blob: new Blob([JSON.stringify(data)], { type: 'application/json' }), tab: now.tab, missing };
 }
 
+/**
+ * O mesmo projeto em JSON de ler: aberto linha por linha, com o desenho já
+ * resolvido quando a aba sabe contar (describe). Volta pro Kata em Abrir projeto.
+ */
+export async function projectJson() {
+  const now = getPiece();
+  const { blob, tab, missing } = await saveProject();
+  const d = JSON.parse(await blob.text());
+  const drawing = now.describe?.();
+  const data = { kind: d.kind, version: d.version, tab, ...(drawing ? { drawing } : {}), piece: d.piece, photos: d.photos, fonts: d.fonts, work: [] };
+  return { blob: new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), tab, missing };
+}
+
 /** Confere o arquivo. Devolve null quando não é um projeto do Kata. */
 export function readProject(text) {
   let d = null;

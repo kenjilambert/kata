@@ -9,18 +9,9 @@ import { formDraw } from '../../core/shapeForm.js';
 // (espessura da barra/anel, essa sim proporcional à célula) — sem essa
 // separação, o traço decorativo ficava mais grosso ou mais fino conforme a
 // resolução da grade, em vez de sempre parecer do mesmo tamanho.
-// espessura NOMINAL (a que realmente aparece) a partir do valor que chega em
-// style.paintStrokeWidth — vindo de renderGridToSvg esse valor já é o DOBRO
-// do nominal (pensado pro esquema antigo de "risca dobrado e recorta pela
-// metade de dentro"); formas circulares (arco, disco...) não usam mais esse
-// esquema pra suas curvas — desenham o próprio arco/círculo já encolhido pra
-// dentro no raio certo, então só precisam da metade. Sem paintStrokeWidth
-// (chamada direta, fora do pipeline do gerador) o valor já é o nominal.
-function nominalStrokeWidth(size, style) {
-  return style?.paintStrokeWidth != null
-    ? Math.max(0.25, style.paintStrokeWidth / 2)
-    : Math.max(1, size * (style?.strokeWidth ?? 0.22) * 0.4);
-}
+// O contorno é sempre a silhueta inteira, fechada, com a linha no meio da borda:
+// dois lados encostados caem no mesmo lugar e viram uma linha só.
+export const LINE_JOIN = 'stroke-linejoin="miter" stroke-miterlimit="1.5"'; // canto reto fica reto, ponta fina não espeta
 
 function paintAttrs(size, color, style) {
   const fillOn = style?.fillEnabled ?? true;
@@ -32,7 +23,7 @@ function paintAttrs(size, color, style) {
       style?.paintStrokeWidth != null
         ? Math.max(0.5, style.paintStrokeWidth)
         : Math.max(1, size * (style?.strokeWidth ?? 0.22) * 0.4);
-    parts.push(`stroke="${strokeColor}" stroke-width="${sw}"`);
+    parts.push(`stroke="${strokeColor}" stroke-width="${sw}" ${LINE_JOIN}`);
   }
   return parts.join(' ');
 }
@@ -64,92 +55,15 @@ const QUARTER_ARC = {
   bl: (s) => `M 0 ${s} L 0 0 A ${s} ${s} 0 0 1 ${s} ${s} Z`,
 };
 
-// centro (um dos 4 cantos da célula) e os dois pontos-extremos (a raio = size
-// desse centro) que definem o arco de cada orientação — usado só pra desenhar
-// o TRAÇO da curva já no raio certo (ver insetArcPath), em vez do esquema
-// antigo (arco no raio ORIGINAL, dobrado de largura, recortado por fora): os
-// dois raios (interno/externo do traço dobrado) e o raio do recorte coincidiam
-// exatamente um em cima do outro, e o navegador tem que suavizar (anti-alias)
-// DUAS bordas curvas sobrepostas na mesma linha — o resultado media pra uma
-// faixa bem mais grossa e borrada que um traço reto do mesmo tamanho nominal.
-// Desenhando o arco já no raio final (encolhido/esticado pela metade da
-// espessura, sem nenhum recorte em cima) evita essa sobreposição.
-const CORNER_CENTER = { tl: [0, 0], tr: [1, 0], bl: [0, 1], br: [1, 1] };
-const CORNER_ENDPOINTS = {
-  tl: [[1, 0], [0, 1]],
-  tr: [[1, 1], [0, 0]],
-  br: [[0, 1], [1, 0]],
-  bl: [[0, 0], [1, 1]],
-};
-function insetArcPath(size, orientation, radius) {
-  const [cx, cy] = CORNER_CENTER[orientation].map((v) => v * size);
-  const [[x1, y1], [x2, y2]] = CORNER_ENDPOINTS[orientation].map(([x, y]) => [x * size, y * size]);
-  const scale = radius / size;
-  const p1 = [cx + (x1 - cx) * scale, cy + (y1 - cy) * scale];
-  const p2 = [cx + (x2 - cx) * scale, cy + (y2 - cy) * scale];
-  return `M ${p1[0]} ${p1[1]} A ${radius} ${radius} 0 0 1 ${p2[0]} ${p2[1]}`;
-}
-
-// só os dois lados retos do "contorno" do arco invertido (sem a curva) — a curva do traço
-// é desenhada à parte por insetArcPath, no raio certo (ver comentário ali).
-const QUARTER_INVERSE_STRAIGHT = {
-  tl: (s) => `M ${s} 0 L ${s} ${s} L 0 ${s}`,
-  tr: (s) => `M ${s} ${s} L 0 ${s} L 0 0`,
-  br: (s) => `M ${s} 0 L 0 0 L 0 ${s}`,
-  bl: (s) => `M 0 0 L ${s} 0 L ${s} ${s}`,
-};
-
-// arco e arco invertido têm geometria de contorno própria (só a curva/aresta
-// que faz sentido, não o quadrado da célula inteira) — por isso, diferente
-// das outras formas, fill e stroke aqui são DOIS <path> separados (cada um
-// só entra se o respectivo toggle estiver ligado), em vez de um paintAttrs()
-// só numa tag. O recorte/dobra de largura que dá o efeito "traço pra dentro"
-// continua sendo feito de fora (generator.js), igual pra qualquer forma —
-// só a GEOMETRIA do traço (curva em vez de contorno inteiro) é especial aqui.
 function quarterCircle(size, color, orientation = 'tl', style) {
-  const fillOn = style?.fillEnabled ?? true;
-  const strokeOn = style?.strokeEnabled ?? false;
-  let markup = '';
-  if (fillOn) {
-    const fillPaint = style?.gradientFillId ? `url(#${style.gradientFillId})` : color;
-    markup += `<path d="${QUARTER_ARC[orientation](size)}" fill="${fillPaint}" />`;
-  }
-  if (strokeOn) {
-    const strokeColor = style?.strokeColor ?? color;
-    const sw = nominalStrokeWidth(size, style);
-    // arco desenhado no raio final (encolhido pra dentro por metade da
-    // espessura) em vez do raio original + recorte externo — ver comentário
-    // em CORNER_CENTER/insetArcPath.
-    markup += `<path d="${insetArcPath(size, orientation, size - sw / 2)}" fill="none" stroke="${strokeColor}" stroke-width="${sw}" />`;
-  }
-  return markup;
+  return `<path d="${QUARTER_ARC[orientation](size)}" ${paintAttrs(size, color, style)} />`;
 }
 
+// o arco e o canto de fora, num contorno só
 function quarterCircleInverse(size, color, orientation = 'tl', style) {
-  const fillOn = style?.fillEnabled ?? true;
-  const strokeOn = style?.strokeEnabled ?? false;
-  let markup = '';
-  if (fillOn) {
-    const fillPaint = style?.gradientFillId ? `url(#${style.gradientFillId})` : color;
-    // o arco e o canto de fora, num contorno só: sem fio nas bordas
-    const far = { tl: [size, size], tr: [0, size], br: [0, 0], bl: [size, 0] }[orientation];
-    const arc = QUARTER_ARC[orientation](size).replace(/^M \S+ \S+ L (\S+ \S+) (A .+) Z$/, `M ${far.join(' ')} L $1 $2 Z`);
-    markup += `<path d="${arc}" fill="${fillPaint}" />`;
-  }
-  if (strokeOn) {
-    const strokeColor = style?.strokeColor ?? color;
-    const sw = nominalStrokeWidth(size, style);
-    // lados retos: continuam no esquema antigo (dobro da espessura, recorte
-    // externo cuida de encolher pra dentro) — não têm o problema de curva,
-    // já que o recorte ali é feito por generator.js em cima da silhueta
-    // inteira, não numa borda coincidente com o próprio traço reto.
-    const straightSw = style?.paintStrokeWidth != null ? Math.max(0.5, style.paintStrokeWidth) : sw;
-    markup += `<path d="${QUARTER_INVERSE_STRAIGHT[orientation](size)}" fill="none" stroke="${strokeColor}" stroke-width="${straightSw}" />`;
-    // a curva do "corte" fica FORA do círculo original (a fatia sobrando é a
-    // parte de fora do arco) — por isso o raio aqui cresce em vez de encolher.
-    markup += `<path d="${insetArcPath(size, orientation, size + sw / 2)}" fill="none" stroke="${strokeColor}" stroke-width="${sw}" />`;
-  }
-  return markup;
+  const far = { tl: [size, size], tr: [0, size], br: [0, 0], bl: [size, 0] }[orientation];
+  const d = QUARTER_ARC[orientation](size).replace(/^M \S+ \S+ L (\S+ \S+) (A .+) Z$/, `M ${far.join(' ')} L $1 $2 Z`);
+  return `<path d="${d}" ${paintAttrs(size, color, style)} />`;
 }
 
 function cross(size, color, style) {
@@ -159,12 +73,10 @@ function cross(size, color, style) {
   // 0.24) só por consistência com o resto do arquivo (paintAttrs, ring) —
   // na prática strokeWidth sempre vem preenchido de renderGridToSvg.
   const thickness = size * ((style?.strokeWidth ?? 0.22) + 0.1);
-  const offset = (size - thickness) / 2;
-  const attrs = paintAttrs(size, color, style);
-  return (
-    `<rect x="0" y="${offset}" width="${size}" height="${thickness}" ${attrs} />` +
-    `<rect x="${offset}" y="0" width="${thickness}" height="${size}" ${attrs} />`
-  );
+  const a = (size - thickness) / 2;
+  const b = a + thickness;
+  const S = size;
+  return `<path d="M ${a} 0 H ${b} V ${a} H ${S} V ${b} H ${b} V ${S} H ${a} V ${b} H 0 V ${a} H ${a} Z" ${paintAttrs(size, color, style)} />`;
 }
 
 function ring(size, color, style) {
@@ -181,16 +93,16 @@ function dot(size, color, style) {
 function diagonalCross(size, color, style) {
   const c = size / 2;
   const thickness = size * (style?.strokeWidth ?? 0.2);
-  // comprimento size*sqrt2 faz a LINHA DE CENTRO da barra encostar no canto,
-  // mas a barra tem espessura — os CANTOS do retângulo (não a linha de centro)
-  // ficam um pouco mais longe do que a linha de centro, e com sqrt2 cheio isso
-  // já era o suficiente pra passar da borda da célula depois de girar 45°.
-  // Descontar metade da espessura do comprimento traz o canto do retângulo de
-  // volta pra exatamente em cima da borda, sem estourar.
-  const barLength = size * Math.SQRT2 - thickness;
-  const attrs = paintAttrs(size, color, style);
-  const rect = `x="${c - barLength / 2}" y="${c - thickness / 2}" width="${barLength}" height="${thickness}" ${attrs}`;
-  return `<rect ${rect} transform="rotate(45 ${c} ${c})" /><rect ${rect} transform="rotate(-45 ${c} ${c})" />`;
+  // a ponta de cada barra encosta na borda da casa; as duas viram um contorno só
+  const bar = size * Math.SQRT2 - thickness;
+  const h = [bar / 2, thickness / 2];
+  // cantos de verdade do retângulo girado 45°
+  const at = (x, y, t) => [c + x * Math.cos(t) - y * Math.sin(t), c + x * Math.sin(t) + y * Math.cos(t)];
+  const pts = [0, 1, 2, 3].flatMap((i) => {
+    const t = Math.PI / 4 + (i * Math.PI) / 2;
+    return [at(h[1], -h[1], t), at(h[0], -h[1], t), at(h[0], h[1], t)];
+  });
+  return `<polygon points="${pts.map((p) => p.map((v) => Math.round(v * 1e4) / 1e4).join(',')).join(' ')}" ${paintAttrs(size, color, style)} />`;
 }
 
 // círculo cheio, tocando as 4 bordas da célula (igual ao quadrado, só que
@@ -199,23 +111,7 @@ function diagonalCross(size, color, style) {
 // buraco circular vazado.
 function disc(size, color, style) {
   const c = size / 2;
-  const fillOn = style?.fillEnabled ?? true;
-  const strokeOn = style?.strokeEnabled ?? false;
-  let markup = '';
-  if (fillOn) {
-    const fillPaint = style?.gradientFillId ? `url(#${style.gradientFillId})` : color;
-    markup += `<circle cx="${c}" cy="${c}" r="${c}" fill="${fillPaint}" />`;
-  }
-  if (strokeOn) {
-    // círculo já encolhido pra dentro por metade da espessura, em vez de um
-    // único círculo no raio cheio com fill+stroke juntos (o traço nesse caso
-    // metade fica pra fora, recortado depois — mesmo problema de borda curva
-    // coincidente com o recorte que afetava o arco, ver insetArcPath).
-    const strokeColor = style?.strokeColor ?? color;
-    const sw = nominalStrokeWidth(size, style);
-    markup += `<circle cx="${c}" cy="${c}" r="${Math.max(0.1, c - sw / 2)}" fill="none" stroke="${strokeColor}" stroke-width="${sw}" />`;
-  }
-  return markup;
+  return `<circle cx="${c}" cy="${c}" r="${c}" ${paintAttrs(size, color, style)} />`;
 }
 
 function bowtie(size, color, style) {
@@ -236,22 +132,10 @@ function lens(size, color, style) {
   return `<path d="M ${p1[0]} ${p1[1]} A ${r} ${r} 0 0 1 ${p2[0]} ${p2[1]} A ${r} ${r} 0 0 1 ${p1[0]} ${p1[1]} Z" ${paintAttrs(size, color, style)} />`;
 }
 
-const CORNER_TRIANGLE = {
-  tl: (s) => `M 0 0 L ${s * 0.5} 0 L 0 ${s * 0.5} Z`,
-  tr: (s) => `M ${s} 0 L ${s} ${s * 0.5} L ${s * 0.5} 0 Z`,
-  br: (s) => `M ${s} ${s} L ${s * 0.5} ${s} L ${s} ${s * 0.5} Z`,
-  bl: (s) => `M 0 ${s} L 0 ${s * 0.5} L ${s * 0.5} ${s} Z`,
-};
-
 function cornerNotch(size, color, orientation = 'tl', style) {
-  const outer = `M 0 0 L ${size} 0 L ${size} ${size} L 0 ${size} Z`;
-  const bite = CORNER_TRIANGLE[orientation](size);
-  if (!style?.strokeEnabled) {
-    const [s, h] = [size, size * 0.5];
-    const pts = { tl: [h, 0, s, 0, s, s, 0, s, 0, h], tr: [s, h, s, s, 0, s, 0, 0, h, 0], br: [h, s, 0, s, 0, 0, s, 0, s, h], bl: [0, h, 0, 0, s, 0, s, s, h, s] }[orientation];
-    return `<path d="M ${pts[0]} ${pts[1]}${[1, 2, 3, 4].map((i) => ` L ${pts[i * 2]} ${pts[i * 2 + 1]}`).join('')} Z" ${paintAttrs(size, color, style)} />`;
-  }
-  return `<path d="${outer} ${bite}" fill-rule="evenodd" ${paintAttrs(size, color, style)} />`;
+  const [s, h] = [size, size * 0.5];
+  const pts = { tl: [h, 0, s, 0, s, s, 0, s, 0, h], tr: [s, h, s, s, 0, s, 0, 0, h, 0], br: [h, s, 0, s, 0, 0, s, 0, s, h], bl: [0, h, 0, 0, s, 0, s, s, h, s] }[orientation];
+  return `<path d="M ${pts[0]} ${pts[1]}${[1, 2, 3, 4].map((i) => ` L ${pts[i * 2]} ${pts[i * 2 + 1]}`).join('')} Z" ${paintAttrs(size, color, style)} />`;
 }
 
 // estrela de 4 pontas com "cintura" côncava perto do centro — o clássico
@@ -435,48 +319,3 @@ export const SHAPES = {
 };
 
 export const SHAPE_KEYS = Object.keys(SHAPES);
-
-// que lados da célula uma forma cobre de PONTA A PONTA (não só toca num
-// pontinho ou num trecho parcial) — usado só pra decidir se é seguro
-// suprimir o traço entre duas células vizinhas (o truque que faz duas formas
-// grudadas parecerem uma peça só, sem risco de linha dupla). Suprimir um lado
-// que a forma só toca parcialmente (ex.: a ponta do losango, o braço da cruz,
-// os picos do asterisco) arranca um pedaço do contorno bem na ponta e expõe o
-// preenchimento cru ali — por isso o padrão é NENHUM lado seguro, e só as
-// formas realmente conferidas entram na lista. Valor pode ser um objeto fixo
-// (formas sem orientação) ou uma função de orientação → objeto (triângulo,
-// arco... cobrem lados DIFERENTES dependendo de pra onde apontam).
-const FULL_EDGES = { top: true, bottom: true, left: true, right: true };
-const OPPOSITE_CORNER = { tl: 'br', tr: 'bl', br: 'tl', bl: 'tr' };
-// triângulo e arco preenchem o canto todo na direção da orientação — os dois
-// lados retos que formam aquele canto ficam cheios de ponta a ponta (a
-// hipotenusa/curva é a aresta interna, não encosta em nenhuma borda da
-// célula).
-function cornerEdges(orientation) {
-  return {
-    top: orientation === 'tl' || orientation === 'tr',
-    bottom: orientation === 'bl' || orientation === 'br',
-    left: orientation === 'tl' || orientation === 'bl',
-    right: orientation === 'tr' || orientation === 'br',
-  };
-}
-export const SHAPE_EDGE_COVERAGE = {
-  square: () => FULL_EDGES,
-  circle: () => FULL_EDGES,
-  ring: () => FULL_EDGES,
-  prism: () => FULL_EDGES,
-  hourglass: () => ({ top: true, bottom: true, left: false, right: false }),
-  triangle: (orientation) => cornerEdges(orientation),
-  quarterCircle: (orientation) => cornerEdges(orientation),
-  // a fatia sobrando do "arco invertido" fica no canto OPOSTO ao da
-  // orientação (ela é o que sobra depois de cortar o arco daquele canto).
-  quarterCircleInverse: (orientation) => cornerEdges(OPPOSITE_CORNER[orientation]),
-  // "canto cortado" é o quadrado inteiro com uma mordida pequena só num
-  // canto — os dois lados que tocam esse canto ficam parcialmente mordidos,
-  // só os dois lados do canto OPOSTO continuam cheios de ponta a ponta.
-  cornerNotch: (orientation) => cornerEdges(OPPOSITE_CORNER[orientation]),
-};
-
-export function shapeCoversEdge(shapeKey, edge, orientation) {
-  return SHAPE_EDGE_COVERAGE[shapeKey]?.(orientation)?.[edge] ?? false;
-}

@@ -5,7 +5,9 @@ import { generateSymmetricGrid } from '../../core/symmetry.js';
 import { nearestPaletteColor } from '../../core/imageSampling.js';
 import { contrastRatio } from '../../core/color.js';
 import { buildGrainFilterMarkup } from '../../core/textures.js';
-import { SHAPES, shapeCoversEdge } from './shapes.js';
+import { SHAPES, LINE_JOIN } from './shapes.js';
+import { LAYOUTS, layoutCells } from './layouts.js';
+import { copiesOf, placed } from './blocks.js';
 import { formDefs, oftenPool } from '../../core/shapeForm.js';
 
 // monta os shapeDefs de ícones customizados (SVG colado ou imagem/máscara
@@ -45,10 +47,10 @@ export function buildCustomShapeDefs(customShapes) {
           const strokeColor = style?.strokeColor ?? color;
           const sw =
             style?.paintStrokeWidth != null
-              ? Math.max(0.5, style.paintStrokeWidth)
+              ? Math.max(0.5, style.paintStrokeWidth) / Math.sqrt(sx * sy)
               : Math.max(1, size * (style?.strokeWidth ?? 0.22) * 0.4);
           const fillAttr = fillOn ? `fill="${color}"` : 'fill="none"';
-          const strokeAttr = strokeOn ? `stroke="${strokeColor}" stroke-width="${sw}"` : '';
+          const strokeAttr = strokeOn ? `stroke="${strokeColor}" stroke-width="${sw}" ${LINE_JOIN}` : '';
           return `<g ${fillAttr} ${strokeAttr} transform="scale(${sx} ${sy}) translate(${-minX} ${-minY})">${shape.innerMarkup}</g>`;
         },
       };
@@ -216,6 +218,12 @@ export function buildIconGrid({
   gradientDirection = 'left-to-right',
   gradientStrength = 0.6,
   colorRules = true,
+  // composição com plano (layouts.js); 'none' = cada casa sorteada
+  layout = 'none',
+  // quantas casas ganham uma cor atrás da forma, de 0 a 1
+  backs = 0,
+  // contraste mínimo da cor com o fundo: abaixo disso a forma parecia sumida
+  seen = 1,
 }) {
   // cols/rows (opcionais) permitem uma grade RETANGULAR — usada só pelo
   // "quadro" de exportação não-quadrado (ver buildFramedIconGrid mais
@@ -306,7 +314,11 @@ export function buildIconGrid({
   // sub-células checam entre si (irmãs ortogonais já pintadas) e contra os
   // vizinhos de nível de cima da célula-mãe.
   const paintedColors = new Map();
-  const { drawn, now } = drawnColors(colors);
+  const { drawn: every, now } = drawnColors(colors);
+  const shown = new Map(colors.flatMap((e) => [e.was || e, ...(e.more || [])].map((d) => [d.color, e.color])));
+  const clear = (color, on) => !(contrastRatio(color, on || background) < seen);
+  const good = seen > 1 && !silhouette ? every.filter((e) => clear(shown.get(e.color) ?? e.color, e.on && !e.was ? e.on : background)) : every;
+  const drawn = good.length > 1 ? good : every;
   const groundOf = new Map(drawn.map((entry) => [entry.color, entry.on || background]));
   const distinctPaletteColors = new Set(drawn.map((entry) => entry.color)).size;
   const paletteContrast = drawn.map((entry) => contrastRatio(entry.color, entry.on || background));
@@ -371,7 +383,17 @@ export function buildIconGrid({
     return rng() <= density;
   }
 
+  // a cor de trás tem sorteio próprio: ligar não troca as formas de lugar
+  const backRng = backs > 0 && !silhouette ? createRng((seed ^ 0x5bd1e995) >>> 0) : null;
   function cellFactory(r, c) {
+    const cell = rawCell(r, c);
+    if (!backRng || cell.shape === 'blank' || backRng() > backs) return cell;
+    const fronts = cell.subCells ? Object.values(cell.subCells).map((v) => v.color).filter(Boolean) : [cell.color];
+    const pool = [...new Set(colors.map((e) => (invert ? invertHex(e.color) : e.color)))].filter((v) => fronts.every((q) => contrastRatio(v, q) >= 1.35));
+    return pool.length ? { ...cell, under: pool[Math.floor(backRng() * pool.length)] } : cell;
+  }
+
+  function rawCell(r, c) {
     if (!isFilled(r, c)) return { shape: 'blank' };
 
     const ring = ringFor(r, c);
@@ -399,7 +421,35 @@ export function buildIconGrid({
   }
 
   let grid;
-  if (isRect) {
+  const planned = LAYOUTS[layout] && !imageGuide && shapesAllowed.length > 0;
+  if (planned) {
+    const all = [...new Set(colors.map((e) => e.color))];
+    const inks = all.filter((c) => clear(c));
+    const at = layoutCells(layout, { seed, rows: gridRows, cols: gridCols, shapes: shapesAllowed, defs: shapeDefs, inks: inks.length > 1 ? inks : all, background });
+    const paint = (cell) => {
+      if (cell.subCells) return { ...cell, subCells: Object.fromEntries(Object.entries(cell.subCells).map(([k, v]) => [k, paint(v)])) };
+      const next = { ...cell };
+      if (cell.color) next.color = resolveCellColor(cell.color);
+      if (cell.under) next.under = invert ? invertHex(cell.under) : cell.under;
+      if (silhouette) delete next.under;
+      return next;
+    };
+    const one = (r, c) => {
+      if (!isFilled(r, c)) return { shape: 'blank' };
+      const cell = paint(at(r, c));
+      if (cell.shape === 'blank' || cell.subCells || !(rng() < subdivisionChance * detailMultiplierFor(ringFor(r, c), maxRing, detailGradient))) return cell;
+      const { under, ...piece } = cell;
+      return { shape: 'subdivided', subCells: Object.fromEntries(ALL_CORNERS.map((k) => [k, { ...piece }])), ...(under ? { under } : {}) };
+    };
+    grid = Array.from({ length: gridRows }, () => new Array(gridCols));
+    for (let r = 0; r < gridRows; r++)
+      for (let c = 0; c < gridCols; c++) {
+        if (grid[r][c]) continue;
+        const cell = one(r, c);
+        if (isRect || symmetry === 'none') grid[r][c] = cell;
+        else for (const p of copiesOf(r, c, size, symmetry).reverse()) grid[p.r][p.c] = p.turn || p.flip ? placed(cell, p) : cell;
+      }
+  } else if (isRect) {
     // grade retangular: sem simetria (espelhar/girar um recorte não-
     // quadrado em torno de um centro comum não tem uma definição única) —
     // cada célula é gerada direto, mas com as MESMAS regras de forma/cor/
@@ -471,6 +521,8 @@ export function renderGridToSvg({
   // peças soltas (core/loose.js); looseAt: onde este desenho fica num maior
   loose = null,
   looseAt = null,
+  // desenho que se repete (Mosaico): a linha da beira fica metade pra cada lado
+  bleed = false,
   seed = 0,
 }) {
   // cellSize sempre vem do par (size, iconSize) — a referência "quadrada"
@@ -489,16 +541,8 @@ export function renderGridToSvg({
   // tamanhos bem diferentes, mas o contorno deve parecer igual). Escalado
   // pela referência de tamanho do ÍCONE pra miniaturas menores (variações/
   // histórico) mostrarem o traço proporcionalmente mais fino, não gigante.
-  // Espessura ABSOLUTA e igual pra qualquer célula, inclusive as SUBDIVIDIDAS
-  // (detalhe, desenhadas em metade do tamanho) — escalar pra baixo ali (como
-  // antes) fazia o traço de uma célula subdividida ficar mais fino que o da
-  // vizinha não-subdividida bem na linha que as separa, e como as duas
-  // desenham seu próprio traço voltado pra dentro, a costura ficava com duas
-  // espessuras diferentes lado a lado em vez de uma linha só uniforme.
   const outlineWidthPx = Math.max(0.5, strokeOutlineWidth * (iconSize / OUTLINE_REFERENCE_ICON_SIZE));
   const shapeDefs = formDefs({ ...SHAPES, ...customShapeDefs });
-  // forma ajustada pode não encher mais a borda da casa
-  const covers = (key, edge, orientation) => key !== 'quarterCircle' && !shapeDefs[key]?.formed && shapeCoversEdge(key, edge, orientation);
   const { transparentBackground, silhouette, invert, inkColor } = { ...DEFAULT_APPEARANCE, ...appearance };
 
   // degradê interno: UMA receita só (lista de stops posição+cor, editada
@@ -518,46 +562,16 @@ export function renderGridToSvg({
   // que o mecanismo (filtro SVG) funcionasse igual sobre fill sólido.
   const grainActive = gradientFillEnabled && grainEnabled;
 
-  // <clipPath> de cada célula vai pro <defs> do topo (junto com as máscaras
-  // customizadas), não solto dentro do <g> da própria célula — leitores de SVG
-  // mais rígidos que o navegador (Figma/Illustrator, que é justamente pra onde
-  // esse SVG é exportado) podem descartar ou interpretar errado um clipPath
-  // fora de <defs>.
-  let clipDefsMarkup = '';
-
-  // célula vizinha, só pra decidir se o traço na borda compartilhada deve
-  // sumir de UM dos dois lados (ver suppressed abaixo) — vizinha fora da
-  // grade, vazia ou subdividida (sem uma forma única própria) nunca conta,
-  // então a borda com ela sempre mostra o traço normalmente.
-  function neighborInfo(r, c) {
-    if (r < 0 || r >= gridRows || c < 0 || c >= gridCols) return null;
-    const n = grid[r][c];
-    if (!n || n.shape === 'blank' || n.shape === 'subdivided') return null;
-    return n;
-  }
-
-  // traço "pra dentro": em vez de recortar pela caixa da célula (o que dava
-  // metade da espessura nas bordas encostadas na célula e o dobro nas bordas
-  // internas, como a diagonal de um triângulo — uma linha irregular), desenha
-  // o dobro da espessura e recorta pela própria silhueta preenchida da forma.
-  // Isso garante espessura consistente em qualquer borda, esteja ela colada
-  // na borda da célula ou totalmente por dentro, e nunca vaza pra célula
-  // vizinha (a forma em si já não ultrapassa sua própria caixa). Vale pra
-  // TODA forma, inclusive as de canto (arco/arco invertido) — antes elas
-  // tinham um recorte à parte (só a caixa da célula, não a própria silhueta),
-  // o que deixava metade do traço mais fina bem onde a aresta reta encosta na
-  // borda da célula e cheia no resto da curva; unificar os dois casos corrige
-  // essa espessura inconsistente.
   const free = looseOn(loose);
   const place = looseAt?.place || ((x, y) => [x / iconWidth, y / iconHeight]);
   let pieceId = (looseAt?.id ?? seed) >>> 4;
-  function drawCell(cell, x, y, cellBoxSize, neighbors = null, ox = 0, oy = 0) {
+  function drawCell(cell, x, y, cellBoxSize, ox = 0, oy = 0) {
     if (cell.shape === 'blank') return '';
     if (cell.shape === 'subdivided') {
       const half = cellBoxSize / 2;
       const positions = { tl: [0, 0], tr: [half, 0], bl: [0, half], br: [half, half] };
       const inner = Object.entries(cell.subCells)
-        .map(([corner, subCell]) => drawCell(subCell, positions[corner][0], positions[corner][1], half, null, ox + x, oy + y))
+        .map(([corner, subCell]) => drawCell(subCell, positions[corner][0], positions[corner][1], half, ox + x, oy + y))
         .join('');
       return wrapCellGroup(inner, x, y, cellBoxSize, cell.manualRotation, cell.manualFlip);
     }
@@ -565,122 +579,15 @@ export function renderGridToSvg({
     // forma que sumiu (ícone enviado removido, grade editada antiga): célula vazia
     if (!shapeDef) return '';
     const paintStyle = { ...style, gradientFillId: sharedGradientId };
-    let inner;
-    if (style.strokeEnabled && !shapeDef.selfPainted) {
-      const localOutlineWidthPx = outlineWidthPx;
-      const clipId = `cell-clip-${globalClipCounter++}`;
-      // algumas formas (cruz, anel, xis) usam strokeWidth pra decidir a
-      // própria geometria (espessura da barra/anel), não só a
-      // espessura do traço — por isso strokeWidth aqui continua sendo o valor
-      // REAL (igual ao do preenchimento sólido, pra silhueta do recorte bater
-      // com a forma), e o traço dobrado vai num campo separado
-      // (paintStrokeWidth, em px absolutos) que só afeta a espessura da linha
-      // desenhada.
-      const solidMarkup = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, {
-        fillEnabled: true,
-        strokeEnabled: false,
-      });
-      // <g> (ícone SVG enviado) não vale dentro de <clipPath>: o recorte
-      // ficava vazio e o contorno sumia. <mask> aceita <g>, então a
-      // silhueta vai em branco numa máscara do tamanho da célula.
-      const silhouetteRef = shapeDef.isGroup ? `mask="url(#${clipId})"` : `clip-path="url(#${clipId})"`;
-      clipDefsMarkup += shapeDef.isGroup
-        ? `<mask id="${clipId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${cellBoxSize}" height="${cellBoxSize}">${shapeDef.draw(cellBoxSize, '#ffffff', cell.orientation, { fillEnabled: true, strokeEnabled: false })}</mask>\n`
-        : `<clipPath id="${clipId}">${solidMarkup}</clipPath>\n`;
-
-      // fill desenhado SEPARADO do traço (não numa única tag) e NUNCA passa
-      // por nenhum clip extra — ele já coincide exatamente com a própria
-      // silhueta, então recortar por cima só serviria pra encolher a forma
-      // por engano. Isso é o que dava a impressão de forma "encolhendo" e
-      // fundo vazando: o recorte de supressão de borda (abaixo) estava
-      // sendo aplicado em cima do fill também, não só do traço.
-      const fillMarkup = style.fillEnabled
-        ? shapeDef.draw(cellBoxSize, cell.color, cell.orientation, { ...paintStyle, strokeEnabled: false })
-        : '';
-
-      // só o traço passa pelos dois recortes: primeiro pela própria
-      // silhueta (garante espessura pra dentro, nunca vazando pra célula
-      // vizinha), depois — só quando aplicável — pela supressão de borda
-      // entre vizinhas da mesma cor.
-      const strokeOnlyMarkup = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, {
-        ...paintStyle,
-        fillEnabled: false,
-        strokeEnabled: true,
-        paintStrokeWidth: localOutlineWidthPx * 2,
-      });
-      let strokeGroup = `<g ${silhouetteRef}>${strokeOnlyMarkup}</g>`;
-
-      // nunca duas células desenham o traço da MESMA borda compartilhada —
-      // isso é o que dava linha dupla (e de espessura inconsistente) toda vez
-      // que duas formas se tocavam. Convenção: cada célula sempre desenha seu
-      // próprio traço embaixo/à direita; suprime em cima/à esquerda sempre
-      // que a vizinha ali (de cima/esquerda) for cobrir essa MESMA borda pelo
-      // lado dela — assim a linha compartilhada é desenhada uma única vez
-      // (pela célula de cima/esquerda), nunca duas. Só suprime se a PRÓPRIA
-      // forma cobrir aquele lado de ponta a ponta (ver shapeCoversEdge) —
-      // senão a faixa cortada arrancaria um pedaço do contorno bem na ponta
-      // de formas menores que a célula (losango, cruz, asterisco...),
-      // expondo o preenchimento cru ali. Não depende mais da cor da vizinha
-      // bater: a ideia agora é sempre uma linha só em qualquer costura, não
-      // só quando as cores coincidem.
-      if (neighbors) {
-        const suppressed = {
-          top:
-            neighbors.top != null &&
-            covers(cell.shape, 'top', cell.orientation) &&
-            covers(neighbors.top.shape, 'bottom', neighbors.top.orientation),
-          left:
-            neighbors.left != null &&
-            covers(cell.shape, 'left', cell.orientation) &&
-            covers(neighbors.left.shape, 'right', neighbors.left.orientation),
-        };
-        if (suppressed.top || suppressed.left) {
-          // um <clipPath> aninhado POR LADO suprimido (interseção natural de
-          // clips), em vez de <mask> — <mask> depende de um passo extra de
-          // composição (rasterizar luminância à parte e multiplicar) que se
-          // mostrou instável quando o ícone divide a página com outros SVGs
-          // (histórico, variações): o traço daquele lado podia sumir inteiro,
-          // sem motivo aparente, só nesses casos. Clip-path é resolvido na
-          // hora de desenhar o próprio traço, sem essa etapa a parte, e cada
-          // clip aqui corta só UMA faixa (evenodd sem sobreposição possível),
-          // então não tem o problema antigo de duas faixas se cancelando no
-          // canto compartilhado — aninhar dois clips (topo E esquerda) já
-          // faz a interseção certa sozinho.
-          const band = Math.max(1, localOutlineWidthPx * 1.5);
-          // onde a faixa começa e acaba, na beirada e do lado de dentro: nas pontas passa
-          // o traço do lado vizinho (reto) ou o da diagonal que chega no canto (inclinado)
-          const ends = (side, gone) => {
-            if (gone) return [0, 0];
-            if (covers(cell.shape, side, cell.orientation)) return [localOutlineWidthPx, localOutlineWidthPx];
-            return [localOutlineWidthPx * 1.42, localOutlineWidthPx * 1.42 + band];
-          };
-          const far = (v) => cellBoxSize - v;
-          if (suppressed.top) {
-            const id = `cell-edge-hole-${globalClipCounter++}`;
-            // sem as pontas: ali passa o traço do lado, que tem que chegar até a borda
-            const bandRect = ((a, b) => `M ${a[0]} 0 L ${far(b[0])} 0 L ${far(b[1])} ${band} L ${a[1]} ${band} Z`)(ends('left', suppressed.left), ends('right'));
-            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" clip-rule="evenodd" fill-rule="evenodd" /></clipPath>\n`;
-            strokeGroup = `<g clip-path="url(#${id})">${strokeGroup}</g>`;
-          }
-          if (suppressed.left) {
-            const id = `cell-edge-hole-${globalClipCounter++}`;
-            const bandRect = ((a, b) => `M 0 ${a[0]} L 0 ${far(b[0])} L ${band} ${far(b[1])} L ${band} ${a[1]} Z`)(ends('top', suppressed.top), ends('bottom'));
-            clipDefsMarkup += `<clipPath id="${id}"><path d="M 0 0 H ${cellBoxSize} V ${cellBoxSize} H 0 Z ${bandRect}" clip-rule="evenodd" fill-rule="evenodd" /></clipPath>\n`;
-            strokeGroup = `<g clip-path="url(#${id})">${strokeGroup}</g>`;
-          }
-        }
-      }
-      inner = fillMarkup + strokeGroup;
-    } else {
-      inner = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, paintStyle);
-    }
+    // contorno inteiro, com a linha no meio da borda: vizinhas dividem a mesma linha
+    let inner = shapeDef.draw(cellBoxSize, cell.color, cell.orientation, style.strokeEnabled && !shapeDef.selfPainted ? { ...paintStyle, paintStrokeWidth: outlineWidthPx } : paintStyle);
     if (free) {
       const [px, py] = place(ox + x + cellBoxSize / 2, oy + y + cellBoxSize / 2);
       const move = looseTransform(loose, { x: px, y: py, id: pieceId++, s: cellBoxSize, wrap: looseAt?.wrap });
       if (!move) return '';
       inner = `<g class="loose" transform="${move}">${inner}</g>`;
     }
-    const wrapped = `<g class="cell" data-shape="${cell.shape}" data-s="${cellBoxSize}">${inner}</g>`;
+    const wrapped = `<g class="cell" data-shape="${cell.shape}" data-s="${cellBoxSize}"${style.strokeEnabled ? ` data-line="${outlineWidthPx}"` : ''}>${inner}</g>`;
     return wrapCellGroup(wrapped, x, y, cellBoxSize, cell.manualRotation, cell.manualFlip);
   }
 
@@ -692,17 +599,21 @@ export function renderGridToSvg({
     return `<g transform="translate(${x}, ${y})${rotateAttr}${flipAttr}">${inner}</g>\n`;
   }
 
+  // as cores de trás vão todas antes: assim nenhuma cobre a linha da vizinha
+  // e cada uma passa um fio por baixo da próxima, senão aparece uma fresta entre elas
+  const underOf = (cell, x, y, s, right, down) => {
+    let out = cell.under && !silhouette ? `<rect class="under" x="${x}" y="${y}" width="${s + (right ? 0.4 : 0)}" height="${s + (down ? 0.4 : 0)}" fill="${cell.under}" />\n` : '';
+    if (cell.subCells) {
+      const half = s / 2;
+      for (const [k, [dx, dy]] of Object.entries({ tl: [0, 0], tr: [half, 0], bl: [0, half], br: [half, half] })) if (cell.subCells[k]) out += underOf(cell.subCells[k], x + dx, y + dy, half);
+    }
+    return out;
+  };
   let cellsMarkup = '';
+  for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) cellsMarkup += underOf(grid[r][c], c * cellSize, r * cellSize, cellSize, grid[r][c + 1]?.under, grid[r + 1]?.[c]?.under);
   for (let r = 0; r < gridRows; r++) {
     for (let c = 0; c < gridCols; c++) {
-      // solta, a peça precisa do contorno inteiro
-      const neighbors = style.strokeEnabled && !free
-        ? {
-            top: neighborInfo(r - 1, c),
-            left: neighborInfo(r, c - 1),
-          }
-        : null;
-      cellsMarkup += drawCell(grid[r][c], c * cellSize, r * cellSize, cellSize, neighbors);
+      cellsMarkup += drawCell(grid[r][c], c * cellSize, r * cellSize, cellSize);
     }
   }
 
@@ -733,14 +644,17 @@ export function renderGridToSvg({
   const grainDefsMarkup = grainFilterId
     ? buildGrainFilterMarkup(grainFilterId, { intensity: grainIntensity, grainSize, color: grainColor })
     : '';
-  const allDefsMarkup = customMasksMarkup + clipDefsMarkup + gradientDefMarkup + grainDefsMarkup;
+  const allDefsMarkup = customMasksMarkup + gradientDefMarkup + grainDefsMarkup;
   const defsMarkup = allDefsMarkup ? `<defs>\n${allDefsMarkup}</defs>\n  ` : '';
+  // a linha da beira não sai cortada: a peça encolhe meia linha de cada lado
+  const lip = style.strokeEnabled && !bleed ? outlineWidthPx : 0;
+  const fit = lip ? ` transform="translate(${lip / 2} ${lip / 2}) scale(${(iconWidth - lip) / iconWidth} ${(iconHeight - lip) / iconHeight})"` : '';
   const iconFilterAttr = grainFilterId ? ` filter="url(#${grainFilterId})"` : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${iconWidth} ${iconHeight}" width="${iconWidth}" height="${iconHeight}">
   <g${rotationAttr}>
   ${defsMarkup}${backgroundMarkup}<g id="icon"${iconFilterAttr}>
-${cellsMarkup}  </g>
+${fit ? `<g${fit}>\n${cellsMarkup}</g>\n` : cellsMarkup}  </g>
   </g>
 </svg>`;
 }

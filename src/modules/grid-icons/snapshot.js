@@ -2,6 +2,7 @@ import { cleanLoose } from '../../core/loose.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
 import { SHAPES } from './shapes.js';
+import { LAYOUT_KEYS } from './layouts.js';
 import { sanitizeSvgForRecolor } from './svgVectorShape.js';
 
 export const LINEAR_GRADIENT_DIRECTIONS = [
@@ -28,6 +29,7 @@ const SNAPSHOT_ENUMS = {
   detailGradient: ['uniform', 'edge', 'center'],
   symmetry: SYMMETRY_VALUES,
   densityGradient: ['none', 'linear', 'radial'],
+  layout: ['none', ...LAYOUT_KEYS],
   gradientDirection: [...LINEAR_GRADIENT_DIRECTIONS, 'center-out', 'edge-out'],
 };
 const SNAPSHOT_BOOLEANS = [
@@ -51,6 +53,8 @@ const SNAPSHOT_NUMBERS = {
   grainIntensity: [0, 1, false],
   grainSize: [0, 1, false],
   gradientStrength: [0, 1, false],
+  backs: [0, 1, false],
+  seen: [1, 7, false],
 };
 const SNAPSHOT_MAX_COLORS = 32;
 const SNAPSHOT_MAX_STOPS = 16;
@@ -99,8 +103,14 @@ function sanitizeCustomShape(raw) {
 }
 
 const TURNS = ['tl', 'tr', 'br', 'bl'];
-const packCell = (c) =>
-  !c || c.shape === 'blank' ? '' : c.shape === 'subdivided' ? [...TURNS.map((k) => packCell(c.subCells[k])), c.manualRotation || 0, ...(c.manualFlip ? [1] : [])] : [c.shape, c.orientation || '', c.color, c.manualRotation || 0, ...(c.manualFlip ? [1] : [])].join(',');
+// a cor de trás, quando tem, vai no fim: "forma,lado,cor,giro|#cor"
+const packCell = (c) => {
+  if (!c) return '';
+  const back = c.under ? `|${c.under}` : '';
+  if (c.shape === 'blank') return back;
+  if (c.shape === 'subdivided') return [...TURNS.map((k) => packCell(c.subCells[k])), c.manualRotation || 0, ...(c.manualFlip || back ? [c.manualFlip ? 1 : 0] : []), ...(back ? [c.under] : [])];
+  return [c.shape, c.orientation || '', c.color, c.manualRotation || 0, ...(c.manualFlip ? [1] : [])].join(',') + back;
+};
 /** Blocos arrumados à mão, em pouco texto (vai em preset, Galeria e link). */
 export const packBlocks = (grid) => grid.map((row) => row.map(packCell));
 
@@ -109,14 +119,17 @@ export function readBlocks(raw, size, shapes) {
   const cell = (v, deep) => {
     if (v === '') return { shape: 'blank' };
     if (Array.isArray(v)) {
-      if (deep || (v.length !== 5 && v.length !== 6)) return null;
+      if (deep || v.length < 5 || v.length > 7) return null;
       const subs = v.slice(0, 4).map((s) => cell(s, true));
-      return subs.every(Boolean) ? { shape: 'subdivided', subCells: Object.fromEntries(TURNS.map((k, i) => [k, subs[i]])), manualRotation: clampNumber(v[4], 0, 360, false) ?? 0, ...(v[5] === 1 ? { manualFlip: true } : {}) } : null;
+      return subs.every(Boolean) ? { shape: 'subdivided', subCells: Object.fromEntries(TURNS.map((k, i) => [k, subs[i]])), manualRotation: clampNumber(v[4], 0, 360, false) ?? 0, ...(v[5] === 1 ? { manualFlip: true } : {}), ...(isHexColor(v[6]) ? { under: v[6] } : {}) } : null;
     }
     if (typeof v !== 'string') return null;
-    const [shape, orientation, color, turn, flip] = v.split(',');
+    const [front, back] = v.split('|');
+    const under = isHexColor(back) ? { under: back } : {};
+    if (front === '' && back) return under.under ? { shape: 'blank', ...under } : null;
+    const [shape, orientation, color, turn, flip] = front.split(',');
     if (!shapes(shape) || !isHexColor(color)) return null;
-    return { shape, orientation: TURNS.includes(orientation) ? orientation : undefined, color, manualRotation: clampNumber(turn, 0, 360, false) ?? 0, ...(flip === '1' ? { manualFlip: true } : {}) };
+    return { shape, orientation: TURNS.includes(orientation) ? orientation : undefined, color, manualRotation: clampNumber(turn, 0, 360, false) ?? 0, ...(flip === '1' ? { manualFlip: true } : {}), ...under };
   };
   if (!Array.isArray(raw) || raw.length !== size) return null;
   const grid = raw.map((row) => (Array.isArray(row) && row.length === size ? row.map((v) => cell(v)) : [null]));

@@ -47,6 +47,9 @@ import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
 import { withViewTransition } from '../../ui/viewTransition.js';
 import { TOOLBAR_ICONS } from '../../ui/toolbarIcons.js';
 import { showToast, showError } from '../../ui/toast.js';
+import { switchOne } from '../../ui/switchList.js';
+import { createLayoutPicker } from './layoutPicker.js';
+import { LAYOUTS, LAYOUT_KEYS, layoutSize } from './layouts.js';
 import { scoreComposition } from '../../core/composition.js';
 import { brandButton, harmonyParts, colorChip } from '../../ui/patternEditors.js';
 import { SHAPES } from './shapes.js';
@@ -69,10 +72,10 @@ import { createMyPresets } from '../../ui/myPresets.js';
 import { addToGallery, removeFromGallery, takeOpenedId, openTab, thumbFromSvg, takePendingOpen } from '../../core/gallery.js';
 
 const L = {
-  pt: { copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareTurns: 'Rotação e simetria só mudam o desenho no formato 1:1.', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem',
+  pt: { backs: 'Cor atrás das formas', seen: 'Contraste com o fundo', copy: 'Copiar imagem', copyOk: 'Imagem copiada: é só colar', squareTurns: 'Rotação e simetria só mudam o desenho no formato 1:1.', squareOnly: 'Os blocos que você moveu só aparecem no formato 1:1', copyFail: 'Este navegador não deixou copiar a imagem',
     editHint: 'Clique numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editHintTouch: 'Toque numa peça pra trocar cor e forma, girar ou espelhar. Arraste pra trocar duas peças de lugar.', editPairs: 'Com a simetria ligada, a mudança vale também pras cópias.', samePiece: 'Com a simetria ligada, estas duas são cópias da mesma peça',
     turnPiece: 'Girar 90°', flipPiece: 'Espelhar', flipPieceUp: 'Espelhar de cabeça pra baixo', toMosaic: 'Levar pro Mosaico', themeAll: 'O tema troca as cores, as formas e o grid.', themeInk: 'O tema troca só as cores: as formas foram escolhidas à mão.' },
-  en: { copy: 'Copy image', copyOk: 'Image copied: just paste it', squareTurns: 'Rotation and symmetry only change the drawing in the 1:1 format.', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image",
+  en: { backs: 'Color behind shapes', seen: 'Contrast with background', copy: 'Copy image', copyOk: 'Image copied: just paste it', squareTurns: 'Rotation and symmetry only change the drawing in the 1:1 format.', squareOnly: 'The blocks you moved only show in the 1:1 format', copyFail: "This browser didn't allow copying the image",
     editHint: 'Click a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editHintTouch: 'Tap a piece to change its color and shape, rotate or mirror it. Drag to swap two pieces.', editPairs: 'With symmetry on, the change also applies to the copies.', samePiece: 'With symmetry on, these two are copies of the same piece',
     turnPiece: 'Rotate 90°', flipPiece: 'Mirror', flipPieceUp: 'Mirror upside down', toMosaic: 'Send to Mosaic', themeAll: 'The theme changes the colors, the shapes and the grid.', themeInk: 'The theme only changes the colors: the shapes were picked by hand.' },
 };
@@ -243,6 +246,10 @@ export const gridIconsModule = {
           { position: 1, color: '#e0a458' },
         ];
       }
+      // peça guardada antes disso: igual ao que era
+      if (!('layout' in snapshot)) state.layout = 'none';
+      if (!('backs' in snapshot)) state.backs = 0;
+      if (!('seen' in snapshot)) state.seen = 1;
       if (!('loose' in snapshot)) state.loose = {};
       if (!('shapeForms' in snapshot)) state.shapeForms = {};
       if (!('grainColor' in snapshot)) state.grainColor = '#000000';
@@ -306,11 +313,18 @@ export const gridIconsModule = {
         pushToHistory();
         state.useImageGuide = false;
         applyTheme(theme);
-        Object.assign(state, { loose: {}, shapeForms: {}, transparentBg: false, densityGradient: 'none', gridOverride: null }, over);
+        Object.assign(state, { loose: {}, shapeForms: {}, transparentBg: false, densityGradient: 'none', gridOverride: null, layout: 'none', backs: 0, seen: PATTERN_START.seen }, over);
         refreshGridOverrideIfEditing();
         render();
       },
     });
+
+    // composição pronta traz as formas e a grade dela; a paleta fica a da pessoa
+    function takeLayout(key) {
+      state.layout = key;
+      if (key === 'none') return;
+      Object.assign(state, { shapesAllowed: [...LAYOUTS[key].shapes], shapesByHand: false, resolution: key === 'poster' ? 4 : layoutSize(key), symmetry: 'none', symmetryBeforeImageGuide: 'none', densityGradient: 'none', fillDensity: 1, subdivisionChance: 0, rotation: 0, backs: 0, seed: 0 });
+    }
 
     function sectionOptions(id, onRandomize) {
       return {
@@ -366,6 +380,8 @@ export const gridIconsModule = {
     // (botão "Estou com sorte" chama todas, cada seção chama só a sua).
 
     function randomizeGridSettings() {
+      // numa composição, sortear a grade abria buraco no desenho: sorteia outra composição
+      if (state.layout !== 'none') return takeLayout(fresh('azulejo-plano', LAYOUT_KEYS));
       state.resolution = randomInt(4, 10);
       state.fillDensity = randomFloat(0.35, 1);
       state.rotation = randomChoice([0, 90, 180, 270]);
@@ -476,6 +492,7 @@ export const gridIconsModule = {
 
     function randomizeAll() {
       pushToHistory();
+      state.layout = 'none';
       randomizeGridSettings();
       randomizeDetailSettings();
       randomizeFillSettings();
@@ -484,6 +501,11 @@ export const gridIconsModule = {
       randomizeColorSettings();
       randomizeAppearanceSettings();
       state.loose = rollLoose();
+      // na maioria das vezes segue uma composição, que nunca repete a anterior
+      takeLayout(!state.useImageGuide && Math.random() < 0.7 ? fresh('azulejo-plano', LAYOUT_KEYS) : 'none');
+      if (state.layout !== 'none') Object.assign(state, { fillEnabled: true, strokeEnabled: false, transparentBg: false, blackIcon: false, invertColors: false, gradientFillEnabled: false, loose: {} });
+      else state.backs = Math.random() < 0.35 ? randomFloat(0.3, 1) : 0;
+      state.seen = Math.max(state.seen, PATTERN_START.seen);
       keepLineVisible();
       // tudo preto só em fundo claro
       if (relativeLuminance(state.background) < 0.3) state.blackIcon = false;
@@ -901,6 +923,9 @@ export const gridIconsModule = {
         densityGradient: state.densityGradient,
         gradientDirection: state.gradientDirection,
         gradientStrength: state.gradientStrength,
+        layout: state.layout,
+        backs: state.backs,
+        seen: state.seen,
         appearance: {
           // silhueta invertida desenha o próprio fundo (a "tinta"); sem ele as
           // células, pintadas na cor do fundo do tema, sumiam
@@ -1006,6 +1031,9 @@ export const gridIconsModule = {
         densityGradient: state.densityGradient,
         gradientDirection: state.gradientDirection,
         gradientStrength: state.gradientStrength,
+        layout: state.layout,
+        backs: state.backs,
+        seen: state.seen,
         useImageGuide: state.useImageGuide,
         structureImageUrl: state.structureImageUrl,
         customShapes: state.customShapes.map((s) => s.key),
@@ -1060,6 +1088,7 @@ export const gridIconsModule = {
       const paint = (cell) => {
         if (cell.subCells) Object.values(cell.subCells).forEach(paint);
         else if (map.has(cell.color)) cell.color = map.get(cell.color);
+        if (map.has(cell.under)) cell.under = map.get(cell.under);
       };
       state.gridOverride.flat().forEach(paint);
       state.gridOverrideSignature = generationSignature();
@@ -1157,6 +1186,7 @@ export const gridIconsModule = {
       changeBlock(state.gridOverride, r, c, editSymmetry(), (_, p) => ({
         shape: shapeKey,
         color: previousColor ?? state.colors[0]?.color ?? '#000000',
+        ...(cell.under ? { under: cell.under } : {}),
         orientation: shapeDef.oriented ? 'tl' : undefined,
         manualRotation: p.turn,
         ...(p.flip ? { manualFlip: true } : {}),
@@ -1462,7 +1492,12 @@ export const gridIconsModule = {
       gridEditorOverlayEl.style.height = `${wrapRect.height}px`;
     }
 
+    let layoutPicker = null;
+    let lookWait = 0;
     function render() {
+      // as miniaturas seguem as cores, sem pesar enquanto arrasta
+      clearTimeout(lookWait);
+      if (layoutPicker) lookWait = setTimeout(() => layoutPicker?.refresh(), 250);
       // com as variações na frente, o ajuste do painel mudava uma peça escondida
       if (variationsTabInput?.checked) {
         resultTabInput.checked = true;
@@ -1723,6 +1758,19 @@ export const gridIconsModule = {
       return { ...buildBaseSnapshot(), ...packMotion(), ...(hand ? { blocks: made } : {}) };
     }
 
+    // o desenho casa por casa, pra quem for usar o JSON fora do Kata
+    function describe() {
+      const one = (c) => {
+        const turn = { ...(c.orientation ? { corner: c.orientation } : {}), ...(c.manualRotation ? { rotation: c.manualRotation } : {}), ...(c.manualFlip ? { mirrored: true } : {}) };
+        const back = c.under ? { behind: c.under } : {};
+        if (c.subCells) return { shape: 'group', ...turn, ...back, parts: Object.fromEntries(Object.entries(c.subCells).map(([k, v]) => [k, one(v)])) };
+        return c.shape === 'blank' ? { shape: null, ...back } : { shape: c.shape, color: c.color, ...turn, ...back };
+      };
+      const params = iconParams(state.seed, ICON_SIZE);
+      const grid = state.gridOverride || buildIconGrid(params).grid;
+      return { background: params.background, rows: grid.length, columns: grid[0].length, cells: grid.flatMap((row, r) => row.map((c, i) => ({ row: r, column: i, ...one(c) }))) };
+    }
+
     function buildBaseSnapshot() {
       return {
         themeKey: state.themeKey,
@@ -1755,6 +1803,9 @@ export const gridIconsModule = {
         densityGradient: state.densityGradient,
         gradientDirection: state.gradientDirection,
         gradientStrength: state.gradientStrength,
+        layout: state.layout,
+        backs: state.backs,
+        seen: state.seen,
         transparentBg: state.transparentBg,
         blackIcon: state.blackIcon,
         invertColors: state.invertColors,
@@ -2515,7 +2566,18 @@ export const gridIconsModule = {
       });
 
       const square = exportFrame === 'square';
-      const gridElements = [resolutionSlider.el, densitySlider.el, ...(square ? [rotationSelect.el] : [])];
+      layoutPicker = state.useImageGuide ? null : createLayoutPicker({
+        value: state.layout,
+        look: () => ({ colors: state.colors, background: state.background }),
+        onChange: (key) => {
+          pushToHistory();
+          takeLayout(key);
+          refreshGridOverrideIfEditing();
+          buildSidebar();
+          render();
+        },
+      });
+      const gridElements = [...(layoutPicker ? [layoutPicker.el] : []), resolutionSlider.el, densitySlider.el, ...(square ? [rotationSelect.el] : [])];
 
       if (!square) {
         gridElements.push(Object.assign(document.createElement('p'), { className: 'control-hint', textContent: tl('squareTurns') }));
@@ -2634,6 +2696,14 @@ export const gridIconsModule = {
         },
       });
       fillElements.push(strokeToggle.el);
+      if (state.layout === 'none') {
+        fillElements.push(
+          switchOne('gi-backs', { label: tl('backs'), min: 0, max: 100, unit: '%', def: 0, start: 60 }, () => Math.round(state.backs * 100), (v) => ((state.backs = v / 100), render()), () => {})
+        );
+      }
+      fillElements.push(
+        createSlider({ label: tl('seen'), min: 1, max: 7, step: 0.1, value: state.seen, def: PATTERN_START.seen, formatValue: (v) => `${v}:1`, onChange: (v) => ((state.seen = v), render()) }).el
+      );
 
       if (state.strokeEnabled) {
         const strokeColorWrap = document.createElement('div');
@@ -3291,7 +3361,7 @@ export const gridIconsModule = {
       const code = encodeShareCode(wholePiece());
       return code ? { hash: `#k=${encodeURIComponent(code)}`, lost: false } : null;
     };
-    setPiece({ tab: 'grid-icons', link, fresh: () => !history.length, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
+    setPiece({ tab: 'grid-icons', describe, link, fresh: () => !history.length, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');
