@@ -1,5 +1,6 @@
 // O que Som e Espelho fazem igual com a receita compartilhada: conferir o que
 // veio de um link (texto de fora, nada é confiável) e sortear no botão Sorte.
+import { freshTheme } from '../../core/shuffle.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { FINISH_RANGES } from '../../core/finish.js';
 import { EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -76,7 +77,7 @@ export const between = (a, b) => a + Math.random() * (b - a);
 
 // um tema qualquer menos o "Limpo" (1 cor só) e o que já está na tela
 export function luckyTheme(themes) {
-  applyTheme(pick(Object.keys(themes).filter((k) => k !== 'blank' && k !== patternState.themeKey)), themes);
+  applyTheme(freshTheme(themes), themes);
 }
 
 // degradê com as cores do tema, do escuro pro claro: o mesmo sentido da luz

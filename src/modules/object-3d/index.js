@@ -1,6 +1,7 @@
 // Aba "Objeto": pôster 3D. Cubo/torre de ladrilhos com controle por face,
 // formas prontas e .obj importado, com a rampa de cor, os ícones do Azulejo,
 // fragmentação, twist, espelho e grão. Ver engine.js pro desenho.
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { lastPhoto, lastPhotoId, rememberPhoto } from '../../core/lastPhoto.js';
 import { FINISH_ZERO, rollFinish } from '../../core/finish.js';
@@ -2548,7 +2549,7 @@ export const objectModule = {
       const rng = createRng(randomSeed());
       const pick = (arr) => arr[Math.floor(rng() * arr.length)];
       const r = (a, b) => a + rng() * (b - a);
-      applyTheme(rng() < 0.5 ? 'kata' : pick(themeKeys.filter((k) => k !== 'blank')), themes);
+      applyTheme(freshTheme(themes, rng), themes);
       S.inkOverride = null;
       if (S.shape === 'scan') return rollScan(rng, pick, r);
       if (S.shape === 'grow') return rollGrow(rng, pick, r);
@@ -2556,10 +2557,10 @@ export const objectModule = {
       if (S.shape !== 'obj') S.shape = 'rubik';
       S.cubeN = pick([2, 3, 3, 3, 4, 5, 7]);
       // metade das vezes cubo; senão uma das silhuetas; às vezes torre
-      S.puzzle = rng() < 0.7 ? 'cube' : pick(['skewb', 'pyramid', 'impossible']);
+      S.puzzle = fresh('objeto', ['cube', 'cube', 'cube', 'cube', 'skewb', 'pyramid', 'impossible'], { rnd: rng });
       S.silhouette = rng() < 0.45 ? 'cube' : pick(PUZZLE_SILS[S.puzzle].length ? PUZZLE_SILS[S.puzzle] : ['cube']);
       S.voidCube = S.puzzle === 'cube' && rng() < 0.15;
-      S.impVariant = pick(IMPOSSIBLE_KINDS);
+      S.impVariant = fresh('impossivel', IMPOSSIBLE_KINDS, { rnd: rng });
       S.impSize = Math.round(r(4, 7));
       S.cubeH = rng() < 0.7 ? S.cubeN : Math.min(MAX_N, S.cubeN + Math.round(r(1, 4)));
       S.rubikAlgo = pick(['random', 'random', 'checker', 'stripes', 'cross', 'spiral']);

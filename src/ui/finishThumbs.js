@@ -1,6 +1,6 @@
 // Prévia dos efeitos prontos: o mesmo desenho simples passa por cada um, então
 // dá pra escolher olhando em vez de adivinhar pelo nome. Pinta uma vez só.
-import { createFinish2D, FINISH_ZERO } from '../core/finish.js';
+import { createFinish2D, finishOn, FINISH_ZERO } from '../core/finish.js';
 
 const W = 192;
 const H = 132;
@@ -30,22 +30,39 @@ function sample() {
   return (base = c);
 }
 
-/** Pinta em cada canvas a prévia do efeito dele. `list`: [[id, ajustes, canvas]]. */
+let line = Promise.resolve();
+const show = (id, to) => {
+  if (!done.has(id)) return;
+  to.width = W;
+  to.height = H;
+  to.getContext('2d').drawImage(done.get(id), 0, 0);
+};
+const breath = () => new Promise((r) => setTimeout(r, 16));
+/**
+ * Pinta em cada canvas a prévia do efeito dele. `list`: [[id, ajustes, canvas]].
+ * Uma por vez, com respiro: cada uma monta um programa na placa, e todas de uma
+ * vez travavam o celular.
+ */
 export function paintFinishThumbs(list) {
-  const todo = list.filter(([id]) => !done.has(id));
-  if (todo.length) {
-    const fin = createFinish2D();
-    for (const [id, set] of todo) {
-      const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-      c.getContext('2d').drawImage(sample(), 0, 0);
-      fin.run(c, { ...FINISH_ZERO, ...set, fPulse: 0 }, 0.2, false);
-      done.set(id, c);
+  for (const [id, , to] of list) show(id, to);
+  line = line.then(async () => {
+    const todo = list.filter(([id, , to]) => !done.has(id) && to.isConnected);
+    if (todo.length) {
+      const fin = createFinish2D();
+      for (const [id, set, to] of todo) {
+        if (!to.isConnected) break;
+        const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+        c.getContext('2d').drawImage(sample(), 0, 0);
+        const on = { ...FINISH_ZERO, ...set, fPulse: 0 };
+        const ok = fin.run(c, on, 0.2, false);
+        if (ok || !finishOn(on)) done.set(id, c);
+        to.width = W;
+        to.height = H;
+        to.getContext('2d').drawImage(c, 0, 0);
+        await breath();
+      }
+      fin.dispose();
     }
-    fin.dispose();
-  }
-  for (const [id, , to] of list) {
-    to.width = W;
-    to.height = H;
-    to.getContext('2d').drawImage(done.get(id), 0, 0);
-  }
+    for (const [id, , to] of list) show(id, to);
+  }).catch((err) => console.error('prévias', err));
 }

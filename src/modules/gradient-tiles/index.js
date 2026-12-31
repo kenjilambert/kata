@@ -1,3 +1,4 @@
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { saveVector } from '../../core/vector.js';
 import { cleanForms } from '../../core/shapeForm.js';
 import { switchOne } from '../../ui/switchList.js';
@@ -499,7 +500,7 @@ export const gradientTilesModule = {
       gradientState.direction = 15 * Math.floor(Math.random() * 24);
       gradientState.shapeScale = pick([0.9, 1, 1, 1.1, 1.2, 1.4]);
       Object.assign(gradientState, TONE, {
-        form: pick(['cloud', 'cloud', 'mesh', 'mesh', ...FORMS.slice(1)]),
+        form: fresh('gradiente', ['cloud', 'cloud', 'mesh', 'mesh', ...FORMS.slice(1)]),
         bands: pick([1, 2, 2, 3, 4, 6, 9]),
         cx: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
         cy: Math.random() < 0.6 ? 0.5 : pick([0, 0.25, 0.75, 1]),
@@ -524,7 +525,7 @@ export const gradientTilesModule = {
       if (gradientState.form !== 'cloud') gradientState.turbulence = pick([0, 0, 0.1, 0.25, 0.5]);
       const themeKeys = Object.keys(themes || {}).filter((k) => k !== 'blank');
       if (themeKeys.length) {
-        applyTheme(pick(themeKeys), themes);
+        applyTheme(freshTheme(themes), themes);
         colorsFromTheme();
       }
       // metade das vezes, as formas do tema; na outra, 2 a 4 do catálogo

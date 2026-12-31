@@ -11,7 +11,8 @@ export const isCut = (gl, canvas) => gl.drawingBufferWidth !== canvas.width || g
  * em vez de entregar menor.
  */
 export function drawWhole(gl, canvas, paint) {
-  if (!isCut(gl, canvas)) {
+  // placa caída: quem chamou descobre e liga de novo
+  if (gl.isContextLost() || !isCut(gl, canvas)) {
     paint();
     return canvas;
   }

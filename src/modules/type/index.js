@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
 import { arrangePanel } from '../../ui/steps.js';
@@ -698,7 +699,7 @@ export const typeModule = {
     }
     function rollLucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
-      S.mode = pick(MODES);
+      S.mode = fresh('type', MODES);
       S.cell = pick([8, 10, 12, 14, 18]);
       S.big = false;
       S.scale = pick([80, 90, 100, 100, 115]);
@@ -737,7 +738,7 @@ export const typeModule = {
       S.letters = {};
       sel = -1;
       rollFinish(S);
-      if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
+      if (Math.random() < 0.4) applyTheme(freshTheme(themes), themes);
       presetSel = '';
       mine.clear();
       loadFont();

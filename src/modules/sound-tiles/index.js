@@ -1,3 +1,4 @@
+import { fresh } from '../../core/shuffle.js';
 import { saveVector } from '../../core/vector.js';
 import { withWhy } from '../../core/whyFailed.js';
 import { switchOne } from '../../ui/switchList.js';
@@ -435,7 +436,7 @@ export const soundTilesModule = {
         rise: soundState.rise,
         fall: soundState.fall,
         floor: soundState.floor,
-        look: pick(['bars', 'bars', 'middle', 'line', 'circle', 'circle', 'rings', 'scatter']),
+        look: fresh('som', ['bars', 'bars', 'middle', 'line', 'circle', 'circle', 'rings', 'scatter']),
         gap: Math.random() < 0.3 ? pick([1, 2, 3]) : 0,
         thick: pick([0.1, 0.18, 0.3]),
         hole: pick([0, 0.18, 0.3, 0.5]),

@@ -1,3 +1,4 @@
+import { fresh } from '../../core/shuffle.js';
 import { createSvgView } from '../../core/vector.js';
 import { rollLoose } from '../../core/loose.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -441,7 +442,7 @@ export const gridIconsModule = {
     }
 
     function randomizeColorSettings() {
-      const baseHue = randomFloat(0, 360);
+      const baseHue = (Number(fresh('azulejo', ['0', '30', '60', '90', '120', '150', '180', '210', '240', '270', '300', '330'], { like: (h) => Math.floor(h / 60) })) + randomFloat(-15, 15) + 360) % 360;
       const baseColor = hslToHex(baseHue, randomInt(50, 85), randomInt(45, 60));
       state.colors = generateHarmoniousPalette(baseColor, randomInt(2, 6));
       state.harmonyBaseColor = baseColor;

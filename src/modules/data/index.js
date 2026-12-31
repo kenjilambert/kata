@@ -1,6 +1,9 @@
 // Aba Dataviz: uma tabela vira desenho. Cola, abre ou usa um exemplo; escolhe a
 // peça; e cada canal (cor, símbolo, tamanho, giro, opacidade, altura) reage ao
 // valor do jeito que a pessoa mandar.
+import { fresh, freshTheme, remember, stale } from '../../core/shuffle.js';
+import { canvasPresence } from '../../core/vivid.js';
+import { opticFails } from './optics.js';
 import { onOwnReady } from '../../core/ownArt.js';
 import { createShapeUpload } from '../../ui/ownShape.js';
 import { offDialog } from '../../ui/offDialog.js';
@@ -57,7 +60,7 @@ import { SHAPES } from '../grid-icons/shapes.js';
 import { buildCustomShapeDefs } from '../grid-icons/generator.js';
 import { createDataEngine, canRace, FONT } from './engine.js';
 import { CHARTS, FAMILIES, DEFAULTS } from './layouts.js';
-import { idleOf, partsNow } from './matters.js';
+import { idleOf, partsNow, LOOK } from './matters.js';
 import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
@@ -294,7 +297,11 @@ export const dataModule = {
         all.addEventListener('click', () => (history.record(), (S.map.vals = []), buildSidebar(), update()));
         need.append(all);
       }
-      if (why !== 'rows') {
+      if (why === 'card') {
+        const b = make('button', 'control-button control-button-primary', tl('tryCard'));
+        b.addEventListener('click', () => (showNeed(''), eng.retry()));
+        need.append(b);
+      } else if (why !== 'rows') {
         const b = make('button', 'control-button control-button-primary', tl('tryIt'));
         b.addEventListener('click', () => {
           history.record();
@@ -449,7 +456,8 @@ export const dataModule = {
     /** '' quando o gráfico dá certo com os dados de agora; senão, o que falta. */
     function tryChart(chart) {
       paintOptionsOnly();
-      return eng.thumb(small, { chart, opts: {}, map: S.map }) || '';
+      const why = eng.thumb(small, { chart, opts: {}, map: S.map, later: true });
+      return why === 'wait' ? '' : why || '';
     }
     const paintOptionsOnly = () => eng.setOptions(optionsNow());
     async function useFile(file) {
@@ -762,7 +770,14 @@ export const dataModule = {
       if (job.c.isConnected) {
         const def = CHARTS[job.chart];
         const own = !!S.data;
-        const why = eng.thumb(job.c, job.more || { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } }) });
+        const why = eng.thumb(job.c, job.more ? { ...job.more, later: true } : { later: true, chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } }) });
+        // a placa ainda monta o desenho desta: volta pro fim da fila
+        if (why === 'wait' && (job.tries = (job.tries || 0) + 1) < 200) {
+          queue.push(job);
+          idle = queue.length > 1 ? later(nextThumb) : 0;
+          if (!idle) setTimeout(() => (idle ||= later(nextThumb)), 60);
+          return;
+        }
         if (why && why !== 'geo' && own && !job.more) eng.thumb(job.c, { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } });
         job.b.classList.toggle('is-off', !!why);
         job.b.title = why ? tl('no_' + why) : '';
@@ -910,7 +925,6 @@ export const dataModule = {
     const usesGlyphs = () => uses('glyphs') || S.chart === 'quilt';
     /** Os ajustes que não mudam nada neste gráfico, com estes dados. Ficam fora do painel. */
     const WORDY = ['values', 'axis', 'legend', 'short', 'icons'];
-    const LOOK = ['across', 'tones', 'contrast', 'colorCurve', 'from', 'to', 'flip', 'even', 'colorBy2', 'colorBy', 'cell', 'glyphs', 'climb', 'symbolBy', 'symbolCurve', 'steps', 'order', 'warp', 'sizeLo', 'sizeHi', 'turnLo', 'turnHi', 'seeLo', 'seeHi', 'sort', 'top'];
     const partsMemo = new Map();
     /** Do que o gráfico é feito agora: peças, linhas, símbolos. Decide quais ajustes finos aparecem. */
     function parts() {
@@ -1997,22 +2011,49 @@ export const dataModule = {
     async function lucky() {
       mine.clear();
       history.record();
+      // sorteia de novo se a peça não sair ou ficar quase vazia
+      for (let i = 0; i < 5; i++) {
+        roll();
+        paintOptionsOnly();
+        const c = Object.assign(document.createElement('canvas'), { width: 150, height: 190 });
+        const why = eng.thumb(c, { dressed: true, later: true });
+        if (why === 'wait' || (!why && canvasPresence(c) >= 0.06)) break;
+      }
+      open.family = familyOf(S.chart);
+      pickText(null);
+      update();
+      eng.replay();
+      history.record();
+      // a imagem primeiro; o painel, que demora mais pra montar, logo depois
+      const turn = ++luckyTurn;
+      requestAnimationFrame(() => setTimeout(() => turn === luckyTurn && mounted === me && buildSidebar()));
+    }
+    let luckyTurn = 0;
+    // o que não roda neste aparelho fica de fora do Sorte
+    const luckyCharts = (fams) => FAMILIES.filter(([f]) => fams.includes(f)).flatMap(([, l]) => l).filter((c) => !opticFails(c));
+    function roll() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       const some = (p) => Math.random() < p;
-      const keys = Object.keys(themes || {}).filter((k) => k !== 'blank');
-      const art = FAMILIES[0][1];
-      const rest = FAMILIES.slice(1).flatMap(([, l]) => l);
+      const ART = ['kata', 'paper', 'wild', 'light'];
+      const art = luckyCharts(ART);
+      const rest = luckyCharts(FAMILIES.map(([f]) => f).filter((f) => !ART.includes(f)));
       for (let i = 0; i < 12; i++) {
-        const chart = pick(some(0.75) ? art : rest);
+        const chart = fresh('dataviz', some(0.65) ? art : rest, { like: familyOf, span: 60 });
         const sample = CHARTS[chart].sample;
         S.chart = chart;
         S.look = '';
-        if (!S.data) Object.assign(S, { sample: some(0.3) ? pick(Object.keys(SAMPLES)) : sample, auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
+        if (!S.data) Object.assign(S, { sample, auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
         S.edits = {};
-        if (!S.data && tryChart(chart)) S.sample = sample;
-        if (!tryChart(chart)) break;
+        // a tabela também varia: se a deste gráfico saiu há pouco, tenta outra que sirva nele
+        if (!S.data && stale('tabela', sample, 6)) {
+          const next = Object.keys(SAMPLES).map((k) => [stale('tabela', k, 12) + Math.random() * 0.3, k]).sort((a, b) => a[0] - b[0]).slice(0, 5);
+          S.sample = next.map(([, k]) => k).find((k) => ((S.sample = k), !tryChart(chart))) || sample;
+        }
+        if (tryChart(chart)) continue;
+        if (!S.data) remember('tabela', S.sample);
+        break;
       }
-      if (keys.length) applyTheme(pick(keys), themes);
+      applyTheme(freshTheme(themes), themes);
       const glyphs = pick(['mix', 'mix', 'kata', 'round', 'square', 'line', 'cross', 'leaf', 'star', 'stairs', 'own', 'own']);
       const grown = some(0.35);
       S.opts = {
@@ -2022,16 +2063,10 @@ export const dataModule = {
         ...(grown && { sizeLo: pick([0.1, 0.25, 0.4]), sizeHi: pick([1.1, 1.4, 1.8]) }), ...(some(0.25) && { turnHi: pick([90, 180, 270, 360]) }),
       };
       S.cell = pick([10, 13, 16, 16, 20, 26]);
-      S.fill = pick(['auto', 'auto', 'riot', ...D.FILLS.filter((v) => v !== 'photo')]);
+      S.fill = fresh('acabamento', ['auto', 'auto', 'riot', ...D.FILLS.filter((v) => v !== 'photo')]);
       S.space = { ...D.SPACE, on: some(0.3), tilt: pick([40, 48, 55, 62]), turn: pick([20, 35, 45, 60, 315, 330]), height: pick([0.8, 1, 1.4, 1.8]), contrast: pick([1, 1.4]), wall: pick(['blend', 'blend', 'fade', 'none']), fog: some(0.3) ? 0.6 : 0, blur: some(0.25) ? pick([20, 40]) : 0, move: some(0.3) ? 'sway' : 'none' };
       S.live = true;
       rollFinish(S, 0.2);
-      open.family = familyOf(S.chart);
-      pickText(null);
-      buildSidebar();
-      update();
-      eng.replay();
-      history.record();
     }
 
     // ---- exportar

@@ -1,3 +1,4 @@
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { weldText, createSvgView } from '../../core/vector.js';
 import { showToast } from '../../ui/toast.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -374,9 +375,9 @@ export const mosaicModule = {
       history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       const r = (a, b) => a + Math.random() * (b - a);
-      if (Math.random() < 0.6) applyTheme(pick(Object.keys(themes).filter((k) => k !== 'blank')), themes);
+      if (Math.random() < 0.6) applyTheme(freshTheme(themes), themes);
       state.mosaicSeed = randomSeed();
-      state.arrange = pick(ARRANGES);
+      state.arrange = fresh('mosaico', ARRANGES);
       state.offset = pick(['none', 'none', 'none', 'brick', 'drop']);
       state.cells = pick([1, 2, 2, 3, 3, 4, 5]);
       state.shapeCount = Math.min(pick([0, 1, 2, 2, 3, 4]), Math.max(1, (pattern.shapesAllowed?.length || 1) - 1));

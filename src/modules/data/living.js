@@ -396,7 +396,8 @@ export function blobs(L) {
     const go = L.t == null ? 0 : pos[j].r * s * 0.22 * (L.o.force ?? 1);
     return { ...d, x0: mx + pos[j].x * s + go * Math.cos(a), y0: my + pos[j].y * s + go * Math.sin(a * 1 + d.i), R: pos[j].r * s };
   });
-  const G = clamp(Math.round(P.w / (9 * u)), 40, 120);
+  // rough: só pra saber o que muda, sem precisar do contorno fino
+  const G = L.o.rough ? 26 : clamp(Math.round(P.w / (9 * u)), 40, 120);
   const cell = P.w / (G - 1);
   const gh = Math.round(P.h / cell) + 1;
   const kinds = [...new Set(balls.map((b) => b.g))];

@@ -472,7 +472,7 @@ export function draw(ctx, S) {
   }
   function optic(m, e) {
     const k = svg ? 2 : S.scale || 1;
-    const c = renderOptic(m, m.w * k, m.h * k, ink.bg, light);
+    const c = renderOptic(m, m.w * k, m.h * k, ink.bg, light, !!S.quick, !!S.later);
     if (!c) return;
     const pic = m.soft ? softEdge(c, m.soft) : c;
     ctx.globalAlpha = e;

@@ -32,6 +32,8 @@ export function partsNow(q) {
     return { body: true, line: true, guide: true, native: false, hits: 1, shade: false };
   }
 }
+/** Os ajustes de cor, símbolo e tamanho, que todo gráfico confere. */
+export const LOOK = ['across', 'tones', 'contrast', 'colorCurve', 'from', 'to', 'flip', 'even', 'colorBy2', 'colorBy', 'cell', 'glyphs', 'climb', 'symbolBy', 'symbolCurve', 'steps', 'order', 'warp', 'sizeLo', 'sizeHi', 'turnLo', 'turnHi', 'seeLo', 'seeHi', 'sort', 'top'];
 const others = (rule, now) => {
   if (rule === true) return [!now];
   if (typeof rule[0] === 'string') return rule.filter((v) => v !== now).slice(-2);
@@ -43,14 +45,17 @@ const others = (rule, now) => {
  * @param {string[]} keys ajustes a conferir ('cell' também vale)
  * @returns {Set<string>} os que não mudam nada
  */
-export function idleOf(q, keys) {
+export function idleOf(q, keys, few = true) {
   const idle = new Set();
   // com ícones escolhidos à mão, trocar `figure` sozinho não muda nada: sem isto a grade se escondia
   // uma amostra da tabela basta, e o painel abre na hora mesmo com milhares de linhas
   const rows = q.table.rows;
-  const step = Math.ceil(rows.length / 160);
-  const table = step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
-  const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1 } };
+  const some = (n) => {
+    const step = Math.ceil(rows.length / n);
+    return step > 1 ? { ...q.table, rows: rows.filter((_, i) => i % step === 0) } : q.table;
+  };
+  const table = few ? some(60) : some(160);
+  const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1, rough: true } };
   const run = (more, cell, all) => {
     const page = layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell });
     return page.miss || print(page, all);
@@ -71,5 +76,9 @@ export function idleOf(q, keys) {
   } catch {
     idle.clear(); // na dúvida, mostra tudo
   }
-  return idle;
+  // poucas linhas podem esconder um ajuste que mexe em muitas: confere só esses com mais
+  const doubt = few && rows.length > 60 ? [...idle].filter((k) => !LOOK.includes(k)) : [];
+  if (!doubt.length) return idle;
+  const sure = idleOf(q, doubt, false);
+  return new Set([...idle].filter((k) => LOOK.includes(k) || sure.has(k)));
 }

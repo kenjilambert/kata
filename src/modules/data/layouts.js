@@ -2539,7 +2539,10 @@ export function layout(q) {
   const run = (box) => {
     const L = {
       chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
-      pct: (v) => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 && v !== 0 ? 1 : 0 }).format(v),
+      pct(v) {
+        const d = Math.abs(v) < 0.1 && v !== 0 ? 1 : 0;
+        return write(`${loc} % ${d}`, v, () => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: d }));
+      },
       caps, out: [], legend: null, scale: null, note: '', miss: '',
       push: (x) => L.out.push(x),
       no: (why) => void (L.miss = why),

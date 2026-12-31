@@ -1,6 +1,7 @@
 // Câmera: a imagem ao vivo já com os efeitos do Studio, feita pro celular.
 // Tirou, a foto fica guardada SEM efeito e o efeito vai junto, editável: dá pra
 // trocar na hora, guardar na Galeria, abrir de novo depois ou levar pro Studio.
+import { remember, stale } from '../../core/shuffle.js';
 import { t, words, pick, onLangChange, langNow } from '../../core/i18n.js';
 import { patternState, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
@@ -261,7 +262,10 @@ export const cameraModule = {
       } else if (sel === 'mix:') {
         C.sel = sel;
         C.over = null;
-        C.stack = forCamera(recipe(), palette(), 'mix');
+        // três receitas: fica a que há mais tempo não sai
+        const ends = Array.from({ length: 3 }, () => recipe()).map((r) => [stale('camera', r.at(-1).id), r]).sort((a, b) => a[0] - b[0]);
+        remember('camera', ends[0][1].at(-1).id);
+        C.stack = forCamera(ends[0][1], palette(), 'mix');
         born = C.stack.map(bornAs);
       } else wear(sel);
       at = Math.max(0, C.stack.length - 1);

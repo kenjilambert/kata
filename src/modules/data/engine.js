@@ -10,6 +10,7 @@ import { SPACE } from './state.js';
 import { loadGeo, geoReady } from './geo.js';
 import { createSvgContext } from '../../core/svgContext.js';
 import { svgTextLive } from '../../core/letterCurves.js';
+import { opticMisses, opticWaits } from './optics.js';
 import { createFinish2D, finishOn, FINISH_PLACE, FINISH_ZERO } from '../../core/finish.js';
 import { steadyRecorder } from '../../core/film.js';
 import { sizeFor } from '../../core/exportSize.js';
@@ -146,7 +147,7 @@ export function createDataEngine(canvas) {
     g.scale?.(w / P.W, h / P.H);
     draw(g, {
       marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, signs: q.opts?.icons === 'swap', fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
-      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, own: q.own, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only,
+      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, own: q.own, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only, quick: g === ctx && moves(performance.now()), later: g === ctx || !!q.later,
       look: { ...DEFAULTS, ...CHARTS[q.chart]?.set, ...q.opts }, photo: q.photo || null, photoUrl: q.photoUrl || '',
     });
     g.restore();
@@ -160,15 +161,42 @@ export function createDataEngine(canvas) {
 
   function frame(now) {
     raf = 0;
-    if (gone || !o) return;
+    if (gone || !o || off) return;
     const go = moves(now);
     // 30 por segundo sobram pra tinta que se mexe
-    if (!go || now - last >= 1000 / 31) {
+    // quadro caro ganha intervalo maior: o resto da tela continua respondendo
+    if (!go || now - last >= Math.max(1000 / 31, cost * 1.6)) {
       last = now;
-      render(now);
+      const t = performance.now();
+      try {
+        render(now);
+        if (stuck < 9) stuck = 0;
+      } catch (err) {
+        // um quadro que falha não para os próximos
+        if (!stuck++) console.error('Dataviz: quadro', err);
+        if (stuck > 8) return void quit();
+      }
+      cost = performance.now() - t;
     }
-    if (go) raf = requestAnimationFrame(frame);
+    if (go || stuck) raf ||= requestAnimationFrame(frame);
   }
+  let cost = 0;
+  let stuck = 0;
+  // de volta ao Kata, a imagem pode ter sido apagada pelo sistema
+  const back = () => !document.hidden && (anew(), wake());
+  document.addEventListener('visibilitychange', back);
+  let tired = 0;
+  let again = 0;
+  /** A peça não saiu: tenta mais umas vezes, com calma, e aí avisa. */
+  function retry() {
+    if (again) return;
+    if (tired++ > 2) return void quit();
+    again = setTimeout(() => ((again = 0), !gone && wake()), 900 * tired);
+  }
+  // desistiu: para de desenhar até mudar alguma coisa ou a pessoa tentar de novo
+  let off = false;
+  const quit = () => ((off = true), onMiss?.('card'));
+  const anew = () => ((stuck = tired = 0), (off = false));
   const wake = () => (raf ||= requestAnimationFrame(frame));
 
   function now() {
@@ -191,7 +219,13 @@ export function createDataEngine(canvas) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       return;
     }
+    const before = opticMisses();
+    const waited = opticWaits();
     dress(canvas, o, page, m, finish, loopAt(now()), moves(performance.now()));
+    // a placa ainda monta o programa: volta já já, e o resto da tela segue respondendo
+    if (opticWaits() > waited) setTimeout(() => !gone && wake(), 40);
+    else if (opticMisses() > before) retry();
+    else if (tired) (clearTimeout(again), (again = tired = 0));
   }
 
   function setOptions(next) {
@@ -205,7 +239,7 @@ export function createDataEngine(canvas) {
     }
     // só refaz a conta do gráfico quando o que ele mostra mudou
     const sig = JSON.stringify([formsKey(), next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font, next.heads, next.tags, next.ja, next.about, next.own]);
-    if (sig !== key || before?.table !== next.table) (key = sig), (page = null);
+    if (sig !== key || before?.table !== next.table) (key = sig), (page = null), anew();
     if (before && (before.motion !== next.motion || before.chart !== next.chart || before.table !== next.table)) replay();
     wake();
   }
@@ -535,14 +569,25 @@ export function createDataEngine(canvas) {
       if (P.miss === 'geo') needGeo();
       if (P.miss) return P.miss;
       const m = { grow: null, beat: null, p: 0 };
+      const before = opticMisses();
+      const waited = opticWaits();
       if (more.dressed) dress(c, { ...q, crisp: false }, P, m, (small ||= createFinish2D()), 0.3, true);
       else paint(c.getContext('2d'), c.width, c.height, q, P, m);
-      return '';
+      return opticWaits() > waited ? 'wait' : opticMisses() > before ? 'card' : '';
+    },
+    /** Depois do aviso: começa de novo do zero. */
+    retry() {
+      anew();
+      page = null;
+      key = '';
+      wake();
     },
     inkOf: (k) => page?.ink[k] || '#f1eec0',
     colorOf: (c) => page?.ink.list[((c % page.ink.list.length) + page.ink.list.length) % page.ink.list.length],
     destroy() {
       gone = true;
+      clearTimeout(again);
+      document.removeEventListener('visibilitychange', back);
       cancelAnimationFrame(raf);
       job?.cancel?.();
       finish.dispose();

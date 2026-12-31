@@ -1,6 +1,7 @@
 // Aba Ilusão (ilusão de ótica): figuras de ilusão de ótica, animadas, nas cores do tema do
 // Kata. Mesmo jeito do painel do Objeto (tema e formato em cima, presets e
 // exportar embaixo). Arrastar na imagem muda o centro da figura.
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { switchOne } from '../../ui/switchList.js';
 import { whenGifDone } from './gifDone.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -1089,7 +1090,7 @@ export const illusionModule = {
     function lucky() {
       history.record();
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
-      S.kind = pick(KINDS);
+      S.kind = fresh('ilusao', KINDS);
       S.density = 10 + Math.floor(Math.random() * 40);
       S.twist = Math.round(Math.random() * 100) / 100;
       S.wave = pick(['curve', 'zigzag']);
@@ -1147,8 +1148,7 @@ export const illusionModule = {
       S.look = Math.random() < 0.5 ? [0, 0] : [Math.round((Math.random() - 0.5) * 120) / 100, Math.round((Math.random() - 0.5) * 120) / 100];
       S.reverse = Math.random() < 0.3;
       S.center = Math.random() < 0.6 ? [0, 0] : [Math.round((Math.random() - 0.5) * 60) / 100, Math.round((Math.random() - 0.5) * 60) / 100];
-      const k = themeKeys.filter((x) => x !== 'blank');
-      if (Math.random() < 0.4) applyTheme(pick(k), themes);
+      if (Math.random() < 0.4) applyTheme(freshTheme(themes), themes);
       presetSel = '';
       update();
       buildSidebar();

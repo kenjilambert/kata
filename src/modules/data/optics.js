@@ -169,11 +169,24 @@ const labOf = (h) => {
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 };
 let G = null;
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const KEEP = PHONE ? 10 : 60; // programas guardados: no celular a memória da placa acaba
+const pace = new Map(); // peça → { k, n }: em que tamanho ela roda sem engasgar
+const bad = new Map(); // peça → quantas vezes seguidas não saiu neste aparelho
+let falls = [];
+let missed = 0;
+/** Quantas vezes, até agora, uma peça não saiu. */
+export const opticMisses = () => missed;
+/** Esta peça não roda neste aparelho? */
+export const opticFails = (kind) => bad.get(kind)?.n > 1 && performance.now() - bad.get(kind).t < 60000;
+let waits = 0;
+/** Quantas vezes, até agora, uma peça ficou pra depois porque a placa ainda monta o programa dela. */
+export const opticWaits = () => waits;
 function boot() {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return null;
-  canvas.addEventListener('webglcontextlost', () => (G = null));
+  canvas.addEventListener('webglcontextlost', () => G?.canvas === canvas && (G = null));
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -183,36 +196,99 @@ function boot() {
   // a segunda textura leva o que não couber na primeira
   for (const unit of [1, 0]) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   gl.disableVertexAttribArray(1);
-  return { canvas, gl, made: {}, max: Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) };
+  return { canvas, gl, made: new Map(), baking: new Map(), par: gl.getExtension('KHR_parallel_shader_compile'), max: Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) };
 }
-function program(kind) {
-  const { gl, made } = G;
-  if (made[kind]) return made[kind];
-  const pr = gl.createProgram();
-  const loose = { swarm: [SWARM_V, SWARM_F], strand: [STRAND_V, STRAND_F] }[kind];
-  for (const [t, s] of [[gl.VERTEX_SHADER, loose ? loose[0] : VERT], [gl.FRAGMENT_SHADER, loose ? HEAD.replace('in vec2 v; ', '') + loose[1] : HEAD + CODE[kind]]]) {
-    const h = gl.createShader(t);
-    gl.shaderSource(h, s);
-    gl.compileShader(h);
-    if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${kind}: ${gl.getShaderInfoLog(h)}`);
-    gl.attachShader(pr, h);
+/** later: não espera a placa montar o programa; volta null até ficar pronto. */
+function program(kind, later) {
+  const { gl, made, baking, par } = G;
+  if (made.has(kind)) {
+    const had = made.get(kind);
+    made.delete(kind);
+    made.set(kind, had);
+    return had;
   }
-  gl.bindAttribLocation(pr, 0, 'p');
-  gl.linkProgram(pr);
+  const pr = baking.get(kind)?.pr || gl.createProgram();
+  const loose = { swarm: [SWARM_V, SWARM_F], strand: [STRAND_V, STRAND_F] }[kind];
+  if (!baking.has(kind)) {
+    const parts = [];
+    for (const [t, s] of [[gl.VERTEX_SHADER, loose ? loose[0] : VERT], [gl.FRAGMENT_SHADER, loose ? HEAD.replace('in vec2 v; ', '') + loose[1] : HEAD + CODE[kind]]]) {
+      const h = gl.createShader(t);
+      gl.shaderSource(h, s);
+      gl.compileShader(h);
+      gl.attachShader(pr, h);
+      parts.push(h);
+    }
+    gl.bindAttribLocation(pr, 0, 'p');
+    gl.linkProgram(pr);
+    baking.set(kind, { pr, parts });
+  }
+  if (later && par && !gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR) && !gl.isContextLost()) return null;
+  const { parts } = baking.get(kind);
+  baking.delete(kind);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${kind}: ${parts.map((h) => gl.getShaderInfoLog(h)).join('')}${gl.getProgramInfoLog(pr)}`);
+  parts.forEach((h) => gl.deleteShader(h));
   const at = {};
   for (const n of ['D', 'M', 'N', 'R', 'T', 'day', 'P', 'np', 'B', 'q']) at[n] = gl.getUniformLocation(pr, n);
-  return (made[kind] = { pr, at });
+  const now = { pr, at, n: 0 };
+  made.set(kind, now);
+  if (made.size > KEEP) {
+    const [old, gone] = made.entries().next().value;
+    gl.deleteProgram(gone.pr);
+    made.delete(old);
+  }
+  return now;
 }
-/** A peça pronta, num canvas que vale até a próxima chamada. */
-export function renderOptic(m, w, h, bg, day) {
-  G ||= boot();
-  if (!G) return null;
+const MARK = [254, 1, 253];
+/**
+ * A peça pronta, num canvas que vale até a próxima chamada. O celular derruba a
+ * placa de vídeo quando quer: aí ela é ligada de novo, e se mesmo assim a peça
+ * não sair volta null, nunca um quadro preto.
+ * quick: em movimento, a resolução baixa até caber no tempo do quadro.
+ * later: se o programa da peça ainda não está montado, volta null e conta em opticWaits.
+ */
+export function renderOptic(m, w, h, bg, day, quick = false, later = false) {
+  for (let turn = 0; turn < 2; turn++) {
+    if (G?.gl.isContextLost()) G = null;
+    const now = performance.now();
+    falls = falls.filter((t) => now - t < 12000);
+    if (!G && falls.length > 5) break; // caiu demais: dá um respiro
+    G ||= boot();
+    if (!G) break;
+    try {
+      const got = attempt(m, w, h, bg, day, quick, later);
+      if (got === null) return waits++, null;
+      if (got) {
+        bad.delete(m.kind);
+        return G.canvas;
+      }
+    } catch (err) {
+      console.error('Dataviz: peça de luz', err);
+    }
+    falls.push(now);
+    G?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    G = null;
+  }
+  missed++;
+  bad.set(m.kind, { n: (bad.get(m.kind)?.n || 0) + 1, t: performance.now() });
+  return null;
+}
+function attempt(m, w, h, bg, day, quick, later) {
   const { canvas, gl, max } = G;
-  const k = Math.min(1, max / Math.max(w, h));
+  if (!pace.has(m.kind)) pace.set(m.kind, { k: PHONE ? 0.6 : 1, n: 0 });
+  const speed = pace.get(m.kind);
+  const k = Math.min(quick ? speed.k : 1, max / Math.max(w, h));
   const [W, H] = [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))];
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
-  const { pr, at } = program(m.kind);
+  const made = program(m.kind, later);
+  if (!made) return null;
+  const { pr, at } = made;
+  const look = PHONE || made.n % 8 === 0; // confere se saiu mesmo, e em quanto tempo
+  const began = performance.now();
+  if (look && !m.count) {
+    gl.clearColor(MARK[0] / 255, MARK[1] / 255, MARK[2] / 255, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.useProgram(pr);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, m.nx, m.ny, 0, gl.RGBA, gl.FLOAT, m.data);
@@ -248,5 +324,18 @@ export function renderOptic(m, w, h, bg, day) {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m.count);
     gl.disable(gl.BLEND);
   } else gl.drawArrays(gl.TRIANGLES, 0, 3);
-  return canvas;
+  if (look) {
+    const px = new Uint8Array(4);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    if (gl.isContextLost() || px[3] !== 255 || (!m.count && MARK.every((v, i) => px[i] === v))) return false;
+    // o primeiro quadro paga a montagem do programa, então não conta
+    if (quick && made.n) {
+      const ms = performance.now() - began;
+      speed.n++;
+      if (ms > 24) (speed.k = Math.max(0.3, speed.k * Math.max(0.6, Math.sqrt(16 / ms)))), (speed.n = 0);
+      else if (ms < 9 && speed.k < 1 && speed.n > 12) (speed.k = Math.min(1, speed.k * 1.15)), (speed.n = 0);
+    }
+  }
+  made.n++;
+  return !gl.isContextLost();
 }

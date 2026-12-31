@@ -1,6 +1,7 @@
 // Acabamento: passa por cima do desenho pronto, igual em Textura, Fontes e
 // Ilusão. Vale na tela, no PNG, no GIF e no vídeo. Tudo zero = nada muda.
 // [chave, pt, en, mín, máx, unidade, faixa da Sorte]
+import { fresh } from './shuffle.js';
 import { dayOf } from './color.js';
 import { drawWhole } from './bigCanvas.js';
 import { elasticCuts } from './elastic.js';
@@ -162,7 +163,8 @@ export function rollFinish(S, chance = 0.3, rnd = Math.random) {
   if (rnd() > chance) return;
   const pool = FINISH.filter((f) => f[6]);
   for (let n = rnd() < 0.35 ? 2 : 1; n > 0; n--) {
-    const [k, , , , , , [lo, hi]] = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    const name = fresh('efeito', pool.map((f) => f[0]), { rnd });
+    const [k, , , , , , [lo, hi]] = pool.splice(pool.findIndex((f) => f[0] === name), 1)[0];
     S[k] = Math.round(lo + rnd() * (hi - lo));
   }
   // às vezes respira junto com a arte
@@ -298,6 +300,8 @@ function elasticSplit(o, key, turn, t, amount) {
   const held = elasticCuts(n, t, { ...how, move: 'steps' });
   return calm.map((v, i) => v + (held[i] - v) * k);
 }
+// no celular a memória da placa acaba: guarda menos programas
+const SMALL = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export function createFinish(gl) {
   const made = new Map(); // um programa por combinação de efeitos ligados
   let tex = null;
@@ -326,7 +330,7 @@ export function createFinish(gl) {
     const P = made.get(key) || make(on, day);
     made.delete(key);
     if (P) made.set(key, P);
-    if (made.size > 24) {
+    if (made.size > (SMALL ? 8 : 24)) {
       const [old, gone] = made.entries().next().value;
       gl.deleteProgram(gone);
       made.delete(old);
@@ -388,35 +392,64 @@ export function createFinish(gl) {
 const newCanvas = (w, h) => (typeof document === 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
 export function createFinish2D() {
   let cv = null;
+  let gl = null;
   let apply = null;
-  let lost = false;
+  let gone = false;
+  let rest = 0; // até quando esperar antes de ligar a placa de novo
+  let falls = 0;
+  const forget = () => {
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    cv = gl = apply = null;
+  };
   return {
+    /** Trata a imagem do target. Diz se tratou: sem placa, ela fica como estava. */
     run(target, opts, phase, moving, hear) {
-      if (lost || !finishOn(opts)) return;
-      if (!cv) {
-        cv = newCanvas(target.width, target.height);
-        const gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
-        if (!gl) return void (lost = true);
-        cv.addEventListener('webglcontextlost', () => (lost = true));
-        apply = createFinish(gl);
+      if (gone || !finishOn(opts) || performance.now() < rest) return false;
+      // o celular derruba a placa quando quer: liga de novo e repete
+      for (let turn = 0; turn < 2; turn++) {
+        if (gl?.isContextLost()) cv = gl = apply = null;
+        if (!cv) {
+          cv = newCanvas(target.width, target.height);
+          gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
+          if (!gl) {
+            cv = null;
+            break;
+          }
+          apply = createFinish(gl);
+        }
+        if (cv.width !== target.width) cv.width = target.width;
+        if (cv.height !== target.height) cv.height = target.height;
+        let ok = false;
+        let whole = null;
+        try {
+          whole = drawWhole(gl, cv, () => (ok = apply(opts, phase, moving, target, hear)));
+          // uma leitura obriga a placa a responder: só assim se sabe que ela caiu
+          if (ok && whole === cv) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        } catch (err) {
+          if (!gl.isContextLost()) throw err;
+        }
+        if (gl.isContextLost()) {
+          falls++;
+          forget();
+          continue;
+        }
+        if (!ok) return false;
+        falls = 0;
+        const g = target.getContext('2d');
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'copy';
+        g.drawImage(whole, 0, 0);
+        g.restore();
+        return true;
       }
-      if (cv.width !== target.width) cv.width = target.width;
-      if (cv.height !== target.height) cv.height = target.height;
-      let ok = false;
-      const whole = drawWhole(cv.getContext('webgl2'), cv, () => (ok = apply(opts, phase, moving, target, hear)));
-      if (!ok) return;
-      const g = target.getContext('2d');
-      g.save();
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = 'copy';
-      g.drawImage(whole, 0, 0);
-      g.restore();
+      rest = performance.now() + Math.min(8000, 700 * 2 ** falls);
+      return false;
     },
     dispose() {
-      cv?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-      cv = apply = null;
-      lost = true;
+      forget();
+      gone = true;
     },
   };
 }

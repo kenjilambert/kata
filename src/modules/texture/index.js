@@ -1,6 +1,7 @@
 // Aba Textura: as formas do Kata bem pequenas, como pixel, redesenhando uma
 // imagem (ruído, degradê, foto ou câmera). Mesmo painel das outras abas:
 // Formato, Tema, Fonte, Textura, Distorção, Formas, Cores, Gerar paleta.
+import { fresh, freshTheme } from '../../core/shuffle.js';
 import { saveVector } from '../../core/vector.js';
 import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
@@ -749,9 +750,9 @@ export const textureModule = {
     function rollLucky() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       if (!own()) S.source = pick(['noise', 'noise', 'noise', 'gradient', ...(engine.canReact() ? ['reaction'] : [])]);
-      S.noise = pick(['cloud', 'cells', 'veins', 'grain']);
+      S.noise = fresh('ruido', ['cloud', 'cells', 'veins', 'grain']);
       S.scale = pick([1.5, 2.5, 3, 4, 6]);
-      S.mode = pick(['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'contour', 'contour', 'ink', 'ink']);
+      S.mode = fresh('textura', ['tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'contour', 'contour', 'ink', 'ink']);
       S.inks = pick([2, 3, 3, 4]);
       S.inkSlip = pick([0, 15, 30, 60]);
       S.inkAngle = pick([0, 15, 30, 45]);
@@ -762,7 +763,7 @@ export const textureModule = {
       S.edges = Math.random() < 0.15;
       S.cell = pick([5, 7, 9, 12, 16]);
       S.contrast = pick([100, 130, 160]);
-      S.dist = pick(['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror', 'drip']);
+      S.dist = fresh('distorcao', ['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror', 'drip']);
       S.reaction = pick(['spots', 'maze', 'coral', 'split']);
       S.sub = pick([0, 0, 1, 2]);
       S.detail = pick([30, 50, 70]);
@@ -777,7 +778,7 @@ export const textureModule = {
       if (S.mode === 'ink') S.cell = pick([7, 9, 12, 16, 20]);
       rollFinish(S);
       S.seed = 1 + Math.floor(Math.random() * 996);
-      if (Math.random() < 0.4) applyTheme(pick(themeKeys.filter((x) => x !== 'blank')), themes);
+      if (Math.random() < 0.4) applyTheme(freshTheme(themes), themes);
       presetSel = '';
       mine.clear();
       update();

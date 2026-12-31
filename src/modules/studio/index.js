@@ -1,5 +1,6 @@
 // Studio: fotos por baixo, efeitos em sequência por cima, nas cores e nas
 // formas do Kata. Mesmo painel das outras abas, com a lista de efeitos no meio.
+import { freshTheme, remember, stale } from '../../core/shuffle.js';
 import { saveVector as saveSvgFile } from '../../core/vector.js';
 import { track } from '../../core/usage.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
@@ -1992,10 +1993,10 @@ export const studioModule = {
         const made = makePoster(pickPoster(S.poster.id), { rnd: Math.random });
         const out = miniOf(made, w, h);
         if (!out || !src) break;
-        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.12;
+        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.12 - 0.5 * stale('poster', made.id);
         if (!best || score > best.score) best = { score, made };
       }
-      if (best) applyPoster(best.made);
+      if (best) (applyPoster(best.made), remember('poster', best.made.id));
     }
     // sorteia várias receitas, mede cada uma numa miniatura e fica com a melhor
     function lucky() {
@@ -2015,10 +2016,12 @@ export const studioModule = {
         const layers = overLayers(over);
         const out = eng.mini(w, h, { stack, layers });
         if (!out || !src) break;
-        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.08;
-        if (!best || score > best.score) best = { score, stack, layers };
+        const kind = stack.findLast((f) => !f.lock)?.id || '';
+        const score = scoreResult(out.data, src.data, w, h) + Math.random() * 0.08 - 0.5 * stale('studio', kind);
+        if (!best || score > best.score) best = { score, stack, layers, kind };
       }
       if (!best) return;
+      remember('studio', best.kind);
       S.stack = best.stack;
       S.layers = best.layers;
       // foto ainda inteira: às vezes o corte também entra no sorteio
@@ -2029,7 +2032,7 @@ export const studioModule = {
       }
       S.style = '';
       S.poster.id = '';
-      if (Math.random() < 0.35) applyTheme(themeKeys.filter((x) => x !== 'blank')[Math.floor(Math.random() * (themeKeys.length - 1))], themes);
+      if (Math.random() < 0.35) applyTheme(freshTheme(themes), themes);
       sel = Math.min(sel, S.layers.length - 1);
       openFx = S.stack.at(-1);
       update();

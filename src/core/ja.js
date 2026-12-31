@@ -2,7 +2,7 @@
 // "@chave" vale mais que o texto: é pra palavra inglesa com dois sentidos.
 // Termos: glossário com fonte (Blender, GIMP e Adobe em japonês). Revisão de nativo é bem-vinda.
 export default {"Opening…":"起動中…",
-"Try again":"もう一度試す",
+"Try again":"もう一度試す","This chart couldn't run on this device. Pick another one or try again.":"このグラフはこの端末で表示できませんでした。別のグラフを選ぶか、もう一度試してください。",
 "Timer":"タイマー",
 "Flip camera":"カメラを切り替え",
 "Save video":"動画を保存",
