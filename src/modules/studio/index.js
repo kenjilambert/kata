@@ -2526,8 +2526,10 @@ export const studioModule = {
       zoomWord.className = 'ph-view-z';
       zoomWord.title = tl('vFit');
       zoomWord.onclick = () => (Object.assign(view, { z: 1, x: 0, y: 0 }), paintView());
+      guidesBtn.title = tl('rlTitle');
       guidesBtn.setAttribute('aria-label', tl('rlTitle'));
       guidesBtn.classList.toggle('is-on', P.ruler || S.grid.on || thirds);
+      gearBtn.title = tl('pfTitle');
       gearBtn.setAttribute('aria-label', tl('pfTitle'));
       viewBar.replaceChildren(panels.menuBtn, iconBtn('stage', tl('stage'), goStage), iconBtn('minus', tl('vOut'), () => zoomView(0.8)), zoomWord, iconBtn('plus', tl('vIn'), () => zoomView(1.25)), guidesBtn, compareBtn(tl('vBefore')), iconBtn('reel', tl('reel'), goReel), clockBtn(), nodesBtn(), gearBtn);
       zoomWord.textContent = `${Math.round(view.z * 100)}%`;
@@ -6768,6 +6770,7 @@ export const studioModule = {
     document.addEventListener('fullscreenchange', onResize);
     const offStage = watchStage(stage, () => onResize());
     const offLang = onLangChange(() => {
+      rulers.rename();
       buildSidebar();
       update();
     });

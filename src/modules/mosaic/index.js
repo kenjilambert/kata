@@ -588,13 +588,14 @@ export const mosaicModule = {
     // a mesma estampa em tecido, papel e parede, na medida em cm
     let worn = '';
     let wornScene = null;
-    const wornSize = createSlider({ label: t('mosaicPrintWide'), min: PRINT_CM[0], max: PRINT_CM[1], step: 0.5, value: print.cm, formatValue: (v) => `${sayCm(v)} cm`, onChange: (v) => (setPrint({ cm: v }), wornScene?.size(v), cmSlider && (cmSlider.value = v), exportSection?.refresh()) });
+    const makeSize = () => createSlider({ label: t('mosaicPrintWide'), min: PRINT_CM[0], max: PRINT_CM[1], step: 0.5, value: print.cm, formatValue: (v) => `${sayCm(v)} cm`, onChange: (v) => (setPrint({ cm: v }), wornScene?.size(v), cmSlider && (cmSlider.value = v), exportSection?.refresh()) });
     const wornBox = document.createElement('div');
     wornBox.className = 'mo-worn';
-    const wornPick = createSegmented({
+    let wornSize = makeSize();
+    const makePick = () => createSegmented({
       label: t('mosaicWorn'),
       options: ['', ...SCENES].map((v) => ({ value: v, label: t('mosaicWorn_' + (v || 'flat')) })),
-      value: '',
+      value: worn,
       onChange: (v) => {
         worn = v;
         if (v && !wornScene) {
@@ -609,6 +610,13 @@ export const mosaicModule = {
         }
       },
     });
+    let wornPick = makePick();
+    function renameWorn() {
+      const [pick, size] = [makePick(), makeSize()];
+      wornPick.el.replaceWith(pick.el);
+      wornSize.el.replaceWith(size.el);
+      [wornPick, wornSize] = [pick, size];
+    }
     function paintWorn() {
       repeatPreview.hidden = !!worn;
       wornBox.hidden = !worn;
@@ -1360,6 +1368,7 @@ export const mosaicModule = {
     cleanupPaste = listenForPaste(window, { onImage: (file) => handleMaskImage(file) });
     cleanupLang = onLangChange(() => {
       resultTitle.textContent = t('mosaicResultTitle');
+      renameWorn();
       buildSidebar();
     });
   },

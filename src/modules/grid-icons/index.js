@@ -3422,6 +3422,12 @@ export const gridIconsModule = {
       gridEditToggleRow.el.textContent = t('fineControlLabelShort');
       gridEditToggleRow.el.setAttribute('aria-label', t('fineControlLabel'));
       gridEditToggleRow.el.title = t('fineControlLabel');
+      for (const [b, k] of [[regenerateRailButton, 'regenerateButton'], [variationsRailButton, 'variationsButton'], [luckyRailButton, 'luckyButton'], [saveRailButton, 'gallerySaveButton']]) {
+        b.title = t(k);
+        b.setAttribute('aria-label', t(k));
+      }
+      sayHints();
+      renderHistory();
       buildSidebar();
     });
   },

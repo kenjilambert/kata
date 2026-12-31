@@ -220,5 +220,6 @@ export function createRulers({ stage, wrap, S, P, tl, div, size, commit, can, sn
       drawRuler(left, 'y', g);
     });
   });
-  return { paint, say, clear: () => ((S.gd = null), paint(true), commit()) };
+  const rename = () => [top, left].forEach((c) => (c.title = tl('rlTip')));
+  return { paint, say, rename, clear: () => ((S.gd = null), paint(true), commit()) };
 }
