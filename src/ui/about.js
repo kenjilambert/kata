@@ -5,6 +5,7 @@ import { installButton } from './install.js';
 import { isDesktop } from '../core/desktop.js';
 import { usesCookies, askCookies } from './cookies.js';
 import { askGuide, guideLabel } from './guide.js';
+import { langMenu } from './langMenu.js';
 import { openSettings, settingsLabel } from './settings.js';
 import { VERSION } from '../generated/version.js';
 
@@ -118,7 +119,7 @@ function build(cls, onOpening, onCookies, onGuide, onSettings) {
   }
   // no computador o convite é o programa; em tablet, o atalho na tela de início
   const touch = matchMedia('(pointer: coarse)').matches;
-  box.append(version, last, when, ...(touch ? [install] : []), by, mail); // o resto mora no menu do Kata (ui/mainMenu.js)
+  box.append(langMenu(), version, last, when, ...(touch ? [install] : []), by, mail); // o resto mora no menu do Kata (ui/mainMenu.js)
   return box;
 }
 

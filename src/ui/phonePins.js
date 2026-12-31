@@ -1,7 +1,7 @@
 // Câmera e Studio sempre à vista no celular: dois botões fixos no canto de baixo,
 // ao alcance do dedão, em qualquer aba. Também abre, grande, o menu de modos; no pé dele
 // ficam a Galeria e o idioma, que se usam bem menos.
-import { t, onLangChange, words, langNow, LANGS } from '../core/i18n.js';
+import { t, onLangChange, words, langNow, setLang, LANGS } from '../core/i18n.js';
 import { openTab } from '../core/gallery.js';
 import { openAccount, dressAccountButton, PERSON } from './accountSheet.js';
 import { openFind, findLabel } from './command.js';
@@ -85,7 +85,7 @@ export function dressModePanel(panel, logo, close) {
     b.dataset.lang = id;
     b.textContent = short;
     b.setAttribute('aria-label', name);
-    b.addEventListener('click', () => document.querySelector(`.lang-button[lang^="${id}"]`)?.click());
+    b.addEventListener('click', () => setLang(id));
     langs.append(b);
   }
   const paint = () => {

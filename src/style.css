@@ -358,51 +358,14 @@ body {
   width: 28px;
 }
 
-.lang-switcher {
-  /* fica de fora da pílula centralizada, sempre no canto — .brand não
-     ocupa mais espaço no fluxo normal do header (position:absolute), esse
-     margin-left:auto é o que continua empurrando o seletor de idioma pro
-     canto direito sozinho. */
-  margin-left: auto;
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 2px;
-}
-
-.lang-button {
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  padding: 6px 8px;
-  /* alvo de toque: WCAG 2.5.8 pede pelo menos 24x24px; com só o padding o
-     botão ficava em ~26px aqui e 22px no mobile. */
-  min-height: 32px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  cursor: pointer;
-  position: relative;
-  transition: color var(--dur-quick) ease, transform var(--dur-quick) var(--ease-smooth);
-}
-
-.lang-button.active {
-  color: var(--on-accent);
-}
-
 /* o fundo da opção marcada é uma peça só, que escorrega de uma pra outra
    (slidePill em ui/motion.js). Mora atrás do texto de todas elas: por isso o
    isolation na fileira e nada de transform parado nos botões. */
-.lang-switcher,
 .gi-stage-tabs,
 .segmented-row,
 .gl-filters {
   isolation: isolate;
 }
-.lang-button.active::before,
 .gi-stage-tabs-input:checked + .gi-stage-tabs-label::before,
 .segmented-option.active::before,
 .gl-filter.is-active::before {
@@ -413,9 +376,6 @@ body {
   border-radius: inherit;
   background: var(--pill, var(--accent));
   pointer-events: none;
-}
-.lang-button.active::before {
-  --pill: var(--accent-2);
 }
 .gl-filter.is-active::before {
   --pill: var(--gl-c, var(--text));
@@ -1056,7 +1016,7 @@ body {
 }
 
 .frame-picker-tile.active {
-  /* mesmo estilo da opção marcada no seletor de idioma (.lang-button.active)
+  /* mesmo estilo da opção marcada no seletor de idioma
      — fundo azul cheio, não um vermelho fraco. */
   border-color: var(--accent-2);
   color: var(--on-accent);
@@ -2988,19 +2948,6 @@ body {
     gap: 8px;
   }
 
-  /* PT/EN nunca encolhe */
-  .lang-switcher {
-    flex-shrink: 0;
-    margin-left: 0;
-    gap: 1px;
-  }
-
-  .lang-button {
-    padding: 4px 10px;
-    font-size: 11px;
-    min-height: 28px;
-  }
-
   .module-content {
     padding: 12px;
   }
@@ -4142,10 +4089,6 @@ body {
   flex-shrink: 0;
 }
 
-.header-side .lang-switcher {
-  margin-left: 0;
-}
-
 .gallery-button {
   display: inline-flex;
   align-items: center;
@@ -4507,9 +4450,9 @@ body {
   .has-tip > :is(.mode-goo, .mode-icon-tip) { display: block; }
   .has-tip > .mode-goo { inset: 0 calc(-1 * var(--side)); z-index: -2; }
   .has-tip > .mode-goo i { inset: 0 var(--side); }
-  .has-tip:not(.lang-button)::before { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--disc); opacity: 0; }
+  .has-tip::before { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--disc); opacity: 0; }
   .has-tip:not(.is-quiet):is(:hover, :focus-visible) { z-index: 2; border-color: transparent; }
-  .has-tip:not(.is-quiet, .lang-button):is(:hover, :focus-visible)::before { opacity: 1; }
+  .has-tip:not(.is-quiet):is(:hover, :focus-visible)::before { opacity: 1; }
   .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-goo { opacity: 1; transition-delay: 0s; }
   .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-goo i { transform: scale(1.24); }
   .has-tip:not(.is-quiet):is(:hover, :focus-visible) > .mode-icon-tip,
@@ -4521,10 +4464,6 @@ body {
   .studio-button.has-tip { --side: 20px; --disc: var(--accent); }
   .camera-button.has-tip { --disc: var(--accent-2); }
   .gallery-button.active:not(.studio-button) { --disc: var(--text); }
-  /* o azul do idioma marcado mora atrás da fileira: aqui só a pílula, sem o disco */
-  .lang-button.has-tip { isolation: auto; }
-  .lang-button.has-tip > .mode-goo { z-index: 1; }
-  .lang-button.has-tip > .mode-goo i { display: none; }
   /* a gota passa por cima do painel */
   .header-side:has(.has-tip:is(:hover, :focus-visible)) { z-index: 45; }
 }
@@ -5953,7 +5892,7 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   /* na Galeria não há ferramentas: ele ocupa a faixa toda */
   body:not(.studio-phone, .phone-ui) .phone-pins { left: 0; }
   body:not(.studio-phone, .phone-ui) .pin { flex: 1; grid-auto-flow: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
-  body:not(.studio-phone, .phone-ui) :is(.lang-switcher, #module-tab-studio) { display: none; }
+  body:not(.studio-phone, .phone-ui) #module-tab-studio { display: none; }
   .gl-page { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
   /* menu de modos: o Studio grande em cima, Galeria e idioma no pé */
@@ -6776,7 +6715,7 @@ body:has(.is-noding) .cookie-card { display: none; }
 }
 .site-foot .foot-version { color: var(--text); font-weight: 600; }
 :is(.site-foot, .mode-about) :is(.foot-version, .foot-last) { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.site-foot button:not(.foot-use, .foot-install) { margin-right: auto; }
+.site-foot > button:not(.foot-use, .foot-install) { margin-right: auto; }
 .site-foot a, .site-foot button, .mode-about a, .mode-about button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .site-foot a, .site-foot button { height: 28px; line-height: 28px; }
 :is(.site-foot, .mode-about) :is(a, button):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -8129,7 +8068,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 :root:lang(ja) .st-tab span { text-overflow: clip; overflow: visible; }
 :root:lang(ja) .segmented-tiles .segmented-option { font-size: 10.5px; letter-spacing: -0.03em; font-feature-settings: "palt"; }
 :root:lang(ja) .segmented-option { letter-spacing: -0.04em; }
-.lang-button[lang="ja"], .mode-langs [data-lang="ja"], .opening-langs [data-lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
+.mode-langs [data-lang="ja"], .opening-langs [data-lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
 /* palavra comprida cabe no quadro do menu, no celular em japonês */
 @media (max-width: 768px) {
   :root:lang(ja) .mode-tile .mode-tile-name { font-size: 13px; letter-spacing: -0.03em; }
@@ -8521,9 +8460,44 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
 @media (prefers-reduced-motion: reduce) { .km-panel { animation: none; } .km-down { transition: none; } }
 .is-figma .save-button { display: none; }
 /* telas do meio: idioma e atalhos ficam só dentro do menu, e os modos andam pro lado */
-@media (min-width: 769px) and (max-width: 1400px) { .header-side :is(.lang-switcher, #keys-button) { display: none; } }
+@media (min-width: 769px) and (max-width: 1400px) { #keys-button { display: none; } }
 
 /* ---- configurações da interface (core/uiPrefs.js) ---- */
 .is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 @media (min-width: 769px) and (max-width: 899px) { .account-button .account-name { display: none; } .account-button.has-name { width: 38px; padding: 0; } }
 .no-own-cursor .custom-cursor { display: none; }
+/* na conta aberta o botão é azul com letra preta: o disco do hover também é azul */
+.account-button.is-in.has-tip { --disc: var(--accent-2); }
+/* botão com o nome já escrito: sem gota repetindo, quem responde é o contorno */
+@media (hover: hover) and (min-width: 900px) {
+  .account-button.has-name > :is(.mode-goo, .mode-icon-tip) { display: none; }
+  .account-button.has-name.has-tip::before { display: none; }
+  .account-button.has-name.has-tip:is(:hover, :focus-visible) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+}
+@media (hover: hover) and (min-width: 1240px) {
+  .studio-button.has-tip::before { display: none; }
+  .studio-button.has-tip:is(:hover, :focus-visible) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+}
+@media (hover: hover) and (min-width: 1501px) {
+  .save-button > :is(.mode-goo, .mode-icon-tip) { display: none !important; }
+  .save-button.has-tip::before { display: none; }
+  .save-button.has-tip:is(:hover, :focus-visible) { border-color: var(--accent-2); box-shadow: 0 0 0 1px var(--accent-2); }
+}
+@media (hover: hover) and (min-width: 1600px) {
+  #module-tab-gallery.has-tip::before { display: none; }
+  #module-tab-gallery.has-tip:is(:hover, :focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+}
+
+/* a língua, no canto de baixo à esquerda (ui/langMenu.js) */
+.foot-lang { position: relative; flex: none; }
+.site-foot:has(.foot-lang-now[aria-expanded='true']) { z-index: 70; }
+.site-foot .foot-lang-now { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--panel); color: var(--text); font-size: 13px; font-weight: 700; line-height: 1; }
+.foot-lang-now svg:first-child { color: var(--accent-2); }
+.site-foot .foot-lang-now:hover, .foot-lang-now[aria-expanded='true'] { border-color: var(--accent-2); color: var(--text); text-decoration: none; }
+.foot-lang-now:focus-visible, .foot-lang-list button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* sempre pra cima e colada no botão: aqui o lugar é fixo, não o que o popover mede */
+.foot-lang-list { position: absolute !important; inset: auto auto calc(100% + 6px) 0 !important; width: 100% !important; z-index: 70; box-sizing: border-box; display: grid; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
+.foot-lang-list[hidden] { display: none; }
+.site-foot .foot-lang-list button { height: 34px; padding: 0; border-radius: 10px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 34px; text-align: center; }
+.site-foot .foot-lang-list button:hover { background: color-mix(in srgb, var(--text) 14%, transparent); text-decoration: none; }
+.site-foot .foot-lang-list button.active { background: var(--accent-2); color: var(--bg); }

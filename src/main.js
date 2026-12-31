@@ -17,7 +17,7 @@ import { mountAbout } from './ui/about.js';
 import { dressTip } from './ui/tip.js';
 import { renderDynamicLogo, renderMirrorLogo, renderSoundLogo, renderIllusionLogo, renderTextureLogo, renderStudioLogo, renderCameraLogo, irisSvg, renderGradientLogo, renderDataLogo, renderTypeLogo, renderGalleryLogo } from './ui/dynamicLogo.js';
 import { renderObjectLogo } from './ui/objectLogo.js';
-import { t, setLang, onLangChange, readStoredLang, LANGS, pick, langNow, readyLang } from './core/i18n.js';
+import { t, onLangChange, readStoredLang, pick, langNow, readyLang } from './core/i18n.js';
 import { showToast } from './ui/toast.js';
 import { setTabNavigator, noteTab } from './core/gallery.js';
 import { watchGallery } from './core/folder.js';
@@ -25,7 +25,6 @@ import { openShortcuts, listenHelpKey, shortcutsLabel } from './ui/shortcuts.js'
 import { initWhy } from './ui/why.js';
 import { initFind, openFind, findLabel, listenRightClick } from './ui/command.js';
 import { initDropToStudio } from './ui/dropToStudio.js';
-import { slidePill } from './ui/motion.js';
 import { isDesktop } from './core/desktop.js';
 import { track, trackTab } from './core/usage.js';
 import { initCookies } from './ui/cookies.js';
@@ -159,7 +158,6 @@ const MODULES = [
 ];
 
 const logoEl = document.getElementById('app-logo');
-const langSwitcherEl = document.getElementById('lang-switcher');
 
 // mesmo SVG do logo do header vira o favicon — mesma composição gerada
 // (seed nova a cada carregamento/troca de módulo), só reaproveitada como
@@ -362,29 +360,6 @@ mountMainMenu(document.getElementById('kata-menu'), { opening: () => openOpening
 accountButton.addEventListener('click', openAccount);
 initAccountSheet();
 initAccount();
-
-function renderLangSwitcher() {
-  const before = [...langSwitcherEl.children].findIndex((b) => b.classList.contains('active'));
-  langSwitcherEl.innerHTML = '';
-  LANGS.forEach(([lang, short, name]) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'lang-button';
-    btn.textContent = short;
-    dressTip(btn, name);
-    btn.setAttribute('aria-label', name);
-    btn.classList.toggle('active', lang === langNow());
-    btn.setAttribute('aria-pressed', String(lang === langNow()));
-    btn.setAttribute('lang', lang === 'pt' ? 'pt-BR' : lang);
-    btn.addEventListener('click', () => setLang(lang));
-    langSwitcherEl.appendChild(btn);
-  });
-  const [from, to] = [before, LANGS.findIndex(([l]) => l === langNow())].map((i) => langSwitcherEl.children[i]);
-  slidePill(from, to);
-}
-
-renderLangSwitcher();
-onLangChange(renderLangSwitcher);
 
 const app = document.getElementById('app');
 const moduleTabsSlot = document.getElementById('module-tabs-slot');

@@ -1,7 +1,7 @@
 // Menu principal do Kata: o logo no canto do topo abre tudo que é do arquivo e
 // do programa (abrir, salvar, exportar, idioma, ajuda). O que é da peça continua
 // no painel; aqui mora o que a pessoa procura e não sabia onde estava.
-import { words, onLangChange, langNow, setLang, LANGS, pick, dateLang } from '../core/i18n.js';
+import { words, onLangChange, langNow, pick, dateLang } from '../core/i18n.js';
 import { isDesktop, getPiece } from '../core/desktop.js';
 import { isFigma } from '../core/figma.js';
 import { allWork } from '../core/work.js';
@@ -104,8 +104,7 @@ function items() {
       { name: findLabel(), keys: ['Ctrl', 'K'], run: openFind },
     ].filter(Boolean) },
     { name: tl('set'), sub: async () => [
-      ...LANGS.map(([id, , name]) => ({ name, lang: id, on: id === langNow(), run: () => setLang(id) })),
-      ...(await settingsPages()).map((p, i) => ({ name: p.name, run: () => openSettings(p.id), gap: !i, ...(i ? {} : { keys: ['Ctrl', ','] }) })),
+      ...(await settingsPages()).map((p, i) => ({ name: p.name, run: () => openSettings(p.id), ...(i ? {} : { keys: ['Ctrl', ','] }) })),
       { name: actionName('open'), keys: ['?'], run: openShortcuts, gap: true },
       usesCookies && { name: 'Cookies', run: askCookies },
     ].filter(Boolean) },
