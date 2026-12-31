@@ -1,4 +1,4 @@
-// A janela de configurações do Studio e o menu da ruler e das guides.
+// A janela de configurações (ui/settings.js abre de qualquer aba) e o menu da ruler e das guides.
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createSlider } from '../../ui/controls/slider.js';
@@ -13,13 +13,14 @@ const el = (tag, cls, ...kids) => {
   return e;
 };
 const hint = (text) => el('p', 'control-hint', text);
-let page = 'size';
+let page = 'kata';
 
-export function openPrefs({ prefs, tl, effects, midi, keysList }) {
+export function openPrefs({ prefs, tl, effects, midi, keysList, general, page: start, onLang }) {
   document.querySelector('dialog.ph-prefs')?.close();
+  if (start) page = start;
   const { P, set } = prefs;
   const d = el('dialog', 'ph-prefs');
-  d.setAttribute('aria-label', tl('pfTitle'));
+  const head = el('h2', '');
   const body = el('div', 'ph-prefs-body');
   const on = (k, word) => createToggleSwitch({ label: tl(word), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
   const one = (k, word, list) => createSegmented({ label: tl(word), options: list.map((v) => ({ value: v, label: tl(`pf_${v}`) })), value: P[k], onChange: (v) => (set(k, v), draw()) }).el;
@@ -30,7 +31,9 @@ export function openPrefs({ prefs, tl, effects, midi, keysList }) {
     i.addEventListener('input', () => set(k, i.value));
     return el('label', 'ph-prefs-ink', el('span', 'control-label', tl(word)), i);
   };
+  let list = typeof effects === 'function' ? null : effects;
   const PAGES = {
+    kata: () => general.rows(d),
     size: () => [
       one('unit', 'pfUnit', UNITS),
       ...(['px', '%'].includes(P.unit) ? [] : [bar('dpi', 'pfDpi', 1, ' dpi', 300)]),
@@ -54,9 +57,9 @@ export function openPrefs({ prefs, tl, effects, midi, keysList }) {
       bar('nudge', 'pfNudge', 0.1, ' px', 1), bar('big', 'pfBig', 1, '×', 10), bar('turn', 'pfTurn', 1, '°', 15),
       createButton({ label: tl('pfKeys'), onClick: () => (d.close(), keysList()) }).el,
     ],
-    fx: () => [
+    fx: () => !list ? (effects().then((l) => ((list = l), d.open && page === 'fx' && draw()), () => {}), [hint(tl('pfWait'))]) : [
       hint(tl('pfSlotsHint')),
-      ...P.slots.map((id, i) => createSelect({ label: tl('pfSlot').replace('{n}', i + 1), options: [{ value: '', label: tl('pfNone') }, ...effects], value: id, onChange: (v) => set('slots', P.slots.map((x, k) => (k === i ? v : x))) }).el),
+      ...P.slots.map((id, i) => createSelect({ label: tl('pfSlot').replace('{n}', i + 1), options: [{ value: '', label: tl('pfNone') }, ...list], value: id, onChange: (v) => set('slots', P.slots.map((x, k) => (k === i ? v : x))) }).el),
     ],
     midi: () =>
       midi.can()
@@ -82,32 +85,43 @@ export function openPrefs({ prefs, tl, effects, midi, keysList }) {
           ]
         : [hint(tl('pfMidiCant')), hint(tl('pfOther'))],
   };
+  // só no toque: sem mouse, teclado nem MIDI, as páginas deles não servem
+  if (!matchMedia('(any-pointer: fine)').matches) {
+    delete PAGES.hand;
+    if (!midi.can()) delete PAGES.midi;
+  }
+  if (!PAGES[page]) page = 'kata';
   let note = '';
+  const foot = el('div', 'ob-dock-row');
   const tabs = el('div', 'ph-prefs-tabs');
   tabs.setAttribute('role', 'tablist');
   function draw() {
     const top = body.scrollTop;
     const at = document.activeElement?.getAttribute?.('aria-label') || document.activeElement?.textContent;
     tabs.replaceChildren(...Object.keys(PAGES).map((k) => {
-      const b = el('button', 'ph-prefs-tab', tl('pf_' + k));
+      const b = el('button', 'ph-prefs-tab', k === 'kata' ? general.name() : tl('pf_' + k));
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(k === page));
       b.addEventListener('click', () => ((page = k), draw(), (body.scrollTop = 0), tabs.querySelector('[aria-selected=true]').focus()));
       return b;
     }));
-    body.replaceChildren(...PAGES[page]());
+    head.textContent = general.title();
+    d.setAttribute('aria-label', general.title());
+    foot.replaceChildren(
+      createButton({ label: tl('pfReset'), onClick: () => (page === 'kata' ? general.reset() : prefs.reset(), draw()) }).el,
+      createButton({ label: tl('pfDone'), variant: 'primary', onClick: shut }).el
+    );
+    body.replaceChildren(...(page === 'kata' ? [] : [hint(tl('pfOnly'))]), ...PAGES[page]());
     body.scrollTop = top;
     if (at) [...d.querySelectorAll('button, [role=slider], [role=switch], [role=radio]')].find((b) => (b.getAttribute('aria-label') || b.textContent) === at)?.focus({ preventScroll: true });
   }
   const shut = () => !d.inert && leave(d, d, () => d.close());
-  d.append(
-    el('h2', '', tl('pfTitle')), tabs, body,
-    el('div', 'ob-dock-row', createButton({ label: tl('pfReset'), onClick: () => (prefs.reset(), draw()) }).el, createButton({ label: tl('pfDone'), variant: 'primary', onClick: shut }).el)
-  );
+  d.append(head, tabs, body, foot);
+  const quiet = onLang(() => draw());
   d.addEventListener('click', (e) => e.target === d && shut());
   d.addEventListener('cancel', (e) => (e.preventDefault(), shut()));
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => (quiet(), d.remove()));
   draw();
   document.body.append(d);
   d.showModal();

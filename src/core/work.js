@@ -100,10 +100,20 @@ export const wasReloaded = () => {
   const how = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type;
   return how === 'reload' || how === 'back_forward' || !!globalThis.document?.wasDiscarded;
 };
+const LEFT = 'kata-last-tab';
 export const rememberTab = (id) => {
   try {
     sessionStorage.setItem(TAB, id);
+    localStorage.setItem(LEFT, id);
   } catch {}
+};
+/** A última aba usada, mesmo de outro dia (Configurações: abrir onde eu parei). */
+export const leftAt = () => {
+  try {
+    return localStorage.getItem(LEFT);
+  } catch {
+    return null;
+  }
 };
 export const lastTab = () => {
   try {

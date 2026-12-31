@@ -4318,23 +4318,19 @@ body {
 }
 
 /* ---------- menu de modos (ui/module-switcher.js) ----------
-   Um botão com o logo e o nome da aba aberta. Aberto: os outros modos saem
-   de trás dele como ícones (um de cada lado, em tela larga) e a grade 3×3
-   com os nomes desce embaixo. */
-.mode-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mode-side {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* o modo aberto, marcado no lugar dele */
-.mode-icon.is-open .mode-ico { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent-2); }
+   Um botão com o logo e o nome da aba aberta, sempre no meio da tela. Aberto:
+   os outros modos saem de trás dele como ícones, metade de cada lado, e a
+   grade com os nomes desce embaixo. */
+.mode-nav { position: relative; }
+.mode-side { position: absolute; top: 50%; z-index: -1; display: flex; align-items: center; transform: translateY(-50%); visibility: hidden; transition: visibility 0s 0.2s; }
+.mode-side.is-left { right: calc(100% + 6px); }
+.mode-side.is-right { left: calc(100% + 6px); }
+.mode-nav.open .mode-side { visibility: visible; transition-delay: 0s; }
+.mode-side .mode-icon { width: var(--slot, 50px); opacity: 0; transform: translateX(calc((var(--d, 0) + 1) * -36px)) scale(0.4); transition: transform 0.2s ease-in, opacity 0.12s ease-in; }
+.mode-side.is-left .mode-icon { transform: translateX(calc((var(--d, 0) + 1) * 36px)) scale(0.4); }
+.mode-nav.open .mode-side .mode-icon { opacity: 1; transform: none; transition: transform 0.42s var(--ease-expressive) calc(var(--d, 0) * 28ms), opacity 0.16s ease calc(var(--d, 0) * 28ms); }
+.mode-icon[hidden] { display: none; }
+.mode-side .mode-icon .mode-ico { width: min(44px, calc(var(--slot, 50px) - 2px)); height: min(44px, calc(var(--slot, 50px) - 2px)); }
 
 .mode-trigger {
   display: flex;
@@ -4412,9 +4408,8 @@ body {
   height: 24px;
 }
 
-/* ícones dos lados: sempre à vista (mostram que existem outros modos). A área
-   de clique não muda de tamanho; quem cresce é o desenho. A entrada, saindo de
-   trás do botão, roda uma vez só, ao abrir o site (.intro). */
+/* ícones dos lados: saem de trás do botão quando o menu abre. A área de clique
+   não muda de tamanho; quem cresce é o desenho. */
 .mode-icon {
   position: relative;
   display: grid;
@@ -4441,18 +4436,6 @@ body {
   background: var(--panel);
   transition: transform 0.35s var(--ease-expressive), background-color 0.2s ease;
 }
-.mode-nav.intro .mode-icon {
-  animation: mode-icon-in 0.5s var(--ease-expressive) both;
-  animation-delay: calc(var(--d, 1) * 45ms + 150ms);
-}
-
-@keyframes mode-icon-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(var(--d, 1) * -50px)) scale(0.4);
-  }
-}
-
 .mode-icon:not(.is-quiet):is(:hover, :focus-visible, .is-linked) .mode-ico {
   transform: scale(1.14);
   background: var(--bg);
@@ -4700,25 +4683,10 @@ body {
 @media (min-width: 769px) and (max-height: 690px) {
   .mode-panel { width: 720px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* largura fixa: um nome mais curto ou mais comprido não empurra os ícones */
-@media (min-width: 1200px) {
-  .mode-trigger {
-    width: 172px;
-  }
-  [lang^=ja] .mode-trigger { width: 196px; }
-  .mode-trigger .mode-chevron {
-    margin-left: auto;
-  }
-}
-
-/* sem largura pros ícones do lado: fica só o botão e a grade */
-@media (max-width: 1199px) {
-  .mode-side {
-    display: none;
-  }
-  .mode-nav {
-    display: block;
-  }
+/* no celular fica só o botão e a grade */
+@media (max-width: 768px) {
+  .mode-side { display: none; }
+  .mode-nav { display: block; }
 }
 
 @media (max-width: 768px) {
@@ -7563,7 +7531,7 @@ html:not(.custom-cursor-active) body.is-splitting-h * { cursor: row-resize !impo
 .ph-numw span { color: var(--accent-2); font-size: 12px; font-weight: 700; }
 .ph-numw small { color: var(--text-muted); font-size: 11px; }
 .ph-num { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ph-prefs { width: min(520px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); box-sizing: border-box; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg, 16px); background: var(--panel); color: var(--text); animation: modal-in var(--dur-fast) var(--ease-smooth); }
+.ph-prefs { width: min(620px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); box-sizing: border-box; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg, 16px); background: var(--panel); color: var(--text); animation: modal-in var(--dur-fast) var(--ease-smooth); }
 .ph-prefs[open] { display: flex; flex-direction: column; gap: 18px; }
 .ph-prefs::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); animation: overlay-in var(--dur-fast) ease; }
 .ph-prefs h2 { margin: 0; font-size: 28px; line-height: 1; }
@@ -8554,4 +8522,8 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
 .is-figma .save-button { display: none; }
 /* telas do meio: idioma e atalhos ficam só dentro do menu, e os modos andam pro lado */
 @media (min-width: 769px) and (max-width: 1400px) { .header-side :is(.lang-switcher, #keys-button) { display: none; } }
-@media (min-width: 1240px) and (max-width: 1400px) { .app-header .brand { left: calc(50% - 74px); } }
+
+/* ---- configurações da interface (core/uiPrefs.js) ---- */
+.is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+@media (min-width: 769px) and (max-width: 899px) { .account-button .account-name { display: none; } .account-button.has-name { width: 38px; padding: 0; } }
+.no-own-cursor .custom-cursor { display: none; }

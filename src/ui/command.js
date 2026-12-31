@@ -7,6 +7,7 @@ import { leave } from './motion.js';
 import { offDialog } from './offDialog.js';
 import { isDesktop } from '../core/desktop.js';
 import { keepProject, askProject, projectWord } from './projectRow.js';
+import { openSettings, settingsLabel } from './settings.js';
 import { EFFECT_WORDS, CHART_WORDS, PLACE_WORDS, STUDIO_TOOLS, alike } from '../core/nicknames.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { macKeys } from '../core/keys.js';
@@ -242,7 +243,7 @@ export function openFind() {
   closeMenu?.();
   const groups = [
     [tl('modes'), modesOf().map((m) => ({ ...m, run: () => openTab(m.id) }))],
-    [tl('doing'), [...doable(), ...(currentActions()?.tools?.() || []), ...studioTools(), { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
+    [tl('doing'), [...doable(), ...(currentActions()?.tools?.() || []), ...studioTools(), { name: settingsLabel(), keys: ['Ctrl', ','], run: () => openSettings(), words: 'preferencias preferences ajustes config idioma language transparencia cursor 設定' }, { name: tl('keys'), keys: ['?'], run: openShortcuts }]],
     [tl('here'), controlsHere()],
     // só aparecem depois de escrever: são dezenas
     [tl('charts'), [], true],

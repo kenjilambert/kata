@@ -5,6 +5,7 @@ import { installButton } from './install.js';
 import { isDesktop } from '../core/desktop.js';
 import { usesCookies, askCookies } from './cookies.js';
 import { askGuide, guideLabel } from './guide.js';
+import { openSettings, settingsLabel } from './settings.js';
 import { VERSION } from '../generated/version.js';
 
 const MAIL = 'kenjilambert@gmail.com';
@@ -21,6 +22,7 @@ const ICON = {
   what: svg('M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM6.7 3h2.6v2.6H6.7ZM6.7 7h2.6v6H6.7Z'),
   guide: svg('M1 0h3v1h11l-3 4 3 4H4v7H1Z'),
   opening: svg('M2 0 15 8 2 16Z'),
+  set: svg('M0 2h7V0h4v2h5v3h-5v2H7V5H0ZM0 11h3V9h4v2h9v3H7v2H3v-2H0Z'),
   install: svg('M6.5 0h3v5H14l-6 6.5L2 5h4.5ZM1 13h14v3H1Z'),
   mail: svg('M0 2h16L8 8.6ZM0 4.6l8 6.6 8-6.6V14H0Z'),
 };
@@ -39,7 +41,7 @@ const group = (cls, ...items) => {
   return g;
 };
 
-function build(cls, onOpening, onCookies, onGuide) {
+function build(cls, onOpening, onCookies, onGuide, onSettings) {
   const box = document.createElement('footer');
   box.className = cls;
   // a versão leva pro que mudou; no programa é só texto
@@ -101,11 +103,14 @@ function build(cls, onOpening, onCookies, onGuide) {
     const guide = document.createElement('button');
     guide.type = 'button';
     guide.addEventListener('click', onGuide);
-    const name = () => (guide.textContent = guideLabel());
+    const set = document.createElement('button');
+    set.type = 'button';
+    set.addEventListener('click', onSettings);
+    const name = () => ((guide.textContent = guideLabel()), (set.textContent = settingsLabel()));
     name();
     onLangChange(name);
     box.append(
-      group('foot-help', row(what, ICON.what, 'is-blue'), row(guide, ICON.guide, 'is-red'), row(opening, ICON.opening, 'is-red'), row(install, ICON.install, 'is-blue')),
+      group('foot-help', row(set, ICON.set, 'is-blue'), row(what, ICON.what, 'is-blue'), row(guide, ICON.guide, 'is-red'), row(opening, ICON.opening, 'is-red'), row(install, ICON.install, 'is-blue')),
       row(mail, ICON.mail, 'is-mail'),
       group('foot-fine', version, by, last, group('foot-legal', priv, use)),
     );
@@ -119,5 +124,5 @@ function build(cls, onOpening, onCookies, onGuide) {
 
 export function mountAbout(panel, openOpening, closeMenu) {
   document.body.append(build('site-foot', openOpening, askCookies));
-  panel?.append(build('mode-about', () => (closeMenu(), openOpening()), () => (closeMenu(), askCookies()), () => (closeMenu(), askGuide())));
+  panel?.append(build('mode-about', () => (closeMenu(), openOpening()), () => (closeMenu(), askCookies()), () => (closeMenu(), askGuide()), () => (closeMenu(), openSettings())));
 }

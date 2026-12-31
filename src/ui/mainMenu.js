@@ -11,6 +11,7 @@ import { macKeys } from '../core/keys.js';
 import { currentActions, openShortcuts, toggleFullscreen, actionName } from './shortcuts.js';
 import { keepProject, keepProjectAs, canKeepAs, askProject, projectWord } from './projectRow.js';
 import { openFind, findLabel } from './command.js';
+import { settingsPages, openSettings } from './settings.js';
 import { askGuide, guideLabel } from './guide.js';
 import { usesCookies, askCookies } from './cookies.js';
 import { openAccount } from './accountSheet.js';
@@ -97,13 +98,14 @@ function items() {
     { name: tl('edit'), gap: true, sub: () => [
       a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo },
       a.redo && { name: actionName('redo'), keys: ['Ctrl', 'Shift', 'Z'], run: a.redo },
-      a.lucky && { name: actionName('lucky'), keys: a.handSpace ? ['Shift', 'L'] : [actionName('space')], run: a.lucky },
+      a.lucky && { name: actionName('lucky'), keys: a.handSpace ? ['Shift', 'L'] : [actionName('spaceKey')], run: a.lucky },
       a.pause && { name: actionName('pause'), keys: ['P'], run: a.pause },
       a.stage && { name: actionName('fullscreen'), keys: ['F'], run: () => toggleFullscreen(a.stage()) },
       { name: findLabel(), keys: ['Ctrl', 'K'], run: openFind },
     ].filter(Boolean) },
-    { name: tl('set'), sub: () => [
+    { name: tl('set'), sub: async () => [
       ...LANGS.map(([id, , name]) => ({ name, lang: id, on: id === langNow(), run: () => setLang(id) })),
+      ...(await settingsPages()).map((p, i) => ({ name: p.name, run: () => openSettings(p.id), gap: !i, ...(i ? {} : { keys: ['Ctrl', ','] }) })),
       { name: actionName('open'), keys: ['?'], run: openShortcuts, gap: true },
       usesCookies && { name: 'Cookies', run: askCookies },
     ].filter(Boolean) },

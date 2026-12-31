@@ -3,6 +3,7 @@
 // troca de modo; dentro de cada aba nada usa esta mancha.
 
 // Bayer 8x8
+import { isCalm } from '../core/uiPrefs.js';
 const BAYER = (() => {
   let m = [[0]];
   for (let k = 0; k < 3; k++) {
@@ -72,7 +73,7 @@ export function createDitherCover(area) {
   return {
     /** Cobre a tela atual. Resolve com tudo escondido. */
     async hide(toRight) {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return;
+      if (isCalm() || document.hidden) return;
       if (cv.isConnected) {
         // clicou de novo no meio da revelada: volta a cobrir de onde estava
         const from = shown;

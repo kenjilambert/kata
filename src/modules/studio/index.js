@@ -90,7 +90,8 @@ import { LIGHT, STYLE, CROPS, zeros, newLayer } from './layer.js';
 import { MASK, WARPS, toLayer, maskForLayer, packMask } from './place.js';
 import { createHandles, turn, inside, snapFrame, fitFrame } from './handles.js';
 import { createPrefs, paintBack, cleanGuides, showUnit, fromUnit } from './prefs.js';
-import { openPrefs, createGuidesMenu } from './prefsPanel.js';
+import { createGuidesMenu } from './prefsPanel.js';
+import { openSettings, lendSettings } from '../../ui/settings.js';
 import { createRulers } from './rulers.js';
 import { createGhost } from './ghost.js';
 import { createMidi } from './midi.js';
@@ -3621,8 +3622,9 @@ export const studioModule = {
         [tl('kyFx'), [...P.slots.map((id, i) => id && [[String(i + 1)], nm(FX[id].n)]).filter(Boolean), [['Shift', '0'], tl('kyOff')], [['Shift', 'E'], tl('reel')], [['Ctrl', 'K'], tl('kyMore')]]],
       ];
     };
+    const takeBack = lendSettings(() => ({ prefs, tl, midi, keysList: openShortcuts, effects: GROUPS.flatMap(([g, ...name]) => EFFECTS.filter((x) => x.g === g).map((x) => ({ value: x.id, label: nm(x.n), group: nm(name) }))) }));
     function showPrefs() {
-      openPrefs({ prefs, tl, midi, keysList: openShortcuts, effects: GROUPS.flatMap(([g, ...name]) => EFFECTS.filter((x) => x.g === g).map((x) => ({ value: x.id, label: nm(x.n), group: nm(name) }))) });
+      openSettings('size');
     }
     const onMouse = (e) => {
       if (!S.stack.some((f) => f.on && Object.values(f.q || {}).some((q) => wayOf(q)?.g === 'mouse'))) return;
@@ -6828,6 +6830,7 @@ export const studioModule = {
       () => window.removeEventListener('keyup', onHold, true),
       () => window.removeEventListener('blur', onBlur),
       () => midi.off(),
+      () => takeBack(),
       () => document.removeEventListener('pointerdown', onAway),
       () => window.removeEventListener('pointerup', onUp),
       () => window.removeEventListener('pointercancel', onUp),

@@ -7,6 +7,7 @@
 // Importante: cursor:none só é aplicado via classe adicionada por JS
 // (depois que este módulo confirma que vai desenhar o substituto) — nunca
 // direto no CSS, senão um erro de JS deixaria a pessoa sem cursor nenhum.
+import { UI } from '../core/uiPrefs.js';
 export function initCustomCursor() {
   if (!window.matchMedia('(pointer: fine)').matches) return;
 
@@ -24,7 +25,7 @@ export function initCustomCursor() {
     <svg class="custom-cursor-tool" viewBox="0 0 32 32" width="32" height="32"></svg>
   `;
   document.body.appendChild(cursor);
-  document.documentElement.classList.add('custom-cursor-active');
+  document.documentElement.classList.toggle('custom-cursor-active', UI.cursor);
 
   // as ferramentas têm seta própria: redimensionar, girar, mãozinha, mover e
   // mira. O elemento diz qual em data-cur e o ângulo em data-deg.

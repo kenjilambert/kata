@@ -2,15 +2,17 @@
 //
 // No topo fica um botão só, com o logo e o nome da aba aberta. Ao apertar:
 //   - abre embaixo uma grade 3×3 com o logo e o nome de cada modo;
-//   - ao lado do botão ficam os ícones dos dez modos, cada um no seu lugar
-//     (só em tela larga); o aberto fica marcado.
+//   - os outros modos saem de trás do botão como ícones, metade de cada lado,
+//     só os que cabem entre os botões do canto; o aberto fica sempre no meio.
+// Com mouse, passar em cima já abre; no toque e no teclado, abre ao apertar.
 // Dá pra escolher por qualquer um dos dois. Passar o mouse num ícone do lado
 // aumenta o quadrado dele na grade (que tem o nome), e vice-versa.
 // Os logos dos ícones animam enquanto o menu está aberto.
 //
 // A Galeria (mod.aside) não é um modo: não entra na grade, abre pelo botão
 // próprio do canto (mod.asideButton, ver main.js).
-import { rememberTab, lastTab } from '../core/work.js';
+import { UI } from '../core/uiPrefs.js';
+import { rememberTab, lastTab, leftAt } from '../core/work.js';
 import { patternState } from '../core/patternState.js';
 import { t, onLangChange } from '../core/i18n.js';
 import { createDitherCover } from './ditherCover.js';
@@ -66,8 +68,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   // ---- botão + ícones dos lados ----
   const nav = document.createElement('div');
   nav.className = 'mode-nav';
-  const side = document.createElement('div');
-  side.className = 'mode-side';
+  const sides = ['is-left', 'is-right'].map((c) => Object.assign(document.createElement('div'), { className: `mode-side ${c}` }));
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.id = 'mode-trigger';
@@ -79,7 +80,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   triggerLabel.className = 'mode-trigger-label';
   trigger.appendChild(triggerLabel);
   trigger.insertAdjacentHTML('beforeend', CHEVRON);
-  nav.append(trigger, side);
+  nav.append(sides[0], trigger, sides[1]);
   (tabsContainer ?? container).appendChild(nav);
   // o filtro que funde círculo e legenda numa gota só (borra e corta no meio)
   nav.insertAdjacentHTML(
@@ -168,17 +169,35 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     for (const { mod, b } of tiles) b.classList.toggle('is-linked', on && mod.id === id);
   }
 
-  // O botão fica no começo e os dez modos ao lado, sempre no mesmo lugar: trocar de
-  // modo só muda qual está marcado. (Com o aberto crescendo no meio da fila, todos
-  // os outros andavam a cada clique.)
-  modes.forEach((m, i) => {
-    const el = sideIcons.get(m.id);
-    el.style.setProperty('--d', String(i + 1)); // atraso da entrada, só ao abrir o site
-    side.append(el);
-  });
-  nav.classList.add('intro');
-  setTimeout(() => nav.classList.remove('intro'), 1000);
+  // Só entra ícone que cabe entre o botão do meio e os botões dos cantos: o que
+  // não cabe continua na grade. Nunca passa por baixo da conta nem da busca.
+  const header = nav.closest('.app-header');
+  function fitSides() {
+    if (!header) return;
+    const me = trigger.getBoundingClientRect();
+    const edge = (sel, side, none) => {
+      const r = header.querySelector(sel)?.getBoundingClientRect();
+      return r?.width ? r[side] : none;
+    };
+    const room = Math.min(me.left - edge('.header-side', 'right', 0), edge('.header-actions', 'left', innerWidth) - me.right) - 22;
+    const most = Math.max(...sides.map((s) => s.children.length));
+    const size = Math.max(38, Math.min(50, Math.floor(room / Math.max(1, most))));
+    const n = Math.min(most, Math.floor(room / size));
+    nav.style.setProperty('--slot', `${size}px`);
+    // sobrando um só de cada lado parece defeito: aí fica só a grade
+    sides.forEach((s, k) => [...s.children].forEach((el, i, all) => (el.hidden = n < 2 || (k ? i : all.length - 1 - i) >= n)));
+  }
+  // o aberto fica no meio: os vizinhos dele na ordem dos modos vão pros lados
   function markSide(mod) {
+    const at = modes.findIndex((m) => m.id === mod.id);
+    const others = at < 0 ? modes : [...modes.slice(at + 1), ...modes.slice(0, at)];
+    const right = others.slice(0, Math.ceil(others.length / 2));
+    const left = others.slice(right.length);
+    sides[1].replaceChildren(...right.map((m) => sideIcons.get(m.id)));
+    sides[0].replaceChildren(...left.map((m) => sideIcons.get(m.id)));
+    right.forEach((m, i) => sideIcons.get(m.id).style.setProperty('--d', String(i)));
+    left.forEach((m, i) => sideIcons.get(m.id).style.setProperty('--d', String(left.length - 1 - i)));
+    fitSides();
     for (const [id, b] of sideIcons) {
       const on = id === mod.id;
       b.classList.toggle('is-open', on);
@@ -219,6 +238,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   // ---- abrir / fechar ----
   let open = false;
   let settleT = 0;
+  let byHover = false; // abriu só de passar o mouse: fecha sozinho quando ele sai
   function setOpen(v, { focusTile = false } = {}) {
     if (v === open) return;
     open = v;
@@ -226,6 +246,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     clearTimeout(settleT);
     tiles.forEach(({ mod }) => link(mod.id, false));
     if (v) {
+      fitSides();
       paintIcons(true);
       panel.hidden = false;
       // um quadro antes de ligar a classe, pra animação de entrada rodar
@@ -240,6 +261,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKey, true);
     } else {
+      byHover = false;
       link('', false);
       nav.classList.remove('open', 'settled');
       panel.classList.remove('open');
@@ -288,8 +310,26 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
   }
   nav.addEventListener('pointerenter', () => ((hovering = true), syncTick()));
   nav.addEventListener('pointerleave', () => ((hovering = false), syncTick()));
+  let hoverT = 0;
+  const toMenu = (e) => {
+    if (e.pointerType !== 'mouse' || innerWidth < 769) return;
+    clearTimeout(hoverT);
+    if (!open && nav.contains(e.currentTarget)) hoverT = setTimeout(() => (setOpen(true), (byHover = open)), 90);
+  };
+  const offMenu = (e) => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(hoverT);
+    if (open && byHover) hoverT = setTimeout(() => byHover && setOpen(false), 280);
+  };
+  for (const el of [nav, panel]) (el.addEventListener('pointerenter', toMenu), el.addEventListener('pointerleave', offMenu));
+  window.addEventListener('resize', () => open && fitSides());
   // detail 0 = clique de teclado (Enter/Espaço): já leva o foco pra grade
-  trigger.addEventListener('click', (e) => setOpen(!open, { focusTile: e.detail === 0 }));
+  trigger.addEventListener('click', (e) => {
+    clearTimeout(hoverT);
+    // já aberto pelo mouse: o clique segura aberto em vez de fechar na cara
+    if (open && byHover) return void (byHover = false);
+    setOpen(!open, { focusTile: e.detail === 0 });
+  });
   trigger.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -307,6 +347,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   function choose(mod, byMouse = false) {
     // o quadrado some ao fechar: devolve o foco pro botão em vez de deixá-lo cair no <body>
+    clearTimeout(hoverT);
     const hadFocus = panel.contains(document.activeElement);
     setOpen(false);
     if (byMouse) document.activeElement?.blur(); // no mouse o foco ficaria como mais um anel aceso
@@ -578,7 +619,7 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
     /* sem sessionStorage: abre a primeira aba */
   }
   const again = modules.find((mod) => mod.id === reopenId); // recarga pra pegar a versão nova
-  if (modules.length) activate(again || fromHash || modules.find((mod) => mod.id === lastTab()) || modules[0]);
+  if (modules.length) activate(again || fromHash || modules.find((mod) => mod.id === lastTab()) || modules.find((mod) => mod.id === (UI.first === 'last' ? leftAt() : UI.first)) || modules[0]);
 
   return {
     activateById(id) {

@@ -5,6 +5,8 @@ import { mountMainMenu, mountSaveButton, mountAccountName } from './ui/mainMenu.
 import { openAccount, dressAccountButton, initAccountSheet, PERSON } from './ui/accountSheet.js';
 import { mountPins, dressModePanel } from './ui/phonePins.js';
 import { createModuleSwitcher } from './ui/module-switcher.js';
+import { paintUi } from './core/uiPrefs.js';
+import { initSettings } from './ui/settings.js';
 import { initCustomCursor } from './ui/customCursor.js';
 import { initPress } from './ui/press.js';
 import { initHoldPlace } from './ui/holdPlace.js';
@@ -38,6 +40,7 @@ const openOpening = () => (endGuide(), showOpening(answerGuide));
 if (langNow() === 'ja') await readyLang().catch(() => {});
 if (!isDesktop && !isFigma && wantsOpening()) openOpening(); // o programa tem a abertura dele
 
+paintUi();
 initCustomCursor();
 initPress();
 initHoldPlace();
@@ -353,6 +356,7 @@ const accountButton = document.getElementById('account-button');
 accountButton.innerHTML = PERSON;
 dressAccountButton(accountButton);
 mountAccountName(accountButton);
+initSettings(() => MODULES.map((m) => ({ id: m.id, name: typeof m.label === 'function' ? m.label() : m.label })));
 mountSaveButton(document.getElementById('save-button'));
 mountMainMenu(document.getElementById('kata-menu'), { opening: () => openOpening(), modes: () => MODULES.map((m) => ({ id: m.id, name: m.label() })) });
 accountButton.addEventListener('click', openAccount);

@@ -23,8 +23,9 @@
 // `targets` — um {element, name} ou uma lista deles, pra transições com
 // mais de uma "peça" morfando ao mesmo tempo (ex.: o conteúdo da aba E o
 // indicador de aba ativa, na mesma troca).
+import { isCalm } from '../core/uiPrefs.js';
 export function withViewTransition(updateFn, targets) {
-  const supported = Boolean(document.startViewTransition) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const supported = Boolean(document.startViewTransition) && !isCalm();
   const list = targets ? (Array.isArray(targets) ? targets : [targets]) : [];
 
   if (!supported) return Promise.resolve(updateFn());
