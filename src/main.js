@@ -1,6 +1,7 @@
 import './ui/recTime.js';
 import './ui/keepFocus.js';
 import { initAccount } from './core/account.js';
+import { mountMainMenu, mountSaveButton, mountAccountName } from './ui/mainMenu.js';
 import { openAccount, dressAccountButton, initAccountSheet, PERSON } from './ui/accountSheet.js';
 import { mountPins, dressModePanel } from './ui/phonePins.js';
 import { createModuleSwitcher } from './ui/module-switcher.js';
@@ -351,6 +352,9 @@ listenRightClick();
 const accountButton = document.getElementById('account-button');
 accountButton.innerHTML = PERSON;
 dressAccountButton(accountButton);
+mountAccountName(accountButton);
+mountSaveButton(document.getElementById('save-button'));
+mountMainMenu(document.getElementById('kata-menu'), { opening: () => openOpening(), modes: () => MODULES.map((m) => ({ id: m.id, name: m.label() })) });
 accountButton.addEventListener('click', openAccount);
 initAccountSheet();
 initAccount();
@@ -391,6 +395,7 @@ const switcher = createModuleSwitcher(app, MODULES, moduleTabsSlot, {
     trackTab(id);
     noteTab(id);
   },
+  onMark: (id) => updateLogoAndFavicon(id),
   iconFor: logoSvgFor,
   logoEl,
   panelHost: document.querySelector('.app-header'),

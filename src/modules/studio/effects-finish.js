@@ -23,6 +23,18 @@ export const FINISHES = ({ r, n, s, d }) => {
   const again = () => n('redraw', 'Redesenha por volta', 'Redraws per loop', 0, 48, 1, 12, 6, 24);
   const paper = (def = 0) => s('sheet', 'Cor do papel', 'Paper color', [['Fundo do tema', 'Theme background'], ['Branco', 'White'], ['Preto', 'Black'], ['Da imagem', 'From image']], def);
   const all = [
+    {
+      id: 'bloom', g: 'light', n: ['Bloom', 'Bloom'], mip: true,
+      p: [
+        r('amt', 'Força', 'Strength', 0, 400, 1, 120, '%', 60, 200),
+        r('reach', 'Alcance', 'Reach', 0, 100, 1, 60, '%', 35, 90),
+        r('pop', 'Cor da luz', 'Light color', 0, 200, 1, 90, '%', 40, 150),
+        r('from', 'A partir de que brilho', 'From which brightness', 0, 100, 1, 20, '%', 5, 50),
+        r('split', 'Borda fria e quente', 'Cool and warm edge', 0, 200, 1, 60, '%', 0, 120),
+      ],
+      glsl: `vec4 fx(vec2 uv){ vec4 c=S(uv); vec3 g=vec3(0.); float n=0., e=$from*.01, w=$split*.01; for(int i=0;i<7;i++){ float k=float(i)/6., a=exp(-k*1.05); vec3 s=MB(uv,1.4+k*(2.6+$reach*.048)).rgb; float m=max(s.r,max(s.g,s.b)); s*=smoothstep(e-.12,e+.22,m); g+=s*mix(vec3(1.),mix(vec3(.72,.95,1.25),vec3(1.3,.98,.72),k),w)*a; n+=a; } g/=n;
+        float m=max(g.r,max(g.g,g.b)); g=m*pow(g/max(m,.001),vec3(1.+$pop*.014)); vec3 av=MB(vec2(.5),9.).rgb; float hot=smoothstep(.3,.85,dot(av,vec3(.3,.6,.1))); vec3 o=c.rgb+g*$amt*.011*(1.-clamp(c.rgb,0.,1.)*.72)*(1.-.86*hot); return vec4(clamp(o,0.,1.),c.a); }`,
+    },
     // ---- tecido ----
     {
       id: 'loom', g: 'kata', n: ['Fio de tear', 'Woven threads'],

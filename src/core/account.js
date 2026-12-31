@@ -33,7 +33,7 @@ const S = { account: null, nets: [], mail: false, state: local ? 'wait' : 'out',
 const listeners = new Set();
 export const onAccount = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const tell = () => listeners.forEach((f) => f(S));
-export const account = () => S;
+export const account = () => Object.assign(S, { name: local?.nome || '' });
 export const isIn = () => !!local;
 const set = (o) => (Object.assign(S, o), tell());
 const save = () => write(KEY, local);

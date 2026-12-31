@@ -44,7 +44,7 @@ import { isProject, bringProject } from '../../ui/projectRow.js';
 import { plainWord, fxWords, wordHit } from './search.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
-import { EFFECTS, FX, GROUPS, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, FAMILIES, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, STYLE_GROUPS, recipe, mixLocked, mutate } from './styles.js';
@@ -118,7 +118,7 @@ const L = {
     drag: 'Ferramentas', d_photo: 'Mover e ajustar', d_center: 'Mover o centro dos efeitos', d_push: 'Empurrar a imagem', d_paint: 'Pintar onde o efeito vale', d_erase: 'Apagar a pintura', dragHint: 'Clique numa foto, texto ou forma da imagem pra mover, escalar e girar. Dois cliques num texto pra escrever. Segure espaço pra mover o canvas.', paintHint: 'Pinte na imagem. Em cada efeito, Onde escolhe se ele vale dentro ou fora da pintura.', clearPaint: 'Apagar a pintura toda', nowPaints: '{n} agora só aparece dentro da área que você marcou.', centerHint: 'O centro é de onde saem anéis, lentes e redemoinhos.', pushHint: 'Arraste pra puxar a imagem, como tinta fresca.',
     brush: 'Tamanho do pincel', clearPush: 'Desfazer empurrões',
     styles: 'Estilos', effects: 'Efeitos', addFx: '+ Efeito', closeFx: 'Fechar lista', where: 'Onde', on: 'Ligar ou desligar', lock: 'Travar: a Sorte não mexe', shuffle: 'Sortear este efeito', remove: 'Tirar efeito', move: 'Mudar a ordem (arraste, ou setas do teclado)', dup: 'Repetir efeito',
-    fxOn: 'Na sua imagem', noTheme: (n, many) => `${n}: ${many ? 'usam' : 'usa'} as cores da própria foto. O tema aparece em efeitos como Dither, Azulejo da foto e Glow.`, presetsHint: 'Exemplos prontos. Um clique troca os efeitos; Ctrl+Z volta.', fxHint: 'Os efeitos valem de cima pra baixo. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 48 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
+    fxOn: 'Na sua imagem', noTheme: (n, many) => `${n}: ${many ? 'usam' : 'usa'} as cores da própria foto. O tema aparece em efeitos como Dither, Azulejo da foto e Glow.`, presetsHint: 'Exemplos prontos. Um clique troca os efeitos; Ctrl+Z volta.', fxHint: 'O de cima passa por cima dos outros. Arraste pra mudar a ordem.', fxNone: 'Sem efeito: a foto aparece como ela é.', fxFull: 'Já são 48 efeitos, o limite.', pattern: 'Padrão', more: 'Trocar padrão', less: 'Fechar padrões', letters: 'Letras do padrão',
     text: 'Texto', textOn: 'Texto na imagem', textBox: 'O que escrever', tMode: 'Letra', t_0: 'Foto dentro', t_1: 'Cor', t_2: 'Negativo', ink: 'Cor da letra', inkOut: 'Cor de fora', font: 'Fonte', f_kata: 'Kata (Space Grotesk)', f_sans: 'Do sistema', f_serif: 'Serifada', f_mono: 'Mono', size: 'Tamanho', x: 'Posição X', y: 'Posição Y', lead: 'Entrelinha', fit: 'Cada linha enche a largura', turn: 'Texto em pé', band: 'Faixa atrás', under: 'Efeitos passam no texto',
     shapes: 'Formas', shapesHint: 'As formas ligadas viram o dither e as peças.', colors: 'Cores', motion: 'Movimento', move_: 'Animar', speed: 'Velocidade', slow: 'Lenta', medium: 'Média', fast: 'Rápida', amount: 'Intensidade', drift: 'Balanço da foto',
     lucky: 'Sorte', notPhoto: 'Esse arquivo não é uma imagem, um vídeo nem um projeto do Kata.', bare_: 'Original', variations: 'Variações', varTitle: 'Escolha uma variação', varHint: 'A do meio é a de agora. Efeitos travados não mudam.', varAgain: 'Outras 8', close: 'Fechar',
@@ -139,7 +139,7 @@ const L = {
     drag: 'Tools', d_photo: 'Move and adjust', d_center: 'Move the center of the effects', d_push: 'Push the image', d_paint: 'Paint where the effect shows', d_erase: 'Erase the paint', dragHint: 'Click a photo, text or shape on the image to move, scale and rotate. Double-click text to edit it. Hold space to pan around.', paintHint: 'Paint on the image. In each effect, Where picks inside or outside the paint.', clearPaint: 'Erase all the paint', nowPaints: '{n} now shows only inside the area you marked.', centerHint: 'The center is where rings, lenses and swirls start.', pushHint: 'Drag to pull the image like wet paint.',
     brush: 'Brush size', clearPush: 'Undo pushes',
     styles: 'Styles', effects: 'Effects', addFx: '+ Effect', closeFx: 'Close list', where: 'Where', on: 'Turn on or off', lock: 'Lock: Lucky leaves it alone', shuffle: 'Shuffle this effect', remove: 'Remove effect', move: 'Change order (drag, or arrow keys)', dup: 'Repeat effect',
-    fxOn: 'On your image', noTheme: (n) => `${n}: colors come from the photo itself. The theme shows in effects like Dither, Photo tiles and Glow.`, presetsHint: 'Ready-made examples. One click swaps the effects; Ctrl+Z goes back.', fxHint: 'Effects run from top to bottom. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That’s 48 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
+    fxOn: 'On your image', noTheme: (n) => `${n}: colors come from the photo itself. The theme shows in effects like Dither, Photo tiles and Glow.`, presetsHint: 'Ready-made examples. One click swaps the effects; Ctrl+Z goes back.', fxHint: 'The top one goes over the others. Drag to reorder.', fxNone: 'No effect: the photo shows as it is.', fxFull: 'That’s 48 effects, the limit.', pattern: 'Pattern', more: 'More patterns', less: 'Fewer patterns', letters: 'Pattern letters',
     text: 'Text', textOn: 'Text on the image', textBox: 'What to write', tMode: 'Letter', t_0: 'Photo inside', t_1: 'Color', t_2: 'Negative', ink: 'Letter color', inkOut: 'Outside color', font: 'Font', f_kata: 'Kata (Space Grotesk)', f_sans: 'System', f_serif: 'Serif', f_mono: 'Mono', size: 'Size', x: 'Position X', y: 'Position Y', lead: 'Line spacing', fit: 'Each line fills the width', turn: 'Vertical text', band: 'Band behind', under: 'Effects run over the text',
     shapes: 'Shapes', shapesHint: 'The shapes that are on become the dots and the tiles.', colors: 'Colors', motion: 'Motion', move_: 'Animate', speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', amount: 'Amount', drift: 'Photo sway',
     lucky: 'Lucky', notPhoto: "That file isn't an image, a video or a Kata project.", bare_: 'Original', variations: 'Variations', varTitle: 'Pick a variation', varHint: 'The middle one is the current one. Locked effects stay the same.', varAgain: 'Another 8', close: 'Close',
@@ -419,6 +419,7 @@ const sec = (title, els, id, closed = false) => createSection(title, els, { id, 
 const svg = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 // um desenho por categoria de efeito: mostra o que ela faz com a imagem
 const GROUP_ICON = {
+  over: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 9h9v3a4 4 0 0 0 4 4h0v5H3z" opacity=".55"/><path d="M17 2l1.6 4.4L23 8l-4.4 1.6L17 14l-1.6-4.4L11 8l4.4-1.6z"/></svg>',
   glass: svg('<path d="M12 2.500c4 5 6.500 8 6.500 12a6.500 6.500 0 0 1-13 0c0-4 2.500-7 6.500-12zM9 15a3 3 0 0 0 3 3"/>'),
   paper: svg('<path d="M5 3h9l5 5v13H5zM14 3v5h5"/>'),
   field: svg('<path d="M3 3h18v18H3zM3 15c4-6 7 3 11-3 3-4 5-3 7-2M7 21v-4M12 21v-6M17 21v-9"/>'),
@@ -5432,12 +5433,13 @@ export const studioModule = {
       const open = fx === openFx;
       const card = div('ph-card' + (open ? ' is-open' : '') + (fx.on ? '' : ' is-off'));
       const grip = iconBtn('grip', `${nm(def.n)}: ${tl('move')}`, () => {}, 'ph-grip');
-      sortable(grip, card, (to) => moveFx(i, to) || buildSidebar(), (d) => {
-        const to = i + d;
+      const seat = (k) => S.stack.length - 1 - k; // a lista sai de trás pra frente
+      sortable(grip, card, (to) => moveFx(i, seat(to)) || buildSidebar(), (d) => {
+        const to = i - d;
         if (to < 0 || to >= S.stack.length) return;
         moveFx(i, to);
         buildSidebar();
-        root.querySelectorAll('.ph-fxs .ph-grip')[to]?.focus();
+        root.querySelectorAll('.ph-fxs .ph-grip')[seat(to)]?.focus();
       });
       const name = document.createElement('button');
       name.type = 'button';
@@ -5694,7 +5696,7 @@ export const studioModule = {
         }
         box.classList.toggle('is-one', !w && !!fxOnly);
         none.hidden = any;
-        for (const c of [...chips.children, all]) {
+        for (const c of [...chips.querySelectorAll('.ph-cat'), all]) {
           const on = !w && c.dataset.g === fxOnly;
           c.classList.toggle('is-on', on);
           c.setAttribute('aria-pressed', String(on));
@@ -5722,7 +5724,11 @@ export const studioModule = {
           foldCats();
           if (g) c.focus({ preventScroll: true });
         });
-        if (g) chips.append(c);
+        if (g) {
+          const home = FAMILIES.find((f) => f[3].split(' ')[0] === g);
+          if (home) chips.append(Object.assign(labelOf(nm(home.slice(1, 3))), { className: 'ph-cat-family' }));
+          chips.append(c);
+        }
         else all = c;
       }
       find.addEventListener('input', () => ((fxWord = find.value), filter()));
@@ -5746,7 +5752,7 @@ export const studioModule = {
       const els = [];
       if (S.stack.length) {
         // a lista fica parada em cima; os controles do escolhido rolam embaixo
-        const list = div('ph-list ph-fxs', ...S.stack.map(fxCard));
+        const list = div('ph-list ph-fxs', ...S.stack.map(fxCard).reverse());
         const body = phone.matches ? null : list.querySelector('.ph-card.is-open > .ph-card-body');
         const shut = body && Object.assign(document.createElement('button'), { type: 'button', className: 'ph-fxnow-t', title: tl('spFold') });
         shut?.append(Object.assign(document.createElement('h3'), { textContent: nm(FX[openFx.id].n) }));
@@ -5783,6 +5789,7 @@ export const studioModule = {
         pickVid,
         big([ICON.photo, 'bigPhoto', () => pickImg.click(), 'is-first']),
         div('ph-bigs', ...[[ICON.play || PAGES[4][2], 'video', () => pickVid.click()], [ICON.cam, 'camera', () => useCamera()], [ICON.text, 'sText', addText], [ICON.form, 'sForm', addForm], [ICON.fill, 'bigFill', addFill], [ICON.t_draw, 'sDraw', () => useTool('draw')], ...(activeBrand()?.logo ? [[ICON.photo, 'myLogo', addLogo]] : [])].map(big)),
+        createButton({ label: tl('overAll'), onClick: () => ((fxOnly = fxGroup = 'over'), (leftTab = 'fx'), buildSidebar()) }).el,
         div('control', labelOf(tl('examples')), ex),
       ];
     }
@@ -6257,6 +6264,7 @@ export const studioModule = {
       show(tl('tab_add'), [
         img, vid,
         div('pp-duo', sheetBtn(tl('addPhoto').replace('+ ', ''), () => img.click(), 'primary'), sheetBtn(tl('addText').replace('+ ', ''), addText), sheetBtn(tl('addForm').replace('+ ', ''), addForm), sheetBtn(tl('newFill'), addFill), sheetBtn(tl('newDraw'), () => goTab('brush')), sheetBtn(tl('video'), () => vid.click()), sheetBtn(tl('camera'), () => goTab('cam')), ...(activeBrand()?.logo ? [sheetBtn(tl('myLogo'), addLogo)] : [])),
+        sheetBtn(tl('overAll'), () => ((fxGroup = 'over'), (picking = true), goTab('fx'), buildSidebar())),
         wipeBtn(),
       ]);
     }

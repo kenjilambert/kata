@@ -211,7 +211,10 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
   const svgOf = () => [...(vec.closest('.gi-controls, .mo-controls, .ps-panel') || document).querySelectorAll('.ob-dock .dk-file')].find((b) => /svg/i.test(b.textContent));
   requestAnimationFrame(() => (vec.hidden = !svgOf()));
   els.push(...extra);
-  els.push(...projectRow());
+  // no celular o projeto fica em cima, junto de Compartilhar: lá embaixo ninguém achava
+  const phone = matchMedia('(max-width: 767px)').matches;
+  if (phone) els.splice(els[0]?.classList?.contains('control-button-primary') ? 1 : 0, 0, ...projectRow(true));
+  else els.push(...projectRow());
   const yours = hint();
   yours.textContent = tl('yours');
   els.push(yours);

@@ -42,6 +42,11 @@ export const FINISH = [
   ['fBlurY', 'Altura do foco', 'Focus height', 0, 100, '%'],
   ['fBlurR', 'Tamanho da parte nítida', 'Size of the sharp part', 0, 100, '%'],
   ['fGlow', 'Glow', 'Glow', 0, 400, '%', [20, 70]],
+  ['fBloom', 'Bloom', 'Bloom', 0, 400, '%', [40, 140]],
+  ['fBloomR', 'Alcance do bloom', 'Bloom reach', 0, 100, '%'],
+  ['fBloomPop', 'Cor do bloom', 'Bloom color', 0, 200, '%'],
+  ['fHaze', 'Foco que varia', 'Shifting focus', 0, 200, '%', [20, 70]],
+  ['fHazeN', 'Tamanho das partes', 'Size of the parts', 5, 100, '%'],
   ['fGrain', 'Grão', 'Grain', 0, 300, '%', [15, 70]],
   ['fEdge', 'Vinheta', 'Vignette', 0, 200, '%', [20, 80]],
   ['fLite', 'Brilho', 'Brightness', -100, 100, '%'],
@@ -88,8 +93,8 @@ export const FINISH = [
 export const FINISH_GROUPS = [
   ['frame', 'Enquadrar', 'Framing', ['fZoom', 'fTurn', 'fFold', 'fFrom']],
   ['color', 'Cor', 'Color', ['fLite', 'fCon', 'fSat', 'fHue']],
-  ['light', 'Luz', 'Light', ['fGlow', 'fStar', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
-  ['blur', 'Desfoque', 'Blur', ['fBlur', 'fBlurX', 'fBlurY', 'fBlurR']],
+  ['light', 'Luz', 'Light', ['fGlow', 'fBloom', 'fBloomR', 'fBloomPop', 'fStar', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
+  ['blur', 'Desfoque', 'Blur', ['fBlur', 'fBlurX', 'fBlurY', 'fBlurR', 'fHaze', 'fHazeN']],
   ['bend', 'Distorcer', 'Distort', ['fElas', 'fElasC', 'fElasR', 'fElasStep', 'fElasS', 'fLiquid', 'fLiquidN', 'fSmear', 'fSmearN', 'fSmearTurn', 'fMelting', 'fMeltingN', 'fSwirl', 'fBulge', 'fSlice', 'fSliceN', 'fSliceTurn', 'fSliceSpin', 'fSliceZoom', 'fSliceHue', 'fWave', 'fShake', 'fPix', 'fSplit']],
   ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fMelt', 'fDot', 'fFps']],
   ['cloth', 'Tecido', 'Fabric', ['fLoom', 'fLoomN', 'fComb', 'fKnit']],
@@ -106,6 +111,7 @@ export const FINISH_READY = [
   ['whirl', 'Redemoinho', 'Whirl', { fSwirl: 260, fMelting: 90, fMeltingN: 2, fChroma: 260, fGlow: 50, fGrain: 24 }],
   ['slices', 'Fatiado', 'Sliced', { fSlice: 220, fSliceN: 16, fSliceTurn: -16, fHalo: 30, fGrain: 16 }],
   ['signal', 'Sinal', 'Signal', { fRib: 62, fRibN: 110, fEcho: 110, fEchoW: 18, fGlow: 55, fSoft: 20, fGrain: 30 }],
+  ['bloom', 'Bloom', 'Bloom', { fBloom: 130, fBloomR: 62, fBloomPop: 90, fHaze: 46, fHazeN: 26, fChroma: 50, fGrain: 8 }],
   ['prism', 'Prisma', 'Prism', { fChroma: 230, fHalo: 90, fSoft: 20, fGlow: 30 }],
   ['glass', 'Vidro', 'Glass', { fRibGlass: 120, fRibN: 40, fRib: 12, fSoft: 12, fChroma: 60 }],
   ['riso', 'Riso', 'Riso', { fMis: 130, fInk: 26, fGrain: 60, fPaper: 60, fRough: 50, fFps: 10 }],
@@ -128,7 +134,7 @@ export const FINISH_LIVE = [
   ['fKick', 'Pulso seco', 'Hard pulse', 0, 100, '%'],
   ['fHear', 'Reage ao som', 'Reacts to sound', 0, 100, '%'],
 ];
-export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1, fBlurX: 50, fBlurY: 50, fBlurR: 25, fElasC: 6, fElasR: 6, fElasS: 1, fLiquidN: 100, fSmearN: 60, fMeltingN: 3, fSliceN: 16, fEchoW: 16, fRibN: 90, fChalkTurn: 35, fLoomN: 140, fFps: 10 };
+export const FINISH_ZERO = { ...Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k]) => [k, 0])), fTimes: 1, fBloomR: 55, fBloomPop: 70, fHazeN: 30, fBlurX: 50, fBlurY: 50, fBlurR: 25, fElasC: 6, fElasR: 6, fElasS: 1, fLiquidN: 100, fSmearN: 60, fMeltingN: 3, fSliceN: 16, fEchoW: 16, fRibN: 90, fChalkTurn: 35, fLoomN: 140, fFps: 10 };
 export const FINISH_RANGES = Object.fromEntries([...FINISH, ...FINISH_LIVE].map(([k, , , min, max]) => [k, [min, max, 1]]));
 // quanto do acabamento aparece agora (0 a 1, e um pouco mais numa pancada forte
 // da música). phase conta voltas inteiras: o loop emenda. hear: 0..1 ou nada
@@ -146,7 +152,7 @@ export function finishPulse(o, phase, hear = null) {
   return g;
 }
 // só existem com o vizinho ligado
-export const FINISH_NEEDS = { fFrom: 'fFold', fBlurX: 'fBlur', fBlurY: 'fBlur', fBlurR: 'fBlur', fTimes: 'fPulse', fKick: 'fPulse', fElasC: 'fElas', fElasR: 'fElas', fElasStep: 'fElas', fElasS: 'fElas', fLiquidN: 'fLiquid', fSmearN: 'fSmear', fSmearTurn: 'fSmear', fMeltingN: 'fMelting', fSliceN: 'fSlice', fSliceTurn: 'fSlice', fSliceSpin: 'fSlice', fSliceZoom: 'fSlice', fSliceHue: 'fSlice', fHaloHue: 'fHalo', fEchoW: 'fEcho', fRibN: ['fRib', 'fRibGlass'], fRibTurn: ['fRib', 'fRibGlass'], fChalkTurn: 'fChalk', fLoomN: 'fLoom', fComb: 'fLoom', fFps: ['fGrain', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fWater', 'fTape', 'fDust'] };
+export const FINISH_NEEDS = { fFrom: 'fFold', fBlurX: 'fBlur', fBlurY: 'fBlur', fBlurR: 'fBlur', fTimes: 'fPulse', fKick: 'fPulse', fElasC: 'fElas', fElasR: 'fElas', fElasStep: 'fElas', fElasS: 'fElas', fLiquidN: 'fLiquid', fSmearN: 'fSmear', fSmearTurn: 'fSmear', fMeltingN: 'fMelting', fSliceN: 'fSlice', fSliceTurn: 'fSlice', fSliceSpin: 'fSlice', fSliceZoom: 'fSlice', fSliceHue: 'fSlice', fHaloHue: 'fHalo', fBloomR: 'fBloom', fBloomPop: 'fBloom', fHazeN: 'fHaze', fEchoW: 'fEcho', fRibN: ['fRib', 'fRibGlass'], fRibTurn: ['fRib', 'fRibGlass'], fChalkTurn: 'fChalk', fLoomN: 'fLoom', fComb: 'fLoom', fFps: ['fGrain', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fWater', 'fTape', 'fDust'] };
 /** O vizinho de que este ajuste depende está ligado? */
 export const finishNeeds = (o, k) =>
   // o pulso só existe se houver algo pra pulsar
@@ -242,7 +248,7 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   p+=vec2(sin(p.y*19.+ph*mv),cos(p.x*15.+ph*mv))*fWave*.0003;
   p.x+=(hash(vec2(floor(v.y*R.y/(U*7.)),beat))-.5)*fShake*.0009;
   if(fTape>0.){ float y=v.y; p.x+=((vn(vec2(y*5.,beat*.9))-.5)*.5+(vn(vec2(y*46.,beat*2.3))-.5)*.22+(hash(vec2(floor(y*240.),beat))-.5)*.12)*fTape*.00011; float t=smoothstep(.055,0.,y); p.x+=t*(vn(vec2(y*90.,beat*5.))-.2)*fTape*.0007; }
-  u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, db=length((v-vec2(fBlurX,fBlurY)*.01)*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(fBlurR*.01,fBlurR*.01+.75,db))-1.+fMelt*(.14+.2*fb(P*.012+beat*1.3)))*U), gl=log2(max(U,.25));
+  u=p*M/R+.5; vec2 q=v-.5; float d=length(q*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, db=length((v-vec2(fBlurX,fBlurY)*.01)*vec2(R.x/R.y,1.)/max(1.,R.x/R.y))*1.42, l=log2(1.+(exp2(fBlur*.042*smoothstep(fBlurR*.01,fBlurR*.01+.75,db))-1.+fMelt*(.14+.2*fb(P*.012+beat*1.3))+fHaze*.3*smoothstep(.44,.66,fb(p*vec2(1.6,1.)*340./(8.+fHazeN)+vec2(cos(ph),sin(ph))*.35*mv+21.)))*U), gl=log2(max(U,.25));
   vec4 c; if(fSplit>0.){ vec2 s=q*fSplit*.00028+vec2(fSplit*.00001,0.); vec4 a=S(u+s,l), b=S(u-s,l), g=S(u,l); c=vec4(a.r,g.g,b.b,max(g.a,max(a.a,b.a))); } else c=S(u,l);
   if(fSlice>0.){ float N=floor(clamp(fSliceN,2.,32.)+.5); vec2 dr=vec2(cos(radians(fSliceTurn)),sin(radians(fSliceTurn)))*fSlice*.00042*(1.+.35*mv*sin(ph)); vec3 z=vec3(0.); float al=0.;
     for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; vec2 e=rot(t*fSliceSpin*.006)*(p+dr*t)*(1.+t*fSliceZoom*.006); vec4 s=S(e*M/R+.5,l); vec3 w=mix(vec3(1.),clamp(1.5-abs(4.*(t+.5)-vec3(3.,2.,1.)),0.,1.)*2.67,fSliceHue*.01); z+=clamp((DAY?ik(s.rgb):s.rgb)*N-k,0.,1.)*w; al=max(al,s.a); }
@@ -262,10 +268,13 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   if(DAY){
     if(fHalo>0.){ vec3 g=ik(S(u,3.2+gl).rgb)*.9+ik(S(u,4.6+gl).rgb)+ik(S(u,6.+gl).rgb)*.8; float h=smoothstep(.06,.9,dot(g,vec3(.37))-dot(ik(textureLod(T,vec2(.5),12.).rgb),vec3(.36))); vec3 t=1.-mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb*=1.-clamp(t*h*(1.-.55*dot(ik(c.rgb),vec3(.33)))*fHalo*.0044,0.,1.); }
     if(fGlow>0.){ vec3 g=(ik(S(u,2.+gl).rgb)+ik(S(u,3.5+gl).rgb)*1.2+ik(S(u,5.+gl).rgb)*1.4+ik(S(u,6.5+gl).rgb)*1.2)/4.8; c.rgb*=1.-clamp(g*g*fGlow*.014,0.,.96); }
+    if(fBloom>0.){ vec3 g=vec3(0.); float n=0.; for(int i=0;i<7;i++){ float k=float(i)/6., a=exp(-k*1.05); g+=ik(S(u,1.4+gl+k*(2.6+fBloomR*.048)).rgb)*a; n+=a; } g/=n; float m=max(g.r,max(g.g,g.b)); g=m*pow(g/max(m,.001),vec3(1.+fBloomPop*.014)); c.rgb*=1.-clamp(g*fBloom*.011,0.,.96); }
     if(fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; z+=max(ik((S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb)*.5)-.12,0.)*a; n+=a; } c.rgb*=1.-clamp(z/n*fStar*.016,0.,.96); }
   }
   if(!DAY&&fHalo>0.){ vec3 g=S(u,3.2+gl).rgb*.9+S(u,4.6+gl).rgb+S(u,6.+gl).rgb*.8; float b=dot(g,vec3(.37)), h=smoothstep(.06,.62,b-dot(textureLod(T,vec2(.5),12.).rgb,vec3(.36))); vec3 t=mix(tint(fract((14.+fHaloHue)/360.+1.)),vec3(1.),.06); c.rgb=1.-(1.-c.rgb)*(1.-clamp(t*h*(1.-.55*dot(c.rgb,vec3(.33)))*fHalo*.0062,0.,1.)); c.a=max(c.a,h*min(1.,fHalo*.004)); }
   if(!DAY&&fGlow>0.){ vec4 g=(S(u,2.+gl)+S(u,3.5+gl)*1.2+S(u,5.+gl)*1.4+S(u,6.5+gl)*1.2)/4.8; vec4 k=g*g*fGlow*.018; c=1.-(1.-c)*(1.-clamp(k,0.,1.)); }
+  // bloom: cada luz vaza na própria cor; o vermelho vai mais longe e o azul fica perto
+  if(!DAY&&fBloom>0.){ vec3 g=vec3(0.); float n=0., al=0.; for(int i=0;i<7;i++){ float k=float(i)/6., a=exp(-k*1.05); vec4 s=S(u,1.4+gl+k*(2.6+fBloomR*.048)); g+=s.rgb*mix(vec3(.72,.95,1.25),vec3(1.3,.98,.72),k)*a; al+=s.a*a; n+=a; } g/=n; float m=max(g.r,max(g.g,g.b)); g=m*pow(g/max(m,.001),vec3(1.+fBloomPop*.014))*smoothstep(-.05,.42,m); c.rgb=1.-(1.-c.rgb)*(1.-clamp(g*fBloom*.015,0.,1.)); c.a=max(c.a,min(1.,al/n*fBloom*.01)); }
   if(!DAY&&fStar>0.){ vec3 z=vec3(0.); float n=0., w=.0019*M/R.x; for(int i=1;i<13;i++){ float k=float(i), a=exp(-k*.21), e=w*k*k*.62; vec3 s=S1(u+vec2(e,0.),1.2+k*.34+gl).rgb+S1(u-vec2(e,0.),1.2+k*.34+gl).rgb; z+=max(s*.5-.3,0.)*a; n+=a; } z/=n; c.rgb=1.-(1.-c.rgb)*(1.-clamp((z*.7+vec3(dot(z,vec3(.333)))*vec3(.22,.34,.62))*fStar*.028,0.,1.)); }
   // cores sem a transparência misturada, senão o contraste comeria a beirada
   float A=c.a; vec3 x=A>.001?c.rgb/A:c.rgb;
@@ -360,7 +369,7 @@ export function createFinish(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, c.width, c.height, 0);
     }
-    const soft = ['fBlur', 'fMelt', 'fTape', 'fGlow', 'fStar', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
+    const soft = ['fBloom', 'fHaze', 'fBlur', 'fMelt', 'fTape', 'fGlow', 'fStar', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
     if (soft) gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

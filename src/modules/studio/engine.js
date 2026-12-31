@@ -41,6 +41,24 @@ const D = Object.fromEntries(FX.dither.p.map((p, i) => [p.k, i]));
 
 const ADJ = ['br', 'co', 'sh', 'hi', 'sa', 'te', 'shp', 'blu', 'ex', 'gm', 'vi', 'fd', 'cla', 'gra', 'vig', 'hue'];
 
+/** A mesma paleta em outra ordem: gira, depois inverte, depois embaralha. Zero é a da pessoa. */
+function turned(list, by) {
+  const n = list.length;
+  if (n < 2) return list;
+  const k = Math.abs(by);
+  const turn = (l, q) => l.map((_, i) => l[(i + q) % n]);
+  if (k < n) return turn(list, k);
+  if (k < n * 2) return turn([...list].reverse(), k - n);
+  const out = [...list];
+  let s = (k * 2654435761) >>> 0;
+  for (let i = n - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export function createPhotoEngine(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('sem WebGL2');
@@ -1247,6 +1265,12 @@ export function createPhotoEngine(canvas) {
         common(pr);
         if (def.icons) useIcons(u, icons);
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] ?? 1));
+        // efeito que pega a cor pela posição na paleta: a troca mexe na posição
+        const at = def.swaps ? paramIndex(f.id, def.ramp) : -1;
+        if (at >= 0) {
+          const by = Math.round((f.v[at] ?? def.p[at].def) - def.p[at].def);
+          if (by) gl.uniform3fv(u.uPal, flat3(turned(palette.colors, by)));
+        }
         if (def.cpu) bind(2, sortTex);
         if (def.even) bind(2, pools.even.t[0].tex);
       }

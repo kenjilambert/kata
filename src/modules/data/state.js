@@ -1,7 +1,9 @@
 // O estado da aba Dados: valores de fábrica, limites de cada ajuste, e o que
 // vai e volta num link. Link é texto de fora: tudo passa por aqui antes.
+import { tidyParts, part } from './dials.js';
 import { TEXTS, TYPE_BASE, TYPE_OPTS, fontKey } from './type.js';
 import { CHARTS, DEFAULTS } from './layouts.js';
+import { PIECES } from './knobs.js';
 import { SAMPLES } from './samples.js';
 import { OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
 import { openTable } from './parse.js';
@@ -27,7 +29,7 @@ export const MAX_RUNGS = 12;
 export const OPTS = {
   ...TYPE_OPTS,
   cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
-  sheer: [0, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 160], orbit: true,
+  sheer: [0, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 400], floor: [0, 1], lean: [-2, 2], strands: [0, 400, 1], orbit: true,
   figure: ['mix', ...FIGURES], figBy: ['luck', 'value', 'row', 'col'], figTurn: ['fixed', 'quarter', 'any', 'value'], figSize: [0.1, 2], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
   area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-90, 90, 1], glow: [0, 4],
   fadeTo: ['next', 'ground', 'light'], fadeAt: [0, 0.9], fadeTurn: [-180, 180, 1], adds: true, back: ['none', 'dots', 'grid', 'lines', 'cross', 'haze'], backSize: [0.3, 5],
@@ -39,7 +41,7 @@ export const OPTS = {
   sizeBy: BYS, sizeLo: [0, 4], sizeHi: [0, 4], sizeCurve: [0.1, 8],
   turnBy: BYS, turnLo: [-720, 720, 1], turnHi: [-720, 720, 1], turnCurve: [0.1, 8], turnSnap: [0, 90, 1],
   seeBy: BYS, seeLo: [0, 1], seeHi: [0, 1], seeCurve: [0.1, 8],
-  plan: [0, 20, 1], wave: WAVES, force: [0, 6], smooth: true, mirror: true, tidy: [0, 1], spin: [0, 360, 1], bend: [-2, 5],
+  plan: [0, 20, 1], thick: [0, 6], wave: WAVES, force: [0, 6], smooth: true, mirror: true, tidy: [0, 1], spin: [0, 360, 1], bend: [-2, 5],
   gap: [0, 0.9], round: [0, 1], sort: ['auto', 'none', 'down', 'up', 'az'], top: [0, 500, 1], agg: ['sum', 'mean', 'max', 'min', 'median', 'count'], across: ['auto', 'sum', 'mean', 'max', 'first'],
   values: true, axis: true, legend: true, short: true, decimals: ['auto', '0', '1', '2'], hole: [0, 0.9], weight: [0, 6], curve: true, zero: true, scale: ['same', 'each', 'rank'],
   turns: [0, 40, 1], pieces: [0, 9000, 1], bins: [0, 120, 1], apart: true, soft: [0.2, 5], overlap: [0, 5], levels: [0, 60, 1], sized: true, trend: true, log: ['auto', 'yes', 'no'],
@@ -59,7 +61,7 @@ const PREP = { filters: [], period: 'none', join: 'sum', count: 'raw', gaps: 'ga
 export const FONTS = ['font', ...TEXTS.map(fontKey)];
 export const fresh = () => ({
   sample: 'world', auto: true, data: '', title: null, sub: null, source: null,
-  chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {},
+  chart: 'stitch', opts: {}, map: { name: -1, group: -1, vals: [] }, prep: structuredClone(PREP), edits: {}, board: [],
   prefix: '', suffix: '', space: { ...SPACE }, fill: 'auto', cell: 16, cells: 'scale', ground: true, round: 0, crisp: true, heads: true, tags: true,
   motion: 'none', live: true, turns: 1, seconds: 8, format: 'full', ...Object.fromEntries(FONTS.map((k) => [k, ''])), photo: '', look: '', ...FINISH_ZERO,
 });
@@ -90,7 +92,10 @@ export function tidy(raw, FONT = /^$/) {
   for (const [k, rule] of Object.entries(PLAIN)) S[k] = fit(r[k], rule, S[k]);
   for (const [k, rule] of Object.entries(OPTS)) {
     const v = r.opts?.[k];
-    const ok = v == null ? undefined : fit(v, rule, undefined);
+    // a peça pode ir mais longe que o de sempre: vale a faixa dela
+    const own = PIECES[S.chart]?.[k];
+    const wide = own?.length > 3 && typeof rule[0] === 'number' ? [Math.min(rule[0], own[2]), Math.max(rule[1], own[3]), k === 'lean' && own[3] - own[2] < 9 ? undefined : rule[2]] : rule; // inclinação curta anda em fração, não de grau em grau
+    const ok = v == null ? undefined : fit(v, wide, undefined);
     if (ok !== undefined) S.opts[k] = ok;
   }
   const own = Array.isArray(r.opts?.own) ? r.opts.own.filter((g) => SYMBOLS.includes(g)).slice(0, MAX_RUNGS) : [];
@@ -118,6 +123,7 @@ export function tidy(raw, FONT = /^$/) {
     if (Object.keys(out).length) S.edits[id] = out;
   }
   for (const [k, [a, b]] of Object.entries(FINISH_RANGES)) S[k] = Number.isFinite(r[k]) ? Math.round(Math.min(b, Math.max(a, r[k]))) : FINISH_ZERO[k];
+  S.board = tidyParts(r.board, (k) => Object.hasOwn(CHARTS, k) && k !== 'flightdeck');
   S.format = typeof r.format === 'string' ? r.format : 'full';
   return S;
 }
@@ -149,6 +155,6 @@ export function unpack(p) {
 /** Tudo o que um link pode trazer, com um exemplo de cada tipo. */
 export const shape = () => ({
   ...pack(fresh()), title: '', sub: '', source: '', parts: [''], texts: [{ id: '', x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', f: '', g: 0.5, hide: false }],
-  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''], figs: [''] },
+  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''], figs: [''] }, board: [part('', 0, 0, 1, 1)],
   map: { name: 0, group: 0, vals: [0] }, prep: { ...PREP, filters: [{ c: 0, op: '', v: '' }] },
 });

@@ -17,7 +17,7 @@ export const SIGNAL_KIT = `
   vec3 pic(vec2 u,float l){ return SL(clamp(u,.002,.998),l).rgb; }
   float grit(vec2 u){ return hash(floor(u*uRes/max(1.,uU*.6))+(uMv>0.?floor(uPh*8.):0.))-.5; }
 `;
-const make = (e) => ({ mip: true, ramp: 'order', ...e, glsl: keyed({ ...e, glsl: SIGNAL_KIT + e.glsl }) });
+const make = (e) => ({ mip: true, ramp: 'order', swaps: !/ramp\(/i.test(e.glsl), ...e, glsl: keyed({ ...e, glsl: SIGNAL_KIT + e.glsl }) });
 
 export const SIGNAL = ({ r, n, s, b, d }) => {
   const ink = (def = 0) => s('ink', 'Cores', 'Colors', [['Da foto', 'From the photo'], ['Da paleta', 'From the palette']], def);
@@ -67,6 +67,7 @@ export const SIGNAL = ({ r, n, s, b, d }) => {
         n('fine', 'Barras em cada quadro', 'Bars per block', 1, 16, 1, 3, 1, 6),
         r('low', 'Mais fina', 'Thinnest', 0, 100, 1, 6, '%', 0, 20),
         r('high', 'Mais grossa', 'Thickest', 0, 100, 1, 96, '%', 80, 100),
+        r('vary', 'Grossura sorteada', 'Random thickness', 0, 100, 1, 0, '%', 0, 0),
         r('gap', 'Espaço entre linhas', 'Gap between rows', 0, 80, 1, 8, '%', 0, 24),
         r('con', 'Contraste', 'Contrast', 20, 400, 1, 130, '%', 90, 220),
         r('lean', 'Inclinação', 'Slant', -200, 200, 1, 0, '%', -80, 80),
@@ -75,7 +76,7 @@ export const SIGNAL = ({ r, n, s, b, d }) => {
         s('ink', 'Cores', 'Colors', [['Da foto', 'From the photo'], ['Da paleta', 'From the palette'], ['Sorteadas', 'Random']], 1), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), b('neg', 'Inverter', 'Invert'),
       ],
       glsl: `vec4 fx(vec2 uv){ vec2 u=$dir>.5?uv.yx:uv, R=$dir>.5?uRes.yx:uRes; float M=max(R.x,R.y), K=$rows; vec2 g=u*R/M*K; float r=floor(g.y), fy=g.y-r; g.x+=(fy-.5)*$lean*.01+(uMv>0.?ph()/$fine*(mod(r,2.)<.5?1.:-1.):0.); float x=g.x*$fine, c=floor(x), fx1=abs(x-c-.5);
-        vec2 at=vec2((c+.5)/$fine-(uMv>0.?ph()/$fine*(mod(r,2.)<.5?1.:-1.):0.),r+.5)/K*M/R; if($dir>.5) at=at.yx; vec3 A=pic(at,lod(K*$fine)); float t=clamp((lum(A)-.5)*$con*.01+.5,0.,1.); if($neg>.5) t=1.-t; float w=mix($low,$high,t)*.005; float e=(1.-$gap*.01)*.5-abs(fy-.5), aa=K*$fine/M*.7; float W=w; 
+        vec2 at=vec2((c+.5)/$fine-(uMv>0.?ph()/$fine*(mod(r,2.)<.5?1.:-1.):0.),r+.5)/K*M/R; if($dir>.5) at=at.yx; vec3 A=pic(at,lod(K*$fine)); float t=clamp((lum(A)-.5)*$con*.01+.5,0.,1.); if($neg>.5) t=1.-t; float w=mix($low,$high,t)*.005*(1.-$vary*.01*pow(hash(vec2(c*1.7+3.,r)),.7)); float e=(1.-$gap*.01)*.5-abs(fy-.5), aa=K*$fine/M*.7; float W=w; 
         if($cut>.5&&$cut<1.5){ float q=w/$fine; W=e<q?w*sqrt(max(0.,1.-pow(1.-e/max(q,1e-4),2.))):w; } if($cut>1.5) W=w*clamp(e/max(.0001,w/$fine),0.,1.); float m=smoothstep(aa,-aa,fx1-W)*step(0.,e)*step(.001,w);
         vec3 k=$ink<.5?A:$ink<1.5?step1(t*.9999):uPal[int(hash(vec2(c,r))*float(max(1,uPn))*.999)]; return vec4(mix(uBg,k,m),1.); }`,
     },
@@ -107,10 +108,10 @@ export const SIGNAL = ({ r, n, s, b, d }) => {
         r('grain', 'Grão', 'Grain', 0, 300, 1, 60, '%', 0, 120),
         s('sign', 'Sinal em cada pixel', 'Sign on each pixel', [['Nenhum', 'None'], ['Pelo tom', 'By tone'], ['Mais', 'Plus'], ['Ponto', 'Dot'], ['Risco', 'Dash']], 0),
         r('size', 'Tamanho do sinal', 'Sign size', 5, 100, 1, 46, '%', 30, 70),
-        ink(0), d(),
+        ink(0), r('spot', 'Última cor só na borda', 'Last color on edges only', 0, 100, 1, 0, '%', 0, 0), d(),
       ],
       show: { size: (v) => v.sign > 0 },
-      glsl: `vec4 fx(vec2 uv){ vec2 g=G(vec2(uv.x,1.-uv.y),$count); g.x/=$wide; float r=floor(g.y); if($lay>.5) g.x+=$lay<1.5?mod(r,2.)*.5:hash(vec2(r,$seed)); vec2 c=floor(g), f=g-c; vec2 m=c+.5; if($lay>.5) m.x-=$lay<1.5?mod(r,2.)*.5:hash(vec2(r,$seed)); m.x*=$wide; vec2 at=iG(m,$count); at.y=1.-at.y; vec3 A=pic(at,lod($count)); float h=hash(c+$seed+(uMv>0.?floor(ph()*6.)*step(.86,hash(c+4.)):0.))-.5; float t=clamp(lum(A)+h*$jit*.006,0.,1.); vec3 k=$ink<.5?A*(1.+h*$jit*.008):step1(t);
+      glsl: `vec4 fx(vec2 uv){ vec2 g=G(vec2(uv.x,1.-uv.y),$count); g.x/=$wide; float r=floor(g.y); if($lay>.5) g.x+=$lay<1.5?mod(r,2.)*.5:hash(vec2(r,$seed)); vec2 c=floor(g), f=g-c; vec2 m=c+.5; if($lay>.5) m.x-=$lay<1.5?mod(r,2.)*.5:hash(vec2(r,$seed)); m.x*=$wide; vec2 at=iG(m,$count); at.y=1.-at.y; vec3 A=pic(at,lod($count)); float h=hash(c+$seed+(uMv>0.?floor(ph()*6.)*step(.86,hash(c+4.)):0.))-.5; float t=clamp(lum(A)+h*$jit*.006,0.,1.); vec3 k=$ink<.5?A*(1.+h*$jit*.008):step1(t); if($spot>0.){ float N=float(max(2,uPn)); int i=int(t*N*.9999); if($ink>.5) k=i<1?uBg:uPal[i-1]; vec2 e1=iG(m+vec2($wide,0.),$count), e2=iG(m+vec2(0.,1.),$count); float d1=abs(lum(pic(vec2(e1.x,1.-e1.y),lod($count)))-lum(A)), d2=abs(lum(pic(vec2(e2.x,1.-e2.y),lod($count)))-lum(A)); if(max(d1,d2)>.16&&hash(c+$seed+7.)<$spot*.01) k=uPal[max(0,uPn-1)]; }
         k*=1.+($in*.01)*(.5-f.y)*.55; k+=grit(uv)*$grain*.0024; float w=$line*.01; vec2 e=min(f,1.-f)*vec2($wide,1.); vec3 o=mix(k,uBg,step(min(e.x,e.y),w*.5));
         if($sign>.5){ vec2 q=(f-.5)*vec2($wide,1.); float z=$size*.005, a=z*.3; int K=$sign<1.5?int(t*4.999):$sign<2.5?3:$sign<3.5?1:2; vec2 y=abs(q); float D=1.; if(K==1) D=length(q)-z*.6; if(K==2) D=max(y.x-z,y.y-a); if(K==3) D=min(max(y.x-z,y.y-a),max(y.y-z,y.x-a)); if(K==4) D=max(y.x,y.y)-z*.8; vec3 on=lum(k)>.5?k*.3:mix(k,vec3(1.),.72); o=mix(o,on,smoothstep(.03,-.03,D)); } return vec4(o,1.); }`,
     },

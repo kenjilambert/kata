@@ -31,5 +31,12 @@ export function createToggleSwitch({ label, value, onChange }) {
   wrap.appendChild(labelSpan);
   wrap.appendChild(switchBtn);
 
-  return { el: wrap };
+  return {
+    el: wrap,
+    // quando outro controle liga ou desliga este (não chama onChange)
+    set value(v) {
+      switchBtn.classList.toggle('on', !!v);
+      switchBtn.setAttribute('aria-checked', String(!!v));
+    },
+  };
 }

@@ -33,6 +33,11 @@ import { ATELIER } from './effects-atelier.js';
 import { FELT } from './effects-felt.js';
 import { SIGNAL } from './effects-signal.js';
 import { PIXEL } from './effects-pixel.js';
+import { LOOM } from './effects-loom.js';
+import { PRISM } from './effects-prism.js';
+import { MOTION } from './effects-motion.js';
+import { DECO } from './effects-deco.js';
+import { CUT } from './effects-cut.js';
 import { FINISHES } from './effects-finish.js';
 import { TABS } from './effects-tabs.js';
 import { GROUND } from './effects-ground.js';
@@ -56,24 +61,32 @@ const b = (k, pt, en, def = 0) => ({ k, n: [pt, en], t: 't', def, min: 0, max: 1
 const d = () => ({ k: 'seed', n: ['Seed', 'Seed'], t: 'd', def: 1, min: 1, max: 99, step: 1 });
 
 // o que só o Kata faz vem primeiro; depois a distorção, e luz e foco fecham a lista
+/** Família: o que o efeito faz com a imagem. A lista de categorias sai agrupada por ela. */
+export const FAMILIES = [
+  ['draw', 'Redesenhar a imagem', 'Redraw the image', 'kata dither repeat device make'],
+  ['over', 'Por cima de tudo', 'On top of everything', 'over light image grain paper focus'],
+  ['warp', 'Distorcer', 'Distort', 'bend glass break cross time'],
+  ['calc', 'Mapas e contas', 'Maps and math', 'field node'],
+];
 export const GROUPS = [
   ['kata', 'Do Kata', 'From Kata'],
-  ['node', 'Mix e math', 'Mix, math'],
-  ['field', 'Mapas', 'Maps'],
   ['dither', 'Dither', 'Dither'],
-  ['bend', 'Distorcer', 'Distort'],
-  ['glass', 'Vidro', 'Glass'],
-  ['device', 'Telas', 'Screens'],
-  ['break', 'Glitch', 'Glitch'],
-  ['cross', 'Datamosh', 'Datamosh'],
   ['repeat', 'Repetir', 'Repeat'],
-  ['paper', 'Papel', 'Paper'],
+  ['device', 'Telas', 'Screens'],
   ['make', 'Gerar', 'Generate'],
-  ['grain', 'Grão', 'Grain'],
+  ['over', 'Acabamentos', 'Finishes'],
   ['light', 'Luz', 'Light'],
   ['image', 'Cor', 'Color'],
+  ['grain', 'Grão', 'Grain'],
+  ['paper', 'Papel', 'Paper'],
   ['focus', 'Blur e traço', 'Blur, lines'],
+  ['bend', 'Torcer', 'Warp'],
+  ['glass', 'Vidro', 'Glass'],
+  ['break', 'Glitch', 'Glitch'],
+  ['cross', 'Datamosh', 'Datamosh'],
   ['time', 'Tempo', 'Time'],
+  ['field', 'Mapas', 'Maps'],
+  ['node', 'Mix e math', 'Mix, math'],
 ];
 // quem mora em outra categoria que a do arquivo onde nasceu
 const MOVED = {
@@ -85,6 +98,8 @@ const MOVED = {
   bend: 'seams comb dotpush',
   time: 'formtime speed',
   grain: 'grain',
+  // os do Dataviz: ficam por cima do desenho pronto, sem mudar o que ele é
+  over: 'bloom halation streak haze aberr edgeecho grain edgeshade leak misreg patchy roughen wobble bleed groove faded press softpix',
 };
 
 // onde o efeito vale
@@ -580,7 +595,7 @@ export const EFFECTS = [
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }), ...FIELD_NODES({ r, n, s, b, d }));
-EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...PIXEL({ r, n, s, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
+EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...PIXEL({ r, n, s, d }), ...LOOM({ r, n, s, d }), ...PRISM({ r, n, s, d }), ...MOTION({ r, n, s, d }), ...DECO({ r, n, s, d }), ...CUT({ r, n, s, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa

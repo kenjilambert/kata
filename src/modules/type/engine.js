@@ -1,3 +1,4 @@
+import { sized } from './textSize.js';
 import { createSvgContext } from '../../core/svgContext.js';
 // Motor da aba Fontes: o texto vira uma máscara (escrito com a fonte que a
 // pessoa escolheu) e a máscara vira casas; cada casa ligada é uma forma do
@@ -209,13 +210,15 @@ export function createTypeEngine(canvas) {
   // escreve o texto numa máscara; devolve alfa + onde cada letra caiu
   // repetindo: o tamanho da letra pela altura da fileira, e a largura do
   // ladrilho = a palavra + um respiro (a fileira emenda sem costura)
+  let side = 0; // o lado menor da peça inteira, não da fileira
+  const N_EM = 10; // letra de ícones: 7 casas de altura, com o corpo por volta de 10
   function tileFit(H) {
     const m = document.createElement('canvas').getContext('2d');
     m.font = fontString(opts.weight, 100, opts.font);
     const l = lines()[0];
     const fm = m.measureText('Hg');
     const hh = (fm.fontBoundingBoxAscent ?? 80) + (fm.fontBoundingBoxDescent ?? 20);
-    let px = Math.max(4, ((H * 0.92) / hh) * 100 * (opts.size / 100));
+    let px = Math.max(4, sized(opts, ((H * 0.92) / hh) * 100, side || H));
     const trackK = opts.tracking / 1000;
     let w = ((m.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100) * px) / 100;
     let gap = px * 0.45;
@@ -247,7 +250,7 @@ export function createTypeEngine(canvas) {
     // tamanho: 100% = o maior que cabe na largura e na altura
     x.font = fontString(opts.weight, 100, opts.font);
     const widest = Math.max(1, ...ls.map(bare).map((l) => x.measureText(l).width + Math.max(0, [...l].length - 1) * trackK * 100));
-    let px = Math.min(((W - padX * 2) / widest) * 100, (H - padY * 2) / (ls.length * lead - (lead - 1))) * (opts.size / 100);
+    let px = force ? force.px : sized(opts, Math.min(((W - padX * 2) / widest) * 100, (H - padY * 2) / (ls.length * lead - (lead - 1))), Math.min(W, H));
     px = force ? force.px : Math.max(4, px);
     x.font = fontString(opts.weight, px, opts.font);
     x.textBaseline = 'alphabetic';
@@ -633,10 +636,10 @@ export function createTypeEngine(canvas) {
     let c;
     if (opts.repeat) {
       // fileira: a letra pela altura, e o ladrilho = a palavra + 2 casas de respiro
-      c = share?.c || Math.max(2, ((H * 0.9) / rows) * (opts.size / 100));
+      c = share?.c || Math.max(2, sized(opts, (H * 0.9) / rows, side || H, N_EM));
       W = out.W = Math.ceil((cols + 2) * c);
     } else if (share?.c) c = share.c;
-    else c = Math.max(2, Math.min((W * 0.88) / cols, (H * 0.88) / rows) * (opts.size / 100));
+    else c = Math.max(2, sized(opts, Math.min((W * 0.88) / cols, (H * 0.88) / rows), side || Math.min(W, H), N_EM));
     out.c = c;
     out.lines = ls.length;
     const grid = new Uint8Array(cols * rows);
@@ -789,7 +792,7 @@ export function createTypeEngine(canvas) {
       return Math.min((Math.min(...nat, cap) * k) / N, perLetter / 6);
     }
     const lead = opts.leading / 100;
-    const px = Math.min((W * 88) / Math.max(...wide), (H * 0.88) / (ls.length * lead - (lead - 1))) * (opts.size / 100);
+    const px = opts.px > 0 ? (opts.px * Math.min(W, H)) / 1080 : Math.min((W * 88) / Math.max(...wide), (H * 0.88) / (ls.length * lead - (lead - 1))) * (opts.size / 100);
     return (px * 0.7) / N;
   }
   // Uma casa por palavra da lista. only: quais montar (exportando grande, só as
@@ -822,11 +825,11 @@ export function createTypeEngine(canvas) {
         const v = wide.reduce((a, w) => a + 1 - (Math.floor(P / w + 1e-6) * w) / P, 0) + q * 0.05;
         if (v < waste) ((waste = v), (tile = P));
       }
-      const c = icons ? Math.max(2, ((H * 0.9) / Math.max(...fits.map((f) => f.rows))) * (opts.size / 100)) : 0;
+      const c = icons ? Math.max(2, sized(opts, (H * 0.9) / Math.max(...fits.map((f) => f.rows)), side || H, N_EM)) : 0;
       fits.forEach((f, i) => (shares[i] = icons ? { tile, c } : { px: f.px, padX: f.padX, W: tile, copies: Math.max(1, Math.floor(tile / f.W + 1e-6)) }));
     } else if (icons && bgOn && !opts.fit) {
       const gr = each(() => iconGrid());
-      const c = Math.max(2, Math.min(...gr.map((g) => Math.min((W * 0.88) / g.cols, (H * 0.88) / g.rows))) * (opts.size / 100));
+      const c = Math.max(2, sized(opts, Math.min(...gr.map((g) => Math.min((W * 0.88) / g.cols, (H * 0.88) / g.rows))), side || Math.min(W, H), N_EM));
       shares.fill({ c, snap: true });
     }
     if (opts.mode === 'pixel' || opts.mode === 'fill') {
@@ -1711,6 +1714,7 @@ export function createTypeEngine(canvas) {
   }
   function getLayout(W, H, k = 1, only = null) {
     if (isGlyph(opts.mode)) return { CW: W, CH: H, W, H };
+    side = Math.min(W, H);
     const rows = opts.repeat ? Math.max(1, opts.rows | 0) : 1;
     const sig = `${W}x${H}x${k}x${rows}`;
     if (layoutCache && layoutCache.sig === sig) return layoutCache;
@@ -1796,7 +1800,7 @@ export function createTypeEngine(canvas) {
   function setOptions(o) {
     const prev = opts;
     opts = normal(o);
-    const layoutKeys = ['text', 'font', 'weight', 'size', 'tracking', 'leading', 'align', 'mode', 'cell', 'cellAuto', 'big', 'wrap', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
+    const layoutKeys = ['text', 'font', 'weight', 'size', 'px', 'tracking', 'leading', 'align', 'mode', 'cell', 'cellAuto', 'big', 'wrap', 'glow', 'rings', 'ringDir', 'spacing', 'backdrop', 'bgPat', 'crisp', 'fontRev', 'repeat', 'rows', 'curve', 'knock', 'fit', 'fitBend', 'wordsOn', 'wordList'];
     const decoKeys = ['mix', 'turn', 'corners', 'colorBy', 'scale', 'seed', 'follow', 'palette', 'solid', 'letters', 'knock'];
     if (!prev || layoutKeys.some((k) => prev[k] !== opts[k])) layoutCache = recLayout = null;
     else if (decoKeys.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(opts[k]))) {

@@ -2,7 +2,7 @@
 // inteiro no clique e controles abrem e fecham espaço com animação: aqui a
 // rolagem é acertada a cada quadro, antes de ele ser pintado, até tudo assentar.
 // Um lugar só pra todas as abas.
-const PANEL = '.gi-controls, .mo-controls, .ps-panel';
+const PANEL = '.gi-controls, .mo-controls, .ps-panel, .ph-side, .ph-page, .cm-sheet';
 const ITEM = 'button, [role="switch"], [role="slider"], input, select, label';
 const TIME = 700; // cobre o rebuild e a animação de abrir (motion.js)
 const TABS = '[role="tab"], .gi-stage-tabs-label, .st-nav';
@@ -11,7 +11,8 @@ let job = null;
 export const releaseHold = () => (job = null);
 
 // controle inteiro: o nome dele, e não o valor (que muda no clique)
-const textOf = (el) => (el.classList.contains('control') && el.querySelector('.control-label, .rs-name')?.textContent.trim()) || el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40);
+// a dobra mostra ao lado o que está escolhido: o nome é só o primeiro pedaço
+const textOf = (el) => (el.matches('.da-fold-head, .ph-fold') && el.querySelector('span')?.textContent.trim()) || (el.classList.contains('control') && el.querySelector('.control-label, .rs-name')?.textContent.trim()) || el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40);
 const sectionOf = (el) => {
   const s = el.closest('.control-section');
   return s ? s.dataset.sectionId || s.querySelector('.control-section-title')?.textContent || '' : '';
@@ -72,7 +73,8 @@ function room(box, need) {
 
 // Abriu uma seção colada na barra azul: o conteúdo nasceria todo atrás dela.
 // Desliza só o que falta pra aparecer o começo, sem perder o título de vista.
-const PEEK = 220;
+// O painel não anda: só cede este tanto quando nada do que abriu daria pra ver.
+const PEEK = 44;
 export function revealBody(sec) {
   setTimeout(() => {
     const box = sec.isConnected && scrollerOf(sec);
@@ -82,7 +84,7 @@ export function revealBody(sec) {
     const stuck = dock && getComputedStyle(dock).position === 'sticky';
     const floor = stuck ? dock.getBoundingClientRect().top - 28 : b.bottom;
     const r = sec.getBoundingClientRect();
-    const by = Math.min(Math.min(r.bottom, r.top + PEEK) - floor, r.top - b.top - 60);
+    const by = Math.min(Math.min(r.bottom, (sec.querySelector('button')?.getBoundingClientRect().bottom ?? r.top) + PEEK) - floor, r.top - b.top - 60);
     if (by < 2) return;
     releaseHold();
     box.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -141,7 +143,7 @@ function peekNew(el, grew) {
   if (!box) return;
   const b = box.getBoundingClientRect();
   const r = (el.closest('.sw-row, .control, .control-section-header, .da-fold-head') || el).getBoundingClientRect();
-  const by = Math.min(r.bottom + Math.min(grew, 150) - b.bottom, r.top - b.top - 8);
+  const by = Math.min(r.bottom + Math.min(grew, PEEK) - b.bottom, r.top - b.top - 8);
   if (by < 3) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void (box.scrollTop += by);
   // quadro a quadro: a rolagem suave do navegador morre quando a folha se mede no meio
@@ -189,11 +191,16 @@ function keepFocus(e) {
 export function initHoldPlace() {
   document.addEventListener('keydown', keepFocus, true);
   document.addEventListener('pointerdown', () => back++, true);
-  document.addEventListener('click', (e) => {
+  // o − e o + mudam o painel no aperto, e o botão some antes de o clique existir:
+  // por isso o lugar é guardado já no aperto, e o clique só estica o prazo
+  const arm = (e) => {
     if (!e.isTrusted) return; // clique dado pelo próprio código não é da pessoa
     const el = e.target.closest?.(ITEM);
+    // o botão apertado já foi refeito: o clique cai no painel, e o lugar guardado continua valendo
+    if (e.type === 'click' && job && !job.el.isConnected) return void (job.until = performance.now() + TIME);
     // trocar de aba é pra mudar de assunto mesmo
     if (!el || !el.closest(PANEL) || el.closest(TABS) || el.closest('.ob-dock')) return void (job = null);
+    if (e.type === 'click' && job?.el === el) return void (job.until = performance.now() + TIME);
     const ctl = el.closest('.control');
     const sec = el.closest('.control-section');
     // opção de uma lista some quando a lista fecha: quem fica parado é o controle
@@ -203,7 +210,7 @@ export function initHoldPlace() {
     if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));
     const box = document.body.classList.contains('phone-ui') && (el.matches('[role="switch"], [aria-expanded]')) ? scrollerOf(el) : null;
     const tall = box?.scrollHeight;
-    const mine = (job = { until: performance.now() + TIME, marks, was: rolls() });
+    const mine = (job = { el, until: e.type === 'click' ? performance.now() + TIME : Infinity, t0: performance.now(), marks, was: rolls() });
     const tick = () => {
       if (job !== mine) return;
       settle(mine);
@@ -223,9 +230,14 @@ export function initHoldPlace() {
       }
     };
     requestAnimationFrame(tick);
-  }, true);
+  };
+  document.addEventListener('pointerdown', (e) => (e.button > 0 ? releaseHold() : arm(e)), true);
+  document.addEventListener('click', arm, true);
+  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => job && (job.until = Math.min(job.until, performance.now() + TIME)), true);
   // o painel já foi refeito quando o clique chega aqui: acerta antes de pintar
   window.addEventListener('click', () => job && settle(job));
   // a mão da pessoa manda mais
-  for (const t of ['wheel', 'touchmove', 'pointerdown', 'keydown']) document.addEventListener(t, (e) => (t === 'keydown' && /^(Enter| )$/.test(e.key) ? 0 : releaseHold()), { capture: true, passive: true });
+  for (const t of ['touchmove', 'keydown']) document.addEventListener(t, (e) => (t === 'keydown' && /^(Enter| )$/.test(e.key) ? 0 : releaseHold()), { capture: true, passive: true });
+  // o trackpad ainda manda restinho de rolagem depois do clique: isso não é a mão
+  document.addEventListener('wheel', (e) => job && (Math.abs(e.deltaY) > 4 || performance.now() - job.t0 > TIME) && releaseHold(), { capture: true, passive: true });
 }

@@ -124,7 +124,11 @@ test('peças de luz: nome próprio só pra ajuste que existe, com limite que cab
     for (const [k, [pt, en, lo, hi]] of Object.entries(list)) {
       assert.ok(CHARTS[id].use.includes(k), `${id} ${k}`);
       assert.ok(pt && en, `${id} ${k}`);
-      if (lo != null) assert.ok(lo >= OPTS[k][0] && hi <= OPTS[k][1] && lo < hi, `${id} ${k} limite`);
+      if (lo != null) {
+        assert.ok(lo < hi, `${id} ${k} limite`);
+        // o valor do fim da faixa sobrevive a salvar e abrir
+        for (const v of [lo, hi]) assert.ok(Math.abs(tidy({ chart: id, opts: { [k]: v } }).opts[k] - v) < 0.06, `${id} ${k} ${v} se perde ao abrir`);
+      }
       const start = CHARTS[id].set?.[k];
       if (lo != null && start != null) assert.ok(start >= lo && start <= hi, `${id} ${k} começa fora`);
       names.push(pt);

@@ -5,7 +5,7 @@ import { OPTS, optOf } from './state.js';
 import { partsOf } from './fine.js';
 
 const FIELDS = ['x', 'y', 'w', 'h', 's', 'r', 'r0', 'r1', 'a0', 'a1', 'size', 'rot', 'see', 'c', 'g', 'kind', 'part', 'v', 'z', 't', 'dim', 'solid', 'band', 'pad', 'soft', 'turn', 'shape', 'tall', 'edgeW', 'dots', 'icon'];
-export function print(r, all) {
+export function print(r, all, px = 84) {
   let h = r.marks.length;
   const eat = (v) => {
     if (typeof v === 'number') h = (Math.imul(h, 31) + Math.round(v * 64)) | 0;
@@ -17,6 +17,18 @@ export function print(r, all) {
     if (m.q) m.q.forEach(eat);
     if (m.pal) m.pal.forEach(eat);
     for (const d of [m.data, m.more]) if (d?.length) for (let i = 0, by = Math.max(1, Math.floor(d.length / 900)); i < d.length; i += by) eat(d[i]);
+    // pintura ponto a ponto: pinta pequeno e lê as cores, senão o ajuste dela parecia não mudar nada
+    if (typeof m.fill === 'function') {
+      const z = px / Math.max(m.w, m.h, 1);
+      const [w, h2] = [Math.max(8, Math.round(m.w * z)), Math.max(8, Math.round(m.h * z))];
+      const data = new Uint8ClampedArray(w * h2 * 4);
+      m.fill(data, w, h2);
+      for (let i = 0; i < data.length; i += 4) eat(data[i] + data[i + 1] * 3 + data[i + 2] * 7);
+    }
+    if (typeof m.at === 'function') {
+      const n = Math.round(px / 2);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) eat(m.at((x + 0.5) / n, (y + 0.5) / n) * 8);
+    }
     if (m.p) for (const p of m.k === 'loops' ? m.p.flat() : m.p) (eat(p[0]), eat(p[1]));
   }
   return h;
@@ -56,9 +68,11 @@ export function idleOf(q, keys, few = true) {
   };
   const table = few ? some(60) : some(160);
   const base = { ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', cutLo: 0, cutHi: 1, rough: true } };
+  let painted = false;
   const run = (more, cell, all) => {
     const page = layout({ ...base, opts: { ...base.opts, ...more }, cell: cell ?? base.cell });
-    return page.miss || print(page, all);
+    painted ||= !page.miss && page.marks.some((m) => typeof m.fill === 'function' || typeof m.at === 'function');
+    return page.miss || print(page, all, few ? 84 : 480);
   };
   try {
     const first = run({});
@@ -77,7 +91,7 @@ export function idleOf(q, keys, few = true) {
     idle.clear(); // na dúvida, mostra tudo
   }
   // poucas linhas podem esconder um ajuste que mexe em muitas: confere só esses com mais
-  const doubt = few && rows.length > 60 ? [...idle].filter((k) => !LOOK.includes(k)) : [];
+  const doubt = few && (rows.length > 60 || painted) ? [...idle].filter((k) => !LOOK.includes(k)) : [];
   if (!doubt.length) return idle;
   const sure = idleOf(q, doubt, false);
   return new Set([...idle].filter((k) => LOOK.includes(k) || sure.has(k)));

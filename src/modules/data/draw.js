@@ -1,5 +1,6 @@
 // Pinta as peças do gráfico com as formas do Kata. Serve pra tela, PNG e SVG:
 // o mesmo desenho sai num canvas ou num arquivo vetorial (core/svgContext.js).
+import { paintField } from './field.js';
 import { drawVideoShape } from '../video-tiles/shapes.js';
 import { formMatrices, formOf, formsNow, formValue } from '../../core/shapeForm.js';
 import { TWIN } from './state.js';
@@ -470,6 +471,19 @@ export function draw(ctx, S) {
     g.fillRect(0, 0, s.width, s.height);
     return s;
   }
+  function field(m, e) {
+    const c = paintField(svg ? m : { ...m, px: Math.min(m.px || 420, Math.max(40, Math.max(m.w, m.h) * (S.scale || 1) * 1.3)) }, svg ? 1.6 : 1, !svg && !!(S.quick || S.rush), svg ? '' : `${S.chart || ''}${Math.round(m.w)}x${Math.round(m.h)}`);
+    ctx.globalAlpha = e * (m.see ?? 1);
+    if (svg) ctx.picture(c.toDataURL('image/png'), m.x, m.y, m.w, m.h);
+    else {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(c, m.x, m.y, m.w, m.h);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
   function optic(m, e) {
     const k = svg ? 2 : S.scale || 1;
     const c = renderOptic(m, m.w * k, m.h * k, ink.bg, light, !!S.quick, !!S.later);
@@ -683,6 +697,7 @@ export function draw(ctx, S) {
     else if (m.k === 'soft') soft(m, e);
     else if (m.k === 'fig') fig(m, e);
     else if (m.k === 'optic') optic(m, e);
+    else if (m.k === 'field') field(m, e);
   };
   V3 = !!S.space;
   const V = S.space && S.only ? { ...S.space, order: S.space.order.filter(mine) } : S.space;

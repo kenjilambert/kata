@@ -95,7 +95,7 @@ const MORE = (r, n) => {
 };
 
 // ---- Acabamento: igual em todo efeito que mexe na imagem ----
-const NAMES = ['Acabamento', 'Finishing'];
+const NAMES = ['Ajuste geral', 'Overall adjust'];
 const finish = (r, n) => [
   r('zZoom', 'Zoom geral', 'Overall zoom', -80, 400, 1, 0, '%', 0, 0),
   r('zTurn', 'Rotação geral', 'Overall rotation', -180, 180, 1, 0, '°', 0, 0),

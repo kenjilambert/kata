@@ -15,7 +15,6 @@ import { patternState } from '../core/patternState.js';
 import { t, onLangChange } from '../core/i18n.js';
 import { createDitherCover } from './ditherCover.js';
 import { showToast } from './toast.js';
-import { swapIn } from './motion.js';
 import { watchPanels } from './panelMotion.js';
 import { showWhile, loadHeavy, loaderFor } from './loader.js';
 import { createPhoneSheet } from './phoneSheet.js';
@@ -51,7 +50,7 @@ function resolveLabel(mod) {
   return typeof mod.label === 'function' ? mod.label() : mod.label;
 }
 
-export function createModuleSwitcher(container, modules, tabsContainer, { onActivate, iconFor, logoEl, panelHost } = {}) {
+export function createModuleSwitcher(container, modules, tabsContainer, { onActivate, onMark, iconFor, logoEl, panelHost } = {}) {
   let current = null;
   let shown = null; // o modo marcado no botão (pode chegar antes de current, durante a troca)
   const modes = modules.filter((m) => !m.aside);
@@ -335,7 +334,9 @@ export function createModuleSwitcher(container, modules, tabsContainer, { onActi
 
   function markActiveTab(mod) {
     const name = resolveLabel(mod);
-    if (triggerLabel.textContent && triggerLabel.textContent !== name) swapIn(triggerLabel);
+    // nome e desenho trocam juntos e na hora: enquanto a tela carrega o navegador
+    // para no meio de qualquer animação, e o nome ficava cortado
+    onMark?.(mod.id);
     triggerLabel.textContent = name;
     markSide(mod);
     if (!mod.aside) shown = mod;

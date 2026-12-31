@@ -48,6 +48,7 @@ import { loadThemes, applyTheme } from '../../core/themes.js';
 import { PRESETS } from '../../core/palette.js';
 import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
+import { createBoard } from './board.js';
 import { FIGS, figForm, figList, figUsual } from './figs.js';
 import { FIGURES } from '../../core/elastic.js';
 import { NEAR_END, PIECES, pieceOption, reach, reachOf } from './knobs.js';
@@ -564,7 +565,7 @@ export const dataModule = {
     /** Um efeito que se liga e desliga: desligado é zero, e o valor volta ao ligar. */
     const lamp = (k, label, { rule = ruleOf(k) } = {}) => {
       const usual = Math.round((D.optOf({ opts: {}, chart: S.chart }, k) || 1) * 100);
-      return switchOne(`dv:${S.chart}:${k}`, { label, min: 0, max: Math.round(rule[1] * 100), unit: '%', def: 0, start: usual, home: usual }, () => Math.round(opt(k) * 100), (v) => (S.opts[k] = v / 100), update);
+      return switchOne(`dv:${S.chart}:${k}`, { label, min: 0, max: Math.round(rule[1] * 100), unit: '%', def: 0, start: usual, home: usual }, () => Math.round(opt(k) * 100), (v) => { const was = !opt(k); S.opts[k] = v / 100; if (k === 'density' && S.chart === 'squeeze' && was !== !v) buildSidebarSoon(); }, update);
     };
     /** Do menor ao maior numa barra só. */
     const range = (label, ka, kb, { by = 100, unit = '%', soft = false, say = null, names = [tl('lo'), tl('hi')], done = () => {} } = {}) => {
@@ -797,10 +798,28 @@ export const dataModule = {
       c.getContext('2d').drawImage(had.c, 0, 0);
       return c;
     }
-    function chartTile(id) {
-      const b = make('button', 'da-tile' + (S.chart === id ? ' is-on' : ''));
+    const board = createBoard({
+      S, tl, pick, make, history, chartName, update: () => (update(), mark()), rebuild: () => buildSidebar(), colors: () => { const c = colorsNow()[1]; return c.map((x) => x.color ?? x).filter((x) => typeof x === 'string'); },
+      names: () => { const f = frameNames(); return { rows: f.names, cols: f.cols }; },
+      chartTiles: (go) => FAMILIES.filter(([f]) => f !== 'hud').map(([fam, list]) => {
+        const box = make('div', 'da-family' + (open.boardFam === fam ? ' is-open' : ''));
+        const head = make('button', 'da-fold-head', make('span', '', tl('f_' + fam)));
+        head.setAttribute('aria-expanded', String(open.boardFam === fam));
+        head.addEventListener('click', () => ((open.boardFam = open.boardFam === fam ? '' : fam), buildSidebar()));
+        box.append(head);
+        if (open.boardFam === fam) { const grid = make('div', 'da-tiles'); for (const id of list) if (!CHARTS[id].own3) grid.append(chartTile(id, go)); box.append(grid); }
+        return box;
+      }),
+    });
+    /** Os nomes das linhas e das colunas que a peça lê, como aparecem na arte. */
+    function frameNames() {
+      const f = eng.names?.();
+      return f || { names: [], cols: [] };
+    }
+    function chartTile(id, go = null) {
+      const b = make('button', 'da-tile' + (S.chart === id && !go ? ' is-on' : ''));
       b.dataset.chart = id;
-      b.setAttribute('aria-pressed', String(S.chart === id));
+      if (!go) b.setAttribute('aria-pressed', String(S.chart === id));
       const key = thumbKey(id);
       const had = thumbs.get(key);
       const c = thumbOf(had);
@@ -811,7 +830,7 @@ export const dataModule = {
         queue.push({ c, b, chart: id, key });
       }
       b.append(c, make('span', '', chartName(id)));
-      b.addEventListener('click', () => pickChart(id));
+      b.addEventListener('click', () => (go ? go(id) : pickChart(id)));
       return b;
     }
     /** Digitar acha qualquer gráfico ou visual pronto, sem abrir grupo por grupo. */
@@ -943,7 +962,7 @@ export const dataModule = {
       if (CHARTS[S.chart].idle) return new Set(CHARTS[S.chart].idle);
       const own = CHARTS[S.chart].lit ? [] : CHARTS[S.chart].use.filter((k) => D.OPTS[k] && !['goal', 'ground', 'round', 'photo'].includes(k));
       // só o que pode ligar ou desligar outro ajuste entra na chave
-      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth', 'icons', 'iconC', 'values', 'axis', 'legend', 'short'].map(opt), S.tags, opt('own')?.length, opt('levels') > 0]);
+      const key = JSON.stringify([thumbKey(S.chart), ...['tones', 'colorBy', 'glyphs', 'climb', 'plan', 'sort', 'log', 'smooth', 'icons', 'iconC', 'values', 'axis', 'legend', 'short'].map(opt), S.tags, opt('own')?.length, opt('levels') > 0, S.chart === 'squeeze' && opt('density') > 0]);
       if (!idleMemo.has(key)) {
         if (idleMemo.size > 60) idleMemo.clear();
         const q = optionsNow();
@@ -1471,7 +1490,7 @@ export const dataModule = {
           list[k] = () => createToggleSwitch({ label: p.name, value: !!opt(k), onChange: (v) => set(k, v) }).el;
           continue;
         }
-        const quits = (LAMPS.includes(k) || k === 'bend') && !p.range?.[0]; // faixa com negativo é giro: não desliga
+        const quits = (LAMPS.includes(k) || (k === 'density' && S.chart === 'squeeze') || (k === 'bend' && !['dotstars', 'glide', 'dotweek'].includes(S.chart))) && !p.range?.[0]; // faixa com negativo é giro: não desliga
         if (quits) {
           list[k] = () => lamp(k, p.name, p.range ? { rule: p.range } : {});
           continue;
@@ -1481,7 +1500,12 @@ export const dataModule = {
           continue;
         }
         const deg = k === 'bend' && { stems: 46, scanbox: 34 }[S.chart]; // giro se lê em graus
-        const at = deg ? { by: deg, show: (v) => `${v}°` } : ['rills', 'levels', 'pieces'].includes(k) ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
+        if (k === 'lean' && Math.max(Math.abs(p.range?.[0] || 0), p.range?.[1] || 0) > 9) {
+          list[k] = () => turnOf('lean', p.name, p.range);
+          continue;
+        }
+        const many = ['rills', 'levels', 'pieces', 'bins', 'turns', 'strands'].includes(k) || (k === 'bend' && ['dotstars', 'glide', 'dotweek'].includes(S.chart)); // coisa que se conta sai em número
+        const at = deg ? { by: deg, show: (v) => `${v}°` } : many ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
         list[k] = at ? () => slide(k, p.name, { ...at, ...(p.range && { rule: p.range }) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
       }
       // o que não vale nesta formação não aparece
@@ -2124,7 +2148,7 @@ export const dataModule = {
       cleanTheme?.();
       cleanTheme = null;
       sidebar.innerHTML = '';
-      sidebar.append(modelSection(), sourceSection(), layoutSection(), setSection(), symbolSection(), colorSection(), fontSection(),
+      sidebar.append(modelSection(), sourceSection(), layoutSection(), setSection(), board.section(), symbolSection(), colorSection(), fontSection(),
         motionSection(), createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: isMoving, title: tl('effectsT'), always: true, extra: [lightFold()].filter(Boolean) }), picker);
       startThumbs();
 
@@ -2189,6 +2213,13 @@ export const dataModule = {
       const list = [];
       if (over && over.id !== chosen) for (const corners of eng.linesOf(over.id)) list.push(outline({ corners }, 'da-over'));
       if (chosen) for (const corners of eng.linesOf(chosen)) list.push(outline({ corners }, 'da-on'));
+      const b = board.sel >= 0 && eng.boxes()[board.sel];
+      if (b) {
+        const [x, y, w, h] = b;
+        list.push(outline({ corners: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] }, 'da-on'));
+        const [a, c] = [9 / box.w, 9 / box.h];
+        list.push(outline({ corners: [[x + w - a, y + h - c], [x + w + a, y + h - c], [x + w + a, y + h + c], [x + w - a, y + h + c]] }, 'da-grip'));
+      }
       veil.replaceChildren(...list);
     }
     const edit = (more) => {
@@ -2372,6 +2403,18 @@ export const dataModule = {
     }
 
     let hold = null;
+    /** A peça do painel que está no ponto: primeiro o canto da escolhida, depois a de cima. */
+    function grabPart(x, y) {
+      const all = eng.boxes();
+      if (!all.length) return null;
+      const s = all[board.sel];
+      const [a, b] = [16 / box.w, 16 / box.h];
+      if (s && Math.abs(x - s[0] - s[2]) < a && Math.abs(y - s[1] - s[3]) < b) return { i: board.sel, grip: true };
+      const inside = ([X, Y, w, h]) => x >= X && x <= X + w && y >= Y && y <= Y + h;
+      if (s && inside(s)) return { i: board.sel };
+      for (let i = all.length - 1; i >= 0; i--) if (inside(all[i])) return { i };
+      return null;
+    }
     let lastKind = 'mouse';
     canvas.addEventListener('pointerdown', (e) => {
       lastKind = e.pointerType;
@@ -2379,6 +2422,13 @@ export const dataModule = {
       if (e.button === 1 && !cam()?.pans) return;
       const [x, y] = at(e);
       if (aiming && e.button === 0) return void aiming(x, y);
+      const grab = !chosen && grabPart(x, y);
+      if (grab && e.button === 0) {
+        // a escolhida acompanha o dedo; a que não está escolhida só é escolhida no clique
+        if (e.pointerType !== 'touch' || grab.i === board.sel) (canvas.setPointerCapture(e.pointerId), (hold = { x, y, e0: [e.clientX, e.clientY], id: e.pointerId, moved: false, part: grab, was: { ...board.now()[grab.i] } }));
+        else hold = { x, y, e0: [e.clientX, e.clientY], id: e.pointerId, moved: false, part: grab, tapOnly: true };
+        return;
+      }
       const hit = eng.textAt(x, y);
       hold = { x, y, e0: [e.clientX, e.clientY], hit, id: e.pointerId, moved: false, was: chosen, edit: hit && { ...S.edits[hit.id] } };
       const c = cam();
@@ -2394,6 +2444,17 @@ export const dataModule = {
       if (hold && hold.id === e.pointerId) {
         const [dx, dy] = [e.clientX - hold.e0[0], e.clientY - hold.e0[1]];
         if (!hold.moved && Math.hypot(dx, dy) < 5) return;
+        if (hold.part) {
+          if (hold.tapOnly) return void (hold = null);
+          const m = eng.board();
+          if (!m) return;
+          if (!hold.moved) (history.record(), board.pick(hold.part.i), (tip.hidden = true));
+          hold.moved = true;
+          const [a, b] = [(x - hold.x) / m.x, (y - hold.y) / m.y];
+          if (hold.part.grip) board.size(hold.part.i, hold.was.w + a * 2, hold.was.h + b * 2);
+          else board.move(hold.part.i, hold.was.x + a, hold.was.y + b);
+          return;
+        }
         const text = hold.hit && (e.pointerType !== 'touch' || hold.was === hold.hit.id);
         if (!hold.moved) {
           hold.moved = true;
@@ -2430,6 +2491,13 @@ export const dataModule = {
       if (!hold || hold.id !== e.pointerId) return;
       const h = hold;
       hold = null;
+      if (h.part) {
+        if (h.moved) history.record();
+        else if (e.type !== 'pointercancel') { board.pick(h.part.i); open.board = true; }
+        buildSidebar();
+        mark();
+        return;
+      }
       if (h.moved) {
         if (canTurn() && !h.hit) buildSidebar();
         history.record();
@@ -2439,6 +2507,7 @@ export const dataModule = {
       if (e.type === 'pointercancel') return;
       if (h.hit) return void ((piece = null), pickText(h.hit.id));
       if (chosen) return void pickText(null);
+      if (board.sel >= 0) { board.pick(-1); buildSidebar(); mark(); }
       const m = eng.hit(h.x, h.y);
       if (m && infoOf(m).some(Boolean)) pickPiece(m, h.y);
       else dropPiece();
@@ -2463,6 +2532,17 @@ export const dataModule = {
     }
     const onKey = (e) => {
       if (piece && e.key === 'Escape' && !document.querySelector('dialog[open]')) return void (e.preventDefault(), dropPiece());
+      if (!chosen && board.sel >= 0 && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && document.activeElement?.getAttribute('role') !== 'slider') {
+        const it = board.now()[board.sel];
+        const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (e.key === 'Escape') (board.pick(-1), buildSidebar(), mark());
+        else if (e.key === 'Delete' || e.key === 'Backspace') board.remove();
+        else if (go) { const k = e.shiftKey ? 0.05 : 0.005; (history.recordSoon(), board.move(board.sel, it.x + go[0] * k, it.y + go[1] * k)); }
+        else return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (!chosen || document.querySelector('dialog[open]')) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.getAttribute('role') === 'slider';
       const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

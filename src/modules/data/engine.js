@@ -87,8 +87,8 @@ export function createDataEngine(canvas) {
     const base = tuneInk(inks(q.background, q.colors), q.opts);
     const ink = CHARTS[q.chart]?.lit || q.chart === 'gel' ? deepInk(base) : base;
     const r = layout({
-      table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, cell: q.cell,
-      ja: q.ja, own: q.own, about: q.about, edits: q.edits, symbols: q.symbols, fonts: q.fonts, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
+      table: q.table, chart: q.chart, opts: q.opts, map: q.map, W, H, n: ink.list.length, ramp: ink.ramp, lang: q.lang, measure, at, t, colors: ink.list, ground: typeof q.background === 'string' ? q.background : '#0a0a0a', palette: (q.colors || []).map((c) => c.color ?? c).filter((c) => typeof c === 'string'), cell: q.cell,
+      ja: q.ja, own: q.own, about: q.about, edits: q.edits, board: q.board, symbols: q.symbols, fonts: q.fonts, bare: q.bare, heads: q.heads, tags: q.tags, title: q.title, sub: q.sub, source: q.source, prefix: q.prefix, suffix: q.suffix,
     });
     return { ...r, W, H, ink };
   }
@@ -147,7 +147,7 @@ export function createDataEngine(canvas) {
     g.scale?.(w / P.W, h / P.H);
     draw(g, {
       marks: P.marks, W: P.W, H: P.H, ink: P.ink, u: P.u, signs: q.opts?.icons === 'swap', fill: q.fill === 'auto' ? CHARTS[q.chart]?.fill || (CHARTS[q.chart]?.art ? 'flat' : 'riot') : q.fill, cell: q.cell * P.u, shapes: q.shapes, ground: q.ground, round: q.round,
-      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, own: q.own, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only, quick: g === ctx && moves(performance.now()), later: g === ctx || !!q.later,
+      grow: m.grow, beat: m.beat, font: q.font || FONT, titleFont: q.titleFont, own: q.own, space: placeIn3D(q, P, m.p || 0), clear, cells: q.cells, measure, scale, only, chart: q.chart, rush: g === ctx && rush, quick: g === ctx && moves(performance.now()), later: g === ctx || !!q.later,
       look: { ...DEFAULTS, ...CHARTS[q.chart]?.set, ...q.opts }, photo: q.photo || null, photoUrl: q.photoUrl || '',
     });
     g.restore();
@@ -159,17 +159,27 @@ export function createDataEngine(canvas) {
   const entering = (now) => o.motion === 'grow' && enter(now) < 1;
   const moves = (now) => o && !paused && !page?.miss && ((o.live && !still()) || (o.space?.on && ['full', 'sway'].includes(o.space.move) && !still()) || entering(now) || (o.motion === 'race' && canRace(o)) || (finishOn(o) && (o.fPulse || o.fHear)));
 
+  // arrastando um controle: gráfico de luz sai em resolução menor e volta inteiro ao soltar
+  let rush = false;
+  let seen = -1e9;
+  let calm = 0;
+
   function frame(now) {
     raf = 0;
     if (gone || !o || off) return;
     const go = moves(now);
+    rush = !go && !calm && now - seen < 320;
     // 30 por segundo sobram pra tinta que se mexe
     // quadro caro ganha intervalo maior: o resto da tela continua respondendo
     if (!go || now - last >= Math.max(1000 / 31, cost * 1.6)) {
       last = now;
       const t = performance.now();
       try {
+        clearTimeout(settle);
         render(now);
+        if (rush && page?.marks?.some((m) => m.k === 'field')) settle = setTimeout(() => ((calm = 1), !gone && wake()), 200);
+        calm = 0;
+        seen = performance.now();
         if (stuck < 9) stuck = 0;
       } catch (err) {
         // um quadro que falha não para os próximos
@@ -181,6 +191,7 @@ export function createDataEngine(canvas) {
     if (go || stuck) raf ||= requestAnimationFrame(frame);
   }
   let cost = 0;
+  let settle = 0;
   let stuck = 0;
   // de volta ao Kata, a imagem pode ter sido apagada pelo sistema
   const back = () => !document.hidden && (anew(), wake());
@@ -238,7 +249,7 @@ export function createDataEngine(canvas) {
       canvas.height = h;
     }
     // só refaz a conta do gráfico quando o que ele mostra mudou
-    const sig = JSON.stringify([formsKey(), next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font, next.heads, next.tags, next.ja, next.about, next.own]);
+    const sig = JSON.stringify([formsKey(), next.chart, next.opts, next.map, next.ratio, next.lang, next.title, next.sub, next.source, next.prefix, next.suffix, next.edits, next.board, next.titleFont, next.fonts, next.cell, next.background, next.colors, next.font, next.heads, next.tags, next.ja, next.about, next.own]);
     if (sig !== key || before?.table !== next.table) (key = sig), (page = null), anew();
     if (before && (before.motion !== next.motion || before.chart !== next.chart || before.table !== next.table)) replay();
     wake();
@@ -423,6 +434,11 @@ export function createDataEngine(canvas) {
     /** Chamada quando os mapas acabam de chegar. */
     onGeo: (fn) => (onGeo = fn),
     geoReady,
+    /** Nomes das linhas e colunas que as peças medem. */
+    names: () => page?.lists || null,
+    /** As caixas das peças do painel, de 0 a 1 na imagem, e a medida dele. */
+    boxes: () => (page?.boxes ? page.boxes.map(([x, y, w, h]) => [x / page.W, y / page.H, w / page.W, h / page.H]) : []),
+    board: () => (page?.board ? { x: page.board.s / page.W, y: page.board.s / page.H } : null),
     /** x e y de 0 a 1 na imagem. */
     hit(x, y) {
       if (!page || page.miss) return null;
@@ -564,7 +580,7 @@ export function createDataEngine(canvas) {
       if (!o) return false;
       const q = { ...o, title: '', sub: '', source: '', edits: null, bare: true, ...more };
       q.ratio = c.width / c.height;
-      q.opts = { ...q.opts, axis: !!more.names, values: false, legend: false };
+      q.opts = { ...q.opts, axis: !!more.names, values: !!more.values, legend: false };
       const at = more.time ?? null; // um momento da animação, de 0 a 1
       const art = !!CHARTS[q.chart]?.art;
       const P = build(q, undefined, art ? at : null);

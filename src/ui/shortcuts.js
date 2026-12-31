@@ -7,8 +7,8 @@ import { askGuide } from './guide.js';
 import { macKeys } from '../core/keys.js';
 
 const L = {
-  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', reset: 'Começar de novo', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', spaceKey: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
-  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', reset: 'Start over', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', spaceKey: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
+  pt: { title: 'Atalhos', close: 'Fechar', open: 'Atalhos do teclado', lucky: 'Sorte', shuffle: 'Embaralhar o layout', save: 'Guardar na galeria', project: 'Salvar projeto', openProject: 'Abrir projeto', png: 'Baixar PNG', copy: 'Copiar imagem', undo: 'Desfazer', redo: 'Refazer', reset: 'Começar de novo', theme: 'Trocar de tema', pause: 'Pausar e continuar', words: 'Tirar e pôr o título', fullscreen: 'Tela cheia', help: 'Esta lista', find: 'Buscar qualquer coisa', spaceKey: 'Espaço', guide: 'Ver o tutorial', films: 'Ver os vídeos', page: '/sobre/#videos' },
+  en: { title: 'Shortcuts', close: 'Close', open: 'Keyboard shortcuts', lucky: 'Lucky', shuffle: 'Shuffle the layout', save: 'Save to gallery', project: 'Save project', openProject: 'Open project', png: 'Download PNG', copy: 'Copy image', undo: 'Undo', redo: 'Redo', reset: 'Start over', theme: 'Change theme', pause: 'Pause and resume', words: 'Hide and show the title', fullscreen: 'Full screen', help: 'This list', find: 'Search anything', spaceKey: 'Space', guide: 'See the tutorial', films: 'Watch the videos', page: '/en/#videos' },
 };
 const tl = (k) => words(L)[k];
 export const actionName = tl;
@@ -43,6 +43,8 @@ export function bindShortcuts(actions, skip) {
       else if ((k === 'z' && e.shiftKey) || k === 'y') run = actions.redo;
       // com texto selecionado, Ctrl+C copia o texto
       else if (k === 's' && !e.shiftKey && !e.repeat && !isDesktop) run = () => import('./projectRow.js').then((m) => m.keepProject());
+      else if (k === 's' && e.shiftKey && !e.repeat && !isDesktop) run = () => import('./projectRow.js').then((m) => m.keepProjectAs());
+      else if (k === 'o' && !e.shiftKey && !e.repeat && !isDesktop) run = () => document.dispatchEvent(new Event('kata:open'));
       else if (k === 'c' && !e.shiftKey && !e.repeat && !String(getSelection() || '')) run = actions.copy;
     } else if (e.repeat) return;
     else if (actions.handSpace && k === 'l' && e.shiftKey) run = actions.lucky;
@@ -60,10 +62,11 @@ export function bindShortcuts(actions, skip) {
     run();
   }
   active = actions;
+  window.dispatchEvent(new Event('kata:actions'));
   window.addEventListener('keydown', onKey);
   return () => {
     window.removeEventListener('keydown', onKey);
-    if (active === actions) active = null;
+    if (active === actions) (active = null), window.dispatchEvent(new Event('kata:actions'));
   };
 }
 
@@ -76,6 +79,7 @@ export function openShortcuts() {
     [a.save, ['S'], 'save'],
     [a.png, ['E'], 'png'],
     [active && !isDesktop, ['Ctrl', 'S'], 'project'],
+    [active && !isDesktop, ['Ctrl', 'O'], 'openProject'],
     [a.copy, ['Ctrl', 'C'], 'copy'],
     [a.undo, ['Ctrl', 'Z'], 'undo'],
     [a.redo, ['Ctrl', 'Shift', 'Z'], 'redo'],

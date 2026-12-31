@@ -451,12 +451,19 @@ export function jar(L) {
   const w = 2.4 * L.u * L.o.weight;
   L.push({ k: 'arc', x: cx, y: cy, r0: R, r1: R + w, a0: 0, a1: TAU, c: 'fg', solid: true });
   // quem é do mesmo grupo fica espalhado, como quando se mistura de verdade
+  const spin = clamp(L.o.lean ?? 0, 0, 1); const ball = L.o.thick || 1; const turn = (L.t || 0) * TAU;
   own.forEach((i, j) => {
     const z = (j * 7919) % own.length;
     const t = luck(Math.floor(f), 1) < 2 ? f % 1 : 0;
-    const [x, y] = [mix(A[z][0], B[z][0], t), mix(A[z][1], B[z][1], t)];
-    L.push({ k: 'dot', x: cx + x * R, y: cy + y * R, r: r * R * 0.94, c: i % L.n, o: luck(j, 2), tip: S.tip(i), solid: true });
-    if (r * R > 5 * L.u) L.push({ k: 'dot', x: cx + x * R, y: cy + y * R, r: r * R * 0.4, c: i >= L.n ? 'bg' : 'fg', solid: true, o: luck(j, 2) });
+    let [x, y] = [mix(A[z][0], B[z][0], t), mix(A[z][1], B[z][1], t)];
+    if (spin) {
+      // girando, as bolinhas grudam na parede e formam um rastro
+      const a = 2.2 + turn + (luck(j, 21) + luck(j, 22) + luck(j, 23) - 1.5) * 3.1;
+      const d = (1 - r * 1.1) * (1 - 0.62 * luck(j, 24) ** 2.4);
+      [x, y] = [mix(x, Math.cos(a) * d, spin), mix(y, Math.sin(a) * d, spin)];
+    }
+    L.push({ k: 'dot', x: cx + x * R, y: cy + y * R, r: r * R * 0.94 * ball * (spin ? 0.55 + 0.75 * luck(j, 25) ** 2 : 1), c: i % L.n, o: luck(j, 2), tip: S.tip(i), solid: true });
+    if (r * R > 5 * L.u && !spin) L.push({ k: 'dot', x: cx + x * R, y: cy + y * R, r: r * R * 0.4, c: i >= L.n ? 'bg' : 'fg', solid: true, o: luck(j, 2) });
   });
   if (L.o.axis) L.legend = names.slice(0, L.n * 2).map((name, i) => ({ name, c: i % L.n }));
 }

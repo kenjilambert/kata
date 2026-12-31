@@ -1,6 +1,6 @@
 // "Salvar projeto" e "Abrir projeto": a peça inteira num arquivo do computador.
 import { getLang, words } from '../core/i18n.js';
-import { isDesktop } from '../core/desktop.js';
+import { isDesktop, getPiece } from '../core/desktop.js';
 import { withWhy } from '../core/whyFailed.js';
 import { downloadBlob } from '../core/export.js';
 import { saveProject, openProject, PROJECT_EXT } from '../core/projectFile.js';
@@ -24,13 +24,33 @@ export const projectWord = tl;
 const fail = (k, err) => (console.error(err), showToast(withWhy(tl(k), err, getLang()), { kind: 'error', duration: 6000 }));
 
 export const isProject = (f) => !!f?.name?.toLowerCase().endsWith(PROJECT_EXT);
+const fileName = (tab) => `kata-${tab === 'grid-icons' ? 'azulejo' : tab}-${new Date().toISOString().slice(0, 10)}${PROJECT_EXT}`;
 export async function keepProject() {
   try {
     const { blob, tab, missing } = await saveProject();
-    downloadBlob(blob, `kata-${tab === 'grid-icons' ? 'azulejo' : tab}-${new Date().toISOString().slice(0, 10)}${PROJECT_EXT}`);
+    downloadBlob(blob, fileName(tab));
     showToast(tl(missing ? 'part' : matchMedia('(pointer: coarse)').matches ? 'okTap' : 'ok'), { kind: missing ? 'info' : 'success', duration: 6000 });
   } catch (err) {
     fail('failS', err);
+  }
+}
+document.addEventListener('kata:open', () => askProject());
+
+// "Salvar como": a janela do sistema, com nome e pasta. Só existe no Chrome e no Edge
+export const canKeepAs = !isDesktop && typeof window.showSaveFilePicker === 'function';
+export async function keepProjectAs() {
+  if (!canKeepAs) return keepProject();
+  try {
+    const tab = getPiece()?.tab;
+    // a janela vem antes de juntar as fotos: o navegador só deixa abrir logo depois do clique
+    const file = await window.showSaveFilePicker({ suggestedName: fileName(tab), types: [{ description: 'Kata', accept: { 'application/octet-stream': [PROJECT_EXT] } }] });
+    const { blob, missing } = await saveProject();
+    const w = await file.createWritable();
+    await w.write(blob);
+    await w.close();
+    showToast(tl(missing ? 'part' : 'ok'), { kind: missing ? 'info' : 'success', duration: 6000 });
+  } catch (err) {
+    if (err?.name !== 'AbortError') fail('failS', err);
   }
 }
 export async function bringProject(file) {
@@ -49,10 +69,11 @@ export function askProject() {
   pick.click();
 }
 /** Os dois botões, no fim de Exportar. O programa de computador tem os dele. */
-export function projectRow() {
+export function projectRow(top = false) {
   if (isDesktop) return [];
   const row = Object.assign(document.createElement('div'), { className: 'ob-dock-row pj-row' });
-  row.append(createButton({ label: tl('save'), onClick: keepProject, variant: 'primary' }).el, createButton({ label: tl('open'), onClick: askProject }).el);
+  row.append(createButton({ label: tl('save'), onClick: keepProject, variant: top ? undefined : 'primary' }).el, createButton({ label: tl('open'), onClick: askProject }).el);
+  if (top) return [row];
   const p = Object.assign(document.createElement('p'), { className: 'ob-net-hint', textContent: tl('hint') });
   return [row, p];
 }

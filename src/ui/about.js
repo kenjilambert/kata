@@ -113,7 +113,7 @@ function build(cls, onOpening, onCookies, onGuide) {
   }
   // no computador o convite é o programa; em tablet, o atalho na tela de início
   const touch = matchMedia('(pointer: coarse)').matches;
-  box.append(version, last, when, ...(touch ? [install] : []), opening, app, use, what, priv, by, mail);
+  box.append(version, last, when, ...(touch ? [install] : []), by, mail); // o resto mora no menu do Kata (ui/mainMenu.js)
   return box;
 }
 

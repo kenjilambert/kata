@@ -5,6 +5,7 @@
 //
 // Começa parado (letra é coisa de pôster): curva, repetir, blocos 3D, fundo
 // vazado e letra a letra vêm antes; o Movimento fica fechado, pra quem quiser.
+import { PX_MAX, auto } from './textSize.js';
 import { fresh, freshTheme } from '../../core/shuffle.js';
 import { saveVector } from '../../core/vector.js';
 import { createDial } from '../../ui/controls/dial.js';
@@ -64,13 +65,13 @@ const L = {
     fontAdded: 'Fonte pronta', fontGone: 'Envie de novo a sua fonte: ela não fica guardada', localFound: 'fontes encontradas',
     f_kata: 'Kata (Space Grotesk)', f_sans: 'Sem serifa do sistema', f_serif: 'Serifada', f_mono: 'Mono',
     iconsNoFont: 'Só ícones não usa fonte: as letras são desenhadas num grid de formas.',
-    layout: 'Composição', size: 'Tamanho do texto', tracking: 'Tracking', leading: 'Entrelinha',
+    layout: 'Composição', size: 'Tamanho do texto', sizeFit: 'Ajustar à tela', gKata: 'Formas do Kata', gFrom: 'Desenho dos blocos', gf_kata: 'Do Kata', gf_drawn: 'Da letra', gf_both: 'Os dois', tracking: 'Tracking', leading: 'Entrelinha',
     align: 'Alinhar', a_left: 'Esquerda', a_center: 'Centro', a_right: 'Direita',
     draw: 'Letra', mode: 'Modo', m_pixel: 'Pixel', m_fill: 'Preenchida', m_outline: 'Contorno', m_tone: 'Tom', m_icons: 'Só ícones', m_block: 'Montada', m_stroke: 'Traço',
-    h_block: 'A letra é montada em blocos grandes. Clique num bloco na imagem pra mudar só ele.', h_stroke: 'A letra é um traço grosso, com faixas, mola, nuvem e volume.', h_alone: 'Melhor com uma ou duas letras. As fontes não entram aqui.',
-    gBlock: 'Bloco', gPick: 'Clique num bloco na imagem. Os vazios também podem ser preenchidos.', gForm: 'Forma do bloco', gFill: 'Desenho do bloco', gTurn: 'Girar forma', gSpin: 'Girar desenho', gColor: 'Cor', gShuffle: 'Sortear bloco', gBack: 'Voltar este bloco', gBackAll: 'Voltar todos', gDone: 'Soltar bloco', gMore: 'Outra combinação',
+    h_block: 'A letra é montada em blocos grandes. Clique num bloco na imagem pra mudar só ele.', m_bars: 'Barras', h_bars: 'Cada letra vira fileiras de barras. Onde encostam, viram bloco.', gRows: 'Fileiras por letra', gPitch: 'Barras por altura', gFat: 'Barra mais grossa', gThin: 'Barra mais fina', gRun: 'Cores repetidas (blocos maiores)', gTone: 'Quanto da primeira cor', gSplit: 'Espaço entre fileiras', gLoose: 'Barras soltas na borda', gStretch: 'Largura da letra', h_stroke: 'A letra é um traço grosso, com faixas, mola, nuvem e volume.', h_alone: 'Melhor com uma ou duas letras. As fontes não entram aqui.',
+    gBlock: 'Bloco', gPick: 'Clique num bloco na imagem. Os vazios também podem ser preenchidos.', gForm: 'Forma do bloco', gFill: 'Desenho do bloco', gTurn: 'Girar forma', gSpin: 'Girar desenho', gColor: 'Cor', gShuffle: 'Sortear bloco', gUndo: 'Voltar este bloco', gBackAll: 'Voltar todos', gDone: 'Soltar bloco', gMore: 'Outra combinação',
     gFills: 'Desenhos usados', gHow: 'Quantos desenhos', gOne: 'Um só', gMany: 'Vários', gSoft: 'Suavidade do degradê', gDot: 'Tamanho do grão', gLine: 'Espessura das linhas finas', gFine: 'Quantidade de detalhe', gGap: 'Espaço entre blocos', gMini: 'Blocos divididos em quatro', gSee: 'Peças transparentes', gClear: 'Transparência', gPill: 'Cantos redondos', gShade: 'Sombra', gFull: 'Preencher os vazios',
-    gStyle: 'Tipo de traço', gs_bands: 'Faixas', gs_lines: 'Linhas', gs_ribbon: 'Fita', gs_spring: 'Mola', gs_cloud: 'Nuvem', gs_beads: 'Contas', gWide: 'Espessura do traço', gBands: 'Cores no traço', gWavy: 'Borda ondulada', gWaves: 'Quantidade de ondas', gCoils: 'Voltas da mola', gRound: 'Pontas redondas', gDepth: 'Volume 3D', gAng: 'Direção do volume', gDeco: 'Enfeites em volta', gDecoSize: 'Tamanho dos enfeites',
+    gRib: 'Letra canelada', gBack: 'Riscos atrás', gMiss: 'Faixas que faltam', gMix: 'Cada letra com um traço', gOwn: 'Cores por letra (0 usa todas)', gPix: 'Quadradinhos na largura', gPlot: 'Papel quadriculado', gLoose2: 'Cores misturadas', gBig: 'Blocos grandes', gNear: 'Cores vizinhas da paleta', gCard: 'Canto do cartão (0 tira)', gEven: 'Mesmo espaço pra cada letra', gStyle: 'Tipo de traço', gs_bands: 'Faixas', gs_lines: 'Linhas', gs_ribbon: 'Fita', gs_spring: 'Mola', gs_cloud: 'Nuvem', gs_beads: 'Contas', gs_pixel: 'Pixel', gWide: 'Espessura do traço', gBands: 'Cores no traço', gWavy: 'Borda ondulada', gWaves: 'Quantidade de ondas', gCoils: 'Voltas da mola', gRound: 'Pontas redondas', gDepth: 'Volume 3D', gAng: 'Direção do volume', gDeco: 'Enfeites em volta', gDecoSize: 'Tamanho dos enfeites',
     gf_sq: 'Quadrado', gf_pie: 'Quarto de círculo', gf_disc: 'Círculo', gf_arch: 'Arco', gf_leaf: 'Folha', gf_tri: 'Triângulo', gf_none: 'Vazio',
     gp_flat: 'Cor lisa', gp_grain: 'Degradê em grão', gp_glow: 'Esfera em grão', gp_arc: 'Arco em grão', gp_bands: 'Arco-íris', gp_arcs: 'Arcos finos', gp_fan: 'Leque', gp_rings: 'Anéis finos', gp_star: 'Raios', gp_donut: 'Rosca', gp_target: 'Alvo', gp_gem: 'Losango', gp_stripes: 'Listras', gp_check: 'Xadrez', gp_pies: 'Quatro fatias', gp_petals: 'Pétalas', gp_curve: 'Curva', gp_spots: 'Bolinhas', gp_teeth: 'Triângulos', gp_hour: 'Ampulheta', gp_frame: 'Quadrados', gp_sun: 'Sol', gp_spark: 'Brilho', gp_heart: 'Coração', gp_flower: 'Flor', gp_eye: 'Olho',
     h_pixel: 'Um grid de formas: acende a célula que cai dentro da letra.',
@@ -101,7 +102,7 @@ const L = {
     defaultWords: 'KATA\nFORMA\nRITMO', wordHold: 'Tempo parado', wordWay: 'Transição', ww_hop: 'Salto', ww_swirl: 'Giro', ww_burst: 'Explode', ww_rain: 'Cascata', c_word: 'Palavra', moveSpeed: 'Velocidade da transição',
     h_tiles: 'Durante a transição, a borda da letra é feita de células.',
     mo_fall: 'Cair', fitWidth: 'Encher a largura', h_fit: 'Cada linha cresce até a largura do quadro. Palavra curta fica gigante.', fitSize: 'Tamanho do bloco', fitGap: 'Espaço entre linhas',
-    slice: 'Deslocamento', sliceN: 'Fatias', sliceDir: 'Direção do corte', sd_h: 'Horizontal', sd_v: 'Vertical', sliceMove: 'Mexer as fatias',
+    slice: 'Deslocamento', sliceN: 'Cortes', sliceDir: 'Direção do corte', sd_h: 'Horizontal', sd_v: 'Vertical', sliceMove: 'Mexer as fatias',
     echo: 'Eco', echoGap: 'Distância do eco', echoAngle: 'Direção do eco',
     shapeAuto: 'Auto', noBg: 'Sem fundo', h_noBg: 'PNG, SVG e imagem copiada saem transparentes. O vídeo sai com a cor do fundo.', saveFail: 'Não deu pra salvar. Tente um tamanho menor.',
   },
@@ -114,13 +115,13 @@ const L = {
     fontAdded: 'Font ready', fontGone: "Add your font again: it isn't kept", localFound: 'fonts found',
     f_kata: 'Kata (Space Grotesk)', f_sans: 'System sans', f_serif: 'Serif', f_mono: 'Mono',
     iconsNoFont: 'Icons only uses no font: the letters are drawn on a grid of shapes.',
-    layout: 'Layout', size: 'Text size', tracking: 'Tracking', leading: 'Leading',
+    layout: 'Layout', size: 'Text size', sizeFit: 'Fit to the canvas', gKata: 'Kata shapes', gFrom: 'Block pattern', gf_kata: 'Kata', gf_drawn: 'Letter', gf_both: 'Both', tracking: 'Tracking', leading: 'Leading',
     align: 'Align', a_left: 'Left', a_center: 'Center', a_right: 'Right',
     draw: 'Letter', mode: 'Mode', m_pixel: 'Pixel', m_fill: 'Filled', m_outline: 'Outline', m_tone: 'Tone', m_icons: 'Icons only', m_block: 'Built', m_stroke: 'Stroke',
-    h_block: 'The letter is built from large blocks. Click a block on the image to change only it.', h_stroke: 'The letter is one thick stroke, with bands, spring, cloud and depth.', h_alone: 'Best with one or two letters. Fonts aren’t used here.',
-    gBlock: 'Block', gPick: 'Click a block on the image. Empty ones can be filled too.', gForm: 'Block shape', gFill: 'Block pattern', gTurn: 'Rotate shape', gSpin: 'Rotate pattern', gColor: 'Color', gShuffle: 'Shuffle block', gBack: 'Reset this block', gBackAll: 'Reset all', gDone: 'Deselect block', gMore: 'Another mix',
+    h_block: 'The letter is built from large blocks. Click a block on the image to change only it.', m_bars: 'Bars', h_bars: 'Each letter turns into rows of bars. Where they touch, they become blocks.', gRows: 'Rows per letter', gPitch: 'Bars per height', gFat: 'Thickest bar', gThin: 'Thinnest bar', gRun: 'Repeated colors (bigger blocks)', gTone: 'Amount of the first color', gSplit: 'Space between rows', gLoose: 'Loose bars at the edge', gStretch: 'Letter width', h_stroke: 'The letter is one thick stroke, with bands, spring, cloud and depth.', h_alone: 'Best with one or two letters. Fonts aren’t used here.',
+    gBlock: 'Block', gPick: 'Click a block on the image. Empty ones can be filled too.', gForm: 'Block shape', gFill: 'Block pattern', gTurn: 'Rotate shape', gSpin: 'Rotate pattern', gColor: 'Color', gShuffle: 'Shuffle block', gUndo: 'Reset this block', gBackAll: 'Reset all', gDone: 'Deselect block', gMore: 'Another mix',
     gFills: 'Patterns in use', gHow: 'How many patterns', gOne: 'Just one', gMany: 'Several', gSoft: 'Gradient softness', gDot: 'Grain size', gLine: 'Fine line weight', gFine: 'Amount of detail', gGap: 'Gap between blocks', gMini: 'Blocks split in four', gSee: 'See-through pieces', gClear: 'Transparency', gPill: 'Rounded corners', gShade: 'Shadow', gFull: 'Fill the gaps',
-    gStyle: 'Stroke type', gs_bands: 'Bands', gs_lines: 'Lines', gs_ribbon: 'Ribbon', gs_spring: 'Spring', gs_cloud: 'Cloud', gs_beads: 'Beads', gWide: 'Stroke weight', gBands: 'Colors in the stroke', gWavy: 'Wavy edge', gWaves: 'Number of waves', gCoils: 'Spring turns', gRound: 'Round ends', gDepth: '3D depth', gAng: 'Depth direction', gDeco: 'Ornaments around', gDecoSize: 'Ornament size',
+    gRib: 'Ribbed letter', gBack: 'Dashes behind', gMiss: 'Missing rows', gMix: 'A different stroke per letter', gOwn: 'Colors per letter (0 uses all)', gPix: 'Squares across', gPlot: 'Grid paper', gLoose2: 'Mixed colors', gBig: 'Large blocks', gNear: 'Neighboring palette colors', gCard: 'Card corner (0 removes it)', gEven: 'Same space for every letter', gStyle: 'Stroke type', gs_bands: 'Bands', gs_lines: 'Lines', gs_ribbon: 'Ribbon', gs_spring: 'Spring', gs_cloud: 'Cloud', gs_beads: 'Beads', gs_pixel: 'Pixel', gWide: 'Stroke weight', gBands: 'Colors in the stroke', gWavy: 'Wavy edge', gWaves: 'Number of waves', gCoils: 'Spring turns', gRound: 'Round ends', gDepth: '3D depth', gAng: 'Depth direction', gDeco: 'Ornaments around', gDecoSize: 'Ornament size',
     gf_sq: 'Square', gf_pie: 'Quarter circle', gf_disc: 'Circle', gf_arch: 'Arch', gf_leaf: 'Leaf', gf_tri: 'Triangle', gf_none: 'Empty',
     gp_flat: 'Solid color', gp_grain: 'Grain gradient', gp_glow: 'Grain sphere', gp_arc: 'Grain arc', gp_bands: 'Rainbow', gp_arcs: 'Fine arcs', gp_fan: 'Fan', gp_rings: 'Fine rings', gp_star: 'Rays', gp_donut: 'Donut', gp_target: 'Target', gp_gem: 'Diamond', gp_stripes: 'Stripes', gp_check: 'Checker', gp_pies: 'Four slices', gp_petals: 'Petals', gp_curve: 'Curve', gp_spots: 'Dots', gp_teeth: 'Triangles', gp_hour: 'Hourglass', gp_frame: 'Squares', gp_sun: 'Sun', gp_spark: 'Sparkle', gp_heart: 'Heart', gp_flower: 'Flower', gp_eye: 'Eye',
     h_pixel: 'A grid of shapes: a cell turns on when it falls inside the letter.',
@@ -151,7 +152,7 @@ const L = {
     defaultWords: 'KATA\nSHAPE\nBEAT', wordHold: 'Hold time', wordWay: 'Transition', ww_hop: 'Hop', ww_swirl: 'Swirl', ww_burst: 'Burst', ww_rain: 'Cascade', c_word: 'Word', moveSpeed: 'Transition speed',
     h_tiles: 'During the transition, the edge of the letter is made of cells.',
     mo_fall: 'Fall', fitWidth: 'Fill the width', h_fit: 'Each line grows to the width of the frame. Short words get huge.', fitSize: 'Block size', fitGap: 'Gap between lines',
-    slice: 'Offset amount', sliceN: 'Slices', sliceDir: 'Cut direction', sd_h: 'Horizontal', sd_v: 'Vertical', sliceMove: 'Move the slices',
+    slice: 'Offset amount', sliceN: 'Cuts', sliceDir: 'Cut direction', sd_h: 'Horizontal', sd_v: 'Vertical', sliceMove: 'Move the slices',
     echo: 'Echo', echoGap: 'Echo distance', echoAngle: 'Echo direction',
     shapeAuto: 'Auto', noBg: 'No background', h_noBg: 'PNG, SVG and the copied image come out transparent. Video keeps the background color.', saveFail: "Couldn't save. Try a smaller size.",
   },
@@ -177,7 +178,7 @@ const BASE_FONTS = [
   { value: 'Georgia, "Times New Roman", serif', key: 'f_serif' },
   { value: 'ui-monospace, "Cascadia Mono", Consolas, monospace', key: 'f_mono' },
 ];
-const MODES = ['pixel', 'fill', 'outline', 'tone', 'icons', 'block', 'stroke'];
+const MODES = ['pixel', 'fill', 'outline', 'tone', 'icons', 'block', 'stroke', 'bars'];
 
 export const typeState = {
   format: 'fill',
@@ -185,6 +186,7 @@ export const typeState = {
   font: 'Space Grotesk',
   weight: 700,
   size: 100,
+  px: 0, // 0: cresce até caber na peça
   tracking: 0,
   leading: 100,
   align: 'center',
@@ -267,7 +269,9 @@ const PRESETS = [
   { id: 'g_build', name: { pt: 'Letra montada', en: 'Built letter' }, text: { pt: 'K', en: 'K' }, state: { mode: 'block', seed: 7 } },
   { id: 'g_mini', name: { pt: 'Letra de azulejos', en: 'Tiled letter' }, text: { pt: '27', en: '27' }, state: { mode: 'block', seed: 12, gMini: 60, gFills: 'bands arc target petals curve sun gem', gFine: 38, gDeco: 6 } },
   { id: 'g_clear', name: { pt: 'Letra transparente', en: 'See-through letter' }, text: { pt: 'R', en: 'R' }, state: { mode: 'block', seed: 5, gClear: 70, gPill: 100, gShade: 50, gSoft: 60 } },
+  { id: 'g_sheet', name: { pt: 'Folha de letras', en: 'Letter sheet' }, text: { pt: 'ABCD\nEFGH\nIJKL', en: 'ABCD\nEFGH\nIJKL' }, state: { mode: 'stroke', gMix: true, gOwn: 4, gEven: true, gWide: 46, gDeco: 24, gDecoSize: 62, seed: 4 } },
   { id: 'g_rain', name: { pt: 'Faixas', en: 'Striped letter' }, text: { pt: 'R', en: 'R' }, state: { mode: 'stroke', gStyle: 'bands', gBands: 3, gWide: 40, gDeco: 8 } },
+  { id: 'g_bars', name: { pt: 'Barras', en: 'Bars' }, text: { pt: '20\n27', en: '20\n27' }, state: { mode: 'bars', seed: 9 } },
   { id: 'g_line', name: { pt: 'Linhas paralelas', en: 'Parallel lines' }, text: { pt: 'P', en: 'P' }, state: { mode: 'stroke', gStyle: 'lines', gBands: 5, gWide: 42, gDepth: 45, gAng: 315 } },
   { id: 'g_coil', name: { pt: 'Mola', en: 'Spring' }, text: { pt: 'M', en: 'M' }, state: { mode: 'stroke', gStyle: 'spring', gCoils: 40, gWide: 30, gDeco: 10 } },
   { id: 'g_puff', name: { pt: 'Nuvem', en: 'Cloud' }, text: { pt: '6', en: '6' }, state: { mode: 'stroke', gStyle: 'cloud', gBands: 2, gWide: 38, gDepth: 60, gDeco: 14 } },
@@ -301,6 +305,7 @@ const PRESETS = [
 // ---------- link ----------
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
+  px: [0, PX_MAX],
   ...FINISH_RANGES,
   ...GLYPH_RANGES,
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
@@ -1082,16 +1087,24 @@ export const typeModule = {
       // composição
       const fit = S.fitWidth && canFit();
       const single = !canFit();
+      // no automático o controle mostra quantos px deu; mexeu nele, vale o número
+      const sizeEls = () => {
+        let fits;
+        const px = createSlider({ label: tl('size'), min: 10, max: PX_MAX, step: 1, soft: true, value: S.px || Math.min(PX_MAX, Math.max(10, auto.px)), formatValue: (v) => `${v} px`, onChange: (v) => { S.px = v; if (fits) fits.value = false; update(); } });
+        fits = createToggleSwitch({ label: tl('sizeFit'), value: !S.px, onChange: (v) => { S.px = v ? 0 : Math.max(10, auto.px); S.size = 100; update(); if (v) px.value = Math.min(PX_MAX, auto.px); } });
+        auto.on = () => !S.px && (px.value = Math.min(PX_MAX, auto.px));
+        return [fits.el, px.el];
+      };
       const hole = S.knock && S.bgPat === 'full'; // vazado: a letra é buraco, sem peça nenhuma dentro
       wrapSwitch = createToggleSwitch({ label: tl('wrap'), value: S.wrap, onChange: (v) => ((S.wrap = v), update(), freshText()) }).el;
       wrapSwitch.hidden = !(couldWrap = engine.canWrap());
       sidebar.appendChild(
         createSection(
           tl('layout'),
-          alone ? [slider('size', 20, 100, 1), seg('align', ['left', 'center', 'right'])] : [
+          alone ? [...sizeEls(), seg('align', ['left', 'center', 'right'])] : [
             wrapSwitch,
             ...(canFit() ? [toggle('fitWidth', true), ...(fit ? [hint(tl('h_fit'))] : [])] : []),
-            createSlider({ label: tl(fit ? 'fitSize' : 'size'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el,
+            ...(fit ? [createSlider({ label: tl('fitSize'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el] : sizeEls()),
             createSlider({ label: tl('tracking'), min: -100, max: 400, step: 10, value: S.tracking, def: 0, formatValue: (v) => `${v > 0 ? '+' : ''}${v}`, onChange: (v) => ((S.tracking = v), update()) }).el,
             // em arco, círculo e fileiras o texto é uma linha só
             ...(single ? [] : [createSlider({ label: tl(fit ? 'fitGap' : 'leading'), min: 70, max: 200, step: 5, value: S.leading, def: DEFAULT_STATE.leading, formatValue: (v) => `${v}%`, onChange: (v) => ((S.leading = v), update()) }).el]),
@@ -1107,7 +1120,7 @@ export const typeModule = {
                   seg('rowAlt', ['none', 'mirror', 'colors'], { prefix: 'ra_' }),
                 ]
               : []),
-            createStepper({ label: tl('sliceN'), min: 1, max: 24, step: 1, value: S.sliceN, onChange: (v) => { const flip = S.sliceN > 1 !== v > 1; S.sliceN = v; update(); if (flip) buildSidebar(); } }).el,
+            createStepper({ label: tl('sliceN'), min: 1, max: 24, step: 1, value: S.sliceN, formatValue: (v) => String(v - 1), onChange: (v) => { const flip = S.sliceN > 1 !== v > 1; S.sliceN = v; update(); if (flip) buildSidebar(); } }).el,
             ...(S.sliceN > 1
               ? [
                   slider('slice', 0, 100, 5),
