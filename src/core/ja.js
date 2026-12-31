@@ -6759,4 +6759,6 @@ export default {"Opening…":"起動中…",
 "Stray pixels":"はぐれピクセル",
 "Stretch height":"縦に伸ばす",
 "Color contrast":"色のコントラスト",
+"Use my palette":"自分のパレットを使う",
+"Chart and effects already matched. Your data and colors stay.":"グラフと効果の組み合わせ。データと色はそのままです。",
 };

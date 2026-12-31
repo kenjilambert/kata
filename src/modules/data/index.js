@@ -94,6 +94,14 @@ const make = (tag, cls = '', ...kids) => {
 };
 const hint = (text) => make('p', 'control-hint', text);
 const colorsNow = () => [patternState.background || '#0a0a0a', patternState.colors.map((c) => c.color)];
+/** Os visuais prontos seguem a paleta em uso. Só saem na cor deles quando a pessoa desliga a chave. */
+const LOOKS_KEY = 'kata-looks-own-colors';
+let looksMine = true;
+try {
+  looksMine = localStorage.getItem(LOOKS_KEY) !== '1';
+} catch {
+  // sem armazenamento: vale o de sempre
+}
 const themeColors = (k) => ((t) => [t.background, t.colors.map((c) => c.color)])(PRESETS[k]);
 const familyOf = (chart) => FAMILIES.find(([, list]) => list.includes(chart))?.[0] || 'kata';
 
@@ -885,7 +893,7 @@ export const dataModule = {
       const which = tabs(tl('pickT'), open.pick, ['looks', 'charts', 'mine'].map((v) => ({ value: v, label: tl('pk_' + v) })), (v) => ((open.pick = v), (open.find = ''), buildSidebar()));
       which.querySelector('.control-label')?.classList.add('visually-hidden');
       const els = { looks: lookEls, charts: chartEls, mine: mineEls }[open.pick]();
-      return createSection(tl('modelT'), [which, ...(open.pick === 'mine' ? [] : findChart(els)), hint(tl('pt_' + open.pick)), ...els], { id: 'da-model' });
+      return createSection(tl('modelT'), [which, ...(open.pick === 'looks' ? [paletteSwitch()] : []), ...(open.pick === 'mine' ? [] : findChart(els)), hint(tl('pt_' + open.pick + (open.pick === 'looks' && looksMine ? '_mine' : ''))), ...els], { id: 'da-model' });
     }
     function mineEls() {
       const save = mine.saveButton(true).el;
@@ -1091,6 +1099,20 @@ export const dataModule = {
     }
 
     // visuais prontos: a miniatura já sai com os dados da pessoa
+    function paletteSwitch() {
+      return createToggleSwitch({
+        label: tl('looksMine'), value: looksMine,
+        onChange: (v) => {
+          looksMine = v;
+          try {
+            v ? localStorage.removeItem(LOOKS_KEY) : localStorage.setItem(LOOKS_KEY, '1');
+          } catch {
+            // sem armazenamento: vale só nesta visita
+          }
+          buildSidebar();
+        },
+      }).el;
+    }
     function lookEls() {
       const now = open.looks ?? (groupOfLook(S.look) || LOOK_GROUPS[0][0]);
       return LOOK_GROUPS.map(([group, ids]) => {
@@ -1111,8 +1133,8 @@ export const dataModule = {
         const b = make('button', 'da-tile' + (S.look === id ? ' is-on' : ''));
         b.setAttribute('aria-pressed', String(S.look === id));
         const sample = v.sample || CHARTS[v.chart].sample;
-        const [bg, colors] = themeColors(v.theme);
-        const key = 'visual' + JSON.stringify([id, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, getLang()]);
+        const [bg, colors] = looksMine ? colorsNow() : themeColors(v.theme);
+        const key = 'visual' + JSON.stringify([id, bg, colors, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, getLang()]);
         const had = thumbs.get(key);
         const c = thumbOf(had);
         if (!had) {
@@ -1128,7 +1150,7 @@ export const dataModule = {
           if (!S.data && S.title == null) Object.assign(S, { sample, auto: true, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
           wear(S, id);
           S.edits = {};
-          if (themes?.[v.theme]) applyTheme(v.theme, themes);
+          if (!looksMine && themes?.[v.theme]) applyTheme(v.theme, themes);
           open.family = familyOf(S.chart);
           pickText(null);
           (buildSidebar(), update(), eng.replay());

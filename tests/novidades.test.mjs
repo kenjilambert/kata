@@ -88,3 +88,11 @@ test('gráfico pintado ponto a ponto mostra os controles dele no painel', async 
     assert.deepEqual([...idle], [], `${id} esconde controle que funciona`);
   }
 });
+
+test('visuais prontos seguem a paleta da pessoa, com chave pra desligar', async () => {
+  const { readFileSync } = await import('node:fs');
+  const code = readFileSync(new URL('../src/modules/data/index.js', import.meta.url), 'utf8');
+  assert.match(code, /let looksMine = true/);
+  assert.match(code, /looksMine \? colorsNow\(\) : themeColors\(v\.theme\)/);
+  assert.match(code, /!looksMine && themes\?\.\[v\.theme\]/);
+});

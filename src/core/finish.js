@@ -285,7 +285,10 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   if(fBits>0.){ float B=fPix>0.?max(1.,(fPix+1.)*U*1.4):max(1.,floor(U*1.7+.5)), n=max(1.,floor(mix(20.,1.35,pow(fBits*.01,.55)))); x=floor(clamp(x,0.,1.)*n+bay(floor((v-.5)*R/B)+512.)*.98)/n; }
   x*=knit*loom;
   if(fRib>0.){ float e=smoothstep(.02,.34,.5-abs(rf)); x=x*mix(1.,.12+.98*e,fRib*.01)*(1.+fRib*.0022); }
-  if(fTube>0.){ float k=fTube*.01; vec3 m=1.+k*.42*cos(6.2831853*(v.x*R.x/(U*3.2)-vec3(0.,.333,.667))); x*=m*(1.-k*.34*(.5+.5*cos(6.2831853*v.y*R.y/(U*3.4))))*(1.+k*.26); x*=tube; }
+  if(fTube>0.){ float k=fTube*.01; vec3 m=1.+k*.42*cos(6.2831853*(v.x*R.x/(U*3.2)-vec3(0.,.333,.667))); float row=1.-k*.34*(.5+.5*cos(6.2831853*v.y*R.y/(U*3.4)));
+    // fundo claro não tem folga pra brilhar: a tela só escurece de leve e a borda é o próprio papel
+    vec3 q2=DAY?DY.rgb:vec3(0.); float sun=smoothstep(.5,.8,dot(q2,vec3(.3,.59,.11)));
+    x*=mix(m*row*(1.+k*.26),(1.+(m-1.)*.3)/(1.+k*.126)*mix(1.,row,.6),sun); x=mix(q2*.86*sun,x,tube); }
   // o papel é a cor do canto da arte: é ela que aparece onde a tinta falha
   vec4 pq=pw(); vec3 pp=pq.a>.01?pq.rgb/pq.a:vec3(1.);
   if(fWater>0.){ vec3 e=S(u,2.6+gl).rgb-c.rgb; float k=length(e), w=fWater*.01; x*=1.-min(.55,k*.75*w); x=mix(x,pp,clamp((fb(P*.022+9.)-.38)*.75*w,0.,.6)); x+=(vn(P*.9)-.5)*.05*w; }
