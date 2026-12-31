@@ -185,7 +185,8 @@ export const gridIconsModule = {
     let selectedGradientStopIndex = 0;
     // formato de exportação do PNG (o SVG sempre sai quadrado) — só
     // interessa na hora de exportar, não faz parte da "receita" do ícone,
-    // então fica fora do state/snapshot (não polui presets nem histórico).
+    // então fica fora do state/snapshot (não polui presets). O histórico guarda
+    // à parte: desfazer e recarregar voltam pro formato de antes.
     // o Azulejo sempre abre quadrado (1:1); Tela fica como opção
     let exportFrame = 'square';
     let formatPickerRef = null;
@@ -1862,7 +1863,7 @@ export const gridIconsModule = {
       const svg = gridOverride
         ? renderGridToSvg({ ...iconParams(state.seed, HISTORY_THUMB_SIZE), grid: gridOverride })
         : iconSvg(state.seed, HISTORY_THUMB_SIZE);
-      return { svg, snapshot, motion: pickMotion(), gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
+      return { svg, snapshot, frame: exportFrame, motion: pickMotion(), gridOverride, gridOverrideSignature: gridOverride ? state.gridOverrideSignature : null };
     }
 
     // Todo controle do painel entra no Voltar: guarda como estava no começo de
@@ -1871,7 +1872,7 @@ export const gridIconsModule = {
     let before = null;
     let logged = false;
     let lastKey = null;
-    const entryKey = (e) => JSON.stringify([e.snapshot, e.gridOverride, e.motion], (k, v) => (/Image(El|Blob)$/.test(k) ? undefined : v));
+    const entryKey = (e) => JSON.stringify([e.snapshot, e.gridOverride, e.motion, e.frame], (k, v) => (/Image(El|Blob)$/.test(k) ? undefined : v));
     const armStep = (e) => {
       if (e.type === 'keydown') {
         // setas seguidas no mesmo controle: um passo só
@@ -1944,6 +1945,7 @@ export const gridIconsModule = {
 
     function restoreHistoryEntry(entry) {
       logged = true;
+      if (entry.frame === 'full' || Object.hasOwn(EXPORT_FRAME_RATIOS, entry.frame || '')) exportFrame = entry.frame;
       restoreMotion(entry.motion);
       Object.assign(state, entry.snapshot);
       state.colors = entry.snapshot.colors.map((c) => ({ ...c }));
@@ -3303,7 +3305,7 @@ export const gridIconsModule = {
     }
     // o trabalho em andamento fica neste navegador (ver core/work.js). A
     // imagem de referência não vai junto.
-    const lean = (e) => ({ svg: e.svg, motion: e.motion, gridOverride: e.gridOverride, gridOverrideSignature: e.gridOverrideSignature, snapshot: leanSnapshot(e.snapshot) });
+    const lean = (e) => ({ svg: e.svg, frame: e.frame, motion: e.motion, gridOverride: e.gridOverride, gridOverrideSignature: e.gridOverrideSignature, snapshot: leanSnapshot(e.snapshot) });
     const leanSnapshot = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => !/Image|useSame/.test(k)));
     const whole = (e) => {
       const s = e?.snapshot && sanitizeSnapshot(e.snapshot, themeKeys);
@@ -3315,14 +3317,14 @@ export const gridIconsModule = {
       clearTimeout(keepTimer);
       if (kept === null) return;
       const now = lean(buildHistoryEntry());
-      const key = JSON.stringify([now.snapshot, now.gridOverride, now.motion]);
+      const key = JSON.stringify([now.snapshot, now.gridOverride, now.motion, now.frame]);
       if (key === kept && must !== true) return;
       kept = key;
       return saveWork('grid-icons', { list: [now, ...history.slice(0, KEEP - 1).map(lean)], index: 0 });
     };
     const soonWork = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(putWork, 900)));
     const hideWork = () => document.visibilityState === 'hidden' && putWork();
-    const freshKey = () => ((n) => JSON.stringify([n.snapshot, n.gridOverride, n.motion]))(lean(buildHistoryEntry()));
+    const freshKey = () => ((n) => JSON.stringify([n.snapshot, n.gridOverride, n.motion, n.frame]))(lean(buildHistoryEntry()));
     // recarregou: a prévia espera o que ficou guardado, sem mostrar outro antes
     const veil = (on) => previewWrap.classList.toggle('is-returning', on);
     if (workLoaded) kept = freshKey();

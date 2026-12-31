@@ -477,10 +477,28 @@ function bubbles(L) {
   });
 }
 /** Encosta círculos em volta do centro, do maior pro menor. */
+// a mesma conta volta várias vezes a cada clique (o painel testa cada ajuste): guarda as últimas
+const packs = new Map();
 export function packed(rs, ratio = 1) {
+  const key = `${ratio}|${rs.join()}`;
+  let got = packs.get(key);
+  if (!got) {
+    if (packs.size > 24) packs.delete(packs.keys().next().value);
+    packs.set(key, (got = pack(rs, ratio)));
+  }
+  return got.map((c) => ({ ...c }));
+}
+function pack(rs, ratio) {
+  const slim = Math.max(1, 1 / ratio);
   const gap = 1.02;
   const out = [];
-  const hit = (x, y, r) => out.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < ((c.r + r) * gap) ** 2 * 0.999);
+  const over = (c, x, y, r) => (c.x - x) ** 2 + (c.y - y) ** 2 < ((c.r + r) * gap) ** 2 * 0.999;
+  let last = 0; // quem barrou o ponto anterior costuma barrar o seguinte
+  const hit = (x, y, r) => {
+    if (over(out[last], x, y, r)) return true;
+    for (let i = 0; i < out.length; i++) if (over(out[i], x, y, r)) return (last = i), true;
+    return false;
+  };
   for (const r of rs) {
     if (!out.length) {
       out.push({ x: 0, y: 0, r });
@@ -492,16 +510,23 @@ export function packed(rs, ratio = 1) {
       const d = (x / ratio) ** 2 + y ** 2;
       if ((!best || d < best.d) && !hit(x, y, r)) best = { x, y, d };
     };
-    for (const a of near)
+    for (const a of near) {
+      const ra = (a.r + r) * gap;
+      // nem o ponto mais perto do centro que encosta neste ganha do melhor até aqui
+      const least = Math.sqrt((a.x / ratio) ** 2 + a.y ** 2) - ra * slim;
+      if (best && least > 0 && least * least > best.d * 1.0001) continue;
       for (const b of near) {
         if (a === b) continue;
-        const [ra, rb] = [(a.r + r) * gap, (b.r + r) * gap];
-        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        const rb = (b.r + r) * gap;
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        if (dx * dx + dy * dy > (ra + rb) ** 2 * 1.0001) continue;
+        const d = Math.hypot(dx, dy);
         if (d > ra + rb || d < 1e-6) continue;
         const t = (ra * ra - rb * rb + d * d) / (2 * d);
         const h = Math.sqrt(Math.max(0, ra * ra - t * t));
         place(a.x + ((b.x - a.x) * t - (b.y - a.y) * h) / d, a.y + ((b.y - a.y) * t + (b.x - a.x) * h) / d);
       }
+    }
     if (!best) for (const a of near) for (let i = 0; i < 16; i++) place(a.x + Math.cos((i / 16) * TAU) * (a.r + r) * gap, a.y + Math.sin((i / 16) * TAU) * (a.r + r) * gap);
     if (!best) {
       const far = maxOf(out.map((c) => Math.hypot(c.x, c.y) + c.r));
@@ -2281,6 +2306,23 @@ function settle(marks, m, W, H, skipped, isName) {
   if (gone.size) for (let i = marks.length - 1; i >= 0; i--) if (gone.has(marks[i])) marks.splice(i, 1);
 }
 
+// escrever número e data é o que mais pesa, e o painel refaz a conta várias
+// vezes por clique com os mesmos valores: cada um é escrito uma vez só
+const forms = new Map();
+const wrote = new Map();
+function write(id, v, make, value = v) {
+  let form = forms.get(id);
+  if (!form) forms.set(id, (form = make()));
+  let said = wrote.get(id);
+  if (!said) wrote.set(id, (said = new Map()));
+  let t = said.get(v);
+  if (t === undefined) {
+    if (said.size > 20000) said.clear();
+    said.set(v, (t = form.format(value)));
+  }
+  return t;
+}
+
 export function layout(q) {
   // sem título, a capa vira só a arte, sangrando na página inteira
   const alone = q.heads === false;
@@ -2297,11 +2339,8 @@ export function layout(q) {
   const u = Math.sqrt(W * H) / 1100;
   const marks = [];
   const loc = q.ja ? 'ja-JP' : lang === 'en' ? 'en-US' : 'pt-BR';
-  const nf = new Map();
-  const num = (v, d, compact, least = 0) => {
-    const key = d + (compact ? 'c' : '') + least;
-    return (nf.get(key) || nf.set(key, new Intl.NumberFormat(loc, { maximumFractionDigits: d, minimumFractionDigits: least, ...(compact ? { notation: 'compact' } : {}) })).get(key)).format(v);
-  };
+  const num = (v, d, compact, least = 0) =>
+    write(`${loc} ${d} ${least}${compact ? ' c' : ''}`, Object.is(v, -0) ? '-0' : v, () => new Intl.NumberFormat(loc, { maximumFractionDigits: d, minimumFractionDigits: least, ...(compact ? { notation: 'compact' } : {}) }), v);
   // o texto de um valor volta a ser número: é assim que o apoio acha cada peça
   const read = new Map();
   const want = ['0', '1', '2'].includes(String(o.decimals)) ? +o.decimals : null;
@@ -2343,13 +2382,11 @@ export function layout(q) {
     return all;
   };
   const dateOf = (iso) => new Date(iso + 'T00:00:00Z');
-  const dfm = new Map();
   const day = (iso, long) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-    const k = long ? 'l' : 's';
-    return (dfm.get(k) || dfm.set(k, new Intl.DateTimeFormat(loc, long ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' })).get(k)).format(dateOf(iso)).replace('.', '').replace(long ? '\0' : ' de ', ' ');
+    return write(`${loc} ${long ? 'l' : 's'}`, iso, () => new Intl.DateTimeFormat(loc, long ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }), dateOf(iso)).replace('.', '').replace(long ? '\0' : ' de ', ' ');
   };
-  const month = (iso) => (dfm.get('m') || dfm.set('m', new Intl.DateTimeFormat(loc, { month: 'short', timeZone: 'UTC' })).get('m')).format(dateOf(iso)).replace('.', '');
+  const month = (iso) => write(`${loc} m`, iso, () => new Intl.DateTimeFormat(loc, { month: 'short', timeZone: 'UTC' }), dateOf(iso)).replace('.', '');
   // ---- moldura: título em cima, fonte embaixo, legenda entre os dois
   const pad = (q.bare ? 0.03 : 0.055) * Math.sqrt(W * H) * (o.margin ?? 1);
   const P = { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 };
@@ -2419,8 +2456,8 @@ export function layout(q) {
       }
     }
     if (best) {
-      const { s, c } = best;
-      const tall = s * 0.86 * o.titleLead;
+      const { c } = best;
+      let { s } = best;
       const small = 20 * u * S;
       const [subS, factS] = [small * o.subSize, small * o.factSize];
       const big = Math.max(subS, factS);
@@ -2430,7 +2467,16 @@ export function layout(q) {
       // crédito que não cabe na coluna ganha a linha inteira embaixo, em vez de sair cortado
       const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, subS, o.subWeight, slim, 2, 'sub').at(-1).endsWith('…')));
       const under = big * (wide ? 9.2 : below ? 6.4 : 5.3) + more3;
-      const block = c.length * tall + s * 0.06;
+      const blockOf = (z) => (c.length * 0.86 * o.titleLead + 0.06) * z;
+      const floor = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
+      if (wide) {
+        // tela baixa: título de várias linhas empurrava os dados e a legenda pra fora do papel
+        const rest = under + small * 2.6;
+        const over = floor - blockOf(s) - rest < pad * 0.3;
+        if (over) s = Math.max(s * 0.4, Math.min(s, (floor - P.y - rest) / blockOf(1)));
+      }
+      const tall = s * 0.86 * o.titleLead;
+      const block = blockOf(s);
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
       const row = (y0) => {
         const cells = [q.sub, ...facts].filter(Boolean).slice(0, 4);

@@ -38,7 +38,7 @@ import { KINDS, LOOK_IDS, meshOf, cleanMesh, lookOf, rollMesh, scatter, shuffleC
 import { createMeshEdit } from './meshEdit.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
-import { fitPreview } from '../../ui/fillFormat.js';
+import { fitPreview, stageSpace } from '../../ui/fillFormat.js';
 
 const L = {
   pt: {
@@ -310,15 +310,19 @@ export const gradientTilesModule = {
       // tecla F: a caixa é a tela inteira
       if (document.fullscreenElement === previewWrap) return { w: window.innerWidth, h: window.innerHeight };
       void stage.offsetWidth; // força o reflow antes de ler as medidas
+      // no computador e no tablet o palco tem altura certa; medir pelo topo da imagem
+      // centralizada deixava metade do vão de fora quando ele é em pé
+      if (window.matchMedia('(min-width: 769px)').matches) {
+        const { w, h } = stageSpace(stage, previewWrap);
+        return { w: Math.round(w), h: Math.round(h) };
+      }
       const cs = getComputedStyle(stage);
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const padBottom = parseFloat(cs.paddingBottom) || 0;
       const w = Math.max(160, (stage.clientWidth || window.innerWidth) - padX);
       const top = previewWrap.getBoundingClientRect().top;
       const sheetH = sheetReserve();
-      // no computador o palco já tem altura certa: passar dela espremia a imagem
-      const free = window.matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - padBottom - top : Infinity;
-      const h = Math.max(160, Math.min(free, window.innerHeight - top - sheetH - padBottom - 12));
+      const h = Math.max(160, window.innerHeight - top - sheetH - padBottom - 12);
       return { w: Math.round(w), h: Math.round(h) };
     }
 

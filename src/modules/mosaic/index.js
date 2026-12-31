@@ -119,8 +119,7 @@ function frameOptions() {
 }
 
 // área MÍNIMA usada como referência ao trocar de formato — sem isso, logo
-// depois de entrar na aba (tilesX/tilesY sempre voltam pro mínimo 2×2, ver
-// mount()), a conta de baixo tentava preservar uma área de só 4 ladrilhos:
+// com uma grade pequena na mão (2×2), a conta de baixo tentava preservar uma área de só 4 ladrilhos:
 // pra proporções perto de 1:1 (como 4:5), arredondar sqrt(4/0.8)≈2 e
 // 2×0.8≈2 devolvia os MESMOS 2×2 de antes — parecia que o botão não fazia
 // nada. Com uma área de referência maior, toda troca de formato reorganiza
@@ -294,8 +293,9 @@ export const mosaicModule = {
 
     // só na primeira vez que abre: trocar de aba e voltar não pode desmanchar
     if (!mountedOnce) {
-      state.tilesX = MIN_TILES;
-      state.tilesY = MIN_TILES;
+      // com 2 × 2, uma tela 4:3 passava por "já cabe" e abria quase vazio e quadrado
+      state.tilesX = Math.round(Math.sqrt(MIN_FORMAT_AREA));
+      state.tilesY = state.tilesX;
       state.uniformDensity = 0.5;
     }
     mountedOnce = true;

@@ -5425,6 +5425,12 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   :is(.studio-phone, .phone-ui) .mode-trigger .app-logo { width: 28px; height: 28px; }
   :is(.studio-phone, .phone-ui) .mode-trigger:lang(ja) { font-size: 11px; }
 }
+/* celular bem estreito: o nome da aba nunca chega no desfazer */
+@media (max-width: 345px) {
+  :is(.studio-phone, .phone-ui) .mode-trigger { font-size: 12.5px; }
+  :is(.studio-phone, .phone-ui) .mode-trigger .mode-chevron { display: none; }
+  :is(.studio-phone, .phone-ui) .mode-trigger { padding-right: 9px; }
+}
 :is(.studio-phone, .phone-ui) .app-header { padding: 8px 12px; min-height: 60px; }
 :is(.studio-phone, .phone-ui) .module-content { padding: 0; }
 .pp-top {
@@ -6800,6 +6806,7 @@ body:has(.is-noding) .cookie-card { display: none; }
 @media (max-width: 1500px) { .site-foot .foot-when { display: none; } }
 .site-foot > * { white-space: nowrap; }
 @media (max-width: 1240px) { .site-foot .foot-last { display: none; } }
+@media (max-width: 1000px) { .site-foot:lang(ja) .foot-install { display: none; } }
 @media (max-width: 1100px) { .site-foot { gap: 16px; } .site-foot :is(.foot-by, .foot-opening) { display: none; } .site-foot .foot-version { margin-right: auto; } }
 @media (max-width: 768px) {
   .site-foot { display: none; }
