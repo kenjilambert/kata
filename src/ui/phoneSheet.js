@@ -15,12 +15,12 @@ const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
     'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Desenho', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
-    'ink-depth': '3D', loose: 'Variar', 'gr-knots': 'Mesh', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'grow-lines': 'Linhas', 'grow-tiles': 'Placas', 'grow-move': 'Crescer', 'grow-depth': 'Camadas', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
+    'ink-depth': '3D', loose: 'Variar', 'gr-knots': 'Mesh', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'tp-block': 'Bloco', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'grow-lines': 'Linhas', 'grow-tiles': 'Placas', 'grow-move': 'Crescer', 'grow-depth': 'Camadas', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
     'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Shape', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
-    'ink-depth': '3D', loose: 'Vary', 'gr-knots': 'Mesh', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'grow-lines': 'Lines', 'grow-tiles': 'Plates', 'grow-move': 'Growth', 'grow-depth': 'Layers', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
+    'ink-depth': '3D', loose: 'Vary', 'gr-knots': 'Mesh', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'tp-block': 'Block', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'grow-lines': 'Lines', 'grow-tiles': 'Plates', 'grow-move': 'Growth', 'grow-depth': 'Layers', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
   },
 };
 const tl = (k) => words(L)[k];
@@ -64,7 +64,7 @@ const ICONS = {
   format: PHONE_ICON.format, theme: I.palette, reference: I.image, grid: I.grid, detail: I.detail, fill: I.fill, gradient: I.gradient, shapes: I.shapes, colors: PHONE_ICON.colors,
   harmony: I.mix, appearance: I.eye, presets: PHONE_ICON.presets, source: I.image, 'type:source': I.text, 'sound:source': I.sound, effects: PHONE_ICON.fx, audio: PHONE_ICON.light, 'snd-look': I.bars, 'snd-detail': I.detail, finish: I.finish, loose: I.apart, 'vid-crop': I.frame, 'vid-picture': I.half, 'vid-detail': I.detail, 'gr-tone': I.half,
   'tx-texture': PHONE_ICON.fx, 'tx-adjust': PHONE_ICON.light, 'tx-dist': I.wave, 'tx-paint': PHONE_ICON.brush, 'tx-mask': I.text, 'tx-motion': PHONE_ICON.motion,
-  'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-motion': PHONE_ICON.motion,
+  'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-block': I.grid, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
   'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.shapes, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
@@ -329,6 +329,12 @@ function mountSheet(panel, id) {
     for (let p = image?.parentElement; p; p = p.parentElement) l.push(p);
     return l;
   };
+  // a peça tocada tem ajustes próprios: a folha abre neles
+  const onOpen = (e) => {
+    const sec = e.target.closest?.('.control-section');
+    if (sec) show(keyOf(sec));
+  };
+  panel.addEventListener('kata:open', onOpen);
   let missing = null; // a seção aberta sumiu (Sorte num desenho sem formas): volta com ela
   function show(next) {
     missing = null;

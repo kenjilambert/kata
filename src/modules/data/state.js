@@ -42,7 +42,7 @@ export const OPTS = {
   plan: [0, 3, 1], wave: WAVES, force: [0, 6], smooth: true, mirror: true, tidy: [0, 1], spin: [0, 360, 1], bend: [0, 5],
   gap: [0, 0.9], round: [0, 1], sort: ['auto', 'none', 'down', 'up', 'az'], top: [0, 500, 1], agg: ['sum', 'mean', 'max', 'min', 'median', 'count'], across: ['auto', 'sum', 'mean', 'max', 'first'],
   values: true, axis: true, legend: true, short: true, decimals: ['auto', '0', '1', '2'], hole: [0, 0.9], weight: [0.2, 6], curve: true, zero: true, scale: ['same', 'each', 'rank'],
-  turns: [0, 40, 1], pieces: [10, 1000, 10], bins: [0, 120, 1], apart: true, soft: [0.2, 5], overlap: [0, 5], levels: [2, 40, 1], sized: true, trend: true, log: ['auto', 'yes', 'no'],
+  turns: [0, 40, 1], pieces: [10, 1000, 10], bins: [0, 120, 1], apart: true, soft: [0.2, 5], overlap: [0, 5], levels: [1, 40, 1], sized: true, trend: true, log: ['auto', 'yes', 'no'],
   icons: ['none', 'swap', 'over'], iconSize: [0.1, 6], iconTop: [1, 600, 1], iconC: ['auto', 'value', 'fg', 'bg'],
   jitter: [0, 3], rimW: [0, 24], rimC: ['bg', 'fg', 'self', 'next'], bare: true, lineW: [0.1, 8], lineDash: ['solid', 'dash', 'dot'], knots: [0, 5], guide: [0, 5],
   colorShift: [0, 7, 1], colorN: [0, 8, 1],

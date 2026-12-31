@@ -14,6 +14,8 @@ import * as light from './light.js';
 import * as glow from './glow.js';
 import * as wild from './wild.js';
 import * as swarm from './swarm.js';
+import * as signal from './signal.js';
+import * as signal2 from './signal2.js';
 import { roomOf, rangeOf, aidOf } from './aid.js';
 import { fineOf } from './fine.js';
 
@@ -2158,6 +2160,39 @@ export const CHARTS = {
   mesh: { go: mesh, sample: 'moon', use: ['cell', 'sort'] },
   relief: { go: relief, sample: 'world', use: ['levels', 'soft'] },
   totem: { go: totem, sample: 'months', use: ['gap', 'scale'] },
+  // sinal e pixel
+  prisms: { go: signal.prisms, sample: 'moon', use: ['rills','gap','bend'], set: {rills:16,gap:0.35}, art: true },
+  sift: { go: signal.sift, sample: 'places', use: ['density','shine','top'], set: {}, art: true },
+  barcode: { go: signal.barcode, sample: 'cities', use: ['rills','weight','gap','mirror'], set: {rills:26,gap:0.06}, art: true },
+  lanes: { go: signal.lanes, sample: 'cities', use: ['levels','rills','gap','bend','shine','glow'], set: {levels:12,rills:22,gap:0.18}, art: true },
+  crossings: { go: signal.crossings, sample: 'cities', use: ['weight','sized'], set: {}, art: true },
+  wafer: { go: signal.wafer, sample: 'world', use: ['plan','rills','gap','bend','weight'], set: {rills:22,gap:0.08}, art: true },
+  hours: { go: signal.hours, sample: 'sun', use: ['weight'], set: {}, art: true },
+  clumps: { go: signal.clumps, sample: 'world', use: ['rills','ground'], set: {rills:12}, art: true },
+  chutes: { go: signal.chutes, sample: 'places', use: ['bend','top'], set: {}, art: true },
+  tubes: { go: signal.tubes, sample: 'world', use: ['rills','tall','glow'], set: {rills:4}, art: true, own3: true },
+  plates: { go: signal.plates, sample: 'world', use: ['rills','tall','bend'], set: {rills:11}, art: true, own3: true },
+  discs: { go: signal.discs, sample: 'places', use: ['tall','weight','blur','bend','top'], set: {}, art: true },
+  bricks: { go: signal.bricks, sample: 'world', use: ['plan','weight','gap','hole'], set: {gap:0.16,hole:0.12}, art: true },
+  heights: { go: signal2.heights, sample: 'world', use: ['rills','tall','weight','lean','spin'], set: {rills:13,lean:34}, art: true, own3: true },
+  scope: { go: signal2.scope, sample: 'places', use: ['levels','rills','weight','sheer','top'], set: {levels:4,rills:36}, art: true },
+  floors: { go: signal2.floors, sample: 'world', use: ['levels','rills','tall','lean','spin','ground'], set: {levels:4,rills:9,lean:28}, art: true, own3: true },
+  chips: { go: signal2.chips, sample: 'states', use: ['weight','bend','top'], set: {}, art: true },
+  shades: { go: signal2.shades, sample: 'world', use: ['plan','rills','bend','gap','smooth','mirror','sized'], set: {rills:12,gap:0}, art: true },
+  dial: { go: signal2.dial, sample: 'world', use: ['rills','weight'], set: {rills:30}, art: true },
+  crossglass: { go: signal2.crossglass, sample: 'cities', use: ['levels','bend','weight','gap','mirror'], set: {levels:4,gap:0.2}, art: true },
+  worm: { go: signal2.worm, sample: 'cities', use: ['rills','weight','tall','gap','ground','top'], set: {rills:34,gap:0.06}, art: true },
+  cubes: { go: signal2.cubes, sample: 'world', use: ['rills','tall'], set: {rills:5}, art: true, fills: true, own3: true },
+  gauge: { go: signal2.gauge, sample: 'states', use: ['rills','weight','gap','top'], set: {rills:26,gap:0.12}, art: true },
+  jar: { go: signal2.jar, sample: 'states', use: ['pieces','weight','top'], set: {pieces:260}, art: true },
+  bundle: { go: signal2.bundle, sample: 'cities', use: ['rills','bend','weight','ground','top'], set: {rills:26}, art: true },
+  pinch: { go: signal2.pinch, sample: 'states', use: ['rills','bend','weight','hole','top'], set: {rills:24,hole:0.15}, art: true },
+  crater: { go: signal2.crater, sample: 'world', use: ['levels','tall','weight','lean','spin','ground'], set: {levels:16,lean:38}, art: true, own3: true },
+  necklace: { go: signal2.necklace, sample: 'world', use: ['hole'], set: {hole:0.2}, art: true },
+  panels: { go: signal2.panels, sample: 'cities', use: ['levels','rills','plan'], set: {levels:4,rills:18}, art: true },
+  cloudbox: { go: signal2.cloudbox, sample: 'world', use: ['pieces','plan','tall','weight','glow','lean','spin'], set: {pieces:700,lean:24}, art: true, own3: true },
+  ledger: { go: signal2.ledger, sample: 'cities', use: ['rills','levels'], set: {rills:28,levels:3}, art: true },
+  // fim do sinal
 };
 export const FAMILIES = [
   ['compare', ['bars', 'columns', 'stacked', 'full', 'lollipop', 'steps', 'before', 'picto', 'bubbles', 'radar', 'radial']],
@@ -2168,6 +2203,7 @@ export const FAMILIES = [
   ['maps', ['mapelastic', 'mapscene', 'mapglobe', 'mapflow', 'maplines', 'mapletters', 'mapbubbles', 'map']],
   ['show', ['number', 'rings']],
   ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
+  ['signal', ['prisms','sift','barcode','lanes','crossings','wafer','hours','clumps','chutes','tubes','plates','discs','bricks','heights','scope','floors','chips','shades','dial','crossglass','worm','cubes','gauge','jar','bundle','pinch','crater','necklace','panels','cloudbox','ledger']],
   ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
   ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
   ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],

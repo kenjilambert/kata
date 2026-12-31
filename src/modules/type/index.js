@@ -19,6 +19,8 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { FINISH_ZERO, FINISH_RANGES, rollFinish } from '../../core/finish.js';
 import { createFinishSection } from '../../ui/finishSection.js';
+import { GLYPH_ZERO, GLYPH_RANGES, GLYPH_ENUMS, FILLS, FORMS, isGlyph, planBlocks } from './glyph.js';
+import { createGlyphPanel } from './glyphPanel.js';
 import { createSection } from '../../ui/controls/section.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { withIcons } from '../../ui/optionIcons.js';
@@ -46,6 +48,7 @@ import { whenGifDone } from '../illusion/gifDone.js';
 import { presetsIn } from '../../ui/presetGroups.js';
 // categorias da lista de presets
 const PRESET_GROUPS = [
+  { pt: 'Uma letra só', en: 'Single letter', ids: 'g_build g_mini g_rain g_line g_coil g_puff g_fold g_bead g_wave' },
   { pt: 'Blocos e formas', en: 'Blocks and shapes', ids: 'blocks cubes mosaic tile cutout letters' },
   { pt: 'Layout', en: 'Layout', ids: 'arch wheel wall poster' },
   { pt: 'Contorno e textura', en: 'Outline and texture', ids: 'sliced echo ring halo stitch fog stamp' },
@@ -63,7 +66,13 @@ const L = {
     iconsNoFont: 'Só ícones não usa fonte: as letras são desenhadas num grid de formas.',
     layout: 'Composição', size: 'Tamanho do texto', tracking: 'Tracking', leading: 'Entrelinha',
     align: 'Alinhar', a_left: 'Esquerda', a_center: 'Centro', a_right: 'Direita',
-    draw: 'Letra', mode: 'Modo', m_pixel: 'Pixel', m_fill: 'Preenchida', m_outline: 'Contorno', m_tone: 'Tom', m_icons: 'Só ícones',
+    draw: 'Letra', mode: 'Modo', m_pixel: 'Pixel', m_fill: 'Preenchida', m_outline: 'Contorno', m_tone: 'Tom', m_icons: 'Só ícones', m_block: 'Montada', m_stroke: 'Traço',
+    h_block: 'A letra é montada em blocos grandes. Clique num bloco na imagem pra mudar só ele.', h_stroke: 'A letra é um traço grosso, com faixas, mola, nuvem e volume.', h_alone: 'Melhor com uma ou duas letras. As fontes não entram aqui.',
+    gBlock: 'Bloco', gPick: 'Clique num bloco na imagem. Os vazios também podem ser preenchidos.', gForm: 'Forma do bloco', gFill: 'Desenho do bloco', gTurn: 'Girar forma', gSpin: 'Girar desenho', gColor: 'Cor', gShuffle: 'Sortear bloco', gBack: 'Voltar este bloco', gBackAll: 'Voltar todos', gDone: 'Soltar bloco', gMore: 'Outra combinação',
+    gFills: 'Desenhos usados', gHow: 'Quantos desenhos', gOne: 'Um só', gMany: 'Vários', gSoft: 'Suavidade do degradê', gDot: 'Tamanho do grão', gLine: 'Espessura das linhas finas', gFine: 'Quantidade de detalhe', gGap: 'Espaço entre blocos', gMini: 'Blocos divididos em quatro',
+    gStyle: 'Tipo de traço', gs_bands: 'Faixas', gs_lines: 'Linhas', gs_ribbon: 'Fita', gs_spring: 'Mola', gs_cloud: 'Nuvem', gs_beads: 'Contas', gWide: 'Espessura do traço', gBands: 'Cores no traço', gWavy: 'Borda ondulada', gWaves: 'Quantidade de ondas', gCoils: 'Voltas da mola', gRound: 'Pontas redondas', gDepth: 'Volume 3D', gAng: 'Direção do volume', gDeco: 'Enfeites em volta', gDecoSize: 'Tamanho dos enfeites',
+    gf_sq: 'Quadrado', gf_pie: 'Quarto de círculo', gf_disc: 'Círculo', gf_arch: 'Arco', gf_leaf: 'Folha', gf_tri: 'Triângulo', gf_none: 'Vazio',
+    gp_flat: 'Cor lisa', gp_grain: 'Degradê em grão', gp_glow: 'Esfera em grão', gp_arc: 'Arco em grão', gp_bands: 'Arco-íris', gp_arcs: 'Arcos finos', gp_fan: 'Leque', gp_rings: 'Anéis finos', gp_star: 'Raios', gp_donut: 'Rosca', gp_target: 'Alvo', gp_gem: 'Losango', gp_stripes: 'Listras', gp_check: 'Xadrez', gp_pies: 'Quatro fatias', gp_petals: 'Pétalas', gp_curve: 'Curva', gp_spots: 'Bolinhas', gp_teeth: 'Triângulos', gp_hour: 'Ampulheta', gp_frame: 'Quadrados', gp_sun: 'Sol', gp_spark: 'Brilho', gp_heart: 'Coração', gp_flower: 'Flor', gp_eye: 'Olho',
     h_pixel: 'Um grid de formas: acende a célula que cai dentro da letra.',
     h_fill: 'A letra no formato exato da fonte, preenchida com um ladrilho de formas.',
     h_outline: 'As formas andam pela borda da letra, em anéis pra dentro ou pra fora.',
@@ -107,7 +116,13 @@ const L = {
     iconsNoFont: 'Icons only uses no font: the letters are drawn on a grid of shapes.',
     layout: 'Layout', size: 'Text size', tracking: 'Tracking', leading: 'Leading',
     align: 'Align', a_left: 'Left', a_center: 'Center', a_right: 'Right',
-    draw: 'Letter', mode: 'Mode', m_pixel: 'Pixel', m_fill: 'Filled', m_outline: 'Outline', m_tone: 'Tone', m_icons: 'Icons only',
+    draw: 'Letter', mode: 'Mode', m_pixel: 'Pixel', m_fill: 'Filled', m_outline: 'Outline', m_tone: 'Tone', m_icons: 'Icons only', m_block: 'Built', m_stroke: 'Stroke',
+    h_block: 'The letter is built from large blocks. Click a block on the image to change only it.', h_stroke: 'The letter is one thick stroke, with bands, spring, cloud and depth.', h_alone: 'Best with one or two letters. Fonts aren’t used here.',
+    gBlock: 'Block', gPick: 'Click a block on the image. Empty ones can be filled too.', gForm: 'Block shape', gFill: 'Block pattern', gTurn: 'Rotate shape', gSpin: 'Rotate pattern', gColor: 'Color', gShuffle: 'Shuffle block', gBack: 'Reset this block', gBackAll: 'Reset all', gDone: 'Deselect block', gMore: 'Another mix',
+    gFills: 'Patterns in use', gHow: 'How many patterns', gOne: 'Just one', gMany: 'Several', gSoft: 'Gradient softness', gDot: 'Grain size', gLine: 'Fine line weight', gFine: 'Amount of detail', gGap: 'Gap between blocks', gMini: 'Blocks split in four',
+    gStyle: 'Stroke type', gs_bands: 'Bands', gs_lines: 'Lines', gs_ribbon: 'Ribbon', gs_spring: 'Spring', gs_cloud: 'Cloud', gs_beads: 'Beads', gWide: 'Stroke weight', gBands: 'Colors in the stroke', gWavy: 'Wavy edge', gWaves: 'Number of waves', gCoils: 'Spring turns', gRound: 'Round ends', gDepth: '3D depth', gAng: 'Depth direction', gDeco: 'Ornaments around', gDecoSize: 'Ornament size',
+    gf_sq: 'Square', gf_pie: 'Quarter circle', gf_disc: 'Circle', gf_arch: 'Arch', gf_leaf: 'Leaf', gf_tri: 'Triangle', gf_none: 'Empty',
+    gp_flat: 'Solid color', gp_grain: 'Grain gradient', gp_glow: 'Grain sphere', gp_arc: 'Grain arc', gp_bands: 'Rainbow', gp_arcs: 'Fine arcs', gp_fan: 'Fan', gp_rings: 'Fine rings', gp_star: 'Rays', gp_donut: 'Donut', gp_target: 'Target', gp_gem: 'Diamond', gp_stripes: 'Stripes', gp_check: 'Checker', gp_pies: 'Four slices', gp_petals: 'Petals', gp_curve: 'Curve', gp_spots: 'Dots', gp_teeth: 'Triangles', gp_hour: 'Hourglass', gp_frame: 'Squares', gp_sun: 'Sun', gp_spark: 'Sparkle', gp_heart: 'Heart', gp_flower: 'Flower', gp_eye: 'Eye',
     h_pixel: 'A grid of shapes: a cell turns on when it falls inside the letter.',
     h_fill: 'The letter in the exact shape of the font, filled with a tile of shapes.',
     h_outline: 'The shapes walk along the edge of the letter, in rings going in or out.',
@@ -162,7 +177,7 @@ const BASE_FONTS = [
   { value: 'Georgia, "Times New Roman", serif', key: 'f_serif' },
   { value: 'ui-monospace, "Cascadia Mono", Consolas, monospace', key: 'f_mono' },
 ];
-const MODES = ['pixel', 'fill', 'outline', 'tone', 'icons'];
+const MODES = ['pixel', 'fill', 'outline', 'tone', 'icons', 'block', 'stroke'];
 
 export const typeState = {
   format: 'fill',
@@ -231,6 +246,8 @@ export const typeState = {
   // cada linha na largura do quadro
   fitWidth: false,
   seed: 1,
+  // a letra só, em blocos ou em traço
+  ...structuredClone(GLYPH_ZERO),
   ...FINISH_ZERO,
 };
 const DEFAULT_STATE = structuredClone(typeState);
@@ -247,6 +264,15 @@ let ownColors = false;
 // últimos andam)
 const PRESETS = [
   { id: 'blocks', name: { pt: 'Blocos', en: 'Blocks' }, state: { mode: 'pixel', cell: 16, corners: true } },
+  { id: 'g_build', name: { pt: 'Letra montada', en: 'Built letter' }, text: { pt: 'K', en: 'K' }, state: { mode: 'block', seed: 7 } },
+  { id: 'g_mini', name: { pt: 'Letra de azulejos', en: 'Tiled letter' }, text: { pt: '27', en: '27' }, state: { mode: 'block', seed: 12, gMini: 60, gFills: 'bands arc target petals curve sun gem', gFine: 38, gDeco: 6 } },
+  { id: 'g_rain', name: { pt: 'Faixas', en: 'Striped letter' }, text: { pt: 'R', en: 'R' }, state: { mode: 'stroke', gStyle: 'bands', gBands: 3, gWide: 40, gDeco: 8 } },
+  { id: 'g_line', name: { pt: 'Linhas paralelas', en: 'Parallel lines' }, text: { pt: 'P', en: 'P' }, state: { mode: 'stroke', gStyle: 'lines', gBands: 5, gWide: 42, gDepth: 45, gAng: 315 } },
+  { id: 'g_coil', name: { pt: 'Mola', en: 'Spring' }, text: { pt: 'M', en: 'M' }, state: { mode: 'stroke', gStyle: 'spring', gCoils: 40, gWide: 30, gDeco: 10 } },
+  { id: 'g_puff', name: { pt: 'Nuvem', en: 'Cloud' }, text: { pt: '6', en: '6' }, state: { mode: 'stroke', gStyle: 'cloud', gBands: 2, gWide: 38, gDepth: 60, gDeco: 14 } },
+  { id: 'g_fold', name: { pt: 'Fita dobrada', en: 'Folded ribbon' }, text: { pt: 'N', en: 'N' }, state: { mode: 'stroke', gStyle: 'ribbon', gBands: 2, gWide: 34, gDeco: 5 } },
+  { id: 'g_bead', name: { pt: 'Contas', en: 'Beads' }, text: { pt: 'C', en: 'C' }, state: { mode: 'stroke', gStyle: 'beads', gBands: 4, gWide: 38, gDeco: 6 } },
+  { id: 'g_wave', name: { pt: 'Traço ondulado', en: 'Wavy stroke' }, text: { pt: '8', en: '8' }, state: { mode: 'stroke', gStyle: 'bands', gBands: 7, gWide: 44, gWavy: 45, gWaves: 12 } },
   { id: 'cubes', name: { pt: 'Blocos 3D', en: '3D blocks' }, state: { mode: 'pixel', cell: 20, mix: true, corners: false, depth3d: true, depth: 90, colorBy: 'letter' } },
   { id: 'mosaic', name: { pt: 'Mosaico', en: 'Mosaic' }, state: { mode: 'pixel', cell: 12, mix: true, turn: 'random', corners: false, colorBy: 'cell' } },
   { id: 'tile', name: { pt: 'Ladrilho', en: 'Tile' }, state: { mode: 'fill', cell: 18, mix: true, crisp: true, solid: true, colorBy: 'cell' } },
@@ -275,10 +301,12 @@ const PRESETS = [
 // limites do que pode chegar num link: os mesmos dos controles
 const RANGES = {
   ...FINISH_RANGES,
+  ...GLYPH_RANGES,
   size: [20, 100], tracking: [-100, 400], leading: [70, 200], cell: [4, 48], scale: [40, 140], rings: [1, 6], spacing: [70, 250],
   glow: [0, 300], bend: [0, 100], rows: [2, 12], offset: [0, 100], depth: [20, 200], amount: [0, 300], slice: [0, 100], sliceN: [1, 24], echo: [0, 6], echoGap: [5, 150], echoAngle: [0, 355], wordHold: [2, 40], secs: [0, 30], seed: [1, 996],
 };
 const ENUMS = {
+  ...GLYPH_ENUMS,
   format: [FILL_VALUE, ...FORMATS.map((f) => f.value)],
   weight: [300, 400, 500, 700],
   align: ['left', 'center', 'right'],
@@ -318,6 +346,8 @@ function forLink(p) {
   // então vai como lista "letra,cor,tamanho,forma,giro"
   p.letterList = Object.entries(s.letters).map(([i, o]) => [i, o.color, o.size, o.shape, o.turn].map((v) => v ?? '').join(','));
   delete s.letters;
+  p.blockList = Object.entries(s.gCells || {}).map(([id, c]) => [id, c.f, c.r, c.p, c.q, (c.c || []).join('.'), c.own ? 1 : ''].map((v) => v ?? '').join(','));
+  delete s.gCells;
   return p;
 }
 
@@ -335,6 +365,20 @@ function cleanLink(p, themes) {
   if (typeof p.state.font === 'string') {
     const f = unpackText(p.state.font);
     if (BASE_FONTS.some((b) => b.value === f) || (/^[\p{L}\p{N} ._&+()-]{1,80}$/u.test(f) && !f.startsWith('kata-up-'))) s.font = f;
+  }
+  if (typeof p.state.gFills === 'string') s.gFills = p.state.gFills.split(' ').filter((k) => Object.hasOwn(FILLS, k)).join(' ') || GLYPH_ZERO.gFills;
+  s.gCells = {};
+  for (const line of (p.blockList || []).slice(0, 400)) {
+    const [id, f, r, q, turn, c, own] = String(line).split(',');
+    if (!/^\d{1,2}_\d{1,2}_\d{1,2}$/.test(id)) continue;
+    const b = {};
+    if (FORMS.includes(f)) b.f = f;
+    if (/^[0-3]$/.test(r)) b.r = +r;
+    if (Object.hasOwn(FILLS, q)) b.p = q;
+    if (/^[0-3]$/.test(turn)) b.q = +turn;
+    if (/^\d{1,2}(\.\d{1,2}){3}$/.test(c)) b.c = c.split('.').map(Number);
+    if (own) b.own = true;
+    s.gCells[id] = b;
   }
   s.letters = {};
   for (const line of p.letterList || []) {
@@ -466,6 +510,23 @@ export const typeModule = {
       if (b) return tl(b.key);
       return userFonts.find((f) => f.value === v)?.label || v;
     }
+    const glyphPanel = createGlyphPanel({
+      S,
+      tl,
+      palette: () => paletteFromPattern(patternState, themeName()),
+      plan: () => planBlocks({ ...S, text: text(), palette: paletteFromPattern(patternState, themeName()) }),
+      changed: () => ((presetSel = ''), mine.clear(), update()),
+      redo: () => ((presetSel = ''), mine.clear(), update(), buildSidebar()),
+      // o painel vai pro bloco tocado
+      focus: () =>
+        setTimeout(() => {
+          const sec = document.querySelector('[data-section-id="tp-block"]');
+          if (!sec) return;
+          sec.dispatchEvent(new CustomEvent('kata:show'));
+          sec.dispatchEvent(new CustomEvent('kata:open', { bubbles: true }));
+          if (sidebar.contains(sec)) sidebar.scrollTop += sec.getBoundingClientRect().top - sidebar.getBoundingClientRect().top - (sidebar.querySelector(':scope > .st-nav')?.offsetHeight || 0) - 12;
+        }, 90),
+    });
     function update() {
       engine.setOptions({
         ...S,
@@ -479,6 +540,8 @@ export const typeModule = {
         palette: paletteFromPattern(patternState, themeName()),
         shapes: patternState.shapesAllowed || [],
         shapeDefs: allShapeDefs(),
+        // a letra só não usa a composição do texto corrido
+        ...(isGlyph(S.mode) ? { words: false, repeat: false, curve: 'none', sliceN: 1, echo: 0, fitWidth: false, gCells: structuredClone(S.gCells), gSel: glyphPanel.selected(), gShow: glyphPanel.selected() !== null } : {}),
       });
       previewWrap.classList.toggle('ob-transparent', S.noBg);
       cancelAnimationFrame(freshRaf);
@@ -631,7 +694,9 @@ export const typeModule = {
     // clique: escolhe a letra (editando) ou solta uma onda (mouse Explode)
     const onDown = (e) => {
       const [x, y] = toCanvas(e);
-      if (S.editLetters && !S.words) {
+      if (S.mode === 'block') glyphPanel.pick(engine.blockAt(x, y)?.id ?? null);
+      else if (isGlyph(S.mode)) return;
+      else if (S.editLetters && !S.words) {
         sel = engine.letterAt(x, y);
         update();
         buildSidebar();
@@ -737,6 +802,7 @@ export const typeModule = {
       S.seed = 1 + Math.floor(Math.random() * 996);
       S.letters = {};
       sel = -1;
+      glyphPanel.roll();
       rollFinish(S);
       if (Math.random() < 0.4) applyTheme(freshTheme(themes), themes);
       presetSel = '';
@@ -948,7 +1014,9 @@ export const typeModule = {
         wordHint();
         textEls.push(wordsHint);
       }
-      textEls.push(
+      const alone = isGlyph(S.mode);
+      if (alone) textEls.push(hint(tl('h_alone')));
+      else textEls.push(
         createToggleSwitch({
           label: tl('words'),
           value: S.words,
@@ -964,13 +1032,13 @@ export const typeModule = {
           },
         }).el
       );
-      if (S.words) {
+      if (S.words && !alone) {
         // letra vazada: quem troca é o fundo, não tem viagem pra escolher
         if (!(S.bgPat === 'full' && S.knock)) textEls.push(seg('wordWay', WORD_WAYS, { prefix: 'ww_' }));
         textEls.push(createSlider({ label: tl('wordHold'), min: 2, max: 40, step: 1, value: S.wordHold, def: DEFAULT_STATE.wordHold, formatValue: (v) => `${(v / 10).toLocaleString(getLang(), { minimumFractionDigits: 1 })} s`, onChange: (v) => ((S.wordHold = v), update()) }).el);
       }
       if (S.mode === 'icons') textEls.push(hint(tl('iconsNoFont')));
-      else {
+      else if (!alone) {
         const fontOpts = [...BASE_FONTS.map((f) => ({ value: f.value, label: tl(f.key) })), ...userFonts];
         const inList = fontOpts.some((o) => o.value === S.font);
         textEls.push(
@@ -1019,7 +1087,7 @@ export const typeModule = {
       sidebar.appendChild(
         createSection(
           tl('layout'),
-          [
+          alone ? [slider('size', 20, 100, 1), seg('align', ['left', 'center', 'right'])] : [
             wrapSwitch,
             ...(canFit() ? [toggle('fitWidth', true), ...(fit ? [hint(tl('h_fit'))] : [])] : []),
             createSlider({ label: tl(fit ? 'fitSize' : 'size'), min: 20, max: 100, step: 5, value: S.size, def: DEFAULT_STATE.size, formatValue: (v) => `${v}%`, onChange: (v) => ((S.size = v), update()) }).el,
@@ -1062,6 +1130,8 @@ export const typeModule = {
       cellSlider = null;
       ringsHint = null;
       const drawEls = [seg('mode', MODES, { rebuild: true }), hint(tl('h_' + m))];
+      if (alone) drawEls.push(...glyphPanel.look());
+      else {
       if (m !== 'icons') drawEls.push((cellSlider = createSlider({ label: tl('cell'), min: 4, max: 48, step: 1, value: cellShown(), def: (autoCell = S.cellAuto ? cellShown() : autoCell || DEFAULT_STATE.cell), formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), (S.cellAuto = v === autoCell), update(), tellRings()) })).el);
       drawEls.push(slider('scale', 40, 140, 5));
       drawEls.push(createToggleSwitch({ label: tl(m === 'tone' ? 'mixTone' : 'mix'), value: S.mix, onChange: (v) => ((S.mix = v), update()) }).el);
@@ -1087,20 +1157,22 @@ export const typeModule = {
         drawEls.push(toggle('depth3d', true));
         if (S.depth3d) drawEls.push(hint(tl('h_depth3d')), slider('depth', 20, 200, 10), seg('extDir', ['ul', 'ur', 'dl', 'dr'], { prefix: 'e_' }));
       }
+      }
       sidebar.appendChild(createSection(tl('draw'), drawEls, { id: 'tp-draw' }));
+      if (m === 'block') sidebar.appendChild(createSection(tl('gBlock'), glyphPanel.block(), { id: 'tp-block', lead: true }));
 
       // fundo
-      const bgEls = [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_', after: settle })];
-      if (S.bgPat === 'full') bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
+      const bgEls = alone ? [] : [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_', after: settle })];
+      if (S.bgPat === 'full' && !alone) bgEls.push(createToggleSwitch({ label: tl('knock'), value: S.knock, onChange: (v) => ((S.knock = v), settle(), update(), buildSidebar()) }).el, ...(S.knock ? [hint(tl('h_knock'))] : []));
       bgEls.push(toggle('noBg', true), ...(S.noBg ? [hint(tl('h_noBg'))] : []));
       sidebar.appendChild(createSection(tl('bg'), bgEls, { id: 'tp-bg' }));
       sidebar.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: () => S.motion !== 'none' || S.marquee || S.curveMove || S.sliceMove }));
 
       // letra a letra
-      if (!S.words && !hole) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters', lead: true }));
+      if (!S.words && !hole && !alone) sidebar.appendChild(createSection(tl('letters'), letterEls(), { id: 'tp-letters', lead: true }));
 
       // formas e cores: os blocos de todas as abas
-      sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
+      if (!alone) sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: update }), hint(tl('shapesHint'))], { id: 'shapes' }));
       const byOpts = ['cell', 'letter', 'line', ...(m === 'tone' || m === 'outline' ? ['tone'] : [])];
       if (!byOpts.includes(S.colorBy)) S.colorBy = 'cell';
       const byEl = createSegmented({
@@ -1109,7 +1181,7 @@ export const typeModule = {
         value: S.colorBy,
         onChange: (v) => ((S.colorBy = v), update()),
       }).el;
-      sidebar.appendChild(createSection(tl('colors'), [byEl, ...createPatternColors({ onChange: update, onRebuild: buildSidebar })], { id: 'colors' }));
+      sidebar.appendChild(createSection(tl('colors'), [...(alone ? [] : [byEl]), ...createPatternColors({ onChange: update, onRebuild: buildSidebar })], { id: 'colors' }));
       sidebar.appendChild(createPatternHarmonySection({ onChange: update, onRebuild: buildSidebar }));
 
       // movimento
@@ -1119,11 +1191,12 @@ export const typeModule = {
       const falling = S.motion === 'fall'; // a pilha é fixa: curva e fileiras ficam paradas
       const travels = S.words && parseWords(wordText()).length > 1;
       if (S.motion !== 'none' || travels || (S.repeat && S.marquee) || (S.curve !== 'none' && S.curveMove) || (S.sliceN > 1 && S.sliceMove)) motEls.push(seg('speed', ['slow', 'medium', 'fast'], { prefix: '', label: travels ? 'moveSpeed' : 'speed', rebuild: true, after: () => (S.secs = 0) }));
-      if (S.curve !== 'none' && !falling) motEls.push(toggle('curveMove', true));
-      if (S.repeat && !falling) motEls.push(toggle('marquee', true));
-      if (S.sliceN > 1 && !falling) motEls.push(toggle('sliceMove', true));
-      motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
-      if (S.hover === 'explode') motEls.push(hint(tl('clickWave')));
+      if (alone) void 0;
+      else if (S.curve !== 'none' && !falling) motEls.push(toggle('curveMove', true));
+      if (S.repeat && !falling && !alone) motEls.push(toggle('marquee', true));
+      if (S.sliceN > 1 && !falling && !alone) motEls.push(toggle('sliceMove', true));
+      if (!alone) motEls.push(seg('hover', ['off', 'push', 'grow', 'spin', 'explode'], { prefix: 'h_', rebuild: true }));
+      if (S.hover === 'explode' && !alone) motEls.push(hint(tl('clickWave')));
       const moving = S.motion !== 'none' || S.words || S.curveMove || S.marquee || S.sliceMove || S.hover !== 'off';
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tp-motion', collapsed: !motionOpen && !moving, onToggleCollapse: (c) => (motionOpen = !c) }));
       const clearVideo = createClearVideo({
@@ -1169,6 +1242,7 @@ export const typeModule = {
           if (sampleText) S.text = sampleText;
           if (S.words) engine.showWord(0);
           sel = -1;
+          glyphPanel.drop();
           loadFont();
           update();
           buildSidebar();

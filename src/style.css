@@ -8450,6 +8450,7 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
 .shape-toggle svg, .shape-toggle canvas { width: 24px; height: 24px; }
 .shape-toggle.active { background: var(--accent); }
 .shape-toggle.active canvas { filter: brightness(0); }
+.shape-toggle.active canvas.is-color { filter: none; }
 .frame-picker-tile { font-weight: 600; color: color-mix(in srgb, var(--text) 82%, transparent); }
 .frame-picker-tile.active { background: var(--accent-2); border-color: transparent; }
 :is(.control-section, .ph-pane, .ph-simple) .control-button { min-height: 40px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 700; }

@@ -5,11 +5,11 @@ import { SPACE } from './state.js';
 
 /** As gavetas da lista, uma aberta por vez. Todo visual mora em uma só. */
 export const LOOK_GROUPS = [
-  ['paper', ['live', 'fan', 'kiri', 'quill', 'rip', 'pleat', 'mill', 'braid', 'ear', 'cut', 'fold', 'orb', 'ink', 'river', 'paint', 'bloom']],
-  ['light', ['sun', 'galaxy', 'flare', 'tunnel', 'jump', 'optic', 'prism', 'split', 'show', 'burst', 'iris', 'eclipse', 'nebula', 'lens', 'dusk', 'ring', 'mass', 'gene', 'downtown', 'seal', 'rosette', 'sign']],
+  ['paper', ['live', 'pane', 'stack', 'shreds', 'sheet', 'fan', 'kiri', 'quill', 'rip', 'pleat', 'mill', 'braid', 'ear', 'cut', 'fold', 'orb', 'ink', 'river', 'paint', 'bloom']],
+  ['light', ['ray', 'pipes', 'lit', 'shutter', 'sun', 'galaxy', 'flare', 'tunnel', 'jump', 'optic', 'prism', 'split', 'show', 'burst', 'iris', 'eclipse', 'nebula', 'lens', 'dusk', 'ring', 'mass', 'gene', 'downtown', 'seal', 'rosette', 'sign']],
   ['liquid', ['acid', 'chrome', 'silk', 'melt', 'spikes', 'bubble', 'stain', 'ice', 'fluted', 'fever']],
   ['nature', ['north', 'storm', 'pour', 'thunder', 'pyre', 'frost', 'deep', 'night', 'urchin', 'tissue', 'glow', 'stone', 'age', 'range', 'signal', 'tide']],
-  ['screen', ['loom', 'whirl', 'weave', 'tartan', 'dust', 'rain', 'lost', 'press', 'swing', 'chapel']],
+  ['screen', ['pixels', 'gem', 'chip', 'test', 'storeys', 'volume', 'basin', 'twine', 'loom', 'whirl', 'weave', 'tartan', 'dust', 'rain', 'lost', 'press', 'swing', 'chapel']],
 ];
 export const groupOfLook = (id) => LOOK_GROUPS.find(([, l]) => l.includes(id))?.[0] || '';
 
@@ -91,6 +91,22 @@ export const VISUALS = [
   ['sign', 'Letreiro', 'Neon sign', { chart: 'neon', theme: 'ameixa', opts: { cover: 'foot', weight: 1.2, blur: 1.6, hole: 0.18 }, fx: { fChroma: 90, fStar: 24, fGlow: 20, fHalo: 40, fGrain: 26 } }],
   ['frost', 'Geada', 'Frost', { chart: 'flakes', theme: 'cianotipo', opts: { cover: 'foot', bend: 1.5, weight: 0.8, zoom: 1.35, values: false }, fx: { fChroma: 80, fStar: 20, fGlow: 20, fHalo: 24, fGrain: 24 } }],
   ['chapel', 'Capela', 'Chapel', { chart: 'vitral', theme: 'jacquard', opts: { cover: 'foot', weight: 1.4, bend: 1.8, glow: 1.5, values: false }, fx: { fChroma: 60, fStar: 20, fGlow: 20, fHalo: 30, fGrain: 20 } }],
+  ['ray', 'Lâmpadas', 'Lamps', { chart: 'lanes', theme: 'sinal', opts: { cover: 'foot', rills: 18, shine: 1.7, glow: 1 }, fx: { fGlow: 24, fGrain: 20 } }],
+  ['pixels', 'Pixels em faixa', 'Pixel stripes', { chart: 'sift', theme: 'sinal', opts: { cover: 'foot' }, fx: { fGrain: 14 } }],
+  ['gem', 'Fileiras', 'Gem rows', { chart: 'prisms', theme: 'jujuba', opts: { cover: 'foot' }, fx: { fGlow: 14 } }],
+  ['chip', 'Processador', 'Processor', { chart: 'chips', theme: 'relevo', opts: { cover: 'foot' }, fx: { fGlow: 26, fGrain: 14 } }],
+  ['test', 'Teste de chip', 'Wafer test', { chart: 'wafer', theme: 'silicio', opts: { cover: 'foot' }, fx: { fTube: 36, fGlow: 22 } }],
+  ['pipes', 'Canos', 'Pipes', { chart: 'tubes', theme: 'madrugada', opts: { cover: 'foot' }, fx: { fGrain: 20 } }],
+  ['lit', 'Placas acesas', 'Lit plates', { chart: 'plates', theme: 'pista', opts: { cover: 'foot' }, fx: { fGlow: 40, fHalo: 30 } }],
+  ['storeys', 'Andares', 'Storeys', { chart: 'floors', theme: 'oficina', opts: { cover: 'foot', levels: 4, zoom: 0.9 }, fx: { fGlow: 16 } }],
+  ['volume', 'Volume', 'Volume', { chart: 'cloudbox', theme: 'berinjela', opts: { cover: 'foot', plan: 1, pieces: 1000, weight: 2 }, fx: { fGlow: 22 } }],
+  ['basin', 'Bacia', 'Basin', { chart: 'crater', theme: 'fosforo', opts: { cover: 'foot' }, fx: { fTube: 30, fGlow: 30 } }],
+  ['shutter', 'Persiana', 'Shutter', { chart: 'shades', sample: 'months', theme: 'degelo', opts: { cover: 'foot', rills: 14, plan: 0, sized: true }, fx: { fGrain: 24 } }],
+  ['pane', 'Mosaico de vidro', 'Glass mosaic', { chart: 'crossglass', theme: 'quadrante', opts: { cover: 'foot', levels: 4, mirror: true }, fx: { fPaper: 20 } }],
+  ['stack', 'Tijolos em roda', 'Brick wheel', { chart: 'bricks', theme: 'vinho', opts: { cover: 'foot', plan: 1 }, fx: { fPaper: 26 } }],
+  ['shreds', 'Barras cruzadas', 'Crossed bars', { chart: 'crossings', theme: 'madras', opts: { cover: 'foot', weight: 1.3 }, fx: { fPaper: 18 } }],
+  ['sheet', 'Quadros listrados', 'Striped panels', { chart: 'panels', theme: 'painel', opts: { cover: 'foot', levels: 4, rills: 22 }, fx: { fPaper: 18 } }],
+  ['twine', 'Fios trançados', 'Braided wires', { chart: 'bundle', theme: 'berinjela', opts: { cover: 'foot', rills: 40 }, fx: { fGlow: 30 } }],
 ];
 /** Troca o visual inteiro e deixa os dados, os textos e o formato como estão. */
 export function wear(S, id) {

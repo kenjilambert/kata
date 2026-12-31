@@ -5,5 +5,5 @@
 export const ASSET_VERSIONS = {
   "/src/modules/data/geo-states.json": "350b97b5",
   "/src/modules/data/geo-world.json": "5b6f92fa",
-  "/src/modules/grid-icons/themes.json": "3b78b243"
+  "/src/modules/grid-icons/themes.json": "c051090e"
 };

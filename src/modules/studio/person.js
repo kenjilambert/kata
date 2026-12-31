@@ -6,7 +6,7 @@ const HOME = '/src/vendor/mediapipe/';
 const V = '?v=1.5.0';
 const SIDE = 512;
 let loading = null;
-function load() {
+export function segmenter() {
   loading ||= (async () => {
     const { ImageSegmenter } = await import('../../vendor/mediapipe/vision_bundle.js');
     return ImageSegmenter.createFromOptions(
@@ -35,7 +35,7 @@ export function maskFrom(conf, w, h) {
 }
 /** img: ImageData da foto esticada num quadrado. null quando não acha ninguém. */
 export async function findPerson(img) {
-  const seg = await load();
+  const seg = await segmenter();
   const c = document.createElement('canvas');
   c.width = img.width;
   c.height = img.height;

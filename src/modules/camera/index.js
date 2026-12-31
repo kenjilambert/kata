@@ -29,7 +29,7 @@ import { STYLES, STYLE_GROUPS, recipe } from '../studio/styles.js';
 import { createCamera } from '../studio/camera.js';
 import { newLayer } from '../studio/layer.js';
 import { newGrid } from '../studio/grid.js';
-import { switchRow } from '../studio/fxRows.js';
+import { switchRow, tileRow } from '../studio/fxRows.js';
 import { rowScroll } from '../../ui/rowScroll.js';
 import { effectRows, partsOf, bornAs, sameValues } from './controls.js';
 import { forCamera, overForCamera, followTheme } from './live.js';
@@ -40,7 +40,7 @@ const L = {
     denied: 'O navegador está sem acesso à câmera', deniedHow: 'Libere a câmera nas permissões deste site e tente de novo.',
     none: 'Não achei câmera neste aparelho', noneHow: 'Dá pra usar uma foto que você já tem.',
     still: 'Ainda não deu. Libere a câmera nas permissões do site.', retry: 'Tentar de novo', file: 'Escolher foto', photo: 'Foto', video: 'Vídeo', shot: 'Tirar foto', rec: 'Gravar vídeo', stop: 'Parar de gravar',
-    timer: 'Timer', off: 'desligado', flip: 'Virar câmera', light: 'Luz', mic: 'Som do vídeo', format: 'Formato', adjust: 'Ajustar', colors: 'Cores', gallery: 'Galeria',
+    timer: 'Timer', off: 'desligado', flip: 'Virar câmera', light: 'Luz', mic: 'Som do vídeo', person: 'Só a pessoa', behind: 'Atrás da pessoa', personFail: 'O recorte de pessoa não carregou. Confira a internet e tente de novo.', format: 'Formato', adjust: 'Ajustar', colors: 'Cores', gallery: 'Galeria',
     leave: 'Sair da câmera', again: 'Tirar outra', save: 'Salvar', saveClip: 'Salvar vídeo', saving: 'Salvando…', share: 'Compartilhar', keep: 'Guardar na Galeria', kept: 'Na Galeria', studio: 'Abrir no Studio',
     clean: 'Sem efeito', lucky: 'Sorte', add: 'Somar', ready: 'Prontos', fx: 'Efeitos', motion: 'Animar', force: 'Mistura com a imagem', finish: 'Acabamento', main: 'Efeito', reset: 'Voltar ao início', drop: 'Tirar', theme: 'Tema',
     pickFirst: 'Escolha um efeito pra ajustar.', full: 'Dá pra somar até 5 efeitos aqui. No Studio cabem mais.', prev: 'Anterior', next: 'Próximo', close: 'Fechar', looks: 'Efeitos da câmera',
@@ -51,7 +51,7 @@ const L = {
     denied: 'The browser has no access to the camera', deniedHow: 'Allow the camera in this site’s permissions and try again.',
     none: 'No camera found on this device', noneHow: 'You can use a photo you already have.',
     still: 'Still no camera. Allow it in this site’s permissions.', retry: 'Try again', file: 'Choose a photo', photo: 'Photo', video: 'Video', shot: 'Take photo', rec: 'Record video', stop: 'Stop recording',
-    timer: 'Timer', off: 'off', flip: 'Flip camera', light: 'Light', mic: 'Video sound', format: 'Format', adjust: 'Adjust', colors: 'Colors', gallery: 'Gallery',
+    timer: 'Timer', off: 'off', flip: 'Flip camera', light: 'Light', mic: 'Video sound', person: 'Person only', behind: 'Behind the person', personFail: 'The person cutout didn’t load. Check your connection and try again.', format: 'Format', adjust: 'Adjust', colors: 'Colors', gallery: 'Gallery',
     leave: 'Leave camera', again: 'Take another', save: 'Save', saveClip: 'Save video', saving: 'Saving…', share: 'Share', keep: 'Save to Gallery', kept: 'In Gallery', studio: 'Open in Studio',
     clean: 'None', lucky: 'Lucky', add: 'Stack', ready: 'Presets', fx: 'Effects', motion: 'Animate', force: 'Mix with the image', finish: 'Finish', main: 'Effect', reset: 'Back to start', drop: 'Remove', theme: 'Theme',
     pickFirst: 'Pick an effect to adjust it.', full: 'You can stack up to 5 effects here. Studio takes more.', prev: 'Previous', next: 'Next', close: 'Close', looks: 'Camera effects',
@@ -69,6 +69,7 @@ const ICON = {
   timer: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/>'),
   light: svg('<path d="M13 2L5 13.5h6L10 22l9-12h-6.5z"/>'),
   mic: svg('<path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4"/>'),
+  person: svg('<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'),
   adjust: svg('<path d="M6 3v5M6 14v7M12 3v10M12 19v2M18 3v3M18 12v9"/><circle cx="6" cy="11" r="2.5"/><circle cx="12" cy="16" r="2.5"/><circle cx="18" cy="9" r="2.5"/>'),
   colors: svg('<circle cx="8" cy="9" r="4.5"/><circle cx="16" cy="9" r="4.5"/><circle cx="12" cy="16" r="4.5"/>'),
   gallery: svg('<path d="M6 3h12v18l-6-5-6 5z"/>'),
@@ -99,7 +100,7 @@ const div = (cls, ...kids) => {
 
 // continua igual entre idas e vindas de aba
 const MOVES = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: MOVES, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
+const C = { kind: 'photo', list: 'style', group: { style: STYLE_GROUPS[0][0], fx: FX_GROUPS[0][0] }, sel: '', stack: [], over: null, motion: MOVES, pe: '', auto: false, add: false, format: { tall: 'story', wide: 'landscape' }, zoom: 100, wait: 0, mic: true, shot: null };
 let born = []; // como cada efeito chegou, pra voltar ao início
 const styleOf = (id) => STYLES.find((s) => s.id === id);
 
@@ -167,8 +168,8 @@ export const cameraModule = {
     const live = () => !!cam?.isLive();
     const src = () => C.shot?.src || 'camera';
     const layers = (over = C.over) => {
-      const base = newLayer(src(), { flip: C.shot ? C.shot.flip : mirror, zoom: C.shot ? C.shot.zoom : C.zoom });
-      return over ? [base, newLayer(src(), { ...over, flip: base.flip !== !!over.flip, copy: true })] : [base];
+      const base = newLayer(src(), { flip: C.shot ? C.shot.flip : mirror, zoom: C.shot ? C.shot.zoom : C.zoom, pe: C.pe });
+      return over ? [base, newLayer(src(), { ...over, flip: base.flip !== !!over.flip, copy: true, pe: C.pe })] : [base];
     };
     const wide = () => stage.clientWidth > stage.clientHeight * 1.05;
     const format = () => C.shot?.format || C.format[wide() ? 'wide' : 'tall'];
@@ -222,6 +223,27 @@ export const cameraModule = {
       layout();
     }, 1000);
 
+    // ---- só a pessoa ----
+    /** pe: '' desligado, 0 fundo do tema, 1 em diante a cor da paleta. */
+    async function setPerson(pe, auto = false) {
+      C.pe = pe;
+      C.auto = pe !== '' && auto;
+      changed();
+      paint();
+      if (open === 'colors') paintSheet();
+      if (pe === '') return freshThumbs();
+      try {
+        const { readyPerson, hasPerson } = await import('../studio/person-live.js');
+        if (!hasPerson()) await showWhile(readyPerson(), stage, 'dots');
+        if (here()) (changed(), freshThumbs());
+      } catch (err) {
+        console.warn('Recorte de pessoa', err);
+        if (!here()) return;
+        showToast(tl('personFail'), { kind: 'error' });
+        setPerson('');
+      }
+    }
+
     // ---- escolher o efeito ----
     function wear(sel) {
       const [kind, id] = sel.split(':');
@@ -231,6 +253,9 @@ export const cameraModule = {
         const s = styleOf(id);
         C.stack = forCamera(s.stack(), palette(), id);
         C.over = overForCamera(s.over, id);
+        // os de pessoa ligam o recorte; saindo deles, ele desliga se foi ligado assim
+        if (s.person && C.pe === '') setPerson(0, true);
+        else if (!s.person && C.auto) setPerson('');
       } else C.stack = kind === 'fx' ? forCamera([makeFx(id)], palette()) : [];
       born = C.stack.map(bornAs);
     }
@@ -486,6 +511,11 @@ export const cameraModule = {
     }
     function colors(head, body) {
       head.append(title(tl('colors')));
+      if (C.pe !== '') {
+        const back = palette();
+        const inks = [back.bg, ...back.colors];
+        body.append(tileRow({ label: tl('behind'), value: C.pe, items: inks.map((c, i) => ({ word: i ? String(i) : tl('theme'), paint: (b) => (b.style.background = c) })), onChange: (i) => ((C.pe = i), (C.auto = false), changed(), freshThumbs()) }));
+      }
       const grid = div('cm-themes');
       for (const key of Object.keys(themes)) {
         const name = themes[key].label && key.startsWith('brand') ? themes[key].label : t(`theme_${key}`);
@@ -559,6 +589,7 @@ export const cameraModule = {
       // topo
       const left = full.matches ? [round('close', tl('leave'), leave)] : [];
       const right = [];
+      if (!k.time && (shot || k.live)) left.push(round('person', tl('person'), () => setPerson(C.pe === '' ? 0 : ''), C.pe !== ''));
       if (!shot && k.live && !k.time) {
         right.push(round('timer', `${tl('timer')}: ${k.wait ? `${k.wait} s` : tl('off')}`, () => ((C.wait = { 0: 3, 3: 10, 10: 0 }[k.wait]), cam.setWait(C.wait)), k.wait > 0));
         if (k.wait) right.at(-1).insertAdjacentHTML('beforeend', `<b>${k.wait}</b>`);
@@ -851,6 +882,8 @@ export const cameraModule = {
       C.sel = (kind === 'style' && styleOf(key)) || (kind === 'fx' && FX[key]) ? sel : C.stack.length ? 'mine:' : 'none:';
       C.over = kind === 'style' && styleOf(key)?.over ? styleOf(key).over : null;
       C.motion = s.motion === true;
+      C.pe = base.pe === '' || base.pe == null ? '' : base.pe;
+      C.auto = false;
       if (kind === 'style' && styleOf(key)) ((C.list = 'style'), (C.group.style = STYLE_GROUPS.find((g) => g[3].split(' ').includes(key))?.[0] || C.group.style));
       if (kind === 'fx' && FX[key] && FX_GROUPS.some(([g]) => g === FX[key].g)) ((C.list = 'fx'), (C.group.fx = FX[key].g));
       await showPhoto(blob, base.src);

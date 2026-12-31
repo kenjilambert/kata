@@ -1,3 +1,4 @@
+import { createSvgContext } from '../../core/svgContext.js';
 // Motor da aba Fontes: o texto vira uma máscara (escrito com a fonte que a
 // pessoa escolheu) e a máscara vira casas; cada casa ligada é uma forma do
 // Kata. Canvas 2D de propósito: as mesmas casas saem em PNG, vídeo e SVG.
@@ -12,6 +13,7 @@
 //   encher      — cada linha cresce até a largura do quadro (pôster de letra)
 //   trocar      — as formas de uma palavra viajam e montam a próxima (moves.js)
 //   cair        — as formas caem, empilham no chão e voltam (moves.js)
+import { createGlyph, isGlyph } from './glyph.js';
 import { outlinePath } from '../../core/trace.js';
 import { steadyRecorder, recNow } from '../../core/film.js';
 import { buildAtlas, atlasKeys, ATLAS_CELL, ATLAS_GRID } from '../illusion/atlas.js';
@@ -1575,6 +1577,7 @@ export function createTypeEngine(canvas) {
   }
 
   // opaque: pinta o fundo mesmo com "Sem fundo" ligado (vídeo e Textura)
+  const glyph = createGlyph();
   function paint(c2, L, t, live, opaque = false) {
     const pal = opts.palette;
     c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -1585,6 +1588,8 @@ export function createTypeEngine(canvas) {
       c2.fillStyle = pal.bg;
       c2.fillRect(0, 0, L.CW, L.CH);
     }
+    // a letra só: desenho próprio, sem célula nem fonte
+    if (isGlyph(opts.mode)) return glyph.paint(c2, L.CW, L.CH, opts, t, period(), live);
     if (!atlas) return;
     const C = collect(L, t, live);
     if (live) lastItems = C.txt;
@@ -1705,6 +1710,7 @@ export function createTypeEngine(canvas) {
     }
   }
   function getLayout(W, H, k = 1, only = null) {
+    if (isGlyph(opts.mode)) return { CW: W, CH: H, W, H };
     const rows = opts.repeat ? Math.max(1, opts.rows | 0) : 1;
     const sig = `${W}x${H}x${k}x${rows}`;
     if (layoutCache && layoutCache.sig === sig) return layoutCache;
@@ -1905,12 +1911,18 @@ export function createTypeEngine(canvas) {
     getLayout(canvas.width, canvas.height);
     return cellNow || opts.cell;
   }
-  const canWrap = () => !!opts && !opts.wordsOn && !oneLine() && !/\n/.test(String(opts.text || '').trim()) && /\S\s+\S|[\u3040-\u30ff\u3400-\u9fff]{3}/.test(String(opts.text || ''));
+  const canWrap = () => !!opts && !isGlyph(opts.mode) && !opts.wordsOn && !oneLine() && !/\n/.test(String(opts.text || '').trim()) && /\S\s+\S|[\u3040-\u30ff\u3400-\u9fff]{3}/.test(String(opts.text || ''));
 
   async function exportSVG() {
-    await ensureAtlas();
     const W = canvas.width;
     const H = canvas.height;
+    if (isGlyph(opts.mode)) {
+      const v = createSvgContext(W, H);
+      if (!opts.noBg) ((v.fillStyle = opts.palette.bg), v.fillRect(0, 0, W, H));
+      glyph.paint(v, W, H, opts, time(), period(), false);
+      return v.toBlob();
+    }
+    await ensureAtlas();
     const L = getLayout(W, H);
     const t = time();
     const C = collect(L, t, false);
@@ -2034,6 +2046,7 @@ export function createTypeEngine(canvas) {
   function dispose() {
     disposed = true;
     finish.dispose();
+    glyph.dispose();
     cancelAnimationFrame(raf);
     raf = 0;
     playing = false;
@@ -2058,6 +2071,7 @@ export function createTypeEngine(canvas) {
     period,
     burst,
     letterAt,
+    blockAt: (x, y) => glyph.hit(x, y),
     invalidate,
     start,
     stop,

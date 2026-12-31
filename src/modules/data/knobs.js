@@ -3,6 +3,38 @@
 import { getLang, pick } from '../../core/i18n.js';
 
 export const PIECES = {
+  // sinal
+  prisms: {rills:['Prismas por linha','Prisms per row',3,40],bend:['Ponta','Tip',0,3]},
+  sift: {density:['Quadrados soltos','Loose squares',0.05,2],shine:['Luz que corre','Running light',0,2]},
+  barcode: {rills:['Riscos por linha','Lines per row',4,60],weight:['Grossura','Thickness',0.2,3],mirror:['Duas séries cruzadas','Two crossed series']},
+  lanes: {levels:['Quantas faixas','How many lanes',2,40],rills:['Degraus','Steps',4,50],bend:['Troca de cor','Color change',0,4],shine:['Quantos acendem','How many light up',0.2,2]},
+  crossings: {weight:['Largura das faixas','Band width',0.2,3.4]},
+  wafer: {plan:['Formato','Layout',0,1],rills:['Células de lado a lado','Cells across',6,60],bend:['Variação','Variation',0,3],weight:['Grossura do contorno','Outline thickness',0.2,6]},
+  hours: {weight:['Tamanho','Size',0.2,1.2]},
+  clumps: {rills:['Bolas na altura','Dots high',5,40],ground:['Fundo em degradê','Gradient background']},
+  chutes: {bend:['Cortes na faixa','Cuts in the band',0,4]},
+  tubes: {rills:['Tubos no lado menor','Tubes on the short side',2,16],tall:['Profundidade','Depth',0,1.5]},
+  plates: {rills:['Placas de lado a lado','Plates across',4,30],tall:['Comprimento','Length',0.2,3],bend:['Troca de cor','Color change',0,4]},
+  discs: {tall:['Altura','Height',0.1,1.1],weight:['Largura','Width',0.2,4],blur:['Fora de foco','Out of focus',0,3],bend:['Troca de cor','Color change',0,4]},
+  bricks: {plan:['Formato','Layout',0,2],weight:['Comprimento do tijolo','Brick length',0.3,6]},
+  heights: {rills:['Pontos por lado','Points per side',4,26],tall:['Altura','Height',0,3],lean:['Inclinação','Tilt',10,90]},
+  scope: {levels:['Anéis','Rings',2,9],rills:['Marcas em volta','Marks around it',4,60],sheer:['Feixe','Beam',0.1,3]},
+  floors: {levels:['Quantos andares','How many floors',2,8],rills:['Peças por lado','Pieces per side',3,20],tall:['Altura','Height',0,5],lean:['Inclinação','Tilt',10,70],ground:['Chão opaco','Solid floor']},
+  chips: {weight:['Grossura dos cabos','Cable thickness',0.2,2],bend:['Canto redondo','Rounded corner',0,3]},
+  shades: {plan:['Direção','Direction',0,1],rills:['Faixas','Bands',3,60],bend:['Repetir as cores','Color repeats',0,4]},
+  dial: {rills:['Resolução','Resolution',10,60],weight:['Linhas','Lines',0.2,5]},
+  crossglass: {levels:['Quadros','Panels',1,16],bend:['Cortes','Cuts',0,3],weight:['Tamanho dos círculos','Circle size',0.2,1.8],mirror:['Espelhado','Mirrored']},
+  worm: {rills:['Resolução','Resolution',6,45],weight:['Grossura','Thickness',0.6,3],tall:['Comprimento','Length',0.1,3],ground:['Grid no fundo','Grid behind']},
+  cubes: {rills:['Cubos por lado','Cubes per side',2,14],tall:['Altura','Height',0.2,3]},
+  gauge: {rills:['Cápsulas por linha','Capsules per row',6,60],weight:['Largura','Width',0.2,1.3]},
+  jar: {pieces:['Quantas bolinhas','How many balls',40,700],weight:['Contorno','Outline',0.2,6]},
+  bundle: {rills:['Linhas por onda','Lines per wave',4,60],bend:['Abertura','Spread',0,4],ground:['Régua','Ruler']},
+  pinch: {rills:['Quantidade de fios','Number of threads',4,58],bend:['Curva','Curve',0.3,3],hole:['Largura do nó','Knot width',0,0.9]},
+  crater: {levels:['Curvas','Contours',3,40],tall:['Altura','Height',0,4],lean:['Inclinação','Tilt',12,90],ground:['Parede em grid','Grid wall']},
+  panels: {levels:['Blocos por linha','Blocks per row',1,12],rills:['Riscos por bloco','Lines per block',3,60],plan:['Formato','Layout',0,2]},
+  cloudbox: {pieces:['Quantos pontos','How many dots',60,1000],plan:['Formato','Layout',0,1],tall:['Altura','Height',0,2],lean:['Inclinação','Tilt',5,90]},
+  ledger: {rills:['Fios por linha','Threads per row',6,50],levels:['Grupos','Groups',2,8]},
+  // fim do sinal
   fans: { rills: ['Dobras', 'Folds', 2, 40], overlap: ['Um por cima do outro', 'Overlap'], tall: ['Distância da sombra', 'Shadow distance'], shine: ['Contraste da dobra', 'Fold contrast'] },
   pleats: { tall: ['Altura do vinco', 'Crease height', 0, 3], bend: ['Inclinação', 'Slant', 0, 3], spin: ['De onde vem a luz', 'Light direction'], shine: ['Contraste da luz', 'Light contrast'], weight: ['Linha do vinco', 'Crease line'] },
   pinwheels: { rills: ['Pás', 'Blades', 3, 16], weight: ['Tamanho', 'Size', 0.2, 2], bend: ['Curva da pá', 'Blade curl', 0, 2.5], tall: ['Distância da sombra', 'Shadow distance'], ground: ['Fundo colorido', 'Colored background'] },
@@ -58,7 +90,7 @@ const REACH = {
   iris: { lean: UP8, sheer: [0.4, 2.4] }, range: { lean: [6, 90, 1] },
 };
 /** Os limites de um ajuste neste gráfico: os da peça, os medidos ou os de sempre. */
-export const reachOf = (chart, k, rule) => REACH[chart]?.[k] || (PIECES[chart]?.[k]?.length > 2 ? PIECES[chart][k].slice(2) : rule);
+export const reachOf = (chart, k, rule) => REACH[chart]?.[k] || (PIECES[chart]?.[k]?.length > 2 ? PIECES[chart][k].slice(2) : k === 'levels' ? [2, 40, 1] : rule);
 // Contas demoradas: por onde começar a procurar o menor ponto que ainda muda o gráfico.
 export const NEAR_END = { plait: 11, kirigami: 8, quilling: 12.5, maplines: 14.5, mapglobe: 11, mapelastic: 9.5, mapbubbles: 12.5, mapscene: 9.5, mapflow: 9.5, terrain: 17 };
 /**

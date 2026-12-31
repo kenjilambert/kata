@@ -565,13 +565,15 @@ export function createDataEngine(canvas) {
       const q = { ...o, title: '', sub: '', source: '', edits: null, bare: true, ...more };
       q.ratio = c.width / c.height;
       q.opts = { ...q.opts, axis: false, values: false, legend: false };
-      const P = build(q);
+      const at = more.time ?? null; // um momento da animação, de 0 a 1
+      const art = !!CHARTS[q.chart]?.art;
+      const P = build(q, undefined, art ? at : null);
       if (P.miss === 'geo') needGeo();
       if (P.miss) return P.miss;
-      const m = { grow: null, beat: null, p: 0 };
+      const m = { grow: null, beat: at, p: at || 0, art };
       const before = opticMisses();
       const waited = opticWaits();
-      if (more.dressed) dress(c, { ...q, crisp: false }, P, m, (small ||= createFinish2D()), 0.3, true);
+      if (more.dressed) dress(c, { ...q, crisp: false }, P, m, (small ||= createFinish2D()), at ?? 0.3, true);
       else paint(c.getContext('2d'), c.width, c.height, q, P, m);
       return opticWaits() > waited ? 'wait' : opticMisses() > before ? 'card' : '';
     },

@@ -118,6 +118,17 @@ const ALL = [
   { id: 'toybig', n: ['Parede de blocos', 'Block wall'], stack: () => [makeFx('toy', { kind: 3, count: 26, deep: 140 })] },
   { id: 'toykata', n: ['Blocos no tema', 'Theme blocks'], stack: () => [makeFx('toy', { kind: 2, count: 40, col: 2, stud: 3, big: 82 })] },
   // feltro: a foto em peças de lã
+  // gente: o recorte tira o que está atrás e o efeito desenha quem está na frente
+  { id: 'pixelself', person: true, n: ['Retrato em pixel', 'Pixel portrait'], stack: () => [makeFx('pixwall', { count: 44, line: 0, in: 0, grain: 0, ink: 1, jit: 8 }), makeFx('strata', { dir: 1, count: 26, amt: 34, split: 60, grid: 0 })] },
+  { id: 'dotself', person: true, n: ['Corpo de pontos', 'Dotted body'], stack: () => [dither({ pat: P.dots, dot: 3, size: 9, color: 1 }), makeFx('strata', { count: 9, amt: 26, split: 0, grid: 0 })] },
+  { id: 'dragself', person: true, n: ['Figura arrastada', 'Dragged figure'], stack: () => [makeFx('pixwall', { count: 90, line: 0, in: 0, grain: 0, ink: 1, jit: 45 }), Object.assign(makeFx('stepcols', { dir: 1, count: 36, blur: 100, shift: 40, side: 0 }), { m: 62 })] },
+  { id: 'danceself', person: true, n: ['Silhueta em pixel', 'Pixel silhouette'], stack: () => [makeFx('softpix', { count: 72, tones: 4, mid: 0 })] },
+  { id: 'knitself', person: true, n: ['Pessoa de tricô', 'Knitted person'], stack: () => [makeFx('felt', { count: 120, color: 2, fill: 40 })] },
+  { id: 'blockself', person: true, n: ['Figura em blocos', 'Figure in blocks'], stack: () => [makeFx('runs', { rows: 84, long: 4, see: 60 }), makeFx('recolor', { count: 46, amt: 5, zoom: 0 })] },
+  { id: 'outself', person: true, n: ['Contorno que cresce', 'Growing outline'], stack: () => [makeFx('outgrow', { px: 64, rings: 4, gap: 1 })] },
+  { id: 'ribself', person: true, n: ['Luz canelada', 'Ribbed light'], stack: () => [makeFx('lightribs', { ribs: 70, block: 26, soft: 40 })] },
+  { id: 'barself', person: true, n: ['Pessoa em barras', 'Person in bars'], stack: () => [makeFx('barrow', { rows: 70, ink: 1 })] },
+  { id: 'heatself', person: true, n: ['Câmera térmica', 'Thermal camera'], stack: () => [makeFx('thermal')] },
   { id: 'felt', n: ['Feltro', 'Felt'], stack: () => [makeFx('felt')] },
   { id: 'feltphoto', n: ['Feltro nas cores da foto', 'Felt in photo colors'], stack: () => [makeFx('felt', { color: 2, count: 120, fill: 40 })] },
   { id: 'feltsteps', n: ['Feltro em degraus', 'Stepped felt'], stack: () => [makeFx('felt', { way: 3, band: 8, count: 100 })] },
@@ -154,6 +165,7 @@ const ALL = [
 // a lista é grande: cada categoria abre sozinha
 export const STYLE_GROUPS = [
   ['kata', 'Do Kata', 'From Kata', 'tiles kata maze window iconglass quads blocks type inks vitral swap toy toybig toykata penrose revealpic flatpic'],
+  ['people', 'Pessoa', 'Person', 'pixelself dotself dragself danceself knitself blockself outself ribself barself heatself'],
   ['cloth', 'Lã e tecido', 'Wool, fabric', 'felt feltphoto feltsteps feltsquares felticons loompic knitpic knitbig'],
   ['hand', 'Feito à mão', 'Handmade', 'risopic crayonpic aquapic newspic archivepic gelpic'],
   ['ground', 'Fundos de luz', 'Light grounds', 'drag flare strands jolts aurora'],

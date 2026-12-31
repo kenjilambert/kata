@@ -673,6 +673,15 @@ export function createPhotoEngine(canvas) {
     if (m.cutTex) gl.deleteTexture(m.cutTex);
     media.delete(key);
   }
+  let person = null; // o recorte de pessoa, só baixado quando alguém liga
+  let calling = false;
+  function callPerson() {
+    if (calling) return;
+    calling = true;
+    import('./person-live.js')
+      .then(async (p) => (await p.readyPerson(), (person = p), invalidate()))
+      .catch((err) => console.warn('Recorte de pessoa', err));
+  }
   // el: imagem, canvas ou <video>. live: lê um quadro novo a cada desenho
   function setMedia(key, el, live = false) {
     dropMedia(key);
@@ -696,6 +705,7 @@ export function createPhotoEngine(canvas) {
     measure(m, (x, a, b) => x.drawImage(src, 0, 0, a, b));
     m.live = live;
     m.el = live ? el : null;
+    m.src = live ? null : src; // o original, pra ligar e desligar o recorte de pessoa
     media.set(key, m);
     invalidate();
     return m;
@@ -1030,6 +1040,14 @@ export function createPhotoEngine(canvas) {
       gl.clearColor(...palette.bg, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
+    // só a pessoa: a cor que entra no lugar do que está atrás
+    const backOf = (l) => {
+      // foto de exemplo não tem ninguém: o recorte deixaria só a cor
+      if (l.pe === '' || l.pe == null || l.src.startsWith('sample:')) return '';
+      if (!person) callPerson();
+      const c = typeof l.pe === 'string' && l.pe[0] === '#' ? hexToRgb(l.pe) : l.pe ? palette.colors?.[(l.pe - 1) % Math.max(1, palette.colors.length)] || palette.bg : palette.bg;
+      return `rgb(${c.slice(0, 3).map((v) => Math.round(v * 255)).join()})`;
+    };
     const drawLayer = (l, mask, subject) => {
       // presa na de baixo: só aparece onde a de baixo aparece
       let clipT = null;
@@ -1045,7 +1063,14 @@ export function createPhotoEngine(canvas) {
       const lp = layerProg(l, l === base || (!!o.alone && !isXerox(l.blend)));
       if (!lp) return;
       const m = media.get(l.src);
-      if (m.live && m.el.readyState >= 2 && !o.still) upload(m, m.el);
+      const only = backOf(l);
+      const lift = !!only && o.stack.some((f) => f.on);
+      if (m.live) {
+        if (m.el.readyState >= 2 && !o.still) upload(m, (only && person?.onlyPerson(m.el, only, !!rec, lift)) || m.el);
+      } else if (m.src && (m.only || '') !== only + (lift ? '+' : '') && (!only || person)) {
+        upload(m, (only && person.onlyPerson(m.src, only, false, lift)) || m.src);
+        m.only = only + (lift ? '+' : '');
+      }
       common(lp);
       const { u } = lp;
       useIcons(u, icons);
