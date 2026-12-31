@@ -96,3 +96,9 @@ test('visuais prontos seguem a paleta da pessoa, com chave pra desligar', async 
   assert.match(code, /looksMine \? colorsNow\(\) : themeColors\(v\.theme\)/);
   assert.match(code, /!looksMine && themes\?\.\[v\.theme\]/);
 });
+
+test('a Pincelada saiu do Dataviz e projeto antigo com ela ainda abre', async () => {
+  const { tidy } = await import('../src/modules/data/state.js');
+  assert.ok(!CHARTS.brushover);
+  assert.ok(CHARTS[tidy({ chart: 'brushover' }).chart]);
+});
