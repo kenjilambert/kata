@@ -16,6 +16,8 @@ export function toneRamp(colors, bg, max = 8) {
 // o resto troca de lugar: é o que dá cara de pôster. O número escolhe a ordem.
 export function swapRamp(ramp, seed) {
   const n = ramp.length;
+  // zero: a ordem da própria luz, do escuro ao claro
+  if (seed === 0) return [...ramp];
   // fundo e uma cor só: a primeira ordem é a da luz, senão a foto vira negativo
   if (n < 3) return seed % 2 ? [...ramp] : [...ramp].reverse();
   const keep = seed % 4 !== 0; // uma em quatro mexe até na sombra

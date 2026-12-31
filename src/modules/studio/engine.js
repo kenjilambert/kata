@@ -1239,14 +1239,14 @@ export function createPhotoEngine(canvas) {
         if (def.cloud && !drawCloud(name, P.t[P.i], w, h, f, (q) => {
           common(q);
           useIcons(q.u, icons);
-          useRamp(q.u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
+          useRamp(q.u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] ?? 1));
           gl.uniform1fv(q.u.uP, Float32Array.from({ length: def.p.length }, (_, i) => f.v[i] ?? 0));
           if (f.c) gl.uniform2f(q.u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
         })) return;
         if (def.even && !evenOut(from || P.t[P.i], w, h)) return;
         common(pr);
         if (def.icons) useIcons(u, icons);
-        if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] || 1));
+        if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] ?? 1));
         if (def.cpu) bind(2, sortTex);
         if (def.even) bind(2, pools.even.t[0].tex);
       }
@@ -1779,7 +1779,7 @@ export function createPhotoEngine(canvas) {
       const img = flip(readBack(w, h), w, h);
       invalidate();
       const { v } = modulated(last, FX[last.id].p, ph, null, opts.mouse, opts.loops !== false);
-      const ramp = swapRamp(pal.ramp, v[paramIndex(last.id, FX[last.id].ramp)] || 1);
+      const ramp = swapRamp(pal.ramp, v[paramIndex(last.id, FX[last.id].ramp)] ?? 1);
       const r = linesSvg(last.id, v, img.data, w, h, { unit: Math.max(w, h) / REF, ramp, bg: pal.bgHex });
       if (r.svg.length > 4e7) return { why: 'many' };
       return { blob: new Blob([r.svg], { type: 'image/svg+xml' }), rects: r.count };

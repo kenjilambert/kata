@@ -32,6 +32,7 @@ import { CLOUD } from './effects-cloud.js';
 import { ATELIER } from './effects-atelier.js';
 import { FELT } from './effects-felt.js';
 import { SIGNAL } from './effects-signal.js';
+import { PIXEL } from './effects-pixel.js';
 import { FINISHES } from './effects-finish.js';
 import { TABS } from './effects-tabs.js';
 import { GROUND } from './effects-ground.js';
@@ -579,7 +580,7 @@ export const EFFECTS = [
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }), ...FIELD_NODES({ r, n, s, b, d }));
-EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
+EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...PIXEL({ r, n, s, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa

@@ -69,7 +69,7 @@ export function effectRows({ fx, born = null, keys, tl, nm, palette, changed, re
     const look = lookOf(fx.id, p);
     if (look === 'dial') return createDial({ label, min: p.min, max: p.max, step: p.step, value: fx.v[i], def: home, onChange: set }).el;
     if (look === 'order') {
-      const tones = () => swapRamp(toneRamp(palette().colors.slice(0, 8), palette().bg), fx.v[i] || 1);
+      const tones = () => swapRamp(toneRamp(palette().colors.slice(0, 8), palette().bg), fx.v[i] ?? 1);
       const mid = make('span', 'fx-now', swatchStrip(tones()));
       const n = p.max - p.min + 1;
       return stepPick({ label, prev: tl('prev'), next: tl('next'), middle: mid, onStep: (d) => (set(((fx.v[i] + d - p.min + n) % n) + p.min), mid.replaceChildren(swatchStrip(tones()))) });

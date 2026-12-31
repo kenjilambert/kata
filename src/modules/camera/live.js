@@ -15,6 +15,7 @@ const FIT = {
   blocks: { count: 66, high: 36 }, tiles: { count: 12, depth: 3, detail: 90 }, quads: { n: 6, lv: 4, thr: 9 }, sort: { len: 22 }, slices: { n: 14, amt: 18 }, vitral: { n: 48, lead: 12 }, bands: { cell: 15 }, swell: { n: 56, amt: 62 },
   felt: { count: 130, color: 2, fill: 36 }, loom: { count: 170, shift: 60 }, knit: { count: 104 }, crayon: { amt: 34, edge: 80 }, patchy: { amt: 30 }, aqua: { spread: 60, wash: 25 }, misreg: { amt: 160 }, bleed: { amt: 42 }, wobble: { amt: 70 }, liquid: { amt: 70, size: 170 }, dissolve: { amt: 110, cover: 42 }, elastic: { amt: 80 }, reveal: { count: 34, low: 62 }, reflect: { line: 24 }, flatink: { calm: 46, line: 60 }, optic: { count: 30, pull: 190 }, aberr: { amt: 200 }, cmyk: { size: 8 },
   weave: { n: 24, off: 16 }, tear: { amt: 20 }, shards: { size: 14, amt: 24, turn: 7 }, persp: { x: 28, y: -17 }, toy: { count: 64 }, deadlcd: { leak: 45, bars: 14, crack: 60 },
+  pixweave: { from: 0, count: 170, flat: 0 }, circuit: { from: 0, count: 260, size: 6, fill: 50, mesh: 14 }, chips: { from: 0, count: 90 }, bandglass: { from: 0, count: 30, ribs: 90, vary: 40, edge: 30, flow: 60, sub: 8 }, chunks: { from: 0, rows: 150, long: 3, see: 92, grow: 16, rest: 12, gap: 14 }, trail: { rows: 34 }, gradstairs: { from: 0, count: 22, slip: 7, luck: 8 }, plaidlines: { from: 0, count: 230 }, emberland: { from: 0, count: 2, fall: 0 }, inkmaps: { from: 0, panels: 1, count: 220 }, patches: { count: 24, amt: 16 }, leadglass: { form: 3 }, glints: { base: 78, lit: 18 },
   lightribs: { ribs: 120, block: 64, soft: 34 }, stepcols: { count: 56, shift: 14, blur: 12, side: 12 }, barrow: { rows: 96 }, runs: { rows: 110, long: 5, slip: 12 }, pixwall: { count: 84, line: 3, jit: 10, grain: 20 }, outgrow: { px: 130 }, thermal: { soft: 16 }, strata: { count: 40, amt: 16, split: 40 }, recolor: { count: 40, amt: 14 }, softpix: { count: 110, tones: 5 }, etch: { rings: 90 },
   crt: { size: 5 }, sheen: { pull: 100, lit: 58 }, matter: { pull: 80 }, glyphs: { count: 92, pull: 100 }, surface: { size: 60, pull: 78 }, rails: { back: 1, pull: 120 }, squig: { n: 84 }, ridge: { n: 84 }, melt: { amt: 34 }, polar: { inv: 0 }, shuffle: { amt: 35 }, bits: { _m: 55 },
 };
@@ -55,7 +56,7 @@ export function forCamera(stack, palette, style = '') {
     const def = FX[fx.id];
     if (!def) continue;
     const fit = { ...FIT_STYLE[style]?.[fx.id] };
-    const own = style && !['sheen', 'glyphs', 'surface', 'rails'].includes(fx.id) ? {} : FIT[fx.id];
+    const own = style && !['sheen', 'glyphs', 'surface', 'rails', 'pixweave', 'circuit', 'chips', 'inkmaps', 'plaidlines', 'patches', 'leadglass', 'bandglass', 'gradstairs', 'glints', 'chunks', 'emberland'].includes(fx.id) ? {} : FIT[fx.id];
     for (const [k, v] of Object.entries({ ...own, ...fit })) {
       if (k === '_m') fx.m = v;
       else if (k === 'c') fx.c = [...v];

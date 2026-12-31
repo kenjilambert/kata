@@ -3399,7 +3399,7 @@ export const studioModule = {
       undo: () => history.back(),
       redo: () => history.forward(),
       track: (id) => track('efeito', id),
-      tones: (f) => swapRamp(toneRamp(themeHex(), palette().bg), f.v[paramIndex(f.id, 'order')] || 1),
+      tones: (f) => swapRamp(toneRamp(themeHex(), palette().bg), f.v[paramIndex(f.id, 'order')] ?? 1),
       modEls: modControls,
       whereEls: (f) => [...mixEls(f), ...maskControls(f)],
       extraEls: (f) => [...fxOwn(f), ...(FX[f.id].ui === 'curve' ? fxParams(f) : [])],
@@ -4880,7 +4880,7 @@ export const studioModule = {
       buildSidebar();
       history.record();
     }
-    const tonesOf = (fx) => swapRamp(toneRamp(themeHex(), palette().bg), fx.v[paramIndex(fx.id, 'order')] || 1);
+    const tonesOf = (fx) => swapRamp(toneRamp(themeHex(), palette().bg), fx.v[paramIndex(fx.id, 'order')] ?? 1);
     /** A ordem das cores do tema, com a cara que ela tem agora. */
     function orderPick(fx, i, set) {
       const p = FX[fx.id].p[i];

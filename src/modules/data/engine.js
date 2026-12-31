@@ -564,7 +564,7 @@ export function createDataEngine(canvas) {
       if (!o) return false;
       const q = { ...o, title: '', sub: '', source: '', edits: null, bare: true, ...more };
       q.ratio = c.width / c.height;
-      q.opts = { ...q.opts, axis: false, values: false, legend: false };
+      q.opts = { ...q.opts, axis: !!more.names, values: false, legend: false };
       const at = more.time ?? null; // um momento da animação, de 0 a 1
       const art = !!CHARTS[q.chart]?.art;
       const P = build(q, undefined, art ? at : null);

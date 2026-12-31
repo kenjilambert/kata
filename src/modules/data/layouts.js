@@ -16,6 +16,10 @@ import * as wild from './wild.js';
 import * as swarm from './swarm.js';
 import * as signal from './signal.js';
 import * as signal2 from './signal2.js';
+import * as signal3 from './signal3.js';
+import * as signal4 from './signal4.js';
+import * as signal5 from './signal5.js';
+import * as signal6 from './signal6.js';
 import { roomOf, rangeOf, aidOf } from './aid.js';
 import { fineOf } from './fine.js';
 
@@ -2182,6 +2186,43 @@ export const CHARTS = {
   dial: { go: signal2.dial, sample: 'world', use: ['rills','weight'], set: {rills:30}, art: true },
   crossglass: { go: signal2.crossglass, sample: 'cities', use: ['levels','bend','weight','gap','mirror'], set: {levels:4,gap:0.2}, art: true },
   worm: { go: signal2.worm, sample: 'cities', use: ['rills','weight','tall','gap','ground','top'], set: {rills:34,gap:0.06}, art: true },
+  massif: { go: signal3.massif, sample: 'apollo', use: ["rills","levels","tall","weight","plan"], set: {"rills":46,"levels":12,"tones":"blend","lean":34}, art: true, own3: true },
+  airspace: { go: signal3.airspace, sample: 'states', use: ["levels","rills","weight","sheer","top"], set: {"levels":7,"rills":26}, art: true },
+  board: { go: signal3.board, sample: 'states', use: ["rills","weight","top"], set: {"rills":9}, art: true },
+  boxes: { go: signal3.boxes, sample: 'cities', use: ["pieces","rills","tall","bend","shine","gap","sized"], set: {"pieces":4,"rills":24,"tall":1,"bend":1,"shine":1,"gap":0.2,"sized":true,"lean":28}, art: true, own3: true },
+  voxels: { go: signal3.voxels, sample: 'world', use: ["levels","rills","tall","gap"], set: {"levels":9,"rills":22,"tall":1,"gap":0.12,"lean":26}, art: true, own3: true },
+  glowcards: { go: signal3.glowcards, sample: 'states', use: ["levels","bend","gap","shine","sheer","glow","top"], set: {"levels":4,"bend":1,"gap":0.02,"shine":1,"sheer":1,"glow":1}, art: true },
+  gelrun: { go: signal3.gelrun, sample: 'world', use: ["levels","rills","pieces","bend","gap","shine","glow"], set: {"levels":16,"rills":22,"pieces":4,"bend":1,"gap":0.24,"shine":1,"glow":1}, art: true },
+  waveribbons: { go: signal3.waveribbons, sample: 'months', use: ["levels","pieces","rills","tall","bend","weight","gap"], set: {"levels":3,"pieces":26,"rills":14,"tall":1,"bend":1,"weight":1,"gap":0.04}, art: true },
+  spring: { go: signal3.spring, sample: 'cities', use: ["bend","pieces","rills","weight","top"], set: {"bend":1,"pieces":90,"rills":14}, art: true },
+  flares: { go: signal3.flares, sample: 'states', use: ["rills","levels","bend","weight","top"], set: {"rills":27,"levels":7,"bend":0.9,"tones":"blend"}, art: true },
+  arcgrid: { go: signal3.arcgrid, sample: 'states', use: ["levels","rills","bend","weight","glow","top"], set: {"levels":10,"rills":36,"bend":1,"top":10}, art: true },
+  ribbars: { go: signal4.ribbars, sample: 'states', use: ["levels","rills","bend","shine","gap","mirror","top"], set: {"levels":2,"rills":26,"bend":1,"shine":1,"gap":0.1}, art: true },
+  finesteps: { go: signal4.finesteps, sample: 'states', use: ["rills","bend","sized","top"], set: {"rills":12,"bend":1,"sized":true,"top":9}, art: true },
+  mapstack: { go: signal4.mapstack, sample: 'world', use: ["levels","rills","weight","bend"], set: {"levels":5,"rills":24,"lean":30}, art: true, own3: true },
+  overplan: { go: signal4.overplan, sample: 'cities', use: ["levels","bend","sheer","weight","top"], set: {"levels":30,"bend":1,"sheer":1}, art: true },
+  marker: { go: signal4.marker, sample: 'states', use: ["levels","weight","bend","top"], set: {"levels":8,"weight":1,"bend":1}, art: true },
+  confetti: { go: signal4.confetti, sample: 'world', use: ["levels","pieces","rills","weight"], set: {"levels":6,"pieces":3000,"rills":12}, art: true },
+  fallsline: { go: signal4.fallsline, sample: 'months', use: ["pieces","rills","tall","bend","weight"], set: {"pieces":64,"rills":26,"tall":1.6,"bend":1,"tones":"blend"}, art: true },
+  threadtree: { go: signal4.threadtree, sample: 'planets', use: ["levels","rills","bend","weight","top"], set: {"levels":4,"rills":26,"bend":1}, art: true },
+  threadcones: { go: signal4.threadcones, sample: 'states', use: ["levels","rills","bend","weight","top"], set: {"levels":8,"rills":30,"bend":1}, art: true },
+  pixelcloud: { go: signal4.pixelcloud, sample: 'world', use: ["rills","bend","levels"], set: {"rills":34,"bend":1.4,"levels":5}, art: true },
+  emblems: { go: signal5.emblems, sample: 'states', use: ["levels","gap","top"], set: {"levels":3,"gap":0}, art: true },
+  chainlinks: { go: signal5.chainlinks, sample: 'states', use: ["levels","pieces","weight","top"], set: {"levels":4,"pieces":4,"weight":1}, art: true },
+  suntapes: { go: signal5.suntapes, sample: 'cities', use: ["levels","rills","gap","top"], set: {"levels":4,"rills":18,"gap":0.16}, art: true },
+  rosewindow: { go: signal5.rosewindow, sample: 'planets', use: ["levels","rills","bend","weight","top"], set: {"levels":9,"rills":13,"bend":1,"weight":1}, art: true },
+  patchframe: { go: signal5.patchframe, sample: 'cities', use: ["levels","hole","top"], set: {"levels":11,"hole":0.5}, art: true },
+  bricktunnel: { go: signal5.bricktunnel, sample: 'world', use: ["levels","rills","bend","gap","weight"], set: {"levels":8,"rills":56,"bend":1,"gap":0.3,"weight":1.3}, art: true },
+  cutouts: { go: signal5.cutouts, sample: 'cities', use: ["pieces","plan","levels","rills","smooth","gap","top"], set: {"pieces":9,"plan":0,"levels":0,"rills":30,"smooth":false,"gap":0}, art: true },
+  gridfunnel: { go: signal5.gridfunnel, sample: 'world', use: ["pieces","levels","rills","weight","glow"], set: {"pieces":24,"levels":4,"rills":34,"glow":1}, art: true },
+  cableloops: { go: signal6.cableloops, sample: 'world', use: ["rills","bend","weight","glow"], set: {"rills":46,"bend":1,"weight":1,"glow":1}, art: true },
+  netgrid: { go: signal6.netgrid, sample: 'cities', use: ["levels","pieces","rills","weight","gap","axis","top"], set: {"levels":3,"pieces":15,"rills":46,"weight":1,"gap":0.3}, art: true },
+  cockpit: { go: signal6.cockpit, sample: 'world', use: ["pieces","hole","weight"], set: {"pieces":11,"hole":0.8,"weight":1}, art: true },
+  starbursts: { go: signal6.starbursts, sample: 'cities', use: ["pieces","levels","weight","hole","glow","top"], set: {"pieces":30,"levels":5,"weight":1,"hole":0.12,"glow":0.6}, art: true },
+  pixelring: { go: signal6.pixelring, sample: 'months', use: ["levels","pieces","plan","axis","top"], set: {"levels":2,"pieces":6,"plan":0}, art: true },
+  stems: { go: signal6.stems, sample: 'world', use: ["levels","bend","weight","plan","glow"], set: {"levels":7,"bend":0.6,"weight":1,"plan":1,"glow":0.7}, art: true },
+  lightbeams: { go: signal6.lightbeams, sample: 'cities', use: ["pieces","rills","bend","weight","glow","axis","top"], set: {"pieces":46,"rills":36,"bend":1,"weight":1,"glow":1}, art: true },
+  scanbox: { go: signal6.scanbox, sample: 'world', use: ["pieces","tall","bend","weight"], set: {"pieces":5200,"tall":1.4,"bend":0.1,"weight":1}, art: true },
   cubes: { go: signal2.cubes, sample: 'world', use: ['rills','tall'], set: {rills:5}, art: true, fills: true, own3: true },
   gauge: { go: signal2.gauge, sample: 'states', use: ['rills','weight','gap','top'], set: {rills:26,gap:0.12}, art: true },
   jar: { go: signal2.jar, sample: 'states', use: ['pieces','weight','top'], set: {pieces:260}, art: true },
@@ -2203,7 +2244,7 @@ export const FAMILIES = [
   ['maps', ['mapelastic', 'mapscene', 'mapglobe', 'mapflow', 'maplines', 'mapletters', 'mapbubbles', 'map']],
   ['show', ['number', 'rings']],
   ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
-  ['signal', ['prisms','sift','barcode','lanes','crossings','wafer','hours','clumps','chutes','tubes','plates','discs','bricks','heights','scope','floors','chips','shades','dial','crossglass','worm','cubes','gauge','jar','bundle','pinch','crater','necklace','panels','cloudbox','ledger']],
+  ['signal', ['lightbeams','scanbox','cableloops','netgrid','cockpit','starbursts','pixelring','stems','emblems','chainlinks','suntapes','rosewindow','patchframe','bricktunnel','cutouts','gridfunnel','ribbars','finesteps','mapstack','overplan','marker','confetti','fallsline','threadtree','threadcones','pixelcloud','massif','airspace','board','boxes','voxels','glowcards','gelrun','waveribbons','spring','flares','arcgrid','prisms','sift','barcode','lanes','crossings','wafer','hours','clumps','chutes','tubes','plates','discs','bricks','heights','scope','floors','chips','shades','dial','crossglass','worm','cubes','gauge','jar','bundle','pinch','crater','necklace','panels','cloudbox','ledger']],
   ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
   ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
   ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
@@ -2574,7 +2615,7 @@ export function layout(q) {
   const caps = new Map(); // até quanto cada nome aumentado pode crescer
   const run = (box) => {
     const L = {
-      chart: q.chart, ja: !!q.ja, W, H, u, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
+      chart: q.chart, ja: !!q.ja, W, H, u, bg: q.background, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
       pct(v) {
         const d = Math.abs(v) < 0.1 && v !== 0 ? 1 : 0;
         return write(`${loc} % ${d}`, v, () => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: d }));

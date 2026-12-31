@@ -64,8 +64,13 @@ export function createGlyphPanel({ S, tl, palette, plan, changed, redo, focus })
           ...volume(),
         ];
       }
+      const more = createButton({ label: tl('gMore'), onClick: () => ((S.seed = 1 + (S.seed * 7 + 13) % 996), changed()) }).el;
+      const see = createToggleSwitch({ label: tl('gSee'), value: S.gClear > 0, onChange: (v) => ((S.gClear = v ? 70 : 0), (sel = null), redo()) }).el;
+      // peça transparente: as outras escolhas de desenho não valem
+      if (S.gClear) return [more, see, slide('gClear'), slide('gPill'), slide('gSoft'), slide('gShade'), slide('gFull')];
       return [
         createButton({ label: tl('gMore'), onClick: () => ((S.seed = 1 + (S.seed * 7 + 13) % 996), changed()) }).el,
+        see,
         createShapeToggleGrid({ label: tl('gFills'), shapes: Object.fromEntries(FILL_IDS.map((k) => [k, {}])), value: S.gFills.split(' '), forms: false, how: [tl('gOne'), tl('gMany')], art: (k) => swatch({ f: 'sq', p: k }), names: (k) => tl('gp_' + k), onChange: (v) => ((S.gFills = v.join(' ')), changed()) }).el,
         slide('gFine'),
         ...(uses('grain', 'glow', 'arc', 'donut', 'gem') ? [slide('gSoft'), slide('gDot')] : []),
@@ -76,6 +81,7 @@ export function createGlyphPanel({ S, tl, palette, plan, changed, redo, focus })
       ];
     },
     block() {
+      if (S.gClear) return [];
       const c = now();
       const all = Object.keys(S.gCells).length ? [createButton({ label: tl('gBackAll'), onClick: () => ((S.gCells = {}), (sel = null), redo()) }).el] : [];
       if (!c) return [hint(tl('gPick')), ...all];
@@ -109,6 +115,9 @@ export function createGlyphPanel({ S, tl, palette, plan, changed, redo, focus })
       S.gCells = {};
       S.gStyle = S.mode === 'stroke' ? fresh('type-stroke', LINE_STYLES) : S.gStyle;
       S.gFills = pick([GLYPH_ZERO.gFills, 'bands arc target petals curve sun gem pies', 'grain arc glow gem donut', 'flat bands curve petals spark', 'arcs fan rings star flat', FILL_IDS.join(' ')]);
+      S.gClear = S.mode === 'block' && Math.random() < 0.22 ? pick([50, 70, 90]) : 0;
+      S.gPill = pick([100, 100, 60, 20]);
+      S.gFull = pick([0, 0, 40]);
       S.gMini = pick([0, 0, 30, 60]);
       S.gGap = pick([0, 0, 0, 6]);
       S.gFine = pick([20, 45, 70]);

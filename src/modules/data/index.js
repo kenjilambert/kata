@@ -1375,25 +1375,25 @@ export const dataModule = {
     const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
     const cam = () => cameraOf(S, isGroups() || (S.chart === 'strands' && ['fan', 'river'].includes(opt('strand'))) ? new Set(['spin', 'lean', 'orbit']) : undefined);
     /** As composições da colcha, cada uma mostrada como ela é. */
-    function planTiles() {
+    function planTiles(last = 3, label = tl('plan')) {
       const grid = make('div', 'da-tiles da-plans');
       grid.setAttribute('role', 'group');
-      grid.setAttribute('aria-label', tl('plan'));
-      for (let i = 0; i <= D.OPTS.plan[1]; i++) {
+      grid.setAttribute('aria-label', label);
+      for (let i = 0; i <= last; i++) {
         const b = make('button', 'da-tile' + (opt('plan') === i ? ' is-on' : ''));
         const key = 'plan' + i + thumbKey(S.chart);
         const c = thumbs.get(key)?.c || make('canvas');
         if (!thumbs.has(key)) {
           c.width = 240;
           c.height = 148;
-          queue.push({ c, b, key, chart: S.chart, more: { chart: S.chart, opts: { plan: i }, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO } });
+          queue.push({ c, b, key, chart: S.chart, more: { chart: S.chart, opts: { ...S.opts, plan: i }, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO } });
         }
         b.setAttribute('aria-pressed', String(opt('plan') === i));
         b.append(c, make('span', '', String(i + 1)));
         b.addEventListener('click', () => (history.record(), set('plan', i), buildSidebar()));
         grid.append(b);
       }
-      return make('div', 'control', make('span', 'control-label', tl('plan')), grid);
+      return make('div', 'control', make('span', 'control-label', label), grid);
     }
     // a textura de perto: poucos blocos grandes, com as cores da paleta
     const swatch = (v) => ({ chart: 'treemap', fill: v === 'auto' ? CHARTS[S.chart].fill || (isArt() ? 'flat' : 'riot') : v, cell: 46, opts: { top: 4, guard: false, values: false }, table: demo(CHARTS.treemap.sample), map: { name: -1, group: -1, vals: [], ...CHARTS.treemap.map } });
@@ -1427,7 +1427,7 @@ export const dataModule = {
     function setRows() {
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
-        plan: planTiles,
+        plan: () => planTiles(),
         perRow: () => whole('perRow', tl('perRow'), auto0),
         gap: () => slide('gap', tl('gap')), round: () => createSlider({ label: tl('round1'), min: 0, max: 100, step: 1, value: Math.round(S.round * 100), formatValue: pc, onChange: (v) => ((S.round = v / 100), update()) }).el,
         smooth: () => flip('smooth', tl('smooth')), mirror: () => flip('mirror', tl('mirror')), tidy: () => slide('tidy', tl('tidy')), spin: () => createDial({ label: tl('spin'), min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el, bend: () => slide('bend', tl('bend'), { soft: true }),
@@ -1471,12 +1471,17 @@ export const dataModule = {
           list[k] = () => createToggleSwitch({ label: p.name, value: !!opt(k), onChange: (v) => set(k, v) }).el;
           continue;
         }
-        const quits = (LAMPS.includes(k) || k === 'bend') && !(p.range?.[0] > 0);
+        const quits = (LAMPS.includes(k) || k === 'bend') && !p.range?.[0]; // faixa com negativo é giro: não desliga
         if (quits) {
           list[k] = () => lamp(k, p.name, p.range ? { rule: p.range } : {});
           continue;
         }
-        const at = k === 'rills' ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
+        if (k === 'plan') {
+          list[k] = () => planTiles(p.range[1], p.name);
+          continue;
+        }
+        const deg = k === 'bend' && { stems: 46, scanbox: 34 }[S.chart]; // giro se lê em graus
+        const at = deg ? { by: deg, show: (v) => `${v}°` } : ['rills', 'levels', 'pieces'].includes(k) ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
         list[k] = at ? () => slide(k, p.name, { ...at, ...(p.range && { rule: p.range }) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
       }
       // o que não vale nesta formação não aparece
@@ -2058,7 +2063,7 @@ export const dataModule = {
       const grown = some(0.35);
       S.opts = {
         tones: pick(['steps', 'steps', 'blend', 'blend', 'wash']), glyphs, flip: some(0.15), contrast: pick([1, 1, 1.3, 1.8]), colorCurve: pick([1, 1, 0.7, 1.5]),
-        steps: pick([4, 4, 6, 8]), order: pick([0, 1, 2, 3, 4]), warp: some(0.2) ? pick([0.6, 1.2, 2]) : 0, plan: pick([0, 1, 2, 3]), wave: pick(D.WAVES),
+        steps: pick([4, 4, 6, 8]), order: pick([0, 1, 2, 3, 4]), warp: some(0.2) ? pick([0.6, 1.2, 2]) : 0, plan: Math.floor(Math.random() * ((PIECES[S.chart]?.plan?.[3] ?? 3) + 1)), wave: pick(D.WAVES),
         ...(glyphs === 'own' && { own: Array.from({ length: pick([3, 4, 5]) }, () => pick(D.SYMBOLS)), climb: pick(['all', 'all', 'color']) }),
         ...(grown && { sizeLo: pick([0.1, 0.25, 0.4]), sizeHi: pick([1.1, 1.4, 1.8]) }), ...(some(0.25) && { turnHi: pick([90, 180, 270, 360]) }),
       };

@@ -48,7 +48,7 @@ import { whenGifDone } from '../illusion/gifDone.js';
 import { presetsIn } from '../../ui/presetGroups.js';
 // categorias da lista de presets
 const PRESET_GROUPS = [
-  { pt: 'Uma letra só', en: 'Single letter', ids: 'g_build g_mini g_rain g_line g_coil g_puff g_fold g_bead g_wave' },
+  { pt: 'Uma letra só', en: 'Single letter', ids: 'g_build g_mini g_clear g_rain g_line g_coil g_puff g_fold g_bead g_wave' },
   { pt: 'Blocos e formas', en: 'Blocks and shapes', ids: 'blocks cubes mosaic tile cutout letters' },
   { pt: 'Layout', en: 'Layout', ids: 'arch wheel wall poster' },
   { pt: 'Contorno e textura', en: 'Outline and texture', ids: 'sliced echo ring halo stitch fog stamp' },
@@ -69,7 +69,7 @@ const L = {
     draw: 'Letra', mode: 'Modo', m_pixel: 'Pixel', m_fill: 'Preenchida', m_outline: 'Contorno', m_tone: 'Tom', m_icons: 'Só ícones', m_block: 'Montada', m_stroke: 'Traço',
     h_block: 'A letra é montada em blocos grandes. Clique num bloco na imagem pra mudar só ele.', h_stroke: 'A letra é um traço grosso, com faixas, mola, nuvem e volume.', h_alone: 'Melhor com uma ou duas letras. As fontes não entram aqui.',
     gBlock: 'Bloco', gPick: 'Clique num bloco na imagem. Os vazios também podem ser preenchidos.', gForm: 'Forma do bloco', gFill: 'Desenho do bloco', gTurn: 'Girar forma', gSpin: 'Girar desenho', gColor: 'Cor', gShuffle: 'Sortear bloco', gBack: 'Voltar este bloco', gBackAll: 'Voltar todos', gDone: 'Soltar bloco', gMore: 'Outra combinação',
-    gFills: 'Desenhos usados', gHow: 'Quantos desenhos', gOne: 'Um só', gMany: 'Vários', gSoft: 'Suavidade do degradê', gDot: 'Tamanho do grão', gLine: 'Espessura das linhas finas', gFine: 'Quantidade de detalhe', gGap: 'Espaço entre blocos', gMini: 'Blocos divididos em quatro',
+    gFills: 'Desenhos usados', gHow: 'Quantos desenhos', gOne: 'Um só', gMany: 'Vários', gSoft: 'Suavidade do degradê', gDot: 'Tamanho do grão', gLine: 'Espessura das linhas finas', gFine: 'Quantidade de detalhe', gGap: 'Espaço entre blocos', gMini: 'Blocos divididos em quatro', gSee: 'Peças transparentes', gClear: 'Transparência', gPill: 'Cantos redondos', gShade: 'Sombra', gFull: 'Preencher os vazios',
     gStyle: 'Tipo de traço', gs_bands: 'Faixas', gs_lines: 'Linhas', gs_ribbon: 'Fita', gs_spring: 'Mola', gs_cloud: 'Nuvem', gs_beads: 'Contas', gWide: 'Espessura do traço', gBands: 'Cores no traço', gWavy: 'Borda ondulada', gWaves: 'Quantidade de ondas', gCoils: 'Voltas da mola', gRound: 'Pontas redondas', gDepth: 'Volume 3D', gAng: 'Direção do volume', gDeco: 'Enfeites em volta', gDecoSize: 'Tamanho dos enfeites',
     gf_sq: 'Quadrado', gf_pie: 'Quarto de círculo', gf_disc: 'Círculo', gf_arch: 'Arco', gf_leaf: 'Folha', gf_tri: 'Triângulo', gf_none: 'Vazio',
     gp_flat: 'Cor lisa', gp_grain: 'Degradê em grão', gp_glow: 'Esfera em grão', gp_arc: 'Arco em grão', gp_bands: 'Arco-íris', gp_arcs: 'Arcos finos', gp_fan: 'Leque', gp_rings: 'Anéis finos', gp_star: 'Raios', gp_donut: 'Rosca', gp_target: 'Alvo', gp_gem: 'Losango', gp_stripes: 'Listras', gp_check: 'Xadrez', gp_pies: 'Quatro fatias', gp_petals: 'Pétalas', gp_curve: 'Curva', gp_spots: 'Bolinhas', gp_teeth: 'Triângulos', gp_hour: 'Ampulheta', gp_frame: 'Quadrados', gp_sun: 'Sol', gp_spark: 'Brilho', gp_heart: 'Coração', gp_flower: 'Flor', gp_eye: 'Olho',
@@ -119,7 +119,7 @@ const L = {
     draw: 'Letter', mode: 'Mode', m_pixel: 'Pixel', m_fill: 'Filled', m_outline: 'Outline', m_tone: 'Tone', m_icons: 'Icons only', m_block: 'Built', m_stroke: 'Stroke',
     h_block: 'The letter is built from large blocks. Click a block on the image to change only it.', h_stroke: 'The letter is one thick stroke, with bands, spring, cloud and depth.', h_alone: 'Best with one or two letters. Fonts aren’t used here.',
     gBlock: 'Block', gPick: 'Click a block on the image. Empty ones can be filled too.', gForm: 'Block shape', gFill: 'Block pattern', gTurn: 'Rotate shape', gSpin: 'Rotate pattern', gColor: 'Color', gShuffle: 'Shuffle block', gBack: 'Reset this block', gBackAll: 'Reset all', gDone: 'Deselect block', gMore: 'Another mix',
-    gFills: 'Patterns in use', gHow: 'How many patterns', gOne: 'Just one', gMany: 'Several', gSoft: 'Gradient softness', gDot: 'Grain size', gLine: 'Fine line weight', gFine: 'Amount of detail', gGap: 'Gap between blocks', gMini: 'Blocks split in four',
+    gFills: 'Patterns in use', gHow: 'How many patterns', gOne: 'Just one', gMany: 'Several', gSoft: 'Gradient softness', gDot: 'Grain size', gLine: 'Fine line weight', gFine: 'Amount of detail', gGap: 'Gap between blocks', gMini: 'Blocks split in four', gSee: 'See-through pieces', gClear: 'Transparency', gPill: 'Rounded corners', gShade: 'Shadow', gFull: 'Fill the gaps',
     gStyle: 'Stroke type', gs_bands: 'Bands', gs_lines: 'Lines', gs_ribbon: 'Ribbon', gs_spring: 'Spring', gs_cloud: 'Cloud', gs_beads: 'Beads', gWide: 'Stroke weight', gBands: 'Colors in the stroke', gWavy: 'Wavy edge', gWaves: 'Number of waves', gCoils: 'Spring turns', gRound: 'Round ends', gDepth: '3D depth', gAng: 'Depth direction', gDeco: 'Ornaments around', gDecoSize: 'Ornament size',
     gf_sq: 'Square', gf_pie: 'Quarter circle', gf_disc: 'Circle', gf_arch: 'Arch', gf_leaf: 'Leaf', gf_tri: 'Triangle', gf_none: 'Empty',
     gp_flat: 'Solid color', gp_grain: 'Grain gradient', gp_glow: 'Grain sphere', gp_arc: 'Grain arc', gp_bands: 'Rainbow', gp_arcs: 'Fine arcs', gp_fan: 'Fan', gp_rings: 'Fine rings', gp_star: 'Rays', gp_donut: 'Donut', gp_target: 'Target', gp_gem: 'Diamond', gp_stripes: 'Stripes', gp_check: 'Checker', gp_pies: 'Four slices', gp_petals: 'Petals', gp_curve: 'Curve', gp_spots: 'Dots', gp_teeth: 'Triangles', gp_hour: 'Hourglass', gp_frame: 'Squares', gp_sun: 'Sun', gp_spark: 'Sparkle', gp_heart: 'Heart', gp_flower: 'Flower', gp_eye: 'Eye',
@@ -266,6 +266,7 @@ const PRESETS = [
   { id: 'blocks', name: { pt: 'Blocos', en: 'Blocks' }, state: { mode: 'pixel', cell: 16, corners: true } },
   { id: 'g_build', name: { pt: 'Letra montada', en: 'Built letter' }, text: { pt: 'K', en: 'K' }, state: { mode: 'block', seed: 7 } },
   { id: 'g_mini', name: { pt: 'Letra de azulejos', en: 'Tiled letter' }, text: { pt: '27', en: '27' }, state: { mode: 'block', seed: 12, gMini: 60, gFills: 'bands arc target petals curve sun gem', gFine: 38, gDeco: 6 } },
+  { id: 'g_clear', name: { pt: 'Letra transparente', en: 'See-through letter' }, text: { pt: 'R', en: 'R' }, state: { mode: 'block', seed: 5, gClear: 70, gPill: 100, gShade: 50, gSoft: 60 } },
   { id: 'g_rain', name: { pt: 'Faixas', en: 'Striped letter' }, text: { pt: 'R', en: 'R' }, state: { mode: 'stroke', gStyle: 'bands', gBands: 3, gWide: 40, gDeco: 8 } },
   { id: 'g_line', name: { pt: 'Linhas paralelas', en: 'Parallel lines' }, text: { pt: 'P', en: 'P' }, state: { mode: 'stroke', gStyle: 'lines', gBands: 5, gWide: 42, gDepth: 45, gAng: 315 } },
   { id: 'g_coil', name: { pt: 'Mola', en: 'Spring' }, text: { pt: 'M', en: 'M' }, state: { mode: 'stroke', gStyle: 'spring', gCoils: 40, gWide: 30, gDeco: 10 } },
@@ -694,7 +695,7 @@ export const typeModule = {
     // clique: escolhe a letra (editando) ou solta uma onda (mouse Explode)
     const onDown = (e) => {
       const [x, y] = toCanvas(e);
-      if (S.mode === 'block') glyphPanel.pick(engine.blockAt(x, y)?.id ?? null);
+      if (S.mode === 'block' && !S.gClear) glyphPanel.pick(engine.blockAt(x, y)?.id ?? null);
       else if (isGlyph(S.mode)) return;
       else if (S.editLetters && !S.words) {
         sel = engine.letterAt(x, y);
@@ -1159,7 +1160,7 @@ export const typeModule = {
       }
       }
       sidebar.appendChild(createSection(tl('draw'), drawEls, { id: 'tp-draw' }));
-      if (m === 'block') sidebar.appendChild(createSection(tl('gBlock'), glyphPanel.block(), { id: 'tp-block', lead: true }));
+      if (m === 'block' && !S.gClear) sidebar.appendChild(createSection(tl('gBlock'), glyphPanel.block(), { id: 'tp-block', lead: true }));
 
       // fundo
       const bgEls = alone ? [] : [seg('bgPat', ['none', 'dots', 'full'], { rebuild: true, prefix: 'bp_', after: settle })];

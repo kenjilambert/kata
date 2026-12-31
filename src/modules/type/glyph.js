@@ -30,6 +30,15 @@ const BLOCKS = {
   6: 'ao#/#../#ob/doc', 7: '#o#/.ac/.#./.#.', 8: 'aob/doc/aob/doc', 9: 'aob/do#/..#/#oc',
   '&': 'ao./doc/#o#/doc', '!': '#/#/#/o', '?': 'aob/.ac/.#./.o.', '+': '.../.#./#o#/.#.', '-': '.../.../#o#/...', '.': './././o', ':': './o/./o', '#': '#.#/###/###/#.#', '/': '..#/.ac/ac./#..', '=': '.../###/.../###',
 };
+// peça transparente não tem canto que desenhe a letra: cinco fileiras, só cheio e vazio
+const CLEAR = {
+  0: '###/#.#/#.#/#.#/###', 1: '##/.#/.#/.#/.#', 2: '###/..#/###/#../###', 3: '###/..#/.##/..#/###', 4: '#.#/#.#/###/..#/..#', 5: '###/#../###/..#/###', 6: '###/#../###/#.#/###', 
+  7: '###/..#/..#/..#/..#', 8: '###/#.#/###/#.#/###', 9: '###/#.#/###/..#/###', A: '.#./#.#/###/#.#/#.#', B: '##./#.#/##./#.#/##.', C: '###/#../#../#../###', 
+  D: '##./#.#/#.#/#.#/##.', E: '###/#../##./#../###', F: '###/#../##./#../#..', G: '###/#../#.#/#.#/###', H: '#.#/#.#/###/#.#/#.#', I: '#/#/#/#/#', J: '..#/..#/..#/#.#/###', 
+  K: '#.#/#.#/##./#.#/#.#', L: '#../#../#../#../###', M: '#...#/##.##/#.#.#/#...#/#...#', N: '#..#/##.#/#.##/#..#/#..#', O: '###/#.#/#.#/#.#/###', P: '###/#.#/###/#../#..', 
+  Q: '###/#.#/#.#/###/..#', R: '###/#.#/##./#.#/#.#', S: '###/#../###/..#/###', T: '###/.#./.#./.#./.#.', U: '#.#/#.#/#.#/#.#/###', V: '#.#/#.#/#.#/#.#/.#.', 
+  W: '#...#/#...#/#.#.#/##.##/#...#', X: '#.#/#.#/.#./#.#/#.#', Y: '#.#/#.#/.#./.#./.#.', Z: '###/..#/.#./#../###',
+};
 const CODE = { '#': ['sq', 0], a: ['pie', 0], b: ['pie', 1], c: ['pie', 2], d: ['pie', 3], o: ['disc', 0] };
 const plain = (ch) => ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() || ch;
 
@@ -420,10 +429,10 @@ const strokesOf = (ch) => {
 
 // ---------- monta e desenha ----------
 export const GLYPH_ZERO = {
-  gFills: FILLS_START.join(' '), gSoft: 55, gDot: 60, gLine: 30, gFine: 45, gGap: 0, gMini: 0, gCells: {},
+  gFills: FILLS_START.join(' '), gSoft: 55, gDot: 60, gLine: 30, gFine: 45, gGap: 0, gMini: 0, gClear: 0, gPill: 100, gShade: 50, gFull: 0, gCells: {},
   gStyle: 'bands', gWide: 34, gBands: 4, gWavy: 0, gWaves: 14, gCoils: 22, gDepth: 0, gAng: 225, gDeco: 0, gDecoSize: 40, gRound: true,
 };
-export const GLYPH_RANGES = { gSoft: [0, 100], gDot: [0, 100], gLine: [0, 100], gFine: [0, 100], gGap: [0, 60], gMini: [0, 100], gWide: [8, 60], gBands: [1, 9], gWavy: [0, 100], gWaves: [2, 40], gCoils: [6, 60], gDepth: [0, 150], gAng: [0, 355], gDeco: [0, 60], gDecoSize: [10, 100] };
+export const GLYPH_RANGES = { gSoft: [0, 100], gDot: [0, 100], gLine: [0, 100], gFine: [0, 100], gGap: [0, 60], gMini: [0, 100], gClear: [0, 100], gPill: [0, 100], gShade: [0, 100], gFull: [0, 100], gWide: [8, 60], gBands: [1, 9], gWavy: [0, 100], gWaves: [2, 40], gCoils: [6, 60], gDepth: [0, 150], gAng: [0, 355], gDeco: [0, 60], gDecoSize: [10, 100] };
 export const GLYPH_ENUMS = { gStyle: LINE_STYLES };
 
 const linesOf = (text) => {
@@ -443,7 +452,7 @@ export function planBlocks(o) {
     let x = 0;
     let tall = 0;
     for (const ch of line) {
-      const map = (Object.hasOwn(BLOCKS, plain(ch)) ? BLOCKS[plain(ch)] : ch === ' ' ? '../../../..' : fromFont(ch, o.font)).split('/');
+      const map = (o.gClear && Object.hasOwn(CLEAR, plain(ch)) ? CLEAR[plain(ch)] : Object.hasOwn(BLOCKS, plain(ch)) ? BLOCKS[plain(ch)] : ch === ' ' ? '../../../..' : fromFont(ch, o.font)).split('/');
       const n = Math.max(...map.map((r) => r.length));
       const k = 4 / map.length; // letra vinda da fonte tem mais blocos na mesma altura
       const R = rng(o.seed * 131 + li * 977 + 5);
@@ -594,6 +603,65 @@ export function createGlyph() {
     }
   }
 
+  /** Peças translúcidas: pílulas que cobrem de um a três blocos e se somam onde cruzam. */
+  function clear(g, plan, { k, ox, oy }, o, t, P) {
+    const cs = o.palette.colors;
+    const lum = (c) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11;
+    const light = lum(o.palette.bg) > 128;
+    const have = new Map(plan.cells.filter((c) => c.f !== 'none' || rng(c.seed + 77)() < o.gFull / 100).map((c) => [c.id, c]));
+    const pieces = [];
+    const over = new Map(); // quantas peças já passam em cada casa: três viram mancha
+    const many = (li, i, j) => over.get([li, i, j].join('_')) || 0;
+    for (const cell of have.values()) {
+      const R = rng(cell.seed + 3);
+      const [li, i, j] = cell.id.split('_').map(Number);
+      if (many(li, i, j) > 1) continue;
+      const go = (dx, dy) => { let n = 0; while (n < 2 && have.has([li, i + dx * (n + 1), j + dy * (n + 1)].join('_')) && many(li, i + dx * (n + 1), j + dy * (n + 1)) < 2 && R() < 0.78) n++; return n; };
+      const wide = go(1, 0);
+      const tall = wide && R() < 0.6 ? 0 : go(0, 1);
+      const full = tall && wide && ![...Array((wide + 1) * (tall + 1)).keys()].every((q) => have.has([li, i + (q % (wide + 1)), j + Math.floor(q / (wide + 1))].join('_')));
+      for (let q = 0; q <= (full ? 0 : wide); q++) for (let w = 0; w <= tall; w++) over.set([li, i + q, j + w].join('_'), many(li, i + q, j + w) + 1);
+      const m = moveOf(cell, o, t, P, plan) || {};
+      const cut = R() < 0.35 && o.gPill < 90 ? 0.5 : 1;
+      pieces.push({ x: ox + (cell.x + (m.x || 0)) * k, y: oy + (cell.y + (m.y || 0)) * k, w: (full ? 1 : wide + 1) * cell.s * k * (m.sc ?? 1), h: (tall + 1) * cell.s * k * (m.sc ?? 1) * cut, c: cs[(li * 2 + Math.floor(R() * R() * 3.4) + o.seed) % cs.length], c2: cs[(li * 2 + 1 + Math.floor(R() * 2) + o.seed) % cs.length], r: R(), s: cell.s * k });
+    }
+    const pill = (p, dx = 0, dy = 0, grow = 0) => {
+      const [x, y, w, h] = [p.x + dx - grow, p.y + dy - grow, p.w + grow * 2, p.h + grow * 2];
+      const r = Math.min(w, h) * 0.5 * (o.gPill / 100) * (o.gPill < 90 && p.r < 0.4 ? 0.2 : 1);
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+      g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+      g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+      g.closePath();
+    };
+    g.save();
+    // a sombra é a própria peça, crescendo e sumindo: continua vetor no arquivo
+    if (o.gShade) for (const p of pieces) for (let q = 7; q > 0; q--) { g.globalAlpha = (o.gShade / 100) * 0.035; g.fillStyle = light ? p.c : '#000000'; pill(p, p.s * 0.16, p.s * 0.2, (q / 7) * p.s * 0.22); g.fill(); }
+    const see = 1 - 0.4 * (o.gClear / 100);
+    for (const p of pieces) {
+      // embaixo, a cor do fundo segura a peça; em cima, a cor dela em degradê
+      const d = g.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+      d.addColorStop(0, p.c);
+      d.addColorStop(0.5 + 0.5 * (1 - o.gSoft / 100), p.c);
+      d.addColorStop(1, o.gSoft ? p.c2 : p.c);
+      g.globalAlpha = see;
+      g.globalCompositeOperation = o.gClear > 15 ? (light ? 'multiply' : 'screen') : 'source-over';
+      g.fillStyle = d;
+      pill(p);
+      g.fill();
+    }
+    // o fio de luz na borda
+    if (o.gShade) {
+      g.globalCompositeOperation = 'source-over';
+      g.strokeStyle = '#ffffff';
+      g.globalAlpha = 0.004 * o.gShade;
+      for (const p of pieces) { g.lineWidth = p.s * 0.022; pill(p, 0, 0, -p.s * 0.03); g.stroke(); }
+    }
+    g.restore();
+  }
+
   function blocks(g, W, H, o, t, P, live) {
     const plan = planBlocks(o);
     const at = place(plan.w, plan.h, W, H, o);
@@ -601,7 +669,8 @@ export function createGlyph() {
     const { k, ox, oy } = at;
     deco(g, W, H, k, { ...o, gScale: 1 }, t, P, (x, y, r) => plan.cells.some((c) => c.f !== 'none' && x + r > ox + c.x * k && x - r < ox + (c.x + c.s) * k && y + r > oy + c.y * k && y - r < oy + (c.y + c.s) * k));
     const gap = (o.gGap / 100) * 0.9;
-    for (const cell of plan.cells) {
+    if (o.gClear) clear(g, plan, at, o, t, P);
+    else for (const cell of plan.cells) {
       if (cell.f === 'none') continue;
       const m = moveOf(cell, o, t, P, plan) || {};
       // no pixel certo: bloco vizinho encosta sem fresta

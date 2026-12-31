@@ -2,7 +2,7 @@
 // em perspectiva, contorno que cresce e as grades de pixel.
 import { keyed } from './effects-make.js';
 
-const KIT = `
+export const SIGNAL_KIT = `
   const float TT=6.2831853;
   float ph(){ return uMv>0.?TURN*uPh/TT:0.; }
   // a paleta em degradê, dando a volta
@@ -17,7 +17,7 @@ const KIT = `
   vec3 pic(vec2 u,float l){ return SL(clamp(u,.002,.998),l).rgb; }
   float grit(vec2 u){ return hash(floor(u*uRes/max(1.,uU*.6))+(uMv>0.?floor(uPh*8.):0.))-.5; }
 `;
-const make = (e) => ({ mip: true, ramp: 'order', ...e, glsl: keyed({ ...e, glsl: KIT + e.glsl }) });
+const make = (e) => ({ mip: true, ramp: 'order', ...e, glsl: keyed({ ...e, glsl: SIGNAL_KIT + e.glsl }) });
 
 export const SIGNAL = ({ r, n, s, b, d }) => {
   const ink = (def = 0) => s('ink', 'Cores', 'Colors', [['Da foto', 'From the photo'], ['Da paleta', 'From the palette']], def);
@@ -36,9 +36,11 @@ export const SIGNAL = ({ r, n, s, b, d }) => {
         r('mix', 'Força das cores', 'Color strength', 0, 300, 1, 110, '%', 70, 160),
         r('ang', 'Ângulo', 'Angle', 0, 360, 1, 0, '°'),
         r('grain', 'Grão', 'Grain', 0, 200, 1, 30, '%', 0, 80),
-        ink(1), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d(),
+        ink(1), n('order', 'Troca de cores', 'Color swap', 0, 24, 1, 1),
+        s('form', 'Desenho da luz', 'Light shape', [['Da foto', 'From the photo'], ['Mancha', 'Blob'], ['Parede', 'Wall'], ['Colina', 'Hill'], ['Vazios', 'Hollows'], ['Mosaico', 'Mosaic']], 0), d(),
       ],
-      glsl: `vec3 blk(vec2 p){ vec2 z=vec2(1.,$tall*.01)/$block, g=p/z+.5, c=floor(g), f=g-c; float w=max(.002,$soft*.01); vec2 e=clamp((f-1.+w*.5)/w+.0,0.,1.)*.5, k=clamp((w*.5-f)/w,0.,1.)*.5; vec3 o=vec3(0.); vec2 n2=vec2(e.x>0.?1.:-1.,e.y>0.?1.:-1.), m=e+k; for(int i=0;i<4;i++){ vec2 q=vec2(i%2,i/2); float ww=(q.x>.5?m.x:1.-m.x)*(q.y>.5?m.y:1.-m.y); if(ww<=0.) continue; vec2 id=c+q*n2; vec3 A=pic(iQ(rot(-$ang*TT/360.)*(id*z)),lod($block*1.3)); float t=clamp((lum(A)-.5)*$con*.01+.5+(hash(id+$seed)-.5)*.16,0.,1.); o+=ww*($ink<.5?clamp((A-.5)*$con*.01+.5,0.,1.):heat(t)); } return o; }
+      glsl: `float lit(vec2 p){ float s=$seed*1.37; if(uMv>0.) p+=.05*vec2(sin(uPh),cos(uPh*1.)); if($form<1.5){ float v=0.; for(int i=0;i<3;i++){ vec2 o=(vec2(hash(vec2(float(i),s)),hash(vec2(float(i)+5.,s)))-.5)*vec2(.62,.9); vec2 q=(p-o)*vec2(1.+hash(vec2(float(i),s+2.)),1.+hash(vec2(float(i),s+3.))); v+=exp(-dot(q,q)*13.); } return clamp(v*1.25,0.,1.); } if($form<2.5){ float e=-.06+.2*(noise(vec2(p.y*3.+s,1.))-.5)-.16*smoothstep(-.1,.5,-p.y); return clamp(1.-smoothstep(-.02,.42,p.x-e),0.,1.)*(p.x<e?1.:.72); } if($form<3.5){ float h=-.18+.42*noise(vec2(p.x*2.6+s,2.))+.2*p.x; return p.y<h?1.-.35*smoothstep(0.,.5,h-p.y):.45*exp(-(p.y-h)*6.); } if($form<4.5){ float v=noise(p*3.3+s)*.75+noise(p*6.+s)*.25; return smoothstep(.28,.72,v); } return hash(floor(p*7.)+s)<.4?.06:.35+.65*hash(floor(p*7.)+s+3.); }
+        vec3 blk(vec2 p){ vec2 z=vec2(1.,$tall*.01)/$block, g=p/z+.5, c=floor(g), f=g-c; float w=max(.002,$soft*.01); vec2 e=clamp((f-1.+w*.5)/w+.0,0.,1.)*.5, k=clamp((w*.5-f)/w,0.,1.)*.5; vec3 o=vec3(0.); vec2 n2=vec2(e.x>0.?1.:-1.,e.y>0.?1.:-1.), m=e+k; for(int i=0;i<4;i++){ vec2 q=vec2(i%2,i/2); float ww=(q.x>.5?m.x:1.-m.x)*(q.y>.5?m.y:1.-m.y); if(ww<=0.) continue; vec2 id=c+q*n2; vec3 A; float t; if($form>.5){ t=lit(id*z); float j=hash(id+$seed); t=clamp(t+(j-.5)*.34*smoothstep(.04,.3,t)*(1.-smoothstep(.82,1.,t)),0.,1.); t=clamp((t-.5)*$con*.0072+.5,0.,1.); A=vec3(t); } else { A=pic(iQ(rot(-$ang*TT/360.)*(id*z)),lod($block*1.3)); t=clamp((lum(A)-.5)*$con*.01+.5+(hash(id+$seed)-.5)*.16,0.,1.); } o+=ww*($ink<.5?clamp((A-.5)*$con*.01+.5,0.,1.):heat(t)); } return o; }
         vec4 fx(vec2 uv){ vec2 p=rot($ang*TT/360.)*Q(uv); float w=1./$ribs, x=p.x/w+.5*mod($ribs,2.), c=floor(x), f=x-c; vec2 q=vec2((c+.5-.5*mod($ribs,2.))*w,p.y+(hash(vec2(c,$seed+3.))-.5)*$step*.01*$tall*.01/$block); if(uMv>0.) q.x+=sin(uPh+q.y*3.)*.5/$block; vec3 o; float sp=$split*.01/$block*.11;
           for(int i=0;i<3;i++) o[i]=blk(q+vec2((float(i)-1.)*sp+(f-.5)*w*1.6,0.))[i]; float s=sin(3.14159*f), D=$dark*.01; o*=mix(1.,pow(s,.8),D)*(1.+.35*D); o+=o*pow(s,8.)*.35*D; float m=lum(o); o=max(vec3(0.),mix(vec3(m),o,$mix*.01)); return vec4(o+grit(uv)*$grain*.0022,1.); }`,
     },

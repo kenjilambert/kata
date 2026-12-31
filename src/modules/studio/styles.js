@@ -117,6 +117,19 @@ const ALL = [
   { id: 'toy', n: ['Peças de montar', 'Building blocks'], stack: () => [makeFx('toy')] },
   { id: 'toybig', n: ['Parede de blocos', 'Block wall'], stack: () => [makeFx('toy', { kind: 3, count: 26, deep: 140 })] },
   { id: 'toykata', n: ['Blocos no tema', 'Theme blocks'], stack: () => [makeFx('toy', { kind: 2, count: 40, col: 2, stud: 3, big: 82 })] },
+  // pixel construído e luz em faixas
+  { id: 'weavepic', n: ['Trama de pixel', 'Pixel weave'], stack: () => [makeFx('pixweave')] },
+  { id: 'circuitpic', n: ['Circuito de pixel', 'Pixel circuit'], stack: () => [makeFx('circuit')] },
+  { id: 'chipspic', n: ['Pastilhas que se juntam', 'Merging tiles'], stack: () => [makeFx('chips')] },
+  { id: 'mapspic', n: ['Mapas de pixel', 'Pixel maps'], stack: () => [makeFx('inkmaps')] },
+  { id: 'plaidpic', n: ['Xadrez de fios', 'Plaid threads'], stack: () => [makeFx('plaidlines')] },
+  { id: 'patchpic', n: ['Retalhos de cor', 'Color patches'], stack: () => [makeFx('patches')] },
+  { id: 'leadpic', n: ['Vitral geométrico', 'Leaded glass'], stack: () => [makeFx('leadglass')] },
+  { id: 'bandpic', n: ['Vidro em faixas', 'Banded glass'], stack: () => [makeFx('bandglass')] },
+  { id: 'stairpic', n: ['Degraus em degradê', 'Gradient stairs'], stack: () => [makeFx('gradstairs')] },
+  { id: 'glintpic', n: ['Pontos de luz', 'Light cells'], stack: () => [makeFx('glints')] },
+  { id: 'chunkpic', n: ['Blocos deitados', 'Lying blocks'], stack: () => [makeFx('chunks')] },
+  { id: 'emberpic', n: ['Relevo em brasa', 'Ember relief'], stack: () => [makeFx('emberland')] },
   // feltro: a foto em peças de lã
   // gente: o recorte tira o que está atrás e o efeito desenha quem está na frente
   { id: 'pixelself', person: true, n: ['Retrato em pixel', 'Pixel portrait'], stack: () => [makeFx('pixwall', { count: 44, line: 0, in: 0, grain: 0, ink: 1, jit: 8 }), makeFx('strata', { dir: 1, count: 26, amt: 34, split: 60, grid: 0 })] },
@@ -128,6 +141,7 @@ const ALL = [
   { id: 'outself', person: true, n: ['Contorno que cresce', 'Growing outline'], stack: () => [makeFx('outgrow', { px: 64, rings: 4, gap: 1 })] },
   { id: 'ribself', person: true, n: ['Luz canelada', 'Ribbed light'], stack: () => [makeFx('lightribs', { ribs: 70, block: 26, soft: 40 })] },
   { id: 'barself', person: true, n: ['Pessoa em barras', 'Person in bars'], stack: () => [makeFx('barrow', { rows: 70, ink: 1 })] },
+  { id: 'trailself', person: true, n: ['Rastro em faixas', 'Banded trail'], stack: () => [makeFx('trail')] },
   { id: 'heatself', person: true, n: ['Câmera térmica', 'Thermal camera'], stack: () => [makeFx('thermal')] },
   { id: 'felt', n: ['Feltro', 'Felt'], stack: () => [makeFx('felt')] },
   { id: 'feltphoto', n: ['Feltro nas cores da foto', 'Felt in photo colors'], stack: () => [makeFx('felt', { color: 2, count: 120, fill: 40 })] },
@@ -165,7 +179,8 @@ const ALL = [
 // a lista é grande: cada categoria abre sozinha
 export const STYLE_GROUPS = [
   ['kata', 'Do Kata', 'From Kata', 'tiles kata maze window iconglass quads blocks type inks vitral swap toy toybig toykata penrose revealpic flatpic'],
-  ['people', 'Pessoa', 'Person', 'pixelself dotself dragself danceself knitself blockself outself ribself barself heatself'],
+  ['people', 'Pessoa', 'Person', 'pixelself dotself dragself danceself knitself blockself outself ribself barself trailself heatself'],
+  ['built', 'Pixel e luz', 'Pixel, light', 'weavepic circuitpic chipspic mapspic plaidpic patchpic leadpic bandpic stairpic glintpic chunkpic emberpic'],
   ['cloth', 'Lã e tecido', 'Wool, fabric', 'felt feltphoto feltsteps feltsquares felticons loompic knitpic knitbig'],
   ['hand', 'Feito à mão', 'Handmade', 'risopic crayonpic aquapic newspic archivepic gelpic'],
   ['ground', 'Fundos de luz', 'Light grounds', 'drag flare strands jolts aurora'],
