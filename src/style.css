@@ -8488,8 +8488,8 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
   #module-tab-gallery.has-tip:is(:hover, :focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 }
 
-/* a língua, no canto de baixo à esquerda (ui/langMenu.js) */
-.foot-lang { position: relative; flex: none; }
+/* a língua, no canto de baixo à direita (ui/langMenu.js) */
+.foot-lang { position: relative; flex: none; margin-left: auto; }
 .site-foot:has(.foot-lang-now[aria-expanded='true']) { z-index: 70; }
 .site-foot .foot-lang-now { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--panel); color: var(--text); font-size: 13px; font-weight: 700; line-height: 1; }
 .foot-lang-now svg:first-child { color: var(--accent-2); }

@@ -1,4 +1,4 @@
-// A língua do site, no canto de baixo à esquerda: a sigla de agora, e a lista
+// A língua do site, no canto de baixo à direita: a sigla de agora, e a lista
 // abre pra cima. Os nomes por extenso moram em Configurações e no leitor de tela.
 import { LANGS, langNow, setLang, onLangChange, words } from '../core/i18n.js';
 import { anchorPanel } from './controls/popover.js';
