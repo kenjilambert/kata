@@ -1,14 +1,14 @@
 {
  "Kata-Windows.exe": {
-  "version": "0.3.1",
-  "sha256": "3e5a7c4530ea6f36b6b647b35c93c81a6f7228538a9f76727813b5f8d31f8358"
+  "version": "0.3.3",
+  "sha256": "37f285a619a6bb0b038e75dfc55f85a2088b9c5cd84c5e1cd846de83beb39c39"
  },
  "Kata-Mac-Apple.dmg": {
-  "version": "0.3.1",
-  "sha256": "3508e97d713156fc641805d6f26b4a6c20d4bbf1994458a0a6b8fac704d72ccf"
+  "version": "0.3.3",
+  "sha256": "eca5b38085a9429064bf8dae3f508a4b2b2f0b97bf4e896ee3c1dd132470a75d"
  },
  "Kata-Mac-Intel.dmg": {
-  "version": "0.3.1",
-  "sha256": "a4ffda9a59aa0421ef4260c0c920f23cb6c65ca3afeceb8902e5131dd9e7173a"
+  "version": "0.3.3",
+  "sha256": "e3f983cf552b4c38bd8790c4938a604857e2c8e2288878502d5d82aee2312485"
  }
 }
