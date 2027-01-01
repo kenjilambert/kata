@@ -26,7 +26,7 @@ const T = {
       studio: ['Studio', 'Editor de imagem e vídeo com camadas, máscaras, texto, distorção e dither.'],
     },
     dit: ['O que é dither?', 'É uma técnica pra simular muitos tons com poucas cores, variando o tamanho ou a quantidade de pontos. De longe, os pontos se misturam e parecem um degradê. No Kata, os pontos podem ser formas.', 'Passe o mouse ou o dedo na imagem.', 'Dá pra testar com uma foto sua no <a href="/dither/">dither online</a>.'],
-    ba: { h: 'Antes e depois', before: 'Antes', after: 'Depois', drag: 'Arraste pra comparar', v: [['Feltro', 'Cada tom vira uma trama de peças de lã, em faixas.'], ['Papel recortado', 'Os tons viram folhas, com sombra e altura ajustáveis.'], ['Tricô', 'Pontos com a cor da foto, no tamanho que você quiser.'], ['Holográfico', 'Faixas de cor que seguem o relevo da foto, com bloom.'], ['Serra', 'Linhas que sobem onde a foto é clara.']] },
+    ba: { h: 'Antes e depois', before: 'Antes', after: 'Depois', drag: 'Arraste pra comparar', v: [['Feltro', 'Cada tom vira uma trama de peças de lã, em faixas.'], ['VHS', 'Cor vazando, tracking falhando e relógio do aparelho.'], ['Tricô', 'Pontos com a cor da foto, no tamanho que você quiser.'], ['Holográfico', 'Faixas de cor que seguem o relevo da foto, com bloom.'], ['Serra', 'Linhas que sobem onde a foto é clara.']] },
     vid: { h: 'Cinco vídeos curtos', nav: 'Ver como faz', v: { azulejo: ['Azulejo', 'Monte um padrão'], foto: ['Studio', 'Aplique dither e distorção numa foto'], estampa: ['Mosaico', 'Faça um padrão e aplique no tecido'], letras: ['Fontes', 'Anime uma palavra'], labirinto: ['Labirinto', 'Exporte um vídeo em loop'] } },
     ask: 'Perguntas',
     more: {
@@ -75,7 +75,7 @@ const T = {
       studio: ['Studio', 'Image and video editor with layers, masks, text, distortion and dither.'],
     },
     dit: ['What is dithering?', 'It’s a technique that simulates many tones with few colors, by changing the size or number of dots. From a distance the dots blend and look like a gradient. In Kata, the dots can be shapes.', 'Move your mouse or finger over the image.', 'Try it with your own photo in the <a href="/en/dither/">online dither tool</a>.'],
-    ba: { h: 'Before and after', before: 'Before', after: 'After', drag: 'Drag to compare', v: [['Felt', 'Each tone becomes a weave of wool pieces, in bands.'], ['Cut paper', 'Tones become sheets, with adjustable shadow and height.'], ['Knit', 'Stitches in the photo’s colors, at any size.'], ['Holographic foil', 'Color bands that follow the photo’s relief, with bloom.'], ['Ridges', 'Lines that rise where the photo is bright.']] },
+    ba: { h: 'Before and after', before: 'Before', after: 'After', drag: 'Drag to compare', v: [['Felt', 'Each tone becomes a weave of wool pieces, in bands.'], ['VHS', 'Bleeding color, tracking errors and the deck’s clock.'], ['Knit', 'Stitches in the photo’s colors, at any size.'], ['Holographic foil', 'Color bands that follow the photo’s relief, with bloom.'], ['Ridges', 'Lines that rise where the photo is bright.']] },
     vid: { h: 'Five short videos', nav: 'Watch how it works', v: { azulejo: ['Tile', 'Build a pattern'], foto: ['Studio', 'Dither and distort a photo'], estampa: ['Mosaic', 'Make a pattern and apply it to fabric'], letras: ['Type', 'Animate a word'], labirinto: ['Maze', 'Export a looping video'] } },
     ask: 'Questions',
     more: {
@@ -438,7 +438,7 @@ const PAIRS_CSS = String.raw`.ba{background:#0a0a0a;color:#f1eec0}
 // a mesma cena antes e depois: arrastar a barra mostra um lado ou o outro
 const pairs = (t) => `<section class="ba" id="${t.html === 'pt-BR' ? 'antes-e-depois' : 'before-after'}">
 <h2>${t.ba.h}</h2>
-<div>${['felt', 'paper', 'knit', 'foil', 'ridge'].map((id, i) => `<figure style="--c:${['#f1eec0', '#ea4530', '#3aa1d8', '#f1eec0', '#ea4530'][i]}"><div><img src="/sobre/arte/depois-${id}.webp" alt="${t.ba.after}: ${t.ba.v[i][0]}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><img class="old" src="/sobre/arte/antes-${id}.webp" alt="${t.ba.before}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><input type="range" min="0" max="100" value="34" aria-label="${t.ba.drag}: ${t.ba.v[i][0]}"></div><figcaption><b>${t.ba.v[i][0]}</b><span>${t.ba.v[i][1]}</span></figcaption></figure>`).join('')}</div>
+<div>${['felt', 'vhs', 'knit', 'foil', 'ridge'].map((id, i) => `<figure style="--c:${['#f1eec0', '#ea4530', '#3aa1d8', '#f1eec0', '#ea4530'][i]}"><div><img src="/sobre/arte/depois-${id}.webp" alt="${t.ba.after}: ${t.ba.v[i][0]}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><img class="old" src="/sobre/arte/antes-${id}.webp" alt="${t.ba.before}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><input type="range" min="0" max="100" value="34" aria-label="${t.ba.drag}: ${t.ba.v[i][0]}"></div><figcaption><b>${t.ba.v[i][0]}</b><span>${t.ba.v[i][1]}</span></figcaption></figure>`).join('')}</div>
 </section>
 `;
 // a página: o que é, como funciona, os onze modos, perguntas e contato
