@@ -9,11 +9,19 @@ const MIN = 90; // o aperto fica à vista pelo menos isto
 let held = null;
 
 // quanto menor o botão, mais ele afunda: em todos anda uns 3 px
-const depth = (el) => Math.max(0.88, Math.min(0.985, 1 - 6 / Math.max(el.offsetWidth, 40)));
+const depth = (w) => Math.max(0.88, Math.min(0.985, 1 - 6 / Math.max(w, 40)));
+// Apertado na beirada, afunda só até onde o botão ainda fica embaixo do dedo:
+// se ele escapa, o navegador solta o clique em quem está atrás.
+export function sink(w, h, x, y) {
+  const edge = (size, at) => (Math.abs(at - size / 2) + 1.5) / (size / 2);
+  return Math.min(1, Math.max(depth(w), edge(w, x), edge(h, y)));
+}
 
-function down(el) {
+function down(el, e) {
   up();
-  const to = canMove() ? { scale: String(depth(el)), opacity: 0.78 } : { opacity: 0.7 };
+  const r = el.getBoundingClientRect();
+  const at = e ? [e.clientX - r.left, e.clientY - r.top] : [r.width / 2, r.height / 2];
+  const to = canMove() ? { scale: String(sink(r.width, r.height, ...at)), opacity: 0.78 } : { opacity: 0.7 };
   held = { el, to, at: performance.now(), anim: el.animate?.([to], { duration: canMove() ? 70 : 1, easing: 'ease-out', fill: 'forwards' }) };
 }
 function up() {
@@ -34,7 +42,7 @@ export function initPress() {
   };
   document.addEventListener('pointerdown', (e) => {
     const el = e.button === 0 && target(e);
-    if (el) down(el);
+    if (el) down(el, e);
   }, true);
   for (const t of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(t, up, true);
   window.addEventListener('blur', up);

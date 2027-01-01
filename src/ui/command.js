@@ -232,15 +232,15 @@ export function initFind(modes) {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
       e.preventDefault();
       const open = document.querySelector('dialog.cm-find');
-      if (open) return open.shut();
+      if (open) return open.close();
       if (document.querySelector('dialog[open], .draw-overlay, [role=dialog][aria-modal=true]')) return;
-      openFind();
+      openFind(true);
     },
     true
   );
 }
 
-export function openFind() {
+export function openFind(byKey = false) {
   closeMenu?.();
   const groups = [
     [tl('modes'), modesOf().map((m) => ({ ...m, run: () => openTab(m.id) }))],
@@ -250,7 +250,7 @@ export function openFind() {
     [tl('charts'), [], true],
     [tl('effects'), currentActions()?.effects?.() || [], true],
   ];
-  const d = make('dialog', 'cm-find');
+  const d = make('dialog', byKey === true ? 'cm-find is-now' : 'cm-find');
   d.setAttribute('aria-label', tl('find'));
   const input = make('input');
   input.type = 'text';
@@ -362,7 +362,7 @@ export function openFind() {
   d.addEventListener('click', (e) => offDialog(e, d) && d.shut());
   d.addEventListener('cancel', (e) => {
     e.preventDefault();
-    d.shut();
+    d.close();
   });
   d.addEventListener('close', () => d.remove());
   d.append(input, list);
