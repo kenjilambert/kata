@@ -18,6 +18,7 @@
 //     ou com localStorage.KATA_FORCE_MAIN_THREAD = '1' (depuração).
 // Os dois caminhos usam o MESMO runtime.js/draw.js; a API pública deste
 // objeto é idêntica nos dois.
+import { inkOn } from '../../core/color.js';
 import { createBeat } from './beat.js';
 import { randomSeed } from '../../core/seed.js';
 import { framedGridDims } from '../grid-icons/generator.js';
@@ -207,6 +208,7 @@ export function createSoundTilesEngine(outputCanvas) {
   function setOptions(partial) {
     const prevBandCount = levels?.length ?? -1;
     Object.assign(options, partial);
+    options.inkColor = inkOn(options.inkColor, options.background);
     const { cols, rows } = framedGridDims(options.resolution, options.ratio);
     options.cols = cols;
     options.rows = rows;

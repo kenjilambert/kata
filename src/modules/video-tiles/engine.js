@@ -1,3 +1,4 @@
+import { inkOn } from '../../core/color.js';
 import { drawKoi } from './demo.js';
 import { createFinishLayer, finishOn } from '../../core/finish.js';
 import { stopAt } from '../../core/passage.js';
@@ -190,6 +191,7 @@ export function createVideoTilesEngine(outputCanvas) {
 
   function setOptions(partial) {
     Object.assign(options, partial);
+    options.inkColor = inkOn(options.inkColor, options.background);
     const { cols, rows } = computeGrid(options.resolution, options.ratio);
     options.cols = cols;
     options.rows = rows;

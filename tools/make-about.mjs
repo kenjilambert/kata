@@ -464,7 +464,7 @@ ${t.more.s.map(([a, b]) => `<li><canvas aria-hidden="true"></canvas><h3>${a}</h3
 ${films(t)}${pairs(t)}<section class="play"><div><h2>${t.dit[0]}</h2><p>${t.dit[1]} ${t.dit[3]}</p><p>${t.dit[2]}</p></div><canvas aria-hidden="true"></canvas></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${Object.entries(t.m).map(([id, [name, say]], i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(t, name)}">${t.go}</a></div></li>`).join('\n')}
+${Object.entries(t.m).map(([id, [name, say]], i) => `<li data-id="${id}"><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${t.alt(name)}" loading="lazy"><div class="txt" style="--c:${INK[i]}"><h3>${name}</h3><p>${say}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(t, name)}">${t.go}</a></div></li>`).join('\n')}
 </ul>
 <section class="app" id="baixar">
 <div class="app-t"><h2>${t.app.h}</h2><p>${t.app.lead}</p></div>
@@ -544,7 +544,7 @@ ${tryIt(x, lang)}
 <section class="how"><h2>${t.how}</h2><ol>${t.steps.map((s) => `<li><span>${s}</span></li>`).join('')}</ol></section>
 <h2>${t.modes}</h2>
 <ul class="modes">
-${x.ids.map((id, i) => `<li><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(b, b.m[id][0])}">${b.go}</a></div></li>`).join('\n')}
+${x.ids.map((id, i) => `<li data-id="${id}"><img src="/sobre/arte/${id}.webp" width="640" height="640" alt="${b.alt(b.m[id][0])}" loading="lazy"><div class="txt" style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><h3>${b.m[id][0]}</h3><p>${b.m[id][1]}</p><a href="/?lang=${key(t)}#${id}" aria-label="${openIt(b, b.m[id][0])}">${b.go}</a></div></li>`).join('\n')}
 </ul>
 <h2>${b.ask}</h2>
 <div class="faq">

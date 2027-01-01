@@ -26,7 +26,7 @@ import { FEEL, LOOKS } from './draw.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
-import { hexToHsl, hslToHex } from '../../core/color.js';
+import { hexToHsl, hslToHex, inkOn } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
@@ -1221,7 +1221,7 @@ export const soundTilesModule = {
         const inkInput = document.createElement('input');
         inkInput.type = 'color';
         inkInput.className = 'stroke-color-input';
-        inkInput.value = soundState.inkColor;
+        inkInput.value = inkOn(soundState.inkColor, patternState.background);
         inkInput.addEventListener('input', () => {
           soundState.inkColor = inkInput.value;
           applyOptionsAndMaybePalette();

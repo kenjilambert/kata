@@ -108,6 +108,43 @@ for (const cv of document.querySelectorAll('.mural')) {
   });
 }
 
+// cada modo passa cinco imagens, uma por segundo, em corte seco e em onda de um
+// cartão pro outro. As outras quatro só baixam quando o modo chega perto da
+// tela; com o mouse em cima ele para. Quem pediu menos movimento ou economia de
+// dados vê só a primeira
+if (!calm && !navigator.connection?.saveData) {
+  const near = new IntersectionObserver((list) => {
+    for (const { isIntersecting, target: li } of list) {
+      if (!isIntersecting) continue;
+      near.unobserve(li);
+      const first = li.querySelector('img');
+      const more = [2, 3, 4, 5].map((n) => {
+        const im = new Image(first.width, first.height);
+        im.decoding = 'sync';
+        im.alt = first.alt;
+        im.src = `/sobre/arte/${li.dataset.id}-${n}.webp`;
+        return im;
+      });
+      // só começa com as cinco prontas: nada aparece pela metade
+      Promise.all([first, ...more].map((im) => im.decode())).then(() => (li.pics = [first, ...more]), () => {});
+    }
+  }, { rootMargin: '400px' });
+  const seen = new IntersectionObserver((list) => {
+    for (const e of list) e.target.seen = e.isIntersecting;
+  });
+  [...document.querySelectorAll('.modes li[data-id]')].forEach((li, i) => {
+    near.observe(li);
+    seen.observe(li);
+    let n = 0;
+    setTimeout(() => setInterval(() => {
+      if (document.hidden || !li.pics || !li.seen || li.matches(':hover')) return;
+      const was = li.pics[n];
+      n = (n + 1) % li.pics.length;
+      was.replaceWith(li.pics[n]);
+    }, 1000), (i % 5) * 200);
+  });
+}
+
 // de uma forma a uma estampa: os quatro quadrados mostram o mesmo azulejo, que
 // troca de tempos em tempos (ou com um clique). A seção inteira troca de cor
 // junto, em corte seco, com o texto em creme no preto e em preto no resto

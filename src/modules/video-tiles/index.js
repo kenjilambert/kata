@@ -26,7 +26,7 @@ import { rollUntilSeen } from '../../core/vivid.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
 import { patternState, fileName, isPatternStateInitialized, markPatternStateInitialized } from '../../core/patternState.js';
 import { SYMMETRY_VALUES } from '../../core/symmetry.js';
-import { hexToHsl, hslToHex } from '../../core/color.js';
+import { hexToHsl, hslToHex, inkOn } from '../../core/color.js';
 import { loadThemes, applyTheme, themePreviewColorsFor } from '../../core/themes.js';
 import { SHAPES } from '../grid-icons/shapes.js';
 import { framedGridDims, buildCustomShapeDefs } from '../grid-icons/generator.js';
@@ -911,7 +911,7 @@ export const videoTilesModule = {
         const inkInput = document.createElement('input');
         inkInput.type = 'color';
         inkInput.className = 'stroke-color-input';
-        inkInput.value = videoState.inkColor;
+        inkInput.value = inkOn(videoState.inkColor, patternState.background);
         inkInput.addEventListener('input', () => {
           videoState.inkColor = inkInput.value;
           applyOptionsAndMaybePalette();

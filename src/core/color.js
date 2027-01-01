@@ -165,3 +165,6 @@ export function contrastRatio(hexA, hexB) {
 
 /** A cor do papel em 0 a 1 quando ele é claro (o brilho vira tinta), ou null quando é escuro. */
 export const dayOf = (hex) => (/^#[0-9a-f]{6}$/i.test(hex || '') && relativeLuminance(hex) > 0.4 ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : null);
+
+/** A tinta, ou a clara/escura do Kata quando ela some no fundo (preto no preto). */
+export const inkOn = (ink, bg) => (contrastRatio(ink, bg) < 1.5 ? (relativeLuminance(bg) > 0.4 ? '#0a0a0a' : '#f1eec0') : ink);
