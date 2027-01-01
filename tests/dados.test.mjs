@@ -276,3 +276,49 @@ test('a grade de ícones não se esconde depois que a pessoa escolhe', () => {
     }
   }
 });
+
+test('tabelas absurdas: contas fecham, toda uma tem fonte, e todo gráfico abre com a sua', async () => {
+  const { ODDITIES, RATS, SQUIRRELS, PARTY_WEEK, PARTY_YEAR, funOf } = await import('../src/modules/data/oddities.js');
+  const sum = (g) => g.flat().reduce((a, b) => a + b, 0);
+  assert.equal(RATS.length, 365);
+  assert.equal(sum(SQUIRRELS), 3023);
+  assert.equal(sum(PARTY_WEEK), sum(PARTY_YEAR));
+  const { default: ja } = await import('../src/core/ja.js');
+  for (const [id, s] of Object.entries(ODDITIES)) {
+    for (const k of ['name', 'title', 'sub', 'source']) assert.ok(s[k][0] && s[k][1], id + ' ' + k);
+    for (const k of ['name', 'title', 'sub']) assert.ok(ja[s[k][1]], id + ' sem japonês: ' + s[k][1]);
+    for (const e of [0, 1]) {
+      const t = s.make(e);
+      for (const r of t.rows) assert.equal(r.length, t.cols.length, id);
+      assert.ok(t.cols.every((c) => ['text', 'num', 'date'].includes(c.type)), id + ' tipo de coluna');
+    }
+  }
+  const fun = funOf(CHARTS);
+  for (const id of Object.keys(CHARTS)) {
+    const r = run(id, sampleTable(fun[id], 'pt'));
+    assert.ok(!r.miss && r.marks?.length, `${id} com ${fun[id]}: ${r.miss || 'vazio'}`);
+    assert.ok(!bad(r), id + ' com ' + fun[id]);
+  }
+});
+test('mapas aceitam o mundo e o Brasil', () => {
+  for (const c of ['mapelastic', 'mapscene', 'mapbubbles', 'maplines', 'mapglobe', 'mapletters'])
+    for (const s of ['sheep', 'phones', 'cattle', 'romarios']) {
+      const r = run(c, sampleTable(s, 'pt'));
+      assert.ok(!r.miss && r.marks?.length, `${c} com ${s}: ${r.miss || 'vazio'}`);
+    }
+});
+test('em japonês, todo gráfico também abre com o exemplo dele', async () => {
+  const { default: ja } = await import('../src/core/ja.js');
+  const { funOf } = await import('../src/modules/data/oddities.js');
+  const fun = funOf(CHARTS);
+  for (const id of Object.keys(CHARTS)) {
+    const r = run(id, sampleTable(fun[id], 'en', (t) => ja[t] ?? t));
+    assert.ok(!r.miss && r.marks?.length, `${id} com ${fun[id]}: ${r.miss || 'vazio'}`);
+  }
+});
+test('no mapa de voos, o maior e o menor são a distância, nunca a latitude', () => {
+  const t = sampleTable('solitude', 'pt');
+  const r = layout({ table: t, chart: 'mapflow', opts: { cover: 'side' }, map: {}, W: 1000, H: 700, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', cell: 14, title: t.title, sub: t.sub, source: t.source, measure });
+  const said = r.marks.filter((m) => m.k === 'text').map((m) => m.t).join(' ');
+  assert.ok(!/Latitude|Longitude/.test(said), said);
+});

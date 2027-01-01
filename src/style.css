@@ -8031,7 +8031,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 :root:lang(ja) body, :root:lang(ja) :is(button, input, select, textarea) { font-family: "Space Grotesk", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif; }
 :root:lang(ja) body { line-break: strict; word-break: normal; word-break: auto-phrase; overflow-wrap: break-word; }
 :root:lang(ja) .st-tab { font-size: 11px; letter-spacing: -0.03em; font-feature-settings: "palt"; }
-:root:lang(ja) .st-tabs.is-steps .st-tab { letter-spacing: 0; }
+:root:lang(ja) .st-tabs.is-steps .st-tab { font-size: 10px; letter-spacing: -0.05em; }
 :root:lang(ja) .st-tab span { text-overflow: clip; overflow: visible; }
 :root:lang(ja) .segmented-tiles .segmented-option { font-size: 10.5px; letter-spacing: -0.03em; font-feature-settings: "palt"; }
 :root:lang(ja) .segmented-option { letter-spacing: -0.04em; }

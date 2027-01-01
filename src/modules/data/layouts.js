@@ -2426,7 +2426,11 @@ function factsOf(table, q, o, fmt, day, lang) {
   const key = JSON.stringify([q.map, o.agg, lang, q.ja, q.prefix, q.suffix]);
   const was = FACTS.get(table);
   if (was?.key === key) return was.list;
-  const f = frameOf(table, { map: q.map, agg: o.agg, lang, keep: true, sort: 'none', wide: 60, spread: true });
+  // latitude e longitude são o lugar do ponto, não o que a tabela mede
+  const nums = table.cols.map((c, i) => (c.type === 'num' ? i : -1)).filter((i) => i >= 0);
+  const told = nums.filter((i) => !maps.isSpot(table.cols[i].name));
+  const map = told.length && told.length < nums.length && !q.map?.vals?.length ? { ...q.map, vals: told } : q.map;
+  const f = frameOf(table, { map, agg: o.agg, lang, keep: true, sort: 'none', wide: 60, spread: true });
   let [n, hi, lo] = [0, null, null];
   f.names.forEach((name, r) => f.series.forEach((s) => {
     const v = s.vals[r];

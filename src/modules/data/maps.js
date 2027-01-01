@@ -11,8 +11,9 @@ import { getGeo, geoReady, gridOf, flatten, frameOfPart, greatCircle, STATES, PA
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const isLat = (n) => /^(lat|latitude)$/i.test(n.trim());
-const isLon = (n) => /^(lon|long|lng|longitude)$/i.test(n.trim());
+const isLat = (n) => /^(lat|latitude|緯度)$/i.test(n.trim());
+const isLon = (n) => /^(lon|long|lng|longitude|経度)$/i.test(n.trim());
+export const isSpot = (n) => isLat(String(n)) || isLon(String(n));
 
 const read = new WeakMap();
 /** Que coluna é lugar, em qual mapa ela cai, e o valor de cada lugar. */

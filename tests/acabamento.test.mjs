@@ -10,7 +10,7 @@ test('acabamento: tudo zero não muda nada', () => {
 });
 test('acabamento: nomes sem repetir e zero dentro da faixa', () => {
   for (const i of [0, 1, 2]) assert.equal(new Set(FINISH.map((f) => f[i])).size, FINISH.length);
-  for (const [k, [min, max]] of Object.entries(FINISH_RANGES)) assert.ok(min <= FINISH_ZERO[k] && max > FINISH_ZERO[k], k);
+  for (const [k, [min, max]] of Object.entries(FINISH_RANGES)) assert.ok(min < max && min <= FINISH_ZERO[k] && max >= FINISH_ZERO[k], k);
 });
 test('acabamento: a Sorte liga no máximo dois, dentro da faixa', () => {
   let some = 0;
@@ -75,4 +75,16 @@ test('só entra no programa da placa o efeito que está ligado, e cada combinaç
   assert.equal(sources.length, n, 'mexer no slider não compila de novo');
   run({ ...FINISH_ZERO, fGlow: 90, fKnit: 10 }, 0.4);
   assert.match(line('fKnit'), /^F\[/);
+});
+
+test('todo ajuste fino só aparece com o efeito ligado, tem padrão na faixa e o CRT fica reto em zero', async () => {
+  const F = await import('../src/core/finish.js');
+  for (const [k] of F.FINE_ALL) {
+    const [min, max] = F.FINISH_RANGES[k];
+    assert.ok(F.FINISH_NEEDS[k], k);
+    assert.ok(F.FINISH_ZERO[k] >= min && F.FINISH_ZERO[k] <= max, k);
+    assert.equal(!!F.finishNeeds({ ...F.FINISH_ZERO }, k), false, k);
+  }
+  assert.equal(F.FINISH_RANGES.fTubeCurve[0], 0);
+  assert.equal(!!F.finishNeeds({ ...F.FINISH_ZERO, fTube: 50 }, 'fTubeCurve'), true);
 });

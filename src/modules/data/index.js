@@ -66,6 +66,7 @@ import { idleOf, partsNow, LOOK } from './matters.js';
 import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
+import { ODDITIES, funOf } from './oddities.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
 import { rolesOf, frameOf, areaOfTime } from './frame.js';
 import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
@@ -128,6 +129,7 @@ function once(key, build) {
   return kept.get(key);
 }
 const demo = (id) => once(`${id}|${langNow()}`, () => sampleTable(id, getLang(), langNow() === 'ja' ? say : null));
+const FUN = funOf(CHARTS);
 const rawTable = () => (S.data ? once(S.data, () => openTable(S.data)) : demo(S.sample));
 /** O que a arte precisa contar pra não enganar: média, contagem, filtro. */
 function aboutNow() {
@@ -319,7 +321,7 @@ export const dataModule = {
         const b = make('button', 'control-button control-button-primary', tl('tryIt'));
         b.addEventListener('click', () => {
           history.record();
-          Object.assign(S, { data: '', sample: CHARTS[S.chart].sample, auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep, edits: {} });
+          Object.assign(S, { data: '', sample: FUN[S.chart], auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep, edits: {} });
           (buildSidebar(), update());
         });
         need.append(b);
@@ -786,7 +788,7 @@ export const dataModule = {
       if (job.c.isConnected) {
         const def = CHARTS[job.chart];
         const own = !!S.data;
-        const why = eng.thumb(job.c, job.more ? { ...job.more, later: true } : { later: true, chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } }) });
+        const why = eng.thumb(job.c, job.more ? { ...job.more, later: true } : { later: true, chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, ...(own ? {} : { table: demo(FUN[job.chart]), map: { name: -1, group: -1, vals: [] } }) });
         // a placa ainda monta o desenho desta: volta pro fim da fila
         if (why === 'wait' && (job.tries = (job.tries || 0) + 1) < 200) {
           queue.push(job);
@@ -794,7 +796,7 @@ export const dataModule = {
           if (!idle) setTimeout(() => (idle ||= later(nextThumb)), 60);
           return;
         }
-        if (why && why !== 'geo' && own && !job.more) eng.thumb(job.c, { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, table: demo(def.sample), map: { name: -1, group: -1, vals: [], ...def.map } });
+        if (why && why !== 'geo' && own && !job.more) eng.thumb(job.c, { chart: job.chart, opts: {}, fill: 'auto', cell: 34, space: null, ...FINISH_ZERO, table: demo(FUN[job.chart]), map: { name: -1, group: -1, vals: [] } });
         job.b.classList.toggle('is-off', !!why);
         job.b.title = why ? tl('no_' + why) : '';
         // o mapa ainda está chegando: tenta de novo quando ele chegar
@@ -943,7 +945,7 @@ export const dataModule = {
       S.edits = Object.fromEntries(Object.entries(S.edits).map(([k, e]) => [k, heads.includes(k) ? e : kept(e)]).filter(([, e]) => Object.keys(e).length));
       if (!S.data && (S.auto || tryChart(id))) {
         S.edits = Object.fromEntries(Object.entries(S.edits).filter(([k]) => heads.includes(k)));
-        S.sample = CHARTS[id].sample;
+        S.sample = FUN[id];
         S.map = { name: -1, group: -1, vals: [] };
         if (S.title == null) S.prep = D.fresh().prep;
       }
@@ -2171,15 +2173,17 @@ export const dataModule = {
       const rest = luckyCharts(FAMILIES.map(([f]) => f).filter((f) => !ART.includes(f)));
       for (let i = 0; i < 12; i++) {
         const chart = fresh('dataviz', some(0.65) ? art : rest, { like: familyOf, span: 60 });
-        const sample = CHARTS[chart].sample;
+        const sample = some(0.2) ? CHARTS[chart].sample : FUN[chart];
         S.chart = chart;
         S.look = '';
         if (!S.data) Object.assign(S, { sample, auto: true, title: null, sub: null, source: null, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
         S.edits = {};
-        // a tabela também varia: se a deste gráfico saiu há pouco, tenta outra que sirva nele
-        if (!S.data && stale('tabela', sample, 6)) {
-          const next = Object.keys(SAMPLES).map((k) => [stale('tabela', k, 12) + Math.random() * 0.3, k]).sort((a, b) => a[0] - b[0]).slice(0, 5);
-          S.sample = next.map(([, k]) => k).find((k) => ((S.sample = k), !tryChart(chart))) || sample;
+        // a tabela também varia: quase sempre uma das absurdas, a que faz mais tempo que não sai e serve neste gráfico
+        if (!S.data && (some(0.8) || stale('tabela', sample, 6))) {
+          const ready = (keys) => keys.map((k) => [stale('tabela', k, 16) + Math.random() * 0.3, k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+          // poucas tentativas: cada uma monta o gráfico inteiro. A dele sempre serve
+          const next = ready(Object.keys(ODDITIES)).slice(0, 4);
+          S.sample = next.find((k) => ((S.sample = k), !tryChart(chart))) || sample;
         }
         if (tryChart(chart)) continue;
         if (!S.data) remember('tabela', S.sample);

@@ -1,5 +1,6 @@
 // Dados de exemplo. Só número real ou conta feita aqui, nunca inventado.
 import { isoOf } from './parse.js';
+import { ODDITIES } from './oddities.js';
 
 // IBGE, Censo 2022: população e área (km²)
 const STATES = `SP,São Paulo,Sudeste,44411238,248219|MG,Minas Gerais,Sudeste,20539989,586514|RJ,Rio de Janeiro,Sudeste,16055174,43750|BA,Bahia,Nordeste,14141626,564760|PR,Paraná,Sul,11444380,199299|RS,Rio Grande do Sul,Sul,10882965,281707|PE,Pernambuco,Nordeste,9058931,98068|CE,Ceará,Nordeste,8794957,148895|PA,Pará,Norte,8120131,1245871|SC,Santa Catarina,Sul,7610361,95731|GO,Goiás,Centro-Oeste,7056495,340243|MA,Maranhão,Nordeste,6776699,329651|PB,Paraíba,Nordeste,3974687,56467|AM,Amazonas,Norte,3941613,1559255|ES,Espírito Santo,Sudeste,3833712,46074|MT,Mato Grosso,Centro-Oeste,3658649,903208|RN,Rio Grande do Norte,Nordeste,3302729,52810|PI,Piauí,Nordeste,3271199,251755|AL,Alagoas,Nordeste,3127683,27831|DF,Distrito Federal,Centro-Oeste,2817381,5761|MS,Mato Grosso do Sul,Centro-Oeste,2757013,357148|SE,Sergipe,Nordeste,2210004,21938|RO,Rondônia,Norte,1581196,237754|TO,Tocantins,Norte,1511460,277424|AC,Acre,Norte,830018,164065|AP,Amapá,Norte,733759,142254|RR,Roraima,Norte,636707,223505`.split('|').map((l) => l.split(','));
@@ -97,6 +98,8 @@ function digitsOfPi(n) {
 }
 
 export const SAMPLES = {
+  // os absurdos vêm primeiro na lista
+  ...ODDITIES,
   states: {
     name: ['Estados do Brasil', 'Brazilian states'], title: ['Onde mora o Brasil', 'Where Brazil lives'], sub: ['Habitantes por estado em 2022', 'People per state in 2022'], source: ['IBGE, Censo 2022', 'IBGE, 2022 Census'],
     make: (e) => ({ cols: [text(e ? 'State' : 'Estado'), text('UF'), text(e ? 'Region' : 'Região'), num(e ? 'People' : 'Habitantes'), num(e ? 'Area km²' : 'Área km²'), num(e ? 'People per km²' : 'Habitantes por km²')], rows: STATES.map(([uf, n, r, p, a]) => [n, uf, e ? REGION_EN[r] : r, +p, +a, Math.round((p / a) * 10) / 10]) }),
