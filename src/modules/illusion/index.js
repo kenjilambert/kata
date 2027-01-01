@@ -1490,10 +1490,15 @@ export const illusionModule = {
       pane.appendChild(createSection(tl('look'), lookEls, { id: 'il-look', lead: S.kind !== 'magnet' }));
 
       // efeitos: valem pra qualquer figura
-      const some = (k, max, start, more) => switchOne('illusion:' + k, { label: tl(k), min: 0, max, unit: '%', def: 0, start }, () => S[k], (v) => (S[k] = v), () => {
+      const some = (k, max, start, more) => switchOne('illusion:' + k, { label: tl(k), min: 0, max, unit: '%', def: 0, start }, () => S[k], (v) => {
+        // rastro de tempo só existe com a figura andando: ligou, ela anda
+        if (k === 'trail' && v > 0 && !S[k] && S.trailMode === 'time' && !S.motion) (S.motion = true), setTimeout(buildSidebar);
+        S[k] = v;
+      }, () => {
         update();
-        // o que depende dele aparece e some junto
-        if (more && S[k] > 0 !== more.on) buildSidebar();
+        // o que depende dele aparece e some junto, sem refazer o painel: puxando
+        // até o zero, o slider sumia debaixo do dedo
+        if (more) more.hidden = !(S[k] > 0);
       });
       const under = (...els) => {
         const box = document.createElement('div');
@@ -1501,14 +1506,14 @@ export const illusionModule = {
         box.append(...els);
         return box;
       };
-      const fxEls = [some('trail', 100, 40, { on: S.trail > 0 })];
-      if (S.trail > 0) fxEls.push(under(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) })))));
-      fxEls.push(some('slices', 100, 50, { on: S.slices > 0 }));
-      if (S.slices > 0)
-        fxEls.push(under(
+      const trailKids = under(seg('trailMode', ['time', 'zoom', 'turn'].map((k) => ({ value: k, label: tl('tm_' + k) }))));
+      const sliceKids = under(
           createStepper({ label: tl('sliceN'), min: 2, max: 48, step: 2, value: S.sliceN, onChange: (v) => ((S.sliceN = v), update()) }).el,
           seg('sliceMix', ['steps', 'mess'].map((k) => ({ value: k, label: tl('sm_' + k) })), { label: 'sliceMix' })
-        ));
+        );
+      trailKids.hidden = !(S.trail > 0);
+      sliceKids.hidden = !(S.slices > 0);
+      const fxEls = [some('trail', 100, 40, trailKids), trailKids, some('slices', 100, 50, sliceKids), sliceKids];
       fxEls.push(some('warp', 600, 120), some('misreg', 500, 120), hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
       pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, always: true, moves: () => S.motion }));

@@ -30,15 +30,21 @@ export function roomOf(o, P, u, S = 1) {
   const share = o.aidSize ?? 0.26;
   const air = 40 * u;
   const T = clamp(19 * u * S, 9 * u, 40 * u);
+  // o painel tem um mínimo pra caber texto: dali até o tamanho de costume a barra
+  // continua andando, em vez de ficar um pedaço dela sem fazer nada
+  const from = (least, full) => {
+    const usual = Math.max(least, full * 0.26);
+    return share >= 0.26 ? Math.max(least, full * share) : least + (usual - least) * Math.max(0, (share - 0.15) / 0.11);
+  };
   let [side, foot] = [null, null];
   const main = { ...P };
   if (o.aid === 'side' || o.aid === 'both') {
-    const w = Math.max(190 * u, P.w * share);
+    const w = from(190 * u, P.w);
     main.w -= w + air;
     side = { x: P.x + P.w - w, y: P.y, w, h: P.h };
   }
   if (o.aid === 'foot' || o.aid === 'both') {
-    const h = Math.max(o.aid === 'both' || !(o.links ?? 4) ? T * 7 : T * 12.5, P.h * share * (o.aid === 'both' ? 0.8 : 1.15));
+    const h = from(o.aid === 'both' || !(o.links ?? 4) ? T * 7 : T * 12.5, P.h * (o.aid === 'both' ? 0.8 : 1.15));
     main.h -= h + air;
     foot = { x: P.x, y: P.y + P.h - h, w: main.w, h };
   }

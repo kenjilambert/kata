@@ -7783,6 +7783,11 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .fx-sw { position: absolute; right: 0; top: -2px; z-index: 1; display: grid; place-items: center end; width: 44px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 .fx-sw:focus-visible, .fx-line:focus-visible, .fx-arrow:focus-visible, .fx-now:focus-visible, .fx-tile:focus-visible, .xy-box:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .ph-param.has-sw { position: relative; }
+/* ligado e desligado: a chave fica na mesma altura da linha, sem descer 2 px */
+@media (min-width: 769px) {
+  .ph-param.has-sw:has(> .control .rs-layer):not(:has(> .rs-dial, > .control-stepper)) { padding-top: 2px; }
+  .ph-param.has-sw:has(> .control .rs-layer):not(:has(> .rs-dial, > .control-stepper)) > .fx-sw { top: 0; }
+}
 .ph-param.is-solo { grid-template-columns: minmax(0, 1fr); }
 .has-sw > .control .rs-layer, .has-sw > .control > .control-label { padding-right: 46px; }
 .has-sw > .control-stepper { padding-right: 46px; }
@@ -7854,6 +7859,7 @@ body.is-figma { padding-bottom: 60px; box-sizing: border-box; }
 .fx-tile.is-on { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 @media (max-width: 768px) {
   .fx-line { min-height: 44px; font-size: 14px; }
+  .fx-line > .fx-pill { translate: 0 2px; } /* mesma altura da chave ligada */
   .fx-arrow, .fx-now { height: 44px; }
   .fx-pick-row { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .fx-tile-row { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }

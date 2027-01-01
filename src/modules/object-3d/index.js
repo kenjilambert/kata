@@ -1608,7 +1608,8 @@ export const objectModule = {
         paintPause();
         moveEls.push(pauseBtn.el);
       }
-      objPane.appendChild(createSection(tl('motion'), moveEls, { id: 'tile-motion', lead: true }));
+      // girando com o mouse não há movimento sozinho pra ajustar: sem seção vazia
+      if (!handActive()) objPane.appendChild(createSection(tl('motion'), moveEls, { id: 'tile-motion', lead: true }));
       // montado (resolvido e inteiro) e mexer à mão: abrem Movimentos
       // no impossível não há peça solta pra montar
       const poseEls = ['scan', 'grow', ...INK_KINDS].includes(S.shape) || (S.shape === 'rubik' && S.puzzle === 'impossible') ? [] : [toggle('assembled', true, () => buildSidebar())];

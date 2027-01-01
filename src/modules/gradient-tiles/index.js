@@ -890,7 +890,7 @@ export const gradientTilesModule = {
       if (G.form === 'mesh') sidebar.appendChild(createSection(tl('knots'), knotEls(), { id: 'gr-knots' }));
       if (!['bars', 'mist'].includes(G.form)) sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
-        pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}` }),
+        pct('balance', -100, 100, { formatValue: (v) => `${v > 0 ? '+' : ''}${v}%` }),
         ...(own || G.form === 'mesh' ? [] : [whole('levels', 1, 12, (v) => (v < 2 ? tl('smooth') : String(v)))]),
         ...(plain ? [] : [some('jitter', 200, 40), pct('minSize', 0, 100), some('empty', 95, 25)]),
         ...(own || G.form === 'mesh' ? [] : [whole('colorLoop', 1, 12)]),

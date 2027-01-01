@@ -78,7 +78,7 @@ export function tabPanel(sidebar, { id, now, onShow }) {
     });
     if (!moved) return;
     onShow(k);
-    sidebar.querySelector(':scope > .hold-room')?.remove();
+    for (const pad of sidebar.querySelectorAll(':scope > .hold-room, :scope > .hold-top')) pad.remove();
     sidebar.scrollTop = 0;
     const sec = secs.find((x) => x.dataset.sectionId === k);
     play(sec, [{ transform: 'translateY(10px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
@@ -169,7 +169,7 @@ function navOf(sidebar) {
     pair?.classList.toggle('is-away', s === 'start' || s === 'end');
     const mine = parts.filter((el) => (el.classList.toggle('is-shown', el.dataset.step === s), el.dataset.step === s));
     if (!moved) return;
-    sidebar.querySelector(':scope > .hold-room')?.remove();
+    for (const pad of sidebar.querySelectorAll(':scope > .hold-room, :scope > .hold-top')) pad.remove();
     sidebar.scrollTop = 0;
     // toda fechada, a primeira abre: quem veio até aqui quer mexer
     const secs = mine.filter((el) => el.classList.contains('control-section'));

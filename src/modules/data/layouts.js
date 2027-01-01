@@ -2761,6 +2761,13 @@ export function layout(q) {
         const over = floor - blockOf(s) - rest < pad * 0.3;
         if (over) s = Math.max(s * 0.4, Math.min(s, (floor - P.y - rest) / blockOf(1)));
       } else if (share) s = Math.min(s, Math.max(30 * u, (H * share - under - small) / blockOf(1)));
+      // acima do que cabe na coluna ele ainda cresce, por cima da imagem, até a borda do papel
+      const ask = ((o.titleSize ?? 1) - 1.4) / 2.1;
+      if (ask > 0) {
+        const wideNow = Math.max(...c.map((t) => wideOf(t, 1)));
+        const most = Math.min((W - pad * 1.2 - (side === 1 ? W - T.x - T.w : T.x)) / wideNow, (floor - P.y - under - small * 2.6) / blockOf(1));
+        if (most > s) s += (most - s) * Math.min(1, ask);
+      }
       const tall = s * lead;
       const block = blockOf(s);
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));

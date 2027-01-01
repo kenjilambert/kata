@@ -19,6 +19,22 @@ const sectionOf = (el) => {
 };
 const seen = (el) => el.isConnected && el.getClientRects().length > 0;
 
+// Chave de um slider: ligada ela mora dentro do controle, desligada vira a linha
+// inteira. São elementos diferentes com o mesmo nome, e pra pessoa é a mesma.
+const plain = (el) => textOf(el).replace(/\s*\(.*$/, '').trim();
+function markSwitch(el) {
+  const row = el.closest('.control') || el;
+  const name = plain(el) || plain(row);
+  const sec = sectionOf(el);
+  const mid = (e) => { const q = (e.querySelector('.fx-pill') || e).getBoundingClientRect(); return q.top + q.height / 2; };
+  let now = el;
+  return { top: mid(el), at: mid, find: () => {
+    if (seen(now)) return now;
+    now = [...document.querySelectorAll(PANEL)].flatMap((p) => [...p.querySelectorAll('.fx-sw, .fx-line')]).find((e) => seen(e) && sectionOf(e) === sec && (plain(e) || plain(e.closest('.control') || e)) === name) ?? now;
+    return seen(now) ? now : null;
+  } };
+}
+
 // o mesmo elemento depois do rebuild: mesma seção, mesmo nome, mesma ordem
 function mark(el, sel) {
   const name = textOf(el);
@@ -68,7 +84,37 @@ function room(box, need) {
     box.addEventListener('scroll', trim, { passive: true });
   }
   // nunca a ponto de deixar o painel só com o vazio
-  pad.style.height = `${Math.min(pad.offsetHeight + need, box.clientHeight * 0.5)}px`;
+  pad.style.height = `${Math.min(pad.offsetHeight + need, box.clientHeight * 0.72)}px`;
+}
+
+// O contrário: o que estava em cima sumiu com o clique e não há rolagem pra
+// devolver. O respiro entra no topo, e só fecha quando o mouse sai do painel.
+function roomTop(box, need) {
+  let pad = box.querySelector(':scope > .hold-top');
+  if (!pad) {
+    pad = document.createElement('div');
+    pad.className = 'hold-top';
+    pad.setAttribute('aria-hidden', 'true');
+    pad.style.cssText = 'flex:none;height:0;margin:0;padding:0';
+    const first = box.querySelector(':scope > .is-shown') || box.firstElementChild;
+    const tall = box.scrollHeight;
+    first ? first.before(pad) : box.append(pad);
+    need -= Math.max(0, box.scrollHeight - tall); // o espaço entre seções já conta
+    box.addEventListener('pointerleave', () => {
+      if (!pad.isConnected) return;
+      const h = pad.offsetHeight;
+      // com rolagem de sobra ele some sem ninguém ver; no topo, fecha devagar
+      if (box.scrollTop >= h) {
+        const to = box.scrollTop - h;
+        pad.remove();
+        return void box.scrollTo({ top: to, behavior: 'instant' });
+      }
+      pad.style.transition = 'height 0.26s ease';
+      pad.style.height = '0px';
+      setTimeout(() => pad.remove(), 300);
+    }, { once: true });
+  }
+  pad.style.height = `${Math.min(pad.offsetHeight + Math.max(0, need), box.clientHeight * 0.5)}px`;
 }
 
 // Abriu uma seção colada na barra azul: o conteúdo nasceria todo atrás dela.
@@ -126,11 +172,13 @@ function settle({ marks, was }) {
     const el = m.find();
     if (!el) continue;
     const box = scrollerOf(el);
-    const off = el.getBoundingClientRect().top - m.top;
+    const off = (m.at ? m.at(el) : el.getBoundingClientRect().top) - m.top;
     if (!box || Math.abs(off) < 1) return;
     const to = box.scrollTop + off;
     const max = box.scrollHeight - box.clientHeight;
     if (to > max + 1) room(box, Math.ceil(to - max));
+    // no celular a folha cresce pra cima de propósito: ali não entra respiro no topo
+    if (to < -1 && !document.body.classList.contains('phone-ui')) roomTop(box, -to);
     // instant: painel com rolagem suave transformaria o acerto em passeio
     box.scrollTo({ top: to, behavior: 'instant' });
     return;
@@ -204,7 +252,7 @@ export function initHoldPlace() {
     const ctl = el.closest('.control');
     const sec = el.closest('.control-section');
     // opção de uma lista some quando a lista fecha: quem fica parado é o controle
-    const marks = el.closest('[role="listbox"]') ? [] : [mark(el, ITEM)];
+    const marks = el.closest('[role="listbox"]') ? [] : [el.matches('.fx-sw, .fx-line') ? markSwitch(el) : mark(el, ITEM)];
     if (ctl && ctl !== el) marks.push(mark(ctl, '.control'));
     const head = sec?.querySelector('.control-section-toggle');
     if (head && head !== el) marks.push(mark(head, '.control-section-toggle'));
@@ -215,7 +263,10 @@ export function initHoldPlace() {
       if (job !== mine) return;
       settle(mine);
       if (box?.isConnected) mine.grew = box.scrollHeight - (box.querySelector(':scope > .hold-room')?.offsetHeight || 0) - tall;
+      // em máquina lenta 700 ms passam em três quadros, e o painel se refazia
+      // depois de solto: vale o que demorar mais, o tempo ou os quadros
       if (performance.now() < mine.until) requestAnimationFrame(tick);
+      else if (mine.until !== Infinity && (mine.calm = (mine.calm || 0) + 1) < 12) requestAnimationFrame(tick);
       else {
         job = null;
         const now = mine.grew > 20 && (marks[0]?.find() || el);

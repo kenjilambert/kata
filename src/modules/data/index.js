@@ -1060,7 +1060,12 @@ export const dataModule = {
         return createSlider({ label, min: 1, max: all.length, step: 1, value: near + 1, onChange: (v) => own('cell', all[v - 1]) }).el;
       }
       const at = Math.log(90 / S.cell) / Math.log(22.5);
-      return createSlider({ label, min: 0, max: 100, step: 1, value: Math.round((100 * (at - a)) / (b - a)), onChange: (v) => own('cell', Math.max(4, +(90 / 22.5 ** (a + ((b - a) * v) / 100)).toFixed(1))) }).el;
+      return createSlider({ label, min: 0, max: 100, step: 1, value: Math.round((100 * (at - a)) / (b - a)), formatValue: (v) => `${v}%`, onChange: (v) => own('cell', Math.max(4, +(90 / 22.5 ** (a + ((b - a) * v) / 100)).toFixed(1))) }).el;
+    };
+    /** Quantos ganham ícone: até onde ainda cabe mais um. */
+    const iconTopSlider = () => {
+      const most = Math.max(2, Math.round(reachNow('iconTop')?.[1] || D.OPTS.iconTop[1]));
+      return whole('iconTop', tl('iconTop'), String, { soft: most > 40, rule: [1, most, 1], get: () => Math.min(opt('iconTop'), most) });
     };
     /** Quantos entram: até onde a tabela tem. */
     const topSlider = () => {
@@ -1368,7 +1373,7 @@ export const dataModule = {
       const amount = [];
       if (S.chart !== 'picto' && hasIcons() && (alive('cell') || iconsOn())) amount.push(cellSlider(true));
       if (iconsOn()) {
-        if (opt('icons') === 'over' || CHARTS[S.chart].lit) amount.unshift(whole('iconTop', tl('iconTop'), String, { soft: true }));
+        if (opt('icons') === 'over' || CHARTS[S.chart].lit) amount.unshift(iconTopSlider());
         amount.push(slide('iconSize', tl('iconSize'), { soft: true }));
         if (opt('icons') === 'over' || CHARTS[S.chart].lit) amount.push(choose('iconC', tl('iconC'), D.OPTS.iconC.map((v) => ({ value: v, label: tl('iC_' + v) }))));
         if (swaps && p.hits) amount.push(tabs(tl('iconsWhere'), opt('icons'), ['swap', 'over'].map((v) => ({ value: v, label: tl('ic_' + v) })), (v) => (history.record(), set('icons', v), buildSidebar())));
@@ -1852,8 +1857,11 @@ export const dataModule = {
           get: () => n,
           put: (v) => {
             const was = n > 0;
-            if (where === 'none' && v) { for (const p of PANELS) S.opts['aid' + p] = false; S.opts.aid = ratioNow() < 0.9 ? 'foot' : 'side'; }
+            // lido na hora: arrastando de zero pra cima sem soltar, o painel ainda não foi refeito
+            if (opt('aid') === 'none' && v) { for (const p of PANELS) S.opts['aid' + p] = false; S.opts.aid = ratioNow() < 0.9 ? 'foot' : 'side'; }
             if (own) S.opts.linkBy = 'high';
+            // zerou, e nenhum painel está ligado: o espaço que eles pediram volta pra imagem
+            if (!v && opt('aid') !== 'none' && !PANELS.some((p) => opt('aid' + p))) S.opts.aid = 'none';
             set('links', v);
             if (was !== v > 0 || own || where === 'none') buildSidebarSoon();
           },
@@ -1867,7 +1875,10 @@ export const dataModule = {
           flip('linkBar', tl('linkBar')), flip('linkRank', tl('linkRank')),
           flip('aidNet', tl('aidNet')), flip('aidCross', tl('aidCross')),
         ]),
-      ], () => (n ? String(n) : tl('none'))));
+      ], () => {
+        const many = opt('aid') === 'none' ? 0 : opt('linkBy') === 'own' ? (S.opts.linkOwn || []).length : opt('links');
+        return many ? String(many) : tl('none');
+      }));
       return els;
     }
     // ---- câmera e 3D

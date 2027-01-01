@@ -298,7 +298,7 @@ function mountSheet(panel, id) {
       clearTimeout(calm);
       calm = setTimeout(() => {
         if (tuning) return wait();
-        panel.querySelector(':scope > .hold-room')?.remove();
+        for (const pad of panel.querySelectorAll(':scope > .hold-room, :scope > .hold-top')) pad.remove();
         sheet.style.height = '';
         const low = sheet.offsetHeight;
         slide(tallNow, low);
@@ -343,7 +343,7 @@ function mountSheet(panel, id) {
     if (next && next !== last) sheet.classList.remove('is-tall');
     if (next) last = next;
     // o respiro era da aba que estava aberta (holdPlace.js)
-    if (next !== open) panel.querySelector(':scope > .hold-room')?.remove();
+    if (next !== open) for (const pad of panel.querySelectorAll(':scope > .hold-room, :scope > .hold-top')) pad.remove();
     open = next;
     sheet.classList.toggle('is-shut', !open);
     sheet.classList.toggle('is-save', open === 'save');
