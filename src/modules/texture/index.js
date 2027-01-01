@@ -45,7 +45,7 @@ import { createMyPresets } from '../../ui/myPresets.js';
 import { createDock } from '../../ui/dock.js';
 import { createTextureEngine, canTile } from './engine.js';
 import { inkCount } from './ink.js';
-import { createTryOn, tryState, MIXES, SCENES } from './tryOn.js';
+import { createTryOn, tryState, MIXES, SCENES, paperFor } from './tryOn.js';
 import { isVideoFile } from './video.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { showWhile } from '../../ui/loader.js';
@@ -485,7 +485,7 @@ export const textureModule = {
       if (!S.bw) return pal;
       const two = S.bwPaper === 'black' ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'];
       // na casa cheia o fundo também é uma das tintas
-      return { ...pal, bg: two[0], colors: S.solid && ['tone', 'dither'].includes(S.mode) ? [...two] : [two[1]] };
+      return { ...pal, bg: two[0], colors: S.solid && S.mode === 'tone' ? [...two] : [two[1]] };
     };
     const seesThrough = () => (tryState.on ? tryState.clear : isClear() && !isSolid());
     function update() {
@@ -500,6 +500,10 @@ export const textureModule = {
         palette: paletteNow(),
         // no teste, menor que o quadro ela repete: a emenda fecha só ali
         tile: S.tile || (tryState.on && tryState.size < 100),
+        // em duas cores o dither já ocupa tudo
+        solid: S.solid && !(S.bw && S.mode === 'dither'),
+        // fundo preto é o mesmo desenho em branco, não o negativo (os outros estilos já fazem isso sozinhos)
+        invert: S.bw && S.bwPaper === 'black' && (['grit', 'ink'].includes(S.mode) || (S.mode === 'tone' && S.solid)) ? !S.invert : S.invert,
         wear: S.worn ? S.wear : 0,
         wearSize: S.wearSize * scaleK,
         seeThrough: seesThrough(),
@@ -829,7 +833,13 @@ export const textureModule = {
     const slider = (key, min, max, step, fmt = (v) => `${v}%`) =>
       createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], soft: max > 200, formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
     const toggle = (key, rebuild = false) =>
-      createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => ((S[key] = v), update(), rebuild && buildSidebar()) }).el;
+      createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => {
+        S[key] = v;
+        // com o teste ligado, a tinta já nasce do lado que aparece
+        if (key === 'bw' && v && tryState.on) S.bwPaper = paperFor(tryState.mix) || S.bwPaper;
+        update();
+        if (rebuild) buildSidebar();
+      } }).el;
 
     // fonte que é da pessoa: Sorte e preset não trocam
     const own = () => S.source === 'image' || S.source === 'video' || S.source === 'camera';
@@ -1292,7 +1302,9 @@ export const textureModule = {
       sidebar.appendChild(createSection(tl('motion'), motEls, { id: 'tx-motion', lead: true }));
       // testar: a textura por cima de outra imagem
       const V = tryState;
-      const show = (rebuild = true) => ((V.on = true), (V.seam = 0), update(), rebuild && buildSidebar());
+      // devolve se trocou: aí o painel de Cores também precisa mostrar
+      const inkShows = () => S.bw && S.bwPaper !== (paperFor(V.mix) || S.bwPaper) && !!(S.bwPaper = paperFor(V.mix));
+      const show = (rebuild = true) => (inkShows(), (V.on = true), (V.seam = 0), update(), rebuild && buildSidebar());
       const tryEls = [createToggleSwitch({ label: tl('tryOn'), value: V.on, onChange: (v) => (v ? (tryOn.pick(V.scene), show()) : ((V.on = false), update(), buildSidebar())) }).el];
       const own2 = document.createElement('input');
       Object.assign(own2, { type: 'file', accept: 'image/*', hidden: true });
@@ -1336,7 +1348,7 @@ export const textureModule = {
             label: tl('tryMix'),
             options: MIXES.map((v) => ({ value: v, label: v === 'source-over' ? 'Normal' : v[0].toUpperCase() + v.slice(1).replace('-', ' ') })),
             value: V.mix,
-            onChange: (v) => ((V.mix = v), update()),
+            onChange: (v) => ((V.mix = v), inkShows() ? (update(), buildSidebar()) : update()),
           }).el,
           createSlider({ label: tl('tryOpacity'), min: 0, max: 100, step: 1, value: V.opacity, def: 100, formatValue: (v) => `${v}%`, onChange: (v) => ((V.opacity = v), update()) }).el,
           createSlider({

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { GRIT_NOISES, NO_TILE } from '../src/modules/texture/grit.js';
 import { canTile, duoOf } from '../src/modules/texture/engine.js';
 import { lattice } from '../src/modules/texture/ink.js';
-import { coverBox, copies, MIXES, SCENES } from '../src/modules/texture/tryOn.js';
+import { coverBox, copies, MIXES, SCENES, paperFor } from '../src/modules/texture/tryOn.js';
 
 test('materiais novos: número próprio, sem pular nenhum', () => {
   const n = Object.values(GRIT_NOISES);
@@ -62,4 +62,10 @@ test('todo pronto de Textura nasce parado e mora num grupo', () => {
     assert.equal(groups.filter((g) => g === p.id).length, 1, p.id);
   }
   assert.equal(groups.length, list.length);
+});
+
+test('preto e branco: a tinta sempre aparece no blend escolhido', () => {
+  assert.equal(paperFor('screen'), 'black');
+  assert.equal(paperFor('multiply'), 'white');
+  assert.equal(paperFor('overlay'), '');
 });

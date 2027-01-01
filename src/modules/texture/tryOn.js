@@ -4,6 +4,9 @@
 /** As misturas do canvas, na ordem de quem mais usa textura. */
 export const MIXES = ['multiply', 'screen', 'overlay', 'soft-light', 'hard-light', 'color-burn', 'color-dodge', 'darken', 'lighten', 'difference', 'luminosity', 'source-over'];
 
+/** Em preto e branco, a tinta que aparece em cada blend: clarear pede branca, escurecer pede preta. */
+export const paperFor = (mix) => (['screen', 'color-dodge', 'lighten', 'difference'].includes(mix) ? 'black' : ['multiply', 'color-burn', 'darken'].includes(mix) ? 'white' : '');
+
 const STUDIO = '/src/modules/studio/samples/';
 const WORKS = '/sobre/arte/';
 /** Imagens do próprio Kata pra testar em cima. */
