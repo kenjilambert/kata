@@ -18,7 +18,7 @@ export const groupOfLook = (id) => LOOK_GROUPS.find(([, l]) => l.includes(id))?.
 
 /** [id, português, inglês, { chart, theme, fill, cell, opts, fx, space }] */
 export const VISUALS = [
-  ['sun', 'Anel de sol', 'Ring of sun', { chart: 'cosmos', theme: 'ameixa', opts: { cover: 'foot', form: 'disc', tall: 1.8, lean: 40, spin: 24, blur: 1.4 }, fx: { fChroma: 200, fGlow: 22, fHalo: 40, fStar: 30, fGrain: 24 } }],
+  ['sun', 'Anel de luz', 'Ring of light', { chart: 'cosmos', theme: 'ameixa', opts: { cover: 'foot', form: 'disc', tall: 1.8, lean: 40, spin: 24, blur: 1.4 }, fx: { fChroma: 200, fGlow: 22, fHalo: 40, fStar: 30, fGrain: 24 } }],
   ['acid', 'Ácido', 'Acid', { chart: 'film', theme: 'ameixa', opts: { cover: 'foot', axis: false, bands: 7 }, fx: { fLiquid: 300, fLiquidN: 130, fChroma: 420, fGlow: 50, fHalo: 70, fGrain: 30 } }],
   ['dust', 'Virando pó', 'Turning to dust', { chart: 'cosmos', sample: 'states', theme: 'fachada', opts: { cover: 'foot', form: 'groups', colorBy: 'group' }, fx: { fMelting: 190, fMeltingN: 2, fChroma: 90, fGlow: 24, fGrain: 18 } }],
   ['rain', 'Escorrido', 'Dripping', { chart: 'cosmos', theme: 'jacquard', opts: { cover: 'top', form: 'disc', lean: 62, tall: 1.4, axis: false }, fx: { fSmear: 97, fSmearN: 170, fSmearTurn: -90, fStar: 24, fGlow: 24, fChroma: 90, fGrain: 26 } }],

@@ -322,3 +322,15 @@ test('no mapa de voos, o maior e o menor são a distância, nunca a latitude', (
   const said = r.marks.filter((m) => m.k === 'text').map((m) => m.t).join(' ');
   assert.ok(!/Latitude|Longitude/.test(said), said);
 });
+test('todo visual pronto abre com um exemplo que existe, e nenhum fica com o dado antigo', async () => {
+  const { ODDITIES: O, funOfLooks } = await import('../src/modules/data/oddities.js');
+  const fun = funOfLooks(VISUALS, CHARTS);
+  for (const [id] of VISUALS) assert.ok(O[fun[id]], id + ' ' + fun[id]);
+  assert.ok(new Set(Object.values(fun)).size >= 15);
+});
+test('capa: perna de letra não encosta na letra alta da linha de baixo', () => {
+  const rows = (title) => layout({ table: sampleTable('states', 'pt'), chart: 'bars', opts: { cover: 'foot' }, map: {}, W: 400, H: 620, n: 3, ramp: [2, 1, 0], colors: ['#f4efe4', '#d8301c', '#2546d8'], lang: 'pt', measure, title, sub: 'x', source: 'y' }).marks.filter((m) => m.role === 'title');
+  const lead = (r) => (r[1].y - r[0].y) / r[0].s;
+  const [tight, loose] = [rows('Oxo\nolho'), rows('Ayy\nlll')];
+  assert.ok(loose.length > 1 && tight.length > 1 && lead(loose) > lead(tight));
+});

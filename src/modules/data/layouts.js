@@ -2422,6 +2422,18 @@ const noteJa = (t) => {
   for (const [re, go] of NOTE_JA) if (re.test(t)) return t.replace(re, (_, ...a) => go(...a));
   return t;
 };
+const LEG = /[gjpqyçQ,;]/;
+const TALL = /[^acemnopqrsuvwxyzgç.,\-\s]/;
+/** Alguma perna de letra encosta numa letra alta da linha seguinte? */
+function legsHit(lines, wide, align) {
+  const all = lines.map((t) => wide(t));
+  const most = Math.max(...all);
+  const spots = (t, i, re) => {
+    const x0 = align === 'r' ? most - all[i] : align === 'c' ? (most - all[i]) / 2 : 0;
+    return [...t].map((ch, k) => re.test(ch) && [x0 + wide(t.slice(0, k)), x0 + wide(t.slice(0, k) + ch)]).filter(Boolean);
+  };
+  return lines.slice(1).some((t, i) => spots(lines[i], i, LEG).some(([a, b]) => spots(t, i + 1, TALL).some(([c, d]) => a < d + 2 && c < b + 2)));
+}
 function factsOf(table, q, o, fmt, day, lang) {
   const key = JSON.stringify([q.map, o.agg, lang, q.ja, q.prefix, q.suffix]);
   const was = FACTS.get(table);
@@ -2436,12 +2448,13 @@ function factsOf(table, q, o, fmt, day, lang) {
     const v = s.vals[r];
     if (v == null) return;
     n++;
-    const at = `${day(String(name))}${f.series.length > 1 ? ' ' + (s.name.length < 12 ? s.name.replace(/ /g, '\u00a0') : s.name) : ''}`; // "4 dez" não quebra no meio
-    if (!hi || v > hi.v) hi = { v, at };
-    if (!lo || v < lo.v) lo = { v, at };
+    const who = day(String(name));
+    const at = `${who}${f.series.length > 1 ? ' ' + (s.name.length < 12 ? s.name.replace(/ /g, '\u00a0') : s.name) : ''}`; // "4 dez" não quebra no meio
+    if (!hi || v > hi.v) hi = { v, at, who };
+    if (!lo || v < lo.v) lo = { v, at, who };
   }));
   const en = lang === 'en';
-  const list = n && q.ja ? [`${n.toLocaleString('ja-JP')}件`, [`最大: ${fmt(hi.v)}`, hi.at], [`最小: ${fmt(lo.v)}`, lo.at]] : n ? [`${n.toLocaleString(en ? 'en-US' : 'pt-BR')} ${en ? 'values' : 'valores'}`, [`${en ? 'Highest' : 'Maior'}: ${fmt(hi.v)}`, hi.at], [`${en ? 'Lowest' : 'Menor'}: ${fmt(lo.v)}`, lo.at]] : [];
+  const list = n && q.ja ? [`${n.toLocaleString('ja-JP')}件`, [`最大: ${fmt(hi.v)}`, hi.at, hi.who], [`最小: ${fmt(lo.v)}`, lo.at, lo.who]] : n ? [`${n.toLocaleString(en ? 'en-US' : 'pt-BR')} ${en ? 'values' : 'valores'}`, [`${en ? 'Highest' : 'Maior'}: ${fmt(hi.v)}`, hi.at, hi.who], [`${en ? 'Lowest' : 'Menor'}: ${fmt(lo.v)}`, lo.at, lo.who]] : [];
   FACTS.set(table, { key, list });
   return list;
 }
@@ -2725,7 +2738,9 @@ export function layout(q) {
       // crédito que não cabe na coluna ganha a linha inteira embaixo, em vez de sair cortado
       const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, subS, o.subWeight, slim, 2, 'sub').at(-1).endsWith('…')));
       const under = big * (wide ? 9.2 : below ? 6.4 : 5.3) + more3;
-      const blockOf = (z) => (c.length * 0.86 * o.titleLead + 0.06) * z;
+      // linhas bem juntas, a não ser que a perna de uma letra (g, p, y) caia em cima de uma letra alta da linha de baixo
+      const lead = (legsHit(c, (t) => m(t, 100, titleW, 'title'), o.align) ? 1 : 0.86) * o.titleLead;
+      const blockOf = (z) => (c.length * lead + 0.06) * z;
       const floor = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
       if (wide) {
         // tela baixa: título de várias linhas empurrava os dados e a legenda pra fora do papel
@@ -2733,7 +2748,7 @@ export function layout(q) {
         const over = floor - blockOf(s) - rest < pad * 0.3;
         if (over) s = Math.max(s * 0.4, Math.min(s, (floor - P.y - rest) / blockOf(1)));
       } else if (share) s = Math.min(s, Math.max(30 * u, (H * share - under - small) / blockOf(1)));
-      const tall = s * 0.86 * o.titleLead;
+      const tall = s * lead;
       const block = blockOf(s);
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
       const row = (y0) => {
@@ -2749,7 +2764,12 @@ export function layout(q) {
           add({ k: 'text', role: 'source', x: T.x, y: y0 + big * 4.25 + more3, t: wrap(q.source, small, 500, P.w, 1)[0], s: small, w: 500, al: 'l', b: 't', c: 'soft', head: true });
           own = [];
         }
-        cells.forEach((t, i) => (Array.isArray(t) ? [t[0], ...wrap(t[1], factS, o.factWeight, each - small * 0.8, 2, 'fact')] : wrap(t, i ? factS : subS, i ? o.factWeight : o.subWeight, ((i ? each : first) - small * 0.8) * (i ? 1 : o.subWide), own.length ? 2 : Math.max(3, o.subLines), i ? 'fact' : 'sub').concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0) + (i || o.subAlign === 'auto' ? 0 : (first - small * 0.8) * subSide), y: y0 + (wide && i > 1 ? big * 4.2 + more3 : 0) + j * (i ? factS : subS * o.subLead) * 1.25, t: l, s: i ? factS : subS, w: i ? 600 : 500, al: i || o.subAlign === 'auto' ? 'l' : o.subAlign, b: 't', c: i ? 'fg' : 'soft', head: true })));
+        // nome e série não couberam nas duas linhas: fica só o nome, inteiro
+        const told = (t) => {
+          const both = wrap(t[1], factS, o.factWeight, each - small * 0.8, 2, 'fact');
+          return both.at(-1)?.endsWith('…') && t[2] && t[2] !== t[1] ? wrap(t[2], factS, o.factWeight, each - small * 0.8, 2, 'fact') : both;
+        };
+        cells.forEach((t, i) => (Array.isArray(t) ? [t[0], ...told(t)] : wrap(t, i ? factS : subS, i ? o.factWeight : o.subWeight, ((i ? each : first) - small * 0.8) * (i ? 1 : o.subWide), own.length ? 2 : Math.max(3, o.subLines), i ? 'fact' : 'sub').concat(i ? [] : own)).forEach((l, j) => add({ k: 'text', role: i ? 'micro' : 'sub', x: T.x + (wide ? (i % 2) * each : i ? first + (i - 1) * each : 0) + (i || o.subAlign === 'auto' ? 0 : (first - small * 0.8) * subSide), y: y0 + (wide && i > 1 ? big * 4.2 + more3 : 0) + j * (i ? factS : subS * o.subLead) * 1.25, t: l, s: i ? factS : subS, w: i ? 600 : 500, al: i || o.subAlign === 'auto' ? 'l' : o.subAlign, b: 't', c: i ? 'fg' : 'soft', head: true })));
       };
       if (wide) {
         const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);

@@ -66,7 +66,7 @@ import { idleOf, partsNow, LOOK } from './matters.js';
 import { tuneInk } from './fine.js';
 import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
-import { ODDITIES, funOf } from './oddities.js';
+import { ODDITIES, funOf, funOfLooks } from './oddities.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
 import { rolesOf, frameOf, areaOfTime } from './frame.js';
 import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
@@ -82,7 +82,9 @@ const RATE = /pre[çc]o|price|m[ée]di[ao]|average|\bavg\b|\bmean\b|percent|porc
 const LIGHTS = new Set(['glow', 'blur', 'split', 'shine', 'tint', 'sheer', 'focus']); // nas peças de luz, isto é luz e não forma
 const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shapeForms', 'customShapes', 'customShapeCounter'];
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
-let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
+// os visuais prontos abrem com os mesmos assuntos
+const FUN_LOOK = funOfLooks(VISUALS, CHARTS);
+let S = Object.assign(wear(D.fresh(), 'sun'), { sample: FUN_LOOK.sun });
 // no computador o primeiro grupo de cada aba já vem aberto; no celular a lista cabe inteira na folha
 let open = { tab: '', pick: 'looks', text: 'title', item: false, family: 'flat', looks: null, folds: new Set(innerWidth > 768 ? ['d-table', 'l-cam', 'l-head', 'e-light'] : []), filters: false }; // o que está aberto no painel: não é da peça
 let mounted = null;
@@ -1142,7 +1144,7 @@ export const dataModule = {
       for (const [id, pt, en, v] of ids.map((k) => VISUALS.find(([x]) => x === k))) {
         const b = make('button', 'da-tile' + (S.look === id ? ' is-on' : ''));
         b.setAttribute('aria-pressed', String(S.look === id));
-        const sample = v.sample || CHARTS[v.chart].sample;
+        const sample = FUN_LOOK[id];
         const [bg, colors] = looksMine ? colorsNow() : themeColors(v.theme);
         const key = 'visual' + JSON.stringify([id, bg, colors, S.data ? [S.data.length, S.data.slice(0, 300), S.map, S.prep] : 0, getLang()]);
         const had = thumbs.get(key);

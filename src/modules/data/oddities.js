@@ -1,4 +1,5 @@
 // Exemplos absurdos, todos de fonte pública e conferidos nela em 31/12/2026.
+import { party, driveway } from './hours.js';
 const text = (name) => ({ name, type: 'text' });
 const num = (name) => ({ name, type: 'num' });
 const date = (name) => ({ name, type: 'date' });
@@ -67,6 +68,8 @@ const DAYS = [['Domingo', 'Sunday'], ['Segunda', 'Monday'], ['Terça', 'Tuesday'
 const grid = (t) => t.split('|').map((r) => r.split(',').map(Number));
 export const PARTY_WEEK = grid('9183,7052,4214,3193,2352,1872,1488,1316,1235,1146,1236,1310,1519,1555,1742,1909,2019,2133,2529,2923,3470,4105,5047,4403|3555,1996,1202,1095,1037,1002,932,928,1008,972,941,973,1015,1054,1049,1121,1180,1338,1406,1481,1609,1824,2375,2018|1605,1125,806,743,636,629,577,539,454,451,706,812,920,1022,1113,1243,1274,1322,1577,1781,1987,2109,2480,2367|2165,1442,1141,949,775,742,725,713,808,843,1055,1137,1170,1180,1196,1247,1316,1411,1523,1620,1755,1910,2579,2372|1906,1508,1267,970,868,765,722,797,828,687,702,826,875,805,874,923,1052,1264,1376,1605,1913,2176,2941,2817|2231,1539,1113,924,772,773,825,799,769,840,1032,1153,1231,1256,1245,1249,1441,1462,1767,2100,2533,3263,4982,5696|5090,3674,2558,1834,1516,1182,1031,966,960,991,1016,1100,1231,1447,1554,1713,1926,2111,2432,3011,3994,5814,9303,10090');
 export const PARTY_YEAR = grid('2934,2740,2377,2280,2147,2120,2093,1958,1839,1644,2028,2168,2264,2178,2281,2210,2300,2407,2381,2553,2541,2530,3111,3049|1357,885,531,425,329,242,174,182,173,198,211,239,268,357,464,525,481,507,614,751,874,1041,1469,1459|1469,1022,685,582,440,342,288,271,275,310,342,305,324,312,331,343,432,522,608,645,762,1016,1442,1606|1624,1068,688,453,286,197,129,136,145,138,168,191,245,328,399,349,471,449,640,695,897,1226,1811,1820|2087,1440,771,461,356,217,163,146,175,174,217,263,244,317,291,388,477,549,738,969,1262,1835,2968,2852|2138,1365,736,441,293,168,138,146,129,177,163,171,208,243,261,318,352,469,639,746,1171,1708,2639,2415|2087,1334,779,489,303,170,139,125,113,137,138,112,169,217,277,343,363,388,512,692,1062,1591,2248,2202|2263,1561,905,551,340,242,198,153,150,173,190,227,307,378,356,451,553,547,734,886,1400,1885,2971,2987|2152,1449,951,679,454,384,291,287,252,340,400,479,655,710,705,800,941,974,1031,1320,1506,1736,2531,2478|2880,1868,1174,776,690,638,547,565,631,721,824,918,1021,1075,1098,1208,1248,1376,1589,1859,2176,2546,3296,3391|2228,1655,948,842,794,654,608,608,582,580,702,815,879,844,815,910,1004,1107,1298,1516,1739,1932,2555,2731|2516,1949,1756,1729,1524,1591,1532,1481,1598,1338,1305,1423,1377,1360,1495,1560,1586,1746,1826,1889,1871,2155,2666,2773');
+const dayOf2025 = (i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+const fourWeeks = (all) => all.map((r, i) => [dayOf2025(i), ...r.map((_, h) => Math.round(Array.from({ length: 28 }, (_, k) => all[(i + k - 14 + 365) % 365][h]).reduce((a, b) => a + b) / 2.8) / 10)]);
 const hours = (e) => Array.from({ length: 24 }, (_, h) => num(e ? `${h}:00` : `${h}h`));
 /** Distância em km entre dois pontos da Terra. */
 const apart = ([a, b], [c, d]) => {
@@ -155,12 +158,28 @@ export const ODDITIES = {
     make: (e, ja) => ({ cols: [text(e ? 'Country' : 'País'), text(e ? 'Continent' : 'Continente'), num(e ? 'Sheep per person' : 'Ovelhas por pessoa'), num(e ? 'Sheep' : 'Ovelhas')], rows: SHEEP.split(' ').map((t) => t.split(':')).map(([t, n]) => [country(t.slice(0, 2), e, ja), PARTS[+t[2]][e], +t.slice(3), +n]) }),
   },
   solitude: {
-    name: ['Saindo da Solidão', 'Leaving Loneliness'], title: ['Saindo da Solidão', 'Leaving Loneliness'], sub: ['Distância de Solidão, em Pernambuco, até outras cidades de nome estranho', 'Distance from Solidão, a town called Loneliness, to other oddly named towns'], source: ['Calculado com dados do IBGE', 'Worked out with IBGE data'],
+    name: ['Saindo da Solidão', 'Leaving Loneliness'], title: ['Saindo da Solidão', 'Leaving Loneliness'], sub: ['Distância de Solidão, PE, até cidades de nome estranho', 'Distance from a town called Loneliness to other odd names'], source: ['Calculado com dados do IBGE', 'Worked out with IBGE data'],
     make: (e) => ({ cols: [text(e ? 'Town' : 'Cidade'), num('Latitude'), num('Longitude'), num(e ? 'Distance km' : 'Distância km')], rows: SOLITUDE.map(([n, a, b]) => [n, +a, +b, apart([+SOLITUDE[0][1], +SOLITUDE[0][2]], [+a, +b])]) }),
   },
   boroughs: {
     name: ['Ratos por bairro', 'Rats by borough'], title: ['Rato gosta de verão', 'Rats like summer'], sub: ['Chamados por causa de rato em Nova York, mês a mês em 2025', 'Calls about rats in New York, month by month in 2025'], source: ['NYC Open Data, 311', 'NYC Open Data, 311'],
     make: (e) => ({ cols: [text(e ? 'Borough' : 'Bairro'), ...MONTHS[e].map(num)], rows: BOROUGHS.map(([n, v]) => [n, ...v.split(',').map(Number)]) }),
+  },
+  partyhours: {
+    name: ['Festa do vizinho, hora a hora', "The neighbor's party, hour by hour"], title: ['8.760 horas de festa', '8,760 hours of party'], sub: ['Reclamações de festa em Nova York, hora a hora em 2025', 'Party complaints in New York, hour by hour in 2025'], source: ['NYC Open Data, 311', 'NYC Open Data, 311'],
+    make: (e) => ({ cols: [date(e ? 'Day' : 'Dia'), ...hours(e)], rows: party().map((r, i) => [dayOf2025(i), ...r]) }),
+  },
+  partymean: {
+    name: ['Festa do vizinho, média', "The neighbor's party, average"], title: ['A madrugada é do vizinho', 'The night belongs to the neighbor'], sub: ['Reclamações de festa em Nova York, média de 4 semanas', 'Party complaints in New York, 4-week average'], source: ['NYC Open Data, 311, 2025', 'NYC Open Data, 311, 2025'],
+    make: (e) => ({ cols: [date(e ? 'Day' : 'Dia'), ...hours(e)], rows: fourWeeks(party()) }),
+  },
+  drivemean: {
+    name: ['Carro na garagem dos outros, média', 'Blocked driveways, average'], title: ['Pico de raiva na garagem', 'Peak driveway rage'], sub: ['Garagens bloqueadas em Nova York, média de 4 semanas', 'Blocked driveways in New York, 4-week average'], source: ['NYC Open Data, 311, 2025', 'NYC Open Data, 311, 2025'],
+    make: (e) => ({ cols: [date(e ? 'Day' : 'Dia'), ...hours(e)], rows: fourWeeks(driveway()) }),
+  },
+  driveway: {
+    name: ['Carro na garagem dos outros', 'Blocked driveways'], title: ['Tem um carro na minha garagem', 'Someone blocked my driveway'], sub: ['Garagens bloqueadas em Nova York, hora a hora em 2025', 'Blocked driveways in New York, hour by hour in 2025'], source: ['NYC Open Data, 311', 'NYC Open Data, 311'],
+    make: (e) => ({ cols: [date(e ? 'Day' : 'Dia'), ...hours(e)], rows: driveway().map((r, i) => [dayOf2025(i), ...r]) }),
   },
   partyweek: {
     name: ['Festa do vizinho, na semana', "The neighbor's party, by weekday"], title: ['Abaixa esse som', 'Turn it down'], sub: ['Reclamações de festa e música alta em Nova York, por dia e hora', 'Complaints about loud music and parties in New York, by day and hour'], source: ['NYC Open Data, 311, 2025', 'NYC Open Data, 311, 2025'],
@@ -182,7 +201,7 @@ export const ODDITIES = {
 
 // quais servem no lugar de cada tabela comum: o formato é o mesmo, muda o assunto
 const FUN = {
-  world: ['partyyear', 'squirrels', 'partyweek'], sun: ['partyyear'], cities: ['partyweek', 'boroughs', 'idols'], states: ['hens', 'oops', 'giants', 'towns', 'bigfoot'],
+  world: ['partyyear', 'squirrels', 'partyweek'], sun: ['partyhours', 'driveway'], cities: ['partyweek', 'boroughs', 'idols'], states: ['hens', 'oops', 'giants', 'towns', 'bigfoot'],
   months: ['idols'], planets: ['hens', 'towns'], moon: ['rats'], primes: ['rats', 'sleep'], apollo: ['pumpkins', 'giants'], letters: ['furs', 'lost'], countries: ['sheep', 'phones'], places: ['solitude'],
 };
 // onde o assunto ajuda a entender pra que o gráfico serve
@@ -192,6 +211,12 @@ const BEST = {
   pie: 'furs', donut: 'oops', treemap: 'oops', bubbles: 'bigfoot', bars: 'sleep', full: 'sleep', histogram: 'sleep', line: 'idols', river: 'idols', area: 'rats', calendar: 'rats',
   steps: 'giants', picto: 'giants', waffle: 'giants', funnel: 'giants', events: 'pumpkins', number: 'hens', rings: 'hens', columns: 'hotdogs', lollipop: 'towns', heat: 'squirrels',
 };
+// escolhidos olhando um por um
+const LOOK = {
+  stain: 'herd', range: 'boroughs', signal: 'squirrels', silk: 'boroughs', weave: 'boroughs', melt: 'boroughs', lens: 'herd', glow: 'hens', nebula: 'herd', fold: 'partyweek', downtown: 'boroughs',
+  paint: 'squirrels', pour: 'squirrels', tartan: 'boroughs', burst: 'partyyear',
+  sun: 'drivemean', rain: 'drivemean', orb: 'drivemean', tide: 'driveway', ink: 'herd', tunnel: 'partymean', river: 'partymean', press: 'partymean',
+};
 /** A tabela de exemplo de cada gráfico, na ordem da lista: vizinhos não repetem o assunto. */
 export function funOf(charts) {
   const at = {};
@@ -200,5 +225,17 @@ export function funOf(charts) {
     if (!l) return [id, BEST[id] || sample];
     at[sample] = (at[sample] ?? -1) + 1;
     return [id, BEST[id] || l[at[sample] % l.length]];
+  }));
+}
+/** O mesmo pros visuais prontos: cada um leva um assunto que cabe no formato de tabela em que foi desenhado. */
+export function funOfLooks(looks, charts) {
+  const at = {};
+  return Object.fromEntries(looks.map(([id, , , v]) => {
+    const base = v.sample || charts[v.chart].sample;
+    const l = FUN[base];
+    const own = LOOK[id] || (v.sample ? null : BEST[v.chart]);
+    if (own || !l) return [id, own || base];
+    at[base] = (at[base] ?? -1) + 1;
+    return [id, l[at[base] % l.length]];
   }));
 }
