@@ -3,6 +3,32 @@
 import { getLang, pick } from '../../core/i18n.js';
 
 export const PIECES = {
+  // clássicos
+  radar: {levels:['Teias','Grid rings',0,12],weight:['Tamanho dos pontos','Dot size',0,4],sheer:['Opacidade da área','Area opacity',0,2.2],spin:['Girar','Rotate',0,360]},
+  layers: {gap:['Espaço entre as camadas','Space between layers',0,0.9],sheer:['Opacidade','Opacity',0.1,1]},
+  river: {gap:['Espaço entre as camadas','Space between layers',0,0.9],sheer:['Opacidade','Opacity',0.1,1]},
+  calendar: {weight:['Tamanho do dia','Day size',0.2,1.2],tall:['Espaço entre as fileiras','Space between rows',0.4,5]},
+  events: {weight:['Tamanho dos eventos','Event size',0.1,3],tall:['Altura das hastes','Stem height',0.3,2],sheer:['Opacidade','Opacity',0.1,1]},
+  flow: {gap:['Espaço entre as barras','Space between bars',0,0.9],weight:['Largura das barras','Bar width',0.1,5],bend:['Curva dos fios','Thread curve',0,1.6],sheer:['Opacidade dos fios','Thread opacity',0.1,1]},
+  network: {weight:['Grossura dos fios','Thread thickness',0.1,5],tall:['Tamanho dos pontos','Dot size',0.2,2.5],bend:['Curva dos fios','Thread curve',-1.5,1.5],sheer:['Opacidade dos fios','Thread opacity',0.05,1]},
+  arcs: {weight:['Grossura dos fios','Thread thickness',0.1,5],tall:['Tamanho dos pontos','Dot size',0.2,2.5],bend:['Altura dos arcos','Arc height',0.1,1],sheer:['Opacidade dos fios','Thread opacity',0.05,1]},
+  parallel: {weight:['Grossura das linhas','Line thickness',0.1,6],sheer:['Opacidade das linhas','Line opacity',0.05,1]},
+  number: {weight:['Tamanho do número','Number size',0.3,1],tall:['Altura da barra','Bar height',0,1]},
+  venn: {weight:['Tamanho dos círculos','Circle size',0.3,1],sheer:['Opacidade','Opacity',0.1,1],tall:['Tamanho dos números','Number size',0.5,2.5],spin:['Girar','Rotate',0,360]},
+  necklace: {hole:['Furo','Hole',0,0.8],levels:['Voltas','Rings',0,16],weight:['Tamanho das contas','Bead size',0.3,1.5]},
+  beads: {weight:['Tamanho das contas','Bead size',0.1,2.5],sheer:['Opacidade','Opacity',0.1,1],ground:['Fio atrás','Thread behind']},
+  dashes: {weight:['Grossura do traço','Dash thickness',0.2,1.3],tall:['Diferença de comprimento','Length difference',0,4],gap:['Espaço entre os traços','Space between dashes',0,0.9]},
+  burst: {weight:['Grossura dos raios','Ray thickness',0.1,2.4],spin:['Girar','Rotate',0,360]},
+  // tecido, letras e cordas
+  weave: {levels:['Tipos de ponto','Kinds of stitch',1,6],weight:['Grossura do fio','Thread thickness',0.3,2],tall:['Segunda cor por baixo','Second color underneath',0,1]},
+  stitch: {weight:['Tamanho do ponto','Stitch size',0.2,1.3],bend:['Fileiras alternadas','Staggered rows',0,1]},
+  dotrows: {weight:['Tamanho dos pontos','Dot size',0.2,1.4],gap:['Espaço entre as filas','Space between rows',0,0.9],ground:['Pontos vazios','Empty dots']},
+  sorted: {levels:['Faixas de valor','Value bands',2,12],tidy:['Quanto já está em ordem','How much is sorted',0,1],weight:['Tamanho das peças','Piece size',0.2,1.3],gap:['Espaço no meio','Space in the middle',0,0.9]},
+  letters: {weight:['Tamanho das letras','Letter size',0.3,1.6],tall:['Diferença de altura','Height difference',0,5],ground:['Fundo nas células','Cell background']},
+  chord: {gap:['Espaço no aro','Space on the ring',0,0.9],weight:['Grossura do aro','Ring thickness',0,5],bend:['Curva das cordas','Chord curve',-0.6,1],sheer:['Opacidade das cordas','Chord opacity',0.1,1]},
+  poster: {gap:['Espaço entre os gráficos','Space between charts',0,0.9],ground:['Bloco de números','Number block']},
+  crystal: {gap:['Espaço entre os blocos','Space between blocks',0,0.9]},
+  soap: {gap:['Espaço entre as bolhas','Space between bubbles',0,0.9]},
   // sinal
   prisms: {rills:['Prismas por linha','Prisms per row',3,40],bend:['Ponta','Tip',0,3]},
   sift: {density:['Quadrados soltos','Loose squares',0.05,2],shine:['Luz que corre','Running light',0,2]},
@@ -10,7 +36,7 @@ export const PIECES = {
   lanes: {levels:['Quantas faixas','How many lanes',2,40],rills:['Degraus','Steps',4,50],bend:['Troca de cor','Color change',0,4],shine:['Quantos acendem','How many light up',0.2,2]},
   crossings: {weight:['Largura das faixas','Band width',0.2,3.4]},
   wafer: {plan:['Formato','Layout',0,1],rills:['Células de lado a lado','Cells across',6,60],bend:['Variação','Variation',0,3],weight:['Grossura do contorno','Outline thickness',0.2,6]},
-  hours: {weight:['Tamanho','Size',0.2,1.2]},
+  hours: {weight:['Tamanho','Size',0.2,1.2],tall:['Diferença de tamanho','Size difference',0,3],ground:['Anel nos extremos','Ring on the extremes']},
   clumps: {rills:['Bolas na altura','Dots high',5,40],ground:['Fundo em degradê','Gradient background']},
   chutes: {bend:['Cortes na faixa','Cuts in the band',0,4]},
   tubes: {rills:['Tubos no lado menor','Tubes on the short side',2,16],tall:['Profundidade','Depth',0,1.5]},

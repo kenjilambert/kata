@@ -295,7 +295,11 @@ export function stitchwork(L) {
     if (M === 'both') y = y < 0.5 ? y * 2 : (1 - y) * 2;
     const q = L.o.smooth ? D.at(x, y) : D.get(...D.near(x, y));
     if (q == null) continue;
-    stitch(L, q + sway(L, x, y), { x: P.x + i * g.w, y: P.y + j * g.h, w: g.w, h: g.h }, { tip: tell(L, D, ...D.near(x, y)), o: (i / g.c + j / g.r) / 2 });
+    // ponto menor que a casa deixa o fundo aparecer; fileira sim, fileira não anda pro lado
+    const z = L.o.weight ?? 1;
+    const off = j % 2 ? (L.o.bend ?? 0) * g.w : 0;
+    if (off && i === g.c - 1) continue;
+    stitch(L, q + sway(L, x, y), { x: P.x + i * g.w + off + (g.w * (1 - z)) / 2, y: P.y + j * g.h + (g.h * (1 - z)) / 2, w: g.w * z, h: g.h * z }, { tip: tell(L, D, ...D.near(x, y)), o: (i / g.c + j / g.r) / 2 });
   }
   scaled(L, D);
 }
@@ -312,7 +316,7 @@ export function dotRows(L) {
     const D = { rows: f.names, cols: [''], R: n, C: 1 };
     const P = framed(L, D, k);
     const lanes = Math.max(1, Math.round(P.h / n / (L.cell * 0.8)));
-    const s = P.h / n / (lanes + 0.35);
+    const s = P.h / n / (lanes + (L.o.gap ?? 0.35));
     const c = Math.floor(P.w / s);
     f.names.forEach((name, r) => {
       const v = f.series[0].vals[r] || 0;
@@ -321,7 +325,8 @@ export function dotRows(L) {
       for (let i = 0; i < c * lanes; i++) {
         const [col, lane] = [Math.floor(i / lanes), i % lanes];
         const on = i < full;
-        L.push({ k: 'glyph', x: P.x + col * s, y: P.y + (r * P.h) / n + lane * s, w: s, h: s, kind: on ? ['disc', 'eye', 'ring', 'nestdot'][Math.floor(ci / L.n + r) % 4] : 'speck', c: on ? ci : 'soft', c2: (ci + 1) % L.n, tip: [name, f.groups?.[r] || '', L.fmt(v)], o: col / c });
+        if (!on && L.o.ground === false) continue;
+        L.push({ k: 'glyph', x: P.x + col * s, y: P.y + (r * P.h) / n + lane * s, w: s, h: s, ...(on && { size: L.o.weight ?? 1 }), kind: on ? ['disc', 'eye', 'ring', 'nestdot'][Math.floor(ci / L.n + r) % 4] : 'speck', c: on ? ci : 'soft', c2: (ci + 1) % L.n, tip: [name, f.groups?.[r] || '', L.fmt(v)], o: col / c });
       }
     });
     if (f.groups && L.o.colorBy !== 'item') L.legend = f.groupNames.map((q, i) => ({ name: q, c: i }));
@@ -331,14 +336,15 @@ export function dotRows(L) {
   if (!D) return L.no('num');
   const P = framed(L, D, k);
   const lanes = Math.max(1, Math.round(P.h / D.R / (L.cell * 0.8)));
-  const s = P.h / D.R / (lanes + (lanes > 1 ? 0.35 : 0));
+  const s = P.h / D.R / (lanes + (lanes > 1 ? L.o.gap ?? 0.35 : 0));
   const c = Math.floor(P.w / s);
   for (let r = 0; r < D.R; r++) for (let a = 0; a < lanes; a++) for (let i = 0; i < c; i++) {
     const x = (i + 0.5) / c;
     const q = L.o.smooth ? D.at(x, (r + (a + 0.5) / lanes) / D.R) : D.get(r, D.near(x, 0)[1]);
     const box = { x: P.x + ((P.w - c * s) / 2) + i * s, y: P.y + (r * P.h) / D.R + a * s, w: s, h: s };
-    if (q == null) L.push({ k: 'glyph', ...box, kind: 'speck', c: 'soft' });
-    else stitch(L, q + sway(L, x, r / D.R), box, { ground: false, set: L.o.glyphs === 'mix' ? 'round' : L.o.glyphs, tip: tell(L, D, r, D.near(x, 0)[1]), o: x });
+    const z = L.o.weight ?? 1;
+    if (q == null) L.o.ground !== false && L.push({ k: 'glyph', ...box, kind: 'speck', c: 'soft' });
+    else stitch(L, q + sway(L, x, r / D.R), { x: box.x + (s * (1 - z)) / 2, y: box.y + (s * (1 - z)) / 2, w: s * z, h: s * z }, { ground: false, set: L.o.glyphs === 'mix' ? 'round' : L.o.glyphs, tip: tell(L, D, r, D.near(x, 0)[1]), o: x });
   }
   scaled(L, D);
 }
@@ -354,7 +360,8 @@ export function weave(L) {
   const h = P.h / (each * D.R);
   const c = Math.max(D.C, Math.round(P.w / h));
   const w = P.w / c;
-  const KNOTS = ['check', 'post', 'zig', 'brick', 'cren', 'spot'];
+  const KNOTS = ['check', 'post', 'zig', 'brick', 'cren', 'spot'].slice(0, clamp(Math.round(L.o.levels ?? 6), 1, 6));
+  const under = 1 - (L.o.tall ?? 0.5);
   const shift = L.t == null ? 0 : Math.floor(L.t * 12);
   for (let r = 0; r < D.R; r++) {
     const kind = KNOTS[r % KNOTS.length];
@@ -367,11 +374,11 @@ export function weave(L) {
       const [p, z] = [i + (r % 2 ? shift : -shift) + 1200, a];
       const on = { check: (p + z) % 2 === 0, post: p % 2 === 0, zig: (p + (Math.floor(p / each) % 2 ? each - 1 - z : z)) % each < Math.max(1, each / 2), brick: (p + (z % 2 ? 2 : 0)) % 4 < 3, cren: z < each / 2 || p % 4 < 2, spot: p % 3 === 1 && z % 2 === 0 }[kind];
       // valor alto: fio cheio, e uma segunda cor entra por baixo
-      const dense = q > 0.5;
+      const dense = q > under;
       const box = { x: P.x + i * w, y: P.y + (r * each + a) * h, w, h };
       const m = { tip: tell(L, D, r, cc), o: x };
       if (dense && !on) L.push({ k: 'glyph', ...box, kind: 'full', c: (base + 1) % L.n, ...m });
-      if (on) L.push({ k: 'glyph', ...box, kind: 'full', c: base, size: L.o.smooth || q > 0.02 ? clamp(0.34 + q * 0.8, 0, 1) : 0.2, ...m });
+      if (on) L.push({ k: 'glyph', ...box, kind: 'full', c: base, size: (L.o.smooth || q > 0.02 ? clamp((0.34 + q * 0.8) * (L.o.weight ?? 1), 0, 1) : 0.2), ...m });
     }
   }
 }
@@ -643,17 +650,17 @@ export function beads(L) {
   const k = kit(L);
   const P = framed(L, D, k);
   const [w, h] = [P.w / D.C, P.h / D.R];
-  const big = Math.min(w * 1.8, h * 1.8);
+  const big = Math.min(w * 1.8, h * 1.8) * (L.o.weight ?? 1);
   for (let c = 0; c < D.C; c++) {
     const x = P.x + (c + 0.5) * w;
-    k.line(x, P.y, x, P.y + P.h, { c: 'grid', w: 1.6 * L.u });
+    if (L.o.ground !== false) k.line(x, P.y, x, P.y + P.h, { c: 'grid', w: 1.6 * L.u });
     const order = Array.from({ length: D.R }, (_, r) => r).filter((r) => D.val[r][c] != null).sort((a, b) => D.val[b][c] - D.val[a][c]);
     for (const r of order) {
       const q = D.val[r][c];
       const was = D.val[r][c - 1] ?? q;
       const s = big * (0.1 + 0.9 * Math.sqrt(q)) * (1 + sway(L, c / D.C, r / D.R) * 2.4);
       const kind = Math.abs(q - was) < 0.03 ? 'disc' : q > was ? 'dropup' : 'dropdown';
-      L.push({ k: 'glyph', x: x - s / 2, y: P.y + (r + 0.5) * h - s / 2, w: s, h: s, kind, c: L.o.colorBy === 'group' || L.o.colorBy === 'item' ? c % L.n : step(L, D.tone[r][c], 0, 1), o: r / D.R, see: 0.86, tip: tell(L, D, r, c), rim: true });
+      L.push({ k: 'glyph', x: x - s / 2, y: P.y + (r + 0.5) * h - s / 2, w: s, h: s, kind, c: L.o.colorBy === 'group' || L.o.colorBy === 'item' ? c % L.n : step(L, D.tone[r][c], 0, 1), o: r / D.R, see: L.o.sheer ?? 0.86, tip: tell(L, D, r, c), rim: true });
     }
   }
   scaled(L, D);
@@ -1032,7 +1039,7 @@ export function burst(L) {
   list.forEach((d, i) => {
     const q = rank.get(d.v[0]);
     const z = Math.floor((i * spokes) / n);
-    const a = z * w - Math.PI / 2;
+    const a = z * w - Math.PI / 2 + ((L.o.spin || 0) / 360) * TAU;
     const go = L.t == null ? 1 : 0.8 + 0.2 * Math.sin(TAU * (L.t + luck(z, 9)));
     const long = ((reach - r00) / most) * go;
     const r0 = r00 + done[z] * long;
@@ -1040,7 +1047,7 @@ export function burst(L) {
     const r1 = r00 + done[z] * long;
     const [c, s] = [Math.cos(a), Math.sin(a)];
     // o raio abre pra fora, como luz
-    const [f0, f1] = [r0 * w * 0.4, r1 * w * 0.4];
+    const [f0, f1] = [r0 * w * 0.4 * (L.o.weight ?? 1), r1 * w * 0.4 * (L.o.weight ?? 1)];
     const fat = f1;
     const nick = Math.min((r1 - r0) * 0.12, 1.4 * L.u);
     L.push({ k: 'poly', p: [[cx + c * r0 - s * f0, cy + s * r0 + c * f0], [cx + c * (r1 - nick) - s * f1, cy + s * (r1 - nick) + c * f1], [cx + c * (r1 - nick) + s * f1, cy + s * (r1 - nick) - c * f1], [cx + c * r0 + s * f0, cy + s * r0 - c * f0]], c: byGroup ? r.groupNames.indexOf(d.group) : step(L, q, 0, 1), solid: true, o: ((r0 - r00) / (reach - r00)) * 0.6 + (z % 7) * 0.05, from: 'c', cx, cy, tip: [d.name, d.group || '', L.fmt(d.v[0])] });
@@ -1133,6 +1140,7 @@ export function poster(L) {
   };
   let any = false;
   for (const [role, at] of Object.entries(plan)) {
+    if (role === 'stats' && L.o.ground === false) continue;
     if (role === 'stats') figures(L, k, box(at));
     else if (put({ hero: HERO, round: ROUND, long: LONG, tile: TILE, slim: SLIM }[role], at, role === 'hero' || (role === 'long' && at[2] > 5))) any = true;
   }

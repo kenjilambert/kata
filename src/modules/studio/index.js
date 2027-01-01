@@ -44,7 +44,7 @@ import { isProject, bringProject } from '../../ui/projectRow.js';
 import { plainWord, fxWords, wordHit } from './search.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
-import { EFFECTS, FX, GROUPS, FAMILIES, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, paramIndex } from './effects.js';
+import { EFFECTS, FX, GROUPS, FAMILIES, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, needsMotion, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
 import { STYLES, STYLE_GROUPS, recipe, mixLocked, mutate } from './styles.js';
@@ -4848,10 +4848,12 @@ export const studioModule = {
       const label = nm(p.n);
       // muda o que aparece? então refaz a lista
       const shapesUi = !!FX[fx.id].show && (p.t === 's' || p.k === 'dot' || p.t === 't');
-      const lateUi = !!FX[fx.id].parts && !shapesUi; // no arrasto, a lista só se refaz ao soltar
+      const lateUi = !!(FX[fx.id].parts || FX[fx.id].show) && !shapesUi; // no arrasto, a lista só se refaz ao soltar
       const set = (v) => {
         const before = shapesUi || lateUi ? FX[fx.id].p.map((q) => visible(fx, q)).join() : '';
         fx.v[i] = v;
+        // ajuste que só existe em movimento: liga a animação em vez de ficar sem resposta
+        if (!S.motion && needsMotion(fx, p)) (S.motion = true), whenLoose();
         touched();
         if ((shapesUi || lateUi) && before !== FX[fx.id].p.map((q) => visible(fx, q)).join()) shapesUi ? buildSidebar() : whenLoose();
       };

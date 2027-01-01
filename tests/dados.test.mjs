@@ -151,7 +151,7 @@ test('peças de luz aguentam tabela gigante, negativa, vazia e de um item', () =
     um: { cols: two, rows: [['a', 5]] },
     zeros: { cols: two, rows: [['a', 0], ['b', 0]] },
   };
-  for (const id of [...FAMILIES.find((f) => f[0] === 'wild')[1], ...FAMILIES.find((f) => f[0] === 'paper')[1]]) for (const [name, t] of Object.entries(tables)) {
+  for (const id of FAMILIES.flatMap((f) => f[1])) for (const [name, t] of Object.entries(tables)) {
     const r = run(id, t);
     assert.equal(bad(r), undefined, `${id} ${name}`);
     for (const m of r.marks) if (m.k === 'optic') for (const n of [...m.q, ...(m.data || [])]) assert.ok(Number.isFinite(n), `${id} ${name}: conta sem número`);

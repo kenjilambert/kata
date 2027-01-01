@@ -13,7 +13,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { createFrameTilePicker } from '../../ui/controls/frameTilePicker.js';
-import { createPatternColors, createPatternBackground, createPatternTheme } from '../../ui/patternEditors.js';
+import { createPatternColors, createPatternBackground, createPatternTheme, createPatternHarmonySection } from '../../ui/patternEditors.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { createSection } from '../../ui/controls/section.js';
 import { downloadBlob, EXPORT_FRAME_RATIOS } from '../../core/export.js';
@@ -93,7 +93,7 @@ function frameOptions() {
     { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
     { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
     { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
-    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
+    { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4' },
     { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
     { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
   ];
@@ -730,6 +730,7 @@ export const gradientTilesModule = {
       else startGif();
     }
 
+    let lastSpeed = 1; // a velocidade de antes de desligar
     function buildSidebar() {
       const scrollTop = sidebar.scrollTop; // Sorte fica no fim do painel
       cleanupThemeSelect?.();
@@ -867,8 +868,10 @@ export const gradientTilesModule = {
       }
       showScale();
       sidebar.appendChild(createSection(t('gradientSectionTitle'), gradientElements, { id: 'gradient' }));
+      if (gradientState.speed > 0) lastSpeed = gradientState.speed;
       sidebar.appendChild(createSection(tl('motion'), [
-        createSlider({
+        createToggleSwitch({ label: tl('motion'), value: gradientState.speed > 0, onChange: (v) => ((gradientState.speed = v ? lastSpeed : 0), applyOptions(), buildSidebar()) }).el,
+        ...(gradientState.speed > 0 ? [createSlider({
           label: t('gradientSpeedLabel'),
           min: 0,
           max: 600,
@@ -879,10 +882,11 @@ export const gradientTilesModule = {
           formatValue: (v) => `${v}%`,
           onChange: (value) => {
             gradientState.speed = value / 100;
+            if (value) lastSpeed = gradientState.speed;
             applyOptions();
           },
-        }).el,
-      ], { id: 'gr-motion' }));
+        }).el] : []),
+      ], { id: 'gr-motion', lead: true }));
       if (G.form === 'mesh') sidebar.appendChild(createSection(tl('knots'), knotEls(), { id: 'gr-knots' }));
       if (!['bars', 'mist'].includes(G.form)) sidebar.appendChild(createSection(tl('tone'), [
         pct('contrast', 10, 600, { soft: true, def: 100 }),
@@ -905,6 +909,7 @@ export const gradientTilesModule = {
       if (!plain) gradientColorEls.push(createToggleSwitch({ label: tl('soft'), value: G.soft, onChange: (v) => { G.soft = v; applyOptions(); } }).el);
       gradientColorEls.push(createPatternBackground({ onChange: applyOptions }));
       sidebar.appendChild(createSection(t('colorsSection'), gradientColorEls, { id: 'colors' }));
+      sidebar.appendChild(createPatternHarmonySection({ source: { get: () => gradientState.colors, set: (c) => (gradientState.colors = c) }, onChange: applyOptions, onRebuild: buildSidebar }));
       sidebar.appendChild(finishBox);
 
       freezeButton = createButton({

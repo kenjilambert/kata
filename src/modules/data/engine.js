@@ -438,6 +438,8 @@ export function createDataEngine(canvas) {
     names: () => page?.lists || null,
     /** As caixas das peças do painel, de 0 a 1 na imagem, e a medida dele. */
     boxes: () => (page?.boxes ? page.boxes.map(([x, y, w, h]) => [x / page.W, y / page.H, w / page.W, h / page.H]) : []),
+    /** Todo valor que pode ganhar ligação, do maior ao menor. */
+    linkable: () => page?.linkable || [],
     board: () => (page?.board ? { x: page.board.s / page.W, y: page.board.s / page.H } : null),
     /** x e y de 0 a 1 na imagem. */
     hit(x, y) {

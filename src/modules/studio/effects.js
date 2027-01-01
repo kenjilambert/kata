@@ -275,7 +275,8 @@ export const EFFECTS = [
   { ...seen, id: 'hair', n: ['Pelo', 'Hair'], p: grain(['Comprimento do fio', 'Strand length'], 2, 60), glsl: body('hair') },
   { ...seen, id: 'cuts', n: ['Recortes', 'Cuts'], hist: true, p: [...grain(['Quantos cortes', 'How many cuts'], 2, 70), r('old', 'Outros instantes', 'Other moments', 0, 100, 5, 40, '%', 0, 80)], glsl: body('cuts', HIST_GLSL) },
   { ...seen, id: 'pull', n: ['Arrasto', 'Pull'], p: [...grain(['Quanto puxa', 'How far it pulls'], 2, 80), s('dir', 'Direção', 'Direction', [['Horizontal', 'Horizontal'], ['Vertical', 'Vertical']], 0)], glsl: body('pull') },
-  { ...seen, id: 'pore', n: ['Poro', 'Pore'], icons: true, p: [...grain(['Relevo', 'Relief'], 3, 60), b('point', 'Ponto vira ícone', 'Dots become icons', 0)], glsl: body('pore') },
+  { ...seen, id: 'pore', n: ['Poro', 'Pore'], icons: true, p: [...grain(['Relevo', 'Relief'], 3, 60), b('point', 'Ponto vira ícone', 'Dots become icons', 0)], show: { seed: (v) => v.point > 0 },
+      glsl: body('pore') },
 
   // ---- tempo: o que passou antes na câmera, no vídeo ou no movimento ----
   { id: 'slit', g: 'time', n: ['Slit-scan', 'Slit-scan'], mip: true, hist: true, p: [s('kind', 'Modo', 'Mode', [['Linhas', 'Lines'], ['Colunas', 'Columns'], ['Anéis', 'Rings'], ['Pelo tom', 'By tone']], 0), r('amt', 'Quanto volta', 'How far back', 0, 100, 5, 100, '%', 50, 100), n('step', 'Passos', 'Steps', 0, 23, 1, 0, 0, 20)], glsl: HIST_GLSL + GRAIN_FX.slit },
@@ -335,7 +336,7 @@ export const EFFECTS = [
   {
     id: 'grad', g: 'kata', n: ['Gradiente do tema', 'Theme gradient'], mip: true, ramp: 'order',
     p: [s('kind', 'Desenho', 'Shape', [['Reto', 'Straight'], ['Redondo', 'Round'], ['Manchas', 'Blobs'], ['Raios', 'Rays']], 0), s('mix', 'Junta com a foto', 'Mixes with photo', [['Foto some nele', 'Photo fades into it'], ['Pinta a foto', 'Paints the photo'], ['Nos escuros', 'In the darks'], ['Nos claros', 'In the lights'], ['Add', 'Add']], 0), r('amt', 'Força', 'Strength', 0, 100, 1, 75, '%', 60, 100), r('angle', 'Ângulo', 'Angle', 0, 360, 5, 90, '°'), n('rep', 'Repete', 'Repeats', 1, 12, 1, 1, 1, 4), r('size', 'Tamanho', 'Size', 20, 200, 5, 100, '%', 60, 140), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d()],
-    show: { angle: (v) => v.kind === 0 || v.kind === 3 },
+    show: { angle: (v) => v.kind === 0 || v.kind === 3, seed: (v) => v.kind === 2 },
     glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int k=int(uP[0]), m=int(uP[1]); float R=float(max(2,uRn)), z=uP[5]*.01, a=radians(uP[3]), ph=TURN*uPh/6.2831853, t;
       if(k==0) t=dot((uv-.5)*uRes/max(uRes.x,uRes.y),vec2(cos(a),sin(a)))/(.8*z)+.5; else if(k==1) t=length(p)/(.62*z);
       else if(k==2){ vec2 q=p*2.6/z+uP[7]*3.7, o=vec2(cos(uPh),sin(uPh))*uMv*.5; q+=1.1*vec2(noise(q+o),noise(q+9.+o)); t=smoothstep(.12,.88,noise(q*1.1+3.)*.65+noise(q*.6+o)*.35); }
@@ -665,6 +666,9 @@ export const defaults = (id) => FX[id].p.map((p) => p.def);
 export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, m: 100, b: 0, lock: false, k: newMask(), q: {}, v: FX[id].p.map((p) => over[p.k] ?? p.def) });
 export const valuesOf = (fx) => Object.fromEntries(FX[fx.id].p.map((p, i) => [p.k, fx.v[i]]));
 export const paramIndex = (id, k) => FX[id].p.findIndex((p) => p.k === k);
+/** Ajustes que só aparecem com a animação ligada: mexer neles liga. */
+export const MOVERS = new Set('join.run coords.run data.run memory.laps turing.move deadlcd.blink insets.jumps misreg.redraw bleed.redraw reveal.low flap.laps flap.way track.beat clock.laps ferro.beat fire.laps snow.sway snow.laps patchy.redraw dist.run half.run brick.sway crystal.turns glint.laps crayon.redraw surface.boil blades.laps hyper.turn ramp.run shatter.blow sumi.move chroma.move aqua.redraw press.boil lenti.go noise.run shade.run land.laps implant.calm rain.laps coal.redraw chladni.notes roughen.redraw rails.run glasses.sway map.run rand.run vhs.rate vhs.roll vhs.bandv twigs.wind film.laps guilloche.spin spray.move wobble.redraw flip.laps flip.way'.split(' '));
+export const needsMotion = (fx, p) => MOVERS.has(`${fx.id}.${p.k}`);
 export const visible = (fx, p) => !FX[fx.id].show?.[p.k] || FX[fx.id].show[p.k](valuesOf(fx));
 
 // o que veio de fora (link, arquivo): só efeito que existe, com valor no limite

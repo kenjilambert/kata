@@ -157,7 +157,7 @@ const FORMATS = [
   { value: 'square', ratio: 1, caption: '1:1' },
   { value: 'portrait', ratio: 4 / 5, caption: '4:5' },
   { value: 'poster', ratio: 2 / 3, caption: '2:3' },
-  { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, caption: 'A4, A3' },
+  { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, caption: 'A4' },
   { value: 'story', ratio: 9 / 16, caption: '9:16' },
   { value: 'landscape', ratio: 16 / 9, caption: '16:9' },
 ];

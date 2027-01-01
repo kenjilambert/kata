@@ -10,6 +10,10 @@ import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
 import { DIALS, DIAL_IDS, DECK, MOST_PARTS, PART_RULES, part } from './dials.js';
 import { drawPart } from './hud.js';
+import { contrastRatio } from '../../core/color.js';
+
+// onde cada peça nova nasce: a primeira no meio, as outras em volta
+const SEATS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 
 /** Desenhinho de cada instrumento, feito pelo próprio instrumento. */
 function icon(k, color) {
@@ -18,8 +22,8 @@ function icon(k, color) {
   const g = c.getContext('2d');
   const vals = [0.7, 0.35, 0.9, 0.55, 0.2, 0.8, 0.45, 1, 0.6, 0.3, 0.75, 0.5];
   const L = {
-    u: 0.95, t: null, o: { weight: 2.2 }, colors: [color], ground: '#0a0a0a', kit: { fit: (t) => t, text() {} }, no() {},
-    readings: { one: (r) => ({ n: '', col: '', s: '', f: vals[r % vals.length] }), many: () => vals.map((f) => ({ n: '', col: '', s: '', f })) },
+    u: 0.95, t: null, o: { weight: 2.2 }, colors: [color], ground: '#0a0a0a', kit: { fit: (t) => t, text(x, y, t, m = {}) { g.fillStyle = color; g.font = `600 ${Math.max(9, m.s || 10)}px sans-serif`; g.textAlign = m.al === 'c' ? 'center' : m.al === 'r' ? 'right' : 'left'; g.textBaseline = 'middle'; g.fillText(String(t), x, y); } }, no() {},
+    readings: { one: (r) => ({ n: '', col: '', s: k === 'number' ? '42' : '', f: vals[r % vals.length] }), many: () => vals.map((f, i) => ({ n: k === 'list' ? 'abc' : '', col: '', s: k === 'list' ? String(9 - (i % 9)) : '', f })) },
     push(m) {
       g.fillStyle = g.strokeStyle = typeof m.c === 'string' ? m.c : color;
       g.beginPath();
@@ -36,7 +40,7 @@ function icon(k, color) {
   return c;
 }
 
-export function createBoard({ S, tl, pick, make, update, rebuild, history, colors, table, chartTiles, chartName, names }) {
+export function createBoard({ S, tl, pick, make, update, rebuild, history, colors, table, chartTiles, chartName, names, canvas, ground, boxes, scale, mark }) {
   let sel = -1;
   let from = 'dials';
   const isDeck = () => S.chart === 'flightdeck';
@@ -47,18 +51,69 @@ export function createBoard({ S, tl, pick, make, update, rebuild, history, color
   const label = (it, i) => `${i + 1}. ${title(it)}`;
   const put = (more, i = sel) => { own()[i] = { ...own()[i], ...more }; update(); };
   const redo = (fn) => { history.record(); fn(); rebuild(); update(); };
-  function add(k) {
+  /** A cor que mais aparece no fundo vem primeiro. */
+  const seen = () => { const bg = ground(); return colors().map((c, i) => [i, contrastRatio(c, bg)]).sort((a, b) => b[1] - a[1]).map(([i]) => i); };
+  /** Espera a peça entrar na imagem pra marcar e, se veio arrastada, pôr onde soltaram. */
+  function land(i, at, tries = 90) {
+    const b = boxes()[i];
+    if (!b) return void (tries > 0 && requestAnimationFrame(() => land(i, at, tries - 1)));
+    const m = scale();
+    if (at && m && now()[i]) put({ x: clampTo('x', now()[i].x + (at[0] - b[0] - b[2] / 2) / m.x), y: clampTo('y', now()[i].y + (at[1] - b[1] - b[3] / 2) / m.y) }, i);
+    mark();
+  }
+  function add(k, at = null) {
     if (now().length >= MOST_PARTS) return;
     redo(() => {
       const list = own();
       const ar = DIALS[k]?.[2] || 1.4;
-      const s = isDeck() ? 0.14 : 0.32;
+      const s = isDeck() ? 0.14 : 0.42;
       const [w, h] = ar > 1 ? [s * Math.min(ar, 2.4), (s * Math.min(ar, 2.4)) / ar] : [s * ar, s];
       // cada uma nasce num lugar, pra não cair em cima da anterior
       const n = list.length;
-      list.push(part(k, ((n % 3) - 1) * s * 1.15, ((Math.floor(n / 3) % 3) - 1) * s * 1.05, w, h, n % Math.max(1, colors().length), n));
+      const [sx, sy] = SEATS[n % SEATS.length];
+      const tone = seen();
+      list.push(part(k, sx * s * 1.12, sy * s * 1.08, w, h, tone[n % Math.max(1, tone.length)] ?? 0, n, isDeck() ? {} : { back: true, clean: true }));
       sel = list.length - 1;
     });
+    land(sel, at);
+  }
+  /** Pegar da lista e soltar na imagem. O clique continua valendo. */
+  function drags(sec) {
+    sec.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button) return;
+      const b = e.target.closest('.shape-toggle, .da-tile');
+      const k = b && (b.dataset.chart ? 'c:' + b.dataset.chart : b.dataset.part);
+      if (!k) return;
+      let ghost = null;
+      const go = (v) => {
+        if (!ghost && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 6) return;
+        if (!ghost) {
+          const art = b.querySelector('canvas');
+          ghost = Object.assign(document.createElement('canvas'), { width: art.width, height: art.height, className: 'da-carry' });
+          ghost.getContext('2d').drawImage(art, 0, 0);
+          document.body.append(ghost);
+        }
+        ghost.style.translate = `${v.clientX}px ${v.clientY}px`;
+      };
+      const end = (v) => {
+        removeEventListener('pointermove', go);
+        removeEventListener('pointerup', end);
+        removeEventListener('pointercancel', end);
+        if (!ghost) return;
+        ghost.remove();
+        addEventListener('click', (c) => (c.stopPropagation(), c.preventDefault()), { capture: true, once: true });
+        setTimeout(() => {
+          const r = canvas().getBoundingClientRect();
+          const at = [(v.clientX - r.left) / r.width, (v.clientY - r.top) / r.height];
+          if (v.type === 'pointerup' && at.every((q) => q >= 0 && q <= 1)) add(k, at);
+        }, 0);
+      };
+      addEventListener('pointermove', go);
+      addEventListener('pointerup', end);
+      addEventListener('pointercancel', end);
+    });
+    sec.addEventListener('dragstart', (e) => e.preventDefault());
+    return sec;
   }
   const one = (text, keys, value, art, name, go) => {
     const { el } = createShapeToggleGrid({ label: text, shapes: Object.fromEntries(keys.map((k) => [k, {}])), value, forms: false, art, names: name, onChange: (v) => { const k = v.find((q) => !value.includes(q)) ?? v[0]; if (k != null) go(k); } });
@@ -77,11 +132,15 @@ export function createBoard({ S, tl, pick, make, update, rebuild, history, color
     section() {
       const list = now();
       if (sel >= list.length) sel = -1;
-      const els = [Object.assign(make('p', 'control-hint'), { textContent: tl('bdHint') })];
+      const els = [Object.assign(make('p', 'control-hint'), { textContent: tl(matchMedia('(pointer: coarse)').matches ? 'bdHintTouch' : 'bdHint') })];
       els.push(createSegmented({ label: tl('bdAdd'), value: from, options: ['dials', 'charts'].map((v) => ({ value: v, label: tl('bd_' + v) })), onChange: (v) => ((from = v), rebuild()) }).el);
-      if (from === 'dials') els.push(one(tl('bdPick'), DIAL_IDS, [], (k) => icon(k, '#f1eec0'), (k) => pick(DIALS[k]), add));
+      if (from === 'dials') {
+        const grid = one(tl('bdPick'), DIAL_IDS, [], (k) => icon(k, '#f1eec0'), (k) => pick(DIALS[k]), (k) => add(k));
+        grid.querySelectorAll('.shape-toggle').forEach((b, i) => { b.dataset.part = DIAL_IDS[i]; });
+        els.push(grid);
+      }
       else els.push(...chartTiles((id) => add('c:' + id)));
-      if (!list.length) return createSection(tl('bdT'), els, { id: 'da-board' });
+      if (!list.length) return drags(createSection(tl('bdT'), els, { id: 'da-board' }));
       els.push(createSelect({ label: tl('bdNow'), value: String(sel), options: [{ value: '-1', label: tl('none') }, ...list.map((it, i) => ({ value: String(i), label: label(it, i) }))], onChange: (v) => ((sel = +v), rebuild(), update()) }).el);
       const it = list[sel];
       if (it) {
@@ -96,6 +155,7 @@ export function createBoard({ S, tl, pick, make, update, rebuild, history, color
           box.push(one(tl('color'), pal.map((_, i) => String(i)), [String(it.c % pal.length)], (i) => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60, className: 'is-color' }); Object.assign(c.style, { width: '30px', height: '30px', display: 'block' }); const g = c.getContext('2d'); (g.fillStyle = pal[i]), g.fillRect(0, 0, 60, 60); return c; }, (i) => `${tl('color')} ${+i + 1}`, (i) => redo(() => put({ c: +i }))));
           box.push(createToggleSwitch({ label: tl('bdFull'), value: it.full, onChange: (v) => (history.record(), put({ full: v })) }).el);
         }
+        for (const [k, name] of [['back', 'bdBase'], ['clean', 'bdClean']]) box.push(createToggleSwitch({ label: tl(name), value: k === 'clean' ? !it.clean : it.back, onChange: (v) => (history.record(), put({ [k]: k === 'clean' ? !v : v })) }).el);
         const axis = (k) => ({ min: PART_RULES[k][0] * 100, max: PART_RULES[k][1] * 100, step: 1, value: Math.round(it[k] * 100), def: 0, unit: '%' });
         box.push(createPad({ label: tl('bdPlace'), x: axis('x'), y: axis('y'), down: true, onChange: (x, y) => put({ x: x / 100, y: y / 100 }) }).el);
         const was = { w: it.w, h: it.h };
@@ -114,7 +174,7 @@ export function createBoard({ S, tl, pick, make, update, rebuild, history, color
         els.push(...box, row);
       }
       if (S.board.length) els.push(createButton({ label: tl(isDeck() ? 'bdBack' : 'bdClear'), onClick: () => redo(() => { S.board = []; sel = -1; }) }).el);
-      return createSection(tl('bdT'), els, { id: 'da-board' });
+      return drags(createSection(tl('bdT'), els, { id: 'da-board' }));
     },
   };
 }

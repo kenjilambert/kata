@@ -69,6 +69,9 @@ export function createHistoryRow({ back, forward, list, save, link, copy }) {
   backBtn.classList.add('kh-back');
   fwdBtn.classList.add('kh-forward');
   listBtn.classList.add('kh-toggle');
+  // enquanto a aba carrega, o relógio já nasce com o número do lado
+  const empty = listBtn.querySelector('.control-button-label');
+  if (empty) empty.innerHTML = `${CLOCK}<span class="kh-number">0/0</span>`;
   const iconButton = (icon, onClick) => {
     if (!onClick) return null;
     const b = document.createElement('button');

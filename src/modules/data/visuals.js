@@ -5,11 +5,14 @@ import { SPACE } from './state.js';
 
 /** As gavetas da lista, uma aberta por vez. Todo visual mora em uma só. */
 export const LOOK_GROUPS = [
-  ['paper', ['live', 'pane', 'stack', 'shreds', 'sheet', 'fan', 'kiri', 'quill', 'rip', 'pleat', 'mill', 'braid', 'ear', 'cut', 'fold', 'orb', 'ink', 'river', 'paint', 'bloom']],
-  ['light', ['ray', 'pipes', 'lit', 'shutter', 'sun', 'galaxy', 'flare', 'tunnel', 'jump', 'optic', 'prism', 'split', 'show', 'burst', 'iris', 'eclipse', 'nebula', 'lens', 'dusk', 'ring', 'mass', 'gene', 'downtown', 'seal', 'rosette', 'sign']],
-  ['liquid', ['acid', 'chrome', 'silk', 'melt', 'spikes', 'bubble', 'stain', 'ice', 'fluted', 'fever']],
-  ['nature', ['north', 'storm', 'pour', 'thunder', 'pyre', 'frost', 'deep', 'night', 'urchin', 'tissue', 'glow', 'stone', 'age', 'range', 'signal', 'tide']],
-  ['screen', ['pixels', 'gem', 'chip', 'test', 'storeys', 'volume', 'basin', 'twine', 'loom', 'whirl', 'weave', 'tartan', 'dust', 'rain', 'lost', 'press', 'swing', 'chapel']],
+  ['flat', ['live', 'pane', 'stack', 'sheet', 'fan', 'kiri', 'mill', 'ear', 'rip', 'gem', 'pixels', 'test', 'stone', 'age', 'quill']],
+  ['cloth', ['braid', 'shreds', 'tartan', 'loom', 'ray', 'prism', 'shutter', 'pour', 'seal']],
+  ['block', ['pleat', 'fold', 'cut', 'storeys', 'volume', 'pipes', 'lit', 'ring', 'downtown', 'ice']],
+  ['thread', ['river', 'orb', 'optic', 'twine', 'basin', 'chip', 'swing', 'bloom', 'range', 'signal', 'tide', 'mass']],
+  ['light', ['sun', 'galaxy', 'flare', 'tunnel', 'jump', 'split', 'show', 'burst', 'iris', 'eclipse', 'gene', 'sign', 'dusk', 'lost', 'north', 'thunder', 'pyre', 'rain']],
+  ['swirl', ['whirl', 'storm', 'night', 'urchin', 'rosette', 'press']],
+  ['liquid', ['paint', 'acid', 'chrome', 'silk', 'melt', 'ink', 'nebula', 'fever', 'weave']],
+  ['cell', ['bubble', 'spikes', 'tissue', 'glow', 'frost', 'deep', 'dust', 'lens', 'chapel', 'stain', 'fluted']],
 ];
 export const groupOfLook = (id) => LOOK_GROUPS.find(([, l]) => l.includes(id))?.[0] || '';
 

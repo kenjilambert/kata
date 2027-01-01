@@ -9,12 +9,12 @@ import { showToast } from './toast.js';
 
 const L = {
   pt: {
-    json: 'Exportar em JSON', jsonOk: 'JSON salvo. Pra editar aqui de novo, use Abrir projeto.', save: 'Salvar projeto', open: 'Abrir projeto', hint: 'O projeto leva tudo num arquivo só: fotos, camadas, efeitos e cores. Abre em qualquer computador, e dá pra continuar editando.',
+    json: 'Exportar em JSON', jsonHere: 'Projeto (JSON)', jsonOk: 'JSON salvo. Pra editar aqui de novo, use Abrir projeto.', save: 'Salvar projeto', open: 'Abrir projeto', hint: 'O projeto leva tudo num arquivo só: fotos, camadas, efeitos e cores. Abre em qualquer computador, e dá pra continuar editando.',
     ok: 'Projeto salvo. Pra continuar depois, é só arrastar ele pra cá.', okTap: 'Projeto salvo. Pra continuar depois, toque em Abrir projeto.', part: 'Projeto salvo, mas sem o vídeo ou a câmera: isso não cabe no arquivo.', opened: 'Projeto aberto', more: 'Projeto aberto. As outras {n} peças dele foram pra Galeria.',
     bad: 'Este arquivo não é um projeto do Kata.', failS: 'Não deu pra salvar o projeto', failO: 'Não deu pra abrir o projeto',
   },
   en: {
-    json: 'Export as JSON', jsonOk: 'JSON saved. To edit it here again, use Open project.', save: 'Save project', open: 'Open project', hint: 'The project keeps everything in one file: photos, layers, effects and colors. It opens on any computer and you can keep editing.',
+    json: 'Export as JSON', jsonHere: 'Project (JSON)', jsonOk: 'JSON saved. To edit it here again, use Open project.', save: 'Save project', open: 'Open project', hint: 'The project keeps everything in one file: photos, layers, effects and colors. It opens on any computer and you can keep editing.',
     ok: 'Project saved. To pick it up later, just drag it in here.', okTap: 'Project saved. To pick it up later, tap Open project.', part: 'Project saved, but without the video or camera: that doesn’t fit in the file.', opened: 'Project opened', more: 'Project opened. Its other {n} pieces went to the Gallery.',
     bad: 'This file isn’t a Kata project.', failS: 'Couldn’t save the project', failO: 'Couldn’t open the project',
   },
@@ -78,13 +78,12 @@ export function askProject() {
   pick.addEventListener('change', () => pick.files[0] && bringProject(pick.files[0]));
   pick.click();
 }
-/** No fim de Exportar. Salvar e abrir o programa de computador já tem; o JSON não. */
+/** Os dois botões, no fim de Exportar. O programa de computador tem os dele. */
 export function projectRow(top = false) {
-  const json = createButton({ label: tl('json'), onClick: keepJson }).el;
-  if (isDesktop) return [json];
+  if (isDesktop) return [];
   const row = Object.assign(document.createElement('div'), { className: 'ob-dock-row pj-row' });
   row.append(createButton({ label: tl('save'), onClick: keepProject, variant: top ? undefined : 'primary' }).el, createButton({ label: tl('open'), onClick: askProject }).el);
-  if (top) return [row, json];
+  if (top) return [row];
   const p = Object.assign(document.createElement('p'), { className: 'ob-net-hint', textContent: tl('hint') });
-  return [row, json, p];
+  return [row, p];
 }

@@ -273,7 +273,7 @@ export function sorted(L) {
   let kinds = [...new Set(items.map((x) => x.g))];
   const real = kinds.length > 1 && kinds.length <= 24;
   // sem grupo, a faixa do valor é o grupo
-  const lots = real ? clamp(Math.round(14 / kinds.length), 1, 3) : 12;
+  const lots = real ? clamp(Math.round(14 / kinds.length), 1, Math.max(1, Math.round((L.o.levels ?? 12) / 4))) : clamp(Math.round(L.o.levels ?? 12), 2, 12);
   const third = lots > 1 ? Array.from({ length: lots - 1 }, (_, i) => cutAt((i + 1) / lots)) : [];
   for (const x of items) {
     x.b = third.findIndex((t) => x.v < t);
@@ -284,13 +284,15 @@ export function sorted(L) {
   const { T } = kit(L);
   const C = clamp(Math.round(P.w / Math.max(L.cell * 1.7, 9 * L.u)), 6, 60);
   const s = P.w / C;
-  const R = Math.max(4, Math.floor(P.h / s - 0.35));
+  const fat = L.o.weight ?? 1;
+  const apart = L.o.gap ?? 0.35;
+  const R = Math.max(4, Math.floor(P.h / s - apart));
   const up = clamp(Math.round(R * (0.5 - (L.o.tidy ?? 0.5) * 0.3)), 1, R - 2);
-  const y0 = P.y + (P.h - R * s - s * 0.35) / 2;
+  const y0 = P.y + (P.h - R * s - s * apart) / 2;
   const look = (k) => ({ kind: STAMPS[(k * 5 + Math.round(L.o.order || 0)) % STAMPS.length], c: real ? (k * 3 + Math.floor(k / L.n)) % L.n : step(L, k, 0, lots - 1) });
   const put = (x, y, item, o) => {
     const { kind, c } = look(item.kind);
-    const g = (dx, dy, w, h, k, col = c) => L.push({ k: 'glyph', x: x + dx * s, y: y + dy * s, w: w * s, h: h * s, kind: k, c: col, g: null, z: q, size: k === 'disc' || k === 'diamond' || k === 'eye' ? 0.94 : 1, digit: 0, o, tip });
+    const g = (dx, dy, w, h, k, col = c) => L.push({ k: 'glyph', x: x + dx * s, y: y + dy * s, w: w * s, h: h * s, kind: k, c: col, g: null, z: q, size: fat * (k === 'disc' || k === 'diamond' || k === 'eye' ? 0.94 : 1), digit: 0, o, tip });
     const q = clamp((item.b + 0.5) / lots + 0, 0, 1);
     const tip = [item.name, real ? String(item.g) : '', L.fmt(item.v)];
     for (const [dx, dy, w, h, k] of BUILT[kind] || [[0, 0, 1, 1, kind]]) g(dx, dy, w, h, k);
@@ -305,7 +307,7 @@ export function sorted(L) {
   while (sum(share) > C && share.some((v) => v > 1)) share[share.indexOf(Math.max(...share))] -= 1;
   while (sum(share) < C) share[share.reduce((b, v, i) => (have[i].l.length / v > have[b].l.length / share[b] ? i : b), 0)] += 1;
   let col = 0;
-  const gap = s * 0.35;
+  const gap = s * apart;
   have.forEach((x, z) => {
     for (let i = 0; i < share[z] && col < C; i++, col++) for (let r = up; r < R; r++) {
       const n = share[z] * (R - up);
@@ -334,7 +336,7 @@ export function letters(L) {
   const t0 = Math.min(...tot);
   const t1 = Math.max(...tot);
   // faixa mais alta pra quem tem mais
-  const tall = tot.map((v) => 0.55 + 0.9 * ((v - t0) / (t1 - t0 || 1)));
+  const tall = tot.map((v) => 0.55 + 0.9 * (L.o.tall ?? 1) * ((v - t0) / (t1 - t0 || 1)));
   const all = sum(tall);
   let y = P.y;
   names.forEach((name, i) => {
@@ -364,7 +366,7 @@ export function letters(L) {
       }
       q = clamp(q + sway(L, x, (y + r * ch - P.y) / P.h) * 1.4, 0, 1);
       const tip = [name, heads[j], L.fmt(vals[i][j])];
-      const big = 0.42 + 0.95 * q ** 0.8;
+      const big = (0.42 + 0.95 * q ** 0.8) * (L.o.weight ?? 1);
       const col = shade(L, q);
       const box = { x: P.x + c * w, y: y + r * ch, w, h: ch };
       if (L.o.ground !== false && q > 0.72) L.push({ k: 'glyph', ...box, kind: 'full', c: col, g: null, z: q, size: 1, o: i / n, tip });
@@ -399,8 +401,9 @@ export function dashes(L) {
   const place = new Map();
   vals.forEach((v, i) => place.set(v, i / Math.max(1, vals.length - 1)));
   // comprimento médio e altura da linha saem da área que há
-  const long = items.map((x) => 0.35 + 2.6 * Math.sqrt(x.v / top));
+  const long = items.map((x) => 0.35 + 2.6 * (L.o.tall ?? 1) * Math.sqrt(x.v / top));
   const need = sum(long) + long.length * 0.18;
+  const air = L.o.gap ?? 0.3;
   let h = clamp(Math.sqrt((P.w * P.h) / (need * 2.1)), 2.2 * u, 46 * u);
   let rows;
   const flow = () => {
@@ -410,7 +413,7 @@ export function dashes(L) {
       const w = long[i] * h * 1.9;
       if (x + w > P.w && x) (rows.push([]), (x = 0));
       rows.at(-1).push([it, w]);
-      x += w + h * 0.3;
+      x += w + h * air;
     });
   };
   flow();
@@ -419,7 +422,7 @@ export function dashes(L) {
   rows.forEach((row, r) => {
     const free = P.w - sum(row.map((x) => x[1]));
     const last = r === rows.length - 1;
-    const gap = row.length > 1 && !last ? free / (row.length - 1) : h * 0.3;
+    const gap = row.length > 1 && !last ? free / (row.length - 1) : h * air;
     let x = P.x;
     row.forEach(([it, w], i) => {
       const q = clamp(place.get(it.v) + sway(L, (x - P.x) / P.w, r / rows.length), 0, 1);

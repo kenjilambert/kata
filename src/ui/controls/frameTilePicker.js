@@ -1,12 +1,8 @@
-// Seletor visual de proporção de exportação — cada opção mostra um
-// retangulozinho do jeito que ela realmente fica (quadrado, retrato,
-// story...) em vez de só um texto num <select>, e o rótulo embaixo mostra
-// o tamanho final em pixels. Inspirado no seletor de formato do
-// playgrnd.tools, no estilo visual do Kata (pílulas, cores do tema).
+// Formato da peça: as folhas de verdade, chapadas e apoiadas na mesma linha,
+// todas com a mesma área. A escolhida fica azul.
 import { t, getLang, words } from '../../core/i18n.js';
 import { FILL_VALUE } from '../fillFormat.js';
 
-const TILE_BOX = 20;
 
 // formato sem chave exportFrame_* no i18n
 const L = {
@@ -36,6 +32,7 @@ export function createFrameTilePicker({ options, value, onChange }) {
   row.className = 'frame-picker-row';
   wrap.appendChild(row);
 
+  row.style.setProperty('--n', options.length);
   let selected = value;
   const tiles = new Map();
 
@@ -49,10 +46,8 @@ export function createFrameTilePicker({ options, value, onChange }) {
 
     const shape = document.createElement('span');
     shape.className = 'frame-picker-shape';
-    const w = opt.ratio >= 1 ? TILE_BOX : TILE_BOX * opt.ratio;
-    const h = opt.ratio >= 1 ? TILE_BOX / opt.ratio : TILE_BOX;
-    shape.style.width = `${Math.round(w)}px`;
-    shape.style.height = `${Math.round(h)}px`;
+    shape.style.setProperty('--w', Math.sqrt(opt.ratio).toFixed(3));
+    shape.style.setProperty('--h', (1 / Math.sqrt(opt.ratio)).toFixed(3));
     tile.appendChild(shape);
 
     const caption = document.createElement('span');

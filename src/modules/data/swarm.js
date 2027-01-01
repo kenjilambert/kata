@@ -59,7 +59,7 @@ export function cosmos(L) {
   // onde cada um caiu na tela, pra passar o mouse e pra escrever o nome
   const [cs, sn, sl, cl] = [Math.cos(spin), Math.sin(spin), Math.sin(lean), Math.cos(lean)];
   const see = ([x, y, z]) => ((a, b) => ((d) => [ox + a * fit * d, oy - (b * sl + z * cl) * fit * d])(1 / (1 + (S.flat ? 0 : 0.28) * (b * cl - z * sl))))(x * cs - y * sn, x * sn + y * cs);
-  for (const t of S.tips) ((p) => L.push({ k: 'dot', x: p[0], y: p[1], r: Math.max(3 * L.u, (t.r || 0) * fit), hit: 7 * L.u, c: 'fg', see: 0, ghost: true, o: 0, tip: t.tip }))(S.flat ? [ox + t.p[0] * fit, oy - t.p[1] * fit] : see(t.p));
+  for (const t of S.tips) ((p) => L.push({ k: 'dot', x: p[0], y: p[1], r: Math.max(3 * L.u, (t.r || 0) * fit), hit: 7 * L.u, c: 'fg', see: 0, ghost: true, o: 0, tip: fresh(L, t) }))(S.flat ? [ox + t.p[0] * fit, oy - t.p[1] * fit] : see(t.p));
   const k = kit(L);
   if (L.o.values) for (const t of S.names) {
     const p = S.flat ? [ox + t.p[0] * fit, oy - t.p[1] * fit] : see(t.p);
@@ -118,7 +118,7 @@ function make(L) {
         pts.push([cx + r * q * Math.cos(a), cy + r * q * Math.sin(a), 0, 0.42 + 0.62 * q, clamp(base + 0.34 * (q - 0.62), 0, 1), q, luck(i, 3), j]);
       }
       const tip = [o.names[d.i], o.groups?.[d.i] || '', L.fmt(o.series[0].vals[d.i])];
-      tips.push({ p: [cx, cy, 0], r, tip });
+      tips.push({ p: [cx, cy, 0], r, tip, v: o.series[0].vals[d.i] });
       names.push({ p: [cx, cy, 0], r, t: o.names[d.i], n: tip[2] });
     });
     size = z * 1.02;
@@ -154,7 +154,7 @@ function make(L) {
       } else if (form === 'ring') ((a, b, w) => (p = [(0.66 + w * Math.cos(b)) * Math.cos(a), (0.66 + w * Math.cos(b)) * Math.sin(a), w * Math.sin(b)]))(row * TAU, col * TAU, 0.12 + 0.3 * q * (L.o.tall ?? 1));
       else ((a, r) => (p = [r * Math.cos(a), (row - 0.5) * 2.2, r * Math.sin(a)]))(col * TAU, 0.34 + 0.4 * q * (L.o.tall ?? 1));
       pts.push([...p, sLo + (sHi - sLo) * q, gs && L.o.colorBy === 'group' ? (d.g + 0.5) / gs : t, q, luck(i, 3), i]);
-      if (tips.length < 9000) tips.push({ p, tip: [L.day(String(f.names[d.r])), C > 1 ? f.series[d.c].name : f.groups?.[d.r] || '', L.fmt(d.v)] });
+      if (tips.length < 9000) tips.push({ p, tip: [L.day(String(f.names[d.r])), C > 1 ? f.series[d.c].name : f.groups?.[d.r] || '', L.fmt(d.v)], v: d.v });
     });
     if (form === 'wave') wide = 1.25;
     if (form === 'disc' && f.dated && R > 40) {
@@ -236,3 +236,5 @@ export function micro(L) {
 }
 void clothOf;
 void tell;
+/** A nuvem fica guardada, mas o número é escrito de novo a cada desenho: é assim que os painéis e a busca sabem quanto ele vale. */
+export const fresh = (L, t) => (t.v == null ? t.tip : [t.tip[0], t.tip[1], L.fmt(t.v)]);

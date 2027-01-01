@@ -6,7 +6,7 @@ import { getLang, words } from '../core/i18n.js';
 
 export const PHONE = '(max-width: 768px)';
 
-const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const PHONE_ICON = {
   add: svg('<path d="M12 5v14M5 12h14"/>'),
   cam: svg('<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.8"/>'),
@@ -14,16 +14,16 @@ export const PHONE_ICON = {
   layers: svg('<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>'),
   light: svg('<path d="M5 3v8M5 15v6M12 3v3M12 10v11M19 3v11M19 18v3M2.5 13h5M9.5 8h5M16.5 16h5"/>'),
   presets: svg('<path d="M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z"/>'),
-  nodes: svg('<circle cx="6" cy="6" r="3.500" fill="currentColor" stroke="none"/><path d="M14 14.500h7.500V22H14z" fill="currentColor" stroke="none"/><path d="M6 6h5.500a6.250 6.250 0 0 1 6.250 6.250V16" stroke-width="2.6"/>'),
+  nodes: svg('<circle cx="6" cy="6" r="3.500" fill="currentColor" stroke="none"/><path d="M14 14.500h7.500V22H14z" fill="currentColor" stroke="none"/><path d="M6 6h5.500a6.250 6.250 0 0 1 6.250 6.250V16" stroke-width="1.8"/>'),
   brush: svg('<path d="M20 4L10 14M10 14c-3 0-3 5-7 6 5 2 10 0 10-3z"/>'),
   colors: svg('<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>'),
   format: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
-  motion: svg('<g fill="currentColor" stroke="none"><path d="M3 21a14 14 0 0 1 9-13v4.500A9.500 9.500 0 0 0 7.500 21z"/><circle cx="17" cy="7" r="5"/></g>'),
+  motion: svg('<circle cx="16" cy="12" r="5.2" fill="currentColor" stroke="none"/><path d="M8.700 6.700a8.800 8.800 0 0 0 0 10.600M4.300 6.800a12.800 12.800 0 0 0 0 10.400"/>'),
   plan: svg('<path d="M3 20L20 3v17zM12 20v-3M16 20v-3"/>'),
   undo: svg('<path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/>'),
   redo: svg('<path d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/>'),
   before: svg('<path d="M12 3v18M10 5H3v14h7"/><path d="M14 5h7v14h-7z" fill="currentColor"/>'),
-  more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>'),
+  more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'),
 };
 
 const make = (tag, cls, ...kids) => {

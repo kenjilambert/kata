@@ -1155,12 +1155,12 @@ export function draw(ctx, S) {
         const ey = ty > B.y - 24 * u && ty < B.y + B.h + 24 * u ? ty : clamp(ty, B.y, B.y + B.h);
         const d = Math.min(Math.abs(ey - y), Math.max(0, lane - x));
         const ye = y + Math.sign(ey - y) * d;
-        path = [[[x, y], [x + d, ye], [lane, ye], [lane, ty], [tx, ty]]];
+        path = [[[x, y], [x + d, ye], [lane, ye], [lane, ty], [tx, ty], ...(m.then || [])]];
       } else {
         const lane = Math.max(y, B.y + B.h + m.lane);
         const d = Math.min(Math.abs(tx - x), Math.max(0, lane - y));
         const xe = x + Math.sign(tx - x) * d;
-        path = [[[x, y], [xe, y + d], [xe, lane], [tx, lane], [tx, ty]]];
+        path = [[[x, y], [xe, y + d], [xe, lane], [tx, lane], [tx, ty], ...(m.then || [])]];
       }
     }
     ctx.lineJoin = 'miter';

@@ -14,18 +14,18 @@ const OWN = ['studio', 'gallery', 'camera'];
 const L = {
   pt: {
     undo: 'Desfazer', redo: 'Refazer', lucky: 'Sorte', save: 'Salvar', saveTab: 'Salvar e exportar', tools: 'Ajustes', grab: 'Aumentar ou recolher o painel',
-    'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Desenho', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
+    'da-model': 'Modelo', 'data:source': 'Dados', 'da-layout': 'Layout', 'da-draw': 'Editar', 'da-symbols': 'Ícones', 'data:colors': 'Cores', 'da-fonts': 'Textos', 'data:finish': 'Efeitos', 'da-motion': 'Animar', export: 'Exportar',
     'ink-depth': '3D', loose: 'Variar', 'gr-knots': 'Mesh', 'gr-motion': 'Animar', 'tp-motion': 'Animar', 'tile-motion': 'Animar', 'il-motion': 'Animar', 'vid-motion': 'Animar', 'tp-letters': 'Letras', 'tp-block': 'Bloco', 'snd-detail': 'Detalhe', 'vid-detail': 'Detalhe', 'gr-tone': 'Tom', 'tp-layout': 'Layout', reference: 'Imagem', harmony: 'Harmonia', 'grow-lines': 'Linhas', 'grow-tiles': 'Placas', 'grow-move': 'Crescer', 'grow-depth': 'Camadas', 'scan-look': 'Jeito', 'scan-color': 'Cor scan', 'scan-move': 'Mover', 'object:colors': 'Cores', 'object:grid': 'Adesivos', 'object:many': 'Vários', 'tx-mask': 'Texto', 'tx-motion': 'Animar', 'il-mix': 'Misturar', 'il-figure': 'Figura', 'il-fx': 'Rastro', 'il-look': 'Vista', 'ms-grid': 'Grid', 'ms-mask': 'Máscara', 'ms-seam': 'Emenda', framing: 'Quadro', fill: 'Preencher', 'object:finish': 'Por cima', 'object:poster': 'Grão', 'object:moves': 'Mover', 'object:shapes': 'Atrás', 'object:camera': 'Ângulo',
   },
   en: {
     undo: 'Undo', redo: 'Redo', lucky: 'Lucky', save: 'Save', saveTab: 'Save and export', tools: 'Adjustments', grab: 'Expand or fold the panel',
-    'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Shape', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
+    'da-model': 'Template', 'data:source': 'Data', 'da-layout': 'Layout', 'da-draw': 'Edit', 'da-symbols': 'Icons', 'data:colors': 'Colors', 'da-fonts': 'Text', 'data:finish': 'Effects', 'da-motion': 'Motion', export: 'Export',
     'ink-depth': '3D', loose: 'Vary', 'gr-knots': 'Mesh', 'gr-motion': 'Motion', 'tp-motion': 'Motion', 'tile-motion': 'Motion', 'il-motion': 'Motion', 'vid-motion': 'Motion', 'tp-letters': 'By letter', 'tp-block': 'Block', 'snd-detail': 'Detail', 'vid-detail': 'Detail', 'gr-tone': 'Tone', 'tp-layout': 'Layout', reference: 'Image', harmony: 'Harmony', 'grow-lines': 'Lines', 'grow-tiles': 'Plates', 'grow-move': 'Growth', 'grow-depth': 'Layers', 'scan-look': 'Look', 'scan-color': 'Scan color', 'scan-move': 'Motion', 'object:colors': 'Colors', 'object:grid': 'Stickers', 'object:many': 'Many', 'tx-mask': 'Text', 'tx-motion': 'Motion', 'il-mix': 'Mix', 'il-figure': 'Figure', 'il-fx': 'Trails', 'il-look': 'View', 'ms-grid': 'Grid', 'ms-mask': 'Mask', 'ms-seam': 'Seam', framing: 'Frame', fill: 'Fill', 'object:finish': 'On top', 'object:poster': 'Grain', 'object:shapes': 'Behind', 'object:camera': 'Angle', 'object:bg': 'Backdrop', 'tp-bg': 'Backdrop', appearance: 'Look',
   },
 };
 const tl = (k) => words(L)[k];
 
-const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const I = {
   image: svg('<path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/>'),
   grid: svg('<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>'),
@@ -41,7 +41,7 @@ const I = {
   apart: svg('<path d="M9 9L4 4M4 8V4h4M15 9l5-5M16 4h4v4M9 15l-5 5M4 16v4h4M15 15l5 5M20 16v4h-4"/>'),
   many: svg('<path d="M3 11h10v10H3zM15 3h6v6h-6zM16.500 14.500h4.500v4.500h-4.500zM5.500 4h3.500v3.500H5.500z"/>'),
   table: svg('<path d="M3 4h18v16H3zM3 14.500h18M10 9v11"/><path d="M3 4h18v5H3z" fill="currentColor"/>'),
-  poster: svg('<path d="M5 3h14v18H5zM8 17.500h5"/><circle cx="12" cy="9.500" r="3.500" fill="currentColor"/>'),
+  poster: svg('<path d="M5 3h14v18H5z"/><path d="M5 21V10a11 11 0 0 1 11 11z" fill="currentColor"/><circle cx="14.800" cy="7.300" r="1.700" fill="currentColor" stroke="none"/>'),
   panels: svg('<path d="M3 4h18v16H3zM14 4v16M14 12h7"/>'),
   sun: svg('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700"/>'),
   seam: svg('<path d="M10 4H4v16h6M14 4h6v16h-6M12 3v3M12 10.500v3M12 18v3"/>'),
@@ -50,7 +50,7 @@ const I = {
   sound: svg('<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>'),
   wave: svg('<path d="M3 8c3-4 6 4 9 0s6 4 9 0M3 16c3-4 6 4 9 0s6 4 9 0"/>'),
   bars: svg('<path d="M5 20v-6M10 20V5M15 20v-9M20 20V9"/>'),
-  finish: svg('<path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="3"/><path d="M12 9.5l2.5 2.5-2.5 2.5L9.5 12z" fill="currentColor"/>'),
+  finish: svg('<path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="2.3"/><path d="M12 9.5l2.5 2.5-2.5 2.5L9.5 12z" fill="currentColor"/>'),
   half: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>'),
   frame: svg('<path d="M3 3h18v18H3zM8 8h8v8H8z"/>'),
   letters: svg('<path d="M3 18l4-12 4 12M4.5 14h5"/><circle cx="17" cy="14.5" r="3.5"/><path d="M20.5 10.5V18"/>'),
@@ -67,13 +67,13 @@ const ICONS = {
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-block': I.grid, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
-  'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': I.shapes, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
+  'da-model': I.poster, 'data:source': I.table, 'da-layout': I.panels, 'da-draw': PHONE_ICON.light, 'da-symbols': I.blocks, 'data:colors': PHONE_ICON.colors, 'da-fonts': I.text, 'da-motion': PHONE_ICON.motion, export: I.save,
   'grow-lines': I.turn, 'grow-tiles': I.blocks, 'grow-move': I.apart, 'grow-depth': PHONE_ICON.layers, 'ink-form': I.grid, 'ink-draw': I.shapes, 'ink-move': I.turn, 'ink-depth': PHONE_ICON.layers,
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'gr-knots': I.mesh, 'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
 /** O ícone de cada passo do painel no computador (steps.js). */
-export const stepIcon = (s) => ({ start: I.poster, draw: I.shapes, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, end: I.save })[s];
+export const stepIcon = (s) => ({ start: I.poster, draw: PHONE_ICON.light, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, end: I.save })[s];
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];
 // estas vão pro fim da faixa: primeiro o que é próprio da aba

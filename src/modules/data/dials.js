@@ -10,8 +10,8 @@ export const DIALS = {
 };
 export const DIAL_IDS = Object.keys(DIALS);
 /** Uma peça do painel. x e y contam do centro, tudo na medida do painel. */
-export const part = (k, x, y, w, h, c = 0, r = 0, more) => ({ k, x, y, w, h, c, r, v: 0, down: false, full: false, t: 1, l: 1, text: true, ...more });
-export const PART_RULES = { x: [-1.5, 1.5], y: [-1.5, 1.5], w: [0.01, 2.5], h: [0.01, 2.5], c: [0, 23, 1], r: [0, 5000, 1], v: [0, 59, 1], t: [0, 4], l: [0.1, 8], down: true, full: true, text: true };
+export const part = (k, x, y, w, h, c = 0, r = 0, more) => ({ k, x, y, w, h, c, r, v: 0, down: false, full: false, back: false, clean: false, t: 1, l: 1, text: true, ...more });
+export const PART_RULES = { x: [-1.5, 1.5], y: [-1.5, 1.5], w: [0.01, 2.5], h: [0.01, 2.5], c: [0, 23, 1], r: [0, 5000, 1], v: [0, 59, 1], t: [0, 4], l: [0.1, 8], down: true, full: true, text: true, back: true, clean: true };
 export const MOST_PARTS = 80;
 export function tidyParts(list, isChart) {
   return (Array.isArray(list) ? list : []).filter((p) => p && typeof p === 'object' && (DIALS[p.k] || (typeof p.k === 'string' && p.k.startsWith('c:') && isChart(p.k.slice(2))))).slice(0, MOST_PARTS).map((p) => {

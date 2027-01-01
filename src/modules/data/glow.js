@@ -3,7 +3,7 @@
 import { kit, packed } from './layouts.js';
 import { oneOf, luck } from './art.js';
 import { fieldOf, room, heads, touch, lit, pack, glow, live, palOf } from './light.js';
-import { gather } from './swarm.js';
+import { gather, fresh } from './swarm.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const TAU = Math.PI * 2;
@@ -291,7 +291,7 @@ export function strands(L) {
   L.push({ k: 'optic', kind: 'strand', ...B, data: G.a, more: G.b, nx: G.nx, ny: G.ny, mw: G.nx, mh: G.ny * 3, count: G.n, o: 0, t: L.t ?? 0, pal: palOf(L), q: [spin, lean, fit / B.h, ((ox - B.x) / B.w) * 2 - 1, 1 - ((oy - B.y) / B.h) * 2, G.tip, L.o.blur ?? 0.6, G.thick * (L.o.weight ?? 1), clamp(Math.min(1, 34 / Math.sqrt(G.n)) / (L.o.sheer || 1), 0.03, 1.6), live(L), glow(L), persp, flat ? 0 : 0.72, 0.05 + 0.3 * (L.o.trail ?? 1) * 0.5] });
   const [cs, sn, sl, cl] = [Math.cos(spin), Math.sin(spin), Math.sin(lean), Math.cos(lean)];
   const see = ([x, y, z]) => ((a, b) => ((d) => [ox + a * fit * d, oy - (b * sl + z * cl) * fit * d, b * cl - z * sl])(1 / (1 + persp * (b * cl - z * sl))))(x * cs - y * sn, x * sn + y * cs);
-  for (const t of G.tips) ((p) => p[2] < 0.3 && L.push({ k: 'dot', x: p[0], y: p[1], r: 3 * L.u, hit: 7 * L.u, c: 'fg', see: 0, ghost: true, o: 0, tip: t.tip }))(see(t.p));
+  for (const t of G.tips) ((p) => p[2] < 0.3 && L.push({ k: 'dot', x: p[0], y: p[1], r: 3 * L.u, hit: 7 * L.u, c: 'fg', see: 0, ghost: true, o: 0, tip: fresh(L, t) }))(see(t.p));
   L.scale = G.scale;
 }
 function comb(L) {
@@ -354,7 +354,7 @@ function comb(L) {
         p = [to(n, base), to(n, base + (out - base) * 0.4), to(n, mid + (out - mid) * 0.5), to(s, out)];
       }
       list.push([...p, tone, q, luck(j, 9)]);
-      if (tips.length < 9000 && e === each >> 1) tips.push({ p: form === 'knot' ? p[0] : p[3], tip: [L.day(String(f.names[d.r])), C > 1 ? f.series[d.c].name : f.groups?.[d.r] || '', L.fmt(d.v)] });
+      if (tips.length < 9000 && e === each >> 1) tips.push({ p: form === 'knot' ? p[0] : p[3], tip: [L.day(String(f.names[d.r])), C > 1 ? f.series[d.c].name : f.groups?.[d.r] || '', L.fmt(d.v)], v: d.v });
     }
   });
   const n = list.length;

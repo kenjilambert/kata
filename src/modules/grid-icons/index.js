@@ -1682,7 +1682,7 @@ export const gridIconsModule = {
         { value: 'square', ratio: EXPORT_FRAME_RATIOS.square, label: t('exportFrame_square'), caption: '1:1' },
         { value: 'portrait', ratio: EXPORT_FRAME_RATIOS.portrait, label: t('exportFrame_portrait'), caption: '4:5' },
         { value: 'poster', ratio: EXPORT_FRAME_RATIOS.poster, label: t('exportFrame_poster'), caption: '2:3' },
-        { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4, A3' },
+        { value: 'paper', ratio: EXPORT_FRAME_RATIOS.paper, label: t('exportFrame_paper'), caption: 'A4' },
         { value: 'story', ratio: EXPORT_FRAME_RATIOS.story, label: t('exportFrame_story'), caption: '9:16' },
         { value: 'landscape', ratio: EXPORT_FRAME_RATIOS.landscape, label: t('exportFrame_landscape'), caption: '16:9' },
       ];
@@ -2670,12 +2670,13 @@ export const gridIconsModule = {
           state.fillEnabled = checked;
           // nunca deixa os dois desligados — religa o outro sozinho, e desfaz
           // isso quando o preenchimento volta
-          if (!state.fillEnabled && !state.strokeEnabled) {
-            lentLine = { strokeOutlineWidth: state.strokeOutlineWidth, strokeColor: state.strokeColor };
+          if (!state.fillEnabled) {
+            // só a linha na tela: ela precisa aparecer no fundo
+            lentLine = { strokeOutlineWidth: state.strokeOutlineWidth, strokeColor: state.strokeColor, strokeEnabled: state.strokeEnabled };
             state.strokeEnabled = true;
             seeLine();
           } else if (checked && lentLine) {
-            Object.assign(state, lentLine, { strokeEnabled: false });
+            Object.assign(state, lentLine);
             lentLine = null;
           }
           buildSidebar();
@@ -3128,7 +3129,7 @@ export const gridIconsModule = {
       );
 
       // --- Gerar paleta a partir de 1 cor ---
-      const harmony = harmonyParts(state);
+      const harmony = harmonyParts(state, () => render());
       const harmonyRow = document.createElement('div');
       harmonyRow.className = 'harmony-row';
 
@@ -3138,8 +3139,7 @@ export const gridIconsModule = {
       harmonyColorInput.setAttribute('aria-label', t('harmonyBaseColorLabel'));
       harmonyColorInput.value = state.harmonyBaseColor;
       harmonyColorInput.addEventListener('input', () => {
-        state.harmonyBaseColor = harmonyColorInput.value;
-        harmony.paint();
+        harmony.change(() => (state.harmonyBaseColor = harmonyColorInput.value));
       });
 
       const harmonyCountSlider = createSlider({
@@ -3150,8 +3150,7 @@ export const gridIconsModule = {
         value: state.harmonyCount,
         formatValue: (v) => `${v}`,
         onChange: (value) => {
-          state.harmonyCount = value;
-          harmony.paint();
+          harmony.change(() => (state.harmonyCount = value));
         },
       });
 

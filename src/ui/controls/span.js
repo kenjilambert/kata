@@ -121,7 +121,12 @@ export function createSpan({ label, from, to, min, max, step = 1, unit = '', sof
   track.addEventListener('dblclick', () => put(from.def, to.def));
   for (const [k, who] of [[kA, 'a'], [kB, 'b']])
     k.addEventListener('keydown', (e) => {
-      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        const v = e.key === 'Home' ? min : max;
+        return void (who === 'a' ? put(v, b) : put(a, v));
+      }
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
       if (!d) return;
       e.preventDefault();
       const n = d * step * (e.shiftKey ? 10 : 1);

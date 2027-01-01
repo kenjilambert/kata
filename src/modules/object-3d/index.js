@@ -2246,7 +2246,7 @@ export const objectModule = {
             hint(tl('dotHint'))
           )
         );
-      if (!edgeless) fxEls.push(toggle('reflectOn', false, () => buildSidebar()));
+      if (!edgeless) fxEls.push(toggle('reflectOn', false, () => (roomForFloor(), buildSidebar())));
       if (S.reflectOn && !edgeless)
         fxEls.push(
           sub(
@@ -2440,7 +2440,8 @@ export const objectModule = {
       imgEls.push(toggle('caption', false));
       bgPane.appendChild(createSection(tl('finish2'), imgEls, { id: 'poster' }));
       // à mão, girar ou aproximar a imagem pronta tiraria a peça de baixo do dedo
-      bgPane.appendChild(createFinishSection({ state: S, update: () => update(false), rebuild: buildSidebar, over: true, moves: () => engine.isMoving() }));
+      // vale pro objeto e pro fundo: aparece nos dois lados, sem precisar adivinhar onde está
+      (panelTab === 'bg' ? bgPane : objPane).appendChild(createFinishSection({ state: S, update: () => update(false), rebuild: buildSidebar, over: true, always: true, moves: () => engine.isMoving() }));
 
       // ---- exportar ----
       recBtn = createButton({ label: engine.isRecording() ? tl('stop') : tl('record'), variant: 'primary', onClick: toggleVideo });
@@ -2757,6 +2758,13 @@ export const objectModule = {
       if (!S.speed) return;
       S.speed = 0;
       if (sliders.speed) sliders.speed.ctl.value = 0;
+    }
+    // o reflexo precisa de chão: ao ligar, o objeto sobe um pouco; ao desligar, volta
+    let floorFrom = null;
+    const FLOOR = { zoom: 0.84, offY: 0.24 };
+    function roomForFloor() {
+      if (S.reflectOn && !S.offY && S.zoom >= 1) ((floorFrom = { zoom: S.zoom, offY: S.offY }), flyTo(FLOOR));
+      else if (!S.reflectOn && floorFrom && S.zoom === FLOOR.zoom && S.offY === FLOOR.offY) (flyTo(floorFrom), (floorFrom = null));
     }
     function flyTo(to, tour = false) {
       cancelAnimationFrame(flying);

@@ -28,13 +28,13 @@ export const MAX_RUNGS = 12;
 /** Número: [menor, maior, casa]. Lista: opções. true: liga e desliga. */
 export const OPTS = {
   ...TYPE_OPTS,
-  cover: ['none', 'foot', 'top'], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
+  cover: ['none', 'foot', 'top', 'left', 'leftTop', 'right', 'rightTop', 'low', 'high', 'over', 'overTop'], coverShare: [0, 0.85], coverGap: [0, 0.3], coverVeil: [0, 1], coverFacts: [0, 3, 1], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
   sheer: [0, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 400], floor: [0, 1], lean: [-2, 2], strands: [0, 400, 1], orbit: true,
   figure: ['mix', ...FIGURES], figBy: ['luck', 'value', 'row', 'col'], figTurn: ['fixed', 'quarter', 'any', 'value'], figSize: [0.1, 2], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
   area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-90, 90, 1], glow: [0, 4],
   fadeTo: ['next', 'ground', 'light'], fadeAt: [0, 0.9], fadeTurn: [-180, 180, 1], adds: true, back: ['none', 'dots', 'grid', 'lines', 'cross', 'haze'], backSize: [0.3, 5],
   photoHow: ['whole', 'each'], photoTint: [0, 1], photoZoom: [1, 8],
-  aid: ['none', 'side', 'foot', 'both'], aidLook: ['hud', 'clean'], aidSize: [0.15, 0.5], links: [0, 12, 1], linkBy: ['high', 'low', 'both', 'middle'], aidSum: true, aidDist: true, aidWave: true, aidDial: true, aidTrack: true, aidFrame: true, aidNet: true, aidCross: true, cutLo: [0, 1], cutHi: [0, 1],
+  aid: ['none', 'side', 'foot', 'both'], aidLook: ['hud', 'clean'], aidSize: [0.15, 0.5], links: [0, 12, 1], linkBy: ['high', 'low', 'both', 'middle', 'even', 'own'], linkSize: [0.4, 2.5], linkLine: [0, 5], linkSpace: [0, 0.9], linkBar: true, linkRank: true, aidRank: true, aidLast: true, aidCols: true, wSum: [0.3, 4], wDist: [0.3, 4], wWave: [0.3, 4], wDial: [0.3, 4], wTrack: [0.3, 4], wRank: [0.3, 4], wLast: [0.3, 4], wCols: [0.3, 4], aidSum: true, aidDist: true, aidWave: true, aidDial: true, aidTrack: true, aidFrame: true, aidNet: true, aidCross: true, cutLo: [0, 1], cutHi: [0, 1],
   contrast: [0, 5], from: [0, 0.95], to: [0.05, 1], colorCurve: [0.1, 8], colorBy2: BYS, colorBy: ['auto', 'group', 'item', 'value', 'one'],
   tones: ['steps', 'blend', 'wash'], flip: true, even: true,
   glyphs: SETS, climb: ['color', 'all'], symbolBy: BYS, symbolCurve: [0.1, 8], steps: [1, 12, 1], order: [0, 6, 1], warp: [0, 6],
@@ -102,6 +102,8 @@ export function tidy(raw, FONT = /^$/) {
   if (own.length) S.opts.own = own;
   const figs = Array.isArray(r.opts?.figs) ? [...new Set(r.opts.figs.filter((g) => typeof g === 'string' && isFig(g)))].slice(0, 80) : [];
   if (figs.length) S.opts.figs = figs;
+  const linked = Array.isArray(r.opts?.linkOwn) ? [...new Set(r.opts.linkOwn.filter((k) => typeof k === 'string' && k.length < 300))].slice(0, 24) : [];
+  if (linked.length) S.opts.linkOwn = linked;
   for (const [k, rule] of Object.entries(SPACE_OPTS)) S.space[k] = fit(r.space?.[k], rule, S.space[k]);
   const col = (v) => (Number.isInteger(v) && v >= -2 && v < 60 ? v : -1);
   S.map = { name: col(r.map?.name ?? -1), group: col(r.map?.group ?? -1), vals: (Array.isArray(r.map?.vals) ? r.map.vals : []).map(col).filter((v) => v >= 0).slice(0, 60) };
@@ -137,6 +139,7 @@ export function pack(S) {
   const { data, edits, ...rest } = structuredClone(S);
   const safe = calm(data);
   for (const k of ['title', 'sub', 'source', 'prefix', 'suffix']) rest[k] = calm(rest[k]);
+  if (rest.opts?.linkOwn) rest.opts.linkOwn = rest.opts.linkOwn.map(calm);
   rest.prep.filters.forEach((f) => (f.v = calm(f.v)));
   rest.parts = Array.from({ length: Math.ceil(safe.length / CHUNK) }, (_, i) => safe.slice(i * CHUNK, (i + 1) * CHUNK));
   rest.texts = Object.entries(edits).slice(0, 64).map(([id, e]) => ({ id: calm(id), x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', ...e, f: '', g: e.g ?? 9, c: e.c == null ? '' : String(e.c), t: calm(e.t || ''), hide: !!e.hide }));
@@ -155,6 +158,6 @@ export function unpack(p) {
 /** Tudo o que um link pode trazer, com um exemplo de cada tipo. */
 export const shape = () => ({
   ...pack(fresh()), title: '', sub: '', source: '', parts: [''], texts: [{ id: '', x: 0, y: 0, s: 1, r: 0, c: '', t: '', w: 0, al: '', f: '', g: 0.5, hide: false }],
-  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''], figs: [''] }, board: [part('', 0, 0, 1, 1)],
+  opts: { ...Object.fromEntries(Object.entries(OPTS).map(([k, rule]) => [k, rule === true ? true : rule[0]])), own: [''], figs: [''], linkOwn: [''] }, board: [part('', 0, 0, 1, 1)],
   map: { name: 0, group: 0, vals: [0] }, prep: { ...PREP, filters: [{ c: 0, op: '', v: '' }] },
 });

@@ -1,5 +1,5 @@
 // A ordem do painel é a mesma em toda aba, e segue quem está fazendo a peça:
-//   Início (o pronto, o formato, a foto), Desenho, Cores, Animar, Efeitos, Exportar.
+//   Início (o pronto, o formato, a foto), Editar, Cores, Animar, Efeitos, Exportar.
 // Cada passo é uma aba com ícone e nome, como no Dataviz: uma coisa por vez, e
 // quem escolheu um preset sabe pra onde ir pra mudar.
 import { getLang, words } from '../core/i18n.js';
@@ -7,8 +7,8 @@ import { play } from './motion.js';
 import { sectionFace, stepIcon } from './phoneSheet.js';
 
 const L = {
-  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Desenho', color: 'Cores', move: 'Animar', fx: 'Efeitos', end: 'Exportar', presets: 'Presets' },
-  en: { nav: 'Panel steps', start: 'Start', draw: 'Shape', color: 'Colors', move: 'Motion', fx: 'Effects', end: 'Export', presets: 'Presets' },
+  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Editar', color: 'Cores', move: 'Animar', fx: 'Efeitos', end: 'Exportar', presets: 'Presets' },
+  en: { nav: 'Panel steps', start: 'Start', draw: 'Edit', color: 'Colors', move: 'Motion', fx: 'Effects', end: 'Export', presets: 'Presets' },
 };
 const tl = (k) => words(L)[k];
 export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'end'];

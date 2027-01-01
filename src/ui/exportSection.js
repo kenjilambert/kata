@@ -14,7 +14,7 @@ import { IMAGE_TYPES, imageType, setImageType, isClear, setClear, setClearHere, 
 import { showToast } from './toast.js';
 import { pngChoices, PRINT_SIZES, PNG_MAX, OWN_CM, CM_MAX, FPS, getCm, setCm, getPngDpi, getVideoFps, setVideoFps, getPngSize, getPngChoice, setPrintRatio, setPngSize, getVideoMode, setVideoMode, sizeFor, videoSize } from '../core/exportSize.js';
 import { setPendingImage, openTab } from '../core/gallery.js';
-import { projectRow } from './projectRow.js';
+import { projectRow, projectWord, keepJson } from './projectRow.js';
 
 const L = {
   pt: { paper: 'Tamanho pra imprimir', sheet: (n) => `Cabe inteira numa folha ${n}`, dpi: (n) => `em ${n} dpi`, own: 'Medida livre', cm: 'Lado maior (cm)', fps: 'Frames por segundo', loop: (n) => `${n} s, volta pro começo sem corte`, clearHint: 'O fundo sai só do arquivo. Na prévia ele continua.', sizeTop: 'É o máximo que este aparelho aguenta.', material: 'Material pra 3D', type: 'Tipo de imagem', t_png: 'Sem perda de qualidade.', t_jpg: 'O mais leve pra mandar e postar. Sem transparência: o fundo volta.', t_webp: 'Leve e transparente, bom pra site.', t_pdf: 'Uma página no tamanho exato, pra imprimir. Cor em RGB, sem transparência.', clear: 'Fundo transparente', title: 'Exportar', vector: 'Vetor (SVG)', yours: 'O que você cria é seu. Pode usar em trabalho pago, sem citar o Kata.', png: 'Tamanho da imagem', video: 'Tamanho do vídeo', hd: '1080p', preview: 'Da tela', texture: 'Levar pra Textura', object: 'Levar pro Objeto', share: 'Compartilhar', shareNow: 'A imagem está pronta', shareGo: 'Compartilhar agora', secs: 'Duração do vídeo', busy: 'Levando…', fail: 'Não deu pra levar a imagem', previewHint: 'No tamanho da tela: mais leve de gravar.' },
@@ -46,6 +46,9 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
   const vec = createButton({ label: tl('vector'), onClick: () => svgOf()?.click() }).el;
   vec.hidden = true;
   vec.classList.add('ex-vec');
+  // os arquivos que não são imagem ficam lado a lado, perto do tipo
+  const files = Object.assign(document.createElement('div'), { className: 'ob-dock-row pj-row' });
+  files.append(vec, createButton({ label: projectWord('jsonHere'), onClick: keepJson }).el);
   const hint = () => {
     const p = document.createElement('p');
     p.className = 'ob-net-hint';
@@ -120,7 +123,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
       onChange: (v) => (setImageType(v), paintType(), paintImageName()),
     });
     paints.push(paintType);
-    els.push(kind.el, th, vec, ...(cut ? [cut, ch] : []), seg.el, paper.el, cm.el, h);
+    els.push(kind.el, th, files, ...(cut ? [cut, ch] : []), seg.el, paper.el, cm.el, h);
   }
   if (video) {
     setFilmTotal(seconds || (Array.isArray(length) ? () => length[0] : null));

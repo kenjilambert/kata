@@ -96,7 +96,7 @@ export function floors(L) {
       const [a, b] = [to(x, y), iso(P.x + P.w * 0.5, cy + up, s, lean, spin)(x, y)];
       L.push({ k: 'line', p: [a, b], w: 1.2 * L.u, c: 'soft', dashed: true, o: f / F });
     }
-    quad(L, [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, y]) => to(x, y)), 'bg', { solid: true, bare: true, see: L.o.ground === false ? 0 : 0.72, o: f / F });
+    if (L.o.ground) quad(L, [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, y]) => to(x, y)), 'bg', { solid: true, o: f / F });
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const [u, y] = [(i + 0.5) / N, (j + 0.5) / N];
       const row = Math.min(D.R - 1, r0 + Math.floor(y * Math.max(1, D.R / F)));
@@ -116,7 +116,7 @@ export function floors(L) {
     }
     const edge = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [-0.5, -0.5]].map(([x, y]) => to(x, y));
     L.push({ k: 'line', p: edge, w: 1.8 * L.u, c: f % L.n, o: f / F });
-    if (L.o.axis) { const [x, y] = to(-0.5, 0.5); k.text(x, y + k.T * 0.4, k.fit(D.rows[r0] || String(f + 1), P.w * 0.3, k.T, 600), { w: 600, b: 't' }); }
+    if (L.o.axis) { const pts = edge.slice(0, 4); const [x, y] = pts.reduce((a, b) => (b[0] < a[0] ? b : a)); const room = x - P.x - k.T * 0.5; const out = room > k.T * 3; k.text(out ? x - k.T * 0.5 : x, out ? y : y + k.T * 0.4, k.fit(D.rows[r0] || String(f + 1), out ? room : P.w * 0.3, k.T, 600), { w: 600, b: out ? 'm' : 't', ...(out ? { al: 'r' } : {}) }); }
   }
 }
 
@@ -575,7 +575,7 @@ export function necklace(L) {
   const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
   const out = Math.min(P.w, P.h) / 2;
   const r0 = out * L.o.hole;
-  const R = clamp(D.R, 5, 9);
+  const R = Math.round(L.o.levels) || clamp(D.R, 5, 9);
   const th = (out - r0) / R;
   const at = (r, a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
   for (let r = 0; r < R; r++) {
@@ -590,7 +590,7 @@ export function necklace(L) {
       const c = (r * 2 + 1 + Math.floor(v * 0.999 * (L.n - 1))) % L.n;
       const more = { solid: true, o: r / R, tip: tell(L, D, ...D.near((i + 0.5) / N, (r + 0.5) / R)) };
       const kind = r % 4;
-      const g = mix(0.3, 0.98, v);
+      const g = mix(0.3, 0.98, v) * (L.o.weight ?? 1);
       const [lo, hi] = [mix((a0 + a1) / 2, a0, g), mix((a0 + a1) / 2, a1, g)];
       if (kind === 0) quad(L, [at(a0, b0), at(a1 - th * (1 - g) * 0.7, m), at(a0, b1)], c, more);
       else if (kind === 1) quad(L, [at(lo, m), at((a0 + a1) / 2, b1), at(hi, m), at((a0 + a1) / 2, b0)], c, more);

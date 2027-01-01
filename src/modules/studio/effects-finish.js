@@ -277,6 +277,7 @@ export const FINISHES = ({ r, n, s, d }) => {
         r('whirl', 'Rumos misturados', 'Mixed headings', 0, 100, 1, 100, '%', 40, 100),
         d(),
       ],
+      show: { run: (v) => v.whirl < 100 },
       glsl: `vec4 fx(vec2 uv){ float B=max(1.,floor($dot*UN*.9+.5)); vec2 g=floor(uv*uRes/B), p=mid(uv); vec2 a=p*3.1/($size*.01)+vec2(cos(uPh),sin(uPh))*.14*uMv+11.+$seed*7.7; float o=.51-($cover-50.)*.0095, k=smoothstep(o-.15,o+.15,fb(a)), t=mix(radians($run),fb(a*.6+4.)*12.,$whirl*.01); p+=vec2(cos(t),sin(t))*bay(g+512.)*k*$amt*.00075; return vec4(M1(unmid(p),k*.6).rgb,1.); }`,
     },
     // ---- cor ----

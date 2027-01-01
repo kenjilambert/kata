@@ -9,6 +9,7 @@ import { atlasKeys, buildAtlas, putShapes } from '../illusion/atlas.js';
 import { formDef, formsKey } from '../../core/shapeForm.js';
 import { shapeSegs, placeSegs, clipSegs } from '../../core/svgPath.js';
 import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
+import { contrastRatio } from '../../core/color.js';
 import { createFinish } from '../../core/finish.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
 
@@ -483,6 +484,16 @@ function hexToRgb(hex) {
   const h = (hex || '#000000').replace('#', '');
   const n = parseInt(h.length === 3 ? h.replace(/./g, (c) => c + c) : h.slice(0, 6), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+// cores da clara pra escura. Em duas cores só a primeira e a última entram:
+// a que some no fundo dá lugar à que mais aparece nele
+function tonesOf(pal, two) {
+  const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
+  if (!two) return tones;
+  const seen = (c) => contrastRatio(c, pal.bg) || 0;
+  const best = [...tones].sort((a, b) => seen(b) - seen(a))[0];
+  for (const i of [0, tones.length - 1]) if (tones[i] && seen(tones[i]) < 1.8) tones[i] = best;
+  return tones;
 }
 const lum = (hex) => {
   const [r, g, b] = hexToRgb(hex);
@@ -1184,7 +1195,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(U.uContrast, opts.contrast / 100);
     gl.uniform1f(U.uBright, opts.bright / 100);
     gl.uniform1i(U.uInvert, opts.invert ? 1 : 0);
-    const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
+    const tones = tonesOf(pal, opts.color === 'two');
     const tf = new Float32Array(MAX_TONES * 3);
     tones.forEach((c, i) => tf.set(hexToRgb(c), i * 3));
     gl.uniform3fv(U.uTones, tf);
@@ -1483,7 +1494,7 @@ export function createTextureEngine(canvas) {
     gl.deleteTexture(tx);
     gl.activeTexture(gl.TEXTURE0);
     draw(time());
-    const tones = [...pal.colors].sort((a, b) => lum(b) - lum(a)).slice(0, MAX_TONES);
+    const tones = tonesOf(pal, opts.color === 'two');
     const symbols = svgSymbols();
     const k = cs / SZ;
     // um grupo por cor: a casa cheia vira faixa e a cor aparece uma vez só

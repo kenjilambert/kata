@@ -69,6 +69,7 @@ export const TABS = ({ r, n, s, b, d }) => {
         s('col', 'Cores', 'Colors', [['Duas cores do tema', 'Two theme colors'], ['Todas do tema', 'All theme colors'], ['Da foto', 'From the photo']], 1, [0, 1, 1, 2]),
         n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d(),
       ],
+      show: { seed: (v) => v.kind >= 4 },
       glsl: `// só as cores que aparecem no fundo
         int seen(){ int m=0; for(int j=0;j<8;j++){ if(j>=uRn) break; if(distance(uRamp[j],uBg)>.12) m++; } return max(1,m); }
         vec3 inkAt(int q){ int k=q; for(int j=0;j<8;j++){ if(j>=uRn) break; if(distance(uRamp[j],uBg)>.12){ if(k==0) return uRamp[j]; k--; } } return uRamp[0]; }

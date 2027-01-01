@@ -248,9 +248,9 @@ export function hours(L) {
     if (v == null) continue;
     const [x, y] = [P.x + (c + 0.5) * w, P.y + (r + 0.5) * h];
     const q = clamp(v + 0.08 * wave(L, c / D.C + r * 0.07), 0, 1);
-    const z = s * (0.22 + 0.6 * Math.sqrt(q)) * Math.min(1.2, L.o.weight);
+    const z = s * Math.max(0.05, 0.62 + (0.6 * Math.sqrt(q) - 0.4) * (L.o.tall ?? 1)) * Math.min(1.2, L.o.weight);
     L.push({ k: 'rect', x: x - z / 2, y: y - z / 2, w: z, h: z, c: shade(L, D.tone[r][c]), solid: true, from: 'c', o: wait(c, D.C) * 0.7, tip: tell(L, D, r, c) });
-    if (L.o.ring !== false && Math.abs(v - m) > sd * 1.75) L.push({ k: 'arc', x, y, r0: s * 0.72, r1: s * 0.72 + 1.6 * L.u, a0: 0, a1: TAU, c: 'soft', solid: true, o: 0.9 });
+    if (L.o.ground !== false && Math.abs(v - m) > sd * 1.75) L.push({ k: 'arc', x, y, r0: s * 0.72, r1: s * 0.72 + 1.6 * L.u, a0: 0, a1: TAU, c: 'soft', solid: true, o: 0.9 });
   }
   scaled(L, D);
 }

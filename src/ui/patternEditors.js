@@ -194,21 +194,37 @@ export function createPatternTheme({ themes, onChange, label = t('themeLabel') }
 
 // gerar paleta a partir de uma cor (o mesmo do Azulejo), numa seção fechada
 // as cores que vão sair, antes de aplicar
-export function harmonyParts(state) {
+export function harmonyParts(state, live) {
+  const made = () => harmonize(state.harmonyBaseColor || '#e8432e', state.harmonyCount || 4, state.harmonyKind);
+  const plain = (list) => list.map((c) => c.color).join();
+  // depois de gerar, mexer aqui muda a imagem na hora; antes disso só mostra a prévia
+  const change = (set) => {
+    const mine = plain(state.colors) === plain(made());
+    set();
+    paint();
+    if (mine) ((state.colors = made()), live?.());
+  };
   const show = document.createElement('div');
   show.className = 'harmony-show';
   show.setAttribute('aria-hidden', 'true');
-  const paint = () => show.replaceChildren(...harmonize(state.harmonyBaseColor || '#e8432e', state.harmonyCount || 4, state.harmonyKind).map(({ color }) => Object.assign(document.createElement('i'), { style: `background:${color}` })));
+  const paint = () => show.replaceChildren(...made().map(({ color }) => Object.assign(document.createElement('i'), { style: `background:${color}` })));
   paint();
   const kind = createSelect({
     label: t('harmonyKindLabel'),
     options: HARMONIES.map((k) => ({ value: k, label: t(`harmony_${k}`) })),
     value: HARMONIES.includes(state.harmonyKind) ? state.harmonyKind : 'mix',
-    onChange: (v) => ((state.harmonyKind = v), paint()),
+    onChange: (v) => change(() => (state.harmonyKind = v)),
   });
-  return { show, kind: kind.el || kind, paint };
+  return { show, kind: kind.el || kind, change };
 }
-export function createPatternHarmonySection({ onChange, onRebuild, custom = markCustom, id = 'harmony' }) {
+export function createPatternHarmonySection({ onChange, onRebuild, custom = markCustom, id = 'harmony', source = null }) {
+  // com source, as cores geradas vão pra lista de quem usa (o Gradiente) e a paleta fica como está
+  const held = source && {
+    get colors() { return source.get(); }, set colors(c) { source.set(c); },
+    get harmonyBaseColor() { return patternState.harmonyBaseColor; }, get harmonyCount() { return patternState.harmonyCount; },
+    get harmonyKind() { return patternState.harmonyKind; }, set harmonyKind(v) { patternState.harmonyKind = v; },
+  };
+  const colorsIn = held || patternState;
   const row = document.createElement('div');
   row.className = 'harmony-row';
   const input = document.createElement('input');
@@ -216,13 +232,13 @@ export function createPatternHarmonySection({ onChange, onRebuild, custom = mark
   input.title = t('harmonyBaseColorLabel');
   input.setAttribute('aria-label', t('harmonyBaseColorLabel'));
   input.value = patternState.harmonyBaseColor || '#e8432e';
-  const parts = harmonyParts(patternState);
-  input.addEventListener('input', () => ((patternState.harmonyBaseColor = input.value), parts.paint()));
+  const parts = harmonyParts(colorsIn, () => onChange?.());
+  input.addEventListener('input', () => parts.change(() => (patternState.harmonyBaseColor = input.value)));
   const btn = createButton({
     label: t('generateHarmonyButton'),
     onClick: () => {
-      patternState.colors = harmonize(patternState.harmonyBaseColor || input.value, patternState.harmonyCount || 4, patternState.harmonyKind);
-      custom();
+      colorsIn.colors = harmonize(patternState.harmonyBaseColor || input.value, patternState.harmonyCount || 4, patternState.harmonyKind);
+      if (!source) custom();
       onChange?.();
       onRebuild?.();
     },
@@ -233,7 +249,7 @@ export function createPatternHarmonySection({ onChange, onRebuild, custom = mark
     min: 1,
     max: 8,
     value: patternState.harmonyCount || 4,
-    onChange: (v) => ((patternState.harmonyCount = v), parts.paint()),
+    onChange: (v) => parts.change(() => (patternState.harmonyCount = v)),
   });
   return createSection(t('harmonySectionTitle'), [parts.kind, count.el, parts.show, row], { id, collapsed: true });
 }

@@ -49,6 +49,7 @@ import { PRESETS } from '../../core/palette.js';
 import { savePhoto, shrinkPhoto, loadPhoto } from '../../core/photos.js';
 import { VISUALS, LOOK_GROUPS, groupOfLook, wear } from './visuals.js';
 import { createBoard } from './board.js';
+import { COVERS, PANELS, planGrid, valueList } from './plans.js';
 import { FIGS, figForm, figList, figUsual } from './figs.js';
 import { FIGURES } from '../../core/elastic.js';
 import { NEAR_END, PIECES, pieceOption, reach, reachOf } from './knobs.js';
@@ -82,7 +83,7 @@ const PATTERN_KEYS = ['themeKey', 'background', 'colors', 'shapesAllowed', 'shap
 // abre numa capa: 8.760 pontos, um pra cada hora do ano
 let S = Object.assign(wear(D.fresh(), 'sun'), { sample: 'sun' });
 // no computador o primeiro grupo de cada aba já vem aberto; no celular a lista cabe inteira na folha
-let open = { tab: '', pick: 'looks', text: 'title', item: false, family: 'kata', looks: null, folds: new Set(innerWidth > 768 ? ['d-table', 'l-cam', 'l-head', 'e-light'] : []), filters: false }; // o que está aberto no painel: não é da peça
+let open = { tab: '', pick: 'looks', text: 'title', item: false, family: 'flat', looks: null, folds: new Set(innerWidth > 768 ? ['d-table', 'l-cam', 'l-head', 'e-light'] : []), filters: false }; // o que está aberto no painel: não é da peça
 let mounted = null;
 
 const make = (tag, cls = '', ...kids) => {
@@ -103,7 +104,7 @@ try {
   // sem armazenamento: vale o de sempre
 }
 const themeColors = (k) => ((t) => [t.background, t.colors.map((c) => c.color)])(PRESETS[k]);
-const familyOf = (chart) => FAMILIES.find(([, list]) => list.includes(chart))?.[0] || 'kata';
+const familyOf = (chart) => FAMILIES.find(([, list]) => list.includes(chart))?.[0] || 'flat';
 
 function frameOptions() {
   return [
@@ -224,12 +225,16 @@ export const dataModule = {
     function fullBox() {
       wrap.style.width = wrap.style.height = '';
       if (document.fullscreenElement === wrap) return { w: innerWidth, h: innerHeight };
+      // mede do alto: com a folha do formato anterior centralizada, a conta saía outra
+      Object.assign(wrap.style, { aspectRatio: '', maxWidth: '' });
+      stage.style.justifyContent = 'flex-start';
       void stage.offsetWidth;
       const cs = getComputedStyle(stage);
       const px = (k) => parseFloat(cs[k]) || 0;
       const w = Math.max(160, (stage.clientWidth || innerWidth) - px('paddingLeft') - px('paddingRight'));
       const top = wrap.getBoundingClientRect().top;
       const free = matchMedia('(min-width: 769px)').matches ? stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight - px('paddingBottom') - top : Infinity;
+      stage.style.justifyContent = '';
       const h = Math.max(160, Math.min(free, innerHeight - top - sheetReserve() - px('paddingBottom') - 12) - pillRoom());
       return { w: Math.round(w), h: Math.round(h) };
     }
@@ -752,7 +757,9 @@ export const dataModule = {
       if (p.filters.length < MAX_FILTERS) els.push(createButton({ label: tl('addFilter'), onClick: () => { const c = Math.max(0, raw.cols.findIndex((k) => k.type === 'num')); put('filters', [...p.filters, { c, op: OPS[raw.cols[c].type][0], v: '' }]); } }).el);
       const pick = (k, label, list, pre) => createSelect({ label, value: p[k], options: list.map((v) => ({ value: v, label: tl(pre + v) })), onChange: (v) => put(k, v) }).el;
       if (raw.cols.some((c) => c.type === 'date')) els.push(pick('period', tl('period'), PERIODS, 'p_'));
-      els.push(pick('count', tl('count'), COUNTS, 'c_'), pick('gaps', tl('gaps'), GAPS, 'g_'));
+      els.push(pick('count', tl('count'), COUNTS, 'c_'));
+      // só quando falta mesmo algum número, ou quando já está em uso
+      if (p.gaps !== 'gap' || raw.cols.some((c, i) => c.type === 'num' && raw.rows.some((r) => r[i] == null))) els.push(pick('gaps', tl('gaps'), GAPS, 'g_'));
       els.push(createToggleSwitch({ label: tl('flipTable'), value: p.flip, onChange: (v) => put('flip', v) }).el);
       return els;
     }
@@ -808,6 +815,7 @@ export const dataModule = {
     }
     const board = createBoard({
       S, tl, pick, make, history, chartName, update: () => (update(), mark()), rebuild: () => buildSidebar(), colors: () => { const c = colorsNow()[1]; return c.map((x) => x.color ?? x).filter((x) => typeof x === 'string'); },
+      canvas: () => canvas, ground: () => colorsNow()[0], boxes: () => eng.boxes(), scale: () => eng.board(), mark: () => mark(),
       names: () => { const f = frameNames(); return { rows: f.names, cols: f.cols }; },
       chartTiles: (go) => FAMILIES.filter(([f]) => f !== 'hud').map(([fam, list]) => {
         const box = make('div', 'da-family' + (open.boardFam === fam ? ' is-open' : ''));
@@ -859,7 +867,7 @@ export const dataModule = {
         const rank = (id) => ((n) => (n === typed || id === typed ? 0 : n.startsWith(typed) ? 1 : n.includes(typed) ? 2 : 3))(plainText(chartName(id)));
         charts.sort((a, b) => rank(a) - rank(b));
         const looks = LOOK_GROUPS.flatMap(([, ids]) => ids).filter((id) => fits(VISUALS.find(([x]) => x === id).slice(0, 3).join(' ')));
-        if (charts.length) found.append(make('span', 'control-label', tl('pk_charts')), make('div', 'da-tiles', ...charts.map(chartTile)));
+        if (charts.length) found.append(make('span', 'control-label', tl('pk_charts')), make('div', 'da-tiles', ...charts.map((id) => chartTile(id))));
         if (looks.length) found.append(make('span', 'control-label', tl('pk_looks')), looksGrid(looks));
         if (!charts.length && !looks.length) found.append(hint(tl('findNone')));
       };
@@ -975,7 +983,7 @@ export const dataModule = {
         if (idleMemo.size > 60) idleMemo.clear();
         const q = optionsNow();
         const ink = tuneInk(inks(q.background, q.colors), q.opts);
-        idleMemo.set(key, q.table ? idleOf({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }, [...new Set([...LOOK, ...own, ...(CHARTS[S.chart].lit ? [] : WORDY)])]) : new Set());
+        idleMemo.set(key, q.table ? idleOf({ ...q, n: ink.list.length, ramp: ink.ramp, colors: ink.list }, [...new Set([...LOOK, ...own, ...(CHARTS[S.chart].lit ? ['values', 'short'] : WORDY)])]) : new Set());
       }
       return idleMemo.get(key);
     }
@@ -1400,7 +1408,14 @@ export const dataModule = {
       const els = [];
       if (p.body && !swapped) els.push(fold('rim', tl('rimT'), () => [
         whole('rimW', tl('rimW'), (v) => (v ? String(v) : tl('none'))),
-        choose('rimC', tl('rimC'), D.OPTS.rimC.map((v) => ({ value: v, label: tl('rc_' + v) }))),
+        // escolher a cor sem espessura não mostrava nada: a cor já traz o contorno
+        createSelect({ label: tl('rimC'), value: opt('rimC'), options: D.OPTS.rimC.map((v) => ({ value: v, label: tl('rc_' + v) })), onChange: (v) => {
+          history.record();
+          const none = !opt('rimW') && !opt('bare');
+          if (none) S.opts.rimW = 4;
+          set('rimC', v);
+          if (none) buildSidebar();
+        } }).el,
         flip('bare', tl('bare')),
       ], opt('bare') ? tl('bare') : opt('rimW') ? String(Math.round(opt('rimW'))) : tl('none')));
       if (p.line && !swapped) els.push(fold('lines', tl('lines'), () => [
@@ -1413,6 +1428,12 @@ export const dataModule = {
     }
 
     /** A nuvem de pontos com pouca linha vira grupos soltos, vistos de frente. */
+    function formNow() {
+      if (opt('form') !== 'auto') return opt('form');
+      const t = tableNow();
+      const r = rolesOf(t, mapAfter());
+      return t.rows.length * Math.max(1, r.vals.length) < 400 ? 'groups' : t.cols[r.name]?.type === 'date' || r.vals.length > 6 ? 'disc' : 'flower';
+    }
     const isGroups = () => S.chart === 'cosmos' && (opt('form') === 'groups' || (opt('form') === 'auto' && tableNow().rows.length * Math.max(1, rolesOf(tableNow(), mapAfter()).vals.length) < 400));
     const cam = () => cameraOf(S, isGroups() || (S.chart === 'strands' && ['fan', 'river'].includes(opt('strand'))) ? new Set(['spin', 'lean', 'orbit']) : undefined);
     /** As composições da colcha, cada uma mostrada como ela é. */
@@ -1491,7 +1512,8 @@ export const dataModule = {
       const swarm = S.chart === 'cosmos';
       const groups = isGroups();
       Object.assign(list, {
-        form: pickLook('form', tl('form')), dots: pickLook('dots', tl('dotsT')), strand: pickLook('strand', tl('strandT')), figure: () => make('div', 'da-figs', ...figureEls()), figBy: null, figTurn: null, figSize: null, stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickLook('globe', tl('globeT')), wall: pickLook('wall', tl('wallT')),
+        // a automática já aparece marcada na forma que ela escolheu: repetir o desenho confundia
+        form: () => sampleTiles('form', tl('form'), D.OPTS.form.filter((v) => v !== 'auto').map((v) => ({ value: v, label: valueName('form', v) })), { now: formNow() }), dots: pickLook('dots', tl('dotsT')), strand: pickLook('strand', tl('strandT')), figure: () => make('div', 'da-figs', ...figureEls()), figBy: null, figTurn: null, figSize: null, stretch: pickOne('stretch', tl('stretch')), area: pickOne('area', tl('area')), globe: pickLook('globe', tl('globeT')), wall: pickLook('wall', tl('wallT')),
         lean: () => turnOf('lean', tl('lean')), orbit: () => flip('orbit', tl('orbit')), tie: () => flip('tie', tl('tie')), ground: () => flip('ground', tl('ground')),
         loupes: () => whole('loupes', tl('loupes'), (v) => (v ? String(v) : tl('none')), { put: (v) => { const was = !opt('loupes'); set('loupes', v); if (was !== !v) buildSidebarSoon(); } }), folds: () => whole('folds', tl('folds')), bands: () => slide('bands', tl('bands'), { by: 10, show: (v) => String(v / 10) }), rills: () => whole('rills', tl('rills')),
       });
@@ -1535,13 +1557,29 @@ export const dataModule = {
       return [...new Set(CHARTS[S.chart].use)].filter((k) => list[k] && alive(k) && !off.has(k) && !(CHARTS[S.chart].own3 && CAMERA.includes(k))).map((k) => [k, list[k]]);
     }
     const DATA = new Set(['zero', 'scale', 'log', 'goal', 'bins', 'trend', 'pieces', 'area', 'apart']);
-    const PLACE = new Set(['plan', 'gap', 'mirror', 'tidy', 'zoom', 'panX', 'panY']);
+    const PLACE = new Set(['zoom', 'panX', 'panY']);
     const named = (k) => !!PIECES[S.chart]?.[k]; // a peça deu outro sentido pra ele
     const ofData = (k) => DATA.has(k) && !named(k);
     const ofPlace = (k) => PLACE.has(k) && !named(k);
     const ofIcon = (k) => k === 'dots' || k === 'perRow' || k === 'figure' || (S.chart === 'cosmos' && (k === 'weight' || k === 'sizeLo'));
     const ofLight = (k) => !!CHARTS[S.chart].lit && LIGHTS.has(k);
     /** O desenho do gráfico: quantidade primeiro, depois a forma, a textura e o traço. */
+    /** O resto dos ajustes da peça mora em outras abas: um botão pra cada grupo, que já abre no lugar. */
+    function moreOf() {
+      const rows = setRows();
+      const c = CHARTS[S.chart];
+      const go = (label, tab, key) => [label, () => (key && open.folds.add(key), openTab(tab), key && setTimeout(() => sidebar.querySelector(`[data-fold="${key}"]`)?.scrollIntoView({ block: 'nearest' }), 60))];
+      const list = [];
+      if (c.own3 && c.use.some((k) => CAMERA.includes(k))) list.push(go(tl('camera'), 'da-layout', 'l-cam'));
+      if (c.lit && rows.some(([k]) => ofLight(k))) list.push(go(tl('lightT'), 'finish', 'e-light'));
+      if (parts().native || canIcon() || hasForms()) list.push(go(tl('moreIcons'), 'da-symbols'));
+      if (rows.some(([k]) => ofData(k))) list.push(go(tl('moreData'), 'source', 'd-scale'));
+      if (!list.length) return [];
+      const box = make('div', 'da-more', ...list.map(([label, run]) => createButton({ label, onClick: run }).el));
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', tl('moreOf'));
+      return [make('p', 'control-label da-more-title', tl('moreOf')), box];
+    }
     function setSection() {
       const rows = setRows().filter(([k]) => !ofData(k) && !ofPlace(k) && !ofIcon(k) && !ofLight(k));
       const COUNT = ['turns', 'rills', 'levels', 'folds', 'bands', 'density'];
@@ -1555,10 +1593,18 @@ export const dataModule = {
       if (!parts().native && !iconsOn() && !CHARTS[S.chart].lit) els.push(...spanFolds());
       els.push(...strokeFolds());
       // nada pra ajustar aqui com esta tabela: diz onde é, em vez de um cartão vazio
+      els.push(...moreOf());
       if (els.length === 2) els.push(make('p', 'control-hint', tl('drawElse')));
       return createSection(tl('drawT'), els, { id: 'da-draw' });
     }
 
+    /** As duas composições antigas se ajeitavam sozinhas ao formato: aqui aparecem como a que estão mostrando. */
+    const coverNow = () => ((c, wide) => ({ foot: wide ? 'left' : 'low', top: wide ? 'leftTop' : 'high' })[c] || c)(opt('cover'), ratioNow() > 1.2);
+    /** Espaço que o Kata calcula, até a pessoa querer mandar nele. */
+    const ownSpace = (k, label, rule, start) => [
+      createToggleSwitch({ label: tl('spaceOwn', { x: label.toLowerCase() }), value: opt(k) > 0, onChange: (v) => (history.record(), set(k, v ? start : 0), buildSidebar()) }).el,
+      ...(opt(k) > 0 ? [slide(k, label, { rule, def: start * 100 })] : []),
+    ];
     /** A folha: formato, câmera, onde fica o título, margem e painéis. */
     function layoutSection() {
       const frame = createFrameTilePicker({
@@ -1572,10 +1618,15 @@ export const dataModule = {
       });
       const els = [frame.el, ...spaceFolds()];
       if (S.heads) els.push(fold('l-head', tl('headPlace'), () => [
-        choose('cover', tl('cover'), D.OPTS.cover.map((v) => ({ value: v, label: tl('cover_' + v) })), true),
-        ...(opt('cover') !== 'none' ? [flip('guard', tl('guard'))] : []),
+        planGrid({ label: tl('cover'), kind: 'cover', list: COVERS.map((v) => [v, tl('cover_' + v)]), on: (v) => v === coverNow(), onPick: (v) => (history.record(), set('cover', v), buildSidebar()) }).el,
+        ...(opt('cover') !== 'none' ? [
+          ...ownSpace('coverShare', tl('coverShare'), [0.15, 0.85], 0.4),
+          ...(coverNow().startsWith('over') ? [slide('coverVeil', tl('coverVeil'))] : [slide('coverGap', tl('coverGap'))]),
+          whole('coverFacts', tl('coverFacts'), (v) => (v ? String(v) : tl('none'))),
+          flip('guard', tl('guard')),
+        ] : []),
         tabs(tl('align'), opt('align'), ['l', 'c', 'r'].map((v) => ({ value: v, label: tl('a' + v) })), (v) => (history.record(), set('align', v))),
-      ], tl('cover_' + opt('cover'))));
+      ], tl('cover_' + coverNow())));
       els.push(fold('l-place', tl('spaceT'), () => [
         slide('margin', tl('margin'), { soft: true }),
         ...setRows().filter(([k]) => ofPlace(k)).map(([, go]) => go()),
@@ -1758,23 +1809,53 @@ export const dataModule = {
     /** Painéis em volta da peça, ligados a ela por linhas. */
     function aidFolds() {
       const where = opt('aid');
-      const main = [tabs(tl('aidWhere'), where, ['none', 'side', 'foot', 'both'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aid', v), buildSidebar()))];
-      const els = [];
-      if (where !== 'none') {
-        main.push(
+      const again = () => (buildSidebar(), update());
+      const sides = tabs(tl('aidWhere'), where, ['none', 'side', 'foot', 'both'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aid', v), buildSidebar()));
+      const isOn = (k) => where !== 'none' && !!opt('aid' + k);
+      // sem painel nenhum, escolher um já abre o espaço dele, e só ele
+      const pick = (k, on) => {
+        history.record();
+        if (where === 'none') for (const p of PANELS) S.opts['aid' + p] = p === k;
+        else S.opts['aid' + k] = on;
+        if (where === 'none') S.opts.aid = ratioNow() < 0.9 ? 'foot' : 'side';
+        again();
+      };
+      const hud = opt('aidLook') === 'hud';
+      const list = [...PANELS, ...(where !== 'none' && hud ? ['Frame'] : [])].map((k) => [k, tl('aid' + k)]);
+      const live = PANELS.filter(isOn);
+      const els = [fold('l-aid', tl('aid'), () => [
+        planGrid({ label: tl('aidPanels'), kind: 'panel', list, on: isOn, many: true, onPick: pick }).el,
+        sides,
+        ...(where === 'none' ? [] : [
           tabs(tl('aidLook'), opt('aidLook'), ['hud', 'clean'].map((v) => ({ value: v, label: tl('aid_' + v) })), (v) => (history.record(), set('aidLook', v), buildSidebar())),
           slide('aidSize', tl('aidSize')),
-        );
-        els.push(
-          fold('links', tl('links'), () => [
-            whole('links', tl('linksN'), (v) => (v ? String(v) : tl('none'))),
-            choose('linkBy', tl('linkBy'), ['high', 'low', 'both', 'middle'].map((v) => ({ value: v, label: tl('l_' + v) }))),
-            flip('aidNet', tl('aidNet')), flip('aidCross', tl('aidCross')),
-          ], opt('links') ? String(opt('links')) : tl('none')),
-          fold('panels', tl('aidPanels'), () => [...['Sum', 'Dist', 'Wave', 'Dial', 'Track'].map((k) => flip('aid' + k, tl('aid' + k))), ...(opt('aidLook') === 'hud' ? [flip('aidFrame', tl('aidFrame'))] : [])]),
-        );
-      }
-      return [fold('l-aid', tl('aid'), () => main, tl('aid_' + where)), ...els];
+          ...(live.length > 1 ? [make('div', 'control-label', tl('aidEach')), ...live.map((k) => slide('w' + k, tl('aid' + k), { soft: true }))] : []),
+        ]),
+      ], () => (where === 'none' ? tl('none') : String(live.length)))];
+      const own = opt('linkBy') === 'own';
+      const n = where === 'none' ? 0 : own ? (S.opts.linkOwn || []).length : opt('links');
+      els.push(fold('links', tl('links'), () => [
+        whole('links', tl('linksN'), (v) => (v ? String(v) : tl('none')), {
+          get: () => n,
+          put: (v) => {
+            const was = n > 0;
+            if (where === 'none' && v) { for (const p of PANELS) S.opts['aid' + p] = false; S.opts.aid = ratioNow() < 0.9 ? 'foot' : 'side'; }
+            if (own) S.opts.linkBy = 'high';
+            set('links', v);
+            if (was !== v > 0 || own || where === 'none') buildSidebarSoon();
+          },
+        }),
+        ...(!n && !own ? [] : [
+          choose('linkBy', tl('linkBy'), ['high', 'low', 'both', 'middle', 'even', 'own'].map((v) => ({ value: v, label: tl('l_' + v) })), true),
+          ...(own ? [valueList({ label: tl('links'), find: tl('linkFind'), none: tl('linkNone'), all: eng.linkable(), chosen: S.opts.linkOwn || [], onChange: (l) => (history.record(), (S.opts.linkOwn = l), update()) })] : []),
+          slide('linkSize', tl('linkSize'), { soft: true }),
+          slide('linkLine', tl('linkLine'), { soft: true }),
+          ...(live.length ? ownSpace('linkSpace', tl('linkSpace'), [0.1, 0.9], 0.5) : []),
+          flip('linkBar', tl('linkBar')), flip('linkRank', tl('linkRank')),
+          flip('aidNet', tl('aidNet')), flip('aidCross', tl('aidCross')),
+        ]),
+      ], () => (n ? String(n) : tl('none'))));
+      return els;
     }
     // ---- câmera e 3D
     let orbit = null;
@@ -2085,7 +2166,7 @@ export const dataModule = {
     function roll() {
       const pick = (a) => a[Math.floor(Math.random() * a.length)];
       const some = (p) => Math.random() < p;
-      const ART = ['kata', 'paper', 'wild', 'light'];
+      const ART = ['flat', 'cloth', 'pixel', 'block', 'relief', 'thread', 'heat', 'light', 'liquid', 'cell', 'panel'];
       const art = luckyCharts(ART);
       const rest = luckyCharts(FAMILIES.map(([f]) => f).filter((f) => !ART.includes(f)));
       for (let i = 0; i < 12; i++) {
@@ -2170,7 +2251,7 @@ export const dataModule = {
       cleanTheme?.();
       cleanTheme = null;
       sidebar.innerHTML = '';
-      sidebar.append(modelSection(), sourceSection(), layoutSection(), setSection(), board.section(), symbolSection(), colorSection(), fontSection(),
+      sidebar.append(modelSection(), setSection(), sourceSection(), layoutSection(), board.section(), symbolSection(), colorSection(), fontSection(),
         motionSection(), createFinishSection({ state: S, update, rebuild: buildSidebar, svg: true, moves: isMoving, title: tl('effectsT'), always: true, extra: [lightFold()].filter(Boolean) }), picker);
       startThumbs();
 
@@ -2657,7 +2738,7 @@ export const dataModule = {
       eng.destroy();
     };
     // pra testes, como nas outras abas
-    window.__kataData = { state: S, engine: eng, update, buildSidebar };
+    window.__kataData = { get state() { return S; }, engine: eng, update, buildSidebar };
   },
 
   unmount() {

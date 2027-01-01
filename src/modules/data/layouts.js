@@ -431,21 +431,23 @@ function radar(L) {
   const n = axes.length;
   const R = Math.min(P.w / 2 - T * 4, P.h / 2 - T * 1.8);
   const [cx, cy] = [P.x + P.w / 2, P.y + P.h / 2];
-  const at = (i, r) => [cx + Math.sin((i / n) * TAU) * r, cy - Math.cos((i / n) * TAU) * r];
-  for (const q of [0.25, 0.5, 0.75, 1]) L.push({ k: 'line', p: [...axes.map((_, i) => at(i, R * q)), at(0, R * q)], w: 1.5 * u, c: 'grid' });
+  const A = (i) => (i / n) * TAU + ((L.o.spin || 0) / 360) * TAU;
+  const at = (i, r) => [cx + Math.sin(A(i)) * r, cy - Math.cos(A(i)) * r];
+  const rung = Math.round(L.o.levels ?? 4);
+  for (let q = 1; q <= rung; q++) ((q) => L.push({ k: 'line', p: [...axes.map((_, i) => at(i, R * q)), at(0, R * q)], w: 1.5 * u, c: 'grid' }))(q / rung);
   const skip = Math.max(1, Math.ceil(n / Math.max(6, Math.floor((TAU * R) / (T * 2.6)))));
   axes.forEach((a, i) => {
     k.line(cx, cy, ...at(i, R));
     if (i % skip) return;
-    const s = Math.sin((i / n) * TAU);
+    const s = Math.sin(A(i));
     const [x, y] = at(i, R + T * 0.6);
-    k.text(x, y, k.fit(a, Math.abs(s) < 0.3 ? P.w * 0.4 : Math.max(T * 3, P.w / 2 - R * Math.abs(s) - T * 0.7)), { al: Math.abs(s) < 0.3 ? 'c' : s > 0 ? 'l' : 'r', b: Math.abs(s) < 0.3 ? (Math.cos((i / n) * TAU) > 0 ? 'b' : 't') : 'm', c: 'fg', w: 600 });
+    k.text(x, y, k.fit(a, Math.abs(s) < 0.3 ? P.w * 0.4 : Math.max(T * 3, P.w / 2 - R * Math.abs(s) - T * 0.7)), { al: Math.abs(s) < 0.3 ? 'c' : s > 0 ? 'l' : 'r', b: Math.abs(s) < 0.3 ? (Math.cos(A(i)) > 0 ? 'b' : 't') : 'm', c: 'fg', w: 600 });
   });
   const order = shapes.map((s, i) => ({ s, i, a: sum(s.vals.map((v, j) => (v || 0) / tops[j])) })).sort((a, b) => b.a - a.a);
   order.forEach(({ s, i }, z) => {
     const p = axes.map((_, j) => at(j, (R * Math.max(0, s.vals[j] || 0)) / tops[j]));
-    L.push({ k: 'poly', p, c: i, o: wait(z, order.length), from: 'c', cx, cy, see: shapes.length > 1 ? 0.45 : 1, edge: true });
-    p.forEach(([x, y], j) => L.push({ k: 'dot', x, y, r: 7 * u, c: i, o: 1, solid: true, tip: [axes[j], s.name, L.fmt(s.vals[j])] }));
+    L.push({ k: 'poly', p, c: i, o: wait(z, order.length), from: 'c', cx, cy, see: clamp((shapes.length > 1 ? 0.45 : 1) * (L.o.sheer ?? 1), 0, 1), edge: true });
+    p.forEach(([x, y], j) => L.push({ k: 'dot', x, y, r: Math.max(0.01, 7 * u * (L.o.weight ?? 1)), c: i, o: 1, solid: true, tip: [axes[j], s.name, L.fmt(s.vals[j])] }));
   });
   if (shapes.length > 1) L.legend = shapes.map((s, i) => ({ name: s.name, c: i }));
 }
@@ -569,6 +571,7 @@ function picto(L) {
   const { T, u, P } = k;
   const n = f.names.length;
   const vals = f.series[0].vals.map((v) => Math.max(0, v || 0));
+  if (!vals.some(Boolean)) return L.no('positive');
   const top = maxOf(vals) || 1;
   const left = Math.min(P.w * 0.34, maxOf(f.names.map((t) => k.wide(t, T, 600))) + T * 0.9);
   const row = P.h / n;
@@ -679,7 +682,10 @@ function lines(L, { area = false, stack = false, river = false } = {}) {
       const low = base.map((b, i) => [X(i), Y(b)]);
       s.vals.forEach((v, i) => (base[i] += Math.max(0, v || 0)));
       const up = base.map((b, i) => [X(i), Y(b)]);
-      L.push({ k: 'poly', p: [...curve(up), ...curve(low).reverse()], c: j, o: wait(j, S.length), from: 'l', tips: f.names.map((name, i) => [X(i), (up[i][1] + low[i][1]) / 2, name, s.name, L.fmt(s.vals[i])]) });
+      // espaço entre as camadas: cada uma encolhe em volta do próprio meio
+      const g = 1 - (L.o.gap ?? 0);
+      const slim = (l) => (g === 1 ? l : l.map((p, i) => ((m) => [p[0], m + (p[1] - m) * g])((up[i][1] + low[i][1]) / 2)));
+      L.push({ k: 'poly', p: [...curve(slim(up)), ...curve(slim(low)).reverse()], see: L.o.sheer ?? 1, c: j, o: wait(j, S.length), from: 'l', tips: f.names.map((name, i) => [X(i), (up[i][1] + low[i][1]) / 2, name, s.name, L.fmt(s.vals[i])]) });
     });
     L.legend = S.map((s, i) => ({ name: s.name, c: i }));
   } else {
@@ -829,25 +835,27 @@ function calendar(L) {
   const weeks = Math.floor((b - first) / 7) + 1;
   const [lo, hi] = span(d.days.map((x) => x.v), false);
   if (weeks > 700) return L.no('years');
+  const air = L.o.tall ?? 1.6;
   // quebra em faixas pra encher o espaço
   let best = { s: 0 };
   for (let r = 1; r <= 30; r++) {
     const cols = Math.ceil(weeks / r);
-    const s = Math.min(P.w / cols, P.h / (r * 7 + r * 1.6));
+    const s = Math.min(P.w / cols, P.h / (r * 7 + r * air));
     if (s > best.s) best = { s, r, cols };
   }
   const { s, r, cols } = best;
-  const [ox, oy] = [P.x + (P.w - cols * s) / 2, P.y + (P.h - r * (7 + 1.6) * s) / 2];
+  const [ox, oy] = [P.x + (P.w - cols * s) / 2, P.y + (P.h - r * (7 + air) * s) / 2];
   const n = b - a + 1;
+  const fat = L.o.weight ?? 1;
   for (let x = a; x <= b; x++) {
     const w = Math.floor((x - first) / 7);
-    const [cx, cy] = [ox + (w % cols) * s, oy + (Math.floor(w / cols) * 8.6 + 1.4 + week(x)) * s];
+    const [cx, cy] = [ox + (w % cols) * s, oy + (Math.floor(w / cols) * (7 + air) + air - 0.2 + week(x)) * s];
     const day = by.get(x);
     const iso = new Date(x * 864e5).toISOString().slice(0, 10);
     const z = (x - a) / n;
     if (day?.v == null) L.push({ k: 'rect', x: cx + s * 0.38, y: cy + s * 0.38, w: s * 0.24, h: s * 0.24, c: 'grid', solid: true });
-    else L.push({ k: 'cell', x: cx, y: cy, s, v: (day.v - lo) / (hi - lo), c: L.o.colorBy === 'one' ? 0 : step(L, day.v, lo, hi), o: z, tip: [L.day(iso, true), day.names.slice(0, 3).join(', '), L.fmt(day.v)] });
-    if (iso.endsWith('-01') && s * 4 > T * 2) k.text(cx, oy + (Math.floor(w / cols) * 8.6 + 1.1) * s, L.month(iso), { b: 'b', s: Math.min(T, s * 1.3), c: 'fg', w: 600 });
+    else L.push({ k: 'cell', x: cx + (s * (1 - fat)) / 2, y: cy + (s * (1 - fat)) / 2, s: s * fat, v: (day.v - lo) / (hi - lo), c: L.o.colorBy === 'one' ? 0 : step(L, day.v, lo, hi), o: z, tip: [L.day(iso, true), day.names.slice(0, 3).join(', '), L.fmt(day.v)] });
+    if (iso.endsWith('-01') && s * 4 > T * 2 && air > 1) k.text(cx, oy + (Math.floor(w / cols) * (7 + air) + air - 0.5) * s, L.month(iso), { b: 'b', s: Math.min(T, s * 1.3), c: 'fg', w: 600 });
   }
   scaleLegend(L, lo, hi);
 }
@@ -863,7 +871,7 @@ function events(L) {
   const [a, b] = [list[0].d, list.at(-1).d];
   const top = maxOf(list.map((x) => Math.abs(x.v || 0))) || 1;
   const many = list.length > 14;
-  const r1 = Math.min(P.h * 0.16, (P.w / Math.min(list.length, 14)) * 0.55);
+  const r1 = (L.o.weight ?? 1) * Math.min(P.h * 0.16, (P.w / Math.min(list.length, 14)) * 0.55);
   const y0 = P.y + P.h * 0.5;
   const pad = r1 + T;
   const X = (v) => P.x + pad + ((v - a) / (b - a || 1)) * (P.w - pad * 2);
@@ -878,7 +886,7 @@ function events(L) {
   }
   const used = [[], [], [], []];
   list.forEach((x, i) => {
-    const r = Math.max(8 * u, r1 * Math.sqrt(Math.abs(x.v ?? top) / top));
+    const r = Math.max(8 * u * Math.min(1, L.o.weight ?? 1), r1 * Math.sqrt(Math.abs(x.v ?? top) / top));
     const up = i % 2 === 0;
     const label = x.names[0] || L.day(x.iso, true);
     const w = Math.max(k.wide(label, T, 700), r * 2) + T * 0.6;
@@ -888,10 +896,10 @@ function events(L) {
     const free = (l) => !used[(up ? 0 : 2) + l].some(([p, q]) => cx - w / 2 < q && cx + w / 2 > p);
     if (!free(0)) lane = free(1) ? 1 : -1;
     if (lane >= 0) used[(up ? 0 : 2) + lane].push([cx - w / 2, cx + w / 2]);
-    const reach = P.h * (0.17 + Math.max(0, lane) * 0.17);
-    const cy = y0 + (up ? -1 : 1) * (lane < 0 ? r + T * 2.6 : reach);
+    const reach = (L.o.tall ?? 1) * P.h * (0.17 + Math.max(0, lane) * 0.17);
+    const cy = clamp(y0 + (up ? -1 : 1) * (lane < 0 ? r + T * 2.6 : reach), Math.min(P.y + r, y0), Math.max(P.y + P.h - r, y0));
     k.line(cx, y0, cx, cy, { c: 'axis', w: 3 * u, from: 'l', o: wait(i, list.length) });
-    L.push({ k: 'dot', x: cx, y: cy, r, c: L.o.colorBy === 'one' ? 0 : L.o.colorBy === 'value' ? step(L, x.v, 0, top) : i % L.n, o: wait(i, list.length), tip: [label, L.day(x.iso, true), L.fmt(x.v)] });
+    L.push({ k: 'dot', x: cx, y: cy, r, see: L.o.sheer ?? 1, c: L.o.colorBy === 'one' ? 0 : L.o.colorBy === 'value' ? step(L, x.v, 0, top) : i % L.n, o: wait(i, list.length), tip: [label, L.day(x.iso, true), L.fmt(x.v)] });
     if (lane < 0 || (many && w > P.w / 5)) return;
     const s = up ? -1 : 1;
     k.text(clamp(cx, P.x + w / 2, P.x + P.w - w / 2), cy + s * (r + T * 0.5), label, { al: 'c', b: up ? 'b' : 't', w: 700, c: 'fg', o: wait(i, list.length) });
@@ -1274,6 +1282,7 @@ function heat(L) {
   scaleLegend(L, lo, hi);
 }
 
+const GAP0 = 0.25;
 function flow(L) {
   const q = linksOf(L.table, { ...L.fo(), top: Math.min(L.o.top || 90, 160) });
   if (!q?.list.length) return L.no('pairs');
@@ -1309,8 +1318,9 @@ function flow(L) {
   };
   for (const l of q.list) (add(l.a, 0, l.w, 'out'), add(l.b, 1, l.w, 'in'));
   const cols = Array.from({ length: most + 1 }, (_, i) => [...node.values()].filter((z) => z.lv === i));
-  const w = Math.min(46 * u, P.w * 0.05);
-  const pad = Math.min(P.h * 0.02 * (1 + L.o.gap), (P.h * 0.4) / Math.max(1, ...cols.map((c) => c.length - 1)));
+  const w = Math.min(46 * u, P.w * 0.05) * (L.o.weight ?? 1);
+  const most1 = Math.max(1, ...cols.map((c) => c.length - 1));
+  const pad = Math.min(Math.min(P.h * 0.02 * (1 + GAP0), (P.h * 0.4) / most1) * (L.o.gap / GAP0), (P.h * 0.8) / most1);
   const scale = Math.min(...cols.map((c) => (P.h - pad * (c.length - 1)) / (sum(c.map((z) => Math.max(z.in, z.out))) || 1)));
   const side = [0, most].map((i) => Math.min(P.w * 0.24, maxOf(cols[i].map((z) => k.wide(z.name, T, 700))) + T * 0.9));
   const X = (i) => P.x + side[0] + (i / most) * (P.w - side[0] - side[1] - w);
@@ -1346,14 +1356,14 @@ function flow(L) {
     const p = [];
     const up = [];
     for (let t = 0; t <= 24; t++) {
-      const e = ease(t / 24);
+      const e = t / 24 + (ease(t / 24) - t / 24) * (L.o.bend ?? 1);
       const x = xa + ((xb - xa) * t) / 24;
       p.push([x, a.a + (b.b - a.a) * e]);
       up.push([x, a.a + h + (b.b - a.a) * e]);
     }
     a.a += h;
     b.b += h;
-    L.push({ k: 'poly', p: [...p, ...up.reverse()], c: a.c, o: wait(i, order.length) * 0.6, from: 'l', see: 0.62, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+    L.push({ k: 'poly', p: [...p, ...up.reverse()], c: a.c, o: wait(i, order.length) * 0.6, from: 'l', see: L.o.sheer ?? 0.62, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
   });
   for (const z of node.values()) {
     const x = X(z.lv);
@@ -1383,14 +1393,14 @@ function network(L, { ring = false, arcs = false } = {}) {
     const o = names.map((_, i) => i);
     const s = P.w / N;
     const y = P.y + P.h - T * 2.4;
-    const R = (i) => Math.min(s * 0.46, 40 * u) * Math.sqrt(w[i] / top);
+    const R = (i) => (L.o.tall ?? 1) * Math.min(s * 0.46, 40 * u) * Math.sqrt(w[i] / top);
     const X = (i) => P.x + (i + 0.5) * s;
     const far = maxOf(list.map((l) => Math.abs(at.get(l.a) - at.get(l.b)))) || 1;
     const ky = Math.min(1, (y - P.y - T) / ((far * s) / 2));
     list.forEach((l, i) => {
       const [a, b] = [X(at.get(l.a)), X(at.get(l.b))];
-      const p = Array.from({ length: 33 }, (_, t) => [(a + b) / 2 + (Math.cos(Math.PI * (1 - t / 32)) * (b - a)) / 2, y - Math.sin((Math.PI * t) / 32) * (Math.abs(b - a) / 2) * ky]);
-      L.push({ k: 'line', p, w: Math.max(1.5 * u, (l.w / lt) * 16 * u * L.o.weight), c: c(at.get(l.a)), o: wait(i, list.length), from: 'l', see: 0.8, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+      const p = Array.from({ length: 33 }, (_, t) => [(a + b) / 2 + (Math.cos(Math.PI * (1 - t / 32)) * (b - a)) / 2, y - Math.sin((Math.PI * t) / 32) * (Math.abs(b - a) / 2) * ky * (L.o.bend ?? 1)]);
+      L.push({ k: 'line', p, w: Math.max(1.5 * u, (l.w / lt) * 16 * u * L.o.weight), c: c(at.get(l.a)), o: wait(i, list.length), from: 'l', see: L.o.sheer ?? 0.8, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
     });
     o.forEach((i) => L.push({ k: 'dot', x: X(i), y, r: Math.max(5 * u, R(i)), c: c(i), solid: true, tip: [names[i], '', L.fmt(w[i])] }));
     k.names(names, X, y + Math.min(s * 0.46, 40 * u) + T * 0.4, s);
@@ -1410,12 +1420,12 @@ function network(L, { ring = false, arcs = false } = {}) {
       return s;
     });
     const run = [...from];
-    const inner = R * 0.93;
+    const inner = R * (1 - 0.14 * (L.o.weight ?? 0.5));
     const pt = (t, r = inner) => [cx + Math.sin(t) * r, cy - Math.cos(t) * r];
     const arc = (t0, t1) => Array.from({ length: 9 }, (_, i) => pt(t0 + ((t1 - t0) * i) / 8));
     const bend = (p, z) => Array.from({ length: 15 }, (_, i) => {
       const t = (i + 1) / 16;
-      const [m, e] = [2 * t * (1 - t) * 0.12, (1 - t) ** 2];
+      const [m, e] = [2 * t * (1 - t) * (L.o.bend ?? 0.12), (1 - t) ** 2];
       return [e * p[0] + m * cx + t * t * z[0] + (2 * t * (1 - t) - m) * cx, e * p[1] + m * cy + t * t * z[1] + (2 * t * (1 - t) - m) * cy];
     });
     [...list].sort((x, y) => y.w - x.w).forEach((l, i) => {
@@ -1423,7 +1433,7 @@ function network(L, { ring = false, arcs = false } = {}) {
       const s = l.w * each;
       const [p0, z0] = [run[p], (run[p] += s) && run[z]];
       run[z] += s;
-      L.push({ k: 'poly', p: [...arc(p0, p0 + s), ...bend(pt(p0 + s), pt(z0)), ...arc(z0, z0 + s), ...bend(pt(z0 + s), pt(p0))], c: c(p), o: wait(i, list.length), from: 'c', cx, cy, see: 0.8, solid: true, rim: true, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
+      L.push({ k: 'poly', p: [...arc(p0, p0 + s), ...bend(pt(p0 + s), pt(z0)), ...arc(z0, z0 + s), ...bend(pt(z0 + s), pt(p0))], c: c(p), o: wait(i, list.length), from: 'c', cx, cy, see: L.o.sheer ?? 0.8, solid: true, rim: true, tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] });
     });
     names.forEach((n, i) => {
       L.push({ k: 'arc', x: cx, y: cy, r0: inner + 3 * u, r1: R, a0: from[i], a1: from[i] + w[i] * each, c: c(i), solid: true, tip: [n, '', L.fmt(w[i])] });
@@ -1467,7 +1477,7 @@ function network(L, { ring = false, arcs = false } = {}) {
   const rm = Math.min(P.w, P.h) * clamp(0.5 / Math.sqrt(N), 0.02, 0.09);
   const X = (i) => P.x + rm + ((pos[i][0] - ax) / (bx - ax || 1)) * (P.w - rm * 2);
   const Y = (i) => P.y + rm + ((pos[i][1] - ay) / (by - ay || 1)) * (P.h - rm * 2 - T);
-  const spot = names.map((_, i) => [X(i), Y(i), Math.max(9 * u, rm * Math.sqrt(w[i] / top))]);
+  const spot = names.map((_, i) => [X(i), Y(i), (L.o.tall ?? 1) * Math.max(9 * u, rm * Math.sqrt(w[i] / top))]);
   for (let it = 0; it < 60; it++) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
     const [a, b] = [spot[i], spot[j]];
     const [dx, dy] = [b[0] - a[0] || 0.01, b[1] - a[1]];
@@ -1477,7 +1487,14 @@ function network(L, { ring = false, arcs = false } = {}) {
     a[0] -= (dx / d) * miss; a[1] -= (dy / d) * miss; b[0] += (dx / d) * miss; b[1] += (dy / d) * miss;
     for (const p of [a, b]) (p[0] = clamp(p[0], P.x + p[2], P.x + P.w - p[2])), (p[1] = clamp(p[1], P.y + p[2], P.y + P.h - p[2] - T));
   }
-  list.forEach((l, i) => L.push({ k: 'line', p: [spot[at.get(l.a)].slice(0, 2), spot[at.get(l.b)].slice(0, 2)], w: Math.max(1.5 * u, (l.w / lt) * 14 * u * L.o.weight), c: c(at.get(l.a)), see: 0.6, o: wait(i, list.length), from: 'l', tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] }));
+  // fio curvo: sai de lado, e cada par vai pro mesmo lado
+  const bow = (p, z) => {
+    const b = L.o.bend ?? 0;
+    if (!b) return [p, z];
+    const [mx, my] = [(p[0] + z[0]) / 2 - (z[1] - p[1]) * b * 0.5, (p[1] + z[1]) / 2 + (z[0] - p[0]) * b * 0.5];
+    return Array.from({ length: 17 }, (_, i) => ((t) => [(1 - t) ** 2 * p[0] + 2 * t * (1 - t) * mx + t * t * z[0], (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * my + t * t * z[1]])(i / 16));
+  };
+  list.forEach((l, i) => L.push({ k: 'line', p: bow(spot[at.get(l.a)].slice(0, 2), spot[at.get(l.b)].slice(0, 2)), w: Math.max(1.5 * u, (l.w / lt) * 14 * u * L.o.weight), c: c(at.get(l.a)), see: L.o.sheer ?? 0.6, o: wait(i, list.length), from: 'l', tip: [`${l.a} → ${l.b}`, q.valName, L.fmt(l.w)] }));
   names.forEach((n, i) => {
     const [x, y, r] = spot[i];
     L.push({ k: 'dot', x, y, r, c: c(i), ring: true, o: wait(i, N), tip: [n, '', L.fmt(w[i])] });
@@ -1503,7 +1520,7 @@ function parallel(L) {
     for (let j = 0; j < m; j++) d.v[j] != null && p.push([X(j), Y(d.v[j], j)]);
     if (p.length < 2) return;
     const c = colored ? r.groupNames.indexOf(d.group) : r.list.length <= 12 ? i : 0;
-    L.push({ k: 'line', p, w: clamp(260 / r.list.length, 1.5, 9) * u * L.o.weight, c, see: r.list.length > 60 ? 0.6 : 1, from: 'l', o: wait(i, r.list.length) * 0.5, tip: [d.name, colored ? d.group : '', r.valNames.slice(0, m).map((n, j) => `${n}: ${L.fmt(d.v[j])}`).join('\n')] });
+    L.push({ k: 'line', p: L.o.curve ? smooth(p, r.list.length > 300 ? 4 : 10) : p, w: clamp(260 / r.list.length, 1.5, 9) * u * L.o.weight, c, see: (r.list.length > 60 ? 0.6 : 1) * (L.o.sheer ?? 1), from: 'l', o: wait(i, r.list.length) * 0.5, tip: [d.name, colored ? d.group : '', r.valNames.slice(0, m).map((n, j) => `${n}: ${L.fmt(d.v[j])}`).join('\n')] });
   });
   for (let j = 0; j < m; j++) {
     k.line(X(j), y0, X(j), y1, { c: 'axis', w: 3 * u });
@@ -1742,14 +1759,16 @@ function venn(L) {
     const x = clamp((p * p - q * q + d01 * d01) / (2 * d01 || 1), -p, p);
     C.push({ x, y: Math.sqrt(Math.max(0, p * p - x * x)) });
   }
+  const go = ((L.o.spin || 0) / 180) * Math.PI;
+  if (go) C.forEach((c) => ([c.x, c.y] = [c.x * Math.cos(go) - c.y * Math.sin(go), c.x * Math.sin(go) + c.y * Math.cos(go)]));
   const b = C.reduce((a, c, i) => [Math.min(a[0], c.x - R[i]), Math.min(a[1], c.y - R[i]), Math.max(a[2], c.x + R[i]), Math.max(a[3], c.y + R[i])], [1e9, 1e9, -1e9, -1e9]);
-  const m = Math.min((P.w - T * 8) / (b[2] - b[0]), (P.h - T * 4) / (b[3] - b[1]));
+  const m = Math.min((P.w - T * 8) / (b[2] - b[0]), (P.h - T * 4) / (b[3] - b[1])) * (L.o.weight ?? 1);
   const ox = P.x + P.w / 2 - ((b[0] + b[2]) / 2) * m;
   const oy = P.y + P.h / 2 - ((b[1] + b[3]) / 2) * m;
   const Z = C.map((c, i) => ({ x: ox + c.x * m, y: oy + c.y * m, r: R[i] * m }));
   const mx = sum(Z.map((z) => z.x)) / Z.length;
   const my = sum(Z.map((z) => z.y)) / Z.length;
-  Z.forEach((z, i) => L.push({ k: 'dot', ...z, c: i, see: 0.7, o: wait(i, Z.length), blend: true, tip: [S[i].name, '', L.fmt(S[i].has.size)] }));
+  Z.forEach((z, i) => L.push({ k: 'dot', ...z, c: i, see: L.o.sheer ?? 0.7, o: wait(i, Z.length), blend: true, tip: [S[i].name, '', L.fmt(S[i].has.size)] }));
   Z.forEach((z, i) => {
     const up = z.y <= my + 1;
     k.text(clamp(z.x + (z.x - mx) * 0.35, P.x + T * 3, P.x + P.w - T * 3), up ? z.y - z.r - T * 0.5 : z.y + z.r + T * 0.5, S[i].name, { s: T * 1.3, al: 'c', b: up ? 'b' : 't', w: 700, c: 'fg' });
@@ -1769,7 +1788,7 @@ function venn(L) {
     const [ax, ay] = [sum(pts.map((p) => p[0])) / pts.length, sum(pts.map((p) => p[1])) / pts.length];
     // o centro pode cair fora (meia-lua): fica com o ponto mais longe das bordas
     const deep = pts.map((p) => [Math.min(...Z.map((z) => Math.abs(Math.hypot(p[0] - z.x, p[1] - z.y) - z.r))) - Math.hypot(p[0] - ax, p[1] - ay) * 0.15, p]).sort((x, y) => y[0] - x[0])[0];
-    if (deep && Math.min(...Z.map((z) => Math.abs(Math.hypot(deep[1][0] - z.x, deep[1][1] - z.y) - z.r))) > T * 0.6) k.text(...deep[1], L.fmt(n), { s: T * (key.match(/1/g).length > 1 ? 1.2 : 1.7), al: 'c', b: 'm', w: 700, plate: true, c: 'fg' });
+    if (deep && Math.min(...Z.map((z) => Math.abs(Math.hypot(deep[1][0] - z.x, deep[1][1] - z.y) - z.r))) > T * 0.6) k.text(...deep[1], L.fmt(n), { s: T * (L.o.tall ?? 1) * (key.match(/1/g).length > 1 ? 1.2 : 1.7), al: 'c', b: 'm', w: 700, plate: true, c: 'fg' });
   }
 }
 
@@ -1782,15 +1801,16 @@ function bigNumber(L) {
   const v = f.series[0].vals;
   const n = v.length;
   const top = L.fmt(v[0]);
-  const s = Math.min(P.h * 0.5, (P.w / k.wide(top, 100, 700)) * 100);
+  const s = Math.min(P.h * 0.5, (P.w / k.wide(top, 100, 700)) * 100) * (L.o.weight ?? 1);
   k.text(P.x - s * 0.04, P.y, top, { s, b: 't', w: 700, c: 'fg', big: true });
   k.text(P.x, P.y + s * 1.0, f.names[0], { s: T * 1.9, b: 't', w: 600, c: 'fg' });
   const y = P.y + s + T * 3.4;
-  const h = Math.max(T, P.y + P.h - y);
+  const h0 = Math.max(T, P.y + P.h - y);
+  const h = Math.max(T * 1.8, T * 1.8 + (h0 - T * 1.8) * (L.o.tall ?? 1));
   const share = clamp((v[0] || 0) / (total || 1), 0, 1);
   L.push({ k: 'rect', x: P.x, y, w: P.w, h: h - T * 1.8, c: 'grid', solid: true });
   L.push({ k: 'rect', x: P.x, y, w: P.w * share, h: h - T * 1.8, c: 0, from: 'l', block: true, tip: [f.names[0], '', top] });
-  if (L.o.agg !== 'mean' && n) k.text(P.x, P.y + P.h, L.lang === 'pt' ? `${L.pct(share)} de ${L.fmt(total)}` : `${L.pct(share)} of ${L.fmt(total)}`, { b: 'b' });
+  if (L.o.agg !== 'mean' && n) k.text(P.x, y + h, L.lang === 'pt' ? `${L.pct(share)} de ${L.fmt(total)}` : `${L.pct(share)} of ${L.fmt(total)}`, { b: 'b' });
 }
 
 function rings(L) {
@@ -2099,31 +2119,31 @@ export const CHARTS = {
   blobs: { fill: 'flat', go: living.blobs, sample: 'states', use: ['levels', 'glow', 'top'], set: { levels: 5 }, art: true, fills: true },
   threads: { go: living.threads, sample: 'world', use: ['bend', 'weight', 'spin'], set: { tones: 'blend' }, art: true },
   bloom: { go: living.bloom, sample: 'world', use: ['hole', 'overlap', 'weight', 'warp', 'spin'], set: { hole: 0.12, tones: 'blend' }, art: true },
-  poster: { go: art.poster, sample: 'world', use: ['plan', 'cell', 'glyphs', 'gap', 'smooth'], art: true, idle: ['colorBy'] },
-  stitch: { go: art.stitchwork, sample: 'world', use: ['cell', 'glyphs', 'smooth', 'mirror'], art: true },
+  poster: { go: art.poster, sample: 'world', use: ['plan', 'cell', 'glyphs', 'gap', 'smooth', 'ground'], art: true, idle: ['colorBy'] },
+  stitch: { go: art.stitchwork, sample: 'world', use: ['cell', 'glyphs', 'weight', 'bend', 'smooth', 'mirror'], set: { weight: 1, bend: 0 }, art: true },
   globe: { go: art.globe, sample: 'world', use: ['cell', 'glyphs', 'spin', 'smooth'], art: true },
-  dotrows: { go: art.dotRows, sample: 'moon', use: ['cell', 'glyphs', 'smooth', 'top'], art: true },
+  dotrows: { go: art.dotRows, sample: 'moon', use: ['cell', 'glyphs', 'weight', 'gap', 'smooth', 'ground', 'top'], set: { weight: 1, gap: 0.35 }, art: true },
   currents: { go: art.currents, sample: 'world', use: ['cell', 'bend', 'weight'], art: true },
   ribbons: { go: art.ribbons, sample: 'cities', use: ['cell', 'gap', 'top'], art: true },
-  weave: { go: art.weave, sample: 'moon', use: ['cell', 'smooth'], art: true },
+  weave: { go: art.weave, sample: 'moon', use: ['levels', 'cell', 'weight', 'tall', 'smooth'], set: { levels: 6, weight: 1, tall: 0.5 }, art: true },
   dotring: { go: art.dotRing, sample: 'states', use: ['cell', 'hole', 'top'], set: { hole: 0.42 }, art: true },
   quilt: { go: art.quilt, sample: 'states', use: ['cell', 'top'], art: true },
   circuit: { go: art.circuit, sample: 'cities', use: ['levels', 'weight', 'top'], set: { levels: 9 }, art: true },
   lens: { go: art.lens, sample: 'world', use: ['cell', 'bend', 'glyphs', 'smooth'], art: true },
   capsules: { go: art.capsules, sample: 'moon', use: ['cell', 'weight', 'smooth'], art: true },
   wheel: { go: art.wheel, sample: 'cities', use: ['cell', 'hole', 'tidy'], set: { hole: 0.3 }, art: true },
-  beads: { go: art.beads, sample: 'cities', use: [], art: true },
+  beads: { go: art.beads, sample: 'cities', use: ['weight', 'sheer', 'ground'], set: { weight: 1, sheer: 0.86 }, art: true },
   spindle: { go: art.spindle, sample: 'months', use: ['curve', 'zero'], set: { zero: true }, art: true, fills: true },
-  burst: { go: art.burst, sample: 'primes', use: ['hole'], set: { hole: 0.2 }, art: true },
+  burst: { go: art.burst, sample: 'primes', use: ['hole', 'weight', 'spin'], set: { hole: 0.2, weight: 1, spin: 0 }, art: true },
   track: { go: art.track, sample: 'states', use: ['gap', 'sort', 'top'], art: true },
   strips: { go: art.strips, sample: 'cities', use: ['gap', 'top'], art: true, fills: true },
   terrain: { go: more.terrain, sample: 'world', use: ['cell', 'bend', 'weight', 'spin', 'smooth', 'mirror', 'top'], set: { spin: 38, mirror: true, even: false }, art: true, own3: true },
   fan: { go: more.fan, sample: 'world', use: ['gap', 'sort'], set: { gap: 0.5 }, art: true, fills: true },
   partition: { go: more.partition, sample: 'primes', use: ['levels', 'sort'], set: { levels: 9 }, art: true, fills: true },
   kinship: { go: more.kinship, sample: 'cities', use: ['weight', 'glyphs'], set: { tones: 'blend', glyphs: 'own', own: ['full'], climb: 'all' }, art: true },
-  sorted: { go: more.sorted, sample: 'states', use: ['tidy', 'cell'], set: { tidy: 0.5 }, art: true },
-  letters: { go: more.letters, sample: 'cities', use: ['top', 'ground'], art: true },
-  dashes: { go: more.dashes, sample: 'primes', use: ['weight'], set: { weight: 1 }, art: true, fills: true },
+  sorted: { go: more.sorted, sample: 'states', use: ['levels', 'tidy', 'cell', 'weight', 'gap'], set: { levels: 12, tidy: 0.5, weight: 1, gap: 0.35 }, art: true },
+  letters: { go: more.letters, sample: 'cities', use: ['cell', 'weight', 'tall', 'top', 'ground'], set: { weight: 1, tall: 1 }, art: true },
+  dashes: { go: more.dashes, sample: 'primes', use: ['weight', 'tall', 'gap'], set: { weight: 1, tall: 1, gap: 0.3 }, art: true, fills: true },
   splits: { go: more.splits, sample: 'pi', use: ['tidy', 'weight'], set: { tidy: 0.4, even: true }, art: true },
   bars: { fill: 'figs', go: (L) => bars(L, { flat: true }), sample: 'states', use: ['gap', 'round', 'sort', 'top', 'race', 'goal'], set: { gap: 0.14 } },
   columns: { fill: 'bayer', go: (L) => bars(L), sample: 'planets', use: ['gap', 'round', 'sort', 'top', 'goal'], set: { gap: 0.08 } },
@@ -2134,14 +2154,14 @@ export const CHARTS = {
   before: { fill: 'riot', go: gap, sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['gap', 'top'] },
   picto: { go: picto, sample: 'apollo', use: ['perRow', 'gap', 'sort', 'top'] },
   bubbles: { fill: 'riot', go: bubbles, sample: 'states', use: ['gap', 'top'] },
-  radar: { fill: 'half', go: radar, sample: 'months', use: ['scale'] },
+  radar: { fill: 'half', go: radar, sample: 'months', use: ['scale', 'levels', 'weight', 'sheer', 'spin'], set: { levels: 4, weight: 1, sheer: 1, spin: 0 } },
   radial: { fill: 'bayer', go: radial, sample: 'planets', use: ['gap', 'hole', 'top'], set: { gap: 0.1, hole: 0.22 } },
   line: { go: (L) => lines(L), sample: 'months', use: ['weight', 'curve', 'zero', 'goal'], set: { values: false } },
   area: { fill: 'bayer', go: (L) => lines(L, { area: true }), sample: 'moon', use: ['weight', 'curve', 'goal'], set: { values: false } },
-  layers: { fill: 'riot', go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve'] },
-  river: { fill: 'bayer', go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve'] },
-  calendar: { go: calendar, sample: 'moon', use: ['cell'] },
-  events: { fill: 'riot', go: events, sample: 'apollo', use: [] },
+  layers: { fill: 'riot', go: (L) => lines(L, { stack: true }), sample: 'months', use: ['curve', 'gap', 'sheer'], set: { gap: 0, sheer: 1 } },
+  river: { fill: 'bayer', go: (L) => lines(L, { river: true }), sample: 'months', use: ['curve', 'gap', 'sheer'], set: { gap: 0, sheer: 1 } },
+  calendar: { go: calendar, sample: 'moon', use: ['cell', 'weight', 'tall'], set: { weight: 1, tall: 1.6 } },
+  events: { fill: 'riot', go: events, sample: 'apollo', use: ['weight', 'tall', 'sheer'], set: { weight: 1, tall: 1, sheer: 1 } },
   rank: { go: (L) => ranks(L), sample: 'cities', use: ['weight', 'top'] },
   slope: { go: (L) => ranks(L, { ends: true }), sample: 'cities', map: { vals: [1, 7] }, sub: ['Horas de luz por dia em janeiro e em julho', 'Hours of light a day in January and in July'], use: ['weight', 'top'] },
   spiral: { fill: 'flat', go: spiral, sample: 'moon', use: ['gap', 'turns'] },
@@ -2156,18 +2176,18 @@ export const CHARTS = {
   pyramid: { fill: 'figs', go: pyramid, sample: 'months', use: ['gap', 'round', 'sort'], set: { gap: 0.08 } },
   scatter: { fill: 'riot', go: scatter, sample: 'states', sub: ['Habitantes e área de cada estado', 'People and area of each state'], use: ['weight', 'sized', 'trend', 'log'] },
   heat: { go: heat, sample: 'world', use: ['cell', 'sort', 'top'] },
-  flow: { fill: 'bayer', go: flow, sample: 'states', use: ['gap'] },
-  network: { go: (L) => network(L), sample: 'letters', use: ['weight'] },
-  chord: { fill: 'bayer', go: (L) => network(L, { ring: true }), sample: 'letters', use: ['gap'] },
-  arcs: { go: (L) => network(L, { arcs: true }), sample: 'letters', use: ['weight'] },
-  parallel: { go: parallel, sample: 'planets', use: ['weight'] },
+  flow: { fill: 'bayer', go: flow, sample: 'states', use: ['gap', 'weight', 'bend', 'sheer'], set: { weight: 1, bend: 1, sheer: 0.62 } },
+  network: { go: (L) => network(L), sample: 'letters', use: ['weight', 'tall', 'bend', 'sheer'], set: { tall: 1, bend: 0, sheer: 0.6 } },
+  chord: { fill: 'bayer', go: (L) => network(L, { ring: true }), sample: 'letters', use: ['gap', 'weight', 'bend', 'sheer'], set: { weight: 0.5, bend: 0.12, sheer: 0.8 } },
+  arcs: { go: (L) => network(L, { arcs: true }), sample: 'letters', use: ['weight', 'tall', 'bend', 'sheer'], set: { tall: 1, bend: 1, sheer: 0.8 } },
+  parallel: { go: parallel, sample: 'planets', use: ['weight', 'sheer', 'curve'], set: { sheer: 1, curve: false } },
   histogram: { fill: 'bayer', go: histogram, sample: 'primes', use: ['bins', 'gap', 'round'], set: { gap: 0.04 } },
   swarm: { fill: 'flat', go: (L) => spread(L, 'swarm'), sample: 'moon', use: ['weight', 'apart'] },
   box: { fill: 'half', go: (L) => spread(L, 'box'), sample: 'primes', use: ['gap', 'apart'] },
   violin: { fill: 'bayer', go: (L) => spread(L, 'violin'), sample: 'primes', use: ['gap', 'soft', 'apart'] },
   ridge: { fill: 'bayer', go: (L) => spread(L, 'ridge'), sample: 'primes', use: ['overlap', 'soft', 'apart'] },
-  venn: { fill: 'half', go: venn, sample: 'multiples', use: [] },
-  number: { go: bigNumber, sample: 'states', use: ['sort'] },
+  venn: { fill: 'half', go: venn, sample: 'multiples', use: ['weight', 'sheer', 'tall', 'spin'], set: { weight: 1, sheer: 0.7, tall: 1, spin: 0 } },
+  number: { go: bigNumber, sample: 'states', use: ['sort', 'weight', 'tall'], set: { weight: 1, tall: 1 } },
   rings: { fill: 'figs', go: rings, sample: 'states', ...REGIONS, use: ['hole', 'goal'] },
   map: { go: map, sample: 'states', use: ['gap', 'round'] },
   mapelastic: { go: maps.mapelastic, sample: 'countries', use: ['area', 'cell', 'pull', 'stretch', 'figure', 'figBy', 'figTurn', 'figSize', 'order', 'ground', 'top'], art: true, geo: true },
@@ -2188,7 +2208,7 @@ export const CHARTS = {
   lanes: { go: signal.lanes, sample: 'cities', use: ['levels','rills','gap','bend','shine','glow'], set: {levels:12,rills:22,gap:0.18}, art: true },
   crossings: { go: signal.crossings, sample: 'cities', use: ['weight','sized'], set: {}, art: true },
   wafer: { go: signal.wafer, sample: 'world', use: ['plan','rills','gap','bend','weight'], set: {rills:22,gap:0.08}, art: true },
-  hours: { go: signal.hours, sample: 'sun', use: ['weight'], set: {}, art: true },
+  hours: { go: signal.hours, sample: 'sun', use: ['weight', 'tall', 'ground'], set: { tall: 1 }, art: true },
   clumps: { go: signal.clumps, sample: 'world', use: ['rills','ground'], set: {rills:12}, art: true },
   chutes: { go: signal.chutes, sample: 'places', use: ['bend','top'], set: {}, art: true },
   tubes: { go: signal.tubes, sample: 'world', use: ['rills','tall','glow'], set: {rills:4}, art: true, own3: true },
@@ -2197,7 +2217,7 @@ export const CHARTS = {
   bricks: { go: signal.bricks, sample: 'world', use: ['plan','weight','gap','hole'], set: {gap:0.16,hole:0.12}, art: true },
   heights: { go: signal2.heights, sample: 'world', use: ['rills','tall','weight','lean','spin'], set: {rills:13,lean:34}, art: true, own3: true },
   scope: { go: signal2.scope, sample: 'places', use: ['levels','rills','weight','sheer','top'], set: {levels:4,rills:36}, art: true },
-  floors: { go: signal2.floors, sample: 'world', use: ['levels','rills','tall','lean','spin','ground'], set: {levels:4,rills:9,lean:28}, art: true, own3: true },
+  floors: { go: signal2.floors, sample: 'world', use: ['levels','rills','tall','lean','spin','ground'], set: {levels:4,rills:9,lean:28,ground:false}, art: true, own3: true },
   chips: { go: signal2.chips, sample: 'states', use: ['weight','bend','top'], set: {}, art: true },
   shades: { go: signal2.shades, sample: 'world', use: ['plan','rills','bend','gap','smooth','mirror','sized'], set: {rills:12,gap:0}, art: true },
   dial: { go: signal2.dial, sample: 'world', use: ['rills','weight'], set: {rills:30}, art: true },
@@ -2330,7 +2350,7 @@ export const CHARTS = {
   bundle: { go: signal2.bundle, sample: 'cities', use: ['rills','bend','weight','ground','top'], set: {rills:26}, art: true },
   pinch: { go: signal2.pinch, sample: 'states', use: ['rills','bend','weight','hole','top'], set: {rills:24,hole:0.15}, art: true },
   crater: { go: signal2.crater, sample: 'world', use: ['levels','tall','weight','lean','spin','ground'], set: {levels:16,lean:38}, art: true, own3: true },
-  necklace: { go: signal2.necklace, sample: 'world', use: ['hole'], set: {hole:0.2}, art: true },
+  necklace: { go: signal2.necklace, sample: 'world', use: ['hole', 'levels', 'weight'], set: { hole: 0.2, levels: 0, weight: 1 }, art: true },
   panels: { go: signal2.panels, sample: 'cities', use: ['levels','rills','plan'], set: {levels:4,rills:18}, art: true },
   cloudbox: { go: signal2.cloudbox, sample: 'world', use: ['pieces','plan','tall','weight','glow','lean','spin'], set: {pieces:700,lean:24}, art: true, own3: true },
   ledger: { go: signal2.ledger, sample: 'cities', use: ['rills','levels'], set: {rills:28,levels:3}, art: true },
@@ -2355,14 +2375,21 @@ export const FAMILIES = [
   ['spread', ['histogram', 'swarm', 'box', 'violin', 'ridge', 'pyramid']],
   ['maps', ['mapelastic', 'mapscene', 'mapglobe', 'mapflow', 'maplines', 'mapletters', 'mapbubbles', 'map']],
   ['show', ['number', 'rings']],
-  ['paper', ['fans', 'pleats', 'pinwheels', 'plait', 'torn', 'corners', 'quilling', 'kirigami']],
-  ['signal', ['letterposter','globescan','routeboard','voxelswarm','nodefield','coredeck','bloomcurve','orbitdeck','flarefield','swarmtrail','netdial','lightfunnel','lightpinch','redacted','flightchart','cablerack','interlink','sunstrip','lightstrips','inkcard','signlayers','labwafer','dotpanels','dotpool','softridge','gradbars','sunrays','dotcensus','cornerrings','pixelstar','lightpanels','pixelquilt','opsdesk','gelblots','rootflow','codefan','phasewave','horizonwave','sitegrid','ledposter','glowslabs','splash','glowblocks','curtains','wiregarden','digitmesh','chipboard','wiresite','ringrelief','twinhills','cubeflow','cornerspire','strata3d','flowbox','tagmass','ledcube','dotweek','heatstack','heatglobe','heatroads','heattide','heatline','heatdots','pulses','signrows','lightsteps','pixelburst','glide','heatridge','stripefield','dotstars','fieldpattern','islands','squeeze','crosslines','plaidgrid','engraved','isocity','overprint','scalearch','pixtotem','hudbars','scraps','lightbeams','scanbox','cableloops','netgrid','cockpit','starbursts','pixelring','stems','emblems','chainlinks','suntapes','rosewindow','patchframe','bricktunnel','cutouts','gridfunnel','ribbars','finesteps','mapstack','overplan','marker','confetti','fallsline','threadtree','threadcones','pixelcloud','massif','airspace','board','boxes','voxels','glowcards','gelrun','waveribbons','spring','flares','arcgrid','prisms','sift','barcode','lanes','crossings','wafer','hours','clumps','chutes','tubes','plates','discs','bricks','heights','scope','floors','chips','shades','dial','crossglass','worm','cubes','gauge','jar','bundle','pinch','crater','necklace','panels','cloudbox','ledger']],
-  ['wild', ['tunnel', 'vortex', 'aurora', 'holo', 'rain', 'plaid', 'papercut', 'facets', 'drip', 'kaleido', 'planet', 'torus', 'helix', 'city', 'vinyl', 'harmonic', 'ferro', 'bokeh', 'gravity', 'soap', 'flames', 'bolts', 'jelly', 'agate', 'trunk', 'prisma', 'lasers', 'neon', 'flakes', 'vitral']],
-  ['light', ['cosmos', 'iris', 'strands', 'petals', 'veils', 'silk', 'smoke', 'crystal', 'range', 'chrome', 'film', 'micro', 'cells', 'spectra', 'glass', 'drops', 'moire']],
-  ['kata', ['elastic', 'poster', 'rails', 'threads', 'bloom', 'gel', 'orbits', 'tower', 'blobs', 'terrain', 'stitch', 'fan', 'letters', 'partition', 'globe', 'sorted', 'kinship', 'splits', 'dashes', 'dotrows', 'currents', 'ribbons', 'weave', 'dotring', 'quilt', 'circuit', 'lens', 'capsules', 'wheel', 'beads', 'spindle', 'burst', 'track', 'strips', 'tiles', 'relief', 'mesh', 'totem']],
+  ['flat', ['elastic', 'poster', 'sorted', 'relief', 'quilt', 'interlink', 'sunstrip', 'scalearch', 'emblems', 'chainlinks', 'suntapes', 'rosewindow', 'patchframe', 'bricktunnel', 'cutouts', 'crossglass', 'panels', 'stripefield', 'letterposter', 'overprint', 'scraps', 'inkcard', 'fans', 'pinwheels', 'torn', 'corners', 'quilling', 'kirigami', 'bricks', 'necklace', 'cornerrings', 'partition', 'spindle', 'track', 'totem', 'beads', 'agate', 'trunk', 'pixelring', 'prisms', 'confetti']],
+  ['cloth', ['weave', 'plait', 'strips', 'fan', 'capsules', 'ribbons', 'gradbars', 'chutes', 'barcode', 'lanes', 'crossings', 'plaidgrid', 'plaid', 'lightpanels', 'lightsteps', 'finesteps', 'ribbars', 'squeeze', 'glowcards', 'crosslines', 'hudbars', 'gauge', 'gelblots', 'gelrun', 'lightstrips', 'waveribbons', 'overplan', 'spectra', 'glass', 'rain', 'holo', 'micro', 'dotpanels']],
+  ['pixel', ['letters', 'splits', 'dashes', 'tiles', 'dotrows', 'mesh', 'lens', 'stitch', 'dotring', 'globe', 'wheel', 'signlayers', 'signrows', 'labwafer', 'wafer', 'dotcensus', 'dotweek', 'dotstars', 'fieldpattern', 'pixelstar', 'pixelburst', 'pixelquilt', 'pixelcloud', 'pixtotem', 'tagmass', 'sift', 'marker', 'gridfunnel', 'nodefield', 'voxelswarm', 'hours', 'jar', 'clumps', 'dotpool', 'ledger', 'redacted', 'kinship']],
+  ['block', ['pleats', 'facets', 'cubes', 'boxes', 'glowslabs', 'glowblocks', 'floors', 'plates', 'tubes', 'torus', 'city', 'crystal', 'isocity', 'voxels', 'ledcube', 'ledposter', 'islands', 'massif', 'worm', 'glide', 'mapstack']],
+  ['relief', ['terrain', 'range', 'engraved', 'heights', 'crater', 'twinhills', 'ringrelief', 'wiresite', 'wiregarden', 'digitmesh', 'cornerspire', 'cubeflow', 'strata3d', 'fallsline', 'splash', 'flowbox', 'scanbox', 'cloudbox', 'gravity', 'curtains']],
+  ['thread', ['threads', 'bloom', 'currents', 'circuit', 'tower', 'strands', 'petals', 'harmonic', 'burst', 'sunrays', 'phasewave', 'horizonwave', 'spring', 'bundle', 'pinch', 'lightpinch', 'lightfunnel', 'threadcones', 'threadtree', 'rootflow', 'codefan', 'cablerack', 'cableloops', 'board', 'chips', 'bloomcurve', 'arcgrid', 'routeboard', 'netgrid', 'lightbeams', 'stems']],
+  ['heat', ['heatstack', 'heatglobe', 'heatroads', 'heattide', 'heatline', 'heatdots', 'heatridge', 'softridge', 'shades', 'papercut', 'film', 'dial', 'discs']],
+  ['light', ['cosmos', 'iris', 'veils', 'gel', 'flarefield', 'swarmtrail', 'pulses', 'flares', 'starbursts', 'tunnel', 'vortex', 'aurora', 'planet', 'vinyl', 'kaleido', 'helix', 'flames', 'bolts', 'prisma', 'lasers', 'neon']],
+  ['liquid', ['silk', 'smoke', 'chrome', 'drip', 'moire']],
+  ['cell', ['blobs', 'cells', 'drops', 'bokeh', 'soap', 'ferro', 'jelly', 'flakes', 'vitral']],
+  ['panel', ['opsdesk', 'cockpit', 'chipboard', 'coredeck', 'orbitdeck', 'globescan', 'netdial', 'flightchart', 'airspace', 'scope', 'sitegrid', 'rails', 'orbits']],
 ];
 
-export const DEFAULTS = { figSize: 1, cover: 'none', strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true, across: 'auto', icons: 'none', iconSize: 1, iconTop: 60, iconC: 'auto', jitter: 0, rimW: 0, rimC: 'bg', bare: false, lineW: 1, lineDash: 'solid', knots: 0, guide: 1, colorShift: 0, colorN: 0 };
+const COVER_SIDES = { left: ['foot', 'l'], leftTop: ['top', 'l'], right: ['foot', 'r'], rightTop: ['top', 'r'], low: ['foot', ''], high: ['top', ''], over: ['foot', ''], overTop: ['top', ''] };
+export const DEFAULTS = { figSize: 1, cover: 'none', coverShare: 0, coverGap: 0, coverVeil: 0.75, coverFacts: 3, linkSize: 1, linkLine: 1, linkSpace: 0, linkBar: true, linkRank: true, aidRank: false, aidLast: false, aidCols: false, wSum: 1, wDist: 1, wWave: 1, wDial: 1, wTrack: 1, wRank: 1, wLast: 1, wCols: 1, strand: 'fan', guard: true, form: 'auto', dots: 'mix', density: 1, zoom: 1, panX: 0, panY: 0, focus: 0.5, loupes: 3, loupeSize: 1, zoomIn: 6, sheer: 1, trail: 1, folds: 5, blur: 1, split: 1, shine: 1, tint: 1, melt: 1, wall: 'bands', bands: 5, rills: 4, orbit: false, figure: 'mix', pull: 1, stretch: 'breathe', tie: true, area: 'auto', proj: 'natural', globe: 'dots', tall: 1, lean: 0, glow: 1, fadeTo: 'next', fadeAt: 0, fadeTurn: 0, adds: false, back: 'none', backSize: 1, photoHow: 'whole', photoTint: 0.35, photoZoom: 1, aid: 'none', aidLook: 'hud', aidSize: 0.26, links: 4, linkBy: 'high', aidSum: true, aidDist: true, aidWave: true, aidDial: false, aidTrack: true, aidFrame: true, aidNet: false, aidCross: false, cutLo: 0, cutHi: 1, contrast: 1, from: 0, to: 1, colorCurve: 1, colorBy2: 'value', own: null, climb: 'color', symbolBy: 'value', symbolCurve: 1, sizeBy: 'value', sizeLo: 1, sizeHi: 1, sizeCurve: 1, turnBy: 'value', turnLo: 0, turnHi: 0, turnCurve: 1, turnSnap: 0, seeBy: 'value', seeLo: 1, seeHi: 1, seeCurve: 1, plan: 0, wave: 'wave', force: 1, tones: 'steps', flip: false, steps: 4, order: 0, warp: 0, even: true, glyphs: 'mix', smooth: true, mirror: false, tidy: 0.5, spin: 0, bend: 1, gap: 0.25, round: 0, sort: 'auto', top: 0, agg: 'sum', values: true, axis: true, legend: true, colorBy: 'auto', textSize: 1, hole: 0.55, weight: 1, curve: true, zero: false, scale: 'same', turns: 0, pieces: 100, bins: 0, apart: false, soft: 1, overlap: 1, levels: 9, sized: true, trend: false, log: 'auto', goal: 0, ground: true, across: 'auto', icons: 'none', iconSize: 1, iconTop: 60, iconC: 'auto', jitter: 0, rimW: 0, rimC: 'bg', bare: false, lineW: 1, lineDash: 'solid', knots: 0, guide: 1, colorShift: 0, colorN: 0 };
 
 /**
  * A peça inteira em marcas.
@@ -2462,6 +2489,38 @@ function wholeNames(marks, cuts, m, W, H, folds) {
 }
 
 /** Na tabela da pessoa, um texto nunca fica em cima do outro nem sai da arte: anda uma linha ou, sem lugar, some e o painel avisa. */
+/** Nome cortado na beira volta pra dentro; o que cai embaixo de painel ou de título sai de cena. */
+function tidyNames(marks, m, W, H, u, skipped, over) {
+  const box = (x) => {
+    const w = m(x.t, x.s, x.w || 500, x.tk);
+    const left = x.x - (x.al === 'c' ? w / 2 : x.al === 'r' ? w : 0);
+    const top = x.b === 't' ? x.y : x.b === 'm' ? x.y - x.s * 0.5 : x.y - x.s * 0.8;
+    return [left, top, left + w, top + x.s * 0.85];
+  };
+  const words = marks.filter((x) => x.k === 'text' && x.t && !x.rot);
+  const fixed = words.filter((x) => x.head && (x.role === 'aid' || !over)).map(box);
+  const gone = new Set();
+  for (const x of words) {
+    if (x.head) continue;
+    let b = box(x);
+    const edge = 6 * u;
+    if (b[2] - b[0] < W * 0.6) {
+      if (b[0] < -1) x.x += edge - b[0];
+      else if (b[2] > W + 1) x.x -= b[2] - W + edge;
+    }
+    if (x.s < H * 0.1) {
+      if (b[1] < -1) x.y += edge - b[1];
+      else if (b[3] > H + 1) x.y -= b[3] - H + edge;
+    }
+    b = box(x);
+    if (fixed.some((f) => Math.min(b[2], f[2]) - Math.max(b[0], f[0]) > 2 * u && Math.min(b[3], f[3]) - Math.max(b[1], f[1]) > 2 * u)) gone.add(x);
+  }
+  if (!gone.size) return;
+  const keep = marks.filter((x) => !gone.has(x));
+  marks.length = 0;
+  for (const x of keep) marks.push(x);
+  if (skipped) skipped.names = true;
+}
 function settle(marks, m, W, H, skipped, isName) {
   const list = marks.filter((x) => x.k === 'text' && x.t && !x.rot);
   if (list.length > 700) return;
@@ -2605,15 +2664,21 @@ export function layout(q) {
   };
   const add = (x) => marks.push(x);
   const S = o.textSize;
-  const cover = o.cover && o.cover !== 'none' && q.title && !q.bare ? o.cover : '';
+  // cada composição é um lado e, se for coluna, em que ponta ela fica
+  const asked = o.cover && o.cover !== 'none' && q.title && !q.bare ? o.cover : '';
+  const [cover, col] = asked ? COVER_SIDES[asked] || [asked, W / H > 1.2 ? 'l' : ''] : ['', ''];
+  const over = asked === 'over' || asked === 'overTop';
   let band = null; // onde fica o texto da capa, em altura de papel
   // tela deitada: o título fica numa coluna e a arte sangra pelo outro lado
-  const wide = cover && W / H > 1.2;
-  const split = pad * 1.6 + W * 0.38;
+  const wide = cover && !!col;
+  const share = o.coverShare > 0.1 ? o.coverShare : 0;
+  const colW = Math.min(W * (share || 0.38), W * 0.92 - pad * 2.6);
+  const split = pad * 1.6 + colW;
+  const air = asked ? o.coverGap : 0; // vão a mais entre o texto e a imagem
   let keyAt = null;
   let credit = true;
   if (cover) {
-    const T = wide ? { ...P, w: W * 0.38 } : P;
+    const T = wide ? { ...P, w: colW, x: col === 'r' ? P.x + P.w - colW : P.x } : { ...P };
     // capa: o título na maior letra que couber na largura, em uma ou duas linhas
     const words = String(q.title).split(/\s+/).length;
     const track0 = track - 0.035;
@@ -2638,7 +2703,7 @@ export function layout(q) {
       const parts = String(q.title).split(/\s+/);
       const cut = (from, left) => (left === 1 ? [[parts.slice(from).join(' ')]] : Array.from({ length: parts.length - from - left + 1 }, (_, i) => cut(from + i + 1, left - 1).map((r) => [parts.slice(from, from + i + 1).join(' '), ...r])).flat());
       for (const c of forced ? [forced] : long ? [even(parts, lines)] : cut(0, lines)) {
-        const s = Math.min((T.w * o.titleWide) / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : 0.3)) / (lines * 0.86));
+        const s = Math.min((T.w * o.titleWide) / Math.max(...c.map((t) => wideOf(t, 1))), (H * (wide ? 0.58 : Math.max(0.3, share * 0.8))) / (lines * 0.86));
         const w = c.map((t) => wideOf(t, 1));
         const area = s * lines ** 0.3 * (w.reduce((a, b) => a + b, 0) / w.length / Math.max(...w)) ** 0.8 * (lines > 1 && c.some((t) => t.length < 3) ? 0.6 : 1); // artigo sozinho numa linha, só em último caso
         if (!best || area > best.area) best = { area, s: s * Math.min(1.4, o.titleSize ?? 1), c };
@@ -2651,7 +2716,7 @@ export function layout(q) {
       const [subS, factS] = [small * o.subSize, small * o.factSize];
       const big = Math.max(subS, factS);
       const more3 = (Math.max(0, o.subLead - 1) * 3.75 + Math.max(0, o.subLines - 3) * 1.25 * o.subLead) * subS;
-      const facts = factsOf(table, q, o, fmt, day, lang);
+      const facts = factsOf(table, q, o, fmt, day, lang).slice(0, o.coverFacts);
       const slim = (q.sub ? P.w * 0.34 : P.w / 3) - small * 0.8;
       // crédito que não cabe na coluna ganha a linha inteira embaixo, em vez de sair cortado
       const below = cover === 'top' && !wide && q.source && (wrap(q.source, small, 500, slim, 1)[0].endsWith('…') || (q.sub && wrap(q.sub, subS, o.subWeight, slim, 2, 'sub').at(-1).endsWith('…')));
@@ -2663,7 +2728,7 @@ export function layout(q) {
         const rest = under + small * 2.6;
         const over = floor - blockOf(s) - rest < pad * 0.3;
         if (over) s = Math.max(s * 0.4, Math.min(s, (floor - P.y - rest) / blockOf(1)));
-      }
+      } else if (share) s = Math.min(s, Math.max(30 * u, (H * share - under - small) / blockOf(1)));
       const tall = s * 0.86 * o.titleLead;
       const block = blockOf(s);
       const put = (y0) => c.forEach((t, i) => add({ k: 'text', role: 'title', x: T.x + T.w * side - (side ? 0 : s * 0.045), y: y0 + i * tall - s * 0.12, t, s, w: titleW, gap: track0, al: o.align || 'l', b: 't', c: 'fg', head: true }));
@@ -2686,22 +2751,32 @@ export function layout(q) {
         const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
         if (cover === 'top') (put(P.y), row(P.y + block + small * 1.2), (keyAt = { x: T.x, w: T.w, y: P.y + block + small * 1.2 + under }));
         else (put(end - block), row(end - block - under), (keyAt = { x: T.x, w: T.w, y: end - block - under - small * 2.6 }));
-        band = [0, split, 'x'];
-        (P.w = W - split - pad), (P.x = split);
+        band = col === 'r' ? [W - split, W, 'x'] : [0, split, 'x'];
+        (P.w = W - split - pad - air * W), (P.x = col === 'r' ? pad : split + air * W);
+      } else if (over) {
+        // o texto por cima da imagem, com um fundo que a pessoa regula
+        const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
+        const top = cover === 'top';
+        const edge = top ? P.y + block + small * 0.4 + under + small * 2.2 : end - block - under - small * 4;
+        if (o.coverVeil > 0) add({ k: 'rect', x: 0, y: top ? 0 : edge, w: W, h: top ? edge : H - edge, c: 'bg', see: o.coverVeil, crisp: 1, solid: true, key: true, head: true });
+        if (top) (put(P.y), row(P.y + block + small * 0.4), (keyAt = { x: T.x, w: T.w, y: P.y + block + small * 0.4 + under, edge }));
+        else (put(end - block), row(end - block - under), (keyAt = { x: T.x, w: T.w, y: end - block - under - small * 2.6, edge }));
+        band = top ? [0, edge] : [edge, H];
       } else if (cover === 'top') {
         put(P.y);
         row(P.y + block + small * 0.4);
-        const h = block + small * 0.4 + under;
-        (P.y += h), (P.h -= h);
-        band = [0, P.y];
+        const h = Math.max(block + small * 0.4 + under, share * H);
+        band = [0, P.y + h];
+        (P.y += h + air * H), (P.h -= h + air * H);
       } else {
-        const h = block + under + small * 0.6;
+        const h = Math.max(block + under + small * 0.6, share * H);
         const end = P.y + P.h - (q.source ? 19 * u * S * (o.sourceSize ?? 1) * 1.7 : 0);
         put(end - block);
         row(end - block - under);
         P.h = end - h - P.y;
+        band = [P.y + P.h, H];
+        P.h -= air * H;
         P.foot = P.y + P.h;
-        band = [P.foot, H];
       }
     }
   } else if (q.title) {
@@ -2719,6 +2794,11 @@ export function layout(q) {
   if (!cover && (q.title || q.sub)) (P.y += 22 * u), (P.h -= 22 * u);
   const foot = cover === 'foot' || wide ? H - pad : P.y + P.h;
   if (q.source && !cover) P.h -= 19 * u * S * (o.sourceSize ?? 1) * 2;
+  // painel de apoio não fica atrás do título: usa só a parte livre da imagem
+  if (over && band && o.aid && o.aid !== 'none') {
+    const [y0, y1] = band[0] <= 0 ? [band[1] + 10 * u, P.y + P.h] : [P.y, band[0] - 10 * u];
+    (P.y = y0), (P.h = y1 - y0);
+  }
   const { main, side: beside, foot: under } = roomOf(o, P, u, S);
   if (beside || under) (P.w = main.w), (P.h = main.h);
   const inner = { ...P };
@@ -2727,7 +2807,7 @@ export function layout(q) {
   const caps = new Map(); // até quanto cada nome aumentado pode crescer
   const run = (box) => {
     const L = {
-      chart: q.chart, extra: q.board || null, ja: !!q.ja, W, H, u, bg: q.background, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : wide ? { x: split, y: 0, w: W - split, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, palette: q.palette, ground: q.ground || '#0a0a0a', table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
+      chart: q.chart, extra: q.board || null, ja: !!q.ja, W, H, u, bg: q.background, bleed: full ? { x: 0, y: 0, w: W, h: H } : !cover ? null : over ? { x: 0, y: 0, w: W, h: H } : wide ? { x: col === 'r' ? 0 : split + air * W, y: 0, w: W - split - air * W, h: H } : cover === 'foot' ? { x: 0, y: 0, w: W, h: box.y + box.h - 14 * u } : { x: 0, y: box.y, w: W, h: H - box.y }, cell: (q.cell || 26) * u, t: q.t ?? null, P: { ...box }, o, lang, n: q.n, ramp: q.ramp, colors: q.colors, palette: q.palette, ground: q.ground || '#0a0a0a', table, measure: m, grow: (t) => (o.nameSize === 1 && o.numSize === 1) ? 1 : o[textKind({ t }, isValue, isName) + 'Size'] || 1, fmt, tick, own: !!q.own, skipped: {}, cuts: q.table?.own ? new Map() : null, folds: q.table?.own ? folds : null, day, month,
       pct(v) {
         const d = Math.abs(v) < 0.1 && v !== 0 ? 1 : 0;
         return write(`${loc} % ${d}`, v, () => new Intl.NumberFormat(loc, { style: 'percent', maximumFractionDigits: d }));
@@ -2826,9 +2906,16 @@ export function layout(q) {
       if (x + w > (keyAt?.w ?? P.w) && x) (rows.push([]), (x = 0));
       rows.at(-1).push({ note: true, name: L.note, x: x - s * 1.35 });
     }
+    // ao lado do título só cabem algumas fileiras: as outras saem, e o painel avisa
+    if (keyAt) {
+      // com painéis por perto, ela para onde eles começam
+      const wall = (beside || under) && keyAt.edge;
+      const most = Math.max(1, Math.floor((cover === 'top' ? (wall || inner.y + inner.h) - keyAt.y : keyAt.y - (wall ? wall - s : inner.y)) / (s * 1.6)));
+      if (rows.length > most) (rows.splice(most), (L.skipped.names = true));
+    }
     if (keyAt) for (const r of rows) for (const it of r) it.x += keyAt.x - P.x;
     const tall = keyAt ? 0 : (list.length ? rows.length * s * 1.6 : s * 1.6) + s * 0.6;
-    if (band && !wide) band = cover === 'foot' ? [inner.y + inner.h - tall, H] : [0, inner.y + tall];
+    if (band && !wide && !over) band = cover === 'foot' ? [inner.y + inner.h - tall, H] : [0, inner.y + tall];
     // na capa a legenda desce, e a arte sangra em cima
     const box = keyAt ? { ...inner } : cover === 'foot' ? { ...inner, h: inner.h - tall } : { ...inner, y: inner.y + tall, h: inner.h - tall };
     // em mais de uma fileira ela cresce pra longe do texto
@@ -2858,14 +2945,15 @@ export function layout(q) {
         scaleW = px - (keyAt ? keyAt.x : P.x) + s * 1.6 + m(scale.hi, s, o.legendWeight, 'legend');
       }
       const drop = keyAt && scaleW && scaleW + m(note || '', s, o.legendWeight, 'legend') > keyAt.w;
-      if (note && !list.length) add({ k: 'text', x: (keyAt ? keyAt.x : P.x) + (drop ? 0 : scaleW), y: ly + s * 0.5 + (drop ? (cover === 'top' ? 1.5 : -1.5) * s : 0), t: note, s, w: 600, b: 'm', c: 'fg' });
+      const slim = clamp(((keyAt?.w ?? P.w) - (drop ? 0 : scaleW)) / (m(note || ' ', s, 600, 'legend') || 1), 0.55, 1);
+      if (note && !list.length) add({ k: 'text', x: (keyAt ? keyAt.x : P.x) + (drop ? 0 : scaleW), y: ly + s * 0.5 + (drop ? (cover === 'top' ? 1.5 : -1.5) * s : 0), t: note, s: s * slim, w: 600, b: 'm', c: 'fg' });
     }
     for (let i = keyed; i < marks.length; i++) (marks[i].head = true), (marks[i].role = 'legend');
   }
   // deitado, o crédito cabe na coluna do texto em vez de entrar na arte
   const tiny = 19 * u * S * (o.sourceSize ?? 1);
   const slimBy = wide && q.source ? Math.min(1, (split - pad * 1.25) / m(q.source, tiny, o.sourceWeight, 'source')) : 1;
-  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? pad + W * 0.38 * sourceSide : P.x + P.w * sourceSide, y: foot, t: q.source, s: tiny * slimBy, w: 500, al: 'lcr'[sourceSide * 2], b: 'b', c: 'soft', head: true });
+  if (q.source && credit) add({ k: 'text', role: 'source', x: wide ? (col === 'r' ? W - pad - colW : pad) + colW * sourceSide : P.x + P.w * sourceSide, y: foot, t: q.source, s: tiny * slimBy, w: 500, al: 'lcr'[sourceSide * 2], b: 'b', c: 'soft', head: true });
   if (!L.miss) fineOf(L, (t) => read.get(t) ?? null);
   const said = L.miss ? null : rangeOf(o, L.out, (t) => read.get(t) ?? null);
   const near = !L.miss && (beside || under) ? aidOf(L, {
@@ -2874,7 +2962,7 @@ export function layout(q) {
   }) : [];
   // com zoom, nome que cai fora da arte não invade o título
   const lightOn = chart.own3 && L.out.some((m) => m.k === 'optic');
-  const off = (x) => lightOn && x.k === 'text' && (x.y < L.P.y - x.s * 1.2 || x.y > L.P.y + L.P.h + x.s * 0.6 || x.x < 0 || x.x > W || (L.bleed && x.x - (x.al === 'c' ? m(x.t, x.s, x.w || 500) / 2 : 0) < L.bleed.x));
+  const off = (x) => lightOn && x.k === 'text' && (x.y < L.P.y - x.s * 1.2 || x.y > L.P.y + L.P.h + x.s * 0.6 || x.x < 0 || x.x > W || (L.bleed && x.x - (x.al === 'c' ? m(x.t, x.s, x.w || 500) / 2 : 0) < L.bleed.x) || (L.bleed && x.x > L.bleed.x + L.bleed.w));
   const lost = lightOn ? L.out.filter(off) : [];
   // nome e valor são linhas soltas: somem juntos
   for (const x of L.out) if (q.tags === false && x.k === 'text') continue;
@@ -2884,6 +2972,7 @@ export function layout(q) {
   if (L.cuts?.size) wholeNames(marks, L.cuts, m, W, H, folds);
   const room = dressText(marks, o, { n: q.n, fonts: q.fonts, isValue, isName, measure: m, caps, W, H });
   if (L.own) settle(marks, m, W, H, L.skipped, isName);
+  tidyNames(marks, m, W, H, u, L.skipped, over);
   // a peça mostra só parte dos nomes da tabela: o painel avisa
   const named = L.own ? rolesOf(table, q.map).name : -1;
   if (L.own && !L.miss && o.axis !== false && q.tags !== false && named >= 0 && !L.skipped.names) {
@@ -2936,7 +3025,15 @@ export function layout(q) {
   if (chart.own3 && ((o.zoom ?? 1) > 1 || o.panX || o.panY)) for (const m of marks) if (m.k === 'optic') m.soft = m.x > 1 ? 'l' : m.y > 1 ? 't' : m.y + m.h < H - 1 ? 'b' : '';
   // luz que ocupa a página toda fica embaixo do título
   if (marks.some((m) => m.under)) marks.sort((a, b) => (b.under ? 1 : 0) - (a.under ? 1 : 0));
+  if (over) {
+    // nome do gráfico atrás do título só atrapalha a leitura dos dois
+    for (const x of marks) if (x.k === 'text' && !x.head && band && x.y > band[0] - 4 * u && x.y < band[1]) x.hide = true;
+    marks.sort((a, b) => (a.head ? 1 : 0) - (b.head ? 1 : 0));
+    const seen = marks.filter((x) => !x.hide);
+    marks.length = 0;
+    for (const x of seen) marks.push(x);
+  }
   const { skipped } = L;
-  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band, said, skipped, room };
-  return { marks, miss: L.miss, u, box: L.P, band, said, skipped, room, boxes: L.boxes, board: L.board, lists: L.readings && L.boxes ? L.readings.lists : null };
+  if (gone) return { marks: marks.filter((x) => !x.hide), miss: L.miss, u, box: L.P, band, said, skipped, room, linkable: L.linkable || null, boxes: L.boxes, board: L.board, lists: L.readings && L.boxes ? L.readings.lists : null };
+  return { marks, miss: L.miss, u, box: L.P, band, said, skipped, room, linkable: L.linkable || null, boxes: L.boxes, board: L.board, lists: L.readings && L.boxes ? L.readings.lists : null };
 }

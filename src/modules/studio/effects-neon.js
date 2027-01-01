@@ -30,7 +30,7 @@ export const NEON = ({ r, n, s, b, d }) =>
       p: [
         n('count', 'Fatias', 'Slices', 2, 32, 1, 16, 5, 28), r('amt', 'Distância', 'Distance', 0, 1000, 1, 160, '%', 50, 320), r('angle', 'Direção', 'Direction', -180, 180, 1, -16, '°', -60, 60), r('spin', 'Giro por fatia', 'Turn per slice', -300, 300, 1, 0, '%', -40, 40), r('zoom', 'Tamanho por fatia', 'Scale per slice', -300, 300, 1, 0, '%', -50, 50),
         r('bend', 'Curva do caminho', 'Path curve', -200, 200, 1, 0, '%', -80, 80), s('mode', 'Cor', 'Color', [['Da foto', 'From the photo'], ['Luz separada', 'Split light'], ['Do tema', 'From the theme']], 0), r('blur', 'Blur nas pontas', 'Blur at the ends', 0, 300, 1, 0, '%', 0, 80), r('loose', 'Fora de ordem', 'Out of order', 0, 100, 1, 0, '%', 0, 50), r('gain', 'Luz', 'Light', 20, 400, 1, 100, '%', 90, 150), d(),
-      ], ramp: 'order',
+      ], ramp: 'order', show: { seed: (v) => v.loose > 0 },
       glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); float N=$count, sd=$seed*3.1, a=radians($angle), A=$amt*.0013*(1.+.4*uMv*sin(uPh)); vec2 dr=vec2(cos(a),sin(a)), nn=vec2(-dr.y,dr.x); vec3 z=vec3(0.); int R=max(2,uRn);
         for(int i=0;i<32;i++){ float k=float(i); if(k>=N) break; float t=k/(N-1.)-.5; t=mix(t,hash(vec2(k,sd))-.5,$loose*.01); vec2 e=rot(t*$spin*.006)*(p+dr*t*A+nn*(t*t-.08)*A*$bend*.02)*(1.+t*$zoom*.005);
           vec3 c=SL(iQ(e),log2(1.+abs(t)*$blur*.16*uU)).rgb; vec3 v=clamp(c*N-k,0.,1.); float x=k/(N-1.);

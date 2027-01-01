@@ -114,7 +114,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
         b('ring', 'Atraso do centro pra fora', 'Delay from the center out'),
         d(),
       ],
-      show: { wide: (v) => v.kind === 3 || v.kind === 5, angle: (v) => !v.ring, seed: (v) => v.kind === 4 },
+      show: { wide: (v) => v.kind === 3 || v.kind === 5, angle: (v) => !v.ring && !!v.late, ring: (v) => !!v.late, seed: (v) => v.kind === 4 },
       glsl: `${LAPS}
         vec4 fx(vec2 uv){ int K=int($kind+.5); vec2 p=(uv-.5)*uRes/max(uRes.x,uRes.y); float D=$ring>.5?length(p)*1.4:dot(p,vec2(cos(radians($angle)),sin(radians($angle))));
           float N=max(1.,floor($laps+.5)), x=laps(N)+$at*.01-D*$late*.01, f=fract(x), v; float w=clamp($wide*.01,.01,.99);
@@ -136,6 +136,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
         b('inv', 'Inverter', 'Invert'),
         r('mix', 'Factor', 'Factor', 0, 100, 1, 100, '%', 70, 100),
       ],
+      show: { run: (v) => v.rep > 0 && !v.line },
       glsl: `${LAPS}
         float has(vec2 u,float l){ float v=lum(SL(u,l).rgb)-$cut*.01; return $flip>.5?-v:v; }
         float away(vec2 uv,float want,float R){ float lo=$blur*.06; if(has(uv,lo)*want>0.) return 0.; float M=max(uRes.x,uRes.y), st=R/36.; for(int i=1;i<=36;i++){ float q=st*float(i), l=max(lo,log2(max(1.,max(st*.45,q*.11)*M))), best=0.; for(int k=0;k<40;k++){ float a=float(k)*.1570796; float v=has(uv+vec2(cos(a),sin(a))*q*M/uRes,l)*want; best=max(best,v); } if(best>0.) return max(0.,q-st*clamp(best*2.5,0.,1.)); } return R; }

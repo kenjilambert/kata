@@ -13,7 +13,7 @@ const STRINGS = {
     comingSoonTab: 'Em breve',
     resultTitle: 'Resultado',
     fineControlLabel: 'Editar peça por peça',
-    fineControlLabelShort: 'Editar',
+    fineControlLabelShort: 'Peça por peça',
 
     referenceImageLabel: 'Referência de imagem',
     uploadImage: 'Enviar imagem',
@@ -404,7 +404,7 @@ const STRINGS = {
     comingSoonTab: 'Coming soon',
     resultTitle: 'Result',
     fineControlLabel: 'Edit piece by piece',
-    fineControlLabelShort: 'Edit',
+    fineControlLabelShort: 'Piece by piece',
 
     referenceImageLabel: 'Reference image',
     uploadImage: 'Upload image',

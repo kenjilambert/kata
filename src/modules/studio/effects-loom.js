@@ -80,6 +80,7 @@ export const LOOM = ({ r, n, s, d }) => [
       n('rows', 'Fatias', 'Slices', 2, 400, 1, 26, 14, 60), r('pos', 'Lugar da curva', 'Curve position', -50, 150, 1, 36, '%', 25, 60), r('high', 'Altura da dobra', 'Bend height', 5, 95, 1, 38, '%', 25, 70), r('top', 'Abre em cima', 'Opens at the top', -200, 200, 1, 55, '%', -80, 80), r('low', 'Abre embaixo', 'Opens at the bottom', -200, 200, 1, 26, '%', -80, 80),
       r('tight', 'Cores apertadas', 'Tight colors', 1, 100, 1, 55, '%', 30, 80), r('span', 'Largura das cores', 'Color width', 5, 300, 1, 100, '%', 60, 180), r('fade', 'Muda de cor na altura', 'Color shift in height', 0, 100, 1, 80, '%', 30, 100), r('jag', 'Fatia fora do lugar', 'Slice offset', 0, 100, 1, 0, '%', 0, 30), d(),
     ],
+    show: { seed: (v) => v.jag > 0 },
     glsl: `vec4 fx(vec2 uv){ vec2 u=vec2(uv.x,1.-uv.y); float b=floor(u.y*$rows), y=(b+.5)/$rows, K=$high*.01; float a=max(0.,K-y)/K, z=max(0.,y-K)/(1.-K); float cx=$pos*.01+$top*.01*pow(a,1.9)+$low*.01*pow(z,1.5)+(h1(b,$seed)-.5)*$jag*.003+(uMv>0.?.05*sin(uPh+y*4.):0.); float d1=(u.x-cx)*uRes.x/max(uRes.x,uRes.y)/($span*.01); d1*=1.+.9*a; d1/=1.+.5*z; float S=.5+$tight*.4; float off=.5714; float t=off+(d1<0.?off:1.-off)*sign(d1)*log(1.+abs(d1)*S)/log(1.+.62*S);
       vec3 o=along(clamp(t,0.,1.)); int N=max(1,uPn); float F=$fade*.01; vec3 L=mix(pk(0),pk(1),y), R=y<.5?mix(pk(N-2>0?N-2:0),pk(N-1),y*2.):mix(pk(N-1),pk(1),y*2.-1.); o=mix(o,L,F*smoothstep(.2,.02,t)); o=mix(o,R,F*smoothstep(.86,.97,t)); return vec4(o,1.); }`,
   },

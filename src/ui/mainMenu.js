@@ -77,6 +77,7 @@ function exportsHere() {
     seen.add(name);
     out.push({ name, run: () => b.click() });
   }
+  if (getPiece() && !isFigma) out.push({ name: 'JSON', run: keepJson });
   const link = document.querySelector('#app .ob-dock .kh-save:not(.kh-gallery)[aria-label]');
   if (link && !a.copy?.is && link.getAttribute('aria-label') !== actionName('copy')) out.push({ name: link.getAttribute('aria-label'), run: () => link.click() });
   return out;
@@ -94,7 +95,6 @@ function items() {
     a.save && { name: actionName('save'), keys: ['S'], run: keepNow, gap: true },
     file && getPiece() && { name: projectWord('save'), keys: ['Ctrl', 'S'], run: keepProject },
     file && getPiece() && canKeepAs && { name: tl('as'), keys: ['Ctrl', 'Shift', 'S'], run: keepProjectAs },
-    getPiece() && !isFigma && { name: projectWord('json'), run: keepJson },
     out.length && { name: tl('out'), sub: () => out },
     { name: tl('edit'), gap: true, sub: () => [
       a.undo && { name: actionName('undo'), keys: ['Ctrl', 'Z'], run: a.undo },

@@ -171,6 +171,9 @@ function cutSides(p, a, b) {
 
 /** Desenha uma peça. x, y, w e h já na medida da página. */
 export function drawPart(L, it, X, Y, w, h, id = 0) {
+  // limpa: passa por cima dos efeitos da peça, como a letra
+  if (it.clean) { const base = L; L = Object.create(base, { push: { value: (m) => base.push({ ...m, crisp: 1 }) } }); L.kit = { ...base.kit, text: (x, y, t, m = {}) => base.kit.text(x, y, t, m) }; }
+  if (it.back) { const q = 10 * L.u; L.push({ k: 'rect', x: X - w / 2 - q, y: Y - h / 2 - q, w: w + q * 2, h: h + q * 2, c: L.bg || L.ground || '#000000', see: 0.8, ...solid, part: id }); }
   if (it.k.startsWith('c:')) {
     const I = L.sub(it.k.slice(2), { x: X - w / 2, y: Y - h / 2, w, h }, { axis: it.text && L.o.axis, cover: 'none' });
     for (const m of I.out) L.push({ ...m, part: id });

@@ -318,7 +318,10 @@ export function buildIconGrid({
   const shown = new Map(colors.flatMap((e) => [e.was || e, ...(e.more || [])].map((d) => [d.color, e.color])));
   const clear = (color, on) => !(contrastRatio(color, on || background) < seen);
   const good = seen > 1 && !silhouette ? every.filter((e) => clear(shown.get(e.color) ?? e.color, e.on && !e.was ? e.on : background)) : every;
-  const drawn = good.length > 1 ? good : every;
+  // pedido alto demais pra paleta: ficam as duas que mais aparecem no fundo
+  const ratioOf = (e) => contrastRatio(shown.get(e.color) ?? e.color, e.on && !e.was ? e.on : background) || 0;
+  const best = seen > 1.8 && every.length > 2 ? [...every].sort((a, b) => ratioOf(b) - ratioOf(a)).slice(0, 2) : every;
+  const drawn = good.length > 1 ? good : best;
   const groundOf = new Map(drawn.map((entry) => [entry.color, entry.on || background]));
   const distinctPaletteColors = new Set(drawn.map((entry) => entry.color)).size;
   const paletteContrast = drawn.map((entry) => contrastRatio(entry.color, entry.on || background));

@@ -106,7 +106,7 @@ export function veils(L) {
     D = { ...D, R: D.R * echo, val: make(D.val), tone: make(D.tone) };
   }
   const right = names ? Math.min(B.w * 0.24, Math.max(...D.rows.map((t) => k.wide(t, s, 700))) + s) : 0;
-  const A = { ...B, w: B.w - right - (L.bleed && names ? (L.W - L.P.x - L.P.w) * 0.5 : 0) };
+  const A = { ...B, w: Math.max(B.w * 0.3, B.w - right - (L.bleed && names ? (L.W - L.P.x - L.P.w) * 0.5 : 0)) };
   const spread = own.R < 3 ? 0.04 * (L.o.overlap ?? 1) : clamp(0.62 * (L.o.overlap ?? 1), 0, 0.85);
   const amp = (0.9 - spread) * (L.o.tall ?? 1);
   const x0 = L.bleed ? L.bleed.x : 0;

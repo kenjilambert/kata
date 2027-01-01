@@ -161,7 +161,7 @@ const L = {
     arms: 'Voltas até repetir', cubeFlip: 'Virar', f_wave: 'Em onda', f_all: 'Todos', f_checker: 'Alternados', f_still: 'Parados', waveWidth: 'Largura da onda', shift: 'Offset', mortar: 'Junta',
     shapesOn: 'Formas do Kata', shapesHint: 'As mesmas formas do Azulejo: o que você liga aqui vale lá também (até 16 de uma vez). Desligado, a figura fica lisa.', reshuffle: 'Sortear formas',
     density: 'Listras', twist: 'Twist', waveShape: 'Forma da onda', curve: 'Curva', zigzag: 'Ziguezague', checker: 'Xadrez',
-    repeat: 'Repetir', colorMode: 'Cores', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
+    repeat: 'Repetir', colorMode: 'Quais cores entram', c_two: 'Duas', c_ink: 'Com o fundo', c_colors: 'Só cores', driftColors: 'Na Deriva, as cores vêm do tema: fundo e forma em duas cores, bordas clara e escura.',
     speed: 'Velocidade', slow: 'Devagar', medium: 'Médio', fast: 'Rápido', reverse: 'Ao contrário',
     centerHint: 'Arraste na imagem pra mudar o centro (no celular, segure um instante antes de arrastar).', recenter: 'Centralizar', presetMine: 'Meus', savePreset: 'Salvar preset', deletePreset: 'Apagar', presetSaved: 'Preset salvo neste navegador', presetFail: 'Não deu pra salvar neste navegador', pngFail: 'Não deu pra fazer a imagem. Se estiver gravando, espere o vídeo terminar.', recFail: 'Não deu pra gravar o vídeo neste navegador', linkBad: 'O link não tinha uma peça válida', myPreset: 'Meu preset', presetLoaded: 'Preset aberto do link', moireMix: 'Padrão', m_rings: 'Dois anéis', m_lines: 'Anel e linhas', spread: 'Afastamento', angle: 'Ângulo', shapes: 'Formas', shapeSize: 'Tamanho da forma', rhythm: 'Ritmo', r_row: 'Por linha', r_alt: 'Alternando', r_one: 'Uma só', shapeTurn: 'Rotação das formas', invert: 'Trocar forma e fundo', colorShift: 'Mudar a ordem das cores', cells: 'Células', infCells: 'Células por lado', infStep: 'Quadrado de dentro', infTurn: 'Giro a cada nível', infHint: 'Com giro, os níveis formam uma espiral.',
     k_maze: 'Labirinto', h_maze: 'Um labirinto de verdade: só um caminho liga a entrada à saída. As formas andam por ele, e as paredes de cada lado ficam numa cor.',
@@ -242,7 +242,7 @@ const L = {
     arms: 'Turns before it repeats', cubeFlip: 'Flip', f_wave: 'In a wave', f_all: 'All', f_checker: 'Alternating', f_still: 'Still', waveWidth: 'Wave width', shift: 'Offset', mortar: 'Joint',
     shapesOn: 'Kata shapes', shapesHint: 'The same shapes as Tile: what you turn on here applies there too (up to 16 at once). Off, the figure is plain.', reshuffle: 'Shuffle shapes',
     density: 'Stripes', twist: 'Twist', waveShape: 'Wave shape', curve: 'Curve', zigzag: 'Zigzag', checker: 'Checker',
-    repeat: 'Repeat', colorMode: 'Colors', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
+    repeat: 'Repeat', colorMode: 'Which colors to use', c_two: 'Two', c_ink: 'With background', c_colors: 'Colors only', driftColors: 'In Drift, the colors come from the theme: background and shape in two colors, light and dark edges.',
     speed: 'Speed', slow: 'Slow', medium: 'Medium', fast: 'Fast', reverse: 'Reverse',
     centerHint: 'Drag on the picture to move the center (on a phone, hold for a moment before dragging).', recenter: 'Center', presetMine: 'Mine', savePreset: 'Save preset', deletePreset: 'Delete', presetSaved: 'Preset saved in this browser', presetFail: "Couldn't save in this browser", pngFail: "Couldn't make the image. If it is recording, wait for the video to finish.", recFail: "Couldn't record video in this browser", linkBad: "The link didn't hold a valid piece", myPreset: 'My preset', presetLoaded: 'Preset opened from the link', moireMix: 'Pattern', m_rings: 'Two rings', m_lines: 'Ring and lines', spread: 'Spread', angle: 'Angle', shapes: 'Shapes', shapeSize: 'Shape size', rhythm: 'Rhythm', r_row: 'By row', r_alt: 'Alternating', r_one: 'Just one', shapeTurn: 'Shape rotation', invert: 'Swap shape and background', colorShift: 'Change the color order', cells: 'Cells', infCells: 'Cells per side', infStep: 'Inner square', infTurn: 'Turn per level', infHint: 'With a turn, the levels make a spiral.',
     k_maze: 'Maze', h_maze: 'A real maze: only one path links the entrance to the exit. The shapes walk along it, and the walls on each side get their own color.',
@@ -1511,7 +1511,7 @@ export const illusionModule = {
         ));
       fxEls.push(some('warp', 600, 120), some('misreg', 500, 120), hint(tl('fxHint')));
       pane.appendChild(createSection(tl('effects'), fxEls, { id: 'il-fx', collapsed: !(S.trail || S.slices || S.misreg || S.warp) }));
-      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, moves: () => S.motion }));
+      pane.appendChild(createFinishSection({ state: S, update, rebuild: buildSidebar, svg: false, always: true, moves: () => S.motion }));
 
       // texto: um título por cima, recortado ou com a figura dentro
       const textArea = document.createElement('textarea');
