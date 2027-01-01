@@ -25,7 +25,7 @@
 - Object: A 3D puzzle cube and other shapes with your patterns. Also opens models and scans. Exports image, GIF and video.
 - Gradient: Animated gradients, as mesh or with dither.
 - Maze: Op art: tunnels, spirals, moiré, kaleidoscopes and mazes.
-- Dataviz: Charts from CSV, Excel or a pasted table. 107 templates, 2D or 3D, still or animated.
+- Dataviz: Charts from CSV, Excel or a pasted table. 323 templates, 2D or 3D, still or animated.
 - Type: Lettering made of shapes on a grid, with animation. Works with your own font.
 - Sound: Audio visualizer. Works with a file or the mic.
 - Mirror: Converts your camera or a video into shapes in real time.

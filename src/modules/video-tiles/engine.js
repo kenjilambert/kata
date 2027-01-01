@@ -1,3 +1,4 @@
+import { drawKoi } from './demo.js';
 import { createFinishLayer, finishOn } from '../../core/finish.js';
 import { stopAt } from '../../core/passage.js';
 import { oftenPool } from '../../core/shapeForm.js';
@@ -535,7 +536,7 @@ export function createVideoTilesEngine(outputCanvas) {
     return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
   }
 
-  // sem fonte: uma pessoa de mentira acenando, desenhada com o mesmo motor
+  // sem fonte: as carpas do exemplo, desenhadas na hora (ver demo.js)
   function renderDemo(now, force) {
     if (!force && (now - demoAt < 66 || (calm.matches && demoAt))) return;
     if (!paused && demoAt) demoClock += (Math.min(200, now - demoAt) / 1000) * (options.speed || 1);
@@ -543,68 +544,12 @@ export function createVideoTilesEngine(outputCanvas) {
     const { cols, rows } = options;
     const t = calm.matches ? 0.6 : demoClock;
     const g = sampleCtx;
-    const u = Math.min(cols * 0.8, rows); // em pé, a mão que acena cabe no quadro
-    const [red, blue, cream, ink] = ['#ea4530', '#3aa1d8', '#f1eec0', '#0a0a0a'];
-    const sway = Math.sin(t * 0.9);
-    const x = cols / 2 - u * 0.06 + sway * u * 0.03;
-    const y = rows / 2 - u * 0.12; // centro do rosto
-    const oval = (px, py, rx, ry, color, turn = 0) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.ellipse(px, py, rx, ry, turn, 0, 7);
-      g.fill();
-    };
-    const line = (color, width, ...pts) => {
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.beginPath();
-      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-      g.stroke();
-    };
-    g.fillStyle = ink;
+    g.fillStyle = '#0a0a0a';
     g.fillRect(0, 0, cols, rows);
     g.save();
     g.translate(-(cols * options.zoom - cols) * options.panX, -(rows * options.zoom - rows) * options.panY);
     g.scale(options.zoom, options.zoom);
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    // tronco: ombros redondos e o corpo até o pé do quadro
-    const sh = y + u * 0.34;
-    g.fillStyle = blue;
-    g.beginPath();
-    g.moveTo(x - u * 0.33, rows);
-    g.lineTo(x - u * 0.33, sh + u * 0.1);
-    g.quadraticCurveTo(x - u * 0.32, sh - u * 0.05, x - u * 0.1, sh - u * 0.07);
-    g.lineTo(x + u * 0.1, sh - u * 0.07);
-    g.quadraticCurveTo(x + u * 0.32, sh - u * 0.05, x + u * 0.33, sh + u * 0.1);
-    g.lineTo(x + u * 0.33, rows);
-    g.fill();
-    // braço que acena: manga azul, antebraço e mão
-    const wave = Math.sin(t * 3.2) * 0.42 + 0.12;
-    const elbow = [x + u * 0.47, y + u * 0.33];
-    const hand = [elbow[0] + Math.sin(wave) * u * 0.36, elbow[1] - Math.cos(wave) * u * 0.36];
-    line(blue, u * 0.13, [x + u * 0.25, sh + u * 0.07], elbow);
-    line(red, u * 0.1, elbow, hand);
-    oval(hand[0], hand[1], u * 0.085, u * 0.095, cream, wave);
-    // pescoço, cabelo e rosto
-    line(cream, u * 0.13, [x, y + u * 0.12], [x, sh - u * 0.05]);
-    const tilt = sway * 0.1;
-    g.save();
-    g.translate(x, y);
-    g.rotate(tilt);
-    oval(0, -u * 0.045, u * 0.215, u * 0.235, red);
-    oval(0, u * 0.03, u * 0.165, u * 0.2, cream);
-    g.fillStyle = red; // franja
-    g.fillRect(-u * 0.17, -u * 0.18, u * 0.34, u * 0.085);
-    const blink = t % 3.4 < 0.14 ? 0.2 : 1;
-    oval(-u * 0.07, u * 0.02, u * 0.032, u * 0.04 * blink, ink);
-    oval(u * 0.07, u * 0.02, u * 0.032, u * 0.04 * blink, ink);
-    g.strokeStyle = ink; // sorriso
-    g.lineWidth = u * 0.03;
-    g.beginPath();
-    g.arc(0, u * 0.075, u * 0.07, 0.35, Math.PI - 0.35);
-    g.stroke();
-    g.restore();
+    drawKoi(g, cols, rows, t);
     g.restore();
     const before = demoSample;
     demoSample = g.getImageData(0, 0, cols, rows).data;
