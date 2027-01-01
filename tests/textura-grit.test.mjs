@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { PRESETS, PRESET_GROUPS } from '../src/modules/texture/presets.js';
+import { ICONS, ICON_NAMES, MAX_ICONS } from '../src/modules/texture/icons.js';
+import { between } from '../src/modules/texture/engine.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GRIT_NOISES, NO_TILE } from '../src/modules/texture/grit.js';
@@ -51,17 +54,39 @@ test('campo de teste: a imagem cobre o quadro e a textura repetida também', () 
   for (const s of SCENES) for (const f of [s.small, s.full]) assert.ok(readFileSync(new URL('..' + f, import.meta.url)).length > 500, f);
 });
 
-test('todo pronto de Textura nasce parado e mora num grupo', () => {
-  const src = readFileSync(new URL('../src/modules/texture/index.js', import.meta.url), 'utf8');
-  const at = src.indexOf('const PRESETS = [') + 16;
-  const list = Function(`return ${src.slice(at, src.indexOf('\n];', at) + 2)}`)();
-  const groups = [...src.slice(0, at).matchAll(/ids: '([^']+)'/g)].flatMap((m) => m[1].split(' '));
-  assert.equal(new Set(list.map((p) => p.id)).size, list.length);
-  for (const p of list) {
+test('todo pronto de Textura nasce parado e mora num grupo só', () => {
+  const groups = PRESET_GROUPS.flatMap((g) => g.ids.split(' '));
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
+  for (const p of PRESETS) {
     assert.ok(!p.state.motion, p.id);
     assert.equal(groups.filter((g) => g === p.id).length, 1, p.id);
+    assert.ok(p.name.pt && p.name.en, p.id);
   }
-  assert.equal(groups.length, list.length);
+  assert.equal(groups.length, PRESETS.length);
+});
+
+test('os primeiros prontos da Textura continuam lá', () => {
+  const first = 'riso misprint birth divide cloud stone marble news engrave scan glitch mirror grow coral split current poster drip fit edges contour word grain';
+  const ids = PRESETS.filter((p) => p.classic).map((p) => p.id);
+  assert.deepEqual(first.split(' ').filter((id) => !ids.includes(id)), []);
+});
+
+test('pronto de ícone usa ícone que existe e cabe na placa', () => {
+  for (const p of PRESETS)
+    if (p.state.icons) {
+      assert.ok(p.state.icons.length <= MAX_ICONS, p.id);
+      for (const k of p.state.icons) assert.ok(ICONS[k] && ICON_NAMES[k.slice(2)], k);
+    }
+});
+
+test('tons entre as cores: as da paleta ficam e nunca passa de oito', () => {
+  const pal = ['#ff0000', '#00ff00', '#0000ff'];
+  assert.deepEqual(between(pal, 0), pal);
+  for (const k of [1, 2, 3]) {
+    const r = between(pal, k);
+    assert.ok(r.length <= 8 && r.length > 3);
+    assert.ok(pal.every((c) => r.includes(c)));
+  }
 });
 
 test('preto e branco: a tinta sempre aparece no blend escolhido', () => {

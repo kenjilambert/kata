@@ -60,6 +60,11 @@ async function open(tab) {
   await ev(PAGE);
   const see = async () => {
     const c = await ev('return K.view()');
+    // Textura: de longe, trocar uma forma miúda por outra dá a mesma média; olha um pedaço de perto
+    if (tab === 'texture') {
+      const [cw, ch] = [Math.min(200, c.width), Math.min(200, c.height)];
+      return png(Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { x: c.x + (c.width - cw) / 2, y: c.y + (c.height - ch) / 2, width: cw, height: ch, scale: 1 } })).result.data, 'base64'));
+    }
     return png(Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { ...c, scale: 200 / c.width } })).result.data, 'base64'));
   };
   // clique de gente: o Kata segura o painel no lugar a partir do aperto

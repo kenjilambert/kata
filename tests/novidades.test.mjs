@@ -172,7 +172,7 @@ test('famílias do menu: gráficos parecidos moram juntos e nenhuma fica vazia',
 
 test('textura em duas cores: as duas aparecem no fundo', () => {
   const src = readFileSync(new URL('../src/modules/texture/engine.js', import.meta.url), 'utf8');
-  assert.equal(src.split("tonesOf(pal, opts.color === 'two')").length - 1, 2, 'tela e vetor escolhem as cores do mesmo jeito');
+  assert.equal(src.split('= tonesNow(').length - 1, 2, 'tela e vetor escolhem as cores do mesmo jeito');
 });
 
 test('gráfico: todos têm ajustes de sobra, e os novos abrem iguais ao de antes', () => {

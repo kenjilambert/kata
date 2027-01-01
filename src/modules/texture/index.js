@@ -7,7 +7,7 @@ import { arrangePanel } from '../../ui/steps.js';
 import { rollUntilSeen } from '../../core/vivid.js';
 import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../../ui/fillFormat.js';
 import { showGlFail } from '../../ui/glFail.js';
-import { t, getLang, onLangChange, forTouch, words } from '../../core/i18n.js';
+import { t, getLang, onLangChange, forTouch, words, say } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
 import { createSelect } from '../../ui/controls/select.js';
@@ -51,20 +51,11 @@ import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { showWhile } from '../../ui/loader.js';
 
 import { presetsIn } from '../../ui/presetGroups.js';
+import { PRESETS, PRESET_GROUPS, baseOf } from './presets.js';
+import { ICONS, ICONS_DOWN, ICON_KEYS, ICON_NAMES, MAX_ICONS } from './icons.js';
+import { createShapeToggleGrid } from '../../ui/controls/shapeToggleGrid.js';
 import { macWords } from '../../core/keys.js';
 // categorias da lista de presets
-const PRESET_GROUPS = [
-  { pt: 'Grit', en: 'Grit', ids: 'speckle copy scratches plaster cracks folds worn scanner bath micro' },
-  { pt: 'Risografia', en: 'Risograph', ids: 'riso misprint risograin birth poster' },
-  { pt: 'Halftone', en: 'Halftone', ids: 'news halftone dotedge screenwave engrave' },
-  { pt: 'Duotone', en: 'Duotone', ids: 'duograin duobath duoscreen duostone' },
-  { pt: 'Y2K', en: 'Y2K', ids: 'chrome warp sparkles moire' },
-  { pt: 'Pedra', en: 'Stone', ids: 'marble stone terrazzo grain' },
-  { pt: 'Tecido e madeira', en: 'Fabric and wood', ids: 'weave wood paper felt' },
-  { pt: 'Orgânico', en: 'Organic', ids: 'cloud grow coral spots split current drip' },
-  { pt: 'Glitch', en: 'Glitch', ids: 'scan glitch mirror divide' },
-  { pt: 'Formas e linhas', en: 'Shapes and lines', ids: 'fit edges contour word' },
-];
 // iguais dos quatro lados: girar 90° não muda nada
 const SAME_TURNED = new Set('square disc diamond circle prism ring burst sparkle dot cross diagonalCross clover'.split(' '));
 const L = {
@@ -103,6 +94,9 @@ const L = {
     bw: 'Só preto e branco', bwPaper: 'Fundo', b_white: 'Branco', b_black: 'Preto', drift: 'O desenho anda', boil: 'O grão troca', boilRate: 'Trocas por segundo',
     seamSec: 'Emenda', seam: 'Conferir repetido', z0: 'Uma vez', z2: '2 × 2', z3: '3 × 3', noTile: 'Esta origem não repete sem emenda: a borda de um lado não encontra a do outro.',
     trySec: 'Testar em cima', tryOn: 'Ver em cima de outra imagem', tryScene: 'Imagem de baixo', tryOwn: 'Enviar a sua', tryColor: 'Cor de baixo', tryMix: 'Blend mode', tryOpacity: 'Opacidade', trySize: 'Tamanho da textura', tryClear: 'Tirar o fundo da textura', trySave: 'Salvar o teste', tryHint: 'O teste não entra na textura: o arquivo sai limpo, sem a imagem de baixo.', svgGrit: 'O grão de tinta sai em PNG. Pro SVG, troque o Grão pra Formas.',
+    m_blend: 'Cor sobre cor', h_blend: 'A casa inteira pintada, com uma forma por cima.', blendBy: 'A forma', b_code: 'Uma por cor', b_bars: 'Barras', b_up: 'Em pé', b_flat: 'Deitadas', b_woven: 'Trançadas', bars: 'Barras', pair: 'Forma de outra cor', nest: 'Forma dentro da forma', nestN: 'Quantas dentro', nestK: 'Tamanho da de dentro', nestInk: 'A de dentro com terceira cor', b_grow: 'Cresce', b_dots: 'Pontilha', glyphSize: 'Forma dentro da casa', fray: 'Desfiar entre as cores', between: 'Tons entre as cores', paperIn: 'O fundo entra nas cores',
+    arrange: 'Ordem', a_random: 'Sorteio', a_row: 'Sequência', a_block: 'Blocos', block: 'Tamanho do bloco', cellsUnit: 'casas', blockInk: 'Trocar as cores por bloco', glyphs: 'Desenho', g_shapes: 'Formas', g_icons: 'Ícones', icons: 'Ícones',
+    n_ktile: 'Azulejos', n_knest: 'Concêntricas', n_khalo: 'Formas difusas', n_kpleat: 'Pregas', n_kwave: 'Ondas cruzadas', n_kpetal: 'Flor', n_kband: 'Faixas', n_kpixel: 'Blocos de pixel',
     h_lines: 'Linhas como gravura: mais grossas onde é escuro.',
     cell: 'Tamanho da forma', contrast: 'Contraste', bright: 'Brilho', invert: 'Inverter', mix: 'Misturar formas', turn: 'Girar formas',
     dist: 'Distorção', d_none: 'Nada', d_wave: 'Onda', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Espelho', d_drip: 'Escorrer', amount: 'Força',
@@ -151,6 +145,9 @@ const L = {
     bw: 'Black and white only', bwPaper: 'Background', b_white: 'White', b_black: 'Black', drift: 'The pattern moves', boil: 'The grain changes', boilRate: 'Changes per second',
     seamSec: 'Seam', seam: 'Check it repeated', z0: 'Once', z2: '2 × 2', z3: '3 × 3', noTile: "This source can't repeat without a seam: one edge doesn't meet the other.",
     trySec: 'Try it on top', tryOn: 'See it over another image', tryScene: 'Image below', tryOwn: 'Upload yours', tryColor: 'Color below', tryMix: 'Blend mode', tryOpacity: 'Opacity', trySize: 'Texture size', tryClear: 'Remove the texture background', trySave: 'Save the test', tryHint: "The test doesn't change the texture: its file comes out clean, without the image below.", svgGrit: 'Ink grain comes out as PNG. For SVG, set Grain type to Shapes.',
+    m_blend: 'Color on color', h_blend: 'The whole cell painted, with a shape on top.', blendBy: 'The shape', b_code: 'One per color', b_bars: 'Bars', b_up: 'Upright', b_flat: 'Flat', b_woven: 'Woven', bars: 'Bars', pair: 'Shape in another color', nest: 'Shape inside the shape', nestN: 'How many inside', nestK: 'Size of the inner one', nestInk: 'Inner one in a third color', b_grow: 'Grows', b_dots: 'Dithers', glyphSize: 'Shape inside the cell', fray: 'Fray between colors', between: 'Tones between colors', paperIn: 'Background joins the colors',
+    arrange: 'Order', a_random: 'Random', a_row: 'Sequence', a_block: 'Blocks', block: 'Block size', cellsUnit: 'cells', blockInk: 'Swap colors per block', glyphs: 'Drawing', g_shapes: 'Shapes', g_icons: 'Icons', icons: 'Icons',
+    n_ktile: 'Tiles', n_knest: 'Nested', n_khalo: 'Soft shapes', n_kpleat: 'Pleats', n_kwave: 'Crossed waves', n_kpetal: 'Flower', n_kband: 'Bands', n_kpixel: 'Pixel blocks',
     h_lines: 'Lines like an engraving: thicker where it is dark.',
     cell: 'Shape size', contrast: 'Contrast', bright: 'Brightness', invert: 'Invert', mix: 'Mix shapes', turn: 'Rotate shapes',
     dist: 'Distortion', d_none: 'None', d_wave: 'Wave', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Mirror', d_drip: 'Drip', amount: 'Strength',
@@ -183,7 +180,7 @@ const FORMATS = [
 ];
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
 
-const NOISE_LIST = ['press', 'scratch', 'plaster', 'crack', 'fold', 'edge', 'ebru', 'pull', 'chrome', 'warp', 'stars', 'rings', 'cloud', 'cells', 'veins', 'grain', 'fiber', 'weave', 'chips'];
+const NOISE_LIST = ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'press', 'scratch', 'plaster', 'crack', 'fold', 'edge', 'ebru', 'pull', 'chrome', 'warp', 'stars', 'rings', 'cloud', 'cells', 'veins', 'grain', 'fiber', 'weave', 'chips'];
 
 // o desenho de cada origem: uma tira só, na mesma ordem da lista
 const noiseIcon = (v) => {
@@ -198,10 +195,10 @@ export const textureState = {
   noise: 'cloud',
   // abre parada, em pontilhado miúdo: não pode lembrar o Mosaico (formas
   // grandes) nem o Gradiente (campo que anda)
-  scale: 16,
+  scale: 2.5,
   spin: 0,
   tile: false,
-  solid: true,
+  solid: false,
   // grão de tinta
   gritForm: 'ink',
   gritPull: 0,
@@ -216,12 +213,31 @@ export const textureState = {
   boil: false,
   boilRate: 8,
   mode: 'dither',
-  cell: 4,
+  cell: 6,
   contrast: 160,
   bright: 12,
   invert: false,
   mix: false,
   turn: false,
+  // de onde vem a forma e o giro de cada casa
+  arrange: 'random',
+  block: 8,
+  blockInk: false,
+  // cor sobre cor
+  blendBy: 'code',
+  glyphSize: 60,
+  fray: 100,
+  pair: false,
+  bars: 'up',
+  nest: false,
+  nestN: 1,
+  nestK: 50,
+  nestInk: true,
+  between: 0,
+  paperIn: true,
+  // formas do Azulejo ou os ícones
+  glyphs: 'shapes',
+  icons: ['i_flower', 'i_heart', 'i_star', 'i_smile'],
   dist: 'flow',
   amount: 35,
   lens: false,
@@ -260,72 +276,12 @@ export const textureState = {
 const DEFAULT_STATE = structuredClone(textureState);
 // peça guardada antes de a casa cheia existir abre como era
 const OLDER = { solid: false };
-// textura é material: parada e miúda, pra ir de fundo ou por cima de outra
-// peça. Desenho grande que anda é o Gradiente
-const PRESET_BASE = { scale: 12, mode: 'tone', cell: 5, contrast: 130, bright: 0, motion: false, solid: false };
-
-// cada preset mostra um jeito diferente
-const PRESETS = [
-  // grit: uma tinta gasta, pronta pra ir por cima
-  { id: 'speckle', name: { pt: 'Salpico', en: 'Speckle' }, state: { source: 'noise', noise: 'press', scale: 7, mode: 'grit', cell: 2, contrast: 105, bright: 8, color: 'two', dist: 'none' } },
-  { id: 'copy', name: { pt: 'Fotocópia', en: 'Photocopy' }, state: { source: 'noise', noise: 'press', scale: 16, mode: 'grit', cell: 2, contrast: 210, bright: 12, color: 'two', dist: 'none', worn: true, wear: 22, wearSize: 5, wearBlot: 80 } },
-  { id: 'scratches', name: { pt: 'Riscado', en: 'Scratched' }, state: { source: 'noise', noise: 'scratch', scale: 13, mode: 'grit', cell: 2, gritPull: 45, contrast: 150, color: 'two', dist: 'none' } },
-  { id: 'plaster', name: { pt: 'Reboco', en: 'Plaster' }, state: { source: 'noise', noise: 'plaster', scale: 22, mode: 'grit', cell: 2, contrast: 135, bright: 4, color: 'two', dist: 'none' } },
-  { id: 'cracks', name: { pt: 'Rachado', en: 'Cracked' }, state: { source: 'noise', noise: 'crack', scale: 20, mode: 'grit', cell: 2, contrast: 170, color: 'two', dist: 'none' } },
-  { id: 'folds', name: { pt: 'Papel dobrado', en: 'Folded paper' }, state: { source: 'noise', noise: 'fold', scale: 18, mode: 'grit', cell: 2, contrast: 125, color: 'two', dist: 'none' } },
-  { id: 'worn', name: { pt: 'Borda gasta', en: 'Worn edge' }, state: { source: 'noise', noise: 'edge', scale: 15, mode: 'grit', cell: 2, contrast: 130, color: 'two', dist: 'none' } },
-  { id: 'scanner', name: { pt: 'Scanner puxado', en: 'Dragged scan' }, state: { source: 'noise', noise: 'pull', scale: 20, mode: 'grit', cell: 2, gritPull: 0, contrast: 150, color: 'two', dist: 'none' } },
-  { id: 'bath', name: { pt: 'Tinta na água', en: 'Ink on water' }, state: { source: 'noise', noise: 'ebru', scale: 14, mode: 'grit', cell: 2, contrast: 170, color: 'two', dist: 'none' } },
-  { id: 'micro', name: { pt: 'Microformas', en: 'Micro shapes' }, state: { source: 'noise', noise: 'press', scale: 11, mode: 'grit', gritForm: 'kata', gritVary: 70, cell: 6, contrast: 150, mix: true, turn: true, dist: 'none' } },
-  { id: 'risograin', name: { pt: 'Riso granulada', en: 'Grainy riso' }, state: { source: 'noise', noise: 'cloud', scale: 18, mode: 'grit', cell: 2, contrast: 200, dist: 'flow', amount: 60, worn: true, wear: 18, wearSize: 5, wearBlot: 55 } },
-  { id: 'halftone', name: { pt: 'Halftone', en: 'Halftone' }, state: { source: 'noise', noise: 'cloud', scale: 14, mode: 'ink', inks: 2, inkSlip: 0, inkAngle: 45, cell: 6, contrast: 200, bright: 4, dist: 'flow', amount: 70 }, print: true },
-  { id: 'dotedge', name: { pt: 'Borda de pontos', en: 'Dotted edge' }, state: { source: 'noise', noise: 'edge', scale: 10, mode: 'halftone', cell: 7, contrast: 90, bright: -6, invert: true, dist: 'none' } },
-  { id: 'screenwave', name: { pt: 'Retícula ondulada', en: 'Wavy screen' }, state: { source: 'noise', noise: 'ebru', scale: 9, mode: 'ink', inks: 3, inkSlip: 0, inkAngle: 30, cell: 5, contrast: 150, dist: 'none' } },
-  { id: 'duograin', name: { pt: 'Duotone granulado', en: 'Grainy duotone' }, state: { source: 'noise', noise: 'cloud', scale: 14, mode: 'grit', cell: 2, contrast: 190, color: 'duo', solid: true, dist: 'flow', amount: 80 } },
-  { id: 'duobath', name: { pt: 'Duotone líquido', en: 'Liquid duotone' }, state: { source: 'noise', noise: 'ebru', scale: 11, mode: 'dither', cell: 2, contrast: 150, color: 'duo', solid: true, dist: 'none' } },
-  { id: 'duoscreen', name: { pt: 'Duotone de formas', en: 'Shape duotone' }, state: { source: 'noise', noise: 'warp', scale: 16, mode: 'grit', gritForm: 'kata', gritVary: 40, cell: 5, contrast: 80, color: 'duo', mix: true, dist: 'none' } },
-  { id: 'duostone', name: { pt: 'Duotone de pedra', en: 'Stone duotone' }, state: { source: 'noise', noise: 'crack', scale: 16, mode: 'dither', cell: 2, contrast: 120, color: 'duo', solid: true, dist: 'none' } },
-  { id: 'chrome', name: { pt: 'Cromado', en: 'Chrome' }, state: { source: 'noise', noise: 'chrome', scale: 20, mode: 'grit', cell: 2, contrast: 150, solid: true, dist: 'none' } },
-  { id: 'warp', name: { pt: 'Xadrez torto', en: 'Warped checker' }, state: { source: 'noise', noise: 'warp', scale: 26, mode: 'dither', cell: 2, contrast: 200, color: 'two', dist: 'none', solid: true } },
-  { id: 'sparkles', name: { pt: 'Brilhos', en: 'Sparkles' }, state: { source: 'noise', noise: 'stars', scale: 36, mode: 'grit', cell: 2, contrast: 170, invert: true, dist: 'none' } },
-  { id: 'moire', name: { pt: 'Moiré', en: 'Moiré' }, state: { source: 'noise', noise: 'rings', scale: 24, mode: 'dither', cell: 2, contrast: 180, dist: 'none', solid: true } },
-  { id: 'riso', name: { pt: 'Risografia', en: 'Risograph' }, print: true, state: { source: 'noise', noise: 'cloud', scale: 24, mode: 'ink', cell: 4, contrast: 210, inks: 3, inkSlip: 25, inkAngle: 30, dist: 'flow', amount: 50 } },
-  { id: 'misprint', name: { pt: 'Fora de registro', en: 'Off register' }, print: true, state: { source: 'noise', noise: 'chips', scale: 22, mode: 'ink', cell: 4, contrast: 160, bright: -6, inks: 3, inkSlip: 100, inkAngle: 45, dist: 'none' } },
-  { id: 'news', name: { pt: 'Jornal', en: 'Newspaper' }, state: { source: 'noise', noise: 'fiber', scale: 12, mode: 'halftone', cell: 4, contrast: 170, dist: 'flow', amount: 90, color: 'two' }, look: { background: '#ebe5d6', colors: ['#1b1a18'], shapes: ['disc'] } },
-  { id: 'engrave', name: { pt: 'Gravura', en: 'Engraving' }, print: true, state: { source: 'noise', noise: 'cloud', scale: 20, mode: 'lines', cell: 4, contrast: 260, bright: -14, dist: 'flow', amount: 90 } },
-  { id: 'poster', name: { pt: 'Cartaz', en: 'Poster' }, print: true, state: { source: 'noise', noise: 'cloud', scale: 30, mode: 'tone', cell: 3, contrast: 260, posterize: true, levels: 3, dist: 'flow', amount: 70, solid: true } },
-  { id: 'birth', name: { pt: 'Retícula', en: 'Screen dots' }, state: { source: 'noise', noise: 'cells', scale: 22, mode: 'ink', cell: 4, contrast: 180, inks: 3, inkSlip: 0, inkAngle: 30, dist: 'none' } },
-  { id: 'marble', name: { pt: 'Mármore', en: 'Marble' }, state: { source: 'noise', noise: 'veins', scale: 14, mode: 'dither', cell: 3, contrast: 170, dist: 'flow', amount: 160, solid: true } },
-  { id: 'stone', name: { pt: 'Pedra', en: 'Stone' }, state: { source: 'noise', noise: 'cells', scale: 34, mode: 'dither', cell: 3, contrast: 190, dist: 'flow', amount: 60, solid: true } },
-  { id: 'terrazzo', name: { pt: 'Granilite', en: 'Terrazzo' }, state: { source: 'noise', noise: 'chips', scale: 24, mode: 'tone', cell: 2, contrast: 120, dist: 'none', solid: true } },
-  { id: 'grain', name: { pt: 'Areia', en: 'Sand' }, state: { source: 'noise', noise: 'grain', mode: 'tone', cell: 2, contrast: 150, dist: 'none', mix: true, turn: true, solid: true } },
-  { id: 'weave', name: { pt: 'Tecido', en: 'Fabric' }, state: { source: 'noise', noise: 'weave', scale: 30, mode: 'dither', cell: 2, contrast: 130, bright: 6, dist: 'flow', amount: 12, solid: true } },
-  { id: 'wood', name: { pt: 'Madeira', en: 'Wood' }, state: { source: 'noise', noise: 'fiber', scale: 16, mode: 'lines', cell: 3, contrast: 190, bright: -16, dist: 'flow', amount: 70 } },
-  { id: 'paper', name: { pt: 'Papel', en: 'Paper' }, state: { source: 'noise', noise: 'fiber', scale: 30, spin: 24, mode: 'dither', cell: 2, contrast: 90, bright: 18, dist: 'flow', amount: 240, solid: true } },
-  { id: 'felt', name: { pt: 'Feltro', en: 'Felt' }, state: { source: 'noise', noise: 'cloud', scale: 40, mode: 'dither', cell: 2, contrast: 240, dist: 'flow', amount: 120, solid: true } },
-  { id: 'cloud', name: { pt: 'Nuvem de formas', en: 'Shape cloud' }, state: { source: 'noise', noise: 'cloud', scale: 26, mode: 'tone', cell: 5, contrast: 200, dist: 'flow', amount: 35, mix: true } },
-  { id: 'grow', name: { pt: 'Caminhos', en: 'Paths' }, state: { source: 'reaction', reaction: 'maze', scale: 6, mode: 'dither', cell: 3, dist: 'none', contrast: 170, solid: true } },
-  { id: 'coral', name: { pt: 'Coral', en: 'Coral' }, state: { source: 'reaction', reaction: 'coral', scale: 6, mode: 'dither', cell: 3, contrast: 210, bright: -10, invert: true, solid: true, dist: 'none' } },
-  { id: 'spots', name: { pt: 'Pintas', en: 'Spots' }, state: { source: 'reaction', reaction: 'spots', scale: 6, mode: 'dither', cell: 3, dist: 'flow', amount: 60, contrast: 170, solid: true } },
-  { id: 'split', name: { pt: 'Células', en: 'Cells' }, state: { source: 'noise', noise: 'cells', scale: 22, mode: 'tone', cell: 4, sub: 1, detail: 60, contrast: 170, dist: 'flow', amount: 30 } },
-  { id: 'current', name: { pt: 'Correnteza', en: 'Current' }, state: { source: 'noise', noise: 'veins', scale: 18, mode: 'halftone', cell: 5, contrast: 170, bright: -38, flowAlign: true, dist: 'flow', amount: 120 } },
-  { id: 'drip', name: { pt: 'Tinta escorrendo', en: 'Dripping ink' }, state: { source: 'noise', noise: 'cloud', scale: 18, mode: 'dither', cell: 3, contrast: 230, dist: 'drip', amount: 60, solid: true } },
-  // achado do Kenji (21/12): linhas com falha e lente
-  { id: 'scan', name: { pt: 'Varredura', en: 'Scanlines' }, state: { source: 'noise', noise: 'cloud', scale: 20, mode: 'lines', cell: 3, contrast: 240, bright: -14, dist: 'glitch', amount: 80, lens: true, seed: 258 } },
-  { id: 'glitch', name: { pt: 'Falha', en: 'Glitch' }, state: { source: 'noise', noise: 'veins', scale: 22, mode: 'dither', cell: 3, contrast: 160, dist: 'glitch', amount: 110, mix: true, solid: true } },
-  { id: 'mirror', name: { pt: 'Caleidoscópio', en: 'Kaleidoscope' }, state: { source: 'noise', noise: 'chips', scale: 22, mode: 'tone', cell: 3, dist: 'mirror', amount: 40, solid: true } },
-  { id: 'divide', name: { pt: 'Casas partidas', en: 'Split grid' }, state: { source: 'noise', noise: 'chips', scale: 20, mode: 'tone', cell: 3, sub: 2, detail: 80, contrast: 150, solid: true, dist: 'none' } },
-  { id: 'fit', name: { pt: 'Encaixe', en: 'Fit' }, state: { source: 'noise', noise: 'cloud', scale: 20, mode: 'fit', cell: 6, dist: 'flow', amount: 60, contrast: 260 } },
-  { id: 'edges', name: { pt: 'Só contornos', en: 'Outlines only' }, state: { source: 'noise', noise: 'chips', scale: 20, mode: 'tone', cell: 2, contrast: 100, edges: true, edgeAmt: 20, solid: true, dist: 'flow', amount: 60 } },
-  { id: 'contour', name: { pt: 'Mapa', en: 'Map' }, state: { source: 'noise', noise: 'cloud', scale: 7, mode: 'contour', cell: 3, bands: 16, bandFill: true, contrast: 190, dist: 'flow', amount: 120 } },
-  { id: 'word', name: { pt: 'Letreiro', en: 'Sign' }, state: { source: 'noise', noise: 'chips', scale: 34, mode: 'tone', cell: 2, maskOn: true, maskText: 'KA\nTA', maskSide: 'in', dist: 'none', solid: true } },
-];
 
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
   ...FINISH_RANGES,
   gritPull: [0, 100, 1], gritVary: [0, 100, 1], wear: [0, 100, 1], wearSize: [2, 30, 1], wearBlot: [0, 100, 1], boilRate: [2, 24, 1],
-  scale: [1, 60, 0.5], cell: [2, 40, 1], spin: [0, 359, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
+  scale: [1, 60, 0.5], cell: [2, 40, 1], block: [2, 40, 1], glyphSize: [10, 100, 1], fray: [0, 100, 1], nestN: [1, 4, 1], nestK: [10, 90, 1], between: [0, 3, 1], spin: [0, 359, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
   detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], bands: [3, 24, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
@@ -334,10 +290,13 @@ const LINK_OPTIONS = {
   source: ['noise', 'gradient', 'reaction'],
   noise: NOISE_LIST,
   reaction: ['spots', 'maze', 'coral', 'split'],
-  mode: ['grit', 'tone', 'halftone', 'dither', 'fit', 'contour', 'lines', 'ink'],
+  mode: ['grit', 'tone', 'halftone', 'dither', 'blend', 'fit', 'contour', 'lines', 'ink'],
+  arrange: ['random', 'row', 'block'],
+  blendBy: ['code', 'dots', 'grow', 'bars'], bars: ['up', 'flat', 'woven'],
+  glyphs: ['shapes', 'icons'],
   gritForm: ['ink', 'kata'],
   bwPaper: ['white', 'black'],
-  mode2: ['tone', 'halftone', 'dither', 'fit', 'contour', 'ink'],
+  mode2: ['tone', 'halftone', 'dither', 'blend', 'fit', 'contour', 'ink'],
   reveal: ['none', 'center', 'sweep', 'tone', 'split'],
   dist: ['none', 'wave', 'flow', 'swirl', 'glitch', 'mirror', 'drip'],
   color: ['palette', 'two', 'duo'],
@@ -357,6 +316,8 @@ function cleanLink(p, themes) {
     } else if (LINK_OPTIONS[k]) state[k] = LINK_OPTIONS[k].includes(v) ? v : LINK_OPTIONS[k].includes(state[k]) ? state[k] : LINK_OPTIONS[k][0];
     else if (typeof state[k] === 'boolean') state[k] = v === true;
   }
+  if (Array.isArray(p.state.icons)) state.icons = p.state.icons.filter((k) => ICON_KEYS.includes(k)).slice(0, MAX_ICONS);
+  if (!state.icons.length) state.icons = [...DEFAULT_STATE.icons];
   if (typeof p.state.maskText === 'string') state.maskText = p.state.maskText;
   // o pincel ligado prenderia o dedo de quem abre no celular
   state.paintOn = false;
@@ -449,13 +410,17 @@ export const textureModule = {
     // nitidez da prévia: a tela de retina pediria 4× os pixels; a Textura
     // calcula cada pixel, então a prévia ao vivo fica em até ~1 megapixel
     // (o PNG exportado continua no tamanho cheio)
-    const LIVE_PIXELS = 1.0e6;
+    // parada ela desenha uma vez só: dá pra usar todos os pixels da tela.
+    // Andando, o limite é o que a placa faz 30 vezes por segundo
+    const livePixels = () => (S.motion || S.source === 'camera' || S.source === 'video' || S.source === 'reaction' ? 1.2e6 : matchMedia('(pointer: coarse)').matches ? 2.6e6 : 5e6);
+    const glyphsNow = () => (S.glyphs === 'icons' ? S.icons : patternState.shapesAllowed || []);
     let scaleK = 1;
+    let laidFor = 0;
     let shownRatio = 1; // a proporção que está na tela é a que sai no arquivo
     let relayout = false; // mudou de tamanho no meio da gravação: refaz no fim
     function liveScale(cssW, cssH) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const k = Math.min(dpr, Math.sqrt(LIVE_PIXELS / Math.max(1, cssW * cssH)));
+      const k = Math.min(dpr, Math.sqrt(livePixels() / Math.max(1, cssW * cssH)));
       return Math.max(0.5, k);
     }
     function layout() {
@@ -465,6 +430,7 @@ export const textureModule = {
       relayout = engine.isRecording();
       if (relayout) return;
       const r = (shownRatio = ratio());
+      laidFor = livePixels();
       fitPreview(stage, previewWrap, r);
       const rect = { width: previewWrap.offsetWidth, height: previewWrap.offsetHeight };
       const cssW = Math.max(200, isFull() ? Math.min(rect.width, rect.height * r) : rect.width);
@@ -490,6 +456,12 @@ export const textureModule = {
     const seesThrough = () => (tryState.on ? tryState.clear : isClear() && !isSolid());
     function update() {
       if (!engine) return;
+      // parou ou começou a andar: muda quantos pixels a prévia usa
+      if (laidFor && laidFor !== livePixels()) {
+        const k = scaleK;
+        layout();
+        if (k !== scaleK) return;
+      }
       // pintando, o dedo desenha em vez de rolar a página
       previewWrap.style.touchAction = S.paintOn || S.lens || S.source === 'reaction' ? 'none' : '';
       engine.setOptions({
@@ -507,8 +479,8 @@ export const textureModule = {
         wear: S.worn ? S.wear : 0,
         wearSize: S.wearSize * scaleK,
         seeThrough: seesThrough(),
-        shapes: patternState.shapesAllowed || [],
-        shapeDefs: allShapeDefs(),
+        shapes: glyphsNow(),
+        shapeDefs: S.glyphs === 'icons' ? ICONS_DOWN : allShapeDefs(),
       });
       resultTitle.textContent = `${t('tabTexture')}, ${tl('m_' + S.mode)}, ${themeName()}`;
       choice?.paint();
@@ -828,6 +800,22 @@ export const textureModule = {
         },
       }).el;
     }
+    const blockSlider = () => createSlider({ label: tl('block'), min: 2, max: 40, step: 1, value: S.block, def: DEFAULT_STATE.block, formatValue: (v) => `${v} ${tl('cellsUnit')}`, onChange: (v) => ((S.block = v), update()) }).el;
+    const iconGrid = (changed) =>
+      createShapeToggleGrid({
+        label: tl('icons'),
+        shapes: ICONS,
+        say: getLang() === 'pt' ? ['Um só', 'Vários'] : [say('Just one'), say('Several')],
+        forms: false,
+        names: (k) => ICON_NAMES[k.slice(2)]?.[getLang() === 'pt' ? 0 : 1] && say(ICON_NAMES[k.slice(2)][getLang() === 'pt' ? 0 : 1]),
+        value: S.icons,
+        onChange: (list) => {
+          // passou do que cabe: sai o mais antigo
+          S.icons = list.slice(-MAX_ICONS);
+          changed();
+          if (list.length > MAX_ICONS) buildSidebar();
+        },
+      }).el;
     const tiles = () => S.tile && canTile(S);
     const density = (max) => createSlider({ label: tl('scale'), min: 1, max, step: 0.5, value: Math.min(max, S.scale), def: DEFAULT_STATE.scale, formatValue: (v) => `${v}×`, onChange: (v) => ((S.scale = v), update()) }).el;
     const slider = (key, min, max, step, fmt = (v) => `${v}%`) =>
@@ -864,7 +852,8 @@ export const textureModule = {
       S.noise = fresh('ruido', NOISE_LIST);
       S.scale = S.source === 'reaction' ? pick([4, 5, 6, 8]) : pick([6, 9, 12, 16, 22, 30]);
       S.spin = Math.random() < 0.3 ? pick([30, 45, 60, 90, 135]) : 0;
-      S.mode = fresh('textura', ['grit', 'grit', 'grit', 'tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'contour', 'contour', 'ink', 'ink']);
+      // quase metade sai com formas miúdas, que é a cara da aba
+      S.mode = Math.random() < 0.45 ? 'blend' : fresh('textura', ['grit', 'grit', 'grit', 'tone', 'tone', 'halftone', 'dither', 'lines', 'fit', 'fit', 'contour', 'contour', 'ink', 'ink']);
       S.inks = pick([2, 3, 3, 4]);
       S.inkSlip = pick([0, 15, 30, 60]);
       S.inkAngle = pick([0, 15, 30, 45]);
@@ -885,13 +874,38 @@ export const textureModule = {
         S.scale = S.source === 'noise' ? pick([9, 12, 16, 20]) : S.scale;
         S.solid = Math.random() < 0.4;
       }
-      S.worn = Math.random() < 0.25;
+      // cor sobre cor: o desenho grande e as formas miúdas por cima
+      S.glyphs = Math.random() < 0.45 ? 'icons' : 'shapes';
+      if (S.glyphs === 'icons') {
+        const left = [...ICON_KEYS];
+        S.icons = Array.from({ length: pick([2, 3, 4, 4, 6]) }, () => left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+      }
+      S.arrange = pick(['random', 'random', 'row', 'block']);
+      S.block = pick([4, 6, 9, 14]);
+      S.blockInk = Math.random() < 0.4;
+      if (S.mode === 'blend') {
+        S.blendBy = fresh('sobrecor', ['code', 'code', 'code', 'dots', 'grow', 'bars']);
+        S.bars = pick(['up', 'flat', 'woven']);
+        S.glyphSize = pick([55, 70, 84, 100]);
+        S.fray = pick([15, 30, 50, 80, 100]);
+        S.pair = Math.random() < 0.6;
+        S.nest = S.blendBy !== 'bars' && Math.random() < 0.3;
+        S.nestN = pick([1, 1, 2]);
+        S.nestK = pick([45, 52, 60]);
+        S.between = S.pair ? 0 : pick([0, 0, 1, 2]);
+        S.noise = fresh('desenho', ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'cloud', 'cells', 'veins']);
+        if (S.source === 'gradient' && Math.random() < 0.8) S.source = 'noise';
+        S.scale = S.source === 'noise' ? pick([2.5, 3, 4, 5, 6]) : S.scale;
+        S.cell = (S.glyphs === 'icons' && S.blendBy !== 'bars' ? 3 : 0) + pick([5, 6, 7, 8]) + (S.nest ? 3 : 0);
+        S.contrast = pick([120, 150, 190, 220]);
+      }
+      S.worn = Math.random() < (S.mode === 'blend' ? 0.08 : 0.25);
       S.wear = pick([18, 30, 42]);
       S.wearSize = pick([4, 6, 9]);
       S.wearBlot = pick([30, 60, 90]);
       S.dist = fresh('distorcao', ['none', 'wave', 'flow', 'flow', 'swirl', 'glitch', 'mirror', 'drip']);
       S.reaction = pick(['spots', 'maze', 'coral', 'split']);
-      S.sub = pick([0, 0, 1, 2]);
+      S.sub = S.mode === 'blend' ? pick([0, 0, 0, 2]) : pick([0, 0, 1, 2]);
       S.detail = pick([30, 50, 70]);
       S.flowAlign = Math.random() < 0.3;
       S.layer2 = pick(['none', 'none', 'none', 'fill', 'outline']);
@@ -902,6 +916,13 @@ export const textureModule = {
       S.invert = Math.random() < 0.2;
       S.color = S.mode === 'ink' ? S.color : pick(['palette', 'palette', 'duo', 'two']);
       if (S.mode === 'ink') S.cell = pick([4, 5, 6, 8]);
+      if (S.mode === 'blend') {
+        S.color = pick(['palette', 'palette', 'palette', 'palette', 'duo']);
+        S.layer2 = 'none';
+        S.invert = false;
+        if (Math.random() < 0.6) S.dist = 'none';
+        S.posterize = S.edges = false;
+      }
       rollFinish(S);
       S.seed = 1 + Math.floor(Math.random() * 996);
       if (Math.random() < 0.4) applyTheme(freshTheme(themes), themes);
@@ -1117,7 +1138,7 @@ export const textureModule = {
 
       // textura
       const modeEls = [
-        seg('mode', ['grit', 'tone', 'halftone', 'dither', 'fit', 'contour', 'lines', 'ink'], { rebuild: true }),
+        seg('mode', ['dither', 'blend', 'tone', 'halftone', 'grit', 'fit', 'contour', 'lines', 'ink'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
         createSlider({ label: tl(S.mode === 'grit' && S.gritForm === 'ink' ? 'grainSize' : 'cell'), min: 2, max: 40, step: 1, value: S.cell, def: DEFAULT_STATE.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
       ];
@@ -1126,6 +1147,20 @@ export const textureModule = {
       if (S.mode === 'grit') {
         modeEls.splice(2, 0, seg('gritForm', ['ink', 'kata'], { rebuild: true }));
         modeEls.push(grainy ? slider('gritPull', 0, 100, 1) : slider('gritVary', 0, 100, 1));
+      }
+      if (S.mode === 'blend') {
+        modeEls.push(seg('blendBy', ['code', 'dots', 'grow', 'bars'], { rebuild: true, label: 'blendBy' }));
+        if (S.blendBy === 'code' || S.blendBy === 'dots') modeEls.push(slider('glyphSize', 10, 100, 1), slider('fray', 0, 100, 1));
+        if (S.blendBy === 'code' && S.color !== 'two') modeEls.push(toggle('pair'));
+        if (S.blendBy === 'bars') {
+          modeEls.push(seg('bars', ['up', 'flat', 'woven'], { rebuild: true }));
+          if (S.bars === 'woven') modeEls.push(blockSlider());
+        }
+        else {
+          modeEls.push(toggle('nest', true));
+          if (S.nest) modeEls.push(createStepper({ label: tl('nestN'), min: 1, max: 4, step: 1, value: S.nestN, onChange: (v) => ((S.nestN = v), update()) }).el, slider('nestK', 10, 90, 1), toggle('nestInk'));
+        }
+        modeEls.push(toggle('paperIn'));
       }
       if (S.mode === 'contour')
         modeEls.push(createStepper({ label: tl('bands'), min: 3, max: 24, step: 1, value: S.bands, onChange: (v) => ((S.bands = v), update()) }).el, toggle('bandFill'));
@@ -1145,12 +1180,20 @@ export const textureModule = {
           );
       }
       // no encaixe a forma e o giro já vêm da imagem
-      const many = (patternState.shapesAllowed || []).length > 1;
-      const mixes = S.mode === 'halftone' || S.mode === 'dither' || S.mode === 'contour' || inky || (S.mode === 'grit' && !grainy);
-      if (mixes && many) modeEls.push(toggle('mix', true));
+      const many = glyphsNow().length > 1;
+      // barra não tem forma: nada de misturar, girar ou escolher
+      const barred = S.mode === 'blend' && S.blendBy === 'bars';
+      const mixes = S.mode === 'halftone' || S.mode === 'dither' || S.mode === 'contour' || (S.mode === 'blend' && !barred) || inky || (S.mode === 'grit' && !grainy);
+      const orders = [];
+      if (mixes && many) orders.push(toggle('mix', true));
       // sem misturar, a forma é uma só: se ela é igual dos quatro lados, girar não muda nada
-      if (!grainy && !['lines', 'fit', 'contour'].includes(S.mode) && (!mixes || (S.mix && many) || !SAME_TURNED.has(patternState.shapesAllowed?.[0]))) modeEls.push(toggle('turn'));
-      if (!grainy && !['lines', 'fit', 'contour'].includes(S.mode) && !inky) modeEls.push(toggle('flowAlign'));
+      if (!grainy && !barred && !['lines', 'fit', 'contour'].includes(S.mode) && (!mixes || (S.mix && many) || !SAME_TURNED.has(glyphsNow()[0]))) orders.push(toggle('turn', true));
+      modeEls.push(...orders);
+      if (!inky && !grainy && ((mixes && many && S.mix) || (orders.length && S.turn && S.mode !== 'contour'))) {
+        modeEls.push(seg('arrange', ['random', 'row', 'block'], { rebuild: true, label: 'arrange' }));
+        if (S.arrange === 'block') modeEls.push(blockSlider(), toggle('blockInk'));
+      }
+      if (!grainy && !barred && !['lines', 'fit', 'contour'].includes(S.mode) && !inky) modeEls.push(toggle('flowAlign'));
       if (S.mode !== 'lines' && !inky && !grainy) {
         modeEls.push(
           createSegmented({
@@ -1267,8 +1310,19 @@ export const textureModule = {
       sidebar.appendChild(createSection(tl('mask'), maskEls, { id: 'tx-mask', lead: true }));
 
       // formas e cores: os blocos de todas as abas
-      if (!grainy && (S.mode !== 'lines' || S.layer2 !== 'none'))
-        sidebar.appendChild(createSection(tl('shapes'), [createPatternShapes({ onChange: () => (update(), (patternState.shapesAllowed.length > 1 !== many || (mixes && !S.mix)) && buildSidebar()) }), hint(tl('shapesHint'))], { id: 'shapes' }));
+      if (!grainy && ((S.mode !== 'lines' && !(S.mode === 'blend' && S.blendBy === 'bars')) || S.layer2 !== 'none'))
+        sidebar.appendChild(
+          createSection(
+            tl('shapes'),
+            [
+              seg('glyphs', ['shapes', 'icons'], { rebuild: true, label: 'glyphs' }),
+              ...(S.glyphs === 'icons'
+                ? [iconGrid(() => (update(), (S.icons.length > 1 !== many || (mixes && !S.mix)) && buildSidebar()))]
+                : [createPatternShapes({ onChange: () => (update(), (patternState.shapesAllowed.length > 1 !== many || (mixes && !S.mix)) && buildSidebar()) }), hint(tl('shapesHint'))]),
+            ],
+            { id: 'shapes' }
+          )
+        );
       const colorModes = ['palette', 'duo', 'two', ...(own() ? ['image'] : [])];
       if (!colorModes.includes(S.color)) S.color = 'palette';
       sidebar.appendChild(
@@ -1276,7 +1330,7 @@ export const textureModule = {
           tl('colors'),
           [
             toggle('bw', true),
-            ...(S.bw ? [seg('bwPaper', ['white', 'black'])] : [...(inky ? [] : [seg('color', colorModes)]), ...createPatternColors({ onChange: inky ? recolor : update, onRebuild: buildSidebar })]),
+            ...(S.bw ? [seg('bwPaper', ['white', 'black'])] : [...(inky ? [] : [seg('color', colorModes, { rebuild: true })]), ...(inky || S.color === 'two' || S.color === 'image' || ['lines', 'contour'].includes(S.mode) ? [] : [createStepper({ label: tl('between'), min: 0, max: 3, step: 1, value: S.between, onChange: (v) => ((S.between = v), update()) }).el]), ...createPatternColors({ onChange: inky ? recolor : update, onRebuild: buildSidebar })]),
           ],
           { id: 'colors' }
         )
@@ -1385,7 +1439,7 @@ export const textureModule = {
           const p = PRESETS.find((x) => x.id === v);
           if (p) {
             const { source, ...rest } = p.state;
-            Object.assign(S, PRESET_BASE, structuredClone(rest));
+            Object.assign(S, baseOf(p), structuredClone(rest));
             if (!own() && source) S.source = source;
             if (S.source === 'reaction' && !engine.canReact()) {
               S.source = 'noise';
@@ -1402,7 +1456,9 @@ export const textureModule = {
                 shapesAllowed: [...p.look.shapes],
                 shapeForms: {},
               });
-            if (p.look || p.print || p.theme) undress = { before, now: JSON.stringify(lookNow()) };
+            // as formas do preset; as cores continuam as da pessoa
+            if (p.shapes) Object.assign(patternState, { shapesAllowed: [...p.shapes], shapeForms: {} });
+            if (p.look || p.print || p.theme || p.shapes) undress = { before, now: JSON.stringify(lookNow()) };
           }
           syncSource();
           engine.setMaskText(S.maskText);

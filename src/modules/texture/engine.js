@@ -51,6 +51,18 @@ uniform int uShapeN;
 uniform float uOrder[16]; // formas da menos cheia pra mais cheia
 uniform int uMix;         // 1 = cada casa sorteia a forma
 uniform int uTurn;        // 1 = cada casa gira a forma
+uniform int uArr;         // mistura e giro: 0 sorteio, 1 sequência, 2 blocos
+uniform float uArrN;      // lado do bloco, em casas
+uniform int uArrInk;      // 1 = cada bloco troca as cores de lugar
+uniform int uBlend;       // cor sobre cor: 0 a forma cresce, 1 pontilha, 2 uma forma por cor, 3 barras
+uniform int uPair;        // a forma usa outra cor da paleta, não a mais escura
+uniform int uBars;        // barras: 0 em pé, 1 deitadas, 2 trançadas
+uniform int uNest;        // quantas formas uma dentro da outra
+uniform float uNestK;     // o quanto cada uma encolhe
+uniform int uNestInk;     // a de dentro: 0 da cor da casa, 1 de uma terceira cor
+uniform float uGlyph;     // tamanho da forma dentro da casa
+uniform float uFray;      // o quanto uma cor se desfia na outra
+uniform int uPaperIn;     // cor sobre cor: 1 = o fundo também é uma das cores
 uniform float uSeed;
 uniform int uSub;         // subdividir: 0, 1 ou 2 níveis onde tem detalhe
 uniform float uSubT;      // quanto detalhe pede casa menor
@@ -332,14 +344,23 @@ ${PRINT_GLSL}
 int inkIdx(vec3 sc, float l) { return uColor == 2 ? nearestIdx(sc) : uColor == 1 ? max(uToneN - 1, 0) : toneIdx(l); }
 
 // o que vai numa casa: forma, giro, cor, tamanho, invertida ou não
-struct Cell { float shape; float rot; float ang; int ci; float size; int swap; float t; };
+// under: a cor atrás da forma (8 = o fundo)
+struct Cell { float shape; float rot; float ang; int ci; float size; int swap; float t; int under; };
 
 // cuv: onde ler a imagem; px1: lado da casa em pixels; lines: só tom e cor
 Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
-  Cell C = Cell(0.0, 0.0, 0.0, 8, 1.0, 0, 1.0);
+  Cell C = Cell(0.0, 0.0, 0.0, 8, 1.0, 0, 1.0, 8);
   vec2 key = id * cs / base; // a mesma casa sorteia igual em qualquer tamanho
-  C.rot = uTurn == 1 ? floor(hash(key + 17.0) * 4.0) : 0.0;
-  float pick = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : 0.0;
+  vec2 blk = floor(id / max(uArrN, 1.0));
+  if (uTurn == 1) {
+    vec2 q = mod(id, 2.0); // em sequência, quatro casas giram em volta do meio delas
+    C.rot = uArr == 1 ? (q.y < 0.5 ? q.x : 3.0 - q.x) : floor(hash((uArr == 2 ? blk + 0.5 : key) + 17.0) * 4.0);
+  }
+  float pick = 0.0;
+  if (uMix == 1) {
+    float n = float(max(uShapeN, 1));
+    pick = uArr == 1 ? mod(id.x + id.y, n) : floor(hash((uArr == 2 ? blk + 0.5 : key) + 3.0) * n);
+  }
   int mode = lines ? 3 : uMode;
   int op = 0;
   if (uPaintOp > 0 && textureLod(uPaint, cuv, 0.0).r > 0.5) op = uPaintOp;
@@ -393,6 +414,46 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     C.shape = pick;
     C.size = mix(1.0, 0.45 + 0.9 * hash(key + 53.0), uGritVary);
     if (k > 0) C.ci = uColor == 2 ? nearestIdx(sc) : uColor == 1 ? (uLight == 1 ? max(uToneN - 1, 0) : 0) : uLight == 1 ? k - 1 : n - k;
+  } else if (mode == 7) {
+    // cor sobre cor: a casa é de um tom e a forma do tom seguinte
+    int n = max(uToneN, 1);
+    bool paper = uPaperIn == 1 || uColor == 1 || n < 2;
+    float cut = mix(0.5, bayer(id), uFray);
+    float v = clamp(t, 0.0, 0.9999) * float(paper ? n : n - 1);
+    int lo = int(floor(v));
+    float f = v - float(lo);
+    if (!paper) lo++;
+    C.under = lo < 1 ? 8 : n - lo;
+    int hi = n - lo - 1;
+    C.shape = pick;
+    if (uBlend == 2) {
+      // ponto de bordado: a casa pintada e, no meio, o sinal daquela cor
+      if (f > cut) lo++;
+      int c = lo < 1 ? 8 : n - lo;
+      if (uMix == 0) C.shape = mod(float(lo), float(max(uShapeN, 1)));
+      C.size = uGlyph;
+      C.under = c;
+      float deep = dot((c > 7 ? uBg : uTones[min(c, 7)]) - uBg, vec3(0.2126, 0.7152, 0.0722));
+      if (uPair == 1 && n > 1 && uColor != 1) {
+        // cada cor com um par que não é vizinho dela; o fundo conta como uma
+        int i = c > 7 ? n : c, s = (i + (n + 1) / 2) % (n + 1);
+        if (s == n) { C.ci = c; C.under = 8; C.swap = 1; }
+        else C.ci = s;
+      }
+      else if (c > 7) C.ci = uColor == 1 ? 0 : n - 1;
+      else if (abs(deep) > 0.12 || n < 2) { C.ci = c; C.under = 8; C.swap = 1; }
+      else C.ci = 0;
+    } else if (uBlend == 3) {
+      C.shape = -2.0;
+      C.size = f;
+      C.rot = uBars == 2 ? mod(blk.x + blk.y, 2.0) : float(uBars);
+      if (f > 0.02) C.ci = hi;
+    } else if (uBlend == 1) { C.size = uGlyph; if (f > cut) C.ci = hi; }
+    else {
+      C.size = sqrt(f) * 1.42;
+      if (C.size > 0.06) C.ci = hi;
+    }
+    if (uColor == 1 && C.ci < 8) C.ci = 0;
   } else if (mode == 4) {
     // encaixe: a forma e o giro que mais parecem com os quatro quartos da casa
     vec2 o = cs / uRes;
@@ -450,18 +511,49 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     C.shape = -1.0;
     if (mode == 2 && C.ci < 8) C.ci = inkIdx(sc, t);
   }
+  // cada bloco com as cores em outra ordem
+  if (uArrInk == 1 && uArr == 2 && uToneN > 1) {
+    int s = int(floor(hash(blk + 77.5) * float(uToneN)));
+    if (C.ci < 8) C.ci = (C.ci + s) % uToneN;
+    if (C.under < 8) C.under = (C.under + s) % uToneN;
+  }
   if (op == 2 && C.ci < 8) C.ci = C.ci + 1 >= max(uToneN, 1) ? 0 : C.ci + 1;
   return C;
 }
 
+// a terceira cor da casa: a primeira que não é nem a dela nem a da forma
+int thirdOf(int a, int b) {
+  int n = max(uToneN, 1);
+  for (int k = 1; k <= n; k++) {
+    int c = ((a > 7 ? n - 1 : a) + k) % n;
+    if (c != a && c != b) return c;
+  }
+  return a;
+}
 vec3 drawCell(Cell C, vec2 l, float f) {
-  if (C.ci >= 8) return uBg;
+  vec3 back = C.under >= 8 ? uBg : pal(C.under);
+  if (C.ci >= 8) return back;
   vec3 ink = pal(C.ci);
+  if (C.shape < -1.5) {
+    float d = abs((C.rot > 0.5 ? l.y : l.x) - 0.5);
+    return mix(back, ink, clamp((C.size * 0.5 - d) / max(f, 0.001) + 0.5, 0.0, 1.0));
+  }
   if (C.shape < -0.5) return ink; // casa cheia
   vec2 q = (l - 0.5) / max(C.size, 0.001) + 0.5;
   float m = shapeMask(q, C.shape, C.rot, f / max(C.size, 0.05), C.ang);
+  if (uNest > 0 && uMode == 7) {
+    vec3 fld = C.swap == 1 ? ink : back, shp = C.swap == 1 ? back : ink, col = mix(fld, shp, m);
+    int a = C.swap == 1 ? C.ci : C.under, b = C.swap == 1 ? 8 : C.ci, c3 = uNestInk == 1 ? thirdOf(a, b) : a;
+    vec3 third = c3 > 7 ? uBg : pal(c3);
+    float s = C.size;
+    for (int j = 0; j < uNest; j++) {
+      s *= uNestK;
+      col = mix(col, j % 2 == 0 ? third : shp, shapeMask((l - 0.5) / max(s, 0.001) + 0.5, C.shape, C.rot, f / max(s, 0.05), C.ang));
+    }
+    return col;
+  }
   if (C.swap == 1) m = 1.0 - m;
-  return mix(uBg, ink, m);
+  return mix(back, ink, m);
 }
 
 #ifdef REVEAL
@@ -469,23 +561,24 @@ ${REVEAL_GLSL}
 #endif
 
 void main() {
-  vec2 px = gl_FragCoord.xy;
   vec2 res = uRes;
   float base = max(uCell, 1.0);
-  bool data = uData == 1;
-  float row = data ? floor(px.y) : px.y / base;
+  // SVG: cada pixel da passada é uma casa da menor medida
+  bool data = uData > 0;
+  vec2 px = data ? (floor(gl_FragCoord.xy) + 0.5) * base : gl_FragCoord.xy;
+  float row = data ? floor(gl_FragCoord.y) : px.y / base;
   // subdividir: começa com casas grandes e parte onde a imagem muda muito
   float cs = base;
-  vec2 id = floor(px);
+  vec2 id = floor(px / base);
   float grow = 1.0;
-  if (!data) {
+  {
     cs = base * pow(2.0, float(uSub));
     bool whole = true;
 #ifdef REVEAL
     // nasce em casas gigantes que se partem até o tamanho de sempre
     float revG = 1.0;
     int up = max(0, uRevLv - uSub);
-    if (uRev != 3) {
+    if (!data && uRev != 3) {
       cs *= pow(2.0, float(up));
       float lane = floor(px.y / cs);
       for (int i = 0; i < 6; i++) {
@@ -516,12 +609,14 @@ void main() {
   bool lines = !data && uMode == 3 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5);
   Cell C = cellAt(id, lines ? uv : (id + 0.5) * cs / res, cs, base, row, lines);
 #ifdef REVEAL
-  if (uRev == 3) grow = revPop(revEnv(clamp((C.t - 0.15) / 0.7, 0.0, 1.0), revW()));
+  if (!data && uRev == 3) grow = revPop(revEnv(clamp((C.t - 0.15) / 0.7, 0.0, 1.0), revW()));
 #endif
+  // segunda passada: só o tamanho da casa, em potência de dois
+  if (uData == 2) { outColor = vec4(floor(log2(cs / base) + 0.5) / 255.0, 0.0, 0.0, 1.0); return; }
   if (data) {
     // SVG: este pixel é uma casa; guarda forma, giro, cor e tamanho
     float tot = mod(C.rot * 1.5707963 + C.ang + 6.2831853, 6.2831853) / 6.2831853;
-    outColor = vec4((C.shape + 2.0 + float(C.swap) * 20.0) / 64.0, tot, float(C.ci) / 16.0, clamp(C.size / 1.2, 0.0, 1.0));
+    outColor = vec4((C.shape + 2.0 + float(C.swap) * 20.0) / 64.0, tot, float(C.ci + 9 * C.under) / 255.0, clamp(C.size / 1.5, 0.0, 1.0));
     return;
   }
   vec3 col;
@@ -593,6 +688,18 @@ function tonesOf(pal, two) {
   for (const i of [0, tones.length - 1]) if (tones[i] && seen(tones[i]) < 1.8) tones[i] = best;
   return tones;
 }
+/** Tons no meio do caminho entre uma cor e a seguinte, até onde cabe. */
+export function between(tones, k) {
+  const room = Math.floor((MAX_TONES - tones.length) / Math.max(1, tones.length - 1));
+  const n = Math.min(k || 0, room);
+  if (n < 1 || tones.length < 2) return tones;
+  const hex = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
+  return tones.flatMap((c, i) => {
+    if (i === tones.length - 1) return [c];
+    const [a, b] = [hexToRgb(c), hexToRgb(tones[i + 1])];
+    return [c, ...Array.from({ length: n }, (_, j) => '#' + a.map((v, q) => hex(Math.hypot(v * Math.sqrt(1 - (j + 1) / (n + 1)), b[q] * Math.sqrt((j + 1) / (n + 1))))).join(''))];
+  });
+}
 /** Duotone: as duas cores do tema mais vivas e mais longe uma da outra, da clara pra escura. */
 export function duoOf(pal) {
   const rgb = (h) => hexToRgb(h);
@@ -615,7 +722,7 @@ const lum = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4, contour: 5, grit: 6 };
+const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4, contour: 5, grit: 6, blend: 7 };
 const PAINT_OPS = { invert: 1, color: 2, erase: 3, mode: 4 };
 const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3, fiber: 4, weave: 5, chips: 6, ...GRIT_NOISES };
 
@@ -629,7 +736,10 @@ export function tileCell(w, h, cell, o = {}) {
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const lcm = (a, b) => (a * b) / gcd(a, b);
   let step = 2 ** Math.max(0, Math.min(2, o.sub || 0));
-  if (o.mode === 'dither') step = lcm(step, 4);
+  if (o.mode === 'dither' || (o.mode === 'blend' && o.blendBy !== 'grow')) step = lcm(step, 4);
+  // em sequência e em blocos o arranjo também precisa fechar a volta
+  if (o.arrange === 'row' && (o.mix || o.turn)) step = lcm(lcm(step, o.turn ? 2 : 1), o.mix ? Math.max(1, o.kinds || 1) : 1);
+  if (o.arrange === 'block' && (o.mix || o.turn || o.blockInk)) step = lcm(step, Math.max(1, Math.round(o.block || 8)));
   if (o.layer2 && o.layer2 !== 'none') step = lcm(step, Math.round(o.l2Mult || 3));
   const want = w / cell / step;
   let best = null;
@@ -752,7 +862,7 @@ export function createTextureEngine(canvas) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
   const UP = {};
-  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uSpin', 'uTile', 'uSolid', 'uGritForm', 'uGritPull', 'uGritVary', 'uBoil', 'uLight', 'uWear', 'uWearSize', 'uWearBlot', 'uClear', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
+  for (const n of ['uPair', 'uBars', 'uNest', 'uNestK', 'uNestInk', 'uGlyph', 'uFray', 'uArr', 'uArrN', 'uArrInk', 'uBlend', 'uPaperIn', 'uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uSpin', 'uTile', 'uSolid', 'uGritForm', 'uGritPull', 'uGritVary', 'uBoil', 'uLight', 'uWear', 'uWearSize', 'uWearBlot', 'uClear', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
     U[n] = gl.getUniformLocation(prog, n);
     UP[n] = gl.getUniformLocation(preProg, n);
   }
@@ -777,6 +887,7 @@ export function createTextureEngine(canvas) {
   gl.uniform1i(U.uMask, 5);
   gl.uniform1i(U.uPre, 7);
   gl.useProgram(preProg);
+  gl.uniform1i(UP.uAtlas, 0);
   gl.uniform1i(UP.uSrc, 1);
   gl.uniform1i(UP.uSim, 2);
   gl.useProgram(prog);
@@ -1198,7 +1309,7 @@ export function createTextureEngine(canvas) {
   const tiled = () => !!opts.tile && canTile(opts);
   const cellNow = () => {
     const c = Math.max(2, opts.cell * cellScale);
-    return tiled() ? tileCell(canvas.width, canvas.height, c, opts) : c;
+    return tiled() ? tileCell(canvas.width, canvas.height, c, { ...opts, kinds: shapeN }) : c;
   };
   let onDraw = null;
   let cellScale = 1; // no PNG e no vídeo a casa cresce junto com a imagem
@@ -1246,6 +1357,8 @@ export function createTextureEngine(canvas) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     // primeira passada: a imagem distorcida
     gl.useProgram(preProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTex);
     setUniforms(UP, t, reacting, pal);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
@@ -1376,6 +1489,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(u.uWearBlot, (opts.wearBlot ?? 60) / 100);
     gl.uniform1i(u.uClear, (exporting ? bare : opts.seeThrough) ? 1 : 0);
   }
+  const tonesNow = (pal) => (opts.color === 'two' ? tonesOf(pal, true) : between(opts.color === 'duo' ? duoOf(pal) : tonesOf(pal), opts.between));
   function setUniforms(U, t, reacting, pal) {
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     last = t;
@@ -1404,7 +1518,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(U.uContrast, opts.contrast / 100);
     gl.uniform1f(U.uBright, opts.bright / 100);
     gl.uniform1i(U.uInvert, opts.invert ? 1 : 0);
-    const tones = opts.color === 'duo' ? duoOf(pal) : tonesOf(pal, opts.color === 'two');
+    const tones = tonesNow(pal);
     const tf = new Float32Array(MAX_TONES * 3);
     tones.forEach((c, i) => tf.set(hexToRgb(c), i * 3));
     gl.uniform3fv(U.uTones, tf);
@@ -1417,6 +1531,18 @@ export function createTextureEngine(canvas) {
     gl.uniform1fv(U.uOrder, of);
     gl.uniform1i(U.uMix, opts.mix ? 1 : 0);
     gl.uniform1i(U.uTurn, opts.turn ? 1 : 0);
+    gl.uniform1i(U.uArr, { row: 1, block: 2 }[opts.arrange] ?? 0);
+    gl.uniform1f(U.uArrN, Math.max(1, opts.block || 8));
+    gl.uniform1i(U.uArrInk, opts.blockInk ? 1 : 0);
+    gl.uniform1i(U.uBlend, { dots: 1, code: 2, bars: 3 }[opts.blendBy] ?? 0);
+    gl.uniform1i(U.uPair, opts.pair ? 1 : 0);
+    gl.uniform1i(U.uBars, { flat: 1, woven: 2 }[opts.bars] ?? 0);
+    gl.uniform1i(U.uNest, opts.nest ? opts.nestN || 1 : 0);
+    gl.uniform1f(U.uNestK, (opts.nestK ?? 50) / 100);
+    gl.uniform1i(U.uNestInk, opts.nestInk ? 1 : 0);
+    gl.uniform1f(U.uGlyph, Math.max(0.1, (opts.glyphSize ?? 100) / 100));
+    gl.uniform1f(U.uFray, (opts.fray ?? 100) / 100);
+    gl.uniform1i(U.uPaperIn, opts.paperIn === false ? 0 : 1);
     gl.uniform1f(U.uSeed, opts.seed % 997);
     gl.uniform1i(U.uMode2, MODES[opts.mode2] ?? 1);
     gl.uniform1f(U.uBands, Math.max(3, Math.min(24, opts.bands || 8)));
@@ -1702,18 +1828,36 @@ export function createTextureEngine(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const px = new Uint8Array(cols * rows * 4);
     gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let step = null;
+    if (opts.sub > 0) {
+      gl.uniform1i(U.uData, 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      step = new Uint8Array(cols * rows * 4);
+      gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, step);
+    }
     gl.uniform1i(U.uData, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(fb);
     gl.deleteTexture(tx);
     gl.activeTexture(gl.TEXTURE0);
     draw(time());
-    const tones = opts.color === 'duo' ? duoOf(pal) : tonesOf(pal, opts.color === 'two');
+    const tones = tonesNow(pal);
     const symbols = svgSymbols();
     const k = cs / SZ;
     // um grupo por cor: a casa cheia vira faixa e a cor aparece uma vez só
     const fills = new Map();
     const marks = new Map();
+    const bars = new Map();
+    // a cor da forma de dentro, na mesma conta da tela
+    const third = (a, b) => {
+      const n = Math.max(tones.length, 1);
+      if (!opts.nestInk) return a;
+      for (let k = 1; k <= n; k++) {
+        const c = ((a > 7 ? n - 1 : a) + k) % n;
+        if (c !== a && c !== b) return c;
+      }
+      return a;
+    };
     const paths = new Map();
     const add = (map, ink, s) => (map.has(ink) ? map.get(ink).push(s) : map.set(ink, [s]));
     const n2 = (v) => String(+v.toFixed(2));
@@ -1724,7 +1868,8 @@ export function createTextureEngine(canvas) {
       if (band) add(fills, band.ink, `M${n2(band.x * cs)} ${n2(H - (band.y + 1) * cs)}h${n2(band.n * cs)}v${n2(cs)}h${n2(-band.n * cs)}z`);
       band = null;
     };
-    const full = (ink, x, y) => {
+    const full = (ink, x, y, m) => {
+      if (m > 1) return add(fills, ink, `M${n2(x * cs)} ${n2(H - (y + m) * cs)}h${n2(m * cs)}v${n2(m * cs)}h${n2(-m * cs)}z`);
       if (band && band.ink === ink && band.y === y && band.x + band.n === x) band.n++;
       else {
         flush();
@@ -1734,36 +1879,64 @@ export function createTextureEngine(canvas) {
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const o = (y * cols + x) * 4;
-        const ci = Math.round((px[o + 2] / 255) * 16);
+        // casa grande cobre várias: sai uma vez só, no canto dela
+        const m = step ? 1 << step[o] : 1;
+        if (m > 1 && (x % m || y % m)) continue;
+        const [side, unit] = [cs * m, k * m];
+        const both = px[o + 2];
+        const ci = both % 9;
+        const under = (both - ci) / 9;
+        if (under < 8) full(tones[under] || tones[0], x, y, m);
         if (ci >= 8) continue;
         let code = Math.round((px[o] / 255) * 64);
         const swap = code >= 20 ? 1 : 0;
         const shape = code - 2 - swap * 20;
         const ink = tones[ci] || tones[0];
-        const size = (px[o + 3] / 255) * 1.2;
+        const size = (px[o + 3] / 255) * 1.5;
         const ang = (px[o + 1] / 255) * 360;
         // a casa y da passada conta de baixo pra cima
         const X = x * cs;
-        const Y = H - (y + 1) * cs;
+        const Y = H - (y + m) * cs;
         count++;
-        if (shape < 0 || swap) full(ink, x, y);
+        if (shape === -2) {
+          const w = Math.min(1, size) * side;
+          const o2 = (side - w) / 2;
+          add(bars, ink, ang > 45 ? `M${n2(X)} ${n2(Y + o2)}h${n2(side)}v${n2(w)}h${n2(-side)}z` : `M${n2(X + o2)} ${n2(Y)}h${n2(w)}v${n2(side)}h${n2(-w)}z`);
+          continue;
+        }
+        if (shape < 0 || swap) full(ink, x, y, m);
         if (shape < 0) continue;
         // o shader lê a forma de cabeça pra baixo e gira ao contrário: o
         // mesmo aqui, pro SVG sair igual ao PNG
         // mover, espelhar, girar e centrar, numa conta só
         const a = (-ang * Math.PI) / 180;
-        const g = k * size;
-        const [ma, mb, mc, md] = [g * Math.cos(a), -g * Math.sin(a), -g * Math.sin(a), -g * Math.cos(a)];
-        const tf = `matrix(${[ma, mb, mc, md].map((v) => +v.toFixed(4))} ${n2(X + cs / 2 - 50 * (ma + mc))} ${n2(Y + cs / 2 - 50 * (mb + md))})`;
-        const own = swap ? pal.bg : ink;
-        if (!paths.has(own)) paths.set(own, symbols.pile());
-        if (paths.get(own).put(shape, [ma, mb, mc, md, X + cs / 2 - 50 * (ma + mc), Y + cs / 2 - 50 * (mb + md)], size <= 1.001)) continue;
-        add(marks, own, `<use href="#s${shape}" transform="${tf}"/>`);
+        // as de dentro vêm por cima, cada andar no seu grupo
+        const nest = opts.mode === 'blend' && opts.nest ? opts.nestN || 1 : 0;
+        const field = swap ? ci : under;
+        const inner = nest ? third(field, swap ? 8 : ci) : 0;
+        for (let j = 0; j <= nest; j++) {
+          const sz = size * ((opts.nestK ?? 50) / 100) ** j;
+          const g = unit * sz;
+          const [ma, mb, mc, md] = [g * Math.cos(a), -g * Math.sin(a), -g * Math.sin(a), -g * Math.cos(a)];
+          const color = j % 2 ? (inner > 7 ? pal.bg : tones[inner] || tones[0]) : swap ? pal.bg : ink;
+          const own = j + color;
+          if (!paths.has(own)) paths.set(own, symbols.pile());
+          if (opts.mode === 'blend' && sz > 1.001) {
+            // maior que a casa: cortada na beirada dela, como na tela
+            const [ca, sa] = [sz * Math.cos(a), sz * Math.sin(a)];
+            const turn = [ca, -sa, -sa, -ca, -50 * (ca - sa), 50 * (sa + ca)];
+            if (paths.get(own).cut(shape, turn, [unit, 0, 0, unit, X + side / 2, Y + side / 2], 50)) continue;
+          }
+          const [tx2, ty2] = [X + side / 2 - 50 * (ma + mc), Y + side / 2 - 50 * (mb + md)];
+          if (paths.get(own).put(shape, [ma, mb, mc, md, tx2, ty2], sz <= 1.001)) continue;
+          add(marks, own, `<use href="#s${shape}" transform="matrix(${[ma, mb, mc, md].map((v) => +v.toFixed(4))} ${n2(tx2)} ${n2(ty2)})"/>`);
+        }
       }
     flush();
     const body =
       [...fills].map(([ink, d]) => `<path fill="${ink}" shape-rendering="crispEdges" d="${d.join('')}"/>`).join('') +
-      [...paths].map(([ink, p]) => `<g fill="${ink}">${p.text()}${symbols.flat((marks.get(ink) || []).join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
+      [...bars].map(([ink, d]) => `<path fill="${ink}" shape-rendering="crispEdges" d="${d.join('')}"/>`).join('') +
+      [...paths].sort((a, b) => a[0][0] - b[0][0]).map(([own, p]) => [own.slice(1), p, own]).map(([ink, p, own]) => `<g fill="${ink}">${p.text()}${symbols.flat((marks.get(own) || []).join(''), ink).replaceAll(` fill="${ink}"`, '')}</g>`).join('');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${symbols.defs}</defs>${clear ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`}${body}</svg>`;
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), cells: count };
   }

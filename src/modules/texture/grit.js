@@ -2,7 +2,7 @@
 // miúdo de borda mole. É isso que separa tinta gasta de chuvisco digital.
 
 /** As origens de tom, na ordem do shader (as sete primeiras moram no engine.js). */
-export const GRIT_NOISES = { press: 7, scratch: 8, plaster: 9, crack: 10, ebru: 11, pull: 12, fold: 13, edge: 14, chrome: 15, warp: 16, stars: 17, rings: 18 };
+export const GRIT_NOISES = { press: 7, scratch: 8, plaster: 9, crack: 10, ebru: 11, pull: 12, fold: 13, edge: 14, chrome: 15, warp: 16, stars: 17, rings: 18, ktile: 19, knest: 20, khalo: 21, kpleat: 22, kwave: 23, kpetal: 24, kband: 25, kpixel: 26 };
 /** Estas olham pro quadro inteiro: não têm como fechar a volta. */
 export const NO_TILE = ['edge', 'rings'];
 
@@ -150,7 +150,110 @@ float rings(vec2 uv) {
   float k = uScale * 5.0;
   return clamp(0.5 + 0.5 * sin(length(c - o) * k) * sin(length(c + o) * k), 0.0, 1.0);
 }
+// uma forma do Kata em ponto grande; lod alto = desfocada
+float kForm(vec2 c, float k, float a, float lod) {
+  c = mat2(cos(a), sin(a), -sin(a), cos(a)) * c;
+  if (uShapeN < 1) return smoothstep(0.5, 0.42, length(c));
+  if (max(abs(c.x), abs(c.y)) > 0.5) return 0.0;
+  return textureLod(uAtlas, vec3(clamp(c + 0.5, 0.004, 0.996), k), lod).a;
+}
+float kPick(vec2 w) { return floor(hash(w + 3.0) * float(max(uShapeN, 1))); }
+// azulejos: forma e fundo, cada um com o seu degradê
+float ktile(vec2 uv) {
+  vec2 p = grid(uv, vec2(1.0), 1.0), i = floor(p), f = fract(p) - 0.5;
+  vec2 w = wrap3(vec3(i, 0.0)).xy;
+  float r = floor(hash(w + 9.0) * 4.0) * PI * 0.5;
+  float m = kForm(f, kPick(w), r, 0.0);
+  float a = floor(hash(w + 15.0) * 8.0) * PI * 0.25 + uTh, b = a + PI * (0.5 + floor(hash(w + 27.0) * 3.0) * 0.5);
+  float ga = dot(f, vec2(cos(a), sin(a))) + 0.5, gb = dot(f, vec2(cos(b), sin(b))) + 0.5;
+  return clamp(mix(0.52 + 0.5 * gb, 0.5 - 0.52 * ga, m), 0.0, 1.0);
+}
+// concêntricas: a mesma forma dentro dela mesma, em degraus macios
+float knest(vec2 uv) {
+  vec2 p = grid(uv, vec2(0.7), 1.0), i = floor(p), f = fract(p) - 0.5;
+  vec2 w = wrap3(vec3(i, 0.0)).xy;
+  float k = kPick(w), r = floor(hash(w + 9.0) * 4.0) * PI * 0.5, d = 0.0;
+  for (int j = 0; j < 12; j++) d += kForm(f / (1.0 - float(j) / 12.0), k, r, 1.0);
+  return 0.5 + 0.5 * cos(d / 12.0 * TAU * 1.75 + hash(w + 41.0) * PI + uTh);
+}
+// difusas: formas sem foco, umas por cima das outras
+float khalo(vec2 uv) {
+  vec2 p = grid(uv, vec2(0.62), 1.0), i = floor(p), f = fract(p);
+  float s = 0.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y)), w = wrap3(vec3(i + g, 0.0)).xy;
+      vec2 o = 0.5 + 0.34 * (vec2(hash(w + 5.0), hash(w + 11.0)) * 2.0 - 1.0) + 0.06 * vec2(cos(uTh + hash(w) * TAU), sin(uTh + hash(w) * TAU));
+      vec2 c = (f - g - o) / (0.8 + 0.7 * hash(w + 19.0));
+      float a = floor(hash(w + 9.0) * 8.0) * PI * 0.25, k = kPick(w), m = 0.0;
+      for (int q = 0; q < 8; q++) m += kForm(c + 0.075 * vec2(cos(float(q) * 0.785), sin(float(q) * 0.785)), k, a, 3.0);
+      m /= 8.0;
+      float lit = hash(w + 33.0) > 0.45 ? 1.0 : -0.75;
+      s = mix(s, lit, m * 0.92);
+    }
+  return clamp(0.5 - s * 0.5, 0.0, 1.0);
+}
+// pregas: cada casa é um leque de dobras, virado pra um lado
+float kpleat(vec2 uv) {
+  vec2 p = grid(uv, vec2(0.8), 1.0), i = floor(p), f = fract(p) - 0.5;
+  vec2 w = wrap3(vec3(i, 0.0)).xy;
+  float a = floor(hash(w + 9.0) * 4.0) * PI * 0.5;
+  f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f;
+  float n = 2.0 + floor(hash(w + 13.0) * 4.0);
+  float kind = hash(w + 29.0);
+  float d = kind < 0.4 ? f.x + 0.5 : kind < 0.7 ? (f.x + f.y) * 0.5 + 0.5 : length(f + 0.5) * 0.99;
+  return clamp(fract(d * n + uTh / TAU) * 0.96 + 0.02, 0.0, 1.0);
+}
+// ondas cruzadas: duas ondas largas que se empurram
+float kwave(vec2 uv) {
+  vec2 p = grid(uv, vec2(0.4), 1.0);
+  float a = sin(TAU * (p.x + 0.34 * sin(TAU * p.y + uTh)));
+  float b = sin(TAU * (p.y + 0.34 * sin(TAU * p.x - uTh)));
+  return 0.5 + 0.27 * (a + b);
+}
+// flor: anéis que ondulam em pétalas
+float kpetal(vec2 uv) {
+  vec2 p = grid(uv, vec2(0.5), 1.0), i = floor(p), f = fract(p) - 0.5;
+  vec2 w = wrap3(vec3(i, 0.0)).xy;
+  float n = 4.0 + floor(hash(w + 9.0) * 5.0) * 2.0;
+  float r = length(f) * (1.0 + 0.3 * cos(n * atan(f.y, f.x)) * smoothstep(0.02, 0.2, length(f)));
+  return 0.5 + 0.5 * cos(r * TAU * (2.0 + floor(hash(w + 17.0) * 3.0)) - uTh);
+}
+// faixas: fileiras de alturas diferentes, cada uma partida em trechos de um tom
+float kband(vec2 uv) {
+  vec2 p = grid(uv, vec2(1.0), 1.0);
+  float y = p.y * 2.0, r = floor(y), h = hash(vec2(wrap3(vec3(floor(p), 0.0)).y, 51.0));
+  if (h > 0.55) r = floor(p.y) * 2.0; // umas são o dobro das outras
+  float ry = gPer.y > 0.0 ? mod(r, gPer.y * 2.0) : r;
+  float k = 1.0 + floor(hash(vec2(ry, 61.0)) * 3.0);
+  float x = p.x * k + floor(hash(vec2(ry, 71.0)) * 5.0) * 0.25, i = floor(x);
+  float ix = gPer.x > 0.0 ? mod(i, gPer.x * k) : i;
+  if (hash(vec2(ix, ry + 81.0)) > 0.6) i -= 1.0; // e uns trechos emendam no vizinho
+  ix = gPer.x > 0.0 ? mod(i, gPer.x * k) : i;
+  float t = hash(vec2(ix + 7.0, ry + 91.0));
+  return clamp(t + (fract(x) - 0.5) * 0.34 * (hash(vec2(ry, 97.0)) > 0.5 ? 1.0 : -1.0), 0.0, 1.0);
+}
+// pixel: a nuvem lida em blocos grandes, uns partidos em quatro
+float kpixel(vec2 uv) {
+  vec2 p = grid(uv, vec2(3.0), 1.0), per = gPer;
+  vec2 i = floor(p);
+  float big = hash(wrap3(vec3(floor(i * 0.5), 3.0)).xy + 5.0);
+  vec2 c = big > 0.6 ? (floor(p * 2.0) + 0.5) * 0.5 : i + 0.5;
+  gPer = per.x > 0.0 ? max(floor(per / 3.0 + 0.5), 1.0) : vec2(0.0);
+  vec2 q = per.x > 0.0 ? c / per * gPer : c / 3.0;
+  float t = fbm(q);
+  gPer = per;
+  return clamp(t + (hash(wrap3(vec3(floor(c), 0.0)).xy + 13.0) - 0.5) * 0.16, 0.0, 1.0);
+}
 float gritNoise(vec2 uv) {
+  if (uNoise == 25) return kband(uv);
+  if (uNoise == 26) return kpixel(uv);
+  if (uNoise == 19) return ktile(uv);
+  if (uNoise == 20) return knest(uv);
+  if (uNoise == 21) return khalo(uv);
+  if (uNoise == 22) return kpleat(uv);
+  if (uNoise == 23) return kwave(uv);
+  if (uNoise == 24) return kpetal(uv);
   if (uNoise == 7) return press(uv);
   if (uNoise == 8) return scratch(uv);
   if (uNoise == 9) return plaster(uv);
