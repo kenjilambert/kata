@@ -26,7 +26,7 @@ const T = {
       studio: ['Studio', 'Editor de imagem e vídeo com camadas, máscaras, texto, distorção e dither.'],
     },
     dit: ['O que é dither?', 'É uma técnica pra simular muitos tons com poucas cores, variando o tamanho ou a quantidade de pontos. De longe, os pontos se misturam e parecem um degradê. No Kata, os pontos podem ser formas.', 'Passe o mouse ou o dedo na imagem.', 'Dá pra testar com uma foto sua no <a href="/dither/">dither online</a>.'],
-    ba: { h: 'Antes e depois', before: 'Antes', after: 'Depois', drag: 'Arraste pra comparar', v: [['Xilogravura', 'Linhas que seguem o contorno da imagem.'], ['Vidro quebrado', 'Posição e alcance da trinca ajustáveis.'], ['Vidro canelado', 'Refração em faixas verticais.'], ['Curvas de nível', 'Separa os tons em camadas de cor.']] },
+    ba: { h: 'Antes e depois', before: 'Antes', after: 'Depois', drag: 'Arraste pra comparar', v: [['Feltro', 'Cada tom vira uma trama de peças de lã, em faixas.'], ['Papel recortado', 'Os tons viram folhas, com sombra e altura ajustáveis.'], ['Tricô', 'Pontos com a cor da foto, no tamanho que você quiser.'], ['Holográfico', 'Faixas de cor que seguem o relevo da foto, com bloom.'], ['Serra', 'Linhas que sobem onde a foto é clara.']] },
     vid: { h: 'Cinco vídeos curtos', nav: 'Ver como faz', v: { azulejo: ['Azulejo', 'Monte um padrão'], foto: ['Studio', 'Aplique dither e distorção numa foto'], estampa: ['Mosaico', 'Faça um padrão e aplique no tecido'], letras: ['Fontes', 'Anime uma palavra'], labirinto: ['Labirinto', 'Exporte um vídeo em loop'] } },
     ask: 'Perguntas',
     more: {
@@ -75,7 +75,7 @@ const T = {
       studio: ['Studio', 'Image and video editor with layers, masks, text, distortion and dither.'],
     },
     dit: ['What is dithering?', 'It’s a technique that simulates many tones with few colors, by changing the size or number of dots. From a distance the dots blend and look like a gradient. In Kata, the dots can be shapes.', 'Move your mouse or finger over the image.', 'Try it with your own photo in the <a href="/en/dither/">online dither tool</a>.'],
-    ba: { h: 'Before and after', before: 'Before', after: 'After', drag: 'Drag to compare', v: [['Woodcut', 'Lines that follow the contours of the image.'], ['Broken glass', 'Adjustable crack position and reach.'], ['Fluted glass', 'Refraction in vertical strips.'], ['Contour lines', 'Splits the tones into layers of color.']] },
+    ba: { h: 'Before and after', before: 'Before', after: 'After', drag: 'Drag to compare', v: [['Felt', 'Each tone becomes a weave of wool pieces, in bands.'], ['Cut paper', 'Tones become sheets, with adjustable shadow and height.'], ['Knit', 'Stitches in the photo’s colors, at any size.'], ['Holographic foil', 'Color bands that follow the photo’s relief, with bloom.'], ['Ridges', 'Lines that rise where the photo is bright.']] },
     vid: { h: 'Five short videos', nav: 'Watch how it works', v: { azulejo: ['Tile', 'Build a pattern'], foto: ['Studio', 'Dither and distort a photo'], estampa: ['Mosaic', 'Make a pattern and apply it to fabric'], letras: ['Type', 'Animate a word'], labirinto: ['Maze', 'Export a looping video'] } },
     ask: 'Questions',
     more: {
@@ -420,23 +420,25 @@ const films = (t) => {
 const PAIRS_CSS = String.raw`.ba{background:#0a0a0a;color:#f1eec0}
 .ba h2{padding:4cqw 2.4cqw}
 .ba>div{display:grid;grid-template-columns:1fr 1fr}
-.ba figure{margin:0}
-.ba figure>div{--at:50%;position:relative;overflow:hidden}
+.ba figure{margin:0;display:flex;flex-direction:column}
+.ba figure>div{--at:34%;position:relative;overflow:hidden}
 .ba img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.ba figure:first-child{grid-column:1/-1}
+.ba figure:first-child img{aspect-ratio:2}
 .ba .old{position:absolute;inset:0;height:100%;clip-path:inset(0 calc(100% - var(--at)) 0 0)}
 .ba figure>div::after{content:"";position:absolute;inset:0 auto 0 calc(var(--at) - 3px);width:6px;background:var(--c);pointer-events:none}
 .ba figure>div::before{content:"";position:absolute;z-index:1;top:50%;left:var(--at);width:56px;height:56px;border-radius:50%;background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Cpath d='M23 18v20L12 28zM33 18v20l11-10z' fill='%230a0a0a'/%3E%3C/svg%3E");transform:translate(-50%,-50%);pointer-events:none}
 .ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 .ba figure>div:has(:focus-visible){outline:4px solid var(--c);outline-offset:-4px}
-.ba figcaption{display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;align-items:end;padding:1.4cqw 2.4cqw;background:var(--c);color:#0a0a0a}
+.ba figcaption{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;align-items:end;padding:1.4cqw 2.4cqw;background:var(--c);color:#0a0a0a}
 .ba b{font-size:clamp(24px,3cqw,60px);line-height:1;letter-spacing:-.03em;text-wrap:balance}
 .ba span{font-size:clamp(15px,1.25cqw,23px);line-height:1.25;text-wrap:balance}
-@media(max-width:767px){.ba>div{grid-template-columns:1fr}.ba h2{padding:48px 20px 24px}.ba figcaption{padding:16px 20px}}
+@media(max-width:767px){.ba>div{grid-template-columns:1fr}.ba figure:first-child img{aspect-ratio:1}.ba h2{padding:48px 20px 24px}.ba figcaption{padding:16px 20px}}
 `;
 // a mesma cena antes e depois: arrastar a barra mostra um lado ou o outro
 const pairs = (t) => `<section class="ba" id="${t.html === 'pt-BR' ? 'antes-e-depois' : 'before-after'}">
 <h2>${t.ba.h}</h2>
-<div>${['blocks', 'cube', 'maze', 'waves'].map((id, i) => `<figure style="--c:${['#ea4530', '#f1eec0', '#3aa1d8', '#ea4530'][i]}"><div><img src="/sobre/arte/depois-${id}.webp" alt="${t.ba.after}: ${t.ba.v[i][0]}" width="1000" height="1000" loading="lazy"><img class="old" src="/sobre/arte/antes-${id}.webp" alt="${t.ba.before}" width="1000" height="1000" loading="lazy"><input type="range" min="0" max="100" value="50" aria-label="${t.ba.drag}: ${t.ba.v[i][0]}"></div><figcaption><b>${t.ba.v[i][0]}</b><span>${t.ba.v[i][1]}</span></figcaption></figure>`).join('')}</div>
+<div>${['felt', 'paper', 'knit', 'foil', 'ridge'].map((id, i) => `<figure style="--c:${['#f1eec0', '#ea4530', '#3aa1d8', '#f1eec0', '#ea4530'][i]}"><div><img src="/sobre/arte/depois-${id}.webp" alt="${t.ba.after}: ${t.ba.v[i][0]}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><img class="old" src="/sobre/arte/antes-${id}.webp" alt="${t.ba.before}" width="${i ? 1200 : 2000}" height="${i ? 1200 : 1000}" loading="lazy"><input type="range" min="0" max="100" value="34" aria-label="${t.ba.drag}: ${t.ba.v[i][0]}"></div><figcaption><b>${t.ba.v[i][0]}</b><span>${t.ba.v[i][1]}</span></figcaption></figure>`).join('')}</div>
 </section>
 `;
 // a página: o que é, como funciona, os onze modos, perguntas e contato
