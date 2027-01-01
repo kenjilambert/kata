@@ -28,7 +28,7 @@ export const MAX_RUNGS = 12;
 /** Número: [menor, maior, casa]. Lista: opções. true: liga e desliga. */
 export const OPTS = {
   ...TYPE_OPTS,
-  cover: ['none', 'foot', 'top', 'left', 'leftTop', 'right', 'rightTop', 'low', 'high', 'over', 'overTop'], coverShare: [0, 0.85], coverGap: [0, 0.3], coverVeil: [0, 1], coverFacts: [0, 3, 1], guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
+  cover: ['none', 'foot', 'top', 'left', 'leftTop', 'right', 'rightTop', 'low', 'high', 'over', 'overTop'], coverShare: [0, 0.85], coverGap: [0, 0.3], coverVeil: [0, 1], coverFacts: [0, 3, 1], pins: true, pinsTop: [-1, 12, 1], pinsLow: [0, 12, 1], pinsSize: [0.3, 4], pinsFar: [0, 8], scaleKey: true, guard: true, form: FORMS, strand: ['fan', 'fur', 'burst', 'river', 'knot'], dots: SPECKS, density: [0.05, 3], zoom: [0.4, 6], panX: [-1, 1], panY: [-1, 1], focus: [0, 1], loupes: [0, 4, 1], loupeSize: [0.4, 2.4], zoomIn: [1.5, 24],
   sheer: [0, 5], trail: [0.1, 8], folds: [0, 40], blur: [0, 5], split: [0, 6], shine: [0, 2], tint: [0, 2.5], melt: [0.4, 3], wall: ['bands', 'slant', 'rings'], bands: [0.5, 40], rills: [0, 400], floor: [0, 1], lean: [-2, 2], strands: [0, 400, 1], orbit: true,
   figure: ['mix', ...FIGURES], figBy: ['luck', 'value', 'row', 'col'], figTurn: ['fixed', 'quarter', 'any', 'value'], figSize: [0.1, 2], pull: [0, 5], stretch: ELASTIC_MOVES, tie: true, ground: true,
   area: ['auto', 'world', ...PARTS, ...STATES], proj: PROJECTIONS, globe: ['dots', 'fill', 'spikes', 'routes'], tall: [0, 5], lean: [-90, 90, 1], glow: [0, 4],

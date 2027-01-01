@@ -1,7 +1,7 @@
 // Peças que se esticam e se ligam: o grid elástico, os trilhos, o gel, as
 // órbitas, a torre de anéis, as manchas, os fios e a flor.
 import { kit, shade, hueAt, contour, packed } from './layouts.js';
-import { clothOf, oneOf, tell, sway, luck } from './art.js';
+import { clothOf, oneOf, tell, meanOf, meanTip, sway, luck } from './art.js';
 import { elasticCuts, FIGURES } from '../../core/elastic.js';
 import { figAt, figUsual } from './figs.js';
 
@@ -75,7 +75,7 @@ export function elastic(L) {
     const [a, b, e, g] = [Math.floor((r * D.R) / R), Math.max(Math.floor((r * D.R) / R) + 1, Math.floor(((r + 1) * D.R) / R)), Math.floor((c * D.C) / C), Math.max(Math.floor((c * D.C) / C) + 1, Math.floor(((c + 1) * D.C) / C))];
     let [v, t, n] = [0, 0, 0];
     for (let i = a; i < b; i++) for (let j = e; j < g; j++) if (D.val[i][j] != null) (v += D.val[i][j]), (t += D.tone[i][j]), n++;
-    return n ? { v: v / n, t: t / n, r: a, c: e } : null;
+    return n ? { v: v / n, t: t / n, r: a, c: e, tip: meanTip(L, (r, c) => tell(L, D, r, c), meanOf(D.raw, a, b, e, g), a, b, e, g) } : null;
   };
   const M = Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => box(r, c)));
   if ((R < D.R || C < D.C) && !L.note) L.note = L.lang === 'en' ? 'Each cell is an average' : 'Cada quadro é uma média';
@@ -87,7 +87,7 @@ export function elastic(L) {
   const ys = elasticCuts(R, L.t, { ...how, force: pull * force, weights: lean(M.map((l) => mean(l.map((m) => m?.v)))) });
   const xs = elasticCuts(C, L.t, { ...how, seed: how.seed + 11, force: pull * force, weights: lean(M[0].map((_, c) => mean(M.map((l) => l[c]?.v)))) });
   M.forEach((l, r) => l.forEach((m, c) => {
-    if (m) put(B.x + xs[c] * B.w, B.y + ys[r] * B.h, (xs[c + 1] - xs[c]) * B.w, (ys[r + 1] - ys[r]) * B.h, m.v, m.t, r, c, tell(L, D, m.r, m.c));
+    if (m) put(B.x + xs[c] * B.w, B.y + ys[r] * B.h, (xs[c + 1] - xs[c]) * B.w, (ys[r + 1] - ys[r]) * B.h, m.v, m.t, r, c, m.tip);
   }));
   if (left) M.forEach((_, r) => {
     const h = (ys[r + 1] - ys[r]) * B.h;

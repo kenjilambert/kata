@@ -1,7 +1,7 @@
 // Segunda leva de peças de luz. A conta fica no optics-more.js; aqui o dado vira
 // lugar, tamanho e cor, e ganha nome e dica.
 import { kit, packed } from './layouts.js';
-import { oneOf, luck } from './art.js';
+import { oneOf, luck, meanTip } from './art.js';
 import { fieldOf, room, heads, touch, lit, pack, glow, live, palOf } from './light.js';
 import { gather, fresh } from './swarm.js';
 
@@ -18,7 +18,7 @@ const once = (L, key, make) => {
   if (!box.has(key)) box.size > 8 && box.clear(), box.set(key, make());
   return box.get(key);
 };
-export const turn = (D) => ({ ...D, R: D.C, C: D.R, rows: D.cols, cols: D.rows, val: D.cols.map((_, c) => D.val.map((l) => l[c])), tone: D.cols.map((_, c) => D.tone.map((l) => l[c])), tip: (r, c) => D.tip(c, r) });
+export const turn = (D) => ({ ...D, R: D.C, C: D.R, rows: D.cols, cols: D.rows, val: D.cols.map((_, c) => D.val.map((l) => l[c])), tone: D.cols.map((_, c) => D.tone.map((l) => l[c])), raw: D.cols.map((_, c) => D.raw.map((l) => l[c])), tip: (r, c) => D.tip(c, r) });
 /** Lista de itens com valor, nome e grupo: do maior pro menor. Tabela vira um item por valor. */
 export function items(L, most) {
   const { f, all, C } = gather(L);
@@ -69,7 +69,8 @@ export function iris(L) {
     const by = D.R / 24;
     const was = D;
     const mid = (T) => Array.from({ length: 24 }, (_, i) => was.val[0].map((_, c) => ((a, b) => { let s = 0; for (let r = a; r < b; r++) s += T[r][c] ?? 0; return s / (b - a); })(Math.floor(i * by), Math.max(Math.floor(i * by) + 1, Math.floor((i + 1) * by)))));
-    D = { ...D, R: 24, val: mid(was.val), tone: mid(was.tone), rows: Array.from({ length: 24 }, (_, i) => was.rows[Math.floor(i * by)]), tip: (r, c) => was.tip(Math.floor(r * by), c) };
+    D = { ...D, R: 24, val: mid(was.val), tone: mid(was.tone), rows: Array.from({ length: 24 }, (_, i) => was.rows[Math.floor(i * by)]), raw: mid(was.raw) };
+    D.tip = (r, c) => meanTip(L, was.tip, D.raw[r][c], Math.floor(r * by), Math.max(Math.floor(r * by) + 1, Math.floor((r + 1) * by)), c, c + 1);
     L.note = L.lang === 'en' ? 'Averaged to fit' : 'Em médias, pra caber';
   }
   const { P } = L;

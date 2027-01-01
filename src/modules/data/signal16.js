@@ -226,7 +226,7 @@ export function labwafer(L) {
     const [r, c] = D.near(u, w);
     const v = D.at(u, w) ?? 0;
     // no miolo quase tudo dá certo; perto da borda cai, e fora do disco é zero
-    const q = d > 0.99 ? 0 : clamp((1.24 - d * d * 1.22 * L.o.tall) * (0.62 + 0.5 * v) + (luck(i * 3, j * 7) - 0.5) * 0.85 * L.o.sheer, 0, 0.999);
+    const q = d > 0.99 ? 0 : clamp((1.24 - d * d * 1.22 * L.o.tall) * (0.3 + 0.95 * v) + (luck(i * 3, j * 7) - 0.5) * 0.85 * L.o.sheer, 0, 0.999);
     const n = Math.floor(q * pal.length);
     const tip = tell(L, D, r, c);
     if (rowsIn) { const num = Math.round(q * 13); const [x, y] = at(i + 0.5, j + 0.5); const z = s * 0.085; pixelText((a, b, ww, hh, cc) => rect(a, b, ww, hh, cc, tip), num, x, y - z * 2.5, z, num < 1 ? hex(L, 0) : num < 6 ? red : tint(hex(L, 5), '#ffffff', 0.4), 'c'); continue; }

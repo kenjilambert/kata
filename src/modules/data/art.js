@@ -1,5 +1,6 @@
 // As peças que só o Kata faz: o dado vira trama, conta, fita, globo. Cada valor
 // continua lido na forma, na cor ou no tamanho; nada aqui é enfeite solto.
+import { HOW } from './reads.js';
 import { rawOf } from './frame.js';
 import { kit, step, shade, hueAt, bent, wait, span, smooth } from './layouts.js';
 
@@ -20,6 +21,7 @@ export function clothOf(L, { most = Math.floor(L.P.h / (8 * L.u)), keep = false 
   let rows = f.names;
   let cols = f.series.map((s) => s.name);
   let raw;
+  let who = null;
   if (f.series.length > 1) {
     raw = rows.map((_, r) => f.series.map((s) => s.vals[r]));
   } else {
@@ -53,6 +55,7 @@ export function clothOf(L, { most = Math.floor(L.P.h / (8 * L.u)), keep = false 
       cols = Array.from({ length: c }, () => '');
       raw = Array.from({ length: Math.ceil(v.length / c) }, (_, r) => cols.map((_, i) => v[r * c + i] ?? null));
       rows = raw.map(() => '');
+      who = f.names.map((n) => (f.dated ? L.day(n) : n)); // a lista virou quadro: cada casa guarda o nome dela
     }
   }
   const pt = L.lang !== 'en';
@@ -81,7 +84,8 @@ export function clothOf(L, { most = Math.floor(L.P.h / (8 * L.u)), keep = false 
     L.note = pt ? `Cada linha é a média de ${k}` : `Each row is the average of ${k}`;
   }
   // muito nome sem ordem nenhuma: do maior pro menor, e o desenho aparece
-  if (!f.dated && rows.length > 30 && L.o.sort === 'auto' && rows.some(Boolean)) {
+  if (!f.dated && rows.length > 30 && L.o.sort === 'auto' && rows.some(Boolean) && !rows.every((n) => n !== '' && !Number.isNaN(+n))) {
+    L.mixed = true;
     const t = raw.map((r) => sum(r.map((v) => v || 0)));
     const order = t.map((_, i) => i).sort((a, b) => t[b] - t[a]);
     rows = order.map((i) => rows[i]);
@@ -100,7 +104,9 @@ export function clothOf(L, { most = Math.floor(L.P.h / (8 * L.u)), keep = false 
   const tone = even ? raw.map((r) => r.map((x) => (x == null ? null : place(x)))) : val;
   const cuts = even ? Array.from({ length: L.ramp.length - 1 }, (_, i) => sorted[Math.floor(((i + 1) / L.ramp.length) * sorted.length)]) : null;
   const [R, C] = [rows.length, cols.length];
-  const get = (r, c) => tone[clamp(r, 0, R - 1)][clamp(c, 0, C - 1)];
+  // tamanho, altura e comprimento seguem o valor; a posição na fila só serve pra cor
+  const sized = HOW[L.chart] && HOW[L.chart] !== 'light' ? (HOW[L.chart] === 'size' ? val.map((r) => r.map((x) => (x == null ? null : Math.sqrt(Math.max(0, x))))) : val) : tone; // em tamanho, quem acompanha o valor é a área
+  const get = (r, c) => sized[clamp(r, 0, R - 1)][clamp(c, 0, C - 1)];
   /** Valor em qualquer ponto (0 a 1 em cada lado), passando suave de um pro outro. */
   const at = (x, y, wrap = false) => {
     if (L.o.warp) {
@@ -123,7 +129,7 @@ export function clothOf(L, { most = Math.floor(L.P.h / (8 * L.u)), keep = false 
     add(g(r + 1, c + 1), tx * ty);
     return w > 0.25 ? v / w : null;
   };
-  return { f, rows, cols, raw, val, tone, cuts, R, C, lo, hi, at, get, near: (x, y) => [clamp(Math.floor(y * R), 0, R - 1), clamp(Math.floor(x * C), 0, C - 1)] };
+  return { who, f, rows, cols, raw, val, tone, cuts, R, C, lo, hi, at, get, near: (x, y) => [clamp(Math.floor(y * R), 0, R - 1), clamp(Math.floor(x * C), 0, C - 1)] };
 }
 
 /** Nomes das linhas à esquerda e das colunas embaixo; devolve o miolo. */
@@ -149,7 +155,11 @@ function framed(L, D, k, { left = true, foot = true } = {}) {
   return P;
 }
 // muitos pontos da trama mostram o mesmo dado: escreve uma vez só
-const tell = (L, D, r, c) => ((D.said ||= [])[r * D.C + c] ||= [D.rows[r] || String(r * D.C + c + 1), D.cols[c], L.fmt(D.raw[r][c])]);
+/** Média de um pedaço da tabela: o número e os nomes são os do pedaço, não os do primeiro item dele. */
+export const meanOf = (T, a, b, e, g) => { let [s, n] = [0, 0]; for (let r = a; r < b; r++) for (let c = e; c < g; c++) if (T[r]?.[c] != null) (s += T[r][c]), n++; return n ? s / n : null; };
+export const upTo = (a, b) => (a && b && a !== b ? `${a}–${b}` : a);
+export const meanTip = (L, tip, v, a, b, e, g) => { const [p, q] = [tip(a, e), tip(b - 1, g - 1)]; if (b - a < 2 && g - e < 2) return p; const big = Math.abs(v ?? 0); return [L.mixed && b - a > 1 ? `${p[0]} +${b - a - 1}` : upTo(p[0], q[0]), upTo(p[1], q[1]), L.fmt(v == null ? v : +v.toFixed(big >= 100 ? 0 : big >= 10 ? 1 : 2))]; };
+const tell = (L, D, r, c) => ((D.said ||= [])[r * D.C + c] ||= [D.who?.[r * D.C + c] || D.rows[r] || String(r * D.C + c + 1), D.cols[c], L.fmt(D.raw[r][c])]);
 /** O que o tempo soma ao valor em cada ponto. Volta sempre ao começo. */
 const WAVES = {
   wave: (t, x, y) => Math.sin(TAU * (t - x * 0.9 - y * 0.6)),

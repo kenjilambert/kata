@@ -2,6 +2,10 @@
 import { party, driveway } from './hours.js';
 const text = (name) => ({ name, type: 'text' });
 const num = (name) => ({ name, type: 'num' });
+// medida de apoio: aparece na tabela e na dispersão, mas não se mistura com a principal
+const side = (name) => ({ name, type: 'num', side: true });
+// colunas que são pedaços do mesmo total
+const part = (name) => ({ name, type: 'num', part: true });
 const date = (name) => ({ name, type: 'date' });
 /** "pt~en~1~2" por linha; com um nome só, ele vale nas duas línguas. */
 const list = (s) => s.split('|').map((r) => r.split('~'));
@@ -87,19 +91,19 @@ const country = (code, e, ja) => {
 export const ODDITIES = {
   hens: {
     name: ['Mais galinha que gente', 'More hens than people'], title: ['Mais galinha que gente', 'More hens than people'], sub: ['Galinhas e frangos para cada habitante', 'Hens and chickens for each resident'], source: ['IBGE, 2025 e Censo 2022', 'IBGE, 2025 and 2022 Census'],
-    make: (e) => ({ cols: [text(e ? 'City' : 'Cidade'), num(e ? 'Hens per person' : 'Galinhas por pessoa'), num(e ? 'Hens' : 'Galinhas'), num(e ? 'People' : 'Habitantes')], rows: HENS.map(([n, a, p]) => [n, Math.round(a / p), +a, +p]) }),
+    make: (e) => ({ cols: [text(e ? 'City' : 'Cidade'), num(e ? 'Hens per person' : 'Galinhas por pessoa'), side(e ? 'Hens' : 'Galinhas'), side(e ? 'People' : 'Habitantes')], rows: HENS.map(([n, a, p]) => [n, Math.round(a / p), +a, +p]) }),
   },
   herd: {
     name: ['Mais bicho que gente', 'More animals than people'], title: ['Mais bicho que gente', 'More animals than people'], sub: ['Bichos por habitante, nas três cidades campeãs de cada um', 'Animals per resident, in the top three cities for each'], source: ['IBGE, 2025 e Censo 2022', 'IBGE, 2025 and 2022 Census'],
-    make: (e) => ({ cols: [text(e ? 'City' : 'Cidade'), text(e ? 'Animal' : 'Bicho'), num(e ? 'Per person' : 'Por pessoa'), num(e ? 'Animals' : 'Bichos'), num(e ? 'People' : 'Habitantes')], rows: HERD.flatMap(([pt, en, s]) => list(s).map(([n, a, p]) => [n, e ? en : pt, round(a / p), +a, +p])) }),
+    make: (e) => ({ cols: [text(e ? 'City' : 'Cidade'), text(e ? 'Animal' : 'Bicho'), num(e ? 'Per person' : 'Por pessoa'), side(e ? 'Animals' : 'Bichos'), side(e ? 'People' : 'Habitantes')], rows: HERD.flatMap(([pt, en, s]) => list(s).map(([n, a, p]) => [n, e ? en : pt, round(a / p), +a, +p])) }),
   },
   cattle: {
     name: ['Mais boi que gente', 'More cattle than people'], title: ['Mais boi que gente', 'More cattle than people'], sub: ['Bois para cada habitante, por estado', 'Cattle for each resident, by state'], source: ['IBGE, bois de 2025 e população de 2026', 'IBGE, 2025 cattle and 2026 population'],
-    make: (e) => ({ cols: [text(e ? 'State' : 'Estado'), text('UF'), num(e ? 'Cattle per person' : 'Bois por pessoa'), num(e ? 'Cattle' : 'Bois'), num(e ? 'People' : 'Habitantes')], rows: CATTLE.map(([n, uf, a, p]) => [n, uf, round(a / p, 2), +a, +p]) }),
+    make: (e) => ({ cols: [text(e ? 'State' : 'Estado'), text('UF'), num(e ? 'Cattle per person' : 'Bois por pessoa'), side(e ? 'Cattle' : 'Bois'), side(e ? 'People' : 'Habitantes')], rows: CATTLE.map(([n, uf, a, p]) => [n, uf, round(a / p, 2), +a, +p]) }),
   },
   oops: {
     name: ['Internado por quê', 'In hospital because of what'], title: ['Internado por quê?', 'In hospital because of what?'], sub: ['Internações do SUS em 2025, pela causa registrada', 'Public hospital stays in Brazil in 2025, by recorded cause'], source: ['Ministério da Saúde, SIH/SUS', 'Brazilian Ministry of Health, SIH/SUS'],
-    make: (e) => ({ cols: [text(e ? 'Cause' : 'Causa'), num(e ? 'Hospital stays' : 'Internações'), num(e ? 'Men' : 'Homens'), num(e ? 'Women' : 'Mulheres')], rows: OOPS.map((r) => [r[e], +r[2] + +r[3], +r[2], +r[3]]) }),
+    make: (e) => ({ cols: [text(e ? 'Cause' : 'Causa'), num(e ? 'Hospital stays' : 'Internações'), side(e ? 'Men' : 'Homens'), side(e ? 'Women' : 'Mulheres')], rows: OOPS.map((r) => [r[e], +r[2] + +r[3], +r[2], +r[3]]) }),
   },
   hishers: {
     name: ['Homem ou mulher?', 'Man or woman?'], title: ['Homem ou mulher?', 'Man or woman?'], sub: ['Quem foi internado em 2025 por cada uma destas causas', 'Who ended up in hospital in Brazil in 2025, by recorded cause'], source: ['Ministério da Saúde, SIH/SUS', 'Brazilian Ministry of Health, SIH/SUS'],
@@ -111,11 +115,11 @@ export const ODDITIES = {
   },
   idols: {
     name: ['Nome de famoso', 'Famous first names'], title: ['Nome de famoso', 'Famous first names'], sub: ['Brasileiros com cada nome, pela década em que nasceram', 'Brazilians with each name, by the decade they were born'], source: ['IBGE, Censo 2010', 'IBGE, 2010 Census'],
-    make: (e) => ({ cols: [text(e ? 'Decade' : 'Década'), ...IDOLS.map((r) => num(r[0]))], rows: DECADES.map((d, i) => [e ? `${d}s` : `Anos ${d === 2000 ? d : d - 1900}`, ...IDOLS.map((r) => +r[i + 1])]) }),
+    make: (e) => ({ cols: [text(e ? 'Decade' : 'Década'), ...IDOLS.map((r) => part(r[0]))], rows: DECADES.map((d, i) => [e ? `${d}s` : `Anos ${d === 2000 ? d : d - 1900}`, ...IDOLS.map((r) => +r[i + 1])]) }),
   },
   towns: {
     name: ['Cidades de nome estranho', 'Towns with odd names'], title: ['Eu moro em Anta Gorda', 'I live in Fat Tapir'], sub: ['Habitantes das cidades de nome mais estranho do Brasil', 'People living in the oddest-named towns in Brazil'], source: ['IBGE, Censo 2022', 'IBGE, 2022 Census'],
-    make: (e) => ({ cols: [text(e ? 'Town' : 'Cidade'), ...(e ? [text('In English')] : []), text('UF'), num(e ? 'People' : 'Habitantes'), num(e ? 'Area km²' : 'Área km²')], rows: TOWNS.map(([n, uf, en, p, a]) => [n, ...(e ? [en] : []), uf, +p, +a]) }),
+    make: (e) => ({ cols: [text(e ? 'Town' : 'Cidade'), ...(e ? [text('In English')] : []), text('UF'), num(e ? 'People' : 'Habitantes'), side(e ? 'Area km²' : 'Área km²')], rows: TOWNS.map(([n, uf, en, p, a]) => [n, ...(e ? [en] : []), uf, +p, +a]) }),
   },
   rats: {
     name: ['Ratos em Nova York', 'Rats in New York'], title: ['Hoje tem rato', 'Rats today'], sub: ['Chamados por causa de rato em Nova York, dia a dia em 2025', 'Calls about rats in New York, day by day in 2025'], source: ['NYC Open Data, 311', 'NYC Open Data, 311'],
@@ -123,7 +127,7 @@ export const ODDITIES = {
   },
   squirrels: {
     name: ['Esquilos do Central Park', 'Central Park squirrels'], title: ['3.023 esquilos', '3,023 squirrels'], sub: ['Esquilos vistos em cada hectare do Central Park', 'Squirrels seen in each hectare of Central Park'], source: ['The Squirrel Census, 2018', 'The Squirrel Census, 2018'],
-    make: (e) => ({ cols: [text(e ? 'Row' : 'Faixa'), ...[...'ABCDEFGHI'].map(num)], rows: SQUIRRELS.map((r, i) => [String(i + 1), ...r]) }),
+    make: (e) => ({ cols: [text(e ? 'Row' : 'Faixa'), ...[...'ABCDEFGHI'].map(part)], rows: SQUIRRELS.map((r, i) => [String(i + 1), ...r]) }),
   },
   furs: {
     name: ['O que os esquilos faziam', 'What the squirrels were doing'], title: ['Nem aí pra gente', 'Ignoring people'], sub: ['O que os esquilos do Central Park faziam, pela cor do pelo', 'What Central Park squirrels were doing, by fur color'], source: ['The Squirrel Census, 2018', 'The Squirrel Census, 2018'],
@@ -155,7 +159,7 @@ export const ODDITIES = {
   },
   sheep: {
     name: ['Mais ovelha que gente', 'More sheep than people'], title: ['Mais ovelha que gente', 'More sheep than people'], sub: ['Ovelhas para cada habitante, país por país', 'Sheep for each resident, country by country'], source: ['FAO e Banco Mundial, 2024', 'FAO and World Bank, 2024'],
-    make: (e, ja) => ({ cols: [text(e ? 'Country' : 'País'), text(e ? 'Continent' : 'Continente'), num(e ? 'Sheep per person' : 'Ovelhas por pessoa'), num(e ? 'Sheep' : 'Ovelhas')], rows: SHEEP.split(' ').map((t) => t.split(':')).map(([t, n]) => [country(t.slice(0, 2), e, ja), PARTS[+t[2]][e], +t.slice(3), +n]) }),
+    make: (e, ja) => ({ cols: [text(e ? 'Country' : 'País'), text(e ? 'Continent' : 'Continente'), num(e ? 'Sheep per person' : 'Ovelhas por pessoa'), side(e ? 'Sheep' : 'Ovelhas')], rows: SHEEP.split(' ').map((t) => t.split(':')).map(([t, n]) => [country(t.slice(0, 2), e, ja), PARTS[+t[2]][e], +t.slice(3), +n]) }),
   },
   solitude: {
     name: ['Saindo da Solidão', 'Leaving Loneliness'], title: ['Saindo da Solidão', 'Leaving Loneliness'], sub: ['Distância de Solidão, PE, até cidades de nome estranho', 'Distance from a town called Loneliness to other odd names'], source: ['Calculado com dados do IBGE', 'Worked out with IBGE data'],
@@ -195,7 +199,7 @@ export const ODDITIES = {
   },
   romarios: {
     name: ['Onde moram os Romários', 'Where the Romários live'], title: ['Onde moram os Romários', 'Where the Romários live'], sub: ['Pessoas chamadas Romário a cada 100 mil habitantes, por estado', 'People named Romário for every 100,000 residents, by Brazilian state'], source: ['IBGE, Censo 2010', 'IBGE, 2010 Census'],
-    make: (e) => ({ cols: [text(e ? 'State' : 'Estado'), text('UF'), num(e ? 'Romários per 100,000' : 'Romários por 100 mil'), num('Romários')], rows: ROMARIOS.map(([n, uf, p, t]) => [n, uf, +p, +t]) }),
+    make: (e) => ({ cols: [text(e ? 'State' : 'Estado'), text('UF'), num(e ? 'Romários per 100,000' : 'Romários por 100 mil'), side('Romários')], rows: ROMARIOS.map(([n, uf, p, t]) => [n, uf, +p, +t]) }),
   },
 };
 
@@ -210,6 +214,7 @@ const BEST = {
   pyramid: 'hishers', before: 'hishers', slope: 'hishers', scatter: 'margarine', sunburst: 'herd', flow: 'lost', chord: 'lost', network: 'furs', radar: 'boroughs', rank: 'boroughs',
   pie: 'furs', donut: 'oops', treemap: 'oops', bubbles: 'bigfoot', bars: 'sleep', full: 'sleep', histogram: 'sleep', line: 'idols', river: 'idols', area: 'rats', calendar: 'rats',
   steps: 'giants', picto: 'giants', waffle: 'giants', funnel: 'giants', events: 'pumpkins', number: 'hens', rings: 'hens', columns: 'hotdogs', lollipop: 'towns', heat: 'squirrels',
+  hudDial: 'boroughs', hudKnobs: 'boroughs', hudGlobe: 'partyweek', hudArch: 'boroughs', hudTicks: 'partyweek', hudLevels: 'boroughs', hudDots: 'partyweek', hudKeys: 'boroughs',
 };
 // escolhidos olhando um por um
 const LOOK = {

@@ -1,6 +1,6 @@
 // Peças de luz: a conta fica no optics.js, aqui o dado vira textura e ganha nome.
 import { kit, packed } from './layouts.js';
-import { clothOf, oneOf, tell, luck } from './art.js';
+import { clothOf, oneOf, tell, meanOf, meanTip, luck } from './art.js';
 import { blend } from './mix.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -16,12 +16,12 @@ export function fieldOf(L, { rows = 48, cols = 160 } = {}) {
     if (!ok.length) return null;
     const [lo, hi] = [Math.min(0, ...ok), Math.max(...ok)];
     const rank = [...ok].sort((a, b) => a - b);
-    D = { R: 1, C: v.length, lo: rank[0], hi, rows: [''], cols: o.names, val: [v.map((x) => (x == null ? null : (x - lo) / (hi - lo || 1)))], tone: [v.map((x) => (x == null ? 0 : ok.length > 1 ? rank.indexOf(x) / (ok.length - 1) : 1))], tip: (_, c) => [o.names[c], o.groups?.[c] || '', L.fmt(v[c])], list: o };
+    D = { R: 1, C: v.length, raw: [v], lo: rank[0], hi, rows: [''], cols: o.names, val: [v.map((x) => (x == null ? null : (x - lo) / (hi - lo || 1)))], tone: [v.map((x) => (x == null ? 0 : ok.length > 1 ? rank.indexOf(x) / (ok.length - 1) : 1))], tip: (_, c) => [o.names[c], o.groups?.[c] || '', L.fmt(v[c])], list: o };
   } else {
     const d = clothOf(L, { most: 400 });
     if (!d) return null;
     D = { ...d, tip: (r, c) => tell(L, d, r, c) };
-    if (d.C < 3 && d.R > 3) D = { ...D, R: d.C, C: d.R, rows: d.cols, cols: d.rows, val: d.cols.map((_, c) => d.val.map((l) => l[c])), tone: d.cols.map((_, c) => d.tone.map((l) => l[c])), tip: (r, c) => tell(L, d, c, r) };
+    if (d.C < 3 && d.R > 3) D = { ...D, R: d.C, C: d.R, rows: d.cols, cols: d.rows, val: d.cols.map((_, c) => d.val.map((l) => l[c])), tone: d.cols.map((_, c) => d.tone.map((l) => l[c])), raw: d.cols.map((_, c) => d.raw.map((l) => l[c])), tip: (r, c) => tell(L, d, c, r) };
   }
   const [R, C] = [Math.min(rows, D.R), Math.min(cols, D.C)];
   if (R < D.R || C < D.C) {
@@ -34,7 +34,8 @@ export function fieldOf(L, { rows = 48, cols = 160 } = {}) {
       return n ? s / n : null;
     }));
     const was = D;
-    D = { ...D, R, C, val: ave(D.val), tone: ave(D.tone), rows: a.map(([r]) => was.rows[r]), cols: b.map(([c]) => was.cols[c]), tip: (r, c) => was.tip(a[r][0], b[c][0]) };
+    D = { ...D, R, C, val: ave(D.val), tone: ave(D.tone), rows: a.map(([r]) => was.rows[r]), cols: b.map(([c]) => was.cols[c]), raw: ave(D.raw) };
+    D.tip = (r, c) => meanTip(L, was.tip, D.raw[r][c], ...a[r], ...b[c]);
     L.note = L.lang === 'en' ? 'Averaged to fit' : 'Em médias, pra caber';
   }
   L.scale = { lo: L.fmt(D.lo), hi: L.fmt(D.hi), cuts: null };

@@ -1,6 +1,6 @@
 // Cartazes de dado, quinta parte: luz contínua (pulsos e cenas de calor), a semana
 // em pontos, o cubo de pixels pendurado e a pincelada. Tudo sai da tabela.
-import { tell } from './art.js';
+import { tell, meanOf, upTo } from './art.js';
 import { contour, wait } from './layouts.js';
 import { TAU, clamp, mix, luck, wave, quad } from './signal.js';
 import { hex, full, tint, ease, rough, lump, scale, whole } from './signal7.js';
@@ -18,6 +18,14 @@ const inks = (L, order) => { const p = L.palette?.length ? L.palette : ['#ffffff
 const FORM = [[-0.335, 0.05, 0.3, 0.7, 0, 0.1], [-0.322, 0.12, 0.5, 0.7, 0, 0.7], [-0.306, 0.26, 1.1, 0.6, -0.1, 0.8], [-0.283, 0.55, 0.14, 0.85, 0.16, 0.05], [-0.268, 0.72, 1.2, 0.7, -0.12, 0.7], [-0.242, 0.26, 0.5, 0.75, -0.1, 0.75], [-0.205, 0.17, 1.4, 0.34, 0, 0.22], [-0.17, 0.05, 0.3, 0.8, 0, 0.45], [-0.13, 0.5, 1.2, 0.62, -0.1, 0.1], [-0.11, 0.38, 0.6, 0.7, 0.2, 0.62], [-0.036, 0.78, 0.07, 0.9, 0, 0.85], [0, 1.06, 0.36, 0.95, 0.02, 0.25], [0.036, 0.8, 0.07, 0.92, 0, 0.42], [0.103, 0.44, 0.13, 0.8, 0.03, 0.66], [0.15, 0.27, 1.3, 0.42, 0, 0.2], [0.176, 0.07, 0.5, 0.7, 0, 0.05], [0.232, 0.68, 1.2, 0.62, 0.06, 0.78], [0.25, 0.44, 0.16, 0.8, -0.06, 0], [0.276, 0.22, 1, 0.6, 0.1, 0.6], [0.3, 0.09, 0.5, 0.7, 0, 0.5], [0.318, 0.05, 0.3, 0.7, 0, 0.9]];
 
 // ---- pulsos: lâminas de luz em grupos; a altura é o valor e o foco muda de uma pra outra ----------------------------------------------
+/** Mais itens que lâminas: cada uma leva a média do trecho dela. */
+function lumpOf(i, many, row) {
+  const [a, b] = [Math.floor((i * row.n) / many), Math.max(Math.floor((i * row.n) / many) + 1, Math.floor(((i + 1) * row.n) / many))];
+  let [v, t] = [0, 0];
+  for (let j = a; j < b; j++) (v += row.q[j]), (t += row.raw[j]);
+  const [from, to] = [row.tip(a), row.tip(b - 1)];
+  return { v: v / (b - a), tip: b - a > 1 ? [upTo(from[0], to[0]), '', row.say(t / (b - a))] : from };
+}
 export function pulses(L) {
   const S = page(L, { most: 40 });
   if (!S) return;
@@ -30,6 +38,15 @@ export function pulses(L) {
   const bg = [1, 3, 5].map((i) => parseInt(L.ground.slice(i, i + 2), 16));
   const T0 = (L.t ?? 0) * TAU;
   const [gw, gh] = [P.w / C, P.h / R];
+  // uma lâmina por item: a altura dela é o valor
+  const row = rowOf(L, D, D.R > D.C);
+  const many = clamp(Math.round(L.o.pieces), 5, 70);
+  const blade = (i, g) => {
+    if (G === 1) return row.n >= many ? lumpOf(i, many, row) : { v: row.q[Math.floor(((i + 0.5) / many) * row.n)], tip: row.tip(Math.floor(((i + 0.5) / many) * row.n)) };
+    const c = Math.floor(((i + 0.5) / many) * D.C); const [a, b] = [Math.floor((g * D.R) / G), Math.max(Math.floor((g * D.R) / G) + 1, Math.floor(((g + 1) * D.R) / G))];
+    const v = meanOf(D.raw, a, b, c, c + 1);
+    return { v: clamp((v ?? 0) / (D.hi || 1), 0, 1), tip: [String(D.who?.[a * D.C + c] || D.cols[c] || c + 1), upTo(D.rows[a], D.rows[b - 1]), L.fmt(v == null ? v : +v.toFixed(Math.abs(v) >= 100 ? 0 : 1))] };
+  };
   for (let g = 0; g < G; g++) {
     const pad = G > 1 ? Math.min(gw, gh) * 0.05 : 0;
     const B = { x: P.x + (g % C) * gw + pad, y: P.y + Math.floor(g / C) * gh + pad, w: gw - pad * 2, h: gh - pad * 2 };
@@ -41,10 +58,10 @@ export function pulses(L) {
       const q = N > 1 ? (i / (N - 1)) * (FORM.length - 1) : 10;
       const [a, b] = [FORM[Math.floor(q)], FORM[Math.min(FORM.length - 1, Math.floor(q) + 1)]]; const f = q % 1; const near = FORM[Math.round(q)];
       const x = mix(a[0], b[0], f); const t = clamp((x + 0.34) / 0.68, 0, 0.999); const side = Math.abs(x) > 0.2 ? L.o.bend : 1;
-      const v = clamp(D.at(t, (g + 0.5) / G, true) ?? 0, 0, 1);
-      const h = clamp(mix(a[1], b[1], f) * side * (0.55 + 0.45 * v) * 0.52 * L.o.tall * (1 + 0.1 * wave(L, luck(i, 5))), 0.004, 0.62);
+      const { v, tip } = blade(i, g);
+      const h = clamp((0.06 + 0.94 * v) * side * 0.5 * L.o.tall * (1 + 0.1 * wave(L, luck(i, 5))), 0.004, 0.62);
       const w = (h * (0.165 + 0.3 * Math.exp(-h * 14)) * L.o.weight * (0.9 + 0.2 * luck(i, g + 8))) / ratio;
-      blades.push({ x: x * (1 + 0.1 * (luck(i, g + 30) - 0.5)) + 0.5, y: 0.5 + near[4] * h, w, h, blur: near[2] * L.o.blur, hue: near[5] + 0.3 * (luck(i, g + 15) - 0.5), see: near[3], t });
+      blades.push({ x: x * (1 + 0.1 * (luck(i, g + 30) - 0.5)) + 0.5, y: 0.5 + near[4] * h, w, h, blur: near[2] * L.o.blur, hue: near[5] + 0.3 * (luck(i, g + 15) - 0.5), see: near[3], t, tip });
     }
     blades.sort((a, b) => b.blur - a.blur);
     const tint3 = (q, out) => { const z = (((q % 1) + 1) % 1) * 255.9; const j = Math.floor(z); const f = z - j; for (let e = 0; e < 3; e++) out[e] = ring[j * 3 + e] * (1 - f) + ring[j * 3 + 3 + e] * f; };
@@ -83,12 +100,25 @@ export function pulses(L) {
     const over = G > 1 ? Math.min(pad * 1.4, B.h * 0.14) : 0;
     L.push({ k: 'field', x: B.x, y: B.y - over, w: B.w, h: B.h + over * 2, px: G > 1 ? 620 : 1000, fill, solid: true, c: colors[0] });
     if (G > 1) L.push({ k: 'line', p: [[B.x, B.y], [B.x + B.w, B.y], [B.x + B.w, B.y + B.h], [B.x, B.y + B.h], [B.x, B.y]], w: 0.8 * L.u, c: 'fg', ...solid, see: 0.18 });
-    for (const b of blades) if (b.h > 0.03) L.push({ k: 'rect', x: B.x + (b.x - b.w) * B.w, y: B.y + (b.y - b.h) * B.h, w: b.w * 2 * B.w, h: b.h * 2 * B.h, c: 'bg', see: 0, ghost: true, tip: tell(L, D, ...D.near(clamp(b.t, 0, 0.999), (g + 0.5) / G)) });
+    for (const b of blades) if (b.h > 0.03) L.push({ k: 'rect', x: B.x + (b.x - b.w) * B.w, y: B.y + (b.y - b.h) * B.h, w: b.w * 2 * B.w, h: b.h * 2 * B.h, c: 'bg', see: 0, ghost: true, tip: b.tip });
     if (L.o.axis) { const T = Math.min(k.T * 0.75, B.h * 0.09); const t = String(D.rows[D.near(0.5, (g + 0.5) / G)[0]] || ''); if (t) k.text(B.x + T * 0.8, B.y + T * 1.6, k.fit(t, B.w * 0.4, T, 500), { s: T, w: 500, c: 'fg' }); }
   }
 }
 
 // ---- cenas de calor: seis desenhos de luz, cada um uma leitura diferente da tabela --------------------------------------------------------
+/** A tabela numa fila só: a média de cada coluna, ou de cada linha quando quase não há coluna. */
+export function rowOf(L, D, down = D.C < 3) {
+  // lista solta: cada item é um ponto, na ordem dela
+  const list = D.who && D.who.length <= 400 ? D.who : null;
+  const n = list ? list.length : down ? D.R : D.C;
+  const raw = Array.from({ length: n }, (_, i) => (list ? D.raw[Math.floor(i / D.C)][i % D.C] : down ? meanOf(D.raw, i, i + 1, 0, D.C) : meanOf(D.raw, 0, D.R, i, i + 1)) ?? 0);
+  const [lo, hi] = [Math.min(0, ...raw), Math.max(...raw)];
+  const q = raw.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 1));
+  const at = (x) => { const u = clamp(x * n - 0.5, 0, n - 1); const i = Math.floor(u); return mix(q[i], q[Math.min(n - 1, i + 1)], u - i); };
+  const smooth = (x) => { let [t, z] = [0, 0]; for (let i = -3; i <= 3; i++) { const w = Math.exp(-(i * i) / 4); t += w * at(x + (i * 0.35) / n); z += w; } return t / z; };
+  const round = (v) => +v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
+  return { n, q, at, smooth, raw, say: (v) => L.fmt(round(v)), tip: (i) => [String((list || (down ? D.rows : D.cols))[i] || i + 1), '', L.fmt(!list && (down ? D.C : D.R) > 1 ? round(raw[i]) : raw[i])] };
+}
 // ordem da paleta: 0 quente, 1 laranja, 2 claro, 3 azul, 4 roxo, 5 escuro
 const SCENES = {
   dots(L, D, B) {
@@ -97,10 +127,10 @@ const SCENES = {
     const at = new Float32Array(W * (R + 4));
     for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
       const [a, b] = [Math.abs(i - (C - 1) / 2) / (C / 2), Math.abs(j - (R - 1) / 2) / (R / 2)];
-      const v = D.at(clamp(a, 0, 0.999), clamp(b, 0, 0.999), true) ?? 0;
+      const v = D.at((i + 0.5) / C, (j + 0.5) / R, true) ?? 0;
       // três ilhas em cima e embaixo, duas colunas no meio, o resto quase apagado
       const isle = Math.max(1.15 * Math.exp(-((a / 0.33) ** 2.6) - (Math.abs(b - 0.76 + 0.35 * (a - 0.18) ** 2) / 0.33) ** 2), 0.72 * Math.exp(-(((a - 0.8) / 0.17) ** 2) - ((b - 0.74) / 0.3) ** 2), 0.72 * Math.exp(-(((a - 0.45) / 0.06) ** 2) - (b / 0.32) ** 4));
-      at[(j + 2) * W + i + 2] = clamp(isle * (0.55 + 0.75 * v) * (0.72 + 0.5 * luck(Math.round(a * 20), Math.round(b * 13))) + 0.03 * wave(L, a + b), 0.07, 1);
+      at[(j + 2) * W + i + 2] = clamp((0.94 + 0.08 * isle) * 1.04 * v ** 1.25 * (0.97 + 0.06 * luck(Math.round(a * 20), Math.round(b * 13))) + 0.03 * wave(L, a + b), 0.07, 1);
     }
     return { order: [0, 0, 1, 2, 2, 3, 4, 5], px: 520, at: (x, y) => {
       const [gx, gy] = [x * C - 0.5, y * R - 0.5]; const [i0, j0] = [Math.round(gx), Math.round(gy)]; let halo = 1; let core = 0;
@@ -113,10 +143,11 @@ const SCENES = {
     } };
   },
   line(L, D, B) {
-    const at = (x) => { const v = soft(D, x, 0.5); return 0.82 - 0.6 * (0.2 * v + 0.8 * x ** 1.5) + 0.16 * (rough(x * 5.5, 1, 5) - 0.5) * (0.5 + 0.6 * x) + 0.05 * (rough(x * 26, 2, 9) - 0.5) + 0.012 * wave(L, x); };
+    const row = rowOf(L, D);
+    const at = (x) => 0.86 - 0.66 * row.smooth(x) + 0.025 * (rough(x * 26, 2, 9) - 0.5) + 0.012 * wave(L, x);
     const N = 640; const ys = Float32Array.from({ length: N + 1 }, (_, i) => at(i / N));
     const [red, amber, pale, , , night] = inks(L, [0, 1, 2, 3, 4, 5]);
-    return { ramp: [night, tint(red, night, 0.35), red, amber, pale, tint(pale, night, 0.45), tint(night, pale, 0.08), night], px: 700, at: (x, y) => {
+    return { spots: row.q.map((_, i) => [(i + 0.5) / row.n, at((i + 0.5) / row.n), row.tip(i)]), names: (i, n) => row.tip(Math.floor(((i + 0.5) / n) * row.n))[0], ramp: [night, tint(red, night, 0.35), red, amber, pale, tint(pale, night, 0.45), tint(night, pale, 0.08), night], px: 700, at: (x, y) => {
       const q = x * N; const i = Math.floor(q); const l = mix(ys[i], ys[Math.min(N, i + 1)], q - i); const d = y - l; const big = 0.16 + 1.1 * x ** 1.4;
       if (d < 0) return clamp(0.26 * Math.exp((d * 30) / big) + 0.34 * Math.exp((d * 260) / (0.4 + big)), 0, 0.57);
       const hot = 0.3 * Math.exp((-d * 30) / big) + 0.29 * Math.exp((-d * 7.5) / big);
@@ -125,10 +156,9 @@ const SCENES = {
     } };
   },
   tide(L, D, B) {
-    const N = 480; const v = (x) => soft(D, x, 0.3) - 0.5;
-    // desce fundo, volta e assenta: os quatro pontos vêm da leitura
-    const knots = [[-0.03, -0.35], [0.075, 0.86 + 0.3 * v(0.1)], [0.175, 0.2 - 0.3 * v(0.3)], [0.62, 0.35 - 0.3 * v(0.6)], [1.03, 0.35 - 0.26 * v(0.95)]];
-    const ys = Float32Array.from({ length: N + 1 }, (_, q) => { const x = q / N; const j = Math.max(0, knots.findIndex((k, z) => z && x <= k[0]) - 1); const [a, b] = [knots[j], knots[j + 1]]; const t = clamp((x - a[0]) / (b[0] - a[0]), 0, 1); return mix(a[1], b[1], j === 2 ? 1 - (1 - t) ** 2.6 * (1 + 1.6 * t) : (1 - Math.cos(t * Math.PI)) / 2) + 0.012 * wave(L, x) * (1 - x); });
+    const N = 480; const row = rowOf(L, D);
+    // a linha é a leitura: alto é em cima
+    const ys = Float32Array.from({ length: N + 1 }, (_, q) => 0.84 - 0.62 * row.smooth(q / N) + 0.012 * wave(L, q / N) * (1 - q / N));
     const ratio = B.w / B.h;
     const [red, amber, pale, blue, purple, night] = inks(L, [0, 1, 2, 3, 4, 5]);
     const wine = tint(red, night, 0.62);
@@ -143,7 +173,7 @@ const SCENES = {
     const G = 72; const grid = new Float32Array((G + 1) ** 2);
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) grid[j * (G + 1) + i] = gap(i / G, j / G, 0, N, 8);
     const far0 = (x, y) => { const [u, v] = [clamp(x, 0, 0.9999) * G, clamp(y, 0, 0.9999) * G]; const [i, j] = [Math.floor(u), Math.floor(v)]; const o = j * (G + 1) + i; return mix(mix(grid[o], grid[o + 1], u - i), mix(grid[o + G + 1], grid[o + G + 2], u - i), v - j); };
-    return { ramp: [red, tint(red, amber, 0.5), amber, pale, blue, purple, wine, tint(wine, night, 0.4)], px: 560, at: (x, y) => {
+    return { spots: row.q.map((_, i) => [(i + 0.5) / row.n, ys[Math.round(((i + 0.5) / row.n) * N)], row.tip(i)]), names: (i, n) => row.tip(Math.floor(((i + 0.5) / n) * row.n))[0], ramp: [red, tint(red, amber, 0.5), amber, pale, blue, purple, wine, tint(wine, night, 0.4)], px: 560, at: (x, y) => {
       const i = clamp(Math.round(x * N), 0, N);
       // longe da linha a distância muda devagar: lê da grade. Perto, mede de verdade.
       let d = far0(x, y);
@@ -157,32 +187,35 @@ const SCENES = {
   },
   roads(L, D, B) {
     const ratio = B.w / B.h;
-    const fam = (m, n, sd, from) => Array.from({ length: n }, (_, i) => { const v = D.at((i + 0.5) / n, sd / 10) ?? 0; return { m, c: from + (i / n) * 2.05 + 0.1 * (luck(i, sd) - 0.5), v, from: luck(i, sd + 3) * 0.55 - 0.15, twin: luck(i, sd + 5) < 0.55 ? 0.035 + 0.03 * luck(i, sd + 6) : 0 }; });
+    const row = rowOf(L, D); let turnOf = 0;
+    const fam = (m, n, sd, from) => Array.from({ length: n }, (_, i) => { const at = Math.floor(((turnOf++ + 0.5) / 15) * row.n); const v = row.q[at]; return { m, at, c: from + (i / n) * 2.05 + 0.1 * (luck(i, sd) - 0.5), v, from: luck(i, sd + 3) * 0.55 - 0.15, twin: luck(i, sd + 5) < 0.55 ? 0.035 + 0.03 * luck(i, sd + 6) : 0 }; });
     const lines = [...fam(0.56, 9, 3, -0.95), ...fam(-0.6, 6, 7, 0.32)];
     const norm = lines.map((l) => 1 / Math.hypot(1, l.m));
     const [red, amber, pale, blue, , night] = inks(L, [0, 1, 2, 3, 4, 5]);
-    return { ramp: [night, tint(red, night, 0.72), tint(red, night, 0.15), red, tint(red, pale, 0.62), tint(pale, blue, 0.35), tint(pale, '#ffffff', 0.35)], px: 700, at: (x, y) => {
+    const spot = (l) => { for (const x of [0.5, 0.35, 0.65, 0.2, 0.8]) { const y = l.m * x * ratio * 0.62 + l.c; if (y > 0.04 && y < 0.96) return [x, y, row.tip(l.at)]; } return null; };
+    return { spots: lines.map(spot).filter(Boolean), ramp: [night, tint(red, night, 0.72), tint(red, night, 0.15), red, tint(red, pale, 0.62), tint(pale, blue, 0.35), tint(pale, '#ffffff', 0.35)], px: 700, at: (x, y) => {
       let g = 0; let haze = 0; const warm = step(0.35, 1.25, x * 0.75 + y * 0.6);
-      lines.forEach((l, i) => { const d0 = Math.abs(y - l.m * x * ratio * 0.62 - l.c) * norm[i]; const d = l.twin ? Math.min(d0, Math.abs(y - l.m * x * ratio * 0.62 - l.c - l.twin) * norm[i]) : d0; const run = step(l.from - 0.1, l.from + 0.4, l.m > 0 ? x : 1 - Math.abs(x - 0.6)) * (0.25 + 0.75 * l.v) * (1 + 0.14 * wave(L, l.c)); g = Math.max(g, run * (0.62 * Math.exp(-d * 190) + 0.4 * Math.exp(-d * 42))); haze += run * Math.exp(-d * 15) * (0.03 + 0.1 * warm); });
+      lines.forEach((l, i) => { const d0 = Math.abs(y - l.m * x * ratio * 0.62 - l.c) * norm[i]; const d = l.twin ? Math.min(d0, Math.abs(y - l.m * x * ratio * 0.62 - l.c - l.twin) * norm[i]) : d0; const run = step(l.from - 0.1, l.from + 0.4, l.m > 0 ? x : 1 - Math.abs(x - 0.6)) * (0.08 + 0.92 * l.v) * (1 + 0.14 * wave(L, l.c)); g = Math.max(g, run * (0.62 * Math.exp(-d * 190) + 0.4 * Math.exp(-d * 42))); haze += run * Math.exp(-d * 15) * (0.03 + 0.1 * warm); });
       return clamp(0.02 + g * (0.68 + 0.4 * warm) + haze * 0.8 + 0.5 * step(0.62, 1.15, x * 0.62 + y * 0.6) ** 1.6 * (0.7 + 0.5 * rough(x * 3, y * 3, 4)), 0, 1);
     } };
   },
   globe(L, D, B) {
     const v = clamp(D.at(0.5, 0.5) ?? 0.5, 0, 1); const ratio = B.w / B.h; const r0 = 0.5 + 0.08 * v; const spin = (L.t ?? 0) * TAU; const [cx, cy] = [0.5 * ratio, 0.4];
     const [red, amber, pale, blue, , night] = inks(L, [0, 1, 2, 3, 4, 5]);
-    return { ramp: [tint(blue, night, 0.42), tint(blue, night, 0.12), tint(blue, pale, 0.3), tint(blue, pale, 0.65), pale, amber, red, tint(red, night, 0.25), tint(red, night, 0.75), night], px: 620, at: (x, y) => {
+    const spots = []; for (let i = 0; i < D.R && i < 60; i++) for (let j = 0; j < D.C && j < 60; j++) { const [R, C] = [Math.floor(((i + 0.5) / Math.min(60, D.R)) * D.R), Math.floor(((j + 0.5) / Math.min(60, D.C)) * D.C)]; const b = ((R + 0.5) / D.R) * 2 - 1; const a = Math.sin(((C + 0.5) / D.C - 0.5) * Math.PI) * Math.sqrt(1 - b * b); const [x, y] = [(cx + a * r0) / ratio, cy + b * r0]; if (x > 0.03 && x < 0.97 && y > 0.02 && y < 0.98) spots.push([x, y, tell(L, D, R, C)]); }
+    return { spots, ramp: [tint(blue, night, 0.42), tint(blue, night, 0.12), tint(blue, pale, 0.3), tint(blue, pale, 0.65), pale, amber, red, tint(red, night, 0.25), tint(red, night, 0.75), night], px: 620, at: (x, y) => {
       const [a, b] = [(x * ratio - cx) / r0, (y - cy) / r0]; const r = Math.hypot(a, b); const low = step(-0.3, 0.95, b / Math.max(1, r));
-      if (r < 1) { const z = Math.sqrt(1 - r * r); const lon = Math.atan2(a, z); const [sx, sy] = [2.6 * lon + 5 + 0.5 * Math.sin(spin), 3.1 * b + 4]; const val = soft(D, (lon / Math.PI + 1) / 2, (b + 1) / 2); const n = 0.75 * rough(sx, sy, 11) + 0.25 * rough(sx * 3.1, sy * 2.7, 4) + 0.12 * (val - 0.5); const land = 0.6 * step(0.52, 0.55, n); const rim = step(0.62 - 0.1 * low, 1, r) ** 1.7; return clamp(0.04 + 0.1 * r * r + 0.13 * land * (0.4 + 0.6 * z) + 0.05 * step(0.58, 0.6, n) + rim * (0.18 + 0.36 * low), 0, 0.62); }
+      if (r < 1) { const z = Math.sqrt(1 - r * r); const lon = Math.atan2(a, z); const [sx, sy] = [2.6 * lon + 5 + 0.5 * Math.sin(spin), 3.1 * b + 4]; const val = soft(D, lon / Math.PI + 0.5, (b + 1) / 2); const n = 0.3 * rough(sx, sy, 11) + 0.12 * rough(sx * 3.1, sy * 2.7, 4) + 0.62 * val; const land = 0.6 * step(0.52, 0.55, n); const rim = step(0.62 - 0.1 * low, 1, r) ** 1.7; return clamp(0.04 + 0.1 * r * r + 0.13 * land * (0.4 + 0.6 * z) + 0.05 * step(0.58, 0.6, n) + rim * (0.18 + 0.36 * low), 0, 0.62); }
       const far = (r - 1) * (11 - 8.2 * low * step(0.55, 1, y)); return clamp(0.62 + 0.38 * (1 - Math.exp(-far)) * 1.04 + (1 - low) * 0.3, 0, 1);
     } };
   },
   stack(L, D, B) {
-    const ratio = B.w / B.h; const n = clamp(Math.round(L.o.levels), 2, 7); const at = Array.from({ length: n }, (_, i) => soft(D, (i + 0.5) / n, 0.5)); const H = 0.92 / (n + 0.1);
-    const bowls = at.map((v, i) => ({ y: 0.2 + H * i, r: (0.17 + 0.09 * i) * (0.8 + 0.4 * v) * (1 + 0.02 * wave(L, i / n)), h: H * (i ? 0.66 : 0.8) }));
+    const ratio = B.w / B.h; const n = clamp(Math.round(L.o.levels), 2, 7); const row = rowOf(L, D); const lot = (i) => [Math.floor((i * row.n) / n), Math.max(Math.floor((i * row.n) / n) + 1, Math.floor(((i + 1) * row.n) / n))]; const sums = Array.from({ length: n }, (_, i) => { const [a, b] = lot(i); let t = 0; for (let j = a; j < b; j++) t += row.raw[Math.min(j, row.n - 1)]; return t / (b - a); }); const most = Math.max(...sums, 1e-9); const at = sums.map((v) => clamp(v / most, 0, 1)); const H = 0.92 / (n + 0.1);
+    const bowls = at.map((v, i) => ({ y: 0.2 + H * i, r: (0.1 + 0.36 * v) * (1 + 0.02 * wave(L, i / n)), h: H * (i ? 0.66 : 0.8) }));
     const head = { y: 0.145, r: 0.062 };
     const [red, amber, pale, blue, purple, night] = inks(L, [0, 1, 2, 3, 4, 5]);
     const olive = tint(night, pale, 0.18);
-    return { ramp: [olive, olive, red, tint(red, amber, 0.6), amber, pale, tint(pale, blue, 0.35), blue, purple, tint(purple, night, 0.3)], px: 620, at: (x, y) => {
+    return { spots: sums.map((v, i) => { const [a, b] = lot(i); return [0.5, bowls[i].y + bowls[i].h * 0.45, [upTo(row.tip(a)[0], row.tip(Math.min(b, row.n) - 1)[0]), '', L.fmt(+v.toFixed(v >= 100 ? 0 : 1))]]; }), ramp: [olive, olive, red, tint(red, amber, 0.6), amber, pale, tint(pale, blue, 0.35), blue, purple, tint(purple, night, 0.3)], px: 620, at: (x, y) => {
       const a = Math.abs(x - 0.5) * ratio;
       const sky = 0.55 + 0.05 * y + 0.4 * Math.exp(-(((a / 0.5) ** 2) + ((y + 0.02) / 0.42) ** 2) * 1.15);
       let g = 0; let inside = -9;
@@ -218,9 +251,10 @@ const heat = (kind) => (L) => {
   const { D, P, k } = S;
   const scene = SCENES[kind](L, D, P);
   L.push({ k: 'field', ...P, px: scene.px * 1.3, at: heatLens(L, scene.at, P.w / P.h), ramp: scene.ramp || inks(L, scene.order), solid: true, c: inks(L, [0])[0] });
-  const [C, R] = [Math.min(16, D.C), Math.min(10, D.R)];
-  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) L.push({ k: 'rect', x: P.x + (c / C) * P.w, y: P.y + (r / R) * P.h, w: P.w / C, h: P.h / R, c: 'bg', see: 0, ghost: true, tip: tell(L, D, ...D.near((c + 0.5) / C, (r + 0.5) / R)) });
-  if (L.o.axis) { const T = k.T * 0.9; const n = Math.min(6, D.C); for (let i = 0; i < n; i++) { const t = String(D.cols[D.near((i + 0.5) / n, 0.5)[1]] || ''); if (t) k.text(P.x + ((i + 0.5) / n) * P.w, P.y + P.h - T * 0.9, k.fit(t, P.w / n - T, T, 600), { s: T, w: 600, al: 'c', c: '#ffffff' }); } }
+  const [C, R] = [Math.min(kind === 'dots' ? 20 : 16, D.C), Math.min(kind === 'dots' ? 48 : 10, D.R)];
+  if (scene.spots) { const w = P.w / Math.max(8, scene.spots.length); for (const [x, y, tip] of scene.spots) L.push({ k: 'rect', x: P.x + x * P.w - w / 2, y: P.y + y * P.h - 12 * L.u, w, h: 24 * L.u, c: 'bg', see: 0, ghost: true, tip }); }
+  else for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) L.push({ k: 'rect', x: P.x + (c / C) * P.w, y: P.y + (r / R) * P.h, w: P.w / C, h: P.h / R, c: 'bg', see: 0, ghost: true, tip: tell(L, D, ...D.near((c + 0.5) / C, (r + 0.5) / R)) });
+  if (L.o.axis) { const T = k.T * 0.9; const n = Math.min(6, scene.names ? scene.spots.length : D.C); for (let i = 0; i < n; i++) { const t = String(scene.names?.(i, n) ?? D.cols[D.near((i + 0.5) / n, 0.5)[1]] ?? ''); if (t) k.text(P.x + ((i + 0.5) / n) * P.w, P.y + P.h - T * 0.9, k.fit(t, P.w / n - T, T, 600), { s: T, w: 600, al: 'c', c: '#ffffff' }); } }
 };
 export const heatdots = heat('dots');
 export const heatline = heat('line');

@@ -68,6 +68,7 @@ import { SETS as GLYPH_SETS } from './art.js';
 import { SAMPLES, sampleTable } from './samples.js';
 import { ODDITIES, funOf, funOfLooks } from './oddities.js';
 import { openTable, writeTable, readText, readFile, MAX_ROWS } from './parse.js';
+import { HOW } from './reads.js';
 import { rolesOf, frameOf, areaOfTime } from './frame.js';
 import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.js';
 import { draw, inks } from './draw.js';
@@ -1671,10 +1672,18 @@ export const dataModule = {
       if (mine.length) els.push(createButton({ label: tl('restore'), onClick: () => { history.record(); for (const k of mine) delete S.edits[k]; pickText(null); buildSidebar(); update(); } }).el);
       return els;
     }
+    function pinEls() {
+      return [
+        whole('pinsTop', tl('pinsTop'), (v) => (v < 0 ? tl('auto') : String(v))),
+        whole('pinsLow', tl('pinsLow')),
+        slide('pinsSize', tl('pinsSize')),
+        slide('pinsFar', tl('pinsFar')),
+      ].map((x) => x.el || x);
+    }
     function numberEls() {
       const els = [wordSwitch('tags')];
       const show = (k, name, redo) => (alive(k) ? [flip(k, tl(name), redo)] : []);
-      if (S.tags) els.push(...show('values', 'showValues', true), ...show('axis', 'showAxis'), ...show('legend', 'showLegend'), fitNote(), ...show('short', 'short'), tabs(tl('decimals'), opt('decimals'), D.OPTS.decimals.map((v) => ({ value: v, label: v === 'auto' ? tl('auto') : v })), (v) => (history.record(), set('decimals', v))));
+      if (S.tags) els.push(...show('values', 'showValues', true), ...show('axis', 'showAxis'), ...show('legend', 'showLegend'), ...(opt('legend') && HOW[S.chart] ? [flip('scaleKey', tl('scaleKey'))] : []), fitNote(), flip('pins', tl('pins'), true), ...(opt('pins') ? pinEls() : []), ...show('short', 'short'), tabs(tl('decimals'), opt('decimals'), D.OPTS.decimals.map((v) => ({ value: v, label: v === 'auto' ? tl('auto') : v })), (v) => (history.record(), set('decimals', v))));
       if (S.tags) els.push(createButton({ label: tl('toFonts'), onClick: () => ((open.text = 'name'), openTab('da-fonts')) }).el);
       return [...els, make('div', 'da-two', field('prefix', tl('prefix'), 12), field('suffix', tl('suffix'), 12))];
     }

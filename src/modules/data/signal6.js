@@ -291,7 +291,7 @@ export function scanbox(L) {
     const len = (0.004 + 0.05 * luck(i, 5) ** 3) * (1 + d);
     const j = (luck(i, 6) - 0.5) * 0.03;
     // o chão curvo, a parede do fundo e a coluna que sobe onde o valor é alto
-    if (kind < 0.62) { const h = 0.06 + 0.5 * (1 - v) ** 3 + 0.2 * (1 - u) ** 4 + j + 0.05 * d; cast(u, v, h, d * 0.62, len, tip); }
+    if (kind < 0.62) { const h = clamp(0.04 + 0.16 * (1 - v) ** 3 + 0.06 * (1 - u) ** 4 + j + 0.66 * d * L.o.tall, 0, 0.97); cast(u, v, h, d * 0.62, len, tip); }
     else if (kind < 0.8) cast(u, 0.03 + Math.abs(j), 0.12 + 0.86 * v, d * 0.42, len, tip);
     else { const r = 0.05 * luck(i, 7); const a = luck(i, 8) * TAU; const best = d ** 1.6; cast(clamp(u * 0.25 + 0.05 + Math.cos(a) * r, 0, 1), clamp(0.5 + v * 0.36 + Math.sin(a) * r, 0, 1), 0.12 + 0.55 * luck(i, 9) * best * L.o.tall, clamp(0.45 + 0.6 * best, 0, 1), len * 0.6, tip); }
   }

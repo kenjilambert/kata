@@ -366,6 +366,8 @@ export function plates(L) {
     const a = Math.atan2(dy, dx);
     const [ex, ey] = [Math.cos(a) * long, Math.sin(a) * long];
     const half = s * 0.33 * (0.7 + 0.35 * far);
+    // com título na imagem, a placa não passa por cima do texto
+    if ((P.y + P.h < L.H * 0.9 && Math.max(y, y + ey) + half > P.y + P.h * 1.02) || (P.y > L.H * 0.1 && Math.min(y, y + ey) - half < P.y - P.h * 0.02)) continue;
     const M = 12;
     for (let i = 0; i < M; i++) {
       const [t0, t1] = [i / M, (i + 1) / M + (i < M - 1 ? 0.04 : 0)];

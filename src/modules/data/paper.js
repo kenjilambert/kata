@@ -1,7 +1,7 @@
 // Peças de papel: leque, dobra, cata-vento, trança, colagem rasgada, canto virado,
 // quilling e kirigami. Tudo é forma chapada com sombra: sai igual em SVG.
 import { kit, shade, packed, squares } from './layouts.js';
-import { clothOf, oneOf, tell, sway, luck } from './art.js';
+import { clothOf, oneOf, tell, meanOf, meanTip, sway, luck } from './art.js';
 import { elasticCuts, FIGURES } from '../../core/elastic.js';
 import { figAt } from './figs.js';
 import { blend } from './mix.js';
@@ -86,7 +86,7 @@ function cells(L, { size = 1, ratio = 1, even = false } = {}) {
     const [[a, b], [e, g]] = [cut(r, R, D.R), cut(c, C, D.C)];
     let [v, t, n] = [0, 0, 0];
     for (let i = a; i < b; i++) for (let j = e; j < g; j++) if (D.val[i][j] != null) (v += D.val[i][j]), (t += D.tone[i][j]), n++;
-    return n ? { v: v / n, t: t / n, r: a, c: e } : null;
+    return n ? { v: v / n, t: t / n, r: a, c: e, tip: meanTip(L, (r, c) => tell(L, D, r, c), meanOf(D.raw, a, b, e, g), a, b, e, g) } : null;
   }));
   if ((R < D.R || C < D.C) && !L.note) L.note = L.lang === 'en' ? 'Each cell is an average' : 'Cada quadro é uma média';
   if (L.o.axis && D.cols.some(Boolean)) B.h -= k.T * 1.6;
@@ -94,7 +94,7 @@ function cells(L, { size = 1, ratio = 1, even = false } = {}) {
   (B.x += left), (B.w -= left);
   const ys = cuts(R, 0, M.map((l) => 0.2 + mean(l.map((m) => m?.v)) ** 1.2));
   const xs = cuts(C, 11, M[0].map((_, c) => 0.2 + mean(M.map((l) => l[c]?.v)) ** 1.2));
-  M.forEach((l, r) => l.forEach((m, c) => m && out.push({ x: B.x + xs[c] * B.w, y: B.y + ys[r] * B.h, w: (xs[c + 1] - xs[c]) * B.w, h: (ys[r + 1] - ys[r]) * B.h, v: m.v, t: m.t, r, c, tip: tell(L, D, m.r, m.c) })));
+  M.forEach((l, r) => l.forEach((m, c) => m && out.push({ x: B.x + xs[c] * B.w, y: B.y + ys[r] * B.h, w: (xs[c + 1] - xs[c]) * B.w, h: (ys[r + 1] - ys[r]) * B.h, v: m.v, t: m.t, r, c, tip: m.tip })));
   if (left) M.forEach((_, r) => {
     const h = (ys[r + 1] - ys[r]) * B.h;
     const s = Math.min(k.T * 0.9, h * 0.8);
@@ -431,7 +431,7 @@ export function quilling(L) {
   let box = [1e9, 1e9, -1e9, -1e9];
   pos.forEach((c) => (box = [Math.min(box[0], c.x - c.r), Math.min(box[1], c.y - c.r), Math.max(box[2], c.x + c.r), Math.max(box[3], c.y + c.r)]));
   // enche a folha: o que passa da beirada é cortado, como papel colado
-  const s = Math.min(P.w / (box[2] - box[0]), P.h / (box[3] - box[1])) * (L.bleed && !L.o.axis ? 1.16 : 1);
+  const s = Math.min(P.w / (box[2] - box[0]), P.h / (box[3] - box[1])) * (L.bleed && !L.o.axis ? (P.y > L.H * 0.1 || P.y + P.h < L.H * 0.9 ? 1 : 1.16) : 1);
   const [mx, my] = [P.x + P.w / 2 - ((box[0] + box[2]) / 2) * s, P.y + P.h / 2 - ((box[1] + box[3]) / 2) * s];
   const pinch = 0.34 * opt(L, 'bend', 1);
   const most = opt(L, 'rills', 9);

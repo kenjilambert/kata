@@ -42,6 +42,7 @@ function guess(table, texts, dates) {
 }
 
 /** Papéis das colunas. map: { name, group, vals } em números de coluna; -1 = automático, -2 = nenhum. */
+const SPOT = /^(lat|lon|lng|long|latitude|longitude|緯度|経度)\.?$/i;
 export function rolesOf(table, map = {}) {
   const { cols, rows } = table;
   const of = (t) => cols.map((c, i) => (c.type === t ? i : -1)).filter((i) => i >= 0);
@@ -58,7 +59,12 @@ export function rolesOf(table, map = {}) {
   }
   if (group === name) group = -1;
   let vals = (map.vals || []).filter((i) => ok(i) && cols[i].type === 'num');
-  if (!vals.length) vals = nums.filter((i) => i !== name && i !== group);
+  if (!vals.length) {
+    vals = nums.filter((i) => i !== name && i !== group);
+    // latitude não é medida, e coluna de apoio (habitantes) não se soma com a principal
+    const main = vals.filter((i) => !cols[i].side && !(nums.length > 1 && SPOT.test(String(cols[i].name).trim())));
+    if (main.length && !map.all) vals = main;
+  }
   const when = ok(map.name) && cols[map.name].type === 'date' ? map.name : dates[0] ?? -1;
   return { name, group, vals, when, nums, texts, dates };
 }
@@ -72,13 +78,13 @@ const join = (kind) => (list) => {
 };
 
 const MONTHS = 'jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|sept|out|oct|nov|dez|dec|janeiro|january|fevereiro|february|março|march|abril|april|maio|junho|june|julho|july|agosto|august|setembro|september|outubro|october|novembro|november|dezembro|december';
-const PERIOD = new RegExp(`^(?:(?:19|20)\\d\\d|\\d{4}-\\d\\d(?:-\\d\\d)?|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?|(?:\\d{1,2}(?: de)? )?(?:${MONTHS})\\.?(?:[ /-]+(?:de )?\\d{1,4})?|(?:semana|week|dia|day|mês|month|sem|q|t)\\.? ?\\d{1,3}(?:[ /-]\\d{2,4})?|\\d{1,2}[月日](?:\\d{1,2}日)?)$`, 'i');
+const PERIOD = new RegExp(`^(?:(?:19|20)\\d\\d|\\d{4}-\\d\\d(?:-\\d\\d)?|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?|(?:\\d{1,2}(?: de)? )?(?:${MONTHS})\\.?(?:[ /-]+(?:de )?\\d{1,4})?|(?:semana|week|dia|day|mês|month|sem|q|t)\\.? ?\\d{1,3}(?:[ /-]\\d{2,4})?|\\d{1,2}(?::00|h|時)|\\d{1,2}[月日](?:\\d{1,2}日)?)$`, 'i');
 /** As colunas são dias, meses ou anos? Então o valor de cada nome é a soma delas, e não só a primeira. */
 export const areaOfTime = (names) => names.length > 1 && names.every((n) => PERIOD.test(String(n).trim()));
 /** Gráfico de um valor por nome, tabela com várias colunas: como elas viram um número só. */
 export function acrossOf(cols, vals, how = 'auto') {
   if (vals.length < 2) return 'first';
-  return how === 'auto' ? (areaOfTime(vals.map((c) => cols[c].name)) ? 'sum' : 'first') : how;
+  return how === 'auto' ? (vals.every((c) => cols[c].part) || areaOfTime(vals.map((c) => cols[c].name)) ? 'sum' : 'first') : how;
 }
 const ACROSS = { sum: ['Soma', 'Sum'], mean: ['Média', 'Average'], max: ['Maior', 'Highest'] };
 
@@ -206,7 +212,7 @@ export function frameOf(table, o = {}) {
 
 /** As linhas cruas (dispersão, distribuição): uma por registro. */
 export function rawOf(table, o = {}) {
-  const roles = rolesOf(table, o.map);
+  const roles = rolesOf(table, { ...o.map, all: true });
   const { cols, rows } = table;
   const { name, group, vals } = roles;
   const cut = Math.max(1, Math.ceil(rows.length / (o.most || 6000)));

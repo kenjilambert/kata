@@ -1,5 +1,6 @@
 // Cartazes de dado, sétima parte: laboratório, fios, ondas, mesa de controle e malha de ruas.
 // Tudo sai da tabela; o que é régua fica na régua, o que é orgânico varia de verdade.
+import { rowOf } from './signal11.js';
 import { tell as say } from './art.js';
 import { TAU, clamp, mix, luck, wave } from './signal.js';
 import { hex, tint, ease, lump } from './signal7.js';
@@ -176,12 +177,13 @@ export function phasewave(L) {
   const [y0, y1] = [P.y + P.h * 0.02, P.y + P.h * 0.88];
   const N = clamp(Math.round(L.o.rills), 4, 160); const mid = (y0 + y1) / 2 - P.h * 0.02; const amp = (y1 - y0) * 0.37 * L.o.tall;
   const turn = 1.02 * L.o.bend;
+  const row = rowOf(L, D, D.R >= D.C);
   for (let i = 0; i < N; i++) {
-    const t = i / N; const r = Math.min(D.R - 1, Math.floor(t * D.R));
-    const late = t > 0.72; const v = D.at(t, 0.5, true) ?? 0.5; const shift = t * 0.52 + (v - 0.5) * 0.03 + (late ? 0.07 : 0);
-    const pts = []; for (let q = 0; q <= 90; q++) { const u = q / 90; const z = D.at(t, u, true) ?? 0.5; const a = TAU * (u * turn - shift + 0.27 + (L.t == null ? 0 : L.t)); const s = Math.sin(a); pts.push([P.x + P.w * u, mid - amp * (Math.sign(s) * Math.abs(s) ** 0.86) * (0.965 + 0.05 * z)]); }
+    const t = i / N; const who = Math.min(row.n - 1, Math.floor(t * row.n)); const size = 0.12 + 0.88 * row.q[who]; // a altura da onda é o valor 
+    const late = t > 0.72; const shift = t * 0.52 + (late ? 0.07 : 0);
+    const pts = []; for (let q = 0; q <= 90; q++) { const u = q / 90; const a = TAU * (u * turn - shift + 0.27 + (L.t == null ? 0 : L.t)); const s = Math.sin(a); pts.push([P.x + P.w * u, mid - amp * (Math.sign(s) * Math.abs(s) ** 0.86) * size]); }
     const c = late ? tint(hex(L, 0), '#000000', 0.12) : i % 3 === 0 ? hex(L, 2) : i % 3 === 1 ? tint(hex(L, 1), '#ffffff', 0.12) : tint(hex(L, 0), hex(L, 1), 0.35);
-    line(pts, c, late ? 3.6 : 2.9, { see: late ? 0.62 : 0.82, ...tell(L, D, r, D.C - 1) });
+    line(pts, c, late ? 3.6 : 2.9, { see: late ? 0.62 : 0.82, tip: row.tip(who) });
     if (!late && i % 5 === 0) line(pts, tint(c, '#ffffff', 0.6), 1.5, { see: 0.8 });
   }
   const ln = (p, z = 1.6, see = 1) => L.push({ k: 'line', p, c: light, w: z * w, see, flat: true });

@@ -1,7 +1,7 @@
 // Terceira leva de luz: aqui o dado vira lugar, tamanho e cor, e ganha nome e dica.
 // A conta da luz fica no optics-wild.js e no optics-wild2.js.
 import { kit } from './layouts.js';
-import { luck } from './art.js';
+import { luck, meanOf, meanTip } from './art.js';
 import { fieldOf, room, heads, touch, lit, pack, glow, live } from './light.js';
 import { items, label, balls, spots, named, frameOf, turn } from './glow.js';
 
@@ -38,13 +38,13 @@ function grid(L, D, B, wide = 1) {
   const C = clamp(Math.round(Math.sqrt((n * B.w * wide) / B.h)), 1, n);
   const R = Math.ceil(n / C);
   const cut = (T, none) => Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => T[0][r * C + c] ?? none));
-  return { ...D, R, C, val: cut(D.val, null), tone: cut(D.tone, 0), rows: [], cols: [], each: D.cols, tip: (r, c) => D.tip(0, r * C + c), boxed: true };
+  return { ...D, R, C, val: cut(D.val, null), tone: cut(D.tone, 0), raw: cut(D.raw, null), rows: [], cols: [], each: D.cols, tip: (r, c) => D.tip(0, r * C + c), boxed: true };
 }
-const less = (D, R) => {
+const less = (L, D, R) => {
   if (D.R <= R) return D;
   const cut = Array.from({ length: R }, (_, i) => [Math.floor((i * D.R) / R), Math.max(Math.floor((i * D.R) / R) + 1, Math.floor(((i + 1) * D.R) / R))]);
   const mid = (T) => cut.map(([a, b]) => D.val[0].map((_, c) => { let [s, n] = [0, 0]; for (let r = a; r < b; r++) if (T[r][c] != null) (s += T[r][c]), n++; return n ? s / n : null; }));
-  return { ...D, R, val: mid(D.val), tone: mid(D.tone).map((l) => l.map((v) => v ?? 0)), rows: cut.map(([a]) => D.rows[a]), tip: (r, c) => D.tip(cut[r][0], c) };
+  return { ...D, R, val: mid(D.val), tone: mid(D.tone).map((l) => l.map((v) => v ?? 0)), rows: cut.map(([a]) => D.rows[a]), raw: mid(D.raw), tip: (r, c) => meanTip(L, D.tip, meanOf(D.raw, ...cut[r], c, c + 1), ...cut[r], c, c + 1) };
 };
 const averaged = (L) => (L.note = L.lang === 'en' ? 'Averaged to fit' : 'Em médias, pra caber');
 const sideNames = (L, D, g) => {
@@ -63,7 +63,7 @@ const sheet = (kind, { rows = 48, cols = 160, relief, wall, more, flat } = {}) =
     D = grid(L, D, g.B, wall);
     if (D !== was) g = room(L, { ...D, rows: [], cols: [] });
   }
-  if (flat && D.R > flat) (D = less(D, flat)), averaged(L), (g = room(L, D));
+  if (flat && D.R > flat) (D = less(L, D, flat)), averaged(L), (g = room(L, D));
   const F = relief ? hills(D, relief) : D;
   const { B } = g;
   lit(L, kind, B, { ...F, data: pack(F) }, dials(L, more?.(L, B, F)));
@@ -86,7 +86,7 @@ export const drip = sheet('drip', { rows: 16, cols: 60 });
 export function aurora(L) {
   let D = fieldOf(L, { rows: 48, cols: 200 });
   if (!D) return L.no('num');
-  if (D.R > 24) (D = less(D, 24)), averaged(L);
+  if (D.R > 24) (D = less(L, D, 24)), averaged(L);
   const { P } = L;
   const k = kit(L);
   const s = k.T * 0.92;
@@ -193,7 +193,7 @@ export function vinyl(L) {
   let D = fieldOf(L, { rows: 40, cols: 366 });
   if (!D) return L.no('num');
   if (D.R > D.C * 2) D = turn(D);
-  if (D.R > 24) (D = less(D, 24)), averaged(L);
+  if (D.R > 24) (D = less(L, D, 24)), averaged(L);
   const B = page(L);
   const flat = Math.max(0.14, Math.sin(o(L, 'lean', 90) * RAD));
   const { P } = L;
@@ -211,7 +211,7 @@ export function trunk(L) {
   let D = fieldOf(L, { rows: 160, cols: 160 });
   if (!D) return L.no('num');
   if (D.R > D.C * 1.5) D = turn(D);
-  if (D.R > 24) (D = less(D, 24)), averaged(L);
+  if (D.R > 24) (D = less(L, D, 24)), averaged(L);
   // cada linha soma os próprios valores, do miolo até a casca
   const t = new Float32Array(D.R * D.C * 4);
   const all = D.val.map((l) => l.map((v) => 0.12 + Math.max(0, v ?? 0)));
@@ -323,7 +323,7 @@ function blocks(D) {
   const R = n * (thin + 1) - 1;
   const from = (r, c) => { const [b, k] = [Math.floor(r / (thin + 1)), r % (thin + 1)]; const i = b * C + c; return k === thin || i >= long ? null : wide ? [k, i] : [i, k]; };
   const cut = (T, none) => Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => { const p = from(r, c); return (p && T[p[0]][p[1]]) ?? none; }));
-  return { ...D, R, C, val: cut(D.val, null), tone: cut(D.tone, 0), rows: [], cols: [], tip: (r, c) => { const p = from(r, c); return p ? D.tip(...p) : ['']; } };
+  return { ...D, R, C, val: cut(D.val, null), tone: cut(D.tone, 0), raw: cut(D.raw, null), rows: [], cols: [], tip: (r, c) => { const p = from(r, c); return p ? D.tip(...p) : ['']; } };
 }
 export function city(L) {
   const { P } = L;
