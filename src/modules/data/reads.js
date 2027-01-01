@@ -59,7 +59,8 @@ export function endsOf(out, valueOf, box) {
     if (!was) at.set(key, { v, said, who, part, spot: seen ? spot : null, edge });
     else if (seen) (was.spots ||= was.spot ? [was.spot] : []).push(spot), (was.spot ||= spot);
   }
-  const list = [...at.values()];
+  // trajeto "A até B" com o número que a própria cidade B já leva: conta uma vez só
+  const list = [...at.values()].filter((x, _, all) => !/ (até|to) /.test(x.who) || !all.some((y) => y !== x && y.v === x.v && y.who.length > 2 && x.who.endsWith(y.who)));
   if (list.length < 2) return null;
   // vários pontos do mesmo item: fica o do meio da fila
   for (const x of list) if (x.spots?.length > 1) x.spot = x.spots[x.spots.length >> 1];
