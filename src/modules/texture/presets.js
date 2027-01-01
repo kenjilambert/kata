@@ -139,7 +139,7 @@ const SHAPED = [
   // tramas
   shaped('canelado', 'Canelado', 'Ribbed', { source: 'noise', noise: 'kpixel', scale: 3, blendBy: 'bars', cell: 6, contrast: 230, seed: 140 }),
   shaped('persiana', 'Persiana', 'Blinds', { source: 'noise', noise: 'cloud', scale: 2.5, blendBy: 'bars', bars: 'flat', cell: 7, contrast: 210, dist: 'flow', amount: 70, seed: 231 }),
-  shaped('cesto', 'Cesto', 'Basket', { source: 'noise', noise: 'khalo', scale: 3, blendBy: 'bars', bars: 'woven', block: 6, cell: 5, contrast: 150, seed: 40 }),
+  shaped('cesto', 'Cesto', 'Basket', { source: 'noise', noise: 'khalo', scale: 8, blendBy: 'bars', bars: 'woven', block: 6, cell: 5, contrast: 150, seed: 3 }),
   shaped('tartan', 'Faixas tecidas', 'Woven bands', { source: 'noise', noise: 'kband', scale: 4, blendBy: 'bars', bars: 'woven', block: 3, cell: 6, contrast: 130, seed: 9 }),
   shaped('retalhos', 'Retalhos', 'Patchwork', { source: 'noise', noise: 'kpixel', scale: 4, cell: 8, sub: 2, glyphSize: 82, pair: true, fray: 30, glyphs: 'icons', icons: ['i_four', 'i_ex', 'i_lozenge', 'i_frame'], contrast: 220, seed: 510 }),
   shaped('pontocruz', 'Ponto cruz', 'Cross stitch', { source: 'noise', noise: 'kpetal', scale: 5, cell: 7, glyphSize: 96, pair: true, fray: 60, glyphs: 'icons', icons: ['i_ex'], contrast: 130, seed: 402 }),
