@@ -7,17 +7,18 @@ import { play } from './motion.js';
 import { sectionFace, stepIcon } from './phoneSheet.js';
 
 const L = {
-  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Editar', color: 'Cores', move: 'Animar', fx: 'Efeitos', end: 'Exportar', presets: 'Presets' },
-  en: { nav: 'Panel steps', start: 'Start', draw: 'Edit', color: 'Colors', move: 'Motion', fx: 'Effects', end: 'Export', presets: 'Presets' },
+  pt: { nav: 'Passos do painel', start: 'Início', draw: 'Editar', color: 'Cores', move: 'Animar', fx: 'Efeitos', test: 'Testar', end: 'Exportar', presets: 'Presets' },
+  en: { nav: 'Panel steps', start: 'Start', draw: 'Edit', color: 'Colors', move: 'Motion', fx: 'Effects', test: 'Try it', end: 'Export', presets: 'Presets' },
 };
 const tl = (k) => words(L)[k];
-export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'end'];
+export const STEPS = ['start', 'draw', 'color', 'move', 'fx', 'test', 'end'];
 // dentro de cada passo, a ordem; o que não está aqui é desenho, na ordem da aba
 const IDS = {
   start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference'],
   color: ['theme', 'colors', 'appearance', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
   move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'grow-move', 'ink-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
   fx: ['effects', 'il-fx', 'loose', 'poster', 'finish'],
+  test: ['tx-try'],
   end: ['share', 'export', 'record'],
 };
 const LATE = ['shapes']; // fecham o desenho

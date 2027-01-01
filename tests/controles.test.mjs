@@ -54,14 +54,15 @@ test('ordem: nenhum controle some nem repete, e os pares existem', () => {
     for (const p of e.p) assert.equal(typeof lookOf(e.id, p), 'string');
   }
 });
-test('painel: cada seção cai num dos seis passos', () => {
+test('painel: cada seção cai num dos passos', () => {
   assert.equal(stepOf('presets'), 'start');
   assert.equal(stepOf('theme'), 'color');
   assert.equal(stepOf('da-3d'), 'move');
   assert.equal(stepOf('finish'), 'fx');
   assert.equal(stepOf('export'), 'end');
   assert.equal(stepOf('qualquer'), 'draw');
-  assert.equal(STEPS.length, 6);
+  assert.equal(stepOf('tx-try'), 'test');
+  assert.equal(STEPS.length, 7);
 });
 test('câmera: o ponto embaixo do mouse não sai do lugar', () => {
   const S = { ...fresh(), chart: 'bars' };

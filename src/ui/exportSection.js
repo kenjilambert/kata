@@ -38,7 +38,7 @@ const canShare = () => !!navigator.share && !!navigator.canShare?.({ files: [new
  * @param {boolean} [o.rate]        mostra os frames por segundo (a aba que grava ao vivo é sempre 30)
  * @param {HTMLElement[]} [o.extra] controles só da aba, no fim
  */
-export function createExportSection({ ratio, png = true, video = false, toTexture, from, clear = false, extra = [], fixed, seconds, length, rate = true }) {
+export function createExportSection({ ratio, png = true, video = false, toTexture, from, clear = false, extra = [], fixed, seconds, length, rate = true, onClear }) {
   setPrintRatio(ratio);
   setClearHere(clear);
   const els = [];
@@ -106,7 +106,7 @@ export function createExportSection({ ratio, png = true, video = false, toTextur
       h.style.minHeight = own ? '4.4em' : '';
     }
     const th = hint();
-    const cut = clear ? createToggleSwitch({ label: tl('clear'), value: isClear(), onChange: (v) => (setClear(v), paintType()) }).el : null;
+    const cut = clear ? createToggleSwitch({ label: tl('clear'), value: isClear(), onChange: (v) => (setClear(v), paintType(), onClear?.()) }).el : null;
     const ch = hint();
     ch.textContent = tl('clearHint');
     ch.className += ' is-clear-hint';

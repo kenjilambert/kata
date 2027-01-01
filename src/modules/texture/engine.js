@@ -8,9 +8,10 @@ import { steadyRecorder, recNow } from '../../core/film.js';
 import { atlasKeys, buildAtlas, putShapes } from '../illusion/atlas.js';
 import { formDef, formsKey } from '../../core/shapeForm.js';
 import { shapeSegs, placeSegs, clipSegs } from '../../core/svgPath.js';
-import { inkPlan, plates, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
+import { inkPlan, plates, lattice, hexRgb, MAX_INKS, SEP_FRAG, INK_FRAG } from './ink.js';
 import { contrastRatio } from '../../core/color.js';
 import { createFinish } from '../../core/finish.js';
+import { GRIT_NOISES, NO_TILE, SOURCES_GLSL, PRINT_GLSL, grainGLSL } from './grit.js';
 import { REVEALS, REVEAL_GLSL, revealLevels } from './reveal.js';
 
 const MAX_TONES = 8;
@@ -29,6 +30,9 @@ uniform float uSrcAspect;
 uniform int uSource;      // 0 ruído, 1 degradê, 2 imagem
 uniform int uNoise;       // 0 nuvem, 1 células, 2 veios, 3 grão
 uniform float uScale;     // tamanho do ruído
+uniform float uSpin;      // giro do desenho
+uniform int uTile;        // 1 = repete sem emenda
+uniform int uSolid;       // 1 = a casa inteira pintada, sem a forma
 uniform float uCell;      // tamanho da casa em pixels
 uniform int uMode;        // 0 meio-tom, 1 pontilhado, 2 forma por tom, 3 linhas, 4 encaixe
 uniform int uDist;        // 0 nada, 1 onda, 2 fluxo, 3 redemoinho, 4 falha, 5 espelho
@@ -72,22 +76,34 @@ const float TAU = 6.28318531;
 
 float hash(vec2 p) { p = mod(p, 1009.0); return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed * 13.7) * 43758.5453); }
 float hash3(vec3 p) { p = mod(p, 1009.0); return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)) + uSeed * 13.7) * 43758.5453); }
+// de quantas em quantas casas o ruído volta ao começo; 0 = nunca
+vec2 gPer = vec2(0.0);
+vec3 wrap3(vec3 i) {
+  if (gPer.x > 0.0) i.x = mod(i.x, gPer.x);
+  if (gPer.y > 0.0) i.y = mod(i.y, gPer.y);
+  return i;
+}
 float noise3(vec3 p) {
   vec3 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y);
-  float b = mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y);
+  float a = mix(mix(hash3(wrap3(i)), hash3(wrap3(i + vec3(1, 0, 0))), f.x), mix(hash3(wrap3(i + vec3(0, 1, 0))), hash3(wrap3(i + vec3(1, 1, 0))), f.x), f.y);
+  float b = mix(mix(hash3(wrap3(i + vec3(0, 0, 1))), hash3(wrap3(i + vec3(1, 0, 1))), f.x), mix(hash3(wrap3(i + vec3(0, 1, 1))), hash3(wrap3(i + vec3(1, 1, 1))), f.x), f.y);
   return mix(a, b, f.z);
 }
 // o tempo entra como um círculo em (y, z): volta igual ao começo
 vec3 loopP(vec2 p, float r) { return vec3(p.x, p.y + r * cos(uTh), r * sin(uTh)); }
 float fbm(vec2 p) {
   float s = 0.0, a = 0.5;
+  vec2 per = gPer;
   for (int i = 0; i < 5; i++) {
     s += a * noise3(loopP(p, 0.8 / a * 0.35));
-    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    if (per.x > 0.0) {
+      p = p * 2.0 + vec2(5.0, 3.0);
+      gPer *= 2.0;
+    } else p = mat2(1.6, 1.2, -1.2, 1.6) * p;
     a *= 0.5;
   }
+  gPer = per;
   return s / 0.97;
 }
 float cells(vec2 p) {
@@ -96,17 +112,77 @@ float cells(vec2 p) {
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       vec2 g = vec2(float(x), float(y));
-      float h = hash(i + g);
+      float h = hash(wrap3(vec3(i + g, 0.0)).xy);
       vec2 o = 0.5 + 0.4 * vec2(cos(uTh + h * TAU), sin(uTh + h * 9.1));
       d = min(d, length(g + o - f));
     }
   return clamp(d, 0.0, 1.0);
 }
+// de 0 a 1 na imagem pra casas do ruído; repetindo, cabe um número inteiro delas
+vec2 grid(vec2 uv, vec2 k, float even) {
+  vec2 n = vec2(uRes.x / uRes.y, 1.0) * uScale * k;
+  gPer = vec2(0.0);
+  if (uTile == 1) {
+    gPer = max(floor(n / even + 0.5), 1.0) * even;
+    return uv * gPer;
+  }
+  vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+  if (uSpin != 0.0) c = mat2(cos(uSpin), sin(uSpin), -sin(uSpin), cos(uSpin)) * c;
+  // o ponto que não anda fica fora da imagem: no meio dela todas as camadas do
+  // ruído se alinham e aparece uma faixa deitada. Até 8 é como sempre foi
+  return (c * uScale + max(0.0, uScale - 8.0) * vec2(2.7, 1.9)) * k;
+}
+// fibra: riscos compridos por cima de anéis largos, como tábua e papel
+float fiber(vec2 uv) {
+  float thin = fbm(grid(uv, vec2(0.3, 7.0), 1.0));
+  float wide = fbm(grid(uv, vec2(0.16, 0.9), 1.0) + 40.0);
+  float ring = abs(fract(wide * 7.0) - 0.5) * 2.0;
+  return clamp(mix(ring, thin, 0.55), 0.0, 1.0);
+}
+// trama: um fio passa por cima, o outro por baixo, e cada fio tem o seu tom
+float weave(vec2 p) {
+  vec2 i = floor(p), f = fract(p) - 0.5;
+  bool over = mod(i.x + i.y, 2.0) < 1.0;
+  vec2 q = over ? f : f.yx;
+  vec2 w = wrap3(vec3(i, 0.0)).xy;
+  float yarn = over ? hash(vec2(w.y, 31.0)) : hash(vec2(w.x, 67.0));
+  float body = sqrt(max(0.0, 1.0 - 4.2 * q.y * q.y));
+  float bend = 0.62 + 0.38 * cos(q.x * PI);
+  return clamp(body * bend * (over ? 1.0 : 0.72) * (0.62 + 0.5 * yarn), 0.0, 1.0);
+}
+// lascas: pedaços de um tom só, soltos na massa, como granilite
+float chips(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 9.0, d2 = 9.0;
+  vec2 who = vec2(0.0);
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 c = wrap3(vec3(i + g, 0.0)).xy;
+      float a = hash(c) * TAU + uTh;
+      vec2 o = 0.5 + 0.36 * (vec2(hash(c + 5.0), hash(c + 11.0)) * 2.0 - 1.0) + 0.1 * vec2(cos(a), sin(a));
+      vec2 v = g + o - f;
+      float d = abs(v.x) * 0.55 + abs(v.y) * 0.45 + length(v) * 0.6;
+      if (d < d1) { d2 = d1; d1 = d; who = c; } else d2 = min(d2, d);
+    }
+  float h = hash(who + 23.0);
+  if (d2 - d1 < 0.1 + 0.16 * hash(who + 41.0) || h > 0.86) return 1.0;
+  return h * 0.95;
+}
+${SOURCES_GLSL}
 float noiseAt(vec2 uv) {
-  vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0) * uScale;
-  if (uNoise == 1) return cells(p * 1.4);
+  if (uNoise > 6) return gritNoise(uv);
+  if (uNoise == 4) return fiber(uv);
+  if (uNoise == 5) return weave(grid(uv, vec2(2.0), 2.0));
+  if (uNoise == 6) return chips(grid(uv, vec2(1.2), 1.0));
+  vec2 p = grid(uv, vec2(uNoise == 1 ? 1.4 : 1.0), 1.0);
+  if (uNoise == 1) return cells(p);
   if (uNoise == 2) return 1.0 - abs(fbm(p) * 2.0 - 1.0) * 1.6;
-  if (uNoise == 3) return hash(floor(uv * uRes / max(uCell, 1.0)) + floor(uTh * 4.0) * 7.0);
+  if (uNoise == 3) {
+    // duas voltas de sorteio: com uma só, casa de 2 px mostra riscos na diagonal
+    vec2 g = floor(uv * uRes / max(uCell, 1.0)) + floor(uTh * 4.0) * 7.0;
+    return hash(g + floor(hash(g.yx + 91.0) * 719.0));
+  }
   return fbm(p);
 }
 vec3 srcColor(vec2 uv) {
@@ -127,14 +203,17 @@ vec3 srcColor(vec2 uv) {
 }
 vec2 distort(vec2 uv, float row) {
   float A = uAmt;
-  if (uDist == 1) uv.x += A * 0.06 * sin(uv.y * 18.0 + uTh) + A * 0.03 * sin(uv.y * 47.0 - uTh * 2.0);
+  vec2 W = uTile == 1 ? vec2(3.0, 7.0) * TAU : vec2(18.0, 47.0); // repetindo, a onda fecha a volta
+  if (uDist == 1) uv.x += A * 0.06 * sin(uv.y * W.x + uTh) + A * 0.03 * sin(uv.y * W.y - uTh * 2.0);
   else if (uDist == 2) {
     vec2 p = uv * 3.0;
+    gPer = vec2(uTile == 1 ? 3.0 : 0.0);
     uv += A * 0.12 * (vec2(noise3(loopP(p, 0.5)), noise3(loopP(p + 7.3, 0.5))) - 0.5);
   } else if (uDist == 3) {
     vec2 c = uv - 0.5;
     float r = length(c);
     float a = A * 4.0 * exp(-r * 3.0) * cos(uTh); // parado, a volta está inteira
+    if (uTile == 1) a *= 1.0 - smoothstep(0.3, 0.5, r);
     uv = 0.5 + mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
   } else if (uDist == 4) {
     float band = floor(row / 3.0);
@@ -144,6 +223,7 @@ vec2 distort(vec2 uv, float row) {
     // escorrer: cada coluna desce um tanto, como tinta pingando
     float colx = floor(uv.x * uRes.x / max(uCell, 1.0));
     float h = hash(vec2(colx, 11.0));
+    gPer = vec2(0.0, uTile == 1 ? 2.0 : 0.0);
     float drip = smoothstep(0.35, 1.0, noise3(vec3(colx * 0.37, uv.y * 2.0, 0.0) + vec3(0.0, 0.6 * cos(uTh), 0.6 * sin(uTh))));
     uv.y += A * 0.45 * h * drip;
   } else if (uDist == 5) {
@@ -247,6 +327,8 @@ int nearestIdx(vec3 c) {
   }
   return bi;
 }
+${grainGLSL('uTones', 'uToneN')}
+${PRINT_GLSL}
 int inkIdx(vec3 sc, float l) { return uColor == 2 ? nearestIdx(sc) : uColor == 1 ? max(uToneN - 1, 0) : toneIdx(l); }
 
 // o que vai numa casa: forma, giro, cor, tamanho, invertida ou não
@@ -301,6 +383,16 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
       C.ci = idx < 0.5 ? 8 : int(float(n) - idx);
     }
     if (uEdge > 0.001 && t > 0.93) C.ci = 8; // só as bordas: a área lisa fica vazia
+  } else if (mode == 6) {
+    // formas do Kata no lugar do grão: cada casa tem a sua sorte de aparecer
+    float a = uLight == 1 ? 1.0 - t : t;
+    int n = uColor == 1 ? 1 : max(uToneN, 1);
+    float s = clamp(a, 0.0, 0.9999) * float(n);
+    int k = int(floor(s));
+    if (fract(s) * 1.02 > hash(key + 29.0 + uBoil * 7.0)) k++;
+    C.shape = pick;
+    C.size = mix(1.0, 0.45 + 0.9 * hash(key + 53.0), uGritVary);
+    if (k > 0) C.ci = uColor == 2 ? nearestIdx(sc) : uColor == 1 ? (uLight == 1 ? max(uToneN - 1, 0) : 0) : uLight == 1 ? k - 1 : n - k;
   } else if (mode == 4) {
     // encaixe: a forma e o giro que mais parecem com os quatro quartos da casa
     vec2 o = cs / uRes;
@@ -352,6 +444,11 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     int k = int(clamp(floor((1.0 - t) * float(n)), 0.0, float(n - 1)));
     C.shape = uOrder[k];
     if (t <= 0.97) C.ci = inkIdx(sc, t * 0.7);
+  }
+  // casa cheia: a cor toda, sem a forma (na forma por tom, o claro também entra)
+  if (uSolid == 1 && (mode == 1 || mode == 2)) {
+    C.shape = -1.0;
+    if (mode == 2 && C.ci < 8) C.ci = inkIdx(sc, t);
   }
   if (op == 2 && C.ci < 8) C.ci = C.ci + 1 >= max(uToneN, 1) ? 0 : C.ci + 1;
   return C;
@@ -428,7 +525,8 @@ void main() {
     return;
   }
   vec3 col;
-  if (lines) {
+  if (uMode == 6 && uGritForm == 0 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5)) col = gritPrint(uv, base, row);
+  else if (lines) {
 #ifdef REVEAL
     float lh = cs / pow(2.0, float(uSub));
 #else
@@ -477,7 +575,7 @@ void main() {
     vec3 c2 = uToneN > 1 ? uTones[uToneN > 2 ? 1 : 0] : uTones[0];
     col = mix(col, c2, m2);
   }
-  outColor = vec4(col, 1.0);
+  outColor = cut(worn(col, uv));
 }`;
 
 function hexToRgb(hex) {
@@ -495,18 +593,60 @@ function tonesOf(pal, two) {
   for (const i of [0, tones.length - 1]) if (tones[i] && seen(tones[i]) < 1.8) tones[i] = best;
   return tones;
 }
+/** Duotone: as duas cores do tema mais vivas e mais longe uma da outra, da clara pra escura. */
+export function duoOf(pal) {
+  const rgb = (h) => hexToRgb(h);
+  const vivid = (h) => Math.max(...rgb(h)) - Math.min(...rgb(h));
+  const pool = [...new Set(pal.colors)];
+  if (pool.length < 2) pool.push(pal.bg);
+  let best = [pool[0], pool[1] ?? pool[0]];
+  let top = -1;
+  for (let i = 0; i < pool.length; i++)
+    for (let j = i + 1; j < pool.length; j++) {
+      const [a, b] = [rgb(pool[i]), rgb(pool[j])];
+      const far = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      const s = far * 0.6 + Math.min(vivid(pool[i]), vivid(pool[j]));
+      if (s > top) [best, top] = [[pool[i], pool[j]], s];
+    }
+  return best.sort((a, b) => lum(b) - lum(a));
+}
 const lum = (hex) => {
   const [r, g, b] = hexToRgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4, contour: 5 };
+const MODES = { halftone: 0, dither: 1, tone: 2, lines: 3, fit: 4, contour: 5, grit: 6 };
 const PAINT_OPS = { invert: 1, color: 2, erase: 3, mode: 4 };
-const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3 };
+const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3, fiber: 4, weave: 5, chips: 6, ...GRIT_NOISES };
+
+/** Quem sabe repetir sem emenda: o desenho tem que fechar a volta nos dois lados. */
+export const canTile = (o) => (o.source === 'reaction' || (o.source === 'noise' && !NO_TILE.includes(o.noise)));
+/**
+ * Repetindo, tem que caber um número inteiro de casas nos dois lados da imagem.
+ * Acha a casa mais perto da pedida em que sobra menos.
+ */
+export function tileCell(w, h, cell, o = {}) {
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const lcm = (a, b) => (a * b) / gcd(a, b);
+  let step = 2 ** Math.max(0, Math.min(2, o.sub || 0));
+  if (o.mode === 'dither') step = lcm(step, 4);
+  if (o.layer2 && o.layer2 !== 'none') step = lcm(step, Math.round(o.l2Mult || 3));
+  const want = w / cell / step;
+  let best = null;
+  for (let n = Math.max(1, Math.floor(want * 0.85)); n <= Math.max(1, Math.ceil(want * 1.15)); n++) {
+    const rows = h / (w / (n * step)) / step;
+    const miss = Math.abs(rows - Math.max(1, Math.round(rows))) * step + Math.abs(n / want - 1) * 0.5;
+    if (!best || miss < best[0]) best = [miss, w / (n * step)];
+  }
+  return best[1];
+}
 const DISTS = { none: 0, wave: 1, flow: 2, swirl: 3, glitch: 4, mirror: 5, drip: 6 };
 const SOURCES = { noise: 0, gradient: 1, image: 2, camera: 2, reaction: 3 };
 // Reação: alimentação e morte de cada padrão (as receitas clássicas)
 const REACTIONS = { spots: [0.03, 0.062], maze: [0.029, 0.057], coral: [0.0545, 0.062], split: [0.0367, 0.0649] };
+
+/** Mais denso = a simulação roda numa grade maior, com caminhos mais finos. */
+export const simWidth = (scale) => Math.max(120, Math.min(1440, Math.round(120 * (scale || 3))));
 
 const SIM_FRAG = `#version 300 es
 precision highp float;
@@ -612,7 +752,7 @@ export function createTextureEngine(canvas) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
   const UP = {};
-  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
+  for (const n of ['uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uSpin', 'uTile', 'uSolid', 'uGritForm', 'uGritPull', 'uGritVary', 'uBoil', 'uLight', 'uWear', 'uWearSize', 'uWearBlot', 'uClear', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
     U[n] = gl.getUniformLocation(prog, n);
     UP[n] = gl.getUniformLocation(preProg, n);
   }
@@ -660,6 +800,10 @@ export function createTextureEngine(canvas) {
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, pre.tex);
     if (on) gl.generateMipmap(gl.TEXTURE_2D);
+    // repetindo, o vizinho da última casa é a primeira
+    const edge = tiled() ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, edge);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, edge);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, on ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR);
   }
 
@@ -824,6 +968,10 @@ export function createTextureEngine(canvas) {
     for (const n of ['uPrev', 'uSimRes', 'uFK', 'uBrush']) su[n] = gl.getUniformLocation(sp, n);
     return { prog: sp, U: su, tex: [], fb: [], w: 0, h: 0, cur: 0 };
   }
+  const SETTLE = 2600; // passos até o desenho encher a imagem
+  let settle = 0; // quantos faltam, com o movimento desligado
+  let salt = 0;
+  let grown = '';
   function seedSim() {
     if (!sim) return;
     const { w, h } = sim;
@@ -833,11 +981,21 @@ export function createTextureEngine(canvas) {
       data[i * 4 + 3] = 1;
     }
     // sementes: quadradinhos espalhados
-    const n = 18 + Math.floor(Math.random() * 14);
+    // parada, nasce com sementes em todo canto e assenta de uma vez; a mesma
+    // semente dá sempre o mesmo desenho
+    let a = (opts.seed * 7919 + salt) >>> 0;
+    const rnd = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    settle = SETTLE;
+    const n = opts.motion ? 18 + Math.floor(rnd() * 14) : Math.round((w * h) / 700);
     for (let k = 0; k < n; k++) {
-      const cx = Math.floor(Math.random() * w);
-      const cy = Math.floor(Math.random() * h);
-      const r = 2 + Math.floor(Math.random() * 5);
+      const cx = Math.floor(rnd() * w);
+      const cy = Math.floor(rnd() * h);
+      const r = 2 + Math.floor(rnd() * (opts.motion ? 5 : 3));
       for (let y = -r; y <= r; y++)
         for (let x = -r; x <= r; x++) {
           const px = (cx + x + w) % w;
@@ -857,7 +1015,7 @@ export function createTextureEngine(canvas) {
     // exportando ou gravando, o canvas muda de tamanho mas a simulação é lida
     // por UV: refazer aqui apagaria o desenho que cresceu
     if (sim.w && (exporting || rec)) return true;
-    const w = 360;
+    const w = simWidth(opts.scale);
     const h = Math.max(64, Math.round((w * canvas.height) / Math.max(1, canvas.width)));
     // 1 px de arredondamento não vale recomeçar o desenho
     if (sim.w === w && Math.abs(sim.h - h) <= 1) return true;
@@ -1037,6 +1195,12 @@ export function createTextureEngine(canvas) {
   };
   let lens = [0.5, 0.5, 0];
   let lensTo = [0.5, 0.5, 0];
+  const tiled = () => !!opts.tile && canTile(opts);
+  const cellNow = () => {
+    const c = Math.max(2, opts.cell * cellScale);
+    return tiled() ? tileCell(canvas.width, canvas.height, c, opts) : c;
+  };
+  let onDraw = null;
   let cellScale = 1; // no PNG e no vídeo a casa cresce junto com a imagem
   let loopSec = 8;
   let playing = false;
@@ -1052,6 +1216,7 @@ export function createTextureEngine(canvas) {
   function draw(t) {
     drawArt(t);
     if (opts.palette) finish(opts, (t * opts.speed) / loopSec, opts.motion && !still);
+    if (!exporting) onDraw?.();
   }
   function drawArt(t) {
     const pal = opts.palette;
@@ -1059,8 +1224,16 @@ export function createTextureEngine(canvas) {
     const reacting = opts.source === 'reaction' && ensureSim();
     if (reacting && !exporting) {
       const now = performance.now();
-      const steps = Math.min(40, Math.round(((now - lastSim) / 1000) * 300 * opts.speed));
+      // outro padrão ou outra semente: começa de novo
+      const key = opts.reaction + opts.seed;
+      if (key !== grown) {
+        if (grown && !opts.motion) seedSim();
+        grown = key;
+      }
+      const fit = Math.max(8, Math.round(30e6 / (sim.w * sim.h))); // o que a placa faz num quadro sem travar
+      const steps = opts.motion ? Math.min(40, fit, Math.round(((now - lastSim) / 1000) * 300 * opts.speed)) : Math.min(settle, fit, 80);
       if (steps > 0) {
+        settle = Math.max(0, settle - steps);
         stepSim(steps);
         lastSim = now;
       }
@@ -1160,9 +1333,23 @@ export function createTextureEngine(canvas) {
     const fat = all.filter((i) => fills[i] > 0.42);
     const use = fat.length ? fat : all;
     gl.uniform1fv(u.uShape, [0, 1, 2, 3].map((k) => (use.length ? use[k % use.length] : 0)));
-    const pf = new Float32Array(MAX_INKS * 4);
-    plates(n, opts.inkAngle, opts.inkSlip, canvas.width, canvas.height).forEach((q, k) => pf.set([Math.cos(q.a), Math.sin(q.a), q.x, q.y], k * 4));
-    gl.uniform4fv(u.uPlate, pf);
+    const slip = new Float32Array(MAX_INKS * 2);
+    const to = new Float32Array(MAX_INKS * 4);
+    const from = new Float32Array(MAX_INKS * 4);
+    plates(n, opts.inkAngle, opts.inkSlip, canvas.width, canvas.height).forEach((q, k) => {
+      const m = lattice(q.a, canvas.width, canvas.height, Math.max(2, opts.cell * cellScale), tiled());
+      slip.set([q.x, q.y], k * 2);
+      to.set([m.to[0], m.to[2], m.to[1], m.to[3]], k * 4); // o GLSL guarda em colunas
+      from.set([m.from[0], m.from[2], m.from[1], m.from[3]], k * 4);
+    });
+    gl.uniform2fv(u.uSlip, slip);
+    gl.uniformMatrix2fv(u.uTo, false, to);
+    gl.uniformMatrix2fv(u.uFrom, false, from);
+    gl.uniform1i(u.uTile, tiled() ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE6);
+    const wrap = tiled() ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     const cf = new Float32Array(16 * 3);
     plan.cross.forEach((h, i) => cf.set(hexRgb(h), i * 3));
     gl.uniform3fv(u.uCross, cf);
@@ -1171,10 +1358,29 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(u.uTurn, opts.turn ? 1 : 0);
     gl.uniform1f(u.uSeed, opts.seed % 997);
     gl.uniform1i(u.uData, 0);
+    gl.uniform3fv(u.uBg, hexRgb(pal.bg));
+    setGrain(u, pal, last);
+  }
+  let last = 0;
+  // o grão que ferve troca um número inteiro de vezes por volta: o vídeo fecha
+  function setGrain(u, pal, t) {
+    const turn = (t * opts.speed) / loopSec;
+    const times = Math.max(1, Math.round((loopSec / opts.speed) * (opts.boilRate || 8)));
+    gl.uniform1f(u.uBoil, opts.motion && opts.boil ? Math.floor((turn - Math.floor(turn)) * times) : 0);
+    gl.uniform1i(u.uGritForm, opts.gritForm === 'kata' ? 1 : 0);
+    gl.uniform1f(u.uGritPull, (opts.gritPull || 0) / 100);
+    gl.uniform1f(u.uGritVary, (opts.gritVary || 0) / 100);
+    gl.uniform1i(u.uLight, lum(pal.bg) > 0.45 ? 1 : 0);
+    gl.uniform1f(u.uWear, (opts.wear || 0) / 100);
+    gl.uniform1f(u.uWearSize, Math.max(1.5, (opts.wearSize || 6) * cellScale));
+    gl.uniform1f(u.uWearBlot, (opts.wearBlot ?? 60) / 100);
+    gl.uniform1i(u.uClear, (exporting ? bare : opts.seeThrough) ? 1 : 0);
   }
   function setUniforms(U, t, reacting, pal) {
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
-    gl.uniform1f(U.uTh, ((t * opts.speed) / loopSec) * Math.PI * 2);
+    last = t;
+    setGrain(U, pal, t);
+    gl.uniform1f(U.uTh, opts.drift === false ? 0 : ((t * opts.speed) / loopSec) * Math.PI * 2);
     gl.uniform1i(U.uHasSrc, hasSrc ? 1 : 0);
     gl.uniform1f(U.uSrcAspect, srcAspect);
     gl.uniform1i(U.uSource, opts.source === 'image' || opts.source === 'camera' || opts.source === 'video' ? 2 : opts.source === 'reaction' && !reacting ? 0 : SOURCES[opts.source] ?? 0);
@@ -1183,11 +1389,14 @@ export function createTextureEngine(canvas) {
     gl.uniform1i(U.uSub, inky ? 0 : Math.max(0, Math.min(2, opts.sub || 0)));
     gl.uniform1f(U.uSubT, 0.01 + 0.47 * (1 - (opts.detail ?? 50) / 100) ** 2.5);
     gl.uniform1i(U.uFlowAlign, opts.flowAlign && !inky ? 1 : 0);
-    gl.uniform1i(U.uLayer2, inky ? 0 : { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
+    gl.uniform1i(U.uLayer2, inky || (opts.mode === 'grit' && opts.gritForm !== 'kata') ? 0 : { none: 0, fill: 1, outline: 2 }[opts.layer2] ?? 0);
     gl.uniform1f(U.uL2Mult, opts.l2Mult || 3);
     gl.uniform1i(U.uNoise, NOISES[opts.noise] ?? 0);
     gl.uniform1f(U.uScale, opts.scale);
-    gl.uniform1f(U.uCell, Math.max(2, opts.cell * cellScale * (window.devicePixelRatio > 1 ? 1 : 1)));
+    gl.uniform1f(U.uSpin, ((opts.spin || 0) * Math.PI) / 180);
+    gl.uniform1i(U.uTile, tiled() ? 1 : 0);
+    gl.uniform1i(U.uSolid, opts.solid ? 1 : 0);
+    gl.uniform1f(U.uCell, cellNow());
     gl.uniform1i(U.uMode, MODES[inky ? opts.mode2 : opts.mode] ?? 2);
     gl.uniform1i(U.uDist, DISTS[opts.dist] ?? 0);
     gl.uniform1f(U.uAmt, opts.amount / 100);
@@ -1195,7 +1404,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(U.uContrast, opts.contrast / 100);
     gl.uniform1f(U.uBright, opts.bright / 100);
     gl.uniform1i(U.uInvert, opts.invert ? 1 : 0);
-    const tones = tonesOf(pal, opts.color === 'two');
+    const tones = opts.color === 'duo' ? duoOf(pal) : tonesOf(pal, opts.color === 'two');
     const tf = new Float32Array(MAX_TONES * 3);
     tones.forEach((c, i) => tf.set(hexToRgb(c), i * 3));
     gl.uniform3fv(U.uTones, tf);
@@ -1227,7 +1436,7 @@ export function createTextureEngine(canvas) {
     const camera = srcEl && srcEl.tagName === 'VIDEO' && !(isFile() && srcEl.paused);
     // lente desligada não aparece (uLens.z = 0): não precisa redesenhar
     const lensMoving = opts.lens && (Math.abs(lensTo[2] - lens[2]) > 0.002 || Math.hypot(lensTo[0] - lens[0], lensTo[1] - lens[1]) > 0.001);
-    const growing = opts.source === 'reaction' && canFloat;
+    const growing = opts.source === 'reaction' && canFloat && (opts.motion || settle > 0);
     if (!playing && !camera && !lensMoving && !rec && !growing && brush[2] <= 0) return;
     const now = performance.now();
     if (rec) rec.recorder && recFrame();
@@ -1261,9 +1470,11 @@ export function createTextureEngine(canvas) {
   }
   function setBrush(x, y, on) {
     brush = [x, y, on ? 0.025 : 0];
+    if (on && !settle) settle = 700; // semeou: cresce mais um pouco e para
     kick();
   }
   function reseed() {
+    salt = Math.floor(Math.random() * 1e6);
     lastSim = performance.now();
     if (ensureSim()) seedSim();
     draw(time());
@@ -1285,13 +1496,15 @@ export function createTextureEngine(canvas) {
   // PNG grande: a casa cresce na mesma proporção, a imagem fica igual.
   // toBlob copia a imagem na hora da chamada, então o canvas volta ao tamanho
   // da prévia antes de esperar o arquivo: nada mais o encontra gigante.
-  function exportPNG(W, H) {
+  let bare = false; // este PNG sai sem o fundo
+  function exportPNG(W, H, clear = false) {
     if (rec) return Promise.resolve(null);
     const w = canvas.width;
     const h = canvas.height;
     const fit = Math.min(1, maxSide / Math.max(W, H));
     lens = [...lensTo];
     exporting = true;
+    bare = clear;
     let blob;
     try {
       canvas.width = Math.round(W * fit);
@@ -1304,6 +1517,7 @@ export function createTextureEngine(canvas) {
       canvas.width = w;
       canvas.height = h;
       exporting = false;
+      bare = false;
       draw(time());
     }
     return blob;
@@ -1313,7 +1527,7 @@ export function createTextureEngine(canvas) {
   // tamanho de cada casa; o desenho de cada forma vem do catálogo do Kata
   // SVG sai com a imagem inteira: o Revelar fica de fora
   function exportSVG(clear = false) {
-    if (!opts.palette || opts.mode === 'lines' || !shapeN) return null;
+    if (!opts.palette || opts.mode === 'lines' || (opts.mode === 'grit' && opts.gritForm !== 'kata') || !shapeN) return null;
     still = true;
     try {
       return opts.mode === 'ink' ? inkSVG(clear) : gridSVG(clear);
@@ -1421,7 +1635,7 @@ export function createTextureEngine(canvas) {
       const { a, x, y } = place[k];
       const out = [];
       const path = pile();
-      const [co, si] = [Math.cos(a), Math.sin(a)];
+      const B = lattice(a, W, H, cs, tiled()).from;
       for (let j = 256 - half; j < 256 + half; j++)
         for (let i = 256 - half; i < 256 + half; i++) {
           const o = (j * 512 + i) * 4;
@@ -1429,13 +1643,13 @@ export function createTextureEngine(canvas) {
           if (size < 0.02) continue;
           const qx = (i - 256 + 0.5) * cs;
           const qy = (j - 256 + 0.5) * cs;
-          const cx = Math.cos(a) * qx - Math.sin(a) * qy + W / 2 + x;
-          const cy = H - (Math.sin(a) * qx + Math.cos(a) * qy + H / 2 + y);
+          const cx = B[0] * qx + B[1] * qy + W / 2 + x;
+          const cy = H - (B[2] * qx + B[3] * qy + H / 2 + y);
           if (cx < -cs || cy < -cs || cx > W + cs || cy > H + cs) continue;
           count++;
           const at = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) rotate(${((-a * 180) / Math.PI).toFixed(2)}) scale(${(cs / SZ).toFixed(4)} ${(-cs / SZ).toFixed(4)})`;
           const g = cs / SZ;
-          const M = [g * co, -g * si, -g * si, -g * co, cx, cy];
+          const M = [g * B[0], -g * B[2], g * B[1], -g * B[3], cx, cy];
           // casa cheia: um tico maior, pra não abrir fresta entre vizinhas
           if (size > 1.95) {
             path.raw(placeSegs(square(51), M));
@@ -1468,10 +1682,10 @@ export function createTextureEngine(canvas) {
   }
   function gridSVG(clear) {
     const pal = opts.palette;
-    if (!pal || opts.mode === 'lines' || !shapeN) return null;
+    if (!pal || opts.mode === 'lines' || (opts.mode === 'grit' && opts.gritForm !== 'kata') || !shapeN) return null;
     const W = canvas.width;
     const H = canvas.height;
-    const cs = Math.max(2, opts.cell);
+    const cs = cellNow();
     const cols = Math.ceil(W / cs);
     const rows = Math.ceil(H / cs);
     if (cols * rows > 90000) return { tooMany: true };
@@ -1494,7 +1708,7 @@ export function createTextureEngine(canvas) {
     gl.deleteTexture(tx);
     gl.activeTexture(gl.TEXTURE0);
     draw(time());
-    const tones = tonesOf(pal, opts.color === 'two');
+    const tones = opts.color === 'duo' ? duoOf(pal) : tonesOf(pal, opts.color === 'two');
     const symbols = svgSymbols();
     const k = cs / SZ;
     // um grupo por cor: a casa cheia vira faixa e a cor aparece uma vez só
@@ -1710,6 +1924,6 @@ export function createTextureEngine(canvas) {
     return canvas;
   }
 
-  return { turn: () => loopSec / opts.speed, rewind, stillCanvas, kick, onContextLost: (fn) => (onLost = fn), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
+  return { turn: () => loopSec / opts.speed, rewind, stillCanvas, kick, onContextLost: (fn) => (onLost = fn), onDraw: (fn) => (onDraw = fn), look: () => ({ background: opts.palette?.bg, colors: opts.palette?.colors || [] }), getPaint, setPaint, paintAt, endPaint, clearPaint, hasPaint: () => paint.used, setMaskText, exportSVG, setOptions, setSource, setLens, setBrush, reseed, canReact: () => canFloat, setSize, start, stop, renderAt: (t) => draw(t), exportPNG, recordLoop, isRecording: () => !!rec, dispose };
 }
 

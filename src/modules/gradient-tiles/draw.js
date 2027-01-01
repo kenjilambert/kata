@@ -10,6 +10,7 @@ import { stopAt } from '../../core/passage.js';
 import { oftenPool, useForms } from '../../core/shapeForm.js';
 import { meshAt } from './mesh.js';
 import { FIELD, OWN, paintField } from './fields.js';
+import { LIVE, liveTone } from './living.js';
 import { drawVideoShape, VIDEO_SHAPES, fitGrid } from '../video-tiles/shapes.js';
 
 // mesmo catálogo de desenho em Canvas 2D do Espelho (ver video-tiles/shapes.js
@@ -177,12 +178,13 @@ const CORNERS = ['tl', 'tr', 'br', 'bl'];
 
 // O desenho do gradiente. 'cloud' é o campo de manchas; os outros são contas
 // por casa, e o campo de manchas vira a mão que entorta (Turbulência).
-export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross', 'mesh', ...OWN];
+export const FORMS = ['cloud', 'linear', 'circle', 'waves', 'spiral', 'flower', 'cross', 'mesh', ...OWN, ...LIVE];
 // o que cada ajuste vale de fábrica (peça e link antigos abrem iguais)
 export const TONE = { ...FIELD, form: 'cloud', bands: 2, cx: 0.5, cy: 0.5, contrast: 1, balance: 0, levels: 0, jitter: 0, minSize: 0, flip: false, colorLoop: 1, empty: 0, soft: false, smooth: false, mesh: [], meshSoft: 0.45 };
 
 // de 0 a 1 em qualquer ponto; x e y contam do centro, em lados menores da imagem
 export function formAt(form, x, y, o, time, bend, slow = time) {
+  if (LIVE.includes(form)) return liveTone(form, x, y, o, time, bend);
   const a = (o.direction * Math.PI) / 180;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
@@ -412,7 +414,7 @@ export function createGradientPainter() {
     // sem forma nenhuma: o degradê contínuo, feito pequeno e esticado
     function paintSmooth() {
       // na tela, pequeno basta: é tudo macio. Com muitos pontos, menor ainda
-      const long = (o.fine || (mesh ? 300 * Math.min(1, Math.sqrt(7 / Math.max(1, o.mesh.length))) : 420)) * (steps > 1 && !mesh ? 1.6 : 1);
+      const long = (o.fine || (mesh ? 300 * Math.min(1, Math.sqrt(7 / Math.max(1, o.mesh.length))) : LIVE.includes(o.form) ? 260 : 420)) * (steps > 1 && !mesh ? 1.6 : 1);
       const k = Math.min(1, long / Math.max(outW, outH));
       const [w, h] = [Math.max(2, Math.round(outW * k)), Math.max(2, Math.round(outH * k))];
       if (!smooth || smooth.cv.width !== w || smooth.cv.height !== h) {

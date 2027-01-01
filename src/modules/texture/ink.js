@@ -3,6 +3,7 @@
 // a separação (quanto de cada tinta em cada ponto, uma por canal) e a
 // impressão (as formas de cada tinta e a cor de cada cruzamento).
 import { REVEAL_GLSL } from './reveal.js';
+import { grainGLSL } from './grit.js';
 
 export const MAX_INKS = 4;
 
@@ -82,6 +83,21 @@ export function plates(n, spread, slip, w, h) {
     out.push({ a, x: SLIP[i][0] * d, y: SLIP[i][1] * d });
   }
   return out;
+}
+
+/**
+ * A grade girada de uma tinta, em linhas [a, b, c, d]: to leva do quadro pra
+ * grade, from traz de volta. Repetindo, o giro entorta um fio pra largura e
+ * altura darem um número inteiro de casas: é o que fecha a emenda.
+ */
+export function lattice(a, w, h, cs, tile) {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  if (!tile) return { to: [c, s, -s, c], from: [c, -s, s, c] };
+  const n = (v) => Math.round(v / cs);
+  let m = [(n(w * c) * cs) / w, (n(h * s) * cs) / h, (-n(w * s) * cs) / w, (n(h * c) * cs) / h];
+  let d = m[0] * m[3] - m[1] * m[2];
+  if (!(Math.abs(d) > 0.2)) (m = [(Math.max(1, n(w)) * cs) / w, 0, 0, (Math.max(1, n(h)) * cs) / h]), (d = m[0] * m[3]);
+  return { to: m, from: [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d] };
 }
 
 export const SEP_FRAG = `#version 300 es
@@ -170,14 +186,19 @@ uniform int uWhere;       // 0 tudo, 1 só fora da pintura, 2 só dentro
 uniform int uShapeN;
 uniform float uFill[16];  // quanto cada forma enche a casa
 uniform float uShape[4];  // a forma de cada tinta
-uniform vec4 uPlate[4];   // cosseno, seno, deslocamento
+uniform vec2 uSlip[4];    // deslocamento de cada tinta
+uniform mat2 uTo[4];      // do quadro pra grade da tinta
+uniform mat2 uFrom[4];    // e de volta
+uniform int uTile;        // 1 = o lado direito continua no esquerdo
 uniform vec3 uCross[16];  // a cor de cada cruzamento
 uniform int uInkN;
 uniform int uMix;
 uniform int uTurn;
 uniform float uSeed;
 uniform int uData;        // 1 + tinta = passada de dados pro SVG
+uniform vec3 uBg;
 out vec4 outColor;
+${grainGLSL('uCross', '(1 << uInkN)')}
 float hash(vec2 p) { p = mod(p, 1009.0); return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed * 13.7) * 43758.5453); }
 ${REVEAL_GLSL}
 float shapeMask(vec2 c, float k, float rq, float f) {
@@ -194,12 +215,13 @@ float shapeMask(vec2 c, float k, float rq, float f) {
 float coreHalf(float cov) { return cov > 0.95 ? 0.5 : 0.5 * smoothstep(0.5, 0.97, cov); }
 // a casa de uma chapa: forma, giro, tamanho (2 ou mais = cheia)
 vec3 plateCell(int k, vec2 id, float cs, out vec2 uv, out float cov) {
-  vec4 P = uPlate[k];
   vec2 q = (id + 0.5) * cs;
-  uv = (vec2(P.x * q.x - P.y * q.y, P.y * q.x + P.x * q.y) + uRes * 0.5) / uRes;
+  uv = (uFrom[k] * q + uRes * 0.5) / uRes;
   vec4 s = textureLod(uSep, uv, max(0.0, log2(cs * uSepK * 0.8)));
   cov = k == 0 ? s.x : k == 1 ? s.y : k == 2 ? s.z : s.w;
   vec2 key = id * cs / uCell + float(k) * 37.0;
+  // repetindo, a mesma casa do outro lado tem que sortear igual
+  if (uTile == 1) key = floor(fract(uv + 0.5) * uRes / uCell * 2.0 + 0.37) + float(k) * 37.0;
   float shp = uMix == 1 ? floor(hash(key + 3.0) * float(max(uShapeN, 1))) : uShape[k];
   float rot = uTurn == 1 ? floor(hash(key + 17.0) * 4.0) : 0.0;
   float full = max(0.3, uFill[int(shp)]);
@@ -207,9 +229,7 @@ vec3 plateCell(int k, vec2 id, float cs, out vec2 uv, out float cov) {
   return vec3(shp, rot, size);
 }
 float plate(int k, vec2 px) {
-  vec4 P = uPlate[k];
-  vec2 v = px - uRes * 0.5 - P.zw;
-  vec2 p = vec2(P.x * v.x + P.y * v.y, -P.y * v.x + P.x * v.y);
+  vec2 p = uTo[k] * (px - uRes * 0.5 - uSlip[k]);
   float cs = uCell;
   vec2 uv;
   float cov;
@@ -223,7 +243,7 @@ float plate(int k, vec2 px) {
     for (int i = 0; i < 6; i++) {
       vec2 id = floor(p / cs);
       vec2 q = (id + 0.5) * cs;
-      vec2 u = (vec2(P.x * q.x - P.y * q.y, P.y * q.x + P.x * q.y) + uRes * 0.5) / uRes;
+      vec2 u = (uFrom[k] * q + uRes * 0.5) / uRes;
       if (uRev != 3) g = revEnv(revOrder(u, id + float(k) * 7.0, lane) * 0.65 + late, revW());
       if (i >= uRevLv) break;
       float first = uRev == 4 ? 0.0 : 0.3;
@@ -268,6 +288,6 @@ void main() {
   vec3 a6 = mix(uCross[12], uCross[13], m.x), a7 = mix(uCross[14], uCross[15], m.x);
   vec3 lo = mix(mix(a0, a1, m.y), mix(a2, a3, m.y), m.z);
   vec3 hi = mix(mix(a4, a5, m.y), mix(a6, a7, m.y), m.z);
-  outColor = vec4(mix(lo, hi, m.w), 1.0);
+  outColor = cut(worn(mix(lo, hi, m.w), px / uRes));
 }`;
 export const hexRgb = rgb;

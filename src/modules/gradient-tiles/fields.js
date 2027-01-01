@@ -1,6 +1,7 @@
 // Três desenhos com regra própria: listras em blocos, blocos macios e formas de
 // névoa. Só conta e chamadas de Canvas 2D: roda na página, no worker e no SVG.
 import { elasticCuts } from '../../core/elastic.js';
+import { LIVE_KNOBS } from './living.js';
 
 export const OWN = ['bars', 'blocks', 'mist'];
 export const MIST = ['mix', 'orb', 'ring', 'arc', 'ribbon', 'drop', 'beam', 'star'];
@@ -37,6 +38,7 @@ export const KNOBS = {
     ['mThick', 4, 100, 60, '%'],
     ['mApart', 0, 200, 100, '%'],
   ],
+  ...LIVE_KNOBS,
 };
 export const FIELD = { ...Object.fromEntries(Object.values(KNOBS).flat().map(([k, , , d]) => [k, d])), mKind: 'mix', mBlend: 'normal' };
 

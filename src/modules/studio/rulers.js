@@ -35,6 +35,7 @@ export function createRulers({ stage, wrap, S, P, tl, div, size, commit, can, sn
     const css = getComputedStyle(stage);
     const ink = (n) => css.getPropertyValue(n).trim();
     q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    q.globalAlpha = 1; // sem isto o fundo sai meio transparente e os números de antes ficam por baixo
     q.fillStyle = ink('--bg');
     q.fillRect(0, 0, w, h);
     const [from, len] = axis === 'x' ? [g.x, g.w] : [g.y, g.h];
@@ -163,10 +164,13 @@ export function createRulers({ stage, wrap, S, P, tl, div, size, commit, can, sn
       removeEventListener('pointercancel', end, true);
       removeEventListener('keydown', esc, true);
       say('');
+      // clique parado não refaz as linhas: senão os dois cliques e as setas perdem a guide
+      if (!far && v?.type === 'pointerup') return;
       if (v?.type !== 'pointerup') S.gd = was;
       else if (out && at >= 0 && far) put(axis, at, null);
       paint(true);
       if (far) commit();
+      if (!out && at >= 0 && v?.type === 'pointerup') lines.querySelectorAll('.is-' + axis)[at]?.focus({ preventScroll: true });
     };
     const esc = (v) => v.key === 'Escape' && (v.preventDefault(), v.stopImmediatePropagation(), end());
     addEventListener('pointermove', go, true);

@@ -67,17 +67,39 @@ export function rulerStep(perUnit, min = 64) {
   const base = 10 ** Math.floor(Math.log10(min / perUnit));
   return [1, 2, 5, 10].map((k) => k * base).find((s) => s * perUnit >= min) || base * 10;
 }
+const round5 = (v) => Math.round(v * 1e5) / 1e5;
+/** O desenho de colunas e linhas da peça: medidas em milésimos do lado menor. */
+export const LAY = { cols: 0, gx: 20, mx: 0, rows: 0, gy: 20, my: 0 };
+const LAY_MAX = { cols: 24, rows: 24, gx: 300, gy: 300, mx: 300, my: 300 };
+export function layGuides(lay, [w, h]) {
+  const short = Math.min(w, h);
+  const [x, y] = [short / w / 1000, short / h / 1000];
+  return {
+    x: layoutLines({ n: lay.cols, gap: lay.gx * x, from: lay.mx * x, to: lay.mx * x }),
+    y: layoutLines({ n: lay.rows, gap: lay.gy * y, from: lay.my * y, to: lay.my * y }),
+  };
+}
+/** Troca só as guides que vieram do desenho; as que a pessoa puxou ficam. */
+export function withLayout(gd, lay, size) {
+  const made = layGuides(lay, size);
+  const own = (k) => (gd?.[k] || []).filter((v) => !gd.made?.[k]?.includes(v));
+  return cleanGuides({ x: [...own('x'), ...made.x], y: [...own('y'), ...made.y], made, lay });
+}
 /** Guides de colunas e linhas. Medidas em fração do lado; devolve as posições. */
 export function layoutLines({ n, gap, from, to }) {
-  if (!n) return from || to ? [from, 1 - to] : [];
-  const w = (1 - from - to - gap * (n - 1)) / n;
-  if (!(w > 0)) return [];
   const out = [];
+  if (!n && (from || to)) out.push(from, 1 - to);
+  // o gutter nunca come a coluna inteira: para quando ela fica fininha
+  const space = Math.max(0, 1 - from - to);
+  if (n > 1) gap = Math.min(gap, (space * 0.94) / (n - 1));
+  const w = (space - gap * (n - 1)) / n;
   for (let i = 0; i < n; i++) out.push(from + i * (w + gap), from + i * (w + gap) + w);
-  return [...new Set(out.map((v) => Math.round(v * 1e5) / 1e5))];
+  return [...new Set(out.map(round5))];
 }
 export const cleanGuides = (g) => {
   const side = (l) => (Array.isArray(l) ? [...new Set(l.filter((v) => Number.isFinite(v) && v >= -1 && v <= 2).map((v) => Math.round(v * 1e5) / 1e5))].slice(0, 100) : []);
   const [x, y] = [side(g?.x), side(g?.y)];
-  return x.length || y.length ? { x, y } : null;
+  if (!x.length && !y.length) return null;
+  const lay = g.lay && Object.fromEntries(Object.entries(LAY).map(([k, d]) => [k, Number.isFinite(g.lay[k]) ? Math.round(Math.min(LAY_MAX[k], Math.max(0, g.lay[k]))) : d]));
+  return lay && (lay.cols || lay.rows || lay.mx || lay.my) ? { x, y, lay, made: { x: side(g.made?.x), y: side(g.made?.y) } } : { x, y };
 };

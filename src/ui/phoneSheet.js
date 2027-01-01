@@ -50,6 +50,8 @@ const I = {
   sound: svg('<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>'),
   wave: svg('<path d="M3 8c3-4 6 4 9 0s6 4 9 0M3 16c3-4 6 4 9 0s6 4 9 0"/>'),
   bars: svg('<path d="M5 20v-6M10 20V5M15 20v-9M20 20V9"/>'),
+  worn: svg('<path d="M4 8h9M4 12h5M4 16h12"/><path d="M17 8h.01M20 8h.01M13 12h.01M17 12h.01M20 12h.01M20 16h.01" stroke-width="2.3"/>'),
+  over: svg('<rect x="3.5" y="3.5" width="12" height="12" rx="2"/><path d="M8.5 20.5h10a2 2 0 0 0 2-2v-10M12 20.5l8.5-8.5M16.5 20.5l4-4"/>'),
   finish: svg('<path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="2.3"/><path d="M12 9.5l2.5 2.5-2.5 2.5L9.5 12z" fill="currentColor"/>'),
   half: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>'),
   frame: svg('<path d="M3 3h18v18H3zM8 8h8v8H8z"/>'),
@@ -63,7 +65,7 @@ const I = {
 const ICONS = {
   format: PHONE_ICON.format, theme: I.palette, reference: I.image, grid: I.grid, detail: I.detail, fill: I.fill, gradient: I.gradient, shapes: I.shapes, colors: PHONE_ICON.colors,
   harmony: I.mix, appearance: I.eye, presets: PHONE_ICON.presets, source: I.image, 'type:source': I.text, 'sound:source': I.sound, effects: PHONE_ICON.fx, audio: PHONE_ICON.light, 'snd-look': I.bars, 'snd-detail': I.detail, finish: I.finish, loose: I.apart, 'vid-crop': I.frame, 'vid-picture': I.half, 'vid-detail': I.detail, 'gr-tone': I.half,
-  'tx-texture': PHONE_ICON.fx, 'tx-adjust': PHONE_ICON.light, 'tx-dist': I.wave, 'tx-paint': PHONE_ICON.brush, 'tx-mask': I.text, 'tx-motion': PHONE_ICON.motion,
+  'tx-texture': PHONE_ICON.fx, 'tx-try': I.over, 'tx-wear': I.worn, 'tx-seam': I.grid, 'tx-adjust': PHONE_ICON.light, 'tx-dist': I.wave, 'tx-paint': PHONE_ICON.brush, 'tx-mask': I.text, 'tx-motion': PHONE_ICON.motion,
   'tp-layout': I.grid, 'tp-draw': I.blocks, 'tp-bg': I.fill, 'tp-letters': I.letters, 'tp-block': I.grid, 'tp-motion': PHONE_ICON.motion,
   'il-figure': I.cube, 'il-mix': I.blend, 'il-drawing': PHONE_ICON.light, 'il-look': I.eye, 'il-fx': PHONE_ICON.fx, 'il-text': I.text, 'il-frame': I.frame, 'il-paint': PHONE_ICON.brush, 'il-motion': PHONE_ICON.motion,
   shape: I.cube, sides: PHONE_ICON.layers, moves: I.turn, apart: I.apart, many: I.many, camera: I.camera, framing: I.frame,
@@ -73,11 +75,17 @@ const ICONS = {
   'gr-knots': I.mesh, 'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
 /** O ícone de cada passo do painel no computador (steps.js). */
-export const stepIcon = (s) => ({ start: I.poster, draw: PHONE_ICON.light, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, end: I.save })[s];
+export const stepIcon = (s) => ({ start: I.poster, draw: PHONE_ICON.light, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, test: I.over, end: I.save })[s];
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];
 // estas vão pro fim da faixa: primeiro o que é próprio da aba
 const LAST = ['format'];
+// e esta cabe na faixa da Textura: é o que se usa a toda hora
+const pullUp = (list, keyOf) => {
+  const at = list.findIndex((s) => keyOf(s) === 'tx-try');
+  if (at > 3) list.splice(3, 0, ...list.splice(at, 1));
+  return list;
+};
 // sem som ou vídeo não há nada na tela: já abre onde se escolhe
 const START = { sound: 'source', video: 'source' };
 // vão entre a imagem inteira e a folha
@@ -223,7 +231,7 @@ function mountSheet(panel, id) {
   function apply() {
     const all = sections();
     const list = all.filter((s) => !SAVE.includes(keyOf(s)));
-    list.sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b)));
+    pullUp(list.sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))), keyOf);
     // Objeto | Fundo troca as seções: a aberta pode ter sumido
     if (missing && open !== 'save' && list.some((s) => keyOf(s) === missing)) ((open = missing), (missing = null));
     else if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) ((missing ??= open), (open = keyOf(list.find((s) => s.dataset.pane) || list[0])));
@@ -352,7 +360,7 @@ function mountSheet(panel, id) {
     sheet.setAttribute('aria-label', open === 'save' ? tl('saveTab') : tl('tools'));
     // recolhendo, o conteúdo fica até a folha sair da tela
     if (open) apply();
-    else paintBar(sections().filter((s) => !SAVE.includes(keyOf(s))).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))));
+    else paintBar(pullUp(sections().filter((s) => !SAVE.includes(keyOf(s))).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))), keyOf));
     fit();
   }
 

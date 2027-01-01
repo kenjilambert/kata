@@ -669,6 +669,8 @@ export const studioModule = {
     let fixedAt = ''; // '': solta; a medida da janela: segura até ela mudar; '*': parada
     const winKey = () => (phone.matches ? `${window.innerWidth}${window.innerWidth > window.innerHeight ? 'h' : 'v'}` : `${window.innerWidth}x${window.innerHeight}`);
     function holdFrame() {
+      // recém-esvaziada, a peça fica com a proporção que está na tela
+      if (S.format === FILL_VALUE && !S.fill && !isOpening() && !isFull()) S.fill = Math.round(shownRatio * 1e4) / 1e4;
       if (!fixedAt && S.fill && !isFull()) fixedAt = winKey();
     }
     for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, holdFrame, true);
@@ -3182,7 +3184,7 @@ export const studioModule = {
       },
     });
     const guidesMenu = createGuidesMenu({
-      stage, prefs, S, tl, btn: guidesBtn,
+      stage, root, side, prefs, S, tl, btn: guidesBtn,
       size: () => outSize(),
       view: () => [
         [tl('vCells'), S.grid.on, (v) => ((S.grid.on = v), update(), buildSidebar(), history.record())],
@@ -3305,6 +3307,7 @@ export const studioModule = {
       paintBar();
       handles.paint();
       rulers.paint();
+      guidesMenu.sync();
       paintGhost();
       paintSpot();
     }

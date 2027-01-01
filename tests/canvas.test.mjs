@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPrefs, toUnit, fromUnit, showUnit, rulerStep, layoutLines, cleanGuides, UNITS, SLOTS } from '../src/modules/studio/prefs.js';
+import { cleanPrefs, toUnit, fromUnit, showUnit, rulerStep, layoutLines, cleanGuides, withLayout, LAY, UNITS, SLOTS } from '../src/modules/studio/prefs.js';
 import { anchorAt, fitFrame, spinFrame, pullFrame, snapFrame, underFinger } from '../src/modules/studio/handles.js';
 import { readMidi } from '../src/modules/studio/midi.js';
 import { CANVAS_WORDS } from '../src/modules/studio/words-canvas.js';
@@ -31,7 +31,9 @@ test('colunas: margem, gutter e largura iguais', () => {
   near(l[5], 0.95);
   near(l[2] - l[1], 0.1, 1e-4);
   near(l[1] - l[0], l[3] - l[2], 1e-4);
-  assert.deepEqual(layoutLines({ n: 20, gap: 0.2, from: 0, to: 0 }), []);
+  const tight = layoutLines({ n: 20, gap: 0.2, from: 0, to: 0 });
+  assert.equal(tight.length, 40);
+  assert.ok(tight.every((v, i) => !i || v > tight[i - 1]));
 });
 test('guides: só número, sem repetir', () => {
   assert.equal(cleanGuides({ x: ['a', NaN], y: [] }), null);
@@ -88,4 +90,20 @@ test('arrastar o quadro dos Nós: o mouse nunca segura um controle, o dedo sim',
   assert.equal(underFinger({ pointerType: 'mouse', target }, '.rs'), null);
   assert.equal(underFinger({ pointerType: 'touch', target }, '.rs'), 'controle');
   assert.equal(underFinger({ pointerType: 'touch', target: { closest: () => null } }, '.rs'), null);
+});
+
+test('guides de colunas: mudar um número troca as de antes, e as puxadas ficam', () => {
+  const size = [1000, 500];
+  let gd = { x: [0.123], y: [] };
+  for (const lay of [{ cols: 1 }, { cols: 2 }, { cols: 3 }, { cols: 3, mx: 10 }, { cols: 3, mx: 20 }, { cols: 4, mx: 20 }]) gd = cleanGuides(JSON.parse(JSON.stringify(withLayout(gd, { ...LAY, ...lay }, size))));
+  assert.equal(gd.x.length, 9);
+  assert.ok(gd.x.includes(0.123));
+  assert.deepEqual(withLayout(gd, { ...LAY }, size), { x: [0.123], y: [] });
+  assert.equal(withLayout(null, { ...LAY }, size), null);
+});
+test('guides de colunas: gutter igual em px nos dois sentidos, e nunca some com tudo', () => {
+  const { x, y } = withLayout(null, { ...LAY, cols: 2, rows: 2, gx: 40, gy: 40 }, [2000, 1000]);
+  assert.equal(Math.round((x[2] - x[1]) * 2000), 40);
+  assert.equal(Math.round((y[2] - y[1]) * 1000), 40);
+  assert.equal(withLayout(null, { ...LAY, cols: 24, gx: 300, mx: 300 }, [1000, 1000]).x.length, 48);
 });

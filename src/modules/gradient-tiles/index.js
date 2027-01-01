@@ -33,8 +33,9 @@ import { showToast } from '../../ui/toast.js';
 import { getPngChoice, setPngSize, getPngSize } from '../../core/exportSize.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
-import { FORMS, TONE } from './draw.js';
+import { FORMS, TONE, createGradientPainter } from './draw.js';
 import { BLEND, KNOBS, MIST, OWN } from './fields.js';
+import { LIVE } from './living.js';
 import { KINDS, LOOK_IDS, meshOf, cleanMesh, lookOf, rollMesh, scatter, shuffleColors } from './mesh.js';
 import { createMeshEdit } from './meshEdit.js';
 import { createSegmented } from '../../ui/controls/segmented.js';
@@ -44,7 +45,14 @@ import { fitPreview, stageSpace } from '../../ui/fillFormat.js';
 const L = {
   pt: {
     form: 'Tipo', cloud: 'Manchas', linear: 'Linear', circle: 'Radial', waves: 'Ondas', spiral: 'Espiral', flower: 'Flor', cross: 'Cruzado', mesh: 'Mesh',
-    bars: 'Listras', blocks: 'Blocos', mist: 'Névoa',
+    bars: 'Listras', blocks: 'Blocos', mist: 'Névoa', cells: 'Células', veins: 'Veios', level: 'Curvas', mirror: 'Espelhado', drip: 'Escorrendo', glitch: 'Falha', split: 'Partindo',
+    vCells: 'Quantas células', vCellGap: 'Espaço entre elas', vCellFlat: 'Cor chapada em cada uma', vCellWalk: 'Andam',
+    vVeins: 'Quantos veios', vVeinThin: 'Finura', vVeinLong: 'Esticados',
+    vLvSize: 'Quantos morros', vLvLines: 'Quantas curvas', vLvThin: 'Curvas finas',
+    vMirSides: 'Quantos lados', vMirMany: 'Quantos pedaços', vMirHard: 'Pedaços recortados', vMirSpin: 'Gira',
+    vDripCols: 'Quantos fios', vDripMany: 'Quantas camadas', vDripLong: 'Comprimento dos fios', vDripSoft: 'Fios grudados',
+    vGlMany: 'Quantas manchas', vGlRows: 'Quantas tiras', vGlShift: 'Quanto desloca', vGlHits: 'Tiras com falha', vGlRate: 'Trocas por segundo',
+    vSpBig: 'Blocos grandes', vSpDeep: 'Vezes que se partem', vSpHow: 'Quantos se partem', vSpLoose: 'Cores soltas',
     bRows: 'Fileiras', bCols: 'Blocos por fileira', bBars: 'Listras por bloco', bThick: 'Espessura', bFade: 'Engrossa pro lado', bUneven: 'Blocos desiguais', bFlat: 'Blocos cheios', bDots: 'Blocos de pontos', bDuo: 'Fundo de outra cor', bGap: 'Espaço entre blocos', bTurn: 'Giro',
     kCols: 'Colunas', kRows: 'Linhas', kUneven: 'Blocos desiguais', kSoftX: 'Lados macios', kSoftY: 'Topo e base macios', kVary: 'Cores soltas', kDark: 'Blocos apagados',
     mMany: 'Quantas formas', mSize: 'Tamanho', mVary: 'Uma diferente da outra', mSoft: 'Some pra dentro', mThick: 'Espessura', mApart: 'Distância entre elas', mKind: 'Forma', mBlend: 'Quando se cruzam', mLit: 'Lado que some',
@@ -56,7 +64,14 @@ const L = {
     motion: 'Movimento', lucky: 'Sorte', mix: 'Outra mistura', png: 'PNG', video: 'Vídeo', recLoop: 'Gravando…', free: 'Gravação livre', pngFail: 'Não deu pra gerar a imagem', videoFail: 'Não deu pra gravar o vídeo neste navegador' },
   en: {
     form: 'Type', cloud: 'Blobs', linear: 'Linear', circle: 'Radial', waves: 'Waves', spiral: 'Spiral', flower: 'Flower', cross: 'Crossed', mesh: 'Mesh',
-    bars: 'Stripes', blocks: 'Blocks', mist: 'Mist',
+    bars: 'Stripes', blocks: 'Blocks', mist: 'Mist', cells: 'Cells', veins: 'Veins', level: 'Contours', mirror: 'Mirrored', drip: 'Dripping', glitch: 'Glitch', split: 'Splitting',
+    vCells: 'How many cells', vCellGap: 'Space between cells', vCellFlat: 'Flat color in each', vCellWalk: 'Wander',
+    vVeins: 'How many veins', vVeinThin: 'Thinness', vVeinLong: 'Elongated',
+    vLvSize: 'How many hills', vLvLines: 'How many lines', vLvThin: 'Thin lines',
+    vMirSides: 'How many sides', vMirMany: 'How many pieces', vMirHard: 'Cut-out pieces', vMirSpin: 'Spin',
+    vDripCols: 'How many drips', vDripMany: 'How many layers', vDripLong: 'Drip length', vDripSoft: 'Merged drips',
+    vGlMany: 'How many blobs', vGlRows: 'How many strips', vGlShift: 'Shift amount', vGlHits: 'Glitched strips', vGlRate: 'Changes per second',
+    vSpBig: 'Big blocks', vSpDeep: 'Times they split', vSpHow: 'How many split', vSpLoose: 'Loose colors',
     bRows: 'Rows', bCols: 'Blocks per row', bBars: 'Stripes per block', bThick: 'Thickness', bFade: 'Thicker to one side', bUneven: 'Uneven blocks', bFlat: 'Solid blocks', bDots: 'Dotted blocks', bDuo: 'Second color behind', bGap: 'Space between blocks', bTurn: 'Rotation',
     kCols: 'Columns', kRows: 'Rows', kUneven: 'Uneven blocks', kSoftX: 'Soft sides', kSoftY: 'Soft top and bottom', kVary: 'Loose colors', kDark: 'Blocks turned off',
     mMany: 'How many shapes', mSize: 'Size', mVary: 'Each one different', mSoft: 'Fades inward', mThick: 'Thickness', mApart: 'Distance between them', mKind: 'Shape', mBlend: 'Where they cross', mLit: 'Side that fades',
@@ -68,6 +83,24 @@ const L = {
     motion: 'Motion', lucky: 'Lucky', mix: 'Another mix', png: 'PNG', video: 'Video', recLoop: 'Recording…', free: 'Free recording', pngFail: "Couldn't make the image", videoFail: "Couldn't record the video in this browser" },
 };
 const tl = (k) => words(L)[k];
+
+// o desenho de cada tipo, pequeno, feito pelo próprio pintor e com a paleta da vez
+const icons = new Map();
+function formIcon(form, colors, background) {
+  const key = form + background + colors.map((c) => c.color);
+  let cv = icons.get(key);
+  if (!cv) {
+    cv = Object.assign(document.createElement('canvas'), { width: 84, height: 56 });
+    const few = { vCells: 4, vVeins: 2, vLvSize: 2, vLvLines: 4, vMirMany: 2, vDripCols: 14, vDripMany: 1, vGlRows: 14, vGlMany: 2, vSpBig: 2, vSpDeep: 2, bRows: 2, bCols: 2, bBars: 6, kCols: 4, kRows: 3, mMany: 2, mSize: 120 };
+    createGradientPainter().paint(cv.getContext('2d'), 84, 56, { ...TONE, ...few, cols: 24, rows: 16, resolution: 24, form, smooth: true, fine: 84, seed: 21, colors, background, scale: 0.9, turbulence: form === 'cloud' ? 0.5 : 0, direction: form === 'drip' ? 90 : form === 'glitch' ? 0 : 45, shapesAllowed: ['square'], shapeScale: 1, mesh: form === 'mesh' ? lookOf('beams') : [] }, 1.6);
+    if (icons.size > 80) icons.delete(icons.keys().next().value);
+    icons.set(key, cv);
+  }
+  // o mesmo canvas não mora em dois lugares: cada botão ganha a cópia dele
+  const out = Object.assign(document.createElement('canvas'), { width: 84, height: 56, className: 'gr-form-icon' });
+  out.getContext('2d').drawImage(cv, 0, 0);
+  return out;
+}
 
 const LOOP_SECONDS = 6; // o de fábrica; a peça guarda o dela (gradientState.secs)
 
@@ -827,11 +860,11 @@ export const gradientTilesModule = {
       let scaleRow = null;
       const showScale = () => (scaleRow.hidden = ['bars', 'mist'].includes(G.form) || (!['cloud', 'blocks'].includes(G.form) && !G.turbulence));
       const gradientElements = [
-        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v) })), value: G.form, onChange: (v) => { history.record(); G.form = v; if (beforeMesh && v !== 'mesh') (MESH_LOOK.every((k) => G[k] === meshSet[k]) && Object.assign(G, beforeMesh)), (beforeMesh = null); if (v === 'mesh' && !G.mesh.length) (beforeMesh = Object.fromEntries(MESH_LOOK.map((k) => [k, G[k]]))), Object.assign(G, { mesh: lookOf('beams'), smooth: true, soft: true, turbulence: 0, contrast: 1 }); buildSidebar(); applyOptions(); } }).el,
-        ...(own ? ownEls(G) : []),
+        createSegmented({ label: tl('form'), options: FORMS.map((v) => ({ value: v, label: tl(v), renderIcon: () => formIcon(v, G.colors, patternState.background) })), value: G.form, onChange: (v) => { history.record(); G.form = v; if (v === 'drip' || v === 'glitch') G.direction = v === 'drip' ? 90 : 0; if (LIVE.includes(v)) G.turbulence = 0; if (beforeMesh && v !== 'mesh') (MESH_LOOK.every((k) => G[k] === meshSet[k]) && Object.assign(G, beforeMesh)), (beforeMesh = null); if (v === 'mesh' && !G.mesh.length) (beforeMesh = Object.fromEntries(MESH_LOOK.map((k) => [k, G[k]]))), Object.assign(G, { mesh: lookOf('beams'), smooth: true, soft: true, turbulence: 0, contrast: 1 }); buildSidebar(); applyOptions(); } }).el,
+        ...(KNOBS[G.form] ? ownEls(G) : []),
         !own && createToggleSwitch({ label: tl('smoothOn'), value: G.smooth, onChange: (v) => { history.record(); G.smooth = v; buildSidebar(); applyOptions(); } }).el,
-        ...(own || ['cloud', 'mesh'].includes(G.form) ? [] : [whole('bands', 1, 40)]),
-        ...(['circle', 'spiral', 'flower'].includes(G.form) ? [pct('cx', -50, 150), pct('cy', -50, 150)] : []),
+        ...(own || ['cloud', 'mesh', ...LIVE].includes(G.form) ? [] : [whole('bands', 1, 40)]),
+        ...(['circle', 'spiral', 'flower', 'mirror'].includes(G.form) ? [pct('cx', -50, 150), pct('cy', -50, 150)] : []),
         (scaleRow = createSlider({
           label: t('gradientScaleLabel'),
           min: 5,
@@ -848,7 +881,7 @@ export const gradientTilesModule = {
         }).el),
         !['bars', 'mist'].includes(G.form) && switchOne('gradient-tiles:turbulence', { label: t('gradientTurbulenceLabel'), min: 0, max: 400, unit: '%', def: 0, start: 50, home: 50 }, () => Math.round(gradientState.turbulence * 100), (v) => (gradientState.turbulence = v / 100), () => (showScale(), applyOptions())),
         // no círculo não há lado: girar não muda nada
-        ...(['circle', 'mesh', 'bars', 'blocks'].includes(G.form) || (G.form === 'mist' && G.mKind === 'ring') ? [] : [createDial({
+        ...(['circle', 'mesh', 'bars', 'blocks', 'cells', 'level', 'split'].includes(G.form) || (G.form === 'mist' && G.mKind === 'ring') ? [] : [createDial({
           label: G.form === 'mist' ? tl('mLit') : t('gradientDirectionLabel'),
           min: 0,
           max: 359,

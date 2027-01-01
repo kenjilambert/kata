@@ -156,7 +156,7 @@ async function sizeName(blob) {
 }
 
 /** `blob` é o PNG da aba. `cut`: a aba não sabe desenhar sem fundo, tira daqui. */
-export async function saveImage(blob, name, { cut = false, dpi = 0 } = {}) {
+export async function saveImage(blob, name, { cut = false, dpi = 0, look } = {}) {
   if (!blob) throw new Error('sem imagem');
   const sheet = !dpi && typeof getPngChoice() === 'string' && getPngChoice() !== OWN_CM ? getPngChoice() : '';
   const base = [name.replace(/\.png$/, ''), sheet, await sizeName(blob), clearHere && wantsClear() ? 'transparente' : ''].filter(Boolean).join('-');
@@ -173,7 +173,8 @@ export async function saveImage(blob, name, { cut = false, dpi = 0 } = {}) {
     g.drawImage(bmp, 0, 0);
     if (!strip) return;
     const px = g.getImageData(0, 0, c.width, c.height);
-    cutBackground(px.data, patternState.background || '#0a0a0a', (patternState.colors || []).map((x) => x.color || x.hex || x));
+    // look: a aba mudou as cores só na imagem (preto e branco), e não na paleta
+    cutBackground(px.data, look?.background || patternState.background || '#0a0a0a', look?.colors || (patternState.colors || []).map((x) => x.color || x.hex || x));
     g.putImageData(px, 0, 0);
   });
   if (type === 'pdf') return downloadBlob(await pdfOf(out, out.wide, out.tall, dpi), `${base}.pdf`);

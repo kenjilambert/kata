@@ -63,7 +63,7 @@ export function createSegmented({ label, options, value, onChange, tiles = false
   const row = document.createElement('div');
   row.className = 'segmented-row' + (tiles ? ' segmented-tiles' : '');
   // 5 ou 6 nomes compridos não cabem lado a lado: viram duas linhas
-  if (tiles && options.length > 6) row.classList.add('tiles-many', ...(options.length % 3 === 1 ? ['is-ten'] : []));
+  if (tiles && options.length > 6) row.classList.add('tiles-many', ...(options.length > 14 ? ['tiles-four'] : options.length % 3 === 1 ? ['is-ten'] : []));
   else if (tiles && options.length > 4 && options.some((o) => o.label.length > (/[\u3040-\u9fff]/.test(o.label) ? 3 : 6))) row.classList.add(`tiles-${options.length}`);
   // seis nomes curtos: duas fileiras de três, sem sobrar um sozinho embaixo
   if (!tiles && options.length === 6 && options.every((o) => o.label.length <= 9)) row.classList.add('segmented-six');

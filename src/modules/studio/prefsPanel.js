@@ -5,7 +5,7 @@ import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
 import { createButton } from '../../ui/controls/button.js';
 import { leave } from '../../ui/motion.js';
-import { UNITS, GUIDE_INKS, WHEELS, BACKS, RANGES, showUnit, layoutLines } from './prefs.js';
+import { UNITS, GUIDE_INKS, WHEELS, BACKS, RANGES, showUnit, LAY, withLayout } from './prefs.js';
 
 const el = (tag, cls, ...kids) => {
   const e = Object.assign(document.createElement(tag), { className: cls });
@@ -128,11 +128,13 @@ export function openPrefs({ prefs, tl, effects, midi, keysList, general, page: s
 }
 
 // ---- o menu da ruler: tudo de alinhar por linha, com as colunas ao vivo ----
-const lay = { cols: 0, gx: 20, rows: 0, gy: 20, mx: 0, my: 0 };
-let made = { x: [], y: [] };
-export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change, clear, record }) {
+const lay = { ...LAY };
+export function createGuidesMenu({ stage, root, side, prefs, S, tl, size, btn, view, change, clear, record }) {
   const { P, set } = prefs;
   let menu = null;
+  let seen; // o último desenho que o menu mostrou
+  let shy = []; // gutter só existe de duas colunas pra cima
+  const read = () => ((seen = JSON.stringify(S.gd?.lay)), Object.assign(lay, S.gd?.lay || { cols: 0, rows: 0, mx: 0, my: 0 }));
   const outside = (e) => !menu.contains(e.target) && !btn.contains(e.target) && !e.target.closest?.('.ph-rule, .ph-guides, .control-select-panel') && shut();
   const esc = (e) => e.key === 'Escape' && !e.defaultPrevented && !e.target.closest?.('.rs-input') && (e.preventDefault(), e.stopImmediatePropagation(), shut(), btn.focus());
   function shut() {
@@ -144,13 +146,9 @@ export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change,
   }
   // as guides das colunas trocam sozinhas; as que a pessoa puxou ficam
   function build() {
-    const own = (k) => (S.gd?.[k] || []).filter((v) => !made[k].includes(v));
-    made = {
-      x: layoutLines({ n: lay.cols, gap: lay.gx / 1000, from: lay.mx / 1000, to: lay.mx / 1000 }),
-      y: layoutLines({ n: lay.rows, gap: lay.gy / 1000, from: lay.my / 1000, to: lay.my / 1000 }),
-    };
-    const gd = { x: [...own('x'), ...made.x], y: [...own('y'), ...made.y] };
-    S.gd = gd.x.length || gd.y.length ? gd : null;
+    S.gd = withLayout(S.gd, lay, size());
+    seen = JSON.stringify(S.gd?.lay);
+    for (const [k, el] of shy) el.hidden = lay[k] < 2;
     if (!P.guides) set('guides', true);
     change();
     clearTimeout(build.t);
@@ -159,8 +157,11 @@ export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change,
   function fill() {
     const flip = (label, value, onChange) => createToggleSwitch({ label, value, onChange: (v) => (onChange(v), menu && fill()) }).el;
     const num = (k, word, max) => createSlider({ label: tl(word), min: 0, max, step: 1, value: lay[k], def: 0, formatValue: (v) => String(v), onChange: (v) => ((lay[k] = v), build()) }).el;
-    const len = (k, word, i) => createSlider({ label: tl(word), min: 0, max: 300, step: 1, value: lay[k], def: k[0] === 'g' ? 20 : 0, formatValue: (v) => `${showUnit(v / 1000, size()[i], P)} ${P.unit}`, onChange: (v) => ((lay[k] = v), build()) }).el;
+    const len = (k, word, i) => createSlider({ label: tl(word), min: 0, max: 300, step: 1, value: lay[k], def: LAY[k], formatValue: (v) => `${showUnit((v / 1000) * (Math.min(...size()) / size()[i]), size()[i], P)} ${P.unit}`, onChange: (v) => ((lay[k] = v), build()) }).el;
     const top = menu.scrollTop;
+    const [gx, gy] = [len('gx', 'rlGx', 0), len('gy', 'rlGy', 1)];
+    shy = [['cols', gx], ['rows', gy]];
+    for (const [k, el] of shy) el.hidden = lay[k] < 2;
     menu.replaceChildren(
       el('h3', '', tl('rlTitle')),
       flip(tl('rlRuler'), P.ruler, (v) => set('ruler', v)),
@@ -168,25 +169,36 @@ export function createGuidesMenu({ stage, prefs, S, tl, size, btn, view, change,
       flip(tl('rlLock'), P.lock, (v) => set('lock', v)),
       ...view().map(([label, value, onChange]) => flip(label, value, onChange)),
       el('h4', '', tl('rlLay')),
-      num('cols', 'rlCols', 24), len('gx', 'rlGx', 0), len('mx', 'rlMx', 0),
-      num('rows', 'rlRows', 24), len('gy', 'rlGy', 1), len('my', 'rlMy', 1),
+      num('cols', 'rlCols', 24), gx, len('mx', 'rlMx', 0),
+      num('rows', 'rlRows', 24), gy, len('my', 'rlMy', 1),
       el('div', 'ob-dock-row ph-fitrow',
-        createButton({ label: tl('rlMid'), onClick: () => ((S.gd = { x: [...new Set([...(S.gd?.x || []), 0.5])], y: [...new Set([...(S.gd?.y || []), 0.5])] }), P.guides || set('guides', true), change(), record()) }).el,
-        createButton({ label: tl('rlClear'), onClick: () => (Object.assign(lay, { cols: 0, rows: 0, mx: 0, my: 0 }), (made = { x: [], y: [] }), clear(), fill()) }).el
+        createButton({ label: tl('rlMid'), onClick: () => ((S.gd = { ...S.gd, x: [...new Set([...(S.gd?.x || []), 0.5])], y: [...new Set([...(S.gd?.y || []), 0.5])] }), P.guides || set('guides', true), change(), record()) }).el,
+        createButton({ label: tl('rlClear'), onClick: () => (clear(), read(), fill()) }).el
       ),
       hint(tl('rlHint'))
     );
     menu.scrollTop = top;
   }
-  return () => {
+  // do lado da peça, nunca em cima: cobre o painel de camadas enquanto está aberto
+  function place() {
+    const [s, p] = [stage.getBoundingClientRect(), side.getBoundingClientRect()];
+    const free = p.width > 220 && p.left >= s.right - 4 && p.height > 200;
+    menu.classList.toggle('is-side', free);
+    if (free) Object.assign(menu.style, { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, maxHeight: `${Math.min(p.height, innerHeight - p.top - 8)}px` });
+    (free ? root : stage).append(menu);
+  }
+  // desfazer e refazer com o menu aberto: os números acompanham
+  const sync = () => menu && seen !== JSON.stringify(S.gd?.lay) && (read(), fill());
+  return Object.assign(() => {
     if (menu) return shut();
+    read();
     menu = el('div', 'ph-space ph-space-g');
     menu.setAttribute('role', 'dialog');
     menu.setAttribute('aria-label', tl('rlTitle'));
     fill();
-    stage.append(menu);
+    place();
     btn.setAttribute('aria-expanded', 'true');
     addEventListener('pointerdown', outside, true);
     addEventListener('keydown', esc, true);
-  };
+  }, { sync });
 }
