@@ -96,7 +96,7 @@ const L = {
     trySec: 'Testar em cima', tryOn: 'Ver em cima de outra imagem', tryScene: 'Imagem de baixo', tryOwn: 'Enviar a sua', tryColor: 'Cor de baixo', tryMix: 'Blend mode', tryOpacity: 'Opacidade', trySize: 'Tamanho da textura', tryClear: 'Tirar o fundo da textura', trySave: 'Salvar o teste', tryHint: 'O teste não entra na textura: o arquivo sai limpo, sem a imagem de baixo.', svgGrit: 'O grão de tinta sai em PNG. Pro SVG, troque o Grão pra Formas.',
     m_blend: 'Cor sobre cor', h_blend: 'A casa inteira pintada, com uma forma por cima.', blendBy: 'A forma', b_code: 'Uma por cor', b_bars: 'Barras', b_up: 'Em pé', b_flat: 'Deitadas', b_woven: 'Trançadas', bars: 'Barras', pair: 'Forma de outra cor', nest: 'Forma dentro da forma', nestN: 'Quantas dentro', nestK: 'Tamanho da de dentro', nestInk: 'A de dentro com terceira cor', b_grow: 'Cresce', b_dots: 'Pontilha', glyphSize: 'Forma dentro da casa', fray: 'Desfiar entre as cores', between: 'Tons entre as cores', paperIn: 'O fundo entra nas cores',
     arrange: 'Ordem', a_random: 'Sorteio', a_row: 'Sequência', a_block: 'Blocos', block: 'Tamanho do bloco', cellsUnit: 'casas', blockInk: 'Trocar as cores por bloco', glyphs: 'Desenho', g_shapes: 'Formas', g_icons: 'Ícones', icons: 'Ícones',
-    n_ktile: 'Azulejos', n_knest: 'Concêntricas', n_khalo: 'Formas difusas', n_kpleat: 'Pregas', n_kwave: 'Ondas cruzadas', n_kpetal: 'Flor', n_kband: 'Faixas', n_kpixel: 'Blocos de pixel',
+    n_ktile: 'Azulejos', n_knest: 'Concêntricas', n_khalo: 'Formas difusas', n_kpleat: 'Pregas', n_kwave: 'Ondas cruzadas', n_kpetal: 'Flor', n_kband: 'Faixas', n_kpixel: 'Blocos de pixel', n_keven: 'Uniforme', scatter: 'Espalhar ao acaso',
     h_lines: 'Linhas como gravura: mais grossas onde é escuro.',
     cell: 'Tamanho da forma', contrast: 'Contraste', bright: 'Brilho', invert: 'Inverter', mix: 'Misturar formas', turn: 'Girar formas',
     dist: 'Distorção', d_none: 'Nada', d_wave: 'Onda', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Espelho', d_drip: 'Escorrer', amount: 'Força',
@@ -147,7 +147,7 @@ const L = {
     trySec: 'Try it on top', tryOn: 'See it over another image', tryScene: 'Image below', tryOwn: 'Upload yours', tryColor: 'Color below', tryMix: 'Blend mode', tryOpacity: 'Opacity', trySize: 'Texture size', tryClear: 'Remove the texture background', trySave: 'Save the test', tryHint: "The test doesn't change the texture: its file comes out clean, without the image below.", svgGrit: 'Ink grain comes out as PNG. For SVG, set Grain type to Shapes.',
     m_blend: 'Color on color', h_blend: 'The whole cell painted, with a shape on top.', blendBy: 'The shape', b_code: 'One per color', b_bars: 'Bars', b_up: 'Upright', b_flat: 'Flat', b_woven: 'Woven', bars: 'Bars', pair: 'Shape in another color', nest: 'Shape inside the shape', nestN: 'How many inside', nestK: 'Size of the inner one', nestInk: 'Inner one in a third color', b_grow: 'Grows', b_dots: 'Dithers', glyphSize: 'Shape inside the cell', fray: 'Fray between colors', between: 'Tones between colors', paperIn: 'Background joins the colors',
     arrange: 'Order', a_random: 'Random', a_row: 'Sequence', a_block: 'Blocks', block: 'Block size', cellsUnit: 'cells', blockInk: 'Swap colors per block', glyphs: 'Drawing', g_shapes: 'Shapes', g_icons: 'Icons', icons: 'Icons',
-    n_ktile: 'Tiles', n_knest: 'Nested', n_khalo: 'Soft shapes', n_kpleat: 'Pleats', n_kwave: 'Crossed waves', n_kpetal: 'Flower', n_kband: 'Bands', n_kpixel: 'Pixel blocks',
+    n_ktile: 'Tiles', n_knest: 'Nested', n_khalo: 'Soft shapes', n_kpleat: 'Pleats', n_kwave: 'Crossed waves', n_kpetal: 'Flower', n_kband: 'Bands', n_kpixel: 'Pixel blocks', n_keven: 'Even', scatter: 'Scatter at random',
     h_lines: 'Lines like an engraving: thicker where it is dark.',
     cell: 'Shape size', contrast: 'Contrast', bright: 'Brightness', invert: 'Invert', mix: 'Mix shapes', turn: 'Rotate shapes',
     dist: 'Distortion', d_none: 'None', d_wave: 'Wave', d_flow: 'Flow', d_swirl: 'Swirl', d_glitch: 'Glitch', d_mirror: 'Mirror', d_drip: 'Drip', amount: 'Strength',
@@ -180,7 +180,7 @@ const FORMATS = [
 ];
 const SPEEDS = { slow: 0.5, medium: 1, fast: 2 };
 
-const NOISE_LIST = ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'press', 'scratch', 'plaster', 'crack', 'fold', 'edge', 'ebru', 'pull', 'chrome', 'warp', 'stars', 'rings', 'cloud', 'cells', 'veins', 'grain', 'fiber', 'weave', 'chips'];
+const NOISE_LIST = ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'keven', 'press', 'scratch', 'plaster', 'crack', 'fold', 'edge', 'ebru', 'pull', 'chrome', 'warp', 'stars', 'rings', 'cloud', 'cells', 'veins', 'grain', 'fiber', 'weave', 'chips'];
 
 // o desenho de cada origem: uma tira só, na mesma ordem da lista
 const noiseIcon = (v) => {
@@ -227,6 +227,7 @@ export const textureState = {
   blendBy: 'code',
   glyphSize: 60,
   fray: 100,
+  scatter: false,
   pair: false,
   bars: 'up',
   nest: false,
@@ -886,18 +887,26 @@ export const textureModule = {
       if (S.mode === 'blend') {
         S.blendBy = fresh('sobrecor', ['code', 'code', 'code', 'dots', 'grow', 'bars']);
         S.bars = pick(['up', 'flat', 'woven']);
+        S.noise = fresh('desenho', ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'keven', 'cloud', 'cells', 'veins']);
         S.glyphSize = pick([55, 70, 84, 100]);
-        S.fray = pick([15, 30, 50, 80, 100]);
+        S.fray = S.noise === 'keven' ? 100 : pick([15, 30, 50, 80, 100]);
+        S.scatter = Math.random() < (S.noise === 'keven' ? 0.5 : 0.2);
         S.pair = Math.random() < 0.6;
         S.nest = S.blendBy !== 'bars' && Math.random() < 0.3;
         S.nestN = pick([1, 1, 2]);
         S.nestK = pick([45, 52, 60]);
         S.between = S.pair ? 0 : pick([0, 0, 1, 2]);
-        S.noise = fresh('desenho', ['ktile', 'knest', 'khalo', 'kpleat', 'kwave', 'kpetal', 'kband', 'kpixel', 'cloud', 'cells', 'veins']);
         if (S.source === 'gradient' && Math.random() < 0.8) S.source = 'noise';
         S.scale = S.source === 'noise' ? pick([2.5, 3, 4, 5, 6]) : S.scale;
         S.cell = (S.glyphs === 'icons' && S.blendBy !== 'bars' ? 3 : 0) + pick([5, 6, 7, 8]) + (S.nest ? 3 : 0);
         S.contrast = pick([120, 150, 190, 220]);
+        // uniforme: grão menor ainda, e o brilho é que escolhe as cores
+        if (S.source === 'noise' && S.noise === 'keven') {
+          S.cell = S.glyphs === 'icons' ? pick([4, 5, 6]) : pick([3, 4, 5]);
+          S.contrast = pick([20, 60, 100]);
+          S.bright = pick([-38, -28, -12, 0, 8, 22, 36]);
+          S.nest = false;
+        } else S.bright = 0;
       }
       S.worn = Math.random() < (S.mode === 'blend' ? 0.08 : 0.25);
       S.wear = pick([18, 30, 42]);
@@ -1150,7 +1159,7 @@ export const textureModule = {
       }
       if (S.mode === 'blend') {
         modeEls.push(seg('blendBy', ['code', 'dots', 'grow', 'bars'], { rebuild: true, label: 'blendBy' }));
-        if (S.blendBy === 'code' || S.blendBy === 'dots') modeEls.push(slider('glyphSize', 10, 100, 1), slider('fray', 0, 100, 1));
+        if (S.blendBy === 'code' || S.blendBy === 'dots') modeEls.push(slider('glyphSize', 10, 100, 1), slider('fray', 0, 100, 1), toggle('scatter'));
         if (S.blendBy === 'code' && S.color !== 'two') modeEls.push(toggle('pair'));
         if (S.blendBy === 'bars') {
           modeEls.push(seg('bars', ['up', 'flat', 'woven'], { rebuild: true }));

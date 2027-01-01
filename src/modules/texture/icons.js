@@ -57,6 +57,11 @@ const ART = {
   letter: [R(4, 4, 30, 92), 'M34 50A46 46 0 0 1 80 4H96V6A44 44 0 0 1 52 50Z', 'M34 50A46 46 0 0 0 80 96H96V94A44 44 0 0 0 52 50Z'],
   plus: [R(38, 8, 24, 84) + R(8, 38, 30, 24) + R(62, 38, 30, 24)],
   ex: [P([22, 8], [50, 36], [78, 8], [92, 22], [64, 50], [92, 78], [78, 92], [50, 64], [22, 92], [8, 78], [36, 50], [8, 22])],
+  dot: [C(50, 50, 48)],
+  square: [R(6, 6, 88)],
+  tri: [P([4, 4], [96, 96], [4, 96])],
+  half: ['M2 74A48 48 0 0 1 98 74Z'],
+  quarter: ['M6 6A88 88 0 0 1 94 94H6Z'],
   ring: [C(50, 50, 46) + C(50, 50, 24)],
   frame: [R(6, 6, 88) + R(28, 28, 44)],
   four: [C(25, 25, 17) + C(75, 25, 17) + C(25, 75, 17) + C(75, 75, 17)],
@@ -75,7 +80,7 @@ export const ICON_NAMES = {
   house: ['Casa', 'House'], tree: ['Pinheiro', 'Pine tree'], palm: ['Palmeira', 'Palm tree'], mushroom: ['Cogumelo', 'Mushroom'], fish: ['Peixe', 'Fish'], bird: ['Pássaro', 'Bird'], wings: ['Borboleta', 'Butterfly'],
   cup: ['Xícara', 'Cup'], glass: ['Taça', 'Glass'], cherry: ['Cereja', 'Cherry'], melon: ['Melancia', 'Watermelon'], note: ['Nota musical', 'Music note'], smile: ['Carinha', 'Smiley'], globe: ['Globo', 'Globe'],
   target: ['Alvo', 'Target'], spin: ['Cata-vento', 'Pinwheel'], maze: ['Labirinto', 'Maze'], key: ['Chave', 'Key'], crown: ['Coroa', 'Crown'], anchor: ['Âncora', 'Anchor'],
-  invader: ['Nave de pixel', 'Pixel invader'], bitheart: ['Coração de pixel', 'Pixel heart'], hand: ['Mão de pixel', 'Pixel hand'], letter: ['Letra K', 'Letter K'], plus: ['Mais', 'Plus'], ex: ['Xis', 'Cross'], ring: ['Anel', 'Ring'], frame: ['Moldura', 'Frame'], four: ['Quatro pontos', 'Four dots'], check: ['Xadrez', 'Checker'], slash: ['Barra', 'Slash'], chevron: ['Divisa', 'Chevron'], stair: ['Escada', 'Stairs'], wave: ['Onda', 'Wave'], lozenge: ['Losango', 'Diamond'], blocks: ['Quatro formas', 'Four shapes'],
+  invader: ['Nave de pixel', 'Pixel invader'], bitheart: ['Coração de pixel', 'Pixel heart'], hand: ['Mão de pixel', 'Pixel hand'], letter: ['Letra K', 'Letter K'], plus: ['Mais', 'Plus'], ex: ['Xis', 'Cross'], dot: ['Ponto', 'Dot'], square: ['Quadrado', 'Square'], tri: ['Triângulo', 'Triangle'], half: ['Meio círculo', 'Half circle'], quarter: ['Quarto de círculo', 'Quarter circle'], ring: ['Anel', 'Ring'], frame: ['Moldura', 'Frame'], four: ['Quatro pontos', 'Four dots'], check: ['Xadrez', 'Checker'], slash: ['Barra', 'Slash'], chevron: ['Divisa', 'Chevron'], stair: ['Escada', 'Stairs'], wave: ['Onda', 'Wave'], lozenge: ['Losango', 'Diamond'], blocks: ['Quatro formas', 'Four shapes'],
 };
 
 // a placa lê a forma de cabeça pra baixo: o ícone vai virado pra sair em pé

@@ -61,6 +61,7 @@ uniform int uNest;        // quantas formas uma dentro da outra
 uniform float uNestK;     // o quanto cada uma encolhe
 uniform int uNestInk;     // a de dentro: 0 da cor da casa, 1 de uma terceira cor
 uniform float uGlyph;     // tamanho da forma dentro da casa
+uniform int uScatter;     // 1 = a cor vizinha cai ao acaso, 0 = em ordem
 uniform float uFray;      // o quanto uma cor se desfia na outra
 uniform int uPaperIn;     // cor sobre cor: 1 = o fundo também é uma das cores
 uniform float uSeed;
@@ -259,6 +260,13 @@ float tone(vec3 c) {
   l = clamp(l, 0.0, 1.0);
   return uInvert == 1 ? 1.0 - l : l;
 }
+// sorteio limpo, por número inteiro: o hash comum deixa riscos quando o campo é liso
+float loose(vec2 p) {
+  uvec2 q = uvec2(ivec2(floor(p + 0.25)) + 32768) * uvec2(1597334673u, 3812015801u);
+  uint n = (q.x ^ q.y) * 1597334673u;
+  n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+  return float(n >> 8) / 16777216.0;
+}
 // limiar do pontilhado: matriz 4x4 (o padrão clássico)
 float bayer(vec2 p) {
   vec2 q = mod(p, 4.0);
@@ -418,10 +426,13 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     // cor sobre cor: a casa é de um tom e a forma do tom seguinte
     int n = max(uToneN, 1);
     bool paper = uPaperIn == 1 || uColor == 1 || n < 2;
-    float cut = mix(0.5, bayer(id), uFray);
+    float thr = uScatter == 1 ? loose(key) : bayer(id);
+    float cut = mix(0.5, thr, uFray);
     float v = clamp(t, 0.0, 0.9999) * float(paper ? n : n - 1);
     int lo = int(floor(v));
     float f = v - float(lo);
+    // campo liso não tem borda pra desfiar: aqui é quanto da cor vizinha entra
+    if (uNoise == 27 && uSource == 0 && uBlend > 0 && uBlend < 3) { f = mix(step(0.5, f), f, uFray); cut = thr; }
     if (!paper) lo++;
     C.under = lo < 1 ? 8 : n - lo;
     int hi = n - lo - 1;
@@ -862,7 +873,7 @@ export function createTextureEngine(canvas) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
   const UP = {};
-  for (const n of ['uPair', 'uBars', 'uNest', 'uNestK', 'uNestInk', 'uGlyph', 'uFray', 'uArr', 'uArrN', 'uArrInk', 'uBlend', 'uPaperIn', 'uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uSpin', 'uTile', 'uSolid', 'uGritForm', 'uGritPull', 'uGritVary', 'uBoil', 'uLight', 'uWear', 'uWearSize', 'uWearBlot', 'uClear', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
+  for (const n of ['uPair', 'uScatter', 'uBars', 'uNest', 'uNestK', 'uNestInk', 'uGlyph', 'uFray', 'uArr', 'uArrN', 'uArrInk', 'uBlend', 'uPaperIn', 'uRes', 'uTh', 'uSrc', 'uHasSrc', 'uSrcAspect', 'uSource', 'uNoise', 'uScale', 'uSpin', 'uTile', 'uSolid', 'uGritForm', 'uGritPull', 'uGritVary', 'uBoil', 'uLight', 'uWear', 'uWearSize', 'uWearBlot', 'uClear', 'uCell', 'uMode', 'uDist', 'uAmt', 'uLens', 'uContrast', 'uBright', 'uInvert', 'uTones', 'uToneN', 'uBg', 'uColor', 'uAtlas', 'uShapeN', 'uOrder', 'uMix', 'uTurn', 'uSeed', 'uSub', 'uSubT', 'uFlowAlign', 'uLayer2', 'uL2Mult', 'uSim', 'uPaint', 'uPaintOp', 'uMode2', 'uMask', 'uMaskOn', 'uLevels', 'uEdge', 'uBands', 'uBandFill', 'uQuad', 'uData', 'uPre']) {
     U[n] = gl.getUniformLocation(prog, n);
     UP[n] = gl.getUniformLocation(preProg, n);
   }
@@ -1541,6 +1552,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(U.uNestK, (opts.nestK ?? 50) / 100);
     gl.uniform1i(U.uNestInk, opts.nestInk ? 1 : 0);
     gl.uniform1f(U.uGlyph, Math.max(0.1, (opts.glyphSize ?? 100) / 100));
+    gl.uniform1i(U.uScatter, opts.scatter ? 1 : 0);
     gl.uniform1f(U.uFray, (opts.fray ?? 100) / 100);
     gl.uniform1i(U.uPaperIn, opts.paperIn === false ? 0 : 1);
     gl.uniform1f(U.uSeed, opts.seed % 997);
@@ -1814,7 +1826,9 @@ export function createTextureEngine(canvas) {
     const cs = cellNow();
     const cols = Math.ceil(W / cs);
     const rows = Math.ceil(H / cs);
-    if (cols * rows > 90000) return { tooMany: true };
+    // forma simples pesa pouco: cabe o dobro de casas
+    const plain = atlasKeysNow.every((k) => (formDef(k, (opts.shapeDefs || {})[k])?.draw?.(SZ, 'currentColor', 'tl', {}) || '').length < 170);
+    if (cols * rows > (plain ? 200000 : 90000)) return { tooMany: true };
     draw(time());
     const fb = gl.createFramebuffer();
     const tx = gl.createTexture();

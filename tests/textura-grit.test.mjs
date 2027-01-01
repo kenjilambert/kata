@@ -94,3 +94,13 @@ test('preto e branco: a tinta sempre aparece no blend escolhido', () => {
   assert.equal(paperFor('multiply'), 'white');
   assert.equal(paperFor('overlay'), '');
 });
+
+test('pronto uniforme é liso e miúdo: um campo só, grão de até 6', () => {
+  const ids = PRESET_GROUPS.find((g) => g.en === 'Even').ids.split(' ');
+  assert.ok(ids.length >= 20);
+  for (const id of ids) {
+    const { state } = PRESETS.find((p) => p.id === id);
+    assert.equal(state.noise, 'keven', id);
+    assert.ok(state.cell <= 6 && state.contrast <= 150, id);
+  }
+});

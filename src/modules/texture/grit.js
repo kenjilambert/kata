@@ -2,7 +2,7 @@
 // miúdo de borda mole. É isso que separa tinta gasta de chuvisco digital.
 
 /** As origens de tom, na ordem do shader (as sete primeiras moram no engine.js). */
-export const GRIT_NOISES = { press: 7, scratch: 8, plaster: 9, crack: 10, ebru: 11, pull: 12, fold: 13, edge: 14, chrome: 15, warp: 16, stars: 17, rings: 18, ktile: 19, knest: 20, khalo: 21, kpleat: 22, kwave: 23, kpetal: 24, kband: 25, kpixel: 26 };
+export const GRIT_NOISES = { press: 7, scratch: 8, plaster: 9, crack: 10, ebru: 11, pull: 12, fold: 13, edge: 14, chrome: 15, warp: 16, stars: 17, rings: 18, ktile: 19, knest: 20, khalo: 21, kpleat: 22, kwave: 23, kpetal: 24, kband: 25, kpixel: 26, keven: 27 };
 /** Estas olham pro quadro inteiro: não têm como fechar a volta. */
 export const NO_TILE = ['edge', 'rings'];
 
@@ -245,7 +245,10 @@ float kpixel(vec2 uv) {
   gPer = per;
   return clamp(t + (hash(wrap3(vec3(floor(c), 0.0)).xy + 13.0) - 0.5) * 0.16, 0.0, 1.0);
 }
+// uniforme: um tom só, com uma variação bem leve
+float keven(vec2 uv) { return 0.5 + (fbm(grid(uv, vec2(1.0), 1.0)) - 0.5) * 0.2; }
 float gritNoise(vec2 uv) {
+  if (uNoise == 27) return keven(uv);
   if (uNoise == 25) return kband(uv);
   if (uNoise == 26) return kpixel(uv);
   if (uNoise == 19) return ktile(uv);

@@ -9,6 +9,7 @@ export const baseOf = (p) => (p.classic ? CLASSIC_BASE : PRESET_BASE);
 
 export const PRESET_GROUPS = [
   { pt: 'Formas miúdas', en: 'Tiny shapes', ids: 'azulejinho alvos neblina pregas ondinha florao ilhas contas quadrinhos duna saltos' },
+  { pt: 'Uniformes', en: 'Even', ids: 'poeirinha areial granito lixa poazinho furadinho xadrezinho cruzinhas bordadinho sarja escaminha espinha linho malhinha estrelinhas florzinhas coracoezinhos triangulinhos aneizinhos losanguinhos emaranhado olhinhos pecinhas ceuliso' },
   { pt: 'Mini ícones', en: 'Mini icons', ids: 'jardim bichos praia fliper sorrisos feira baile estrelado olhares bairro confete tesouro' },
   { pt: 'Tramas', en: 'Weaves', ids: 'canelado persiana cesto tartan retalhos pontocruz trico tear tapete cotele' },
   { pt: 'Pixel', en: 'Pixel', ids: 'degraus telhas vitral trocado sinal totem desfiado circuito' },
@@ -156,6 +157,31 @@ const SHAPED = [
   shaped('totem', 'Totem', 'Totem', { source: 'noise', noise: 'cloud', scale: 3, cell: 9, sub: 2, glyphSize: 88, pair: true, nest: true, nestK: 50, fray: 45, contrast: 210, dist: 'mirror', amount: 60, seed: 33 }),
   shaped('desfiado', 'Desfiado', 'Frayed', { source: 'noise', noise: 'cells', scale: 3, cell: 6, glyphSize: 100, pair: true, fray: 100, glyphs: 'icons', icons: ['i_check', 'i_four', 'i_slash'], contrast: 160, seed: 16 }),
   shaped('circuito', 'Labirinto miúdo', 'Tiny maze', { source: 'noise', noise: 'cloud', scale: 3, cell: 8, glyphSize: 100, pair: true, fray: 45, turn: true, glyphs: 'icons', icons: ['i_maze', 'i_stair', 'i_frame', 'i_wave'], contrast: 190, dist: 'flow', amount: 50, seed: 480 }),
+  // uniformes: um tom só, com o grão de formas bem miúdo
+  shaped('poeirinha', 'Poeira de formas', 'Shape dust', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'dots', cell: 3, glyphSize: 92, scatter: true, bright: -36, icons: ['i_dot'], contrast: 40, glyphs: 'icons' }),
+  shaped('areial', 'Areia de formas', 'Shape sand', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'dots', cell: 3, glyphSize: 100, scatter: true, bright: 33, mix: true, turn: true, icons: ['i_dot', 'i_tri', 'i_square', 'i_quarter'], between: 0, contrast: 40, glyphs: 'icons' }),
+  shaped('granito', 'Granito', 'Granite', { source: 'noise', noise: 'keven', scale: 12, cell: 3, glyphSize: 70, scatter: true, bright: 30, between: 2, mix: true, turn: true, icons: ['i_tri', 'i_quarter', 'i_square'], contrast: 50, glyphs: 'icons' }),
+  shaped('lixa', 'Lixa', 'Sandpaper', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'dots', cell: 2, glyphSize: 100, scatter: true, bright: -10, icons: ['i_dot'], contrast: 20, glyphs: 'icons' }),
+  shaped('poazinho', 'Poá miúdo', 'Tiny polka dots', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'grow', cell: 4, bright: 30, icons: ['i_dot'], contrast: 30, glyphs: 'icons' }),
+  shaped('furadinho', 'Furadinho', 'Perforated', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 58, fray: 0, bright: 10, icons: ['i_dot'], contrast: 10, glyphs: 'icons' }),
+  shaped('xadrezinho', 'Xadrez miúdo', 'Tiny checker', { source: 'noise', noise: 'keven', scale: 5, cell: 3, glyphSize: 46, bright: -33, pair: true, icons: ['i_square'], contrast: 10, glyphs: 'icons' }),
+  shaped('cruzinhas', 'Cruzinhas', 'Tiny crosses', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 78, bright: 8, pair: true, icons: ['i_plus', 'i_ex'], contrast: 10, glyphs: 'icons' }),
+  shaped('bordadinho', 'Bordado liso', 'Plain embroidery', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 96, bright: -8, pair: true, icons: ['i_ex'], contrast: 10, glyphs: 'icons' }),
+  shaped('sarja', 'Sarja', 'Twill', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 100, fray: 0, bright: -15, pair: true, icons: ['i_slash'], contrast: 10, glyphs: 'icons' }),
+  shaped('escaminha', 'Escamas miúdas', 'Tiny scales', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 100, fray: 0, bright: 12, pair: true, icons: ['i_half'], contrast: 10, glyphs: 'icons' }),
+  shaped('espinha', 'Espinha de peixe', 'Herringbone', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 100, fray: 0, bright: 42, pair: true, icons: ['i_chevron'], contrast: 10, glyphs: 'icons' }),
+  shaped('linho', 'Linho', 'Linen', { source: 'noise', noise: 'keven', scale: 12, blendBy: 'bars', bars: 'woven', block: 2, cell: 3, bright: 28, contrast: 30, glyphs: 'icons' }),
+  shaped('malhinha', 'Malha', 'Mesh', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'bars', bars: 'woven', block: 2, cell: 4, bright: -22, contrast: 20, glyphs: 'icons' }),
+  shaped('estrelinhas', 'Estrelinhas', 'Tiny stars', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'dots', cell: 5, glyphSize: 96, bright: 23, icons: ['i_star'], contrast: 10, glyphs: 'icons' }),
+  shaped('florzinhas', 'Florzinhas', 'Tiny flowers', { source: 'noise', noise: 'keven', scale: 5, cell: 5, glyphSize: 92, bright: -10, pair: true, icons: ['i_daisy', 'i_flower'], contrast: 10, scatter: true, glyphs: 'icons' }),
+  shaped('coracoezinhos', 'Coraçõezinhos', 'Tiny hearts', { source: 'noise', noise: 'keven', scale: 5, cell: 5, glyphSize: 86, bright: 29, pair: true, icons: ['i_heart'], contrast: 10, glyphs: 'icons' }),
+  shaped('triangulinhos', 'Triangulinhos', 'Tiny triangles', { source: 'noise', noise: 'keven', scale: 5, cell: 3, glyphSize: 100, fray: 0, bright: -12, pair: true, turn: true, icons: ['i_tri'], contrast: 10, glyphs: 'icons' }),
+  shaped('aneizinhos', 'Anéis miúdos', 'Tiny rings', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 96, bright: -25, pair: true, icons: ['i_ring'], contrast: 10, glyphs: 'icons' }),
+  shaped('losanguinhos', 'Losangos miúdos', 'Tiny diamonds', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 100, bright: 10, pair: true, icons: ['i_lozenge'], contrast: 10, glyphs: 'icons' }),
+  shaped('emaranhado', 'Emaranhado', 'Tangle', { source: 'noise', noise: 'keven', scale: 5, cell: 3, glyphSize: 100, bright: -4, pair: true, turn: true, scatter: true, icons: ['i_quarter', 'i_slash'], mix: true, contrast: 20, glyphs: 'icons' }),
+  shaped('olhinhos', 'Olhinhos', 'Tiny eyes', { source: 'noise', noise: 'keven', scale: 5, cell: 6, glyphSize: 94, bright: 25, pair: true, icons: ['i_eye'], contrast: 10, glyphs: 'icons' }),
+  shaped('pecinhas', 'Pecinhas', 'Little pieces', { source: 'noise', noise: 'keven', scale: 5, cell: 4, glyphSize: 84, bright: 0, between: 0, pair: true, mix: true, turn: true, scatter: true, icons: ['i_dot', 'i_tri', 'i_half', 'i_quarter', 'i_square', 'i_ring'], contrast: 40, glyphs: 'icons' }),
+  shaped('ceuliso', 'Chuvisco', 'Drizzle', { source: 'noise', noise: 'keven', scale: 5, blendBy: 'dots', cell: 4, glyphSize: 90, scatter: true, bright: 4, mix: true, turn: true, icons: ['i_slash', 'i_dot'], contrast: 80, glyphs: 'icons' }),
 ];
 
 export const PRESETS = [...SHAPED, ...CLASSIC, ...MATERIAL];
