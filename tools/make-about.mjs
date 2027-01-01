@@ -337,7 +337,7 @@ const JA = [
   ['形', '#ea4530', 'M4 15H58M0 47H62M46 15V100M20 15V47Q20 84 2 97', 'M96 4Q88 24 68 30M98 35Q90 56 68 63M100 66Q92 90 66 97'],
   ['型', '#f1eec0', 'M4 10H58M0 31H62M46 10V56M20 10V31Q20 48 5 55M73 10V40M93 4V56', 'M50 60V95M16 73H84M0 95H100'],
 ];
-const INK = ['#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8'];
+const INK = ['#f1eec0', '#ea4530', '#ea4530', '#f1eec0', '#f1eec0', '#ea4530', '#f1eec0', '#3aa1d8', '#ea4530', '#f1eec0', '#3aa1d8'];
 // o que o Kata faz, em nomes que as pessoas procuram (só o que existe mesmo)
 const FEATURES = {
   pt: ['Gerador procedural de texturas', 'Gerador de padrões geométricos sem emenda', 'Dither em fotos, vídeos e câmera', 'Editor pra distorcer fotos e vídeos, com camadas', 'Efeitos de glitch, databending, datamosh e VHS', 'Gradientes animados', 'Tipografia feita de formas', 'Visualizador de som', 'Gráficos a partir de CSV e Excel', 'Exporta PNG, SVG e vídeo'],
