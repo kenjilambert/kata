@@ -9,6 +9,8 @@ export const diff = (a, b) => {
 
 // O que parece defeito e não é. Cada linha diz por quê: sem motivo, não entra.
 export const OK = [
+  [/Outra divisão/, /UNIDADE/, 'é um sorteio, o número não mede nada'],
+  [/Quantas tintas/, /RESUMO|IMAGEM|PONTA/, 'a imagem pode ter menos cores do que o número pedido'],
   [/Fundo transparente/, /IMAGEM/, 'só vale no arquivo que sai'],
   [/Texto editável no SVG|Medida exata em cm|Largura de uma repetição/, /IMAGEM/, 'só vale no arquivo que sai'],
   [/Tamanho do pincel|\/Pincel$|\/Borracha$/, /IMAGEM/, 'aparece quando a pessoa pinta'],

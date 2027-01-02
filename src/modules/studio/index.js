@@ -5077,12 +5077,12 @@ export const studioModule = {
     };
     function startPick(fx) {
       const def = FX[fx.id];
-      const keep = ['seed'];
+      const keep = ['seed', ...(def.keep || [])];
       const vals = def.starts.map(([, , over]) => makeFx(fx.id, { ...over, ...Object.fromEntries(keep.map((k) => [k, fx.v[paramIndex(fx.id, k)]])) }).v);
       const at = vals.findIndex((v) => v.join() === fx.v.join());
       return makeSelect({
         arrows: true,
-        label: tl('ptStart'),
+        label: nm(def.startsName || [tl('ptStart'), tl('ptStart')]),
         options: [...(at < 0 ? [{ value: '-1', label: tl('ptMine') }] : []), ...def.starts.map((x, i) => ({ value: String(i), label: nm(x) }))],
         value: String(at),
         onChange: (v) => {
@@ -5095,6 +5095,66 @@ export const studioModule = {
         },
       }).el;
     }
+    // as tintas que a imagem está usando: tocar escolhe qual ajustar, e o quadrado grande troca a cor dela
+    function inkRow(fx) {
+      const at = (k) => paramIndex(fx.id, k);
+      const wrap = div('control ph-swatches ph-inks', labelOf(tl('inksOf')));
+      const row = div('ph-swatch-row');
+      row.setAttribute('role', 'radiogroup');
+      row.setAttribute('aria-label', tl('inksOf'));
+      const any = document.createElement('input');
+      any.type = 'color';
+      any.className = 'ph-ink-color';
+      const line = document.createElement('label');
+      line.className = 'ph-ink-edit';
+      const said = document.createElement('span');
+      said.className = 'control-label';
+      line.append(said, any);
+      let was = '';
+      const pairs = () => eng?.inksNow?.(fx) || null;
+      const paint = () => {
+        const list = pairs();
+        const key = JSON.stringify(list) + fx.v[at('who')];
+        if (key === was) return;
+        was = key;
+        if (!list) return;
+        const who = Math.min(fx.v[at('who')], list.length - 1);
+        row.replaceChildren(...list.map(([, color], i) => {
+          const b = document.createElement('button');
+          const name = i ? `${tl('inkN')} ${i}` : tl('inkPaper');
+          b.type = 'button';
+          b.className = 'ph-swatch' + (i ? '' : ' is-paper');
+          b.style.background = color;
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(i === who));
+          b.setAttribute('aria-label', `${name} ${color}`);
+          b.title = name;
+          b.addEventListener('click', () => ((fx.v[at('who')] = i), touched(), buildSidebar()));
+          return b;
+        }));
+        said.textContent = who ? `${tl('inkColor')} ${who}` : tl('inkPaperColor');
+        any.setAttribute('aria-label', said.textContent);
+        if (document.activeElement !== any) any.value = list[who][1];
+      };
+      any.addEventListener('input', () => {
+        const list = (pairs() || []).map((x) => [...x]);
+        const who = Math.min(fx.v[at('who')], list.length - 1);
+        if (!list[who]) return;
+        list[who][1] = any.value;
+        fx.ik = list;
+        fx.v[at('src')] = 2;
+        // a cor escolhida pro papel vale mais que o papel pronto
+        if (!who) fx.v[at('sheet')] = 0;
+        touched();
+        requestAnimationFrame(paint);
+      });
+      any.addEventListener('change', () => (any.blur(), buildSidebar(), history.record()));
+      wrap.append(row, line);
+      paint();
+      // vídeo e imagem nova trocam as tintas sem ninguém mexer no painel
+      const watch = setInterval(() => (wrap.isConnected ? paint() : clearInterval(watch)), 300);
+      return wrap;
+    }
     function partEls(fx, keys) {
       const back = createButton({
         label: tl('ptBack'),
@@ -5102,6 +5162,7 @@ export const studioModule = {
           const d = makeFx(fx.id).v;
           fx.q = { ...fx.q };
           fx.v = fx.v.map((v, i) => (keys.includes(FX[fx.id].p[i].k) ? d[i] : v));
+          if (keys.includes('count')) delete fx.ik;
           keys.forEach((k) => (delete fx.q[k], delete fx.z?.[k]));
           touched();
           buildSidebar();
@@ -5109,7 +5170,7 @@ export const studioModule = {
         },
       }).el;
       back.classList.add('fx-reset');
-      return [...rowsFor(fx, keys), ...(changedIn(fx, keys) || phone.matches ? [back] : [])];
+      return [...(FX[fx.id].plates && keys.includes('count') ? [inkRow(fx)] : []), ...rowsFor(fx, keys), ...(changedIn(fx, keys) || (fx.ik && keys.includes('count')) || phone.matches ? [back] : [])];
     }
     // ---- modular: o controle que se mexe sozinho ou muda pela imagem ----
     let modOpen = ''; // o controle com as opções abertas
@@ -5411,7 +5472,7 @@ export const studioModule = {
             const n = changedIn(fx, x[2]);
             const id = `part:${fx.id}:${x[1]}`;
             const has = partOf(fx, x[2]);
-            const sw = has.all.length ? switchPill(has.on, nm(x), (on) => (turnPart(fx, x[2], on), on && opened.add(id), touched(), buildSidebar(), history.record())) : null;
+            const sw = has.all.length && !x[3] ? switchPill(has.on, nm(x), (on) => (turnPart(fx, x[2], on), on && opened.add(id), touched(), buildSidebar(), history.record())) : null;
             return fold(id, nm(x), n ? (n === 1 ? tl('ptOne') : tl('ptMany').replace('{n}', n)) : '', opened.has(id) ? partEls(fx, x[2]) : [], sw);
           })),
         ];
@@ -5474,7 +5535,7 @@ export const studioModule = {
         iconBtn('shuffle', tl('shuffle'), () => ((fx.v = randomValues(fx.id).map((v, k) => (def.p[k].fin || muted(fx, def.p[k]) ? fx.v[k] : v))), touched(), buildSidebar(), history.record())),
         iconBtn('turn', tl('resetFx'), () => {
           Object.assign(fx, { v: makeFx(fx.id).v, q: {}, a: {}, m: 100, b: 0, w: 0, k: newMask() });
-          for (const k of ['mk', 'c', 'l', 'pt', 'tx', 'lu', 'ln', 'dt', 'z']) delete fx[k];
+          for (const k of ['mk', 'c', 'l', 'pt', 'tx', 'lu', 'ln', 'dt', 'z', 'ik']) delete fx[k];
           touched();
           buildSidebar();
           history.record();

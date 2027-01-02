@@ -24,6 +24,8 @@ import { GLASS } from './effects-glass.js';
 import { SHAPE } from './effects-shape.js';
 import { SCREEN } from './effects-screen.js';
 import { TAPE } from './effects-tape.js';
+import { INK_FX } from './effects-ink.js';
+import { cleanInks } from '../../core/inkBleed.js';
 import { TRACK } from './effects-track.js';
 import { MAKE } from './effects-make.js';
 import { CROSS } from './effects-cross.js';
@@ -596,7 +598,7 @@ export const EFFECTS = [
 EFFECTS.push(...MORE({ r, n, s, b, d }));
 EFFECTS.push(...MURAL({ r, n, s, b, d }), ...NEW({ r, n, s, b, d }));
 EFFECTS.push(...HANDMADE({ r, n, s, b, d }), ...NODES({ r, n, s, b, d }), ...MIX({ r, n, s, b, d }), ...FIELD_NODES({ r, n, s, b, d }));
-EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...PIXEL({ r, n, s, d }), ...LOOM({ r, n, s, d }), ...PRISM({ r, n, s, d }), ...MOTION({ r, n, s, d }), ...DECO({ r, n, s, d }), ...CUT({ r, n, s, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
+EFFECTS.push(...GLASS({ r, n, s, b, d }), ...SHAPE({ r, n, s, d }), ...SCREEN({ r, n, s, b, d }), ...TAPE({ r, n, s, d }), ...INK_FX({ r, n, s, d }), ...MAKE({ r, n, s, d }), ...CROSS({ r, n, s, b, d }), ...NEON({ r, n, s, b, d }), ...CLOUD({ r, n, s, b, d }), ...ATELIER({ r, n, s, b, d }), ...FELT({ r, n, s, b, d }), ...SIGNAL({ r, n, s, b, d }), ...PIXEL({ r, n, s, d }), ...LOOM({ r, n, s, d }), ...PRISM({ r, n, s, d }), ...MOTION({ r, n, s, d }), ...DECO({ r, n, s, d }), ...CUT({ r, n, s, d }), ...FINISHES({ r, n, s, d }), ...TABS({ r, n, s, b, d }), ...GROUND({ r, n, s, b, d }), ...WORN({ r, n, s, b, d }), ...DEVICES({ r, n, s, b, d }), ...LAB({ r, n, s, b, d }), ...TRACK({ r, n, s, d }));
 
 export const REACH = {
   // o quanto cada controle vai: o valor de abertura e o sorteio ficam na faixa
@@ -667,7 +669,7 @@ export const makeFx = (id, over = {}) => ({ id, on: true, w: 0, m: 100, b: 0, lo
 export const valuesOf = (fx) => Object.fromEntries(FX[fx.id].p.map((p, i) => [p.k, fx.v[i]]));
 export const paramIndex = (id, k) => FX[id].p.findIndex((p) => p.k === k);
 /** Ajustes que só aparecem com a animação ligada: mexer neles liga. */
-export const MOVERS = new Set('join.run coords.run data.run memory.laps turing.move deadlcd.blink insets.jumps misreg.redraw bleed.redraw reveal.low flap.laps flap.way track.beat clock.laps ferro.beat fire.laps snow.sway snow.laps patchy.redraw dist.run half.run brick.sway crystal.turns glint.laps crayon.redraw surface.boil blades.laps hyper.turn ramp.run shatter.blow sumi.move chroma.move aqua.redraw press.boil lenti.go noise.run shade.run land.laps implant.calm rain.laps coal.redraw chladni.notes roughen.redraw rails.run glasses.sway map.run rand.run vhs.rate vhs.roll vhs.bandv twigs.wind film.laps guilloche.spin spray.move wobble.redraw flip.laps flip.way'.split(' '));
+export const MOVERS = new Set('join.run coords.run data.run memory.laps turing.move deadlcd.blink insets.jumps misreg.redraw bleed.redraw reveal.low flap.laps flap.way track.beat clock.laps ferro.beat fire.laps snow.sway snow.laps patchy.redraw dist.run half.run brick.sway crystal.turns glint.laps crayon.redraw surface.boil blades.laps hyper.turn ramp.run shatter.blow sumi.move chroma.move aqua.redraw press.boil lenti.go noise.run shade.run land.laps implant.calm rain.laps coal.redraw chladni.notes roughen.redraw rails.run glasses.sway map.run rand.run vhs.rate vhs.roll vhs.bandv twigs.wind film.laps guilloche.spin spray.move wobble.redraw flip.laps flip.way inkbleed.grow inkbleed.redraw'.split(' '));
 export const needsMotion = (fx, p) => MOVERS.has(`${fx.id}.${p.k}`);
 export const visible = (fx, p) => !FX[fx.id].show?.[p.k] || FX[fx.id].show[p.k](valuesOf(fx));
 
@@ -708,6 +710,7 @@ function ownOf(f) {
   if (FX[f.id].path && cleanPath(f.pt)) out.pt = cleanPath(f.pt);
   if (FX[f.id].formula) out.tx = cleanFormula(f.tx);
   if (FX[f.id].data && cleanData(f.dt)) out.dt = cleanData(f.dt);
+  if (FX[f.id].plates && cleanInks(f.ik)) out.ik = cleanInks(f.ik);
   if ((FX[f.id].lut || FX[f.id].data || FX[f.id].pic) && typeof f.lu === 'string' && /^photo:[0-9a-f]{20}$/.test(f.lu)) {
     out.lu = f.lu;
     out.ln = String(f.ln ?? '').slice(0, 40);

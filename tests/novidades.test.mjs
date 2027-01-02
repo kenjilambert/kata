@@ -50,7 +50,7 @@ test('Studio: Troca de cores mexe em todo efeito que tem o controle', () => {
     // ou lê a rampa, ou o motor troca a paleta, ou a conta usa o número
     const src = String(def.glsl);
     const at = def.p.findIndex((p) => p.k === 'order');
-    assert.ok(def.ramp === 'order' || def.swaps || src.includes('$order') || new RegExp(`uP\\[${at}\\]`).test(src) || def.cpu || def.cloud || def.make, `${def.id}: Troca de cores não faz nada`);
+    assert.ok(def.ramp === 'order' || def.swaps || def.plates || src.includes('$order') || new RegExp(`uP\\[${at}\\]`).test(src) || def.cpu || def.cloud || def.make, `${def.id}: Troca de cores não faz nada`);
     if (def.swaps) assert.ok(!/\bramp\(/i.test(src), `${def.id}: usa a rampa e troca a paleta junto`);
   }
 });

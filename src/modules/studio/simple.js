@@ -5,7 +5,7 @@ import { isDesktop } from '../../core/desktop.js';
 import { STYLES } from './styles.js';
 
 const KEY = 'kata-studio-modo';
-export const EASY = ['tiles', 'kata', 'felt', 'gouge', 'inks', 'glass', 'vhs', 'bands', 'grain', 'softglow', 'softfilm'];
+export const EASY = ['tiles', 'kata', 'felt', 'gouge', 'inks', 'inkbleed', 'inkmix', 'inkaqua', 'inkriso', 'glass', 'vhs', 'bands', 'grain', 'softglow', 'softfilm'];
 export const easyStyles = () => EASY.map((id) => STYLES.find((s) => s.id === id)).filter(Boolean);
 let mode = '';
 export const isSimple = () => mode === 'simple';

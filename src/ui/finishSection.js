@@ -3,21 +3,27 @@
 import { createSwitchList } from './switchList.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
+import { releaseHold } from './holdPlace.js';
 import { switchPill } from '../modules/studio/fxRows.js';
 import { getLang, words, say } from '../core/i18n.js';
 import { paintFinishThumbs } from './finishThumbs.js';
 import { FINISH, FINISH_LIVE, FINISH_ZERO, FINISH_GROUPS, FINISH_READY, FINISH_NEEDS, finishOn, finishNeeds } from '../core/finish.js';
 
 const WORDS = {
-  pt: { title: 'Efeitos', over: 'Por cima de tudo', clear: 'Tirar todos os efeitos', peek: 'Segure pra ver sem efeitos', ready: 'Prontos', move: 'Movimento', svg: 'O SVG sai sem os efeitos. PNG, GIF e vídeo saem com eles.' },
-  en: { title: 'Effects', over: 'Over everything', clear: 'Remove all effects', peek: 'Hold to see it without effects', ready: 'Ready-made', move: 'Motion', svg: 'SVG leaves without the effects. PNG, GIF and video keep them.' },
+  pt: { title: 'Efeitos', over: 'Por cima de tudo', clear: 'Tirar todos os efeitos', peek: 'Segure pra ver sem efeitos', ready: 'Prontos', tune: 'Ajustar este efeito', move: 'Movimento', svg: 'O SVG sai sem os efeitos. PNG, GIF e vídeo saem com eles.' },
+  en: { title: 'Effects', over: 'Over everything', clear: 'Remove all effects', peek: 'Hold to see it without effects', ready: 'Ready-made', tune: 'Adjust this effect', move: 'Motion', svg: 'SVG leaves without the effects. PNG, GIF and video keep them.' },
 };
 // estes não são de ligar: zero é o lugar deles, e se acerta pros dois lados
 const PLAIN = new Set(['fZoom', 'fTurn', 'fLite', 'fCon', 'fSat', 'fHue']);
-const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fSplitTurn: 'dial', fStarTurn: 'dial', fChromaTurn: 'dial', fEchoTurn: 'dial', fMisTurn: 'dial', fDotTurn: 'dial', fBlurX: 'pad', fBlurY: 'none', fSwirlX: 'pad', fSwirlY: 'none', fBulgeX: 'pad', fBulgeY: 'none', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
+const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fBleedTurn: 'dial', fSplitTurn: 'dial', fStarTurn: 'dial', fChromaTurn: 'dial', fEchoTurn: 'dial', fMisTurn: 'dial', fDotTurn: 'dial', fBlurX: 'pad', fBlurY: 'none', fSwirlX: 'pad', fSwirlY: 'none', fBulgeX: 'pad', fBulgeY: 'none', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
+const ONLY_MOVING = new Set(['fElasStep', 'fFps']); // parado, estes não mudam nada
 let open = true; // fica como a pessoa deixou
 let group = '';
+let picked = -1; // o último pronto escolhido: o atalho pros ajustes fica embaixo dele
 const before = new WeakMap(); // o acabamento que estava antes de provar um pronto
+
+/** O grupo de ajustes onde mora o efeito principal do pronto. */
+export const groupOf = (i) => FINISH_GROUPS.find(([, , , keys]) => keys.includes(Object.keys(FINISH_READY[i]?.[3] || {})[0]))?.[0] || '';
 
 export function createFinishSection({ state, update, rebuild, svg = false, over = false, extra = [], moves = () => true, hears = false, title = '', always = false }) {
   const w = words(WORDS);
@@ -36,7 +42,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     get: (k) => state[k] ?? FINISH_ZERO[k],
     put: (k, v) => (state[k] = v),
     // o que se mexe só aparece com algo ligado e a arte em movimento
-    needs: (k) => LOOK[k] !== 'none' && (!LIVE.includes(k) || isLive()) && finishNeeds(state, k),
+    needs: (k) => LOOK[k] !== 'none' && (!(LIVE.includes(k) || ONLY_MOVING.has(k)) || isLive()) && finishNeeds(state, k),
     changed: () => (update(), shown()),
   });
   const groups = [];
@@ -61,6 +67,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     name.textContent = say(en ? eng : pt);
     const count = document.createElement('span');
     count.className = 'da-fold-now';
+    count.dataset.count = ''; // é quantos estão ligados, não o valor de um ajuste
     head.append(name, count);
     const body = document.createElement('div');
     body.className = 'da-fold-body';
@@ -70,7 +77,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     head.addEventListener('click', () => ((group = group === id ? '' : id), groups.forEach((g) => g.show())));
     let sw = null;
     groups.push({
-      el: wrap, show,
+      id, el: wrap, show,
       paint(live) {
         wrap.hidden = id === 'live' && !live;
         const n = list.count(keys);
@@ -92,11 +99,29 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
   ready.setAttribute('role', 'group');
   ready.setAttribute('aria-label', w.ready);
   const isReady = (set) => FINISH.every(([k]) => (state[k] ?? FINISH_ZERO[k]) === (set[k] ?? FINISH_ZERO[k]));
-  const markReady = () => [...ready.children].forEach((b, i) => {
-    const on = isReady(FINISH_READY[i][3]);
-    b.classList.toggle('is-on', on);
-    b.setAttribute('aria-pressed', String(on));
-  });
+  const tiles = [];
+  const tune = createButton({
+    label: w.tune,
+    onClick: () => {
+      group = groupOf(picked);
+      groups.forEach((g) => g.show());
+      const el = groups.find((g) => g.id === group)?.el;
+      el?.querySelector('.da-fold-head').focus({ preventScroll: true });
+      // aqui andar é o pedido: solta a trava do painel antes de rolar
+      setTimeout(() => (releaseHold(), el?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })), 30);
+    },
+  }).el;
+  tune.classList.add('fin-tune');
+  const markReady = () => {
+    tiles.forEach((b, i) => {
+      const on = isReady(FINISH_READY[i][3]);
+      if (on) picked = i;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    if (!finishOn(state) || picked < 0 || !groupOf(picked)) tune.remove();
+    else if (tiles[picked].nextSibling !== tune) tiles[picked].after(tune);
+  };
   for (const [, pt, eng, set] of FINISH_READY) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -110,16 +135,18 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
       if (!off && !FINISH_READY.some(([, , , s]) => isReady(s))) before.set(state, Object.fromEntries(FINISH.map(([k]) => [k, state[k] ?? FINISH_ZERO[k]])));
       Object.assign(state, FINISH_ZERO, live, off ? before.get(state) || {} : set);
       open = true;
+      if (!off) group = groupOf((picked = FINISH_READY.findIndex((r) => r[3] === set))) || group;
       update();
       rebuild();
     });
+    tiles.push(b);
     ready.append(b);
   }
   // as prévias só se pintam quando a lista aparece de verdade
   const eye = new IntersectionObserver((seen) => {
     if (!seen.some((s) => s.isIntersecting)) return;
     eye.disconnect();
-    paintFinishThumbs(FINISH_READY.map(([id, , , set], i) => [id, set, ready.children[i].firstChild]));
+    paintFinishThumbs(FINISH_READY.map(([id, , , set], i) => [id, set, tiles[i].firstChild]));
   });
   eye.observe(ready);
   const foot = document.createElement('div');

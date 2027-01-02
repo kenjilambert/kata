@@ -8391,6 +8391,8 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
 
 /* efeitos prontos: escolhe olhando */
 .fin-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.fin-tiles { grid-auto-flow: row dense; }
+.fin-tiles .fin-tune { grid-column: 1 / -1; }
 .fin-tiles .da-tile { font-size: 12px; }
 .fin-tiles .da-tile canvas { aspect-ratio: 192 / 132; border-radius: 10px; }
 
@@ -8526,3 +8528,12 @@ body:not(.cam-full) .cm.has-sheet .cm-top { right: 364px; }
 .da-carry { position: fixed; left: 0; top: 0; z-index: 9999; width: 96px; height: auto; margin: -36px 0 0 -48px; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); outline: 2px solid var(--accent-2); pointer-events: none; }
 :is(.shape-toggle[data-part], [data-section-id="da-board"] .da-tile) { touch-action: manipulation; }
 [data-section-id="da-board"] :is(.shape-toggle, .da-tile):active { cursor: grabbing; }
+
+/* Tinta vazando: as tintas da imagem e a cor da escolhida */
+.ph-inks .ph-swatch.is-paper { border-radius: 4px; }
+.ph-ink-edit { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; cursor: pointer; }
+.ph-ink-color { width: 64px; height: 32px; padding: 0; border: 1px solid var(--text-muted); border-radius: 6px; overflow: hidden; background: none; cursor: pointer; }
+.ph-ink-color::-webkit-color-swatch-wrapper { padding: 0; }
+.ph-ink-color::-webkit-color-swatch { border: 0; border-radius: 0; }
+.ph-ink-color::-moz-color-swatch { border: 0; border-radius: 0; }
+@media (pointer: coarse) { .ph-ink-color { height: 44px; } }

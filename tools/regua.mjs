@@ -113,7 +113,7 @@ const PAGE = `window.K={
  aim(e,t=e){if(!e)return null;const b=e.getBoundingClientRect();if(innerWidth<768||b.top<190||b.bottom>600)e.scrollIntoView({block:'center',behavior:'instant'});const r=t.getBoundingClientRect(),x=r.x+r.width*.46,y=r.y+r.height/2,h=document.elementFromPoint(x,y);return h&&(e.contains(h)||h.contains(e)||h.closest('label')?.contains(e))?[x,y,K.mid(e),e.getBoundingClientRect().top-K.base(e),K.base(e)]:null},
  find(k){return K.q('.control.rs').find(e=>K.where(e)+'/'+K.name(e)===k)},
  async set(k,t){const e=K.find(k);if(!e)return null;const a=e.getBoundingClientRect().top,t0=performance.now();e.dispatchEvent(new CustomEvent('kata-set',{detail:t}));const ms=performance.now()-t0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  const n=K.find(k);return{ms,gone:!n,note:n?.closest('.da-fold')?.querySelector('.da-fold-now')?.textContent.trim(),jump:n?Math.round(n.getBoundingClientRect().top-a):0,txt:n?.getAttribute('aria-valuetext'),now:+n?.getAttribute('aria-valuenow'),p:+n?.style.getPropertyValue('--p')}},
+  const n=K.find(k);return{ms,gone:!n,note:n?.closest('.da-fold')?.querySelector('.da-fold-now:not([data-count])')?.textContent.trim(),jump:n?Math.round(n.getBoundingClientRect().top-a):0,txt:n?.getAttribute('aria-valuetext'),now:+n?.getAttribute('aria-valuenow'),p:+n?.style.getPropertyValue('--p')}},
  info(k){const e=K.find(k);e.scrollIntoView({block:'center',behavior:'instant'});return{p:+e.style.getPropertyValue('--p'),def:+(e.style.getPropertyValue('--d')||1),now:+e.getAttribute('aria-valuenow'),min:+e.getAttribute('aria-valuemin'),max:+e.getAttribute('aria-valuemax'),txt:e.getAttribute('aria-valuetext'),blocks:e.classList.contains('rs-blocks'),dial:e.classList.contains('rs-dial')}}
 };`;
 
@@ -154,6 +154,7 @@ for (const tab of tabs) {
         if (verdict.length || all) console.log(`${tab} > ${step} > ${via}${key}: ${verdict.join('; ') || 'ok'} [${moves.map((m) => m.toFixed(1)).join(' ')}]`);
       }
     };
+    const round = async () => {
     await sliders();
     // cada chave: liga, confere, mexe no que apareceu e desliga
     for (const key of await k.ev('return K.switches()')) {
@@ -171,6 +172,13 @@ for (const tab of tabs) {
       const verdict = excuse(key, judgeSwitch({ noise, moving: live, change: diff(rest, on), back, before: a, after: b, end: c }));
       n++; if (verdict.length) bad++;
       if (verdict.length || all) console.log(`${tab} > ${step} > chave ${key}: ${verdict.join('; ') || 'ok'}`);
+    }
+    };
+    await round();
+    // gaveta que fecha quando outra abre (Efeitos): passa por uma de cada vez
+    for (const name of await k.ev(`return K.q('.da-fold-head[aria-expanded=false]').map(e=>e.textContent.trim().replace(/\\d+$/,''))`)) {
+      await k.ev(`K.q('.da-fold-head[aria-expanded=false]').find(e=>e.textContent.trim().replace(/\\d+$/,'')===${JSON.stringify(name)})?.click();await new Promise(r=>setTimeout(r,450))`);
+      await round();
     }
   }
   console.log(`## ${tab}: ${n} controles, ${bad} reprovados${k.logs.length ? ', erros: ' + [...new Set(k.logs)].slice(0, 3).join(' / ') : ''}`);

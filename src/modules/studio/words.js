@@ -27,7 +27,7 @@ export const WORDS = {
     gMask: 'Máscara', gMix: 'Blend', gDraw: 'Modulação', mSoft: 'Feather', mPos: 'Posição', mSize: 'Tamanho', mAng: 'Ângulo', mFlip: 'Inverter', mColor: 'Qual cor', mRange: 'Alcance',
     modulate: 'Modular', modWay: 'Controlado por', modOff: 'Nada', modAmt: 'Intensidade', modSpeed: 'Ciclos por loop', modSound: 'Ligue o microfone ou uma música em Movimento.', modG_time: 'no tempo', modG_image: 'pela imagem',
     find: 'Procurar efeito', findS: 'Procurar', stillWhy: 'os ajustes de movimento só valem com ele ligado', all: 'Todos', noFind: 'Nenhum efeito com esse nome.', fxFull: 'Já são 48 efeitos, o limite. Tire um pra somar outro.',
-    fxHeadColor: 'Cor', fxHeadMove: 'Movimento', pkPrev: 'anterior', pkNext: 'próxima', ptStart: 'Começar de uma fita', ptMine: 'Do meu jeito', ptOne: '1 mudado', ptMany: '{n} mudados', ptBack: 'Voltar esta parte ao padrão', ptAll: 'Geral',
+    fxHeadColor: 'Cor', fxHeadMove: 'Movimento', pkPrev: 'anterior', pkNext: 'próxima', inksOf: 'Tintas na imagem', inkN: 'Tinta', inkPaper: 'Papel', inkColor: 'Cor da tinta', inkPaperColor: 'Cor do papel', ptStart: 'Começar de uma fita', ptMine: 'Do meu jeito', ptOne: '1 mudado', ptMany: '{n} mudados', ptBack: 'Voltar esta parte ao padrão', ptAll: 'Geral',
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Ver o artboard inteiro', vGrid: 'Regra dos terços', vBefore: 'Ver sem efeitos', resetFx: 'Resetar',
   },
   en: {
@@ -54,7 +54,7 @@ export const WORDS = {
     gMask: 'Mask', gMix: 'Blend', gDraw: 'Modulation', mSoft: 'Feather', mPos: 'Position', mSize: 'Size', mAng: 'Angle', mFlip: 'Invert', mColor: 'Which color', mRange: 'Range',
     modulate: 'Modulate', modWay: 'Driven by', modOff: 'Nothing', modAmt: 'Amount', modSpeed: 'Cycles per loop', modSound: 'Turn on the microphone or a song in Motion.', modG_time: 'over time', modG_image: 'across the image',
     find: 'Search', findS: 'Search', stillWhy: 'motion settings only work with this on', all: 'All', noFind: 'No effect with that name.', fxFull: 'That’s 48 effects, the limit. Remove one to add another.',
-    fxHeadColor: 'Color', fxHeadMove: 'Motion', pkPrev: 'previous', pkNext: 'next', ptStart: 'Start from a tape', ptMine: 'My own', ptOne: '1 changed', ptMany: '{n} changed', ptBack: 'Reset this part', ptAll: 'General',
+    fxHeadColor: 'Color', fxHeadMove: 'Motion', pkPrev: 'previous', pkNext: 'next', inksOf: 'Inks in the image', inkN: 'Ink', inkPaper: 'Paper', inkColor: 'Ink color', inkPaperColor: 'Paper color', ptStart: 'Start from a tape', ptMine: 'My own', ptOne: '1 changed', ptMany: '{n} changed', ptBack: 'Reset this part', ptAll: 'General',
     vOut: 'Zoom out', vIn: 'Zoom in', vFit: 'Fit artboard', vGrid: 'Rule of thirds', vBefore: 'See it without effects', resetFx: 'Reset',
   },
 };

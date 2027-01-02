@@ -5,6 +5,7 @@ import { fresh } from './shuffle.js';
 import { dayOf } from './color.js';
 import { drawWhole } from './bigCanvas.js';
 import { elasticCuts } from './elastic.js';
+import { createInkPass } from './inkPass.js';
 const EFFECTS = [
   ['fZoom', 'Zoom', 'Zoom', -80, 400, '%'],
   ['fTurn', 'Rotação', 'Rotation', -180, 180, '°'],
@@ -40,7 +41,7 @@ const EFFECTS = [
   ['fBlur', 'Blur com foco', 'Focus blur', 0, 200, '%', [20, 80]],
   ['fBlurX', 'Onde fica nítido', 'Where it stays sharp', 0, 100, '%'],
   ['fBlurY', 'Altura do foco', 'Focus height', 0, 100, '%'],
-  ['fBlurR', 'Tamanho da parte nítida', 'Size of the sharp part', 0, 100, '%'],
+  ['fBlurR', 'Tamanho da parte nítida', 'Size of the sharp part', 0, 80, '%'],
   ['fGlow', 'Glow', 'Glow', 0, 400, '%', [20, 70]],
   ['fBloom', 'Bloom', 'Bloom', 0, 400, '%', [40, 140]],
   ['fBloomR', 'Alcance do bloom', 'Bloom reach', 0, 100, '%'],
@@ -50,7 +51,7 @@ const EFFECTS = [
   ['fGrain', 'Grão', 'Grain', 0, 300, '%', [15, 70]],
   ['fEdge', 'Vinheta', 'Vignette', 0, 200, '%', [20, 80]],
   ['fLite', 'Brilho', 'Brightness', -100, 100, '%'],
-  ['fCon', 'Contraste', 'Contrast', -80, 200, '%'],
+  ['fCon', 'Contraste', 'Contrast', -80, 130, '%'],
   ['fSat', 'Saturação', 'Saturation', -100, 300, '%'],
   ['fHue', 'Hue', 'Hue', -180, 180, '°'],
   // luz: o que uma lente, um filme ou uma tela fazem com o brilho
@@ -68,6 +69,7 @@ const EFFECTS = [
   // feito à mão: o que a tinta, o papel e a mão erram
   ['fMis', 'Cores fora do registro', 'Misregistration', 0, 600, '%', [40, 160]],
   ['fInk', 'Falha de tinta', 'Patchy ink', 0, 100, '%', [20, 50]],
+  ['fBleed', 'Tinta vazando', 'Ink bleed', 0, 1200, '%', [60, 200]],
   ['fChalk', 'Giz de cera', 'Crayon', 0, 100, '%', [30, 60]],
   ['fChalkTurn', 'Direção do risco', 'Stroke direction', -90, 90, '°'],
   ['fWater', 'Aquarela', 'Watercolor', 0, 200, '%', [50, 120]],
@@ -99,7 +101,7 @@ const FINE = {
   fGlow: [['fGlowR', 'Alcance do glow', 'Glow reach', 0, 100, '%', 50], ['fGlowCut', 'Glow só nas luzes', 'Glow on lights only', 0, 100, '%', 0]],
   fBloom: [['fBloomCut', 'Bloom só nas luzes', 'Bloom on lights only', 0, 100, '%', 0]],
   fGrain: [['fGrainN', 'Tamanho do grão', 'Grain size', 50, 3000, '%', 100], ['fGrainHue', 'Grão colorido', 'Colored grain', 0, 100, '%', 0]],
-  fEdge: [['fEdgeR', 'Tamanho do centro', 'Size of the center', 0, 100, '%', 35], ['fEdgeSoft', 'Suavidade da vinheta', 'Vignette softness', 1, 150, '%', 80]],
+  fEdge: [['fEdgeR', 'Tamanho do centro', 'Size of the center', 0, 75, '%', 35], ['fEdgeSoft', 'Suavidade da vinheta', 'Vignette softness', 1, 150, '%', 80]],
   fStar: [['fStarN', 'Comprimento do clarão', 'Streak length', 10, 500, '%', 100], ['fStarTurn', 'Direção do clarão', 'Streak direction', -90, 90, '°', 0], ['fStarCut', 'Clarão só nas luzes', 'Streaks on lights only', 0, 100, '%', 30]],
   fSoft: [['fSoftR', 'Alcance da névoa', 'Haze reach', 0, 100, '%', 50]],
   fHalo: [['fHaloR', 'Alcance do halation', 'Halation reach', 0, 100, '%', 50], ['fHaloCut', 'Halation só nas luzes', 'Halation on lights only', 0, 50, '%', 6]],
@@ -109,6 +111,33 @@ const FINE = {
   fRibGlass: [['fRibCurve', 'Curva do vidro', 'Glass curve', 0, 800, '%', 100]],
   fMis: [['fMisTurn', 'Direção do desvio', 'Offset direction', -180, 180, '°', 0]],
   fInk: [['fInkN', 'Tamanho das falhas', 'Patch size', 20, 800, '%', 100]],
+  fBleed: [
+    ['fBleedInks', 'Quantas tintas', 'How many inks', 1, 8, '', 6],
+    ['fBleedMix', 'Tintas se misturam', 'Inks mix', 0, 100, '%', 80],
+    ['fBleedInto', 'Até onde uma entra na outra', 'How far they mix', 10, 2400, '%', 100, 'fBleedMix'],
+    ['fBleedRag', 'Tinta na borda', 'Ink at the edge', 0, 500, '%', 100],
+    ['fBleedSize', 'Tamanho da irregularidade', 'Raggedness size', 20, 900, '%', 100, 'fBleedRag'],
+    ['fBleedHalo', 'Luz de cor em volta', 'Color glow around', 0, 600, '%', 100],
+    ['fBleedFar', 'Alcance da luz da tinta', 'Ink glow reach', 10, 1800, '%', 100, 'fBleedHalo'],
+    ['fBleedHair', 'Fios na borda', 'Hairs at the edge', 0, 1000, '%', 100],
+    ['fBleedRim', 'Borda escura da tinta', 'Dark ink rim', 0, 900, '%', 100],
+    ['fBleedFill', 'Quantidade de tinta', 'Amount of ink', 10, 230, '%', 100],
+    ['fBleedPool', 'Poças de tinta', 'Ink pools', 0, 700, '%', 100],
+    ['fBleedMot', 'Tinta manchada', 'Mottled ink', 0, 600, '%', 100],
+    ['fBleedGap', 'Falhas na tinta', 'Gaps in the ink', 0, 100, '%', 0],
+    ['fBleedDrag', 'Tinta arrastada', 'Dragged ink', 0, 160, '', 0],
+    ['fBleedTurn', 'Direção da tinta', 'Ink direction', -180, 180, '°', 90, 'fBleedDrag'],
+    ['fBleedDrop', 'Respingos', 'Splatter', 0, 300, '%', 0],
+    ['fBleedDot', 'Tinta em grão', 'Grainy ink', 0, 40, '', 0],
+    ['fBleedDrink', 'Papel absorve', 'Paper absorbs', 0, 600, '%', 100],
+    ['fBleedDamp', 'Papel molhado', 'Wet paper', 0, 300, '%', 20],
+    ['fBleedDust', 'Borda em pó', 'Powdery edge', 0, 250, '%', 0],
+    ['fBleedHaze', 'Fumaça de tinta', 'Ink haze', 0, 300, '%', 0],
+    ['fBleedTide', 'Marcas de água', 'Water marks', 0, 300, '%', 0],
+    ['fBleedGran', 'Pigmento nos poros', 'Pigment in the pores', 0, 400, '%', 20],
+    ['fBleedGrime', 'Sujeira no papel', 'Dirty paper', 0, 300, '%', 0],
+    ['fBleedPaper', 'Relevo do papel', 'Paper relief', 0, 500, '%', 100],
+  ],
   fChalk: [['fChalkN', 'Tamanho do risco', 'Stroke size', 20, 800, '%', 100]],
   fWater: [['fWaterEdge', 'Tinta acumulada na borda', 'Paint gathered at the edge', 0, 400, '%', 100], ['fWaterWash', 'Manchas de água', 'Water stains', 0, 300, '%', 100], ['fWaterWave', 'Contorno mole', 'Soft outline', 0, 600, '%', 100]],
   fRough: [['fRoughN', 'Tamanho da aspereza', 'Roughness size', 20, 1000, '%', 100]],
@@ -133,7 +162,7 @@ export const FINISH_GROUPS = [
   ['light', 'Luz', 'Light', ['fGlow', 'fBloom', 'fBloomR', 'fBloomPop', 'fStar', 'fSoft', 'fHalo', 'fHaloHue', 'fChroma', 'fEcho', 'fEchoW', 'fRib', 'fRibGlass', 'fRibN', 'fRibTurn', 'fEdge']],
   ['blur', 'Desfoque', 'Blur', ['fBlur', 'fBlurX', 'fBlurY', 'fBlurR', 'fHaze', 'fHazeN']],
   ['bend', 'Distorcer', 'Distort', ['fElas', 'fElasC', 'fElasR', 'fElasStep', 'fElasS', 'fLiquid', 'fLiquidN', 'fSmear', 'fSmearN', 'fSmearTurn', 'fMelting', 'fMeltingN', 'fSwirl', 'fBulge', 'fSlice', 'fSliceN', 'fSliceTurn', 'fSliceSpin', 'fSliceZoom', 'fSliceHue', 'fWave', 'fShake', 'fPix', 'fSplit']],
-  ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fMelt', 'fDot', 'fFps']],
+  ['hand', 'Feito à mão', 'Handmade', ['fGrain', 'fPaper', 'fBleed', 'fInk', 'fMis', 'fRough', 'fBoil', 'fChalk', 'fChalkTurn', 'fWater', 'fMelt', 'fDot', 'fFps']],
   ['cloth', 'Tecido', 'Fabric', ['fLoom', 'fLoomN', 'fComb', 'fKnit']],
   ['old', 'Máquina antiga', 'Old machine', ['fBits', 'fTube', 'fTape', 'fAge', 'fDust']],
 ].map(([id, pt, en, keys]) => [id, pt, en, keys.flatMap((k) => [k, ...(FINE[k] || []).map(([n]) => n)])]);
@@ -151,6 +180,11 @@ export const FINISH_READY = [
   ['bloom', 'Bloom', 'Bloom', { fBloom: 130, fBloomR: 62, fBloomPop: 90, fHaze: 46, fHazeN: 26, fChroma: 50, fGrain: 8 }],
   ['prism', 'Prisma', 'Prism', { fChroma: 230, fHalo: 90, fSoft: 20, fGlow: 30 }],
   ['glass', 'Vidro', 'Glass', { fRibGlass: 120, fRibN: 40, fRib: 12, fSoft: 12, fChroma: 60 }],
+  ['ink', 'Tinta vazando', 'Ink bleed', { fBleed: 100 }],
+  ['soak', 'Encharcado', 'Soaked', { fBleed: 430, fBleedHalo: 180, fBleedFar: 230, fBleedPool: 200, fBleedHair: 150, fBleedInto: 400, fBleedDamp: 110 }],
+  ['wash', 'Aguada', 'Ink wash', { fBleed: 160, fBleedSize: 280, fBleedFill: 52, fBleedRim: 620, fBleedPool: 420, fBleedHair: 0, fBleedHalo: 50, fBleedInto: 450, fBleedDamp: 50 }],
+  ['waterdamage', 'Papel que pegou água', 'Water damage', { fBleed: 45, fBleedHalo: 0, fBleedHair: 0, fBleedDust: 100, fBleedHaze: 110, fBleedTide: 105, fBleedGran: 60, fBleedPool: 400 }],
+  ['wetriso', 'Riso molhada', 'Wet riso', { fBleed: 40, fBleedDot: 3, fBleedHair: 0, fBleedMot: 140, fBleedHalo: 70, fMis: 60 }],
   ['riso', 'Riso', 'Riso', { fMis: 130, fInk: 26, fGrain: 60, fPaper: 60, fRough: 50, fFps: 10 }],
   ['stamp', 'Carimbo', 'Stamp', { fInk: 48, fRough: 130, fPaper: 90, fBoil: 40, fFps: 8 }],
   ['crayon', 'Giz', 'Crayon', { fChalk: 42, fRough: 160, fBoil: 90, fPaper: 80, fFps: 8 }],
@@ -364,6 +398,7 @@ function elasticSplit(o, key, turn, t, amount) {
 const SMALL = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export function createFinish(gl) {
   const made = new Map(); // um programa por combinação de efeitos ligados
+  let ink = null; // a impressão com tinta vazando vem antes de tudo
   let tex = null;
   let failed = false;
   const make = (on, day) => {
@@ -419,6 +454,23 @@ export function createFinish(gl) {
     } else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, c.width, c.height, 0);
+    }
+    let image = tex;
+    const wet = val('fBleed');
+    if (wet > 0) {
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      ink ||= createInkPass(gl);
+      const n = (k) => val(k) / 100;
+      image = ink(tex, c.width, c.height, {
+        mix: Math.min(1, wet / 15), spread: wet * 0.07, count: Math.round(val('fBleedInks')), rag: val('fBleedRag') * Math.min(1, wet / 40), grain: 12 * n('fBleedSize'),
+        halo: 52 * n('fBleedHalo'), reach: 11 * n('fBleedFar') * Math.min(1.6, 0.6 + wet / 250), hair: 45 * n('fBleedHair'), rim: 14 * n('fBleedRim'), ink: 134 * n('fBleedFill'), pool: 26 * n('fBleedPool'), mot: 34 * n('fBleedMot'),
+        wet: val('fBleedMix') * Math.min(1, wet / 30), wetd: 12 * n('fBleedInto'), drink: 50 * n('fBleedDrink'), damp: val('fBleedDamp'), buck: 40 + val('fBleedDamp'),
+        dust: val('fBleedDust'), haze: val('fBleedHaze'), tide: val('fBleedTide'), gran: val('fBleedGran'), grime: val('fBleedGrime'), starve: val('fBleedGap'), slur: val('fBleedDrag'), sdir: val('fBleedTurn'), spat: val('fBleedDrop'), screen: val('fBleedDot') > 0 ? 1 : 0, cell: Math.max(1, val('fBleedDot')), relief: 80 * n('fBleedPaper'),
+      }, phase, moving);
+      gl.activeTexture(gl.TEXTURE0 + 15);
+      gl.bindTexture(gl.TEXTURE_2D, image);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     const soft = ['fBloom', 'fHaze', 'fBlur', 'fMelt', 'fTape', 'fGlow', 'fStar', 'fSoft', 'fHalo', 'fWater', 'fDot'].some((k) => opts[k] > 0);
     if (soft) gl.generateMipmap(gl.TEXTURE_2D);

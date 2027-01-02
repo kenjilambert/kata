@@ -15,6 +15,7 @@ import { LINE_FX, linesSvg } from './lines.js';
 import { VERT, HEAD, TAIL, TAIL_LITE, REDUCE, DOWN, COPY, EVEN, ONLY, BYMAP, PACK, DITHER, ditherFor, LAYER, LAYER_LITE, SHEET, SAMPLES, PICTURES, sampleFrag } from './shaders.js';
 import { EFFECTS, FX, makeFx, selfMoving, isWarp, cleanDots, isSpread, PATTERNS, P as PAT, paramIndex, MIXED, PAINTED, CELLS } from './effects.js';
 import { FLOW } from './grain.js';
+import { inksOf, toTheme, onSheet, SHEETS, flatInks, labInks, asHex, alike } from '../../core/inkBleed.js';
 import { FIELD_HEAD, FIELD_MAIN, modulated, isTimed, slots } from './modulate.js';
 import { MASK as PAINT, packMask, openMask, softMask, warpOf, wand, maskEdges } from './place.js';
 import { gridOf, newGrid } from './grid.js';
@@ -80,7 +81,7 @@ export function createPhotoEngine(canvas) {
 
   // ---- programas: cada um só é compilado quando aparece ----
   const progs = new Map();
-  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uMaps: 7, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uJ: 13, uClipT: 14, uFeed: 14, uStay: 15 };
+  const SAMPLERS = { uT: 0, uIcons: 1, uAux: 2, uNoise: 3, uL: 4, uCut: 5, uPush: 6, uMaps: 7, uPaint: 8, uHist: 9, uHide: 10, uSubj: 11, uUnder: 12, uMsk: 13, uJ: 13, uClipT: 14, uFeed: 14, uStay: 15, uPlA: 2, uPlB: 4 };
   // A placa compila em segundo plano: quem só mostra (tela e miniaturas) espera
   // o próximo quadro com o que já está lá; quem salva um arquivo espera na hora.
   const PAR = gl.getExtension('KHR_parallel_shader_compile');
@@ -958,6 +959,62 @@ export function createPhotoEngine(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return true;
   }
+  // ---- tinta vazando: uma chapa por cor ----
+  const PALM = 64;
+  const palm = { fb: null, px: new Uint8Array(PALM * PALM * 4) };
+  const inkSeen = new WeakMap(); // efeito → a última leitura das cores da imagem
+  /** As cores que o efeito está usando: [cor na imagem, cor impressa], o papel primeiro. */
+  function inksFor(f, raw, from, w, h, palette) {
+    const val = (k) => f.v[paramIndex(f.id, k)];
+    const count = val('count');
+    const mine = val('src') === 2 && raw.ik?.length > 1 ? raw.ik.slice(0, count + 1) : null;
+    let src;
+    if (mine?.length === count + 1) src = mine.map((x) => x[0]);
+    else {
+      if (!palm.fb) palm.fb = pool('#palm', PALM, PALM).t[0].fb;
+      // ponto por ponto, sem média: duas cores vizinhas não viram uma terceira
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, palm.fb);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, PALM, PALM, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, palm.fb);
+      gl.readPixels(0, 0, PALM, PALM, gl.RGBA, gl.UNSIGNED_BYTE, palm.px);
+      const key = count + '/' + val('bg');
+      const old = inkSeen.get(raw);
+      let gap = 0;
+      if (old) for (let i = 0; i < palm.px.length; i += 12) gap += Math.abs(palm.px[i] - old.px[i]);
+      // vídeo: as cores só mudam quando a cena muda de verdade
+      if (!old || old.key !== key || gap / (palm.px.length / 12) > 7) inkSeen.set(raw, { key, px: palm.px.slice(), src: inksOf(palm.px, PALM, count, val('bg')), out: null });
+      src = inkSeen.get(raw).src;
+      // pediu mais tintas do que já tinha escolhido: as novas vêm da imagem
+      if (mine) for (const c of src) if (mine.length <= count && !mine.some((x) => alike(x[0], c))) mine.push([c, c]);
+      if (mine) src = mine.map((x) => x[0]);
+    }
+    let out = mine ? mine.map((x) => x[1]) : val('src') === 1 ? toTheme(src, palette.colors.map(asHex), asHex(palette.bg), val('order') - 1) : src;
+    out = onSheet(out, SHEETS[val('sheet')]);
+    inkNow.set(raw, src.map((c, i) => [c, out[i]]));
+    return { src, out };
+  }
+  const inkNow = new WeakMap();
+  function plates(from, w, h, f, raw, palette, set) {
+    const { src, out } = inksFor(f, raw, from, w, h, palette);
+    const pr = program('#plates', () => wide(f, HEAD) + FX[f.id].plateGlsl);
+    if (!pr) return null;
+    const give = (u) => (gl.uniform3fv(u['uInkS[0]'], flatInks(src)), gl.uniform3fv(u['uInkO[0]'], flatInks(out)), gl.uniform3fv(u['uInkL[0]'], labInks(src)), gl.uniform1i(u.uInkN, src.length - 1));
+    const sets = src.length > 5 ? 2 : 1;
+    const to = pool('#plates', w, h, DEEP && w * h <= 9e6);
+    bind(0, from.tex);
+    for (let k = 0; k < sets; k++) {
+      gl.useProgram(pr.p);
+      set(pr);
+      give(pr.u);
+      gl.uniform1i(pr.u.uInkSet, k);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.t[k].fb);
+      gl.viewport(0, 0, w, h);
+      tri();
+    }
+    for (let k = 0; k < 2; k++) mips(k ? 4 : 2, to.t[k < sets ? k : 0].tex);
+    return give;
+  }
   // o caminho desenhado, como distância e direção
   const pathTexs = new Map();
   function pathTex(flat, asp) {
@@ -1262,7 +1319,14 @@ export function createPhotoEngine(canvas) {
           if (f.c) gl.uniform2f(q.u.uC, 0.5 + f.c[0] / 200, 0.5 - f.c[1] / 200);
         })) return;
         if (def.even && !evenOut(from || P.t[P.i], w, h)) return;
+        const inked = def.plates ? plates(from || P.t[P.i], w, h, f, raw, palette, (q) => {
+          common(q);
+          useIcons(q.u, icons);
+          gl.uniform1fv(q.u.uP, Float32Array.from({ length: slots(f.v) }, (_, i) => f.v[i] ?? 0));
+        }) : null;
+        if (def.plates && !inked) return;
         common(pr);
+        inked?.(u);
         if (def.icons) useIcons(u, icons);
         if (def.ramp) useRamp(u, swapRamp(palette.ramp, f.v[paramIndex(f.id, def.ramp)] ?? 1));
         // efeito que pega a cor pela posição na paleta: a troca mexe na posição
@@ -1928,6 +1992,7 @@ export function createPhotoEngine(canvas) {
   }
 
   return {
+    inksNow: (f) => inkNow.get(f) || null,
     iconSheet: () => (icons.sheet ? { cv: icons.sheet, n: icons.n } : null),
     setOptions, setSize, setMedia, dropMedia, sample, sampleReady, mediaThumb, mini, toCanvas, invalidate,
     media: (key) => media.get(key),

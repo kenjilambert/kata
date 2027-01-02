@@ -4,11 +4,21 @@
 import { makeFx, randomValues, valuesOf, paramIndex, P, FX, MAX_STACK, isSpread } from './effects.js';
 
 const dither = (o) => makeFx('dither', o);
+const readyFx = (id, name) => makeFx(id, FX[id].starts.find((x) => x[1] === name)[2]);
 const at = (fx, w) => ({ ...fx, w });
 
 // over: o que muda na foto de cima (a segunda, ou uma cópia da primeira)
 const LEAD = ['tiles', 'kata', 'maze', 'window', 'iconglass', 'quads', 'blocks', 'type', 'inks', 'vitral', 'swap'];
 const ALL = [
+  { id: 'inkbleed', n: ['Tinta vazando', 'Ink bleed'], stack: () => [makeFx('inkbleed')] },
+  { id: 'inkaqua', n: ['Aquarela molhada', 'Wet watercolor'], stack: () => [readyFx('inkbleed', 'Watercolor')] },
+  { id: 'inkmix', n: ['Molhada na molhada', 'Wet on wet'], stack: () => [readyFx('inkbleed', 'Wet on wet')] },
+  { id: 'inkpig', n: ['Pigmento na água', 'Pigment in water'], stack: () => [readyFx('inkbleed', 'Pigment in water')] },
+  { id: 'inkdamage', n: ['Papel que pegou água', 'Water damage'], stack: () => [readyFx('inkbleed', 'Water damage')] },
+  { id: 'inkstuck', n: ['Letra grudada', 'Stuck letters'], stack: () => [readyFx('inkbleed', 'Stuck letters')] },
+  { id: 'inkdirty', n: ['Papel sujo', 'Dirty paper'], stack: () => [readyFx('inkbleed', 'Dirty paper')] },
+  { id: 'inksoak', n: ['Encharcada', 'Soaked'], stack: () => [readyFx('inkbleed', 'Soaked')] },
+  { id: 'inkriso', n: ['Riso molhada', 'Wet riso'], stack: () => [readyFx('inkbleed', 'Wet riso')] },
   { id: 'grain', n: ['Grão fino', 'Fine grain'], stack: () => [makeFx('tune', { con: 20, sat: 30 }), dither({ pat: P.sand, dot: 1, color: 2, flat: 0 })] },
   { id: 'softglow', n: ['Brilho suave', 'Soft glow'], stack: () => [makeFx('tune', { con: 10, sat: 5 }), makeFx('haze', { amt: 55, size: 55, lift: 80, low: 5 })] },
   { id: 'softfilm', n: ['Filme leve', 'Light film'], stack: () => [makeFx('tune', { con: 5, sat: -15, temp: 90, fade: 10 }), makeFx('grain', { amt: 25, size: 2, dark: 45 })] },
@@ -182,7 +192,7 @@ export const STYLE_GROUPS = [
   ['people', 'Pessoa', 'Person', 'pixelself dotself dragself danceself knitself blockself outself ribself barself trailself heatself'],
   ['built', 'Pixel e luz', 'Pixel, light', 'weavepic circuitpic chipspic mapspic plaidpic patchpic leadpic bandpic stairpic glintpic chunkpic emberpic'],
   ['cloth', 'Lã e tecido', 'Wool, fabric', 'felt feltphoto feltsteps feltsquares felticons loompic knitpic knitbig'],
-  ['hand', 'Feito à mão', 'Handmade', 'risopic crayonpic aquapic newspic archivepic gelpic'],
+  ['hand', 'Feito à mão', 'Handmade', 'inkbleed inkmix inkaqua inkpig inkdamage inkstuck inkdirty inksoak inkriso risopic crayonpic aquapic newspic archivepic gelpic'],
   ['ground', 'Fundos de luz', 'Light grounds', 'drag flare strands jolts aurora'],
   ['rails', 'Faixas de luz', 'Light rails', 'railfan railsand railcurtain railribbon railwhirl railflower railmagnet railwire railpic'],
   ['screens', 'Telas', 'Screens', 'flipdots bussign airport airnum woodwall steelwall ledfan lenticard neontv lasers droneshow'],
