@@ -74,6 +74,15 @@ const ICONS = {
   'scan-look': I.blocks, 'scan-color': I.fill, 'scan-move': PHONE_ICON.motion,
   'gr-knots': I.mesh, 'tile-motion': PHONE_ICON.motion, 'gr-motion': PHONE_ICON.motion, 'vid-motion': PHONE_ICON.motion, 'ms-grid': I.grid, 'ms-density': I.gradient, 'ms-mask': I.mask, 'ms-seam': I.seam,
 };
+// Onde a folha para quando o dedo solta a alça: toque fecha, peteleco pra baixo
+// desce um degrau, puxar quase tudo fecha, e voltar com o dedo é desistir.
+export function pullEnds(d, speed, height) {
+  if (Math.abs(d) < 10) return 'shut';
+  if (speed < -0.2) return 'back';
+  if (d > height * 0.6) return 'shut';
+  return d > height * 0.3 || speed > 0.3 ? 'step' : 'back';
+}
+
 /** O ícone de cada passo do painel no computador (steps.js). */
 export const stepIcon = (s) => ({ start: I.poster, draw: PHONE_ICON.light, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, test: I.over, end: I.save })[s];
 // moram no botão Salvar do topo, não na faixa
@@ -391,36 +400,53 @@ function mountSheet(panel, id) {
     document.body.style.setProperty('--ps-open', below && open ? `${sheet.offsetHeight}px` : '0px');
   }
 
-  // ---- puxar a alça: pra cima aumenta, pra baixo recolhe ----
+  // ---- puxar a alça: pra cima aumenta, pra baixo a folha desce junto com o dedo ----
   let from = null;
-  grab.addEventListener('pointerdown', (e) => {
-    from = e.clientY;
-    grab.setPointerCapture(e.pointerId);
-  });
-  const pull = (e) => {
-    if (from == null) return;
-    const d = e.clientY - from;
-    if (Math.abs(d) < 24) return;
-    from = null;
-    const tall = sheet.classList.contains('is-tall');
-    if (d < 0) sheet.classList.add('is-tall');
-    else if (tall) sheet.classList.remove('is-tall');
-    else return show(null);
-    tabNow = null;
+  const place = (y) => ((sheet.style.transition = 'none'), (sheet.style.transform = `translateY(${y}px)`));
+  // solta de onde está: a transição da folha leva até o lugar novo
+  const settle = () => (void sheet.offsetHeight, (sheet.style.transition = ''), (sheet.style.transform = ''));
+  const grow = () => {
     const was = sheet.offsetHeight;
+    sheet.classList.add('is-tall');
+    tabNow = null;
     size();
     // já cabia inteira: não tem estado alto pra desfazer depois
-    if (d < 0 && Math.abs(sheet.offsetHeight - was) < 2 && sheet.scrollHeight <= sheet.clientHeight + 2) sheet.classList.remove('is-tall');
+    if (Math.abs(sheet.offsetHeight - was) < 2 && sheet.scrollHeight <= sheet.clientHeight + 2) sheet.classList.remove('is-tall');
   };
-  grab.addEventListener('pointermove', pull);
-  grab.addEventListener('pointerup', (e) => {
-    // puxão rápido numa aba pesada: pode soltar sem ter chegado nenhum movimento
-    pull(e);
-    if (from == null) return;
-    from = null;
-    show(null);
+  grab.addEventListener('pointerdown', (e) => {
+    if (from) return; // segundo dedo não conta
+    from = { id: e.pointerId, y: e.clientY, at: e.timeStamp, last: e.clientY, when: e.timeStamp, speed: null };
+    grab.setPointerCapture(e.pointerId);
   });
-  grab.addEventListener('pointercancel', () => (from = null));
+  grab.addEventListener('pointermove', (e) => {
+    if (from?.id !== e.pointerId) return;
+    const d = e.clientY - from.y;
+    if (e.clientY !== from.last) {
+      from.speed = (e.clientY - from.last) / Math.max(e.timeStamp - from.when, 4);
+      from.last = e.clientY;
+      from.when = e.timeStamp;
+    }
+    if (d < -24) return (from = null), settle(), grow();
+    place(Math.max(0, d));
+  });
+  grab.addEventListener('pointerup', (e) => {
+    if (from?.id !== e.pointerId) return;
+    const d = e.clientY - from.y;
+    // aba pesada pode soltar sem nenhum movimento ter chegado; dedo parado antes de soltar não é peteleco
+    const speed = from.speed == null ? d / Math.max(e.timeStamp - from.at, 4) : e.timeStamp - from.when > 50 ? 0 : from.speed;
+    from = null;
+    if (d < -24) return settle(), grow();
+    const end = pullEnds(d, speed, sheet.offsetHeight);
+    if (end === 'back') return settle();
+    if (end === 'shut' || !sheet.classList.contains('is-tall')) return settle(), show(null);
+    const was = sheet.offsetHeight;
+    sheet.classList.remove('is-tall');
+    tabNow = null;
+    size();
+    place(d - (was - sheet.offsetHeight)); // a borda de cima continua embaixo do dedo
+    settle();
+  });
+  grab.addEventListener('pointercancel', () => from && ((from = null), settle()));
   grab.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), show(null)));
 
   // ---- arrastando um ajuste: o resto do painel some, a imagem aparece ----
