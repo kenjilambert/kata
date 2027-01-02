@@ -27,7 +27,7 @@ import { saveImage } from '../../core/saveImage.js';
 import { sheetReserve } from '../../ui/phoneSheet.js';
 import { createDock } from '../../ui/dock.js';
 import { createTileMotionKit, packMotion, pickMotion, restoreMotion } from '../../ui/tileMotionKit.js';
-import { createHistoryRow, confirmIcon } from '../../ui/history.js';
+import { createHistoryRow, confirmIcon, setThumb } from '../../ui/history.js';
 import { bindShortcuts } from '../../ui/shortcuts.js';
 import { listenForPaste, loadImageAsset } from '../../core/clipboard-input.js';
 import { openDrawCanvas } from '../../ui/drawCanvas.js';
@@ -306,8 +306,8 @@ export const gridIconsModule = {
       rebuild: () => buildSidebar(),
       suggest: suggestedPresetName,
       box: {
-        load: () => loadSavedPresets().map((p) => ({ id: p.id, name: p.name, snap: p.snapshot })),
-        save: (l) => persistSavedPresets(l.map((p) => ({ id: p.id || `preset-${Date.now()}`, name: p.name, snapshot: p.snap }))),
+        load: () => loadSavedPresets().map((p) => ({ id: p.id, name: p.name, snap: p.snapshot, pic: p.pic })),
+        save: (l) => persistSavedPresets(l.map((p) => ({ id: p.id || `preset-${Date.now()}`, name: p.name, snapshot: p.snap, pic: p.pic }))),
       },
       wear([, , , theme, over]) {
         pushToHistory();
@@ -743,6 +743,7 @@ export const gridIconsModule = {
       next.dispatchEvent(new Event('change', { bubbles: true }));
       paintHistoryRow();
     }
+    setThumb(() => thumbFromSvg(currentFramedIconSvg, 160).catch(() => ''));
     const historyBar = createHistoryRow({
       back: () => undo(),
       forward: () => redo(),

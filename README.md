@@ -1,6 +1,6 @@
 # Kata
 
-Gerador de padrões, dither e arte geométrica, com um editor de fotos e vídeos. É de graça e roda no navegador: https://kata.kenjilambert.com
+Gerador procedural de padrões, texturas, gráficos, letras e formas em 3D, com um editor de fotos e vídeos. É de graça e roda no navegador: https://kata.kenjilambert.com
 
 Feito por Kenji Lambert.
 

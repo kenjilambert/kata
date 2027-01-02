@@ -10,7 +10,7 @@ import { showGlFail } from '../../ui/glFail.js';
 import { t, getLang, onLangChange, forTouch, words, say } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createStepper } from '../../ui/controls/stepper.js';
-import { createSelect } from '../../ui/controls/select.js';
+import { createPresetPicker } from '../../ui/presetPicker.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { FINISH_ZERO, FINISH_RANGES, rollFinish, finishPoint } from '../../core/finish.js';
@@ -1437,8 +1437,8 @@ export const textureModule = {
       const presetOpts = [{ value: 'default', label: tl('presetDefault') }, ...presetsIn(PRESET_GROUPS, PRESETS, lang), ...mine.options()];
       const shownPreset = mine.value || (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
-      const presetSelect = createSelect({
-        arrows: true,
+      const presetSelect = createPresetPicker({
+        id: 'texture',
         label: tl('presetPick'),
         options: presetOpts,
         value: shownPreset,

@@ -54,6 +54,12 @@ const tl = (k) => words(L)[k];
 // guardado fora da aba montada, pra sobreviver à troca de aba
 const stores = new Map();
 
+// a miniatura do que está na tela da aba aberta (presets guardados usam)
+let nowThumb = null;
+export const thumbNow = () => nowThumb?.() || '';
+/** Aba com histórico próprio diz aqui de onde sai a miniatura. */
+export const setThumb = (fn) => (nowThumb = fn);
+
 /**
  * A linha ‹ › 3/5 guardar link copiar. Quem usa manda o que cada botão faz.
  * @param {object} o  { back, forward, list, save, link?, copy? }
@@ -176,6 +182,7 @@ export function createHistory({ id, capture, restore, canvas, limit = 40, skipKe
     }
   }
 
+  nowThumb = thumb;
   function record() {
     clearTimeout(timer);
     timer = 0;

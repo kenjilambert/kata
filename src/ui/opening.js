@@ -3,19 +3,20 @@
 // pergunta se a pessoa já conhece o Kata, e fica anotado no navegador dela.
 import { getLang, setLang, onLangChange, words, langNow, LANGS } from '../core/i18n.js';
 import { setPendingImage } from '../core/gallery.js';
-import { ART, INKS, C, R, hash } from './muralArt.js';
+import { K, C, R, hash } from './muralArt.js';
+import { dress } from './muralMore.js';
 
 const KEY = 'kata-abertura';
 const L = {
   pt: {
-    say: 'Crie padrões, gráficos, dither e efeitos com suas fotos, vídeos, sons e tabelas.',
+    say: 'Crie padrões, gráficos, letras, texturas e efeitos com suas fotos, vídeos, sons e tabelas.',
     free: 'Baixe em PNG, SVG ou vídeo. De graça, sem cadastro e sem marca d’água. O que você cria é seu, até pra trabalho pago.',
     photo: 'Abrir minha foto', what: 'O que é o Kata', page: '/sobre/',
     first: 'É minha primeira vez', known: 'Já conheço, pular tutoriais',
     hint: 'Ou clique num exemplo do mural pra abrir.', hintTouch: 'Ou toque num exemplo do mural pra abrir.',
   },
   en: {
-    say: 'Make patterns, charts, dither and effects from your photos, videos, sounds and tables.',
+    say: 'Make patterns, charts, lettering, textures and effects from your photos, videos, sounds and tables.',
     free: 'Download PNG, SVG or video. Free, no sign‑up, no watermark. What you make is yours, even for paid work.',
     photo: 'Open my photo', what: 'What is Kata', page: '/en/',
     first: 'It’s my first time', known: 'I know Kata, skip tutorials',
@@ -32,8 +33,6 @@ export function wantsOpening() {
     return false;
   }
 }
-
-const IDS = Object.keys(ART);
 
 /** @param {(answer: 'first'|'known'|'pick'|'photo', tab?: string) => void} done */
 export function showOpening(done) {
@@ -79,14 +78,6 @@ export function showOpening(done) {
   const t0 = performance.now();
   const secs = () => (performance.now() - t0) / 1000;
 
-  function dress(c, turn) {
-    // vizinhos nunca com a mesma arte nem o mesmo fundo
-    c.art = IDS[(c.col * 2 + c.row * 5 + turn * 4 + ((c.col * c.row) % 2)) % IDS.length];
-    const pal = INKS[(c.col + c.row * 2 + turn) % INKS.length];
-    c.bg = pal[0];
-    c.inks = pal[1];
-    c.turn = turn;
-  }
   function layout() {
     const w = innerWidth;
     const h = innerHeight;
@@ -101,8 +92,8 @@ export function showOpening(done) {
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) {
         const c = old.find((o) => o.col === col && o.row === row) || { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row) };
-        if (!c.art) dress(c, 0);
         cells.push(c);
+        if (!c.art) dress(c, 0, cells);
       }
     // o cartão ocupa quadrados inteiros do mural, acima da faixa de cookies
     const low = h - ((w > 768 && document.querySelector('.cookie-card')?.offsetHeight) || 0);
@@ -128,7 +119,7 @@ export function showOpening(done) {
     for (const c of cells) {
       if (!calm) {
         if (t < (c.col + c.row) * 0.06) continue;
-        if (c.next != null && t >= c.cut) (dress(c, c.next), (c.next = null));
+        if (c.next != null && t >= c.cut) (dress(c, c.next, cells), (c.next = null));
         if (out && t > out.at + 0.08 + Math.hypot(c.col - out.col, c.row - out.row) * 0.05) continue;
       }
       g.save();
@@ -138,11 +129,22 @@ export function showOpening(done) {
       g.clip();
       g.fillStyle = c.bg;
       g.fillRect(0, 0, s + 1, s + 1);
-      ART[c.art](g, s, c, t + c.seed * 9);
+      c.draw(g, s, c, t + c.seed * 9);
       if (c === over) {
         g.strokeStyle = c.bg === R || c.inks[0] === R ? C : R;
         g.lineWidth = 6;
         g.strokeRect(3, 3, s - 6, s - 6);
+        // com o mouse em cima, o quadrado diz de que aba ele é
+        const name = document.getElementById(`module-tab-${c.art}`)?.textContent.trim();
+        if (name) {
+          g.font = '700 16px "Space Grotesk", sans-serif';
+          g.textAlign = 'left';
+          g.textBaseline = 'middle';
+          g.fillStyle = g.strokeStyle;
+          g.fillRect(3, s - 35, g.measureText(name).width + 22, 32);
+          g.fillStyle = K;
+          g.fillText(name, 14, s - 18);
+        }
       }
       g.restore();
     }

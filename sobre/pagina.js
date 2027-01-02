@@ -1,6 +1,7 @@
 // O que se mexe na página de apresentação: o mural do topo e do rodapé, o
 // dither de brincar e a joaninha do contato. Só anima o que está na tela.
-import { ART, INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
+import { INKS, K, C, R, B, hash, shape } from '../src/ui/muralArt.js';
+import { dress } from '../src/ui/muralMore.js';
 import { trackTab } from '../src/core/usage.js';
 import { initCookies } from '../src/ui/cookies.js';
 
@@ -9,7 +10,6 @@ trackTab({ en: 'apresentacao-en', ja: 'apresentacao-ja', sobre: 'apresentacao' }
 initCookies();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const IDS = Object.keys(ART);
 const scenes = [];
 
 /** canvas que ocupa o pai; draw(g, w, h, t). Anima com ele ou com `also` na tela */
@@ -84,15 +84,19 @@ document.addEventListener('visibilitychange', wake);
 // mural: cada quadrado troca de arte em corte seco, numa onda na diagonal
 for (const cv of document.querySelectorAll('.mural')) {
   const shift = +cv.dataset.shift || 0;
+  let cells = [];
+  let size = '';
   scene(cv, (g, w, h, t) => {
     const cols = +cv.dataset.cols || (w < 768 ? 4 : 8);
     const s = w / cols;
     const d = g.getTransform().a;
+    if (size !== (size = `${cols}x${Math.ceil(h / s)}`)) cells = [];
     for (let row = 0; row * s < h - 1; row++)
       for (let col = 0; col < cols; col++) {
         const turn = Math.max(0, Math.floor((t - (col + row) * 0.09) / 3.4)) + shift;
-        const pal = INKS[(col + row * 2 + turn) % INKS.length];
-        const c = { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row), bg: pal[0], inks: pal[1] };
+        let c = cells.find((q) => q.col === col && q.row === row);
+        if (!c) cells.push((c = { col, row, id: col * 31 + row * 17 + 1, seed: hash(col, row) }));
+        if (c.turn !== turn) dress(c, turn, cells);
         g.save();
         g.beginPath();
         // no pixel inteiro: sem isso sobra uma linha fina entre dois quadrados
@@ -102,7 +106,7 @@ for (const cv of document.querySelectorAll('.mural')) {
         g.translate(px(col * s), px(row * s));
         g.fillStyle = c.bg;
         g.fillRect(0, 0, s + 1, s + 1);
-        ART[IDS[(col * 2 + row * 5 + turn * 4 + ((col * row) % 2)) % IDS.length]](g, s, c, t + c.seed * 9);
+        c.draw(g, s, c, t + c.seed * 9);
         g.restore();
       }
   });

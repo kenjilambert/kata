@@ -10,6 +10,8 @@ import { FILL_VALUE, fillRatio, fillOption, fitPreview, watchStage } from '../..
 import { t, getLang, onLangChange, forTouch, words, dateLang } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
+import { createPresetPicker } from '../../ui/presetPicker.js';
+import { thumbNow } from '../../ui/history.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { createButton, flashExportSuccess } from '../../ui/controls/button.js';
 import { FINISH_ZERO, FINISH_RANGES, rollFinish } from '../../core/finish.js';
@@ -1640,12 +1642,12 @@ export const illusionModule = {
       const presetOpts = [
         { value: 'default', label: tl('presetDefault') },
         ...FIG_GROUPS.flatMap(([g], i) => PRESETS.filter((p) => figGroup(p.state.kind || 'tunnel') === i).map((p) => ({ value: p.id, label: words(p.name), group: tl(g) }))),
-        ...mine.map((p, i) => ({ value: 's:' + i, label: p.name, group: tl('presetMine') })),
+        ...mine.map((p, i) => ({ value: 's:' + i, label: p.name, pic: p.pic, group: tl('presetMine') })),
       ];
       const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
-      const presetSelect = createSelect({
-        arrows: true,
+      const presetSelect = createPresetPicker({
+        id: 'illusion',
         label: tl('presetPick'),
         options: presetOpts,
         value: shownPreset,
@@ -1700,7 +1702,7 @@ export const illusionModule = {
           let n = mine.length + 1;
           const nameOf = () => `${tl('myPreset')} ${n}`;
           while (mine.some((p) => p.name === nameOf())) n++;
-          const next = [...mine, { name: nameOf(), ...snap() }];
+          const next = [...mine, { name: nameOf(), ...snap(), pic: thumbNow() }];
           if (!storeMine(next)) return showToast(tl('presetFail'), { kind: 'error' });
           mine = next;
           presetSel = 's:' + (mine.length - 1);

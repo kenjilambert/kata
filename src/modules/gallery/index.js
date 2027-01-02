@@ -1,4 +1,6 @@
 import { askDaily } from '../../core/daily.js';
+import { EXAMPLES, askPreset } from '../../ui/examples.js';
+import { V } from '../../ui/presetPics.js';
 // Aba Galeria: tudo o que a pessoa guardou nas outras abas (botão marcador
 // ao lado do Histórico; no Azulejo, ao lado de "Estou com sorte"). Clicar
 // numa peça abre ela de novo, editável, na aba de onde veio.
@@ -30,7 +32,7 @@ const L = {
     del: 'Apagar',
     delSure: 'Apagar mesmo?',
     deleted: 'Apagado da galeria',
-    emptyTitle: 'Nada guardado ainda',
+    emptyTitle: 'Nada guardado ainda', startWith: 'Comece por um destes',
     emptyBody: 'Em qualquer modo, aperte S, ou abra a barra azul do painel e clique no marcador. No celular, toque em Salvar e depois em Guardar na galeria.',
     note: 'A galeria fica neste navegador. Limpar os dados do site apaga ela: baixe uma cópia de vez em quando.',
     backup: 'Baixar cópia',
@@ -66,7 +68,7 @@ const L = {
     del: 'Delete',
     delSure: 'Delete for real?',
     deleted: 'Deleted from the gallery',
-    emptyTitle: 'Nothing saved yet',
+    emptyTitle: 'Nothing saved yet', startWith: 'Start with one of these',
     emptyBody: 'In any mode, press S, or open the blue bar in the panel and click the bookmark. On a phone, tap Save, then Keep in the gallery.',
     note: 'The gallery lives in this browser. Clearing the site data deletes it: download a copy now and then.',
     backup: 'Download a copy',
@@ -285,16 +287,31 @@ export const galleryModule = {
         grid.classList.add('is-empty');
         const empty = document.createElement('div');
         empty.className = 'gl-empty';
-        const icon = document.createElement('div');
-        icon.className = 'gl-empty-icon';
-        icon.innerHTML = BOOKMARK;
         const h = document.createElement('p');
         h.className = 'gl-empty-title';
         h.textContent = tl('emptyTitle');
         const p = document.createElement('p');
         p.className = 'gl-empty-body';
         p.textContent = tl('emptyBody');
-        empty.append(icon, h, p);
+        const say = document.createElement('p');
+        say.className = 'gl-start-title';
+        say.textContent = tl('startWith');
+        const wall = document.createElement('div');
+        wall.className = 'gl-start';
+        for (const [tab, id, key] of EXAMPLES) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const im = new Image(360, 360);
+          im.alt = '';
+          im.src = `/prontos/galeria/${id}-${key}.webp?v=${V}`;
+          b.append(im, Object.assign(document.createElement('span'), { textContent: tabName(tab) }));
+          b.addEventListener('click', () => {
+            askPreset(id, key);
+            document.getElementById('module-tab-' + tab)?.click();
+          });
+          wall.append(b);
+        }
+        empty.append(h, p, say, wall);
         grid.appendChild(empty);
         return;
       }

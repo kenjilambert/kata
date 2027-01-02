@@ -1,6 +1,6 @@
 // Fileira que rola pro lado sem barra à vista: no computador, a roda do mouse e o arrasto
 // também andam por ela. No toque o navegador já faz isso sozinho.
-const ROWS = '.cm-chips, .cm-strip, .cm-parts, .pp-options';
+const ROWS = '.cm-chips, .cm-strip, .cm-parts, .pp-options, .pk-chips, .pk-grid, .ph-style-cats';
 
 /** @param {HTMLElement} root  @returns {() => void} desliga */
 export function rowScroll(root) {
@@ -19,6 +19,7 @@ export function rowScroll(root) {
   const down = (e) => {
     const row = e.pointerType === 'mouse' && e.button === 0 && rowOf(e);
     hold = row ? { row, x: e.clientX, from: row.scrollLeft, on: false } : null;
+    if (hold) listen(true);
   };
   const move = (e) => {
     if (!hold) return;
@@ -35,15 +36,16 @@ export function rowScroll(root) {
       setTimeout(() => removeEventListener('click', stop, true), 60);
     }
     hold = null;
+    listen(false);
+  };
+  // na janela só enquanto segura: quem é refeito toda hora não deixa ouvinte pra trás
+  const listen = (on) => {
+    const f = on ? addEventListener : removeEventListener;
+    f('pointermove', move);
+    f('pointerup', up);
+    f('pointercancel', up);
   };
   root.addEventListener('wheel', wheel, { passive: false });
   root.addEventListener('pointerdown', down);
-  addEventListener('pointermove', move);
-  addEventListener('pointerup', up);
-  addEventListener('pointercancel', up);
-  return () => {
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', up);
-    removeEventListener('pointercancel', up);
-  };
+  return () => listen(false);
 }

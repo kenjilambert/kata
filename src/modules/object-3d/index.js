@@ -16,6 +16,8 @@ import { showGlFail, watchGlLoss } from '../../ui/glFail.js';
 import { t, getLang, onLangChange, forTouch, words } from '../../core/i18n.js';
 import { createSlider } from '../../ui/controls/slider.js';
 import { createSelect } from '../../ui/controls/select.js';
+import { createPresetPicker } from '../../ui/presetPicker.js';
+import { thumbNow } from '../../ui/history.js';
 import { createToggleSwitch } from '../../ui/controls/toggleSwitch.js';
 import { optional } from '../../ui/optional.js';
 import { createButton, flashExportSuccess, setButtonLabel } from '../../ui/controls/button.js';
@@ -1456,14 +1458,14 @@ export const objectModule = {
       const presetOpts = [
         { value: 'default', label: tl('presetDefault') },
         ...presetsIn(PRESET_GROUPS, BUILTIN_PRESETS, lang, 'b:'),
-        ...savedPresets.map((p, i) => ({ value: 's:' + i, label: p.name, group: tl('presetMine') })),
+        ...savedPresets.map((p, i) => ({ value: 's:' + i, label: p.name, pic: p.pic, group: tl('presetMine') })),
       ];
       const shownPreset = (presetOpts.some((o) => o.value === presetSel) ? presetSel : '');
       if (!shownPreset) presetOpts.unshift({ value: '', label: tl('presetCustom') });
       const presetEls = [
-        createSelect({
+        createPresetPicker({
+          id: 'object',
           label: tl('presetPick'),
-          arrows: true,
           options: presetOpts,
           value: shownPreset,
           onChange: (v) => {
@@ -1504,7 +1506,7 @@ export const objectModule = {
           // primeiro número livre: apagar um do meio não repete nome
           let n = 1;
           while (savedPresets.some((p) => p.name === `${tl('myPreset')} ${n}`)) n++;
-          const next = [...savedPresets, { name: `${tl('myPreset')} ${n}`, preset: snapshot(S, patternState) }];
+          const next = [...savedPresets, { name: `${tl('myPreset')} ${n}`, preset: snapshot(S, patternState), pic: thumbNow() }];
           if (!storeSaved(next)) return showToast(tl('presetFail'), { kind: 'error' });
           savedPresets = next;
           presetSel = 's:' + (next.length - 1);

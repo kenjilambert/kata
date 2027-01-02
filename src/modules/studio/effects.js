@@ -65,8 +65,8 @@ const d = () => ({ k: 'seed', n: ['Seed', 'Seed'], t: 'd', def: 1, min: 1, max: 
 // o que só o Kata faz vem primeiro; depois a distorção, e luz e foco fecham a lista
 /** Família: o que o efeito faz com a imagem. A lista de categorias sai agrupada por ela. */
 export const FAMILIES = [
-  ['draw', 'Redesenhar a imagem', 'Redraw the image', 'kata dither repeat device make'],
-  ['over', 'Por cima de tudo', 'On top of everything', 'over light image grain paper focus'],
+  ['draw', 'Redesenhar', 'Redraw', 'kata dither repeat device make'],
+  ['over', 'Por cima', 'On top', 'over light image grain paper focus'],
   ['warp', 'Distorcer', 'Distort', 'bend glass break cross time'],
   ['calc', 'Mapas e contas', 'Maps and math', 'field node'],
 ];

@@ -44,6 +44,7 @@ import { isProject, bringProject } from '../../ui/projectRow.js';
 import { plainWord, fxWords, wordHit } from './search.js';
 import { openClipFile, clipControls } from '../../ui/clipTools.js';
 import { createPhotoEngine, SAMPLES, isXerox, MAX_TEX } from './engine.js';
+import { rowScroll } from '../../ui/rowScroll.js';
 import { EFFECTS, FX, GROUPS, FAMILIES, PAINTED, CELLS, OWN_DOTS, cleanDots, hasCenter, PATTERNS, PATTERN_GROUPS, P, WHERE, MAX_STACK, newMask, makeFx, angleFor, cleanStack, randomValues, visible, needsMotion, paramIndex } from './effects.js';
 import { createTilt } from './tilt.js';
 import { heightsOf, reliefStl, blockText } from '../../core/relief.js';
@@ -3314,22 +3315,51 @@ export const studioModule = {
     // as ferramentas ficam na borda da área da imagem
     const toolbox = div('ph-toolbox');
     toolbox.setAttribute('role', 'radiogroup');
+    // fora Mover, cada grupo começa fechado, com o desenho e o nome; a pessoa abre o que usa
+    const openTools = new Set([0]);
+    try {
+      JSON.parse(localStorage.getItem('kata-studio-ferramentas') || '[]').forEach((i) => openTools.add(i));
+    } catch {
+      /* sem armazenamento: abrem fechados */
+    }
+    function foldTools(at) {
+      if (!openTools.delete(at)) openTools.add(at);
+      try {
+        localStorage.setItem('kata-studio-ferramentas', JSON.stringify([...openTools]));
+      } catch {
+        /* vale só nesta visita */
+      }
+      paintTools();
+      toolbox.querySelector(`.is-g${at} > .ph-tools-n`)?.focus({ preventScroll: true });
+    }
+    function toolsHead(g, at, open) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ph-tools-n';
+      if (!open) b.innerHTML = ICON['t_' + g[0]];
+      b.append(Object.assign(document.createElement('span'), { textContent: tl('tools' + at) }));
+      b.setAttribute('aria-expanded', String(open));
+      b.addEventListener('click', () => foldTools(at));
+      return b;
+    }
     function paintTools() {
       toolbox.setAttribute('aria-label', tl('drag'));
       toolbox.replaceChildren(
         ...(phone.matches ? [] : [div('ph-tools-h', panels.grip('tools', 'spMoveTools'), panels.foldBtn('box'))]),
-        ...TOOLS.map((g, at) =>
-          div(
-            'ph-tools-g is-g' + at,
-            ...(phone.matches ? [] : [Object.assign(document.createElement('span'), { className: 'ph-tools-n', textContent: tl('tools' + at) })]),
+        ...TOOLS.map((g, at) => {
+          // a ferramenta em uso nunca fica escondida (atalho do teclado abre o grupo dela)
+          const open = phone.matches || openTools.has(at) || g.includes(S.drag);
+          return div(
+            'ph-tools-g is-g' + at + (open ? '' : ' is-shut'),
+            ...(phone.matches ? [] : [toolsHead(g, at, open)]),
             ...g.map((v) => {
               const b = iconBtn('t_' + v, tl('d_' + v), () => useTool(v), S.drag === v ? 'is-on' : '');
               b.setAttribute('role', 'radio');
               b.setAttribute('aria-checked', String(S.drag === v));
               return b;
             })
-          )
-        )
+          );
+        })
       );
       previewWrap.dataset.tool = S.drag;
       paintCur();
@@ -4841,7 +4871,14 @@ export const studioModule = {
         return { id: st.id, el };
       });
       filter();
-      return sec(tl('styles'), [chips, grid], 'ph-styles');
+      // uma fileira só: as imagens começam logo embaixo. A escolhida fica à vista
+      const row = div('ph-style-row', chips);
+      rowScroll(row);
+      requestAnimationFrame(() => {
+        const on = chips.querySelector('.is-on');
+        if (on && chips.scrollWidth > chips.clientWidth) chips.scrollLeft = on.offsetLeft - chips.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2;
+      });
+      return sec(tl('styles'), [row, grid], 'ph-styles');
     }
 
     // ---- efeitos ----
@@ -5711,6 +5748,7 @@ export const studioModule = {
     }
     let fxWord = ''; // o que está escrito na busca de efeitos
     let fxOnly = GROUPS[0][0]; // o assunto escolhido
+    const famLast = {}; // o último assunto aberto em cada família
     function fxPicker() {
       const box = div('ph-picker');
       const find = document.createElement('input');
@@ -5719,8 +5757,9 @@ export const studioModule = {
       find.placeholder = tl('findS');
       find.setAttribute('aria-label', tl('find'));
       find.value = fxWord;
+      const fams = div('ph-fams');
       const chips = div('ph-cats');
-      const foldCats = () => chips.classList.toggle('is-fold', !phone.matches && panels.isShut('cats'));
+      const famOf = (g) => (g === 'mine' ? 'mine' : FAMILIES.find((f) => f[3].split(' ').includes(g))?.[0] || '');
       const none = hint(tl('noFind'));
       let all = null; // "Todos" fica do lado da busca
       const groups = GROUPS.map(([g, ...name]) => {
@@ -5768,7 +5807,10 @@ export const studioModule = {
           const on = !w && c.dataset.g === fxOnly;
           c.classList.toggle('is-on', on);
           c.setAttribute('aria-pressed', String(on));
+          if (c !== all) c.hidden = !!w || famOf(c.dataset.g) !== famOf(fxOnly);
         }
+        for (const b of fams.children) b.setAttribute('aria-pressed', String(!w && b.dataset.f === famOf(fxOnly)));
+        chips.hidden = !!w || !fxOnly || fxOnly === 'mine';
       };
       for (const [g, ...name] of [...GROUPS, ...(mine.length ? [['mine', WORDS.pt.mine, WORDS.en.mine]] : []), ['', ...['pt', 'en'].map((k) => WORDS[k].all)]]) {
         const c = document.createElement('button');
@@ -5777,31 +5819,33 @@ export const studioModule = {
         c.dataset.g = g;
         if (g) c.innerHTML = GROUP_ICON[g];
         c.append(div('', nm(name)));
-        if (g) {
-          const v = document.createElement('span');
-          v.className = 'ph-cat-v';
-          v.innerHTML = ICON.chev;
-          c.append(v);
-        }
-        // recolhido, o assunto escolhido abre a lista; escolher outro fecha de novo
         c.addEventListener('click', () => {
-          if (g && chips.classList.contains('is-fold')) return chips.classList.remove('is-fold');
           fxOnly = g;
+          famLast[famOf(g)] = g;
           fxWord = find.value = '';
           filter();
-          foldCats();
           if (g) c.focus({ preventScroll: true });
         });
-        if (g) {
-          const home = FAMILIES.find((f) => f[3].split(' ')[0] === g);
-          if (home) chips.append(Object.assign(labelOf(nm(home.slice(1, 3))), { className: 'ph-cat-family' }));
-          chips.append(c);
-        }
+        if (g) chips.append(c);
         else all = c;
       }
+      for (const [f, pt, en, list] of [...FAMILIES, ...(mine.length ? [['mine', WORDS.pt.mine, WORDS.en.mine, 'mine']] : [])]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ph-fam';
+        b.dataset.f = f;
+        b.innerHTML = GROUP_ICON[list.split(' ')[0]];
+        b.append(div('', nm([pt, en])));
+        // volta pro assunto em que a pessoa estava nessa família
+        b.addEventListener('click', () => {
+          fxOnly = famLast[f] || list.split(' ')[0];
+          fxWord = find.value = '';
+          filter();
+        });
+        fams.append(b);
+      }
       find.addEventListener('input', () => ((fxWord = find.value), filter()));
-      foldCats();
-      box.append(div('ph-find', find, all, phone.matches ? null : panels.foldBtn('cats', foldCats)), chips, ...groups.map((x) => x.el), none);
+      box.append(div('ph-find', find, all), fams, chips, ...groups.map((x) => x.el), none);
       filter();
       return box;
     }

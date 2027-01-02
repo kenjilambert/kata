@@ -74,6 +74,7 @@ import { prepare, OPS, PERIODS, JOINS, COUNTS, GAPS, MAX_FILTERS } from './prep.
 import { draw, inks } from './draw.js';
 import { openSheet } from './sheet.js';
 import { tl, chartName, valueName } from './words.js';
+import { takePreset } from '../../ui/examples.js';
 import * as D from './state.js';
 import { TEXTS, HAS, fontKey } from './type.js';
 
@@ -1233,7 +1234,17 @@ export const dataModule = {
           queue.push({ c, b, key, more: { ...worn, background: bg, colors, opts: worn.opts, dressed: true, ...(S.data ? {} : { table: demo(sample), map: { name: -1, group: -1, vals: [], ...CHARTS[v.chart].map } }) } });
         } else b.classList.toggle('is-off', !!had.why), (b.title = had.why ? tl('no_' + had.why) : '');
         b.append(c, make('span', '', pick([pt, en])));
-        b.addEventListener('click', () => {
+        b.addEventListener('click', () => useLook(id));
+        grid.append(b);
+      }
+      return grid;
+    }
+    function useLook(id) {
+      const v = VISUALS.find(([x]) => x === id)?.[3];
+      if (!v) return;
+      const sample = FUN_LOOK[id];
+      {
+        {
           history.record();
           mine.clear();
           if (!S.data && S.title == null) Object.assign(S, { sample, auto: true, map: { name: -1, group: -1, vals: [] }, prep: D.fresh().prep });
@@ -1244,10 +1255,8 @@ export const dataModule = {
           pickText(null);
           (buildSidebar(), update(), eng.replay());
           history.record();
-        });
-        grid.append(b);
+        }
       }
-      return grid;
     }
 
     function symbolIcon(kind) {
@@ -2796,6 +2805,9 @@ export const dataModule = {
     layoutBox();
     update();
     readPhoto();
+    // veio de um exemplo da Galeria: abre já com o visual dele
+    const asked = takePreset('data');
+    if (asked) setTimeout(() => useLook(asked));
 
     let raf = 0;
     const onResize = () => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(relayout)));

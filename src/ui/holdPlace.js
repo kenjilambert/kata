@@ -18,6 +18,11 @@ const sectionOf = (el) => {
   return s ? s.dataset.sectionId || s.querySelector('.control-section-title')?.textContent || '' : '';
 };
 const seen = (el) => el.isConnected && el.getClientRects().length > 0;
+// o topo de verdade: botão apertado encolhe em volta do centro, e isso não é o painel andando
+const topOf = (el) => {
+  const r = el.getBoundingClientRect();
+  return el.offsetHeight ? r.top + (r.height - el.offsetHeight) / 2 : r.top;
+};
 
 // Chave de um slider: ligada ela mora dentro do controle, desligada vira a linha
 // inteira. São elementos diferentes com o mesmo nome, e pra pessoa é a mesma.
@@ -43,7 +48,7 @@ function mark(el, sel) {
   const all = same();
   const n = all.indexOf(el);
   let now = el;
-  return { top: el.getBoundingClientRect().top, find: () => {
+  return { top: topOf(el), find: () => {
     if (seen(now)) return now;
     const l = same();
     // um item da lista foi embora (o × de uma cor): o vizinho não é ele
@@ -172,7 +177,7 @@ function settle({ marks, was }) {
     const el = m.find();
     if (!el) continue;
     const box = scrollerOf(el);
-    const off = (m.at ? m.at(el) : el.getBoundingClientRect().top) - m.top;
+    const off = (m.at ? m.at(el) : topOf(el)) - m.top;
     if (!box || Math.abs(off) < 1) return;
     const to = box.scrollTop + off;
     const max = box.scrollHeight - box.clientHeight;

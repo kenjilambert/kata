@@ -1,7 +1,8 @@
 // "Salvar os meus presets" pras abas que não tinham: guarda a receita inteira
 // (a mesma do desfazer) neste navegador.
 import { getLang, words, pick } from '../core/i18n.js';
-import { createSelect } from './controls/select.js';
+import { createPresetPicker } from './presetPicker.js';
+import { thumbNow } from './history.js';
 import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
 import { READY, READY_GROUPS } from './readyPresets.js';
@@ -58,7 +59,7 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
   };
   const at = (v) => (/^m:\d+$/.test(v) ? list[Number(v.slice(2))] : null);
 
-  const own = () => list.map((p, i) => ({ value: `m:${i}`, label: p.name }));
+  const own = () => list.map((p, i) => ({ value: `m:${i}`, label: p.name, pic: p.pic }));
 
   function apply(v) {
     const r = /^r:/.test(v) && ready.find(([k]) => `r:${k}` === v);
@@ -122,8 +123,8 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
       const setOf = (k) => sets.findIndex(([, ids]) => ids.includes(k));
       const kata = [...ready].sort((a, b) => setOf(a[0]) - setOf(b[0])).map(([k, p, e]) => ({ value: `r:${k}`, label: pick([p, e]), group: sets[setOf(k)]?.[0] ?? (list.length ? tl('kata') : undefined) }));
       const mine = own().map((o) => (ready.length ? { ...o, group: tl('mine') } : o));
-      return createSelect({
-        arrows: true,
+      return createPresetPicker({
+        id,
         label: tl(ready.length ? 'any' : 'pick'),
         options: [...(now ? [] : [{ value: '', label: tl('none') }]), ...kata, ...mine],
         value: now,
@@ -133,11 +134,12 @@ export function createMyPresets({ id, capture, restore, before, rebuild, wear, b
     saveButton: (alone = !ready.length) =>
       createButton({
         label: tl(alone && !list.length ? 'first' : 'save'),
-        onClick: () => {
+        onClick: async () => {
+          const pic = await thumbNow(); // em vetor, a miniatura leva um instante
           let n = list.length + 1;
           while (list.some((p) => p.name === tl('name').replace('{n}', n))) n++;
           const name = suggest?.(list) || tl('name').replace('{n}', n);
-          if (!store([...list, { name, snap: capture() }])) return;
+          if (!store([...list, { name, snap: capture(), pic }])) return;
           sel = `m:${list.length - 1}`;
           rebuild();
           // já com o nome na mão pra trocar (no celular o teclado taparia tudo)
