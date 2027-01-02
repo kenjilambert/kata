@@ -1,3 +1,4 @@
+import { contrastRatio } from './color.js';
 // Resolve um "fator de gradiente" (0 a 1) pra qualquer ponto normalizado
 // (nx, ny) num quadrado unitário — usado hoje pela máscara de densidade do
 // Mosaico, sobre coordenadas de TILE em vez de célula. É a mesma ideia do
@@ -76,4 +77,16 @@ export function gradientPreviewBackground(shape) {
     default:
       return 'linear-gradient(90deg, transparent, var(--accent))';
   }
+}
+
+/** Paleta em ordem de degradê pro pontilhado: a cor que mais salta fica nas
+ * formas miúdas e a que menos salta nas grandes. A que some no fundo vai pro
+ * começo, senão ela cobria quase tudo e a imagem ficava apagada. */
+export function rampFor(colors, bg, smooth = false) {
+  const far = (c) => contrastRatio(c, bg);
+  const sorted = [...colors].sort((a, b) => far(b) - far(a));
+  // liso não tem casa vazia: lá o tom do fundo é o escuro do degradê
+  if (smooth) return sorted;
+  const seen = sorted.filter((c) => far(c) >= 2);
+  return seen.length < 2 ? sorted : [...sorted.filter((c) => far(c) < 2).reverse(), ...seen];
 }

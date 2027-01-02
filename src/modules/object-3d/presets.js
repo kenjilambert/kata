@@ -296,7 +296,7 @@ export const BUILTIN_PRESETS = [
     preset: {
       v: 1,
       pattern: KATA_PATTERN,
-      state: { shape: 'rubik', silhouette: 'sphere', faces: Array.from({ length: 6 }, () => side('disc', { iconOrient: 'random' })), dotOn: true, dotCells: 44, dotMode: 'color', dotMix: true, bgMode: 'solid', zoom: 1.1, format: 'square' },
+      state: { shape: 'rubik', silhouette: 'sphere', faces: Array.from({ length: 6 }, () => side('disc', { iconOrient: 'random', iconScale: 0.6 })), dotOn: true, dotCells: 72, dotMode: 'tone', dotMix: true, bgMode: 'solid', zoom: 1, format: 'square' },
     },
   },
   {
@@ -305,7 +305,7 @@ export const BUILTIN_PRESETS = [
     preset: {
       v: 1,
       pattern: KATA_PATTERN,
-      state: { shape: 'rubik', puzzle: 'pyramid', faces: Array.from({ length: 6 }, () => side('triangle')), bgMode: 'solid', reflectOn: true, reflectAmt: 0.75, reflectStripes: true, outlineOn: true, outlineW: 5, outlineColor: 'c1', offY: 0.18, zoom: 0.85, el: 18 },
+      state: { shape: 'rubik', puzzle: 'pyramid', faces: Array.from({ length: 6 }, () => side('triangle')), bgMode: 'solid', reflectOn: true, reflectAmt: 1, reflectStripes: true, outlineOn: true, outlineW: 5, outlineColor: 'c1', offY: 0.2, zoom: 1.05, el: 12 },
     },
   },
   {
@@ -314,7 +314,7 @@ export const BUILTIN_PRESETS = [
     preset: {
       v: 1,
       pattern: KATA_PATTERN,
-      state: { shape: 'rubik', cubeN: 4, cubeH: 4, faces: Array.from({ length: 6 }, () => side('diamond')), xray: true, spring: true, springAmount: 0.6, bgMode: 'solid', echoOn: true, echoN: 2, echoShift: 0.2, format: 'square' },
+      state: { shape: 'rubik', cubeN: 4, cubeH: 4, faces: Array.from({ length: 6 }, () => side('diamond')), xray: true, spring: true, springAmount: 0.6, bgMode: 'solid', echoOn: true, echoN: 2, echoShift: 0.2, zoom: 1.35, format: 'square' },
     },
   },
   // chapado, vários, fundo de cubos e câmera andando
@@ -356,12 +356,12 @@ export const BUILTIN_PRESETS = [
   },
   // estrutura que cresce: cada uma com outra paleta e outro caminho de câmera
   ...[
-    ['grow-inside', 'kata', 'Por dentro', 'Fly through', {}],
-    ['grow-climb', 'brinquedo', 'Subida', 'Climb', { growTour: 'climb', growDur: 30, growSpin: true, growN: 90, growBig: 34, growSheets: 4, seed: 12 }],
-    ['grow-circuit', 'jacquard', 'Circuito', 'Circuit', { growTour: 'around', zoom: 1.05, growDur: 20, growN: 260, growTilesOn: false, growLine: 1.5, growTurn: 0.85, growSpread: 0.7, growFog: 0.75, seed: 5 }],
-    ['grow-walls', 'gel', 'Paredes de placas', 'Plate walls', { growTour: 'layers', growDur: 28, growN: 60, growBig: 12, growSheets: 18, growTiles: 0.3, growPulse: false, growFog: 0.7, seed: 8 }],
+    ['grow-inside', 'kata', 'Por dentro', 'Fly through', { zoom: 1.7, growLine: 3, growCycle: false }],
+    ['grow-climb', 'brinquedo', 'Subida', 'Climb', { zoom: 1.5, growLine: 3, growTour: 'climb', growDur: 30, growSpin: true, growN: 90, growBig: 34, growSheets: 4, seed: 12 }],
+    ['grow-circuit', 'jacquard', 'Circuito', 'Circuit', { growTour: 'around', zoom: 1.7, growDur: 20, growN: 260, growTilesOn: false, growLine: 3.5, growCycle: false, growTurn: 0.85, growSpread: 0.7, growFog: 0.75, seed: 5 }],
+    ['grow-walls', 'gel', 'Paredes de placas', 'Plate walls', { zoom: 1.5, growLine: 3, growCycle: false, growTour: 'layers', growDur: 28, growN: 60, growBig: 40, growSheets: 18, growTiles: 0.3, growPulse: false, growFog: 0.7, seed: 8 }],
     ['grow-plan', 'risografia', 'Vista de cima', 'Top view', { camMove: 'none', az: 0, el: 89, fov: 14, zoom: 1.4, growCycle: false, growSpin: true, growDur: 16, growTall: 0.2, growSpread: 0.8, growN: 130, growBig: 40, growSheets: 6, growFog: 0.35, seed: 21 }],
-    ['grow-bloom', 'ameixa', 'Placas grandes', 'Large plates', { growTour: 'around', growDur: 24, growShape: 'quarterCircle', growN: 80, growBig: 60, growSheets: 0, growTiles: 0.2, growTall: 0.4, growSpread: 0.6, growSpin: true, growPulse: false, seed: 3 }],
+    ['grow-bloom', 'ameixa', 'Placas grandes', 'Large plates', { zoom: 1.7, growLine: 3, growCycle: false, growTour: 'around', growDur: 24, growShape: 'quarterCircle', growN: 80, growBig: 60, growSheets: 0, growTiles: 0.2, growTall: 0.4, growSpread: 0.6, growSpin: true, growPulse: false, seed: 3 }],
   ].map(([id, theme, pt, en, state]) => ({
     id, name: { pt, en },
     preset: {

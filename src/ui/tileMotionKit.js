@@ -10,6 +10,8 @@ import { createToggleSwitch } from './controls/toggleSwitch.js';
 import { createSegmented } from './controls/segmented.js';
 import { createSelect } from './controls/select.js';
 import { createSlider } from './controls/slider.js';
+import { createFinish2D, finishOn, FINISH_ZERO, FINISH_RANGES } from '../core/finish.js';
+import { createFinishSection } from './finishSection.js';
 import { createSection } from './controls/section.js';
 import { createButton } from './controls/button.js';
 import { showToast } from './toast.js';
@@ -33,10 +35,19 @@ const L = {
 const tl = (k) => words(L)[k];
 const MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
 
-export const pickMotion = () => ({ ...motionState });
-// pra guardar numa peça ou num link: só quando está ligado
-export const packMotion = () => (motionState.on ? { motion: pickMotion() } : {});
+// os efeitos por cima do desenho: cada aba tem os dela, e viajam junto do movimento
+const FX = {};
+let fx = (FX[''] = { ...FINISH_ZERO });
+const packFx = () => Object.fromEntries(Object.entries(fx).filter(([k, v]) => v !== FINISH_ZERO[k]));
+export const pickMotion = () => ({ ...motionState, ...(finishOn(fx) ? { fx: packFx() } : {}) });
+// pra guardar numa peça ou num link: só quando tem algo ligado
+export const packMotion = () => (motionState.on || finishOn(fx) ? { motion: pickMotion() } : {});
 export function restoreMotion(m) {
+  const own = m?.fx && typeof m.fx === 'object' ? m.fx : {};
+  for (const [k, def] of Object.entries(FINISH_ZERO)) {
+    const [lo, hi] = FINISH_RANGES[k] || [0, 0];
+    fx[k] = Number.isFinite(own[k]) ? Math.max(lo, Math.min(hi, own[k])) : def;
+  }
   if (!m || typeof m !== 'object') return;
   motionState.on = m.on === true;
   if (MOVES.includes(m.move)) motionState.move = m.move;
@@ -58,31 +69,119 @@ export function restoreMotion(m) {
  * @param {() => boolean} [o.hold]    true quando a prévia tem que ficar parada
  * @param {() => void} [o.before]     antes de mudar (histórico)
  * @param {() => void} o.changed      refaz o painel e registra a mudança
+ * @param {string} o.tab              de quem são os efeitos
+ * @param {(canvas: HTMLCanvasElement|null) => void} [o.treated]  a peça parada com os efeitos, ou null sem eles
  */
-export function createTileMotionKit({ host, svg, backdrop, name, hold, before, changed }) {
+export function createTileMotionKit({ host, svg, backdrop, name, hold, before, changed, tab = '', treated, paper }) {
+  fx = FX[tab] ||= { ...FINISH_ZERO };
+  const own = fx;
+  const gpu = createFinish2D();
+  // a cor de trás é a da peça, não a que cair no canto
+  const look = () => {
+    const [, r, g, b] = /^#(..)(..)(..)/.exec(paper?.() || '') || [];
+    return b ? { ...own, paperRgb: [r, g, b].map((x) => parseInt(x, 16) / 255) } : own;
+  };
   const view = createTileMotion({
     size: (ratio) => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const long = Math.round(Math.min(1500, Math.max(320, Math.max(host.clientWidth, host.clientHeight) * dpr)));
       return sizeFor(ratio, long);
     },
+    after: (canvas, p) => gpu.run(canvas, look(), p, true),
   });
   view.canvas.hidden = true;
   host.classList.add('tile-motion-host');
   host.appendChild(view.canvas);
   let busy = false;
 
+  // parada: o desenho vira imagem uma vez só, e mexer no efeito refaz só o efeito
+  let base = null;
+  let baseOf = '';
+  let turn = 0;
+  async function paintStill() {
+    const mine = ++turn;
+    const text = svg();
+    if (!text) return;
+    const [, vw, vh] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(text) || [0, 1, 1];
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const [w, h] = sizeFor(vw / vh, Math.round(Math.min(2000, Math.max(320, Math.max(host.clientWidth, host.clientHeight) * dpr))));
+    const key = `${w}x${h}${text}`;
+    if (baseOf !== key) {
+      const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+      const img = new Image();
+      img.src = url;
+      try {
+        await img.decode();
+      } catch {
+        return;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      if (mine !== turn) return;
+      base = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      base.getContext('2d').drawImage(img, 0, 0, w, h);
+      baseOf = key;
+    }
+    const cv = view.canvas;
+    if (cv.width !== w) cv.width = w;
+    if (cv.height !== h) cv.height = h;
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'copy';
+    g.drawImage(base, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    gpu.run(cv, look(), 0, false);
+    treated?.(cv);
+  }
+
+  /** O mesmo efeito numa imagem pronta: PNG, miniatura, cópia. */
+  function dressCanvas(c) {
+    if (!finishOn(own)) return c;
+    const once = createFinish2D();
+    once.run(c, look(), 0, false);
+    once.dispose();
+    return c;
+  }
+  async function dress(blob) {
+    const png = await blob;
+    if (!finishOn(own)) return png;
+    const img = await createImageBitmap(png);
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    c.getContext('2d').drawImage(img, 0, 0);
+    img.close();
+    dressCanvas(c);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Falha ao gerar PNG'))), 'image/png'));
+  }
+  async function dressUrl(job) {
+    const url = await job;
+    if (!url || !finishOn(own)) return url;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
+    c.getContext('2d').drawImage(img, 0, 0);
+    return dressCanvas(c).toDataURL('image/jpeg', 0.85);
+  }
+
   function sync() {
     const run = () => motionState.on && !hold?.();
     const show = () => {
-      view.canvas.hidden = !run();
-      host.classList.toggle('is-moving', run());
+      const on = run() || finishOn(own);
+      view.canvas.hidden = !on;
+      host.classList.toggle('is-moving', on && !hold?.());
+      host.classList.toggle('is-treated', on && !!hold?.()); // arrastando bloco: o desenho embaixo segue recebendo o dedo
     };
     if (!run()) {
       view.stop();
+      if (finishOn(own)) return void paintStill().then(show);
+      turn++;
+      base = null;
+      baseOf = '';
+      treated?.(null);
       return show();
     }
-    view.update(svg()).then(show);
+    turn++;
+    view.update(svg()).then(() => (show(), treated?.(null)));
     view.start();
   }
 
@@ -120,9 +219,30 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
     return createSection(tl('title'), items, { ...options, id: 'tile-motion', lead: true });
   }
 
+  // arrastar um efeito é uma mudança só no histórico
+  let was = { ...own };
+  let drag = 0;
+  function moved(peek) {
+    if (peek) return sync(); // só olhando sem os efeitos
+    if (!drag) {
+      const now = { ...own };
+      Object.assign(own, was);
+      before?.();
+      Object.assign(own, now);
+    }
+    clearTimeout(drag);
+    drag = setTimeout(() => ((drag = 0), (was = { ...own })), 500);
+    sync();
+    changed(false);
+  }
+  const effects = () => createFinishSection({ state: own, update: moved, rebuild: () => changed(true), svg: true, moves: () => motionState.on });
+
   // um palco à parte, no tamanho do arquivo: a prévia segue rodando
   async function stage(size) {
-    const m = createTileMotion({ size, backdrop: () => backdrop() || '#f1eec0' });
+    const fin = createFinish2D();
+    const m = createTileMotion({ size, backdrop: () => backdrop() || '#f1eec0', after: (canvas, p) => fin.run(canvas, look(), p, true) });
+    const end = m.destroy;
+    m.destroy = () => (fin.dispose(), end());
     await m.update(svg());
     m.draw(0);
     return m;
@@ -203,14 +323,23 @@ export function createTileMotionKit({ host, svg, backdrop, name, hold, before, c
   }
 
   return {
-    sync,
+    sync() {
+      if (!drag) was = { ...own };
+      sync();
+    },
     section,
+    effects,
+    dress,
+    dressUrl,
+    dressCanvas,
+    /** Um visual pronto começa sem efeito nenhum. */
+    clearEffects: () => Object.assign(own, FINISH_ZERO),
     isOn: () => motionState.on,
     toggle: () => set({ on: !motionState.on }, true),
     video: () => (motionState.on && window.MediaRecorder ? saver('video', record) : null),
     gif: () => (motionState.on ? saver('gif', gif, 'gif') : null),
     studio: () => (motionState.on ? { canvas: () => view.canvas, seconds: () => motionState.seconds } : {}),
-    destroy: () => view.destroy(),
+    destroy: () => (turn++, gpu.dispose(), view.destroy()),
   };
 }
 

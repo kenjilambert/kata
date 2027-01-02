@@ -213,7 +213,7 @@ export function smoke(L) {
   const k = kit(L);
   const B = frameOf(L);
   const at = balls(L, list, { gap: 0.82, full: 0.88 });
-  lit(L, 'smoke', B, { data: spots(L, list, at.map(([x, y, r]) => [x, y, r * 1.12]), B), nx: list.length, ny: 1 }, [L.o.bend ?? 1, 3.4 * (L.o.zoomIn ? 1 : 1) * (L.cell ? 26 / Math.max(10, L.cell) : 1) ** 0.5, L.o.sheer ?? 1, L.o.blur ?? 0.7, 0, L.o.shine ?? 1, glow(L), 0, 0, live(L)]);
+  lit(L, 'smoke', B, { data: spots(L, list, at.map(([x, y, r]) => [x, y, r * 1.12]), B), nx: list.length, ny: 1 }, [L.o.bend ?? 1, 3.4 * (L.o.zoomIn ? 1 : 1) * (L.cell ? 26 / Math.max(4, L.cell) : 1) ** 0.5, L.o.sheer ?? 1, L.o.blur ?? 0.7, 0, L.o.shine ?? 1, glow(L), 0, 0, live(L)]);
   named(L, k, list, at);
 }
 export function silk(L) {

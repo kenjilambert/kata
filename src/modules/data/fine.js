@@ -25,12 +25,13 @@ const isNative = (m) => m.k === 'glyph' && 'size' in m && 'see' in m;
 
 /** Do que este gráfico é feito: é o que decide quais controles aparecem. */
 export function partsOf(marks) {
-  const has = { body: false, line: false, guide: false, native: false, hits: 0, shade: false, texts: [], inks: 0 };
+  const has = { body: false, line: false, guide: false, native: false, hits: 0, many: 0, shade: false, texts: [], inks: 0 };
   const inks = new Set();
   const texts = new Set();
   for (const m of marks) {
     if (m.tk) texts.add(m.tk);
     if ((isBody(m) || isLine(m)) && typeof m.c === 'number') inks.add(m.c);
+    if (isBody(m) || isLine(m)) has.many += 1;
     if (isBody(m)) has.body = true;
     else if (isLine(m)) has.line = true;
     else if (isGuide(m)) has.guide = true;

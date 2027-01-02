@@ -538,7 +538,7 @@ export const dataModule = {
       if (reachMemo.has(key)) return reachMemo.get(key);
       if (reachMemo.size > 40) reachMemo.clear();
       const t0 = performance.now();
-      const late = () => performance.now() - t0 > 160;
+      const late = () => performance.now() - t0 > (k === 'cell' ? 320 : 160);
       let got = null;
       try {
         const q = optionsNow();
@@ -549,6 +549,8 @@ export const dataModule = {
       } catch {
         got = undefined; // não deu pra medir: vale a faixa inteira
       }
+      // só dois desenhos e quase iguais: não vale um slider
+      if (k === 'cell' && got && got[1] - got[0] < 0.05) got = null;
       // poucas arrumações possíveis: guarda uma de cada, e todo passo do slider muda o desenho
       if (k === 'cell' && got && !isTextured()) {
         const q = optionsNow();
@@ -566,18 +568,71 @@ export const dataModule = {
       reachMemo.set(key, got);
       return got;
     }
+    /**
+     * A faixa de um ajuste da peça, cortada onde o desenho para de mudar com esta tabela:
+     * doze elos por coluna não servem de nada se só cabem cinco. Conta demorada fica com
+     * a faixa inteira, pra abrir o painel sem esperar.
+     */
+    const liveMemo = new Map();
+    let liveLeft = 0;
+    function liveRule(k, rule, always) {
+      const [lo, hi, step] = rule || ruleOf(k);
+      if ((CHARTS[S.chart].lit && !always) || !(hi > lo)) return [lo, hi, step];
+      const key = JSON.stringify([k, thumbKey(S.chart), ratioNow(), { ...S.opts, [k]: 0 }, always && [S.title, S.font, S.titleFont]]);
+      if (!liveMemo.has(key)) {
+        if (liveMemo.size > 120) liveMemo.clear();
+        const t0 = performance.now();
+        const room = always ? 70 : Math.min(70, liveLeft);
+        if (room < 8) return [lo, hi, step]; // já gastou o tempo deste painel: mede na próxima
+        let got = null;
+        try {
+          const q = optionsNow();
+          const tight = step || (hi - lo) / 60;
+          const on = (v) => (step ? Math.round(v / step) * step : v);
+          // gráfico pesado: só a primeira conta já diz que não dá pra procurar agora
+          eng.sign(q, { [k]: on(lo) });
+          if (always) {
+            // um ajuste só, então mede mesmo em gráfico pesado: cinco contas acham o ponto
+            const end = eng.sign(q, { [k]: hi });
+            let [a, b] = [lo, hi];
+            for (let i = 0; i < 5 && performance.now() - t0 < 400; i++) {
+              const mid = (a + b) / 2;
+              if (eng.sign(q, { [k]: mid }) === end) b = mid;
+              else a = mid;
+            }
+            got = [lo, b];
+          } else if (performance.now() - t0 < 14) got = reach((v) => eng.sign(q, { [k]: on(v) }), lo, hi, tight, () => performance.now() - t0 > room);
+          // um passo de folga, e nunca menos que o valor de agora ou o de costume
+          if (got) got = [lo, Math.min(hi, Math.max(on(got[1]), opt(k), D.optOf({ opts: {}, chart: S.chart }, k) || lo))];
+        } catch {
+          got = null;
+        }
+        liveLeft -= performance.now() - t0;
+        liveMemo.set(key, got);
+      }
+      const at = liveMemo.get(key);
+      return at && at[1] > lo ? [lo, at[1], step] : [lo, hi, step];
+    }
     /** O preenchimento só aparece no desenho pronto: compara miniaturas. */
     function cellLook(q) {
+      const seen = [];
       const c = Object.assign(document.createElement('canvas'), { width: 240, height: Math.round(240 / q.ratio) });
       const pen = c.getContext('2d', { willReadFrequently: true });
       return (cell) => {
         if (eng.thumb(c, { ...q, cell, space: null }) !== '') throw 0;
-        const d = new Uint32Array(pen.getImageData(0, 0, c.width, c.height).data.buffer);
-        let h = 7;
-        for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + (d[i] & 0xf0f0f0f0)) | 0; // só o que o olho vê
-        return h;
+        // uns pixels soltos não contam: só é outro desenho quando dá pra ver
+        const d = new Uint32Array(pen.getImageData(0, 0, c.width, c.height).data.buffer.slice(0));
+        const same = (was) => {
+          let n = 0;
+          for (let i = 0; i < d.length; i++) n += (was[i] ^ d[i]) & 0xc0c0c0 ? 1 : 0;
+          return n < d.length * 0.004;
+        };
+        const at = seen.findIndex(same);
+        return at >= 0 ? at : seen.push(d) - 1;
       };
     }
+    // no cosmos a transparência é 1 dividido pelo valor: abaixo de 1 nada mudava
+    const sheerDots = () => slide('sheer', tl('sheer'), { rule: [0, 0.95], get: () => 1 - 1 / Math.max(1, opt('sheer') || 1), put: (v) => set('sheer', 1 / (1 - v)), def: 0 });
     const slide = (k, label, { get = () => opt(k), put = (v) => set(k, v), by = 100, rule = ruleOf(k), show = pc, soft, def, step = 1, single } = {}) =>
       createSlider({ label, single, min: Math.round(rule[0] * by), max: Math.round(rule[1] * by), step, value: Math.round(get() * by), formatValue: show, soft: !!soft, def: def ?? Math.round((homeOf(k) ?? (soft ? 1 : NaN)) * by), onChange: (v) => put(v / by) }).el;
     /** Um efeito que se liga e desliga: desligado é zero, e o valor volta ao ligar. */
@@ -993,6 +1048,22 @@ export const dataModule = {
       return idleMemo.get(key);
     }
     const alive = (k) => !idleNow().has(k);
+    /** Este ajuste fino mexe em alguma coisa agora? */
+    const movesMemo = new Map();
+    const moves = (k, v) => {
+      const key = [k, thumbKey(S.chart)].join();
+      if (!movesMemo.has(key)) {
+        let yes = true;
+        try {
+          const q = optionsNow();
+          if (q.table) yes = eng.sign(q, { [k]: 0 }) !== eng.sign(q, { [k]: v });
+        } catch {
+          // sem conta, o ajuste fica
+        }
+        movesMemo.set(key, yes);
+      }
+      return movesMemo.get(key);
+    };
     /** Por qual cor da paleta começar: clica nela. */
     function firstColor() {
       const list = [...new Set(colorsNow()[1].map((c) => (typeof c === 'string' ? c : c.color)))];
@@ -1433,7 +1504,7 @@ export const dataModule = {
         tabs(tl('lineDash'), opt('lineDash'), D.OPTS.lineDash.map((v) => ({ value: v, label: tl('ld_' + v) })), (v) => (history.record(), set('lineDash', v), buildSidebar())),
         slide('knots', tl('knots'), { show: (v) => (v ? `${v}%` : tl('none')) }),
       ], tl('ld_' + opt('lineDash'))));
-      if ((p.body || p.line) && !swapped) els.push(slide('jitter', tl('jitter'), { show: (v) => (v ? `${v}%` : tl('none')) }));
+      if ((p.body || p.line) && p.many > 3 && S.chart !== 'gelblots' && !swapped && moves('jitter', 2)) els.push(slide('jitter', tl('jitter'), { show: (v) => (v ? `${v}%` : tl('none')) }));
       return els;
     }
 
@@ -1497,11 +1568,12 @@ export const dataModule = {
     }
     /** Os ajustes que este gráfico tem, na ordem dele: [nome, monta]. */
     function setRows() {
+      liveLeft = 160;
       const auto0 = (v) => (v ? String(v) : tl('autoN'));
       const list = {
         plan: () => planTiles(),
         perRow: () => whole('perRow', tl('perRow'), auto0),
-        gap: () => slide('gap', tl('gap')), round: () => createSlider({ label: tl('round1'), min: 0, max: 100, step: 1, value: Math.round(S.round * 100), formatValue: pc, onChange: (v) => ((S.round = v / 100), update()) }).el,
+        gap: () => slide('gap', tl('gap'), { rule: liveRule('gap') }), round: () => createSlider({ label: tl('round1'), min: 0, max: 100, step: 1, value: Math.round(S.round * 100), formatValue: pc, onChange: (v) => ((S.round = v / 100), update()) }).el,
         smooth: () => flip('smooth', tl('smooth')), mirror: () => flip('mirror', tl('mirror')), tidy: () => slide('tidy', tl('tidy')), spin: () => createDial({ label: tl('spin'), min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el, bend: () => slide('bend', tl('bend'), { soft: true }),
         weight: () => slide('weight', tl('weight'), { soft: true }), hole: () => slide('hole', tl('hole')), curve: () => flip('curve', tl('curveOn')), zero: () => flip('zero', tl('zero')),
         scale: () => choose('scale', tl('scaleBy'), ['same', 'each'].map((v) => ({ value: v, label: tl(v) }))), turns: () => whole('turns', tl('turns'), auto0), pieces: () => slide('pieces', tl('pieces'), { by: 1, show: String, step: 10 }), bins: () => whole('bins', tl('bins'), auto0),
@@ -1536,7 +1608,7 @@ export const dataModule = {
       list.panY = null;
       list.focus = () => (opt('blur') > 0 ? make('div', 'ob-stack', ...focusEls(() => opt('focus'), (v) => (S.opts.focus = v))) : '');
       list.zoomIn = () => slide('zoomIn', tl('zoomIn'), { by: 10, show: (v) => `${v / 10}×` });
-      if (swarm) Object.assign(list, { weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => range(tl('dotSpan'), 'sizeLo', 'sizeHi', { soft: true }), sizeHi: null });
+      if (swarm) Object.assign(list, { sheer: sheerDots, weight: () => slide('weight', tl('dotSize'), { soft: true }), sizeLo: () => range(tl('dotSpan'), 'sizeLo', 'sizeHi', { soft: true }), sizeHi: null });
       // peça de luz: o nome diz o que muda nela, e o limite para onde deixa de mudar
       for (const k of Object.keys(PIECES[S.chart] || {})) {
         const p = pieceOption(S.chart, k);
@@ -1560,7 +1632,7 @@ export const dataModule = {
         }
         const many = ['rills', 'levels', 'pieces', 'bins', 'turns', 'strands'].includes(k) || (k === 'bend' && ['dotstars', 'glide', 'dotweek'].includes(S.chart)); // coisa que se conta sai em número
         const at = deg ? { by: deg, show: (v) => `${v}°` } : many ? { by: 1, show: String } : k === 'spin' ? null : { soft: !p.range || p.range[1] > 2 };
-        list[k] = at ? () => slide(k, p.name, { ...at, ...(p.range && { rule: p.range }) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
+        list[k] = at ? () => slide(k, p.name, { ...at, rule: liveRule(k, p.range) }) : () => createDial({ label: p.name, min: 0, max: 360, value: opt('spin') || 0, def: 0, onChange: (v) => set('spin', v) }).el;
       }
       // o que não vale nesta formação não aparece
       const off = new Set(groups ? ['sizeLo', 'sizeHi', 'tall', 'spin', 'lean', 'orbit', 'focus', 'blur'] : swarm ? ['density'] : S.chart === 'micro' && !opt('loupes') ? ['loupeSize', 'zoomIn'] : []);
@@ -1677,10 +1749,15 @@ export const dataModule = {
       if (mine.length) els.push(createButton({ label: tl('restore'), onClick: () => { history.record(); for (const k of mine) delete S.edits[k]; pickText(null); buildSidebar(); update(); } }).el);
       return els;
     }
+    // etiqueta sem lugar não entra: o slider para na última que cabe
+    function pinCount(k, show = String) {
+      const most = Math.round(reachNow(k)?.[1] || D.OPTS[k][1]);
+      return whole(k, tl(k), show, { rule: [D.OPTS[k][0], most, 1], get: () => Math.min(opt(k), most) });
+    }
     function pinEls() {
       return [
-        whole('pinsTop', tl('pinsTop'), (v) => (v < 0 ? tl('auto') : String(v))),
-        whole('pinsLow', tl('pinsLow')),
+        pinCount('pinsTop', (v) => (v < 0 ? tl('auto') : String(v))),
+        pinCount('pinsLow'),
         slide('pinsSize', tl('pinsSize')),
         slide('pinsFar', tl('pinsFar')),
       ].map((x) => x.el || x);
@@ -1785,7 +1862,7 @@ export const dataModule = {
       const sides = (key, auto) => tabs(tl('align'), opt(key), [...(auto ? ['auto'] : []), 'l', 'c', 'r'].map((v) => ({ value: v, label: tl(v === 'auto' ? (k === 'name' || k === 'num' ? 'auto' : 'sameTitle') : 'a' + v) })), (v) => (history.record(), set(key, v)));
       const build = {
         // o mesmo número da caixa em cima da arte: o que foi puxado na mão conta junto
-        Size: () => slide(k + 'Size', tl('edSize'), { soft: true, get: () => opt(k + 'Size') * (S.edits[k]?.s || 1), put: (v) => { delete S.edits[k]?.s; set(k + 'Size', v); } }),
+        Size: () => slide(k + 'Size', tl('edSize'), { soft: true, rule: k === 'title' ? liveRule('titleSize', null, true) : ruleOf(k + 'Size'), get: () => opt(k + 'Size') * (S.edits[k]?.s || 1), put: (v) => { delete S.edits[k]?.s; set(k + 'Size', v); } }),
         Weight: () => {
           const has = realWeights(fontNow(S[font] || S.font) || FONT);
           if (has.length > 4) return whole(k + 'Weight', tl('edWeight'), (v) => (v < 300 ? tl('auto') : String(v)), { step: 100, single: true });
@@ -2298,7 +2375,7 @@ export const dataModule = {
         },
       });
       const gifBtn = createGifButton({ canvas: () => canvas, name: nameNow, seconds: () => Math.min(8, S.seconds), locked: () => eng.isBusy(), play: setMoving });
-      const dock = createDock({ history, lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: () => eng.exportPNG(getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
+      const dock = createDock({ history, lucky: createButton({ label: tl('lucky'), onClick: lucky }), make: [], other: [svgBtn, gifBtn], png: pngBtn, video: recBtn, studio: { still: (long) => eng.exportPNG(long < 1000 ? long : getPngSize()), canvas: () => canvas, seconds: () => S.seconds, play: setMoving } });
       sidebar.append(dock);
       exportSection = createExportSection({
         ratio: ratioNow, video: true, toTexture: (long) => eng.exportPNG(long), clear: true,

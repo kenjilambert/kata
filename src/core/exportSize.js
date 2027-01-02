@@ -117,7 +117,7 @@ export function setVideoMode(v) {
 }
 
 // lado maior pedido → [largura, altura] da imagem
-export function sizeFor(ratio, long) {
+export function sizeFor(ratio, long = getPngSize()) {
   const r = ratio > 0 ? ratio : 1;
   return r >= 1 ? [long, Math.max(1, Math.round(long / r))] : [Math.max(1, Math.round(long * r)), long];
 }

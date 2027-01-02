@@ -3664,6 +3664,8 @@ body {
 }
 .ob-dock-row.is-many > * { grid-column: span 2; padding-inline: 4px; }
 .ob-dock-row.is-many > :nth-child(n + 4) { grid-column: span 3; }
+/* quatro botões: dois e dois, sem um sobrando pela metade */
+.ob-dock-row.is-many:has(> :nth-child(4):last-child) > * { grid-column: span 3; }
 /* só dois ou três: cada um com a sua parte da largura toda */
 .ob-dock-row.is-many:not(:has(> :nth-child(4))) { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
 .ob-dock-row.is-many:not(:has(> :nth-child(4))) > * { grid-column: auto; }
@@ -7075,6 +7077,7 @@ label.acc-label { margin: 16px 0; }
 .tile-motion-host { position: relative; }
 .tile-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; border-radius: inherit; }
 .tile-motion-host.is-moving > :is(.gi-preview, .mo-preview) > svg { visibility: hidden; }
+.tile-motion-host.is-treated > .gi-preview > svg { opacity: 0; }
 .tile-moves .segmented-row { display: grid; grid-template-columns: repeat(3, 1fr); }
 
 /* ---------- Studio: folha livre, várias camadas, histograma e filtros ---------- */

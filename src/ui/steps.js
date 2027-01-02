@@ -17,7 +17,7 @@ const IDS = {
   start: ['presets', 'da-looks', 'format', 'source', 'vid-crop', 'reference'],
   color: ['theme', 'colors', 'appearance', 'da-light', 'scan-color', 'harmony', 'gr-tone'],
   move: ['da-3d', 'gr-motion', 'vid-motion', 'tile-motion', 'tx-motion', 'tp-motion', 'il-motion', 'da-motion', 'scan-move', 'grow-move', 'ink-move', 'moves', 'apart', 'camera', 'framing', 'audio'],
-  fx: ['effects', 'il-fx', 'loose', 'poster', 'finish'],
+  fx: ['finish', 'effects', 'il-fx', 'loose', 'poster'],
   test: ['tx-try'],
   end: ['share', 'export', 'record'],
 };

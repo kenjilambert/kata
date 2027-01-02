@@ -16,7 +16,9 @@ const bright = (L) => [...(L.colors || [])];
 /** A câmera: gira na mesa e olha de cima. Tudo em -1 a 1, a altura pra cima. */
 function view(L, P, { s = 0.36, cx = 0.5, cy = 0.5, spin = 45, lean = 27, deep = 0 } = {}) {
   const a = (spin + (L.o.spin || 0) + wave(L) * 5) * RAD;
-  const e = clamp(lean + (L.o.lean || 0), 4, 88) * RAD;
+  // de -90 a 90 cabe inteiro entre quase deitada e vista de cima, sem parar no meio
+  const to = clamp((L.o.lean || 0) / 90, -1, 1);
+  const e = (lean + to * (to > 0 ? 88 - lean : lean - 4)) * RAD;
   const [ca, sa, ce, se] = [Math.cos(a), Math.sin(a), Math.cos(e), Math.sin(e)];
   const S = Math.min(P.w, P.h * 1.2) * s;
   const go = (x, y, z = 0) => {

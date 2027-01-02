@@ -188,6 +188,9 @@ export function patchframe(L) {
   const s = P.w / C;
   const R = Math.max(5, Math.floor(P.h / s)) | 0;
   const y0 = P.y + (P.h - R * s) / 2;
+  // quantas voltas de quadro: no meio do caminho são as duas de fora, e dali abre ou fecha
+  const deep = Math.ceil(Math.min(C, R) / 2) - 1;
+  const open = L.o.hole < 0.02 ? Infinity : Math.max(1, Math.min(deep, Math.round(2 + (0.5 - L.o.hole) * 2 * Math.max(1, deep - 2))));
   let at = 0;
   for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
     const [mi, mj] = [Math.min(i, C - 1 - i), Math.min(j, R - 1 - j)];
@@ -202,7 +205,7 @@ export function patchframe(L) {
     const a = hex(L, mi + mj);
     const b = hex(L, mi + mj + 1);
     const cell = (c) => L.push({ k: 'rect', x, y, w: s + 0.4 * L.u, h: s + 0.4 * L.u, c, solid: true, o, tip });
-    if (ring >= 2 && L.o.hole > 0.3) {
+    if (ring >= open) {
       cell(hex(L, L.n - 1));
       const e = Math.max(0.1, d) * 0.4;
       const m = (i + j) % 2;

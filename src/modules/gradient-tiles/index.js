@@ -33,6 +33,7 @@ import { showToast } from '../../ui/toast.js';
 import { getPngChoice, setPngSize, getPngSize } from '../../core/exportSize.js';
 import { createRng, randomSeed } from '../../core/seed.js';
 import { contrastRatio } from '../../core/color.js';
+import { rampFor } from '../../core/gradient.js';
 import { FORMS, TONE, createGradientPainter } from './draw.js';
 import { BLEND, KNOBS, MIST, OWN } from './fields.js';
 import { LIVE } from './living.js';
@@ -433,7 +434,7 @@ export const gradientTilesModule = {
         const { format, ratio, seed, secs } = gradientState;
         applyTheme(theme, themes);
         if (shapes) patternState.shapesAllowed = shapes;
-        colorsFromTheme();
+        colorsFromTheme(!!over.smooth);
         Object.assign(gradientState, structuredClone(FRESH), { format, ratio, seed, secs, colors: gradientState.colors }, over);
         if (mesh) gradientState.mesh = cleanMesh(mesh);
         else if (meshSeed) gradientState.mesh = rollMesh(createRng(meshSeed), Math.max(2, gradientState.colors.length));
@@ -501,11 +502,9 @@ export const gradientTilesModule = {
     // a ordem das cores É o gradiente: a que mais salta
     // fica nas formas miúdas, e a que menos salta nas grandes: assim todas aparecem
     if (!gradientState.colors.length) colorsFromTheme();
-    function colorsFromTheme() {
+    function colorsFromTheme(plain = gradientState.smooth) {
       const bg = patternState.background;
-      gradientState.colors = patternState.colors
-        .map((c) => ({ color: c.color, weight: 1 }))
-        .sort((a, b) => contrastRatio(b.color, bg) - contrastRatio(a.color, bg));
+      gradientState.colors = rampFor(patternState.colors.map((c) => c.color), bg, plain).map((color) => ({ color, weight: 1 }));
     }
 
     let luckyTurn = 0;

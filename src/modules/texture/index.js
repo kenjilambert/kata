@@ -1517,7 +1517,7 @@ export const textureModule = {
         video: recBtn,
         studio: {
           // com Fundo transparente ligado, a textura entra vazada no Studio
-          still: () => (engine.isRecording() ? makePng() : engine.exportPNG(...sizeFor(shownRatio), isClear() && !isSolid())),
+          still: (long) => (engine.isRecording() ? makePng(long) : engine.exportPNG(...sizeFor(shownRatio, long), isClear() && !isSolid())),
           canvas: () => canvas,
           play: () => {
             if (S.motion || S.source === 'video') return;

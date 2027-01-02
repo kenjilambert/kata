@@ -49,7 +49,7 @@ export const PIECES = {
   chips: {weight:['Grossura dos cabos','Cable thickness',0.2,2],bend:['Canto redondo','Rounded corner',0,3]},
   shades: {plan:['Direção','Direction',0,1],rills:['Faixas','Bands',3,60],bend:['Repetir as cores','Color repeats',0,4]},
   dial: {rills:['Resolução','Resolution',10,60],weight:['Linhas','Lines',0.2,5]},
-  crossglass: {levels:['Quadros','Panels',1,16],bend:['Cortes','Cuts',0,3],weight:['Tamanho dos círculos','Circle size',0.2,1.8],mirror:['Espelhado','Mirrored']},
+  crossglass: {levels:['Quadros','Panels',1,9],bend:['Cortes','Cuts',0,3],weight:['Tamanho dos círculos','Circle size',0.2,1.8],mirror:['Espelhado','Mirrored']},
   worm: {rills:['Resolução','Resolution',6,45],weight:['Grossura','Thickness',0.6,3],tall:['Comprimento','Length',0.1,3],ground:['Grid no fundo','Grid behind']},
   massif: {rills:['Resolução','Resolution',14,64],levels:['Curvas de nível','Contour lines',2,40],tall:['Altura','Height',0.2,3],plan:['Desenho','Style',0,2]},
   airspace: {levels:['Anéis','Rings',2,14],rills:['Raios','Spokes',3,48],weight:['Tamanho dos sinais','Marker size',0.3,3],sheer:['Força do feixe','Beam strength',0,4]},
@@ -95,7 +95,7 @@ export const PIECES = {
   squeeze: {levels:['Colunas','Columns',1,16],rills:['Camadas por coluna','Layers per column',3,60],sheer:['Aperto no meio','Squeeze in the middle',0,4],weight:['Fio de luz','Light edge',0,4],bend:['Margem dos lados','Side margin',0,3],density:['Luz atravessando','Light bleed',0,2],tall:['Pontas no escuro','Dark ends',0,3]},
   islands: {pieces:['Pontos','Dots',900,9000],levels:['Curvas de nível','Contour lines',2,40],sheer:['Nível do mar','Sea level',0,0.95],tall:['Altura do relevo','Relief height',0,3],weight:['Tamanho dos pontos','Dot size',0.3,2],bend:['Giro','Rotation',-1,1]},
   fieldpattern: {levels:['Anéis','Rings',2,14],rills:['Fatias em volta','Slices around',12,160],tall:['Tamanho','Size',0.4,1.4],weight:['Espessura dos raios','Spoke weight',0,4]},
-  dotstars: {pieces:['Estrelas','Stars',3,80],rills:['Pontos no lado maior','Dots on the long side',40,150],levels:['Camadas','Layers',0,6],weight:['Tamanho das estrelas','Star size',0.3,2.5],bend:['Brilhos em cruz','Cross flares',0,12]},
+  dotstars: {pieces:['Estrelas','Stars',3,80],rills:['Pontos no lado maior','Dots on the long side',40,150],levels:['Camadas','Layers',1,6],weight:['Tamanho das estrelas','Star size',0.3,2.5],bend:['Brilhos em cruz','Cross flares',0,12]},
   stripefield: {levels:['Blocos por linha','Blocks per row',1,24],rills:['Listras por bloco','Stripes per block',4,90],plan:['Composição','Composition',0,1]},
   hudDial: {pieces:['Linha da tabela','Table row',1,500],weight:['Espessura da linha','Line weight',0.1,8],tall:['Tamanho da letra','Text size',0,4],ground:['Peça cheia','Filled piece']},
   hudClock: {pieces:['Linha da tabela','Table row',1,500],weight:['Espessura da linha','Line weight',0.1,8],tall:['Tamanho da letra','Text size',0,4],ground:['Peça cheia','Filled piece'],mirror:['Usar a coluna inteira','Use the whole column']},
@@ -126,7 +126,7 @@ export const PIECES = {
   flightdeck: {tall:['Tamanho','Size',0.4,1.4],weight:['Espessura da linha','Line weight',0.4,4]},
   heatridge: {levels:['Camadas','Layers',1,10],rills:['Colunas','Columns',40,260],tall:['Altura','Height',0.2,2.5],floor:['Calor no pé','Heat at the foot',0,1],glow:['Sol no canto','Corner sun',0,2],bend:['Régua de cor','Color ruler',0,3]},
   glide: {levels:['Itens','Items',1,9],rills:['Passos do rastro','Trail steps',6,90],weight:['Tamanho da bola','Ball size',0.3,1.8],bend:['Ecos','Echoes',0,16]},
-  pixelburst: {rills:['Pixels na largura','Pixels across',14,90],tall:['Tamanho dos braços','Arm length',0.3,2],weight:['Grossura dos braços','Arm thickness',0,4],bend:['Fios','Threads',0,5]},
+  pixelburst: {rills:['Pixels na largura','Pixels across',14,90],tall:['Tamanho dos braços','Arm length',0.3,2],weight:['Grossura dos braços','Arm thickness',0.35,4],bend:['Fios','Threads',0,5]},
   lightsteps: {levels:['Blocos','Blocks',1,8],pieces:['Barras por bloco','Bars per block',2,40],rills:['Canelas','Ribs',6,90],bend:['Escada','Staircase',0,1.6]},
   signrows: {levels:['Linhas','Rows',4,60],rills:['Sinais na largura','Signs across',10,120],weight:['Espessura do sinal','Sign weight',0.3,2.5],bend:['Vazios','Gaps',0,2.5]},
   pulses: {pieces:['Lâminas','Blades',5,70],levels:['Quadros','Frames',1,12],tall:['Altura','Height',0.2,2],weight:['Largura da lâmina','Blade width',0.3,4],blur:['Desfoque das lâminas','Blade blur',0,3],glow:['Brilho em volta','Glow around',0,3],bend:['Grupos dos lados','Side groups',0,1.6]},
@@ -151,7 +151,7 @@ export const PIECES = {
   chipboard: {levels:['Andares de chips','Chip rows',3,14],rills:['Fios em volta','Outer wires',2,40],zoom:['Tamanho das siglas','Label size',0.4,3],weight:['Grossura dos fios','Wire width',0.3,4]},
   splash: {rills:['Pontos na largura','Dots across',10,120],levels:['Pontos na altura','Dots down',10,90],tall:['Altura do jato','Jet height',0,2],bend:['Ondulação','Ripple',-2,5],zoom:['Tamanho dos números','Number size',0.4,3],weight:['Tamanho do ponto','Dot size',0.3,4]},
   glowblocks: {pieces:['Cubos','Cubes',1,12],tall:['Altura dos cubos','Cube height',0.1,1.6],bend:['Mancha torcida','Twisted color',-2,5],sheer:['Grão','Grain',0,3],zoom:['Tamanho dos textos','Text size',0.4,3]},
-  glowslabs: {pieces:['Caixas','Boxes',1,8],tall:['Altura','Height',0.1,3],bend:['Tampa girada','Turned lid',-3,3],gap:['Espaço entre elas','Space between',0,6],levels:['Degraus do degradê','Gradient steps',2,200],sheer:['Grão','Grain',0,4],zoom:['Tamanho','Size',0.4,2]},
+  glowslabs: {pieces:['Caixas','Boxes',1,8],tall:['Altura','Height',0.1,3],bend:['Tampa girada','Turned lid',-3,3],gap:['Espaço entre elas','Space between',0,6],levels:['Degraus do degradê','Gradient steps',2,60],sheer:['Grão','Grain',0,4],zoom:['Tamanho','Size',0.4,2]},
   gelblots: {thick:['Largura da raia','Lane width',0.1,1.35],levels:['Faixas por valor','Bands per value',1,6],bend:['Faixas espalhadas','Band spread',0,3],sheer:['Grão','Grain',0,3],tall:['Brilho','Brightness',0.1,3],zoom:['Tamanho dos textos','Text size',0.4,3]},
   rootflow: {pieces:['Hastes','Stems',1,12],rills:['Fios por haste','Threads per stem',3,60],levels:['Bolinhas na copa','Dots in the crown',0,400],strands:['Fios por bloco','Threads per block',1,40],bend:['Abertura','Spread',0,3],tall:['Altura da copa','Crown height',0,2],zoom:['Tamanho das bolinhas','Dot size',0.3,3],weight:['Espessura','Thickness',0.2,4]},
   codefan: {rills:['Fios por leque','Threads per fan',8,200],levels:['Linhas escritas','Written lines',4,120],bend:['Curva','Curve',-1,2.5],zoom:['Comprimento das linhas','Line length',0.2,2],weight:['Espessura','Thickness',0.2,4]},
@@ -167,11 +167,11 @@ export const PIECES = {
   cornerrings: {levels:['Grupos de anéis','Ring groups',1,8],rills:['Ladrilhos na volta','Tiles around',12,400],gap:['Vão entre grupos','Space between groups',0,4],zoom:['Tamanho','Size',0.4,3],panX:['Centro, horizontal','Center, horizontal',-1,1],panY:['Centro, vertical','Center, vertical',-1,1]},
   pixelstar: {pieces:['Braços','Arms',1,12],rills:['Fios','Threads',0,400],tall:['Comprimento dos braços','Arm length',0.2,3],thick:['Grossura dos braços','Arm thickness',0.3,3],bend:['Curva dos braços','Arm curve',-4,4],zoom:['Tamanho do pixel','Pixel size',0.4,3],glow:['Quadrados soltos','Loose squares',0,2],weight:['Espessura dos fios','Thread thickness',0.1,4]},
   lightpanels: {levels:['Painéis','Panels',1,8],pieces:['Degraus','Steps',2,40],rills:['Riscos finos','Fine lines',0,240],thick:['Largura da lombada','Spine width',0.3,2.5],weight:['Espessura das linhas','Line thickness',0.1,4]},
-  pixelquilt: {levels:['Ondas da guirlanda','Garland waves',1,20],pieces:['Quadros','Patches',0,14],thick:['Grossura da guirlanda','Garland thickness',0.2,3],density:['Pontos soltos','Loose dots',0.05,3],zoom:['Tamanho do pixel','Pixel size',0.4,2],weight:['Espessura da malha','Grid thickness',0.1,4]},
+  pixelquilt: {levels:['Ondas da guirlanda','Garland waves',1,20],pieces:['Quadros','Patches',0,14],thick:['Grossura da guirlanda','Garland thickness',0.2,3],density:['Pontos soltos','Loose dots',0,12],zoom:['Tamanho do pixel','Pixel size',0.4,2],weight:['Espessura da malha','Grid thickness',0.1,4]},
   dotpool: {levels:['Bolinhas na largura','Dots across',3,60],density:['Quantidade de bolinhas','How many dots',0.1,3],thick:['Tamanho da bolinha','Dot size',0.2,1.3],sheer:['Junção entre vizinhas','Joining neighbors',0,1.3],soft:['Altura do escuro','Dark height',0,2.4],weight:['Espessura das linhas','Line thickness',0.1,4]},
   lightstrips: {gap:['Espaço entre faixas','Space between bands',0,0.6],pieces:['Colunas','Columns',4,120],levels:['Faixas','Bands',1,8],rills:['Riscos finos','Fine lines',20,400],tall:['Altura das faixas','Band height',0.2,3],bend:['Ondulação','Waviness',0,3],sheer:['Contraste dos riscos','Line contrast',0,2.5],tint:['Cor na luz','Color in the light',0,2.5]},
   inkcard: {rills:['Janelas na largura','Windows across',4,60],pieces:['Blocos de tinta','Ink blocks',0,10],sheer:['Força da tinta','Ink strength',0,1.1],bend:['Fora de registro','Off register',-2,3],weight:['Espessura das linhas','Line thickness',0.1,4]},
-  signlayers: {rills:['Malha na largura','Grid across',16,200],levels:['Barras cheias','Full bars',1,60],bend:['Linhas vazias','Empty rows',0.2,4],weight:['Espessura do sinal','Sign weight',0.2,2.4]},
+  signlayers: {rills:['Malha na largura','Grid across',16,200],levels:['Barras cheias','Full bars',1,40],bend:['Linhas vazias','Empty rows',0.9,4],weight:['Espessura do sinal','Sign weight',0.2,2.4]},
   labwafer: {rills:['Células de lado a lado','Cells across',6,60],tall:['Queda na borda','Drop at the edge',0,2],sheer:['Variação','Variation',0,3],bend:['Curva da tela','Screen curve',-4,4],weight:['Espessura das linhas','Line thickness',0.1,4]},
   dotpanels: {levels:['Faixas','Bands',1,12],pieces:['Bolinhas','Dots',0,9000],rills:['Placas na largura','Panels across',2,120],thick:['Tamanho das bolinhas','Dot size',0.2,4],bins:['Correntinhas','Little chains',0,40],weight:['Espessura das linhas','Line thickness',0.1,4]},
   interlink: {levels:['Colunas','Columns',1,14],tall:['Comprimento dos elos','Link length',0.6,2.5],thick:['Grossura do elo','Link thickness',0.3,1.8],sheer:['Quanto o valor muda','Value effect',0,2],weight:['Contorno','Outline',0,4]},
@@ -190,7 +190,7 @@ export const PIECES = {
   swarmtrail: {bins:['Pontos','Dots',50,12000],pieces:['Marcações','Markers',0,40],zoom:['Tamanho da curva','Curve size',0.3,2],bend:['Quanto a curva fecha','How far it curls',-2,6],sheer:['Espalhamento','Scatter',0.1,4],thick:['Tamanho do ponto','Dot size',0.3,4],weight:['Espessura das linhas','Line thickness',0.2,6],glow:['Luz','Light',0.1,3]},
   globescan: {rills:['Quantos tracinhos','How many dashes',0,9000],density:['Preenchimento','Coverage',0.3,2.4],thick:['Tamanho do tracinho','Dash size',0.3,4],zoom:['Tamanho do mostrador','Dial size',0.5,1.7],lean:['Inclinação do globo','Globe tilt',-90,90],levels:['Linhas do globo','Globe lines',0,12],bend:['Espessura dos arcos','Arc thickness',0,4]},
   routeboard: {bend:['Altura dos arcos','Arc height',0,2.2],zoom:['Distância entre as pontas','Distance between ends',0.2,1.5],levels:['Quadrados na malha','Squares in the grid',2,40],rills:['Resolução do fundo','Background resolution',20,220],density:['Quanto o fundo cobre','Background coverage',0.2,2.4],pieces:['Marcas soltas','Loose marks',0,400]},
-  letterposter: {tall:['Comprimento das barras','Bar length',0.2,2],thick:['Tamanho do pixel','Pixel size',0.5,4],bend:['Luz nas barras','Bar light',0,2.4],zoom:['Tamanho das letras','Letter size',0.6,3],density:['Campo de letras','Letter field',0,2.6],pieces:['Rodas de letra','Letter wheels',0,8],levels:['Itens na lista','Items in the list',0,12],weight:['Letras grandes','Large letters',0,2.4]},
+  letterposter: {tall:['Comprimento das barras','Bar length',0.2,1.6],thick:['Tamanho do pixel','Pixel size',0.5,4],bend:['Luz nas barras','Bar light',0,2.4],zoom:['Tamanho das letras','Letter size',0.6,3],density:['Campo de letras','Letter field',0,1.35],pieces:['Rodas de letra','Letter wheels',0,8],levels:['Itens na lista','Items in the list',0,9],weight:['Letras grandes','Large letters',0.7,2.4]},
   netdial: {rills:['Fios da teia','Web threads',0,1600],bins:['Barras em volta','Outer bars',0,720],pieces:['Manchas','Blots',0,20],zoom:['Tamanho do círculo','Circle size',0.3,1.8],lean:['Posição do círculo','Circle position',-2,2],tall:['Comprimento das barras','Bar length',0.1,3],weight:['Espessura dos fios','Thread thickness',0.2,6]},
   ledcube: {rills:['Pixels na largura','Pixels across',60,190],levels:['Colunas','Columns',4,30],tall:['Altura do cubo','Cube height',0.2,1.2],weight:['Tamanho do ponto','Dot size',0.4,1.6]},
   starbursts: {pieces:['Estrelas','Stars',4,80],levels:['Camadas','Layers',1,9],weight:['Tamanho','Size',0.3,3],hole:['Brilhos em cruz','Cross flares']},
@@ -230,7 +230,7 @@ export const PIECES = {
   torus: { tall: ['Altura dos blocos', 'Block height'], weight: ['Grossura do anel', 'Ring thickness', 0.2, 3], bend: ['Torção', 'Twist'], gap: ['Espaço entre blocos', 'Gap between blocks'] },
   helix: { rills: ['Voltas', 'Turns', 0, 20], tall: ['Largura', 'Width', 0.1, 4], weight: ['Grossura', 'Thickness'], bend: ['Degraus inclinados', 'Tilted steps'], sheer: ['Luz dos degraus', 'Step light'], shine: ['Fitas', 'Strands'] },
   city: { tall: ['Altura dos prédios', 'Building height'], gap: ['Largura das ruas', 'Street width'], weight: ['Janelas por andar', 'Windows per floor'], blur: ['Névoa ao longe', 'Distant fog', 0, 2], sheer: ['Luz das janelas', 'Window light'], shine: ['Contorno dos prédios', 'Building edges'], glow: ['Luz da rua', 'Street light'] },
-  vinyl: { rills: ['Sulcos', 'Grooves', 1, 24], bend: ['Onda dos sulcos', 'Groove wobble'] },
+  vinyl: { rills: ['Sulcos', 'Grooves', 1, 17], bend: ['Onda dos sulcos', 'Groove wobble'] },
   harmonic: { rills: ['Voltas do pêndulo', 'Pendulum swings', 1, 40], weight: ['Grossura do traço', 'Line thickness'], bend: ['Perda de força', 'Losing momentum'], gap: ['Espaço', 'Spacing'], shine: ['Troca de cor no traço', 'Color change along the line'], blur: ['Luz em volta', 'Light around it'] },
   ferro: { rills: ['Quantidade de espinhos', 'Number of spikes', 1, 14], tall: ['Altura dos espinhos', 'Spike height'], bend: ['Espinhos mais cheios', 'Fuller spikes', 0, 2] },
   bokeh: { rills: ['Lados', 'Sides', 3, 16], weight: ['Grossura do contorno', 'Outline thickness'] },
@@ -240,9 +240,9 @@ export const PIECES = {
   bolts: { tall: ['Comprimento', 'Length', 0.1, 1.05], rills: ['Galhos', 'Branches', 0, 8], weight: ['Grossura', 'Thickness'], bend: ['Zigue-zague', 'Zigzag'], blur: ['Luz em volta', 'Light around it'], shine: ['Clarão nas nuvens', 'Flash in the clouds'] },
   jelly: { tall: ['Comprimento dos fios', 'Tentacle length', 0, 4], rills: ['Fios', 'Tentacles', 0, 14], weight: ['Grossura dos fios', 'Tentacle thickness'], bend: ['Correnteza', 'Current'], shine: ['Nervuras', 'Ribs'] },
   agate: { rills: ['Faixas da pedra', 'Stone bands', 2, 60], weight: ['Emenda entre pedras', 'Seam between stones'], bend: ['Crescimento irregular', 'Uneven growth'], blur: ['Faixas macias', 'Soft bands'], shine: ['Cristais', 'Crystals'] },
-  trunk: { hole: ['Miolo', 'Core'], weight: ['Linha entre anéis', 'Line between rings'], rills: ['Riscos por anel', 'Lines per ring', 1, 24], bend: ['Tronco irregular', 'Uneven trunk'], shine: ['Veio da madeira', 'Wood grain'] },
+  trunk: { hole: ['Miolo', 'Core'], weight: ['Linha entre anéis', 'Line between rings'], rills: ['Riscos por anel', 'Lines per ring', 1, 12], bend: ['Tronco irregular', 'Uneven trunk'], shine: ['Veio da madeira', 'Wood grain'] },
   prisma: { tall: ['Abertura do leque', 'Fan spread', 0.1, 5], bend: ['Curva da luz', 'Light curve'], weight: ['Tamanho do prisma', 'Prism size', 0.2, 3], rills: ['Riscos de luz', 'Light streaks', 1, 40], gap: ['Espaço entre cores', 'Gap between colors'] },
-  lasers: { tall: ['Alcance', 'Reach', 0.1, 5], weight: ['Grossura do feixe', 'Beam thickness'], bend: ['Abertura do feixe', 'Beam spread'], rills: ['Círculos', 'Circles', 1, 40], blur: ['Luz em volta', 'Light around it'], shine: ['Fumaça no ar', 'Smoke in the air'] },
+  lasers: { tall: ['Alcance', 'Reach', 0.1, 3.2], weight: ['Grossura do feixe', 'Beam thickness'], bend: ['Abertura do feixe', 'Beam spread'], rills: ['Círculos', 'Circles', 1, 40], blur: ['Luz em volta', 'Light around it'], shine: ['Fumaça no ar', 'Smoke in the air'] },
   neon: { hole: ['Espaço por dentro', 'Space inside'], weight: ['Grossura do tubo', 'Tube thickness'], blur: ['Luz na parede', 'Light on the wall'], sheer: ['Luz do tubo', 'Tube light'], shine: ['Tubo apagado', 'Unlit tube'] },
   flakes: { rills: ['Galhos', 'Branches', 0, 12], weight: ['Grossura do gelo', 'Ice thickness'], bend: ['Tamanho dos galhos', 'Branch size'], blur: ['Luz em volta', 'Light around it'] },
   vitral: { weight: ['Chumbo entre os vidros', 'Lead between panes'], bend: ['Corte irregular', 'Uneven cut'], sheer: ['Opacidade do vidro', 'Glass opacity', 0.1, 1], shine: ['Textura do vidro', 'Glass texture'], glow: ['Sol atrás', 'Sun behind'] },
@@ -253,6 +253,7 @@ const UP = [0, 90, 1]; // inclinação: só um dos lados existe na peça
 const UP8 = [8, 90, 1]; // e deitada de vez ela pararia antes do zero
 const RING = [0.15, 0.84];
 const REACH = {
+  tubes: { glow: [0, 1.7] },
   silk: { sheer: [0.7, 2.75], rills: [0, 45, 1] }, veils: { overlap: [0, 1.4] }, city: { lean: UP8, weight: [0.8, 6] }, flakes: { rills: [0, 10, 1] }, bokeh: { rills: [4, 16, 1] }, ferro: { rills: [2, 14, 1] }, prisma: { bend: [0, 2] }, tunnel: { weight: [0.2, 3.3] },
   gel: { weight: [0.2, 4.5] }, harmonic: { weight: [1, 6] }, bolts: { weight: [1, 6] }, jelly: { weight: [1, 6] }, swarm: { weight: [0.4, 6] }, rails: { weight: [0.4, 6] }, threads: { bend: [0, 2.35] }, strands: { sheer: [0.1, 4.5] }, cosmos: { weight: [0.75, 5.4], lean: UP },
   rain: { rills: [1, 6, 1] }, blobs: { levels: [2, 15, 1] }, partition: { levels: [2, 6, 1] }, histogram: { bins: [0, 90, 1] }, dashes: { weight: [0.2, 1.3] },
@@ -279,7 +280,7 @@ export function reach(sign, a, b, tight, late = () => false, near = null) {
   const t0 = performance.now();
   const first = sign(a);
   // uma conta só já demora: fica com o palpite medido, sem travar o painel
-  if (performance.now() - t0 > 45) return [a, near ?? b];
+  if (performance.now() - t0 > 45) return sign(b) === first && sign((a + b) / 2) === first ? null : [a, near ?? b];
   const last = sign(b);
   const turn = (from, to, same, hint = null) => {
     // um palpite que já está parado poupa metade da procura

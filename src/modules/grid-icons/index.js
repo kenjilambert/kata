@@ -312,6 +312,7 @@ export const gridIconsModule = {
       wear([, , , theme, over]) {
         pushToHistory();
         state.useImageGuide = false;
+        motion.clearEffects();
         applyTheme(theme);
         Object.assign(state, { loose: {}, shapeForms: {}, transparentBg: false, densityGradient: 'none', gridOverride: null, layout: 'none', backs: 0, seen: PATTERN_START.seen }, over);
         refreshGridOverrideIfEditing();
@@ -575,6 +576,8 @@ export const gridIconsModule = {
     previewWrap.appendChild(preview);
 
     const motion = createTileMotionKit({
+      tab: 'grid-icons',
+      paper: () => (state.invertColors ? '' : backdropColor()),
       host: previewWrap,
       svg: () => currentFramedIconSvg,
       backdrop: () => backdropColor() ?? (state.transparentBg ? CREAM : null),
@@ -715,7 +718,7 @@ export const gridIconsModule = {
           savedPieces.delete(key);
           showToast(t('galleryRemovedToast'), { duration: 1800 });
         } else {
-          const thumb = await thumbFromSvg(currentFramedIconSvg);
+          const thumb = await motion.dressUrl(thumbFromSvg(currentFramedIconSvg));
           savedPieces.set(key, await addToGallery({ tab: 'grid-icons', snap: JSON.parse(key), thumb, ratio: EXPORT_FRAME_RATIOS[exportFrame] || 1 }));
           showToast(t('gallerySavedToast'), { kind: 'success', duration: 1800 });
         }
@@ -951,7 +954,7 @@ export const gridIconsModule = {
 
     // PNG do que está na tela, já no formato escolhido (long = lado maior)
     function pngBlob(long, background = backdropColor({ forExport: true })) {
-      return rasterizeSvgToPng(currentFramedIconSvg, { background, targetSize: long });
+      return motion.dress(rasterizeSvgToPng(currentFramedIconSvg, { background, targetSize: long }));
     }
 
     async function downloadPng() {
@@ -3216,6 +3219,7 @@ export const gridIconsModule = {
       );
 
       sidebar.appendChild(motion.section(sectionOptions('tile-motion')));
+      sidebar.appendChild(motion.effects());
 
       // --- Compartilhar (código copiável, mesmo "conteúdo" de um preset,
       // sem precisar salvar nada — bom pra mandar uma composição específica
@@ -3360,7 +3364,7 @@ export const gridIconsModule = {
       const code = encodeShareCode(wholePiece());
       return code ? { hash: `#k=${encodeURIComponent(code)}`, lost: false } : null;
     };
-    setPiece({ tab: 'grid-icons', describe, link, fresh: () => !history.length, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => thumbFromSvg(currentFramedIconSvg), keep: () => putWork(true) });
+    setPiece({ tab: 'grid-icons', describe, link, fresh: () => !history.length, open: (snap) => applySnapshot(snap), capture: () => JSON.parse(pieceKey()), thumb: () => motion.dressUrl(thumbFromSvg(currentFramedIconSvg)), keep: () => putWork(true) });
     render();
     renderHistory();
     const arrived = /^#k=/.test(location.hash || '');

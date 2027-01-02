@@ -41,7 +41,7 @@ export function partsNow(q) {
   try {
     return partsOf(layout({ ...q, table, W: 420, H: 420, measure: (t, s) => String(t).length * s * 0.55, cell: Math.max(56, q.cell || 26), opts: { ...q.opts, aid: 'none', icons: 'none' } }).marks);
   } catch {
-    return { body: true, line: true, guide: true, native: false, hits: 1, shade: false };
+    return { body: true, line: true, guide: true, native: false, hits: 1, many: 9, shade: false };
   }
 }
 /** Os ajustes de cor, símbolo e tamanho, que todo gráfico confere. */

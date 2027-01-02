@@ -70,15 +70,17 @@ async function open(tab) {
   // clique de gente: o Kata segura o painel no lugar a partir do aperto
   const press = async (p) => { if (!p) return; for (const [type, ms] of [['mouseMoved', 30], ['mousePressed', 150], ['mouseReleased', 0]]) { await send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); await W(ms); } };
   // no celular, ligar a última linha desliza até 44 px de propósito: mostra o que nasceu
+  // máquina cheia atrasa o quadro: só vale o que já foi pintado, que é o que a pessoa vê
+  const painted = () => ev('await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
   const flip = async (J) => {
     const p = await ev(`return K.spot(K.sw().find(e=>K.sname(e)===${J}))`); if (!p) return { miss: true };
     // 760: o Kata segura o painel por 700 ms depois do clique, e a régua rola sozinha
-    await press(p); await W(760);
+    await press(p); await W(760); await painted();
     return ev(`const a=K.at(${J});if(!a)return a;const d=Math.round(a.top-${p[2]}),grew=K.base(K.sw().find(e=>K.sname(e)===${J}))-${p[4]};return{...a,jump:(j=>innerWidth<768&&a.on&&j<0&&j>=-45?0:j)(Math.abs(d+grew)<Math.abs(d)?d+grew:d)}`);
   };
   const poke = async (J) => {
     const p = await ev(`const e=K.find(${J});return K.spot(e,e.querySelector('.rs-track'))`); if (!p) return 0;
-    await press(p); await W(760);
+    await press(p); await W(760); await painted();
     return ev(`const e=K.find(${J});return e?Math.round(e.getBoundingClientRect().top-K.base(e)-${p[3]}):0`);
   };
   return { ev, see, flip, poke, logs, close: () => (ws.close(), fetch(base + '/json/close/' + page.id)) };

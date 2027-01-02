@@ -296,7 +296,8 @@ export function chutes(L) {
   let x = P.x;
   w.forEach((v, i) => {
     const wide = (v / all) * P.w;
-    const cuts = 1 + Math.floor(luck(i, 2) * 2.6 * L.o.bend);
+    // até o valor de sempre, as faixas vão ganhando corte uma a uma
+    const cuts = 1 + (L.o.bend >= 1 ? Math.floor(luck(i, 2) * 2.6 * L.o.bend) : luck(i, 9) < L.o.bend ? Math.floor(luck(i, 2) * 2.6) : 0);
     const ys = [0, ...Array.from({ length: cuts - 1 }, (_, j) => 0.12 + 0.76 * luck(i, j + 4)), 1].sort((a, b) => a - b);
     for (let j = 0; j < ys.length - 1; j++) {
       const c = Math.floor(luck(i, j + 11) * 97);

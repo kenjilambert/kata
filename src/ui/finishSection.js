@@ -15,7 +15,7 @@ const WORDS = {
 // estes não são de ligar: zero é o lugar deles, e se acerta pros dois lados
 const PLAIN = new Set(['fZoom', 'fTurn', 'fLite', 'fCon', 'fSat', 'fHue']);
 const LOOK = { fTurn: 'dial', fFrom: 'dial', fSmearTurn: 'dial', fSliceTurn: 'dial', fRibTurn: 'dial', fChalkTurn: 'dial', fSplitTurn: 'dial', fStarTurn: 'dial', fChromaTurn: 'dial', fEchoTurn: 'dial', fMisTurn: 'dial', fDotTurn: 'dial', fBlurX: 'pad', fBlurY: 'none', fSwirlX: 'pad', fSwirlY: 'none', fBulgeX: 'pad', fBulgeY: 'none', fHue: 'hue', fHaloHue: 'hue', fSat: 'sa' };
-let open = false; // fica como a pessoa deixou
+let open = true; // fica como a pessoa deixou
 let group = '';
 const before = new WeakMap(); // o acabamento que estava antes de provar um pronto
 
@@ -139,7 +139,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     if (kept) return;
     kept = Object.fromEntries(Object.keys(FINISH_ZERO).map((k) => [k, state[k] ?? FINISH_ZERO[k]]));
     Object.assign(state, FINISH_ZERO);
-    update();
+    update(true);
     for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, back);
   };
   const back = () => {
@@ -147,7 +147,7 @@ export function createFinishSection({ state, update, rebuild, svg = false, over 
     if (!kept) return;
     Object.assign(state, kept);
     kept = null;
-    update();
+    update(true);
   };
   peek.style.touchAction = 'pan-y'; // começou a rolar em cima dele: solta e deixa a lista andar
   peek.addEventListener('pointerdown', (e) => e.button === 0 && hide());

@@ -431,6 +431,7 @@ export const mosaicModule = {
             ctx.fillStyle = CREAM;
             ctx.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
             ctx.drawImage(img, 0, 0, thumbCanvas.width, thumbCanvas.height);
+            motion.dressCanvas(thumbCanvas);
             thumbDrawn = true;
           }
           resolve();
@@ -449,7 +450,7 @@ export const mosaicModule = {
     // PNG do mosaico na tela (long = lado maior)
     function pngBlob(long, background = null) {
       flushRender();
-      return rasterizeSvgToPng(lastSvg, { targetSize: long, background });
+      return motion.dress(rasterizeSvgToPng(lastSvg, { targetSize: long, background }));
     }
 
     // refeitos a cada buildSidebar
@@ -483,7 +484,7 @@ export const mosaicModule = {
       try {
         flushRender();
         const paper = print.on ? printPixels(print, sheetRatio()) : null;
-        await saveImage(await rasterizeSvgToPng(lastSvg, { targetSize: paper ? Math.max(...paper.size) : getPngSize() }), `${fileName(t('tabMosaic'))}.png`, { dpi: paper?.dpi || 0 });
+        await saveImage(await motion.dress(rasterizeSvgToPng(lastSvg, { targetSize: paper ? Math.max(...paper.size) : getPngSize() })), `${fileName(t('tabMosaic'))}.png`, { dpi: paper?.dpi || 0 });
         if (pngButtonEl) flashExportSuccess(pngButtonEl);
       } catch (err) {
         showError('exportPngErrorToast', err);
@@ -515,6 +516,7 @@ export const mosaicModule = {
     const mine = createMyPresets({
       id: 'mosaic',
       wear([id, , , theme, { area, mask, ...over }, pattern = {}]) {
+        motion.clearEffects();
         applyTheme(theme, themes);
         // os prontos têm número fixo: o que a pessoa escolheu abre sempre igual
         const mix = id === 'mosaic' ? [randomSeed(), randomSeed()] : MIX;
@@ -562,14 +564,15 @@ export const mosaicModule = {
     repeatPreview.append(repeatCanvas, repeatEdge);
     // cada módulo ocupa pixels inteiros: em fração, o navegador deixava um fio
     // claro entre uma repetição e outra
+    let treatedTile = null; // com efeito ligado, a repetição mostra o que o PNG leva
     async function paintRepeat() {
       const url = repeatUrl;
       if (!url || worn) return;
       const img = new Image();
-      img.src = url;
+      img.src = treatedTile || url;
       await img.decode().catch(() => {});
       const box = repeatPreview.getBoundingClientRect();
-      if (url !== repeatUrl || !img.naturalWidth || !box.width) return;
+      if (url !== repeatUrl || (treatedTile && img.src !== treatedTile) || !img.naturalWidth || !box.width) return;
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const W = (repeatCanvas.width = Math.round(box.width * dpr));
       const H = (repeatCanvas.height = Math.round(box.height * dpr));
@@ -822,7 +825,14 @@ export const mosaicModule = {
     let rowsSlider = null;
 
     const motion = createTileMotionKit({
+      tab: 'mosaic',
+      paper: () => (pattern.transparentBg || pattern.invertColors || isBlackSilhouette() ? '' : pattern.background),
       host: previewWrap,
+      treated: (cv) => {
+        const had = treatedTile;
+        treatedTile = cv && state.seamless ? cv.toDataURL('image/png') : null;
+        if (had !== treatedTile && state.seamless) paintRepeat();
+      },
       svg: () => (flushRender(), motionSvg(lastSvg)),
       backdrop: () => (pattern.transparentBg || isBlackSilhouette() ? CREAM : null),
       name: { toString: () => fileName(t('tabMosaic')) }, // a língua pode mudar com a aba aberta
@@ -1218,6 +1228,7 @@ export const mosaicModule = {
       sidebar.appendChild(createPatternHarmonySection({ onChange: recolored, onRebuild: buildSidebar }));
       sidebar.appendChild(createLooseSection({ changed: scheduleRender, rebuild: buildSidebar, options: { collapsed: !looseOpen, onToggleCollapse: (v) => (looseOpen = !v) } }));
       sidebar.appendChild(motion.section());
+      sidebar.appendChild(motion.effects());
       const clearOnly = (el) => ((el.dataset.clear = '1'), el);
       exportSection = createExportSection({
         ratio: sheetRatio,

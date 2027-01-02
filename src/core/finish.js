@@ -122,7 +122,7 @@ const FINE = {
   fTube: [['fTubeCurve', 'Curva da tela', 'Screen curve', 0, 400, '%', 100], ['fTubeEdge', 'Borda escura', 'Dark border', 0, 100, '%', 100, 'fTubeCurve'], ['fTubeLine', 'Linhas da tela', 'Scanlines', 0, 280, '%', 100], ['fTubeMask', 'Pontos de cor', 'Color dots', 0, 230, '%', 100], ['fTubeN', 'Tamanho das linhas e pontos', 'Line and dot size', 60, 1200, '%', 100], ['fTubeRoll', 'Faixa que passa', 'Rolling band', 0, 100, '%', 0]],
   fTape: [['fTapeShake', 'Tremor da fita', 'Tape wobble', 0, 500, '%', 100], ['fTapeColor', 'Cor escorrendo', 'Color bleed', 0, 500, '%', 100], ['fTapeNoise', 'Chiado e riscos', 'Noise and dropouts', 0, 600, '%', 100], ['fTapeTear', 'Falha embaixo', 'Tear at the bottom', 0, 500, '%', 100]],
   fAge: [['fAgeWarm', 'Amarelado', 'Yellowing', 0, 250, '%', 100], ['fAgeSpot', 'Desbotar em manchas', 'Uneven fading', 0, 400, '%', 100]],
-  fDust: [['fDustN', 'Tamanho da poeira', 'Dust size', 30, 600, '%', 100], ['fDustLine', 'Riscos do filme', 'Film scratches', 0, 800, '%', 100]],
+  fDust: [['fDustN', 'Tamanho da poeira', 'Dust size', 50, 1200, '%', 100], ['fDustLine', 'Riscos do filme', 'Film scratches', 0, 800, '%', 100]],
 };
 export const FINE_ALL = Object.entries(FINE).flatMap(([of, all]) => all.map(([k, , , , , , def, under]) => [k, def, under || of]));
 export const FINISH = EFFECTS.flatMap((f) => [f, ...(FINE[f[0]] || []).map((a) => a.slice(0, 6))]);
@@ -235,14 +235,22 @@ export function finishPoint(o, x, y, ratio = 1) {
   return [back(px / w + 0.5), back(py / h + 0.5)];
 }
 
+// A cor do papel: a do canto, desde que ela apareça de verdade na imagem. Com uma
+// forma bem no canto, vale a cor que mais se repete em 64 pontos.
 const VERT = `#version 300 es
-out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
+precision highp float; precision highp sampler2D;
+uniform sampler2D T; out vec2 v; flat out vec4 K;
+vec4 at(int i){ return textureLod(T,i==0?vec2(.012,.988):(vec2(float(i%8),float(i/8))+.5)/8.,0.); }
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.);
+  K=at(0); int best=0;
+  for(int i=0;i<64;i++){ vec4 c=at(i); int n=0; for(int j=0;j<64;j++){ vec4 d=abs(at(j)-c); if(max(max(d.r,d.g),max(d.b,d.a))<.06) n++; }
+    if(i==0&&n>12) return; if(n>best){ best=n; K=c; } } }`;
 // só entra no programa o que está ligado: com tudo junto, a primeira abertura no
 // Windows travava a tela por mais de um minuto enquanto a placa compilava
 const SLOTS = Math.ceil(FINISH.length / 4);
 const fragOf = (on, day) => `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 v; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform vec4 F[${SLOTS}]; uniform float EC[41]; uniform float ER[41]; uniform float ph,mv,fr; uniform vec4 DY;
+in vec2 v; flat in vec4 K; out vec4 o; uniform sampler2D T; uniform vec2 R; uniform vec4 Q; uniform vec4 F[${SLOTS}]; uniform float EC[41]; uniform float ER[41]; uniform float ph,mv,fr; uniform vec4 DY;
 ${FINISH.map(([k], i) => `#define ${k} ${on.has(k) || (HOW.has(k) && k !== 'fFold') ? `F[${i >> 2}].${'xyzw'[i & 3]}` : '0.'}`).join('\n')}
 #define DAY ${day ? 'true' : 'false'}
 float hash(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(17.25,31.5)); uint h=q.x*1664525u+q.y*1013904223u; h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h>>8)/16777216.; }
@@ -255,7 +263,7 @@ mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 vec4 S1(vec2 u,float l){ return textureLod(T,1.-abs(mod(u,2.)-1.),l); }
 // quatro toques giram em volta do ponto: o desfoque sai liso, sem quadrados
 // a cor do papel: a que a aba diz, ou a do canto da imagem
-vec4 pw(){ return Q.a>0.?Q:S1(vec2(.012,.988),0.); }
+vec4 pw(){ return Q.a>0.?Q:K; }
 // papel claro: quanto de tinta há ali, medida contra a cor do papel
 vec3 ik(vec3 s){ return clamp(1.-s/max(DY.rgb,.05),0.,1.); }
 vec4 S(vec2 u,float l){ if(l<=.01) return S1(u,0.); vec2 e=exp2(l)*.6/R; return (S1(u+e*vec2(.4,1.),l)+S1(u+e*vec2(-1.,.4),l)+S1(u+e*vec2(-.4,-1.),l)+S1(u+e*vec2(1.,-.4),l))*.25; }
@@ -336,7 +344,7 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   if(fInk>0.){ vec2 pz=P*100./fInkN; float n=fb(pz*.035+beat*4.)*.55+vn(pz*.95+beat*11.)*.45; x=mix(x,pp,smoothstep(.98-fInk*.006,1.02-fInk*.006+.06,n+.14)*.92); }
   if(fPaper>0.){ vec2 pz=P*100./fPaperN; float n=fb(pz*.33)-.5+((vn(rot(.5)*pz*vec2(.035,.8))-.5)*.5+(vn(rot(-1.1)*pz*vec2(.04,.9))-.5)*.4)*fPaperFib*.01; x*=1.+n*fPaper*.0032; x+=n*fPaper*.0005; }
   if(fAge>0.){ float k=clamp(fAge*.01*(1.+(.4*fb(P*.005+4.)-.2)*fAgeSpot*.01),0.,1.), wm=fAgeWarm*.01; x=mix(x,pow(clamp(x,0.,1.),mix(vec3(.98),vec3(.84,.98,1.16),wm))*max(mix(vec3(.8),vec3(.92,.8,.66),wm),0.)+mix(vec3(.066),vec3(.09,.055,.052),wm),k); }
-  if(fDust>0.){ float n=fDust*.01; for(int i=0;i<2;i++){ vec2 g=P*100./fDustN/(i==0?19.:47.)+float(i)*31., id=floor(g), f=fract(g)-.5; float h=hash(id+beat*17.+float(i)*7.); if(h>1.-.045*n*max(1.,fDustN*.01)){ vec2 o2=(vec2(hash(id+3.+beat),hash(id+8.+beat))-.5)*.5; float t=hash(id+11.+beat)*6.28; vec2 d2=rot(t)*(f-o2)*vec2(1.,i==0?1.5:5.)+(vn(f*7.+id)-.5)*.16; float a=1.-smoothstep(.03,.075,length(d2)*(i==0?1.:.8)); x=mix(x,hash(id+20.)>.35?vec3(.95,.92,.86):vec3(.04,.03,.03),a*.85); } }
+  if(fDust>0.){ float n=fDust*.01; n*=1.+n*n*1.2; for(int i=0;i<2;i++){ vec2 g=P*100./fDustN/(i==0?19.:47.)+float(i)*31., id=floor(g), f=fract(g)-.5; float h=hash(id+beat*17.+float(i)*7.); if(h>1.-.045*n*max(1.,fDustN*.01)){ vec2 o2=(vec2(hash(id+3.+beat),hash(id+8.+beat))-.5)*.5; float t=hash(id+11.+beat)*6.28; vec2 d2=rot(t)*(f-o2)*vec2(1.,i==0?1.5:5.)+(vn(f*7.+id)-.5)*.16; float a=1.-smoothstep(.03,.075,length(d2)*(i==0?1.:.8)); x=mix(x,hash(id+20.)>.35?vec3(.95,.92,.86):vec3(.04,.03,.03),a*.85); } }
     float cx=floor(P.x/1.6), sc=hash(vec2(cx,floor(beat*.5)+2.)); if(sc>1.-.000045*n*fDustLine) x=mix(x,vec3(.93,.95,.9),.5*smoothstep(.42,.6,vn(vec2(cx,P.y*.01+beat)))); }
   if(fGrain>0.){ vec2 b=floor(v*R/max(1.,U*.011*fGrainN))+beat*13.; float g=hash(b); x+=(mix(vec3(g),vec3(g,hash(b+31.),hash(b+67.)),fGrainHue*.01)-.5)*fGrain*.0045; }
   if(fEdge>0.) x*=1.-min(1.,fEdge*.01*smoothstep(fEdgeR*.01,(fEdgeR+fEdgeSoft)*.01,d));

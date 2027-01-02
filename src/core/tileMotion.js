@@ -181,7 +181,7 @@ async function raster(svg, W, H) {
  * @param {(ratio: number) => [number, number]} o.size  tamanho do canvas
  * @param {() => string|null} [o.backdrop]  cor atrás quando a peça não tem fundo
  */
-export function createTileMotion({ size, backdrop }) {
+export function createTileMotion({ size, backdrop, after }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'tile-motion';
   const ctx = canvas.getContext('2d');
@@ -349,6 +349,7 @@ export function createTileMotion({ size, backdrop }) {
           g.restore();
         }
     }
+    if (g === ctx) after?.(canvas, p);
   }
 
   function loop() {
