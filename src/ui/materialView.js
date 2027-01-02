@@ -24,7 +24,7 @@ void main(){
     col=uS==1?texture(tC,uv).rgb:uS==2?texture(tN,uv).rgb:uS==3?texture(tH,uv).rrr:uS==4?m.ggg:uS==5?m.bbb:m.rrr; O=vec4(mix(bg,col,cov),1.); return; }
   vec3 v=vec3(0,0,1);
   if(uF==0){ float R=.88, r2=dot(p,p)/(R*R); cov=smoothstep(1.,1.-6./min(uR.x,uR.y),sqrt(r2)); if(r2<1.){ vec3 n=vec3(p/R,sqrt(1.-r2)); mat3 W=turn(uT); vec3 o=n*W;
-      float lon=atan(o.x,o.z), lat=asin(clamp(o.y,-1.,1.)); float nx=max(1.,floor(2.*uN/uA+.5)); vec2 uv=vec2(lon/6.2831853*nx+.5,.5-lat/3.1415927*uN);
+      float lon=atan(o.x,o.z+1e-6), lat=asin(clamp(o.y,-1.,1.)); float nx=max(1.,floor(2.*uN/uA+.5)); vec2 uv=vec2(lon/6.2831853*nx+.5,.5-lat/3.1415927*uN);
       vec2 gx=dFdx(uv), gy=dFdy(uv); if(abs(gx.x)>nx*.4) gx.x-=sign(gx.x)*nx; if(abs(gy.x)>nx*.4) gy.x-=sign(gy.x)*nx;
       vec3 t=W*normalize(vec3(cos(lon),0.,-sin(lon))); vec3 b=cross(n,t); col=shade(uv,n,t,b,v,gx,gy); } }
   else if(uF==1){ mat3 W=turn(uT*vec2(1.,1.)+vec2(.35,.36)); float zc=5.2; vec3 ro=vec3(0,0,zc)*W, rd=normalize(vec3(p*.27,-1.))*W; vec3 iv=1./rd, a=(-.78-ro)*iv, c=(.78-ro)*iv, lo=min(a,c), hi=max(a,c); float t0=max(max(lo.x,lo.y),lo.z), t1=min(min(hi.x,hi.y),hi.z);

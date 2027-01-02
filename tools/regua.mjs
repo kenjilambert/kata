@@ -114,7 +114,7 @@ const PAGE = `window.K={
  find(k){return K.q('.control.rs').find(e=>K.where(e)+'/'+K.name(e)===k)},
  async set(k,t){const e=K.find(k);if(!e)return null;const a=e.getBoundingClientRect().top,t0=performance.now();e.dispatchEvent(new CustomEvent('kata-set',{detail:t}));const ms=performance.now()-t0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const n=K.find(k);return{ms,gone:!n,note:n?.closest('.da-fold')?.querySelector('.da-fold-now')?.textContent.trim(),jump:n?Math.round(n.getBoundingClientRect().top-a):0,txt:n?.getAttribute('aria-valuetext'),now:+n?.getAttribute('aria-valuenow'),p:+n?.style.getPropertyValue('--p')}},
- info(k){const e=K.find(k);e.scrollIntoView({block:'center',behavior:'instant'});return{p:+e.style.getPropertyValue('--p'),now:+e.getAttribute('aria-valuenow'),min:+e.getAttribute('aria-valuemin'),max:+e.getAttribute('aria-valuemax'),txt:e.getAttribute('aria-valuetext'),blocks:e.classList.contains('rs-blocks'),dial:e.classList.contains('rs-dial')}}
+ info(k){const e=K.find(k);e.scrollIntoView({block:'center',behavior:'instant'});return{p:+e.style.getPropertyValue('--p'),def:+(e.style.getPropertyValue('--d')||1),now:+e.getAttribute('aria-valuenow'),min:+e.getAttribute('aria-valuemin'),max:+e.getAttribute('aria-valuemax'),txt:e.getAttribute('aria-valuetext'),blocks:e.classList.contains('rs-blocks'),dial:e.classList.contains('rs-dial')}}
 };`;
 
 const walks = async (k) => { const a = await k.see(); await W(160); return diff(a, await k.see()) > 0.3; };

@@ -208,7 +208,7 @@ vec3 srcColor(vec2 uv) {
   if (uSource == 3) return vec3(clamp(1.0 - textureLod(uSim, uv, 0.0).g * 3.2, 0.0, 1.0));
   if (uSource == 1) {
     vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
-    float a = atan(c.y, c.x);
+    float a = atan(c.y, c.x + 1e-6);
     float g = length(c) * 1.35 + 0.12 * sin(a * 3.0 + uTh);
     return vec3(clamp(1.0 - g, 0.0, 1.0));
   }
@@ -242,7 +242,7 @@ vec2 distort(vec2 uv, float row) {
   } else if (uDist == 5) {
     vec2 c = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
     float m = 6.0;
-    float a = mod(atan(c.y, c.x) + uTh / m, TAU / m);
+    float a = mod(atan(c.y, c.x + 1e-6) + uTh / m, TAU / m);
     a = min(a, TAU / m - a);
     float r = length(c) * (1.0 + A * 0.4 * cos(uTh));
     uv = 0.5 + r * vec2(cos(a), sin(a)) / vec2(uRes.x / uRes.y, 1.0);
@@ -386,7 +386,7 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     vec4 g = tone4(cuv, vec2(e.x, 0.0), vec2(-e.x, 0.0), vec2(0.0, e.y), vec2(0.0, -e.y), row);
     vec2 gr = vec2(g.x - g.y, g.z - g.w);
     if (uEdge > 0.001) t = 1.0 - clamp(length(gr) * (1.5 + uEdge * 12.0), 0.0, 1.0);
-    if (uFlowAlign == 1 && !lines && abs(gr.x) + abs(gr.y) > 0.002) C.ang = atan(gr.y, gr.x);
+    if (uFlowAlign == 1 && !lines && abs(gr.x) + abs(gr.y) > 0.002) C.ang = atan(gr.y, gr.x + 1e-6);
   }
   t = post(t);
   if (op == 1) t = 1.0 - t;
@@ -507,7 +507,7 @@ Cell cellAt(vec2 id, vec2 cuv, float cs, float base, float row, bool lines) {
     int n = max(uToneN, 1);
     int k = on ? line : int(floor(b)) + 1;
     C.shape = pick;
-    if (on) C.ang = atan(gr.y, gr.x);
+    if (on) C.ang = atan(gr.y, gr.x + 1e-6);
     else C.size = 0.3;
     if (on || uBandFill == 1) C.ci = uColor == 2 ? nearestIdx(sc) : uColor == 1 ? 0 : k % n;
   } else {
@@ -631,7 +631,7 @@ void main() {
     return;
   }
   vec3 col;
-  if (uMode == 6 && uGritForm == 0 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5)) col = gritPrint(uv, base, row);
+  if (uMode == 6 && uGritForm == 0 && !(uPaintOp == 4 && textureLod(uPaint, uv, 0.0).r > 0.5)) col = gritPrint(uv, max(uCell, 0.2), row);
   else if (lines) {
 #ifdef REVEAL
     float lh = cs / pow(2.0, float(uSub));
@@ -739,6 +739,8 @@ const NOISES = { cloud: 0, cells: 1, veins: 2, grain: 3, fiber: 4, weave: 5, chi
 
 /** Quem sabe repetir sem emenda: o desenho tem que fechar a volta nos dois lados. */
 export const canTile = (o) => (o.source === 'reaction' || (o.source === 'noise' && !NO_TILE.includes(o.noise)));
+// a tinta do Grit é ruído, não casa: pode ser menor que um pixel
+const CELL_MIN = (o) => (o.mode === 'grit' && o.gritForm !== 'kata' ? 0.2 : 1);
 /**
  * Repetindo, tem que caber um número inteiro de casas nos dois lados da imagem.
  * Acha a casa mais perto da pedida em que sobra menos.
@@ -1319,7 +1321,7 @@ export function createTextureEngine(canvas) {
   let lensTo = [0.5, 0.5, 0];
   const tiled = () => !!opts.tile && canTile(opts);
   const cellNow = () => {
-    const c = Math.max(2, opts.cell * cellScale);
+    const c = Math.max(CELL_MIN(opts), opts.cell * cellScale);
     return tiled() ? tileCell(canvas.width, canvas.height, c, { ...opts, kinds: shapeN }) : c;
   };
   let onDraw = null;
@@ -1448,7 +1450,7 @@ export function createTextureEngine(canvas) {
     const plan = inkPlan(pal, opts.inks);
     const n = plan.inks.length;
     gl.uniform2f(u.uRes, canvas.width, canvas.height);
-    gl.uniform1f(u.uCell, Math.max(2, opts.cell * cellScale));
+    gl.uniform1f(u.uCell, Math.max(1, opts.cell * cellScale));
     gl.uniform1f(u.uSepK, sep.w / canvas.width);
     gl.uniform1i(u.uShapeN, shapeN);
     gl.uniform1fv(u.uFill, fills);
@@ -1461,7 +1463,7 @@ export function createTextureEngine(canvas) {
     const to = new Float32Array(MAX_INKS * 4);
     const from = new Float32Array(MAX_INKS * 4);
     plates(n, opts.inkAngle, opts.inkSlip, canvas.width, canvas.height).forEach((q, k) => {
-      const m = lattice(q.a, canvas.width, canvas.height, Math.max(2, opts.cell * cellScale), tiled());
+      const m = lattice(q.a, canvas.width, canvas.height, Math.max(1, opts.cell * cellScale), tiled());
       slip.set([q.x, q.y], k * 2);
       to.set([m.to[0], m.to[2], m.to[1], m.to[3]], k * 4); // o GLSL guarda em colunas
       from.set([m.from[0], m.from[2], m.from[1], m.from[3]], k * 4);
@@ -1496,7 +1498,7 @@ export function createTextureEngine(canvas) {
     gl.uniform1f(u.uGritVary, (opts.gritVary || 0) / 100);
     gl.uniform1i(u.uLight, lum(pal.bg) > 0.45 ? 1 : 0);
     gl.uniform1f(u.uWear, (opts.wear || 0) / 100);
-    gl.uniform1f(u.uWearSize, Math.max(1.5, (opts.wearSize || 6) * cellScale));
+    gl.uniform1f(u.uWearSize, Math.max(0.3, (opts.wearSize || 6) * cellScale));
     gl.uniform1f(u.uWearBlot, (opts.wearBlot ?? 60) / 100);
     gl.uniform1i(u.uClear, (exporting ? bare : opts.seeThrough) ? 1 : 0);
   }
@@ -1753,7 +1755,7 @@ export function createTextureEngine(canvas) {
     const pal = opts.palette;
     const W = canvas.width;
     const H = canvas.height;
-    const cs = Math.max(2, opts.cell);
+    const cs = Math.max(1, opts.cell);
     const half = Math.ceil(Math.hypot(W, H) / cs / 2) + 3;
     if (half > 250 || ((W * H) / (cs * cs)) * opts.inks > 90000) return { tooMany: true };
     draw(time());

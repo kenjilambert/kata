@@ -216,7 +216,7 @@ float kpetal(vec2 uv) {
   vec2 p = grid(uv, vec2(0.5), 1.0), i = floor(p), f = fract(p) - 0.5;
   vec2 w = wrap3(vec3(i, 0.0)).xy;
   float n = 4.0 + floor(hash(w + 9.0) * 5.0) * 2.0;
-  float r = length(f) * (1.0 + 0.3 * cos(n * atan(f.y, f.x)) * smoothstep(0.02, 0.2, length(f)));
+  float r = length(f) * (1.0 + 0.3 * cos(n * atan(f.y, f.x + 1e-6)) * smoothstep(0.02, 0.2, length(f)));
   return 0.5 + 0.5 * cos(r * TAU * (2.0 + floor(hash(w + 17.0) * 3.0)) - uTh);
 }
 // faixas: fileiras de alturas diferentes, cada uma partida em trechos de um tom
@@ -291,10 +291,32 @@ float gv(vec2 p, vec2 per, float z) {
   vec2 a = mod(i, per), b = mod(i + 1.0, per);
   return mix(mix(gh(a, z), gh(vec2(b.x, a.y), z), f.x), mix(gh(vec2(a.x, b.y), z), gh(b, z), f.x), f.y);
 }
+// sorteio por pixel, com número inteiro: o de cima repete desenho na tela cheia
+float gp(vec2 p, float z) {
+  uvec3 q = uvec3(uint(p.x), uint(p.y), uint((z + 200.0) * 7.0 + uSeed * 31.0));
+  q = q * 1664525u + 1013904223u;
+  q.x += q.y * q.z; q.y += q.z * q.x; q.z += q.x * q.y;
+  q ^= q >> 16u;
+  q.x += q.y * q.z; q.y += q.z * q.x; q.z += q.x * q.y;
+  return float(q.x >> 8u) / 16777216.0;
+}
+float gn(vec2 p, vec2 per, float z) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 a = mod(i, per), b = mod(i + 1.0, per);
+  return mix(mix(gp(a, z), gp(vec2(b.x, a.y), z), f.x), mix(gp(vec2(a.x, b.y), z), gp(b, z), f.x), f.y);
+}
+// quanto o grão já é maior que um pixel: 0 é um grão por pixel. Entre um e
+// três pixels o ruído em casas bate com a grade da tela e faz listras
+float grainBig(float size, float pull) { return smoothstep(1.4, 4.2, size * (1.0 - pull * 0.25)); }
 float grainAt(vec2 uv, float size, float pull, float z) {
+  float big = grainBig(size, pull);
+  float fine = 0.0;
+  if (big < 1.0) fine = gp(floor(uv * max(floor(uRes / vec2(1.0 + pull * 7.0, 1.0) + 0.5), 1.0)), z + 9.0);
+  if (big <= 0.0) return fine;
   vec2 per = max(floor(uRes / (size * vec2(1.0 + pull * 7.0, 1.0 - pull * 0.25)) + 0.5), 1.0);
-  float v = gv(uv * per, per, z) * 0.66 + gv(uv * per * 2.0, per * 2.0, z + 5.0) * 0.34;
-  return smoothstep(0.2, 0.8, v);
+  float v = gn(uv * per, per, z) * 0.66 + gn(uv * per * 2.0, per * 2.0, z + 5.0) * 0.34;
+  return mix(fine, smoothstep(0.2, 0.8, v), big);
 }
 vec3 worn(vec3 col, vec2 uv) {
   if (uWear <= 0.0) return col;
@@ -302,7 +324,7 @@ vec3 worn(vec3 col, vec2 uv) {
   float blot = gv(uv * per, per, 41.0) * 0.6 + gv(uv * per * 3.0, per * 3.0, 43.0) * 0.4;
   float th = uWear * 1.06 * mix(1.0, smoothstep(0.28, 0.76, blot) * 1.5, uWearBlot);
   float g = grainAt(uv, uWearSize, 0.0, uBoil + 71.0);
-  float aa = fwidth(g) * 0.8 + 0.002;
+  float aa = fwidth(g) * 0.8 * grainBig(uWearSize, 0.0) + 0.002;
   return mix(uBg, col, th <= 0.0 ? 1.0 : smoothstep(th - aa, th + aa, g));
 }
 vec4 cut(vec3 c) {
@@ -334,7 +356,7 @@ vec3 gritPrint(vec2 uv, float base, float row) {
   vec3 sc = textureLod(uPre, uv, 0.0).rgb;
   float t = tone(sc);
   if (uEdge > 0.001) {
-    vec2 e = vec2(base / uRes.x, base / uRes.y) * 0.75;
+    vec2 e = vec2(max(base, 1.0) / uRes.x, max(base, 1.0) / uRes.y) * 0.75;
     vec4 g = tone4(uv, vec2(e.x, 0.0), vec2(-e.x, 0.0), vec2(0.0, e.y), vec2(0.0, -e.y), row);
     t = 1.0 - clamp(length(vec2(g.x - g.y, g.z - g.w)) * (1.5 + uEdge * 12.0), 0.0, 1.0);
     if (uLight == 0) t = 1.0 - t;
@@ -343,7 +365,7 @@ vec3 gritPrint(vec2 uv, float base, float row) {
   float a = uLight == 1 ? 1.0 - t : t;
   if (op == 1) a = 1.0 - a;
   float g = grainAt(uv, base * 1.7, uGritPull, uBoil);
-  float aa = fwidth(g) * 0.7 + 0.002;
+  float aa = fwidth(g) * 0.7 * grainBig(base * 1.7, uGritPull) + 0.002;
   // casa cheia: uma tinta dá lugar à outra, o papel não aparece
   if (uSolid == 1 && uToneN > 1 && uColor != 2) {
     float d = clamp(uLight == 1 ? a : 1.0 - a, 0.0, 0.9999) * float(uToneN - 1);

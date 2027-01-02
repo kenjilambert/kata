@@ -35,7 +35,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'droste', g: 'bend', n: ['Efeito Droste', 'Droste effect'], mip: true,
       p: [r('size', 'Cada cópia encolhe', 'Each copy shrinks', 15, 95, 1, 62, '%', 40, 80), n('arms', 'Voltas da espiral', 'Spiral arms', -6, 6, 1, 1, -2, 2), r('turn', 'Rotação', 'Rotation', 0, 360, 1, 0, '°'), r('zoom', 'Entrar na foto', 'Go into the photo', 0, 100, 1, 0, '%')],
-      glsl: `vec4 fx(vec2 uv){ vec2 p=rot(radians(uP[2]))*Q(uv); float L=-log(1.-uP[0]*.01); float x=log(length(p)+1e-6), a=atan(p.y,p.x), k=uP[1]*L/6.2831853; vec2 w=vec2(x+k*a,a-k*x); w.x-=(uP[3]*.01+TURN*uPh/6.2831853)*L;
+      glsl: `vec4 fx(vec2 uv){ vec2 p=rot(radians(uP[2]))*Q(uv); float L=-log(1.-uP[0]*.01); float x=log(length(p)+1e-6), a=atan(p.y,p.x+1e-6), k=uP[1]*L/6.2831853; vec2 w=vec2(x+k*a,a-k*x); w.x-=(uP[3]*.01+TURN*uPh/6.2831853)*L;
         vec2 q=exp(w.x)*vec2(cos(w.y),sin(w.y)); vec2 h=.5*uRes/max(uRes.x,uRes.y); float m=max(abs(q.x)/h.x,abs(q.y)/h.y); float c=floor(log(m)/L)+1.; q*=exp(-c*L); float lod=max(0.,log2(length(q)*sqrt(1.+k*k)/max(1e-4,length(p)))); return SL(q/h*.5+.5,lod); }`,
     },
     {
@@ -115,7 +115,7 @@ export const NEW = ({ r, n, s, b, d }) => {
     {
       id: 'finger', g: 'dither', n: ['Impressão digital', 'Fingerprint'], mip: true, ramp: 'order',
       p: [px('size', 'Tamanho das linhas', 'Line size', 3, 90, 11, 7, 24), r('follow', 'Segue a foto', 'Follows the photo', 0, 100, 1, 80, '%', 50, 100), r('tone', 'Contraste', 'Contrast', 0, 200, 1, 100, '%', 70, 140), s('color', 'Cores', 'Colors', [['Do tema', 'Theme'], ['Da foto', 'Photo'], ['Duas cores', 'Two colors']], 0), swap, d()],
-      glsl: `${INK} float dirAt(vec2 u){ vec2 e=vec2(uP[0]*uU*2.2)/uRes; float l=log2(uP[0]*uU*2.); vec2 g=vec2(lum(SL(u+vec2(e.x,0.),l).rgb)-lum(SL(u-vec2(e.x,0.),l).rgb),lum(SL(u+vec2(0.,e.y),l).rgb)-lum(SL(u-vec2(0.,e.y),l).rgb)); float a=noise(u*uRes/(uP[0]*uU*26.)+uP[5])*6.2831853; vec2 q=vec2(cos(a),sin(a))*.05; float k=uP[1]*.01; g=g*k*1.4+q*(1.02-k); return atan(g.y,g.x); }
+      glsl: `${INK} float dirAt(vec2 u){ vec2 e=vec2(uP[0]*uU*2.2)/uRes; float l=log2(uP[0]*uU*2.); vec2 g=vec2(lum(SL(u+vec2(e.x,0.),l).rgb)-lum(SL(u-vec2(e.x,0.),l).rgb),lum(SL(u+vec2(0.,e.y),l).rgb)-lum(SL(u-vec2(0.,e.y),l).rgb)); float a=noise(u*uRes/(uP[0]*uU*26.)+uP[5])*6.2831853; vec2 q=vec2(cos(a),sin(a))*.05; float k=uP[1]*.01; g=g*k*1.4+q*(1.02-k); return atan(g.y,g.x+1e-6); }
         vec4 fx(vec2 uv){ float s=uP[0]*uU*1.7; vec2 p=uv*uRes/s, g=floor(p); float v=0.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++) for(int k=0;k<2;k++){ vec2 c=g+vec2(float(i),float(j)); c+=vec2(hash(c+float(k)*19.+uP[5]),hash(c+float(k)*19.+53.+uP[5])); vec2 q=p-c; float w=exp(-dot(q,q)*2.6); if(w<.02) continue; float a=dirAt(c*s/uRes); v+=w*cos(dot(q,vec2(cos(a),sin(a)))*10.7+hash(c+3.)*2.2+TURN*uPh); }
         float t=lum(SL(uv,2.).rgb); float x=v*.62+(t-.46)*uP[2]*.032; float m=smoothstep(-.09,.09,x); int k=int(uP[3]); vec3 c=k==1?SL(uv,3.).rgb*1.15:k==2?uRamp[max(0,uRn-1)]:uRn<2?uRamp[0]:uRamp[1+int(clamp(t*1.15,0.,.999)*float(uRn-1))]; return vec4(clamp(mix(uRamp[0],c,m),0.,1.),1.); }`,
     },

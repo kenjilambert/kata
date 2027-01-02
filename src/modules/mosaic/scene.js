@@ -31,7 +31,7 @@ void box(vec3 ro,vec3 rd,vec3 c,vec3 b,mat2 r,inout Hit h,int id,inout int got,i
 void ball(vec3 ro,vec3 rd,vec3 c,float r,inout Hit h,int id,inout int got){ vec3 q=ro-c; float b=dot(q,rd), e=b*b-dot(q,q)+r*r; if(e<0.) return; float t=-b-sqrt(e); if(t<1e-3||t>h.t) return; h.t=t; h.n=(q+rd*t)/r; got=id; }
 // cilindro de a até a+x*L, com tampa
 void tube(vec3 ro,vec3 rd,vec3 a,vec3 x,float L,float r,inout Hit h,int id,inout int got,inout vec3 lp){ vec3 q=ro-a; float dx=dot(rd,x), qx=dot(q,x); vec3 d=rd-x*dx, p=q-x*qx; float A=dot(d,d), B=dot(d,p), C=dot(p,p)-r*r, e=B*B-A*C; if(e<0.) return; float t=(-B-sqrt(e))/A, u=qx+dx*t; if(t>1e-3&&u>0.&&u<L){ if(t<h.t){ h.t=t; h.n=normalize(p+d*t); got=id; lp=vec3(u,0.,0.); } return; }
-  float g=dx>0.?0.:L; t=(g-qx)/dx; vec3 w=p+d*t; if(t>1e-3&&t<h.t&&dot(w,w)<r*r){ h.t=t; h.n=dx>0.?-x:x; got=id+50; lp=vec3(length(w),g,atan(w.y,w.z)); } }
+  float g=dx>0.?0.:L; t=(g-qx)/dx; vec3 w=p+d*t; if(t>1e-3&&t<h.t&&dot(w,w)<r*r){ h.t=t; h.n=dx>0.?-x:x; got=id+50; lp=vec3(length(w),g,atan(w.y,w.z+1e-6)); } }
 
 Hit scene(vec3 ro,vec3 rd,bool fine){ Hit h=Hit(1e5,vec3(0),vec3(0),0.); int g=-1; vec3 lp=vec3(0), ln=vec3(0);
   if(uScene==0){ float t=march(ro,rd,fine?90:26); if(t<0.) return h; h.t=t; vec3 p=ro+rd*t; float s,e=.09; float a=fold(p.xz,s), b=fold(p.xz+vec2(e,0),s), c=fold(p.xz+vec2(0,e),s); fold(p.xz,s); h.n=normalize(vec3(a-b,e,a-c)); if(!fine){ h.c=tile(p.xz*1.12,60.,1.); return h; }

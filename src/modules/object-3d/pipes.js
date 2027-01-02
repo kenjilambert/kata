@@ -101,7 +101,7 @@ void main() {
   vec3 V = cross(D, U);
   float r = uThick * life();
   vec3 p = (iA + d * position.z * f - uHalf) * uUnit + (U * position.x + V * position.y) * r * uUnit;
-  vL = vec3(position.z * f * length(d), atan(position.y, position.x), 0.0);
+  vL = vec3(position.z * f * length(d), atan(position.y, position.x + 1e-6), 0.0);
   finish(p, U * normal.x + V * normal.y, f * r);
 }
 `;
@@ -113,7 +113,7 @@ void main() {
   float pop = clamp((uGrow - iMix.x) / 0.006, 0.0, 1.0);
   on *= pop * (1.0 + 0.6 * (1.0 - pop));
   vec3 p = (iAt.xyz - uHalf + position * uThick * iAt.w * on) * uUnit;
-  vL = vec3(position.y, atan(position.z, position.x), 1.0);
+  vL = vec3(position.y, atan(position.z, position.x + 1e-6), 1.0);
   finish(p, normal, on);
 }
 `;

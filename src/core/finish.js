@@ -285,7 +285,7 @@ void main(){ float M=max(R.x,R.y), U=M/1000.; vec2 u=v, p=(v-.5)*R/M; float beat
   if(fPix>0.){ float B=max(1.,(fPix+1.)*U*1.4); p=(floor(p*M/B)+.5)*B/M; }
   if(fElas>0.){ vec2 e=clamp(p*M/R+.5,0.,.99999), g=vec2(0.); for(int i=0;i<40;i++){ if(e.x>=EC[i]&&e.x<EC[i+1]) g.x=(float(i)+(e.x-EC[i])/(EC[i+1]-EC[i]))/floor(fElasC+.5); if(e.y>=ER[i]&&e.y<ER[i+1]) g.y=(float(i)+(e.y-ER[i])/(ER[i+1]-ER[i]))/floor(fElasR+.5); } p=(g-.5)*R/M; }
   p=rot(radians(fTurn))*p/(1.+fZoom*.01);
-  if(fFold>0.){ float w=3.14159265/max(1.,fFold), a=atan(p.y,p.x)+mv*sin(ph)*.12; a=abs(mod(a+w,2.*w)-w); a+=.6+radians(fFrom); p=length(p)*vec2(cos(a),sin(a)); }
+  if(fFold>0.){ float w=3.14159265/max(1.,fFold), a=atan(p.y,p.x+1e-6)+mv*sin(ph)*.12; a=abs(mod(a+w,2.*w)-w); a+=.6+radians(fFrom); p=length(p)*vec2(cos(a),sin(a)); }
   if(fSwirl!=0.){ vec2 c0=(vec2(fSwirlX,fSwirlY)*.01-.5)*R/M, k=p-c0; p=rot(fSwirl*.022*exp(-dot(k,k)*90000./(fSwirlR*fSwirlR))*(1.+.12*mv*sin(ph)))*k+c0; }
   if(fBulge!=0.){ vec2 c0=(vec2(fBulgeX,fBulgeY)*.01-.5)*R/M, k=p-c0; p=k*(1.-fBulge*.0092*exp(-dot(k,k)*70000./(fBulgeR*fBulgeR)))+c0; }
   if(fLiquid>0.){ float z=260./max(10.,fLiquidN); vec2 a=p*z+vec2(sin(ph),cos(ph))*.22*mv+3.7; vec2 w=vec2(fb(a),fb(a+5.2))-.5; w=vec2(fb(a+w*3.4+1.7),fb(a+w*3.4+9.2))-.5; p+=w*fLiquid*.0034/sqrt(z); }

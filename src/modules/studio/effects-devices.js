@@ -62,7 +62,7 @@ export const DEVICES = ({ r, n, s, b, d }) => {
       glsl: `float C_(){ return $curve*.01; }
         // devolve: através da faixa, ao longo dela, e a beira (1 = acabou)
         vec3 lay(vec2 p){ int K=int($form+.5); float O=$open*.01, C=$curve*.01, N=$neck*.004, sd=$seed*3.17, t2=turn1();
-          p.x+=sin(p.y*7./($wavy*.01)+sd+6.2831853*t2)*$sway*.0016; float r=length(p)+1e-5, a=atan(p.y,p.x);
+          p.x+=sin(p.y*7./($wavy*.01)+sd+6.2831853*t2)*$sway*.0016; float r=length(p)+1e-5, a=atan(p.y,p.x+1e-6);
           if(K!=4){ a+=log(r+.12)*$twist*.012; p=vec2(cos(a),sin(a))*r; }
           if(K==0){ float t=.5-p.y; float w=N+O*.62*pow(max(t,0.),C); return vec3(p.x/w,t,abs(p.x/w)); }
           if(K==1){ float t=abs(p.y); float w=N+O*1.25*pow(t,C); return vec3(p.x/w,p.y,abs(p.x/w)); }
@@ -180,7 +180,7 @@ export const DEVICES = ({ r, n, s, b, d }) => {
         r('ang', 'Posição da pá', 'Blade position', 0, 360, 1, 35, '°'),
         paint(1), swap(), d(),
       ],
-      glsl: `vec4 fx(vec2 uv){ float N=max(1.,$fans); vec2 p=(uv-.5)*uRes/uRes.x*N; float rows=max(1.,floor(uRes.y/uRes.x*N*1.04+.02)); if(N<1.5) p=field(uv); vec2 id=N<1.5?vec2(0.):vec2(floor(p.x+N*.5),clamp(floor(p.y+rows*.5),0.,rows-1.)); vec2 o=N<1.5?vec2(0.):vec2(id.x-N*.5+.5,id.y-rows*.5+.5); vec2 q=p-o; float R=N<1.5?.49:.5, r=length(q)/R, a=atan(q.y,q.x)/6.2831853; vec3 bg=deep()*.35; if(uRn<1) bg=vec3(.01);
+      glsl: `vec4 fx(vec2 uv){ float N=max(1.,$fans); vec2 p=(uv-.5)*uRes/uRes.x*N; float rows=max(1.,floor(uRes.y/uRes.x*N*1.04+.02)); if(N<1.5) p=field(uv); vec2 id=N<1.5?vec2(0.):vec2(floor(p.x+N*.5),clamp(floor(p.y+rows*.5),0.,rows-1.)); vec2 o=N<1.5?vec2(0.):vec2(id.x-N*.5+.5,id.y-rows*.5+.5); vec2 q=p-o; float R=N<1.5?.49:.5, r=length(q)/R, a=atan(q.y,q.x+1e-6)/6.2831853; vec3 bg=deep()*.35; if(uRn<1) bg=vec3(.01);
           float h=hash(id+$seed); float A0=$ang/360.+floor($laps+.5)*turn1()*(mod(id.x+id.y,2.)<.5?1.:-1.)+h*step(1.5,N); float dir=mod(id.x+id.y,2.)<.5?1.:-1.; float M=max(1.,$arms), S_=floor($slots), L=floor($leds);
           float ri=(floor(r*L)+.5)/L, ai=(floor(a*S_)+.5)/S_; float jit=(hash(vec2(floor(ai*M*3.),h+$seed))-.5)*$slip*.0016; vec2 at=o+vec2(cos((ai+jit)*6.2831853),sin((ai+jit)*6.2831853))*ri*R; vec2 u=N<1.5?unfield(at):at*uRes.x/uRes/N+.5; float off=step(0.,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); vec3 P=pic(u,max(1.,min(uRes.x,uRes.y)/uU*R/N/L*.7)); float T=smoothstep($cut*.01,$cut*.01+.3,lum(P)); vec3 c=$col<.5?inkAt(clamp(lum(P)*1.15,0.,1.)):P; c=pow(max(c,0.),vec3(1.12))*T*off;
           float age=fract((A0-a)*dir*M); float al=mix(1.,exp(-age*3.6),$fade*.01); float fx_=(fract(r*L)-.5), ax=(fract(a*S_)-.5)*6.2831853*r*L/S_; float dot_=smoothstep(.62,.12,length(vec2(fx_,ax*min(1.,1.4))))*1.35; float big=min(uRes.x,uRes.y)*R/N/L; dot_=mix(.92,dot_,smoothstep(1.5,4.,big)); float in_=step(r,1.)*step(.045,r);

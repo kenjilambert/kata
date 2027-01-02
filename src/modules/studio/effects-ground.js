@@ -104,7 +104,7 @@ export const GROUND = ({ r, n, s, b, d }) => {
         s('back', 'Atrás', 'Behind', [['Cor do fundo', 'Background color'], ['A foto', 'The photo']], 0),
         pull(-100), swap(), d(),
       ],
-      glsl: `float sil(vec2 p,float f,float sd){ int F=int(f+.5); p/=max(.05,$size*.01); float a=atan(p.y,p.x), l=length(p), nz=(noise(p*3.+sd)-.5)*.34*$mess*.01; float asp=max(uRes.x,uRes.y)/min(uRes.x,uRes.y)*.5; vec2 hs=uRes/min(uRes.x,uRes.y)*.5;
+      glsl: `float sil(vec2 p,float f,float sd){ int F=int(f+.5); p/=max(.05,$size*.01); float a=atan(p.y,p.x+1e-6), l=length(p), nz=(noise(p*3.+sd)-.5)*.34*$mess*.01; float asp=max(uRes.x,uRes.y)/min(uRes.x,uRes.y)*.5; vec2 hs=uRes/min(uRes.x,uRes.y)*.5;
           if(F==0) return .18+nz*2.4; if(F==1) return .36-l+nz*.5; if(F==2) return .085-abs(l-.33-.03*sin(a*6.+sd))+nz*.34; if(F==3){ vec2 q=abs(p)-hs+.13; return .075-abs(max(q.x,q.y))+nz*.4; }
           if(F==4){ float k=.62832, e=abs(mod(a-1.5708+k,2.*k)-k); vec2 q=l*vec2(cos(e),sin(e)), A=vec2(.47,0.), B=.2*vec2(cos(k),sin(k)); vec2 t=normalize(B-A); return ((q.x-A.x)*t.y-(q.y-A.y)*t.x)*-1.+nz*.2; }
           if(F==5){ float m=-1.; for(int i=0;i<7;i++){ float t=float(i), an=(t+.5)/7.*3.1416*(sd<0.?1.:2.)+hash(vec2(t,sd))*1.; vec2 q=rot(an)*p; float s=q.x, w=.05*(1.-s*1.6)+.012; float y=q.y+sin(s*9.+hash(vec2(t,sd+3.))*6.3)*.07*$mess*.01; float d=s>-.02&&s<.5?w-abs(y):-1.; d=max(d,.052*(.6+hash(vec2(t,sd+8.)))-length(vec2(s-.4,y))); m=max(m,d); } return m*1.6+nz*.18; }

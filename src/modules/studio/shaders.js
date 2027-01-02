@@ -131,10 +131,10 @@ float more(int P,vec2 q,vec2 r,float s,vec2 C,float ph){
   if(P==46){ float w=floor(k.x); float e=mod(w,2.)<.5?1.:-1.; return tri((k.y+e*(fract(k.x)-.5))*1.5-ph); }
   if(P==47){ float a=mod(id.x+id.y,2.); vec2 i2=floor(z*2.); float b=mod(i2.x+i2.y,2.); vec2 i3=floor(z*4.); float c=mod(i3.x+i3.y,2.); return clamp((a*4.+b*2.+c+bayer(q,1))/8.,0.,1.); }
   if(P==48) return tri(length(g)*2.6-ph+hash(id)*.0);
-  if(P==49){ vec2 d=q-C; float n=max(4.,floor(720./s)); return tri(atan(d.y,d.x)/6.2831853*n+ph*(uMv>0.?1.:0.)); }
+  if(P==49){ vec2 d=q-C; float n=max(4.,floor(720./s)); return tri(atan(d.y,d.x+1e-6)/6.2831853*n+ph*(uMv>0.?1.:0.)); }
   if(P==50){ if(hash(id+2.3)>.5) g.x=-g.x; float d=min(abs(length(g-.5)-.5),abs(length(g+.5)-.5)); return clamp(d*2.6,0.,1.); }
   if(P==51){ vec2 b=floor(z*.5); vec2 u=mod(b.x+b.y,2.)<.5?z:z.yx; return tri(u.x*1.5-ph)*.72+.28*tri(u.y*.5); }
-  if(P==52){ float a=atan(g.y,g.x)+hash(id)*6.28*0.; float m=abs(fract(a/6.2831853*4.+.5)-.5)*2.; float d=length(g)*(1.+(1.-m)*0.+m*2.2); return clamp(d*1.05,0.,1.); }
+  if(P==52){ float a=atan(g.y,g.x+1e-6)+hash(id)*6.28*0.; float m=abs(fract(a/6.2831853*4.+.5)-.5)*2.; float d=length(g)*(1.+(1.-m)*0.+m*2.2); return clamp(d*1.05,0.,1.); }
   if(P==53){ float h=hash(vec2(q.x,3.)); float l=s*(1.5+3.*hash(vec2(q.x,9.))); return pow(fract(q.y/l+h-ph*(1.+floor(h*2.99))),.8); }
   if(P==54){ float n=noise(vec2(k.x*.22,k.y*.5))*3.2+noise(vec2(k.x*.7,k.y*1.6)+9.)*.5; return tri(k.y*.8+n-ph); }
   if(P==55){ float d=cel(z,ph).x; return clamp(d*d*1.5,0.,1.); }
@@ -314,7 +314,7 @@ const SCENE = {
     return clamp(c,0.,1.); }`,
   wheel: `${BALL}
   vec3 scene(vec2 p){
-    p-=vec2(.02,.03); float r=length(p),a=atan(p.y,p.x); vec3 K=vec3(.035),R=vec3(.93,.26,.17),B=vec3(.2,.62,.88),W=vec3(.96,.94,.78);
+    p-=vec2(.02,.03); float r=length(p),a=atan(p.y,p.x+1e-6); vec3 K=vec3(.035),R=vec3(.93,.26,.17),B=vec3(.2,.62,.88),W=vec3(.96,.94,.78);
     if(r<.40) return ball(p/.40,vec3(.93,.3,.2),vec3(.25,.6,.85));
     // roda de peças do Azulejo: a casa cresce junto com o raio e continua quadrada
     float n=20.; float u=log(r/.40)*n/6.2831853; float ring=floor(u); float v=(a+ring*.157)*n/6.2831853; vec2 f=vec2(fract(u),fract(v)); float id=floor(v); float o=mod(id,2.);
@@ -329,13 +329,13 @@ const SCENE = {
     float by=.86-.24*x*x+.08*x; float bw=.085*smoothstep(-1.05,-.6,x)*smoothstep(1.1,.2,x); float hair=ns(vec2(x*55.+p.y*26.,p.y*7.)); skin=mix(skin,vec3(.09,.05,.04),smoothstep(bw,bw*.25,abs(p.y-by))*(.55+.45*hair));
     vec3 c=skin;
     if(p.y<top&&p.y>bot&&abs(x)<.98){ vec2 e=p-vec2(-.02,.05); float r=length(e); c=vec3(.93,.9,.87)*(1.-.45*smoothstep(.35,1.,abs(x)))*(1.-.18*fb(p*vec2(5.,22.)));
-      if(r<.385){ float a=atan(e.y,e.x); float f=ns(vec2(a*14.,r*5.))*.6+ns(vec2(a*34.,r*9.))*.4; vec3 ir=mix(vec3(.05,.2,.42),vec3(.35,.78,.86),f*smoothstep(.39,.2,r)+.1); ir=mix(ir,vec3(.95,.62,.2),smoothstep(.24,.14,r)*.7); ir*=smoothstep(.39,.33,r)*.9+.1; c=ir; c=mix(c,vec3(.015),smoothstep(.16,.145,r)); }
+      if(r<.385){ float a=atan(e.y,e.x+1e-6); float f=ns(vec2(a*14.,r*5.))*.6+ns(vec2(a*34.,r*9.))*.4; vec3 ir=mix(vec3(.05,.2,.42),vec3(.35,.78,.86),f*smoothstep(.39,.2,r)+.1); ir=mix(ir,vec3(.95,.62,.2),smoothstep(.24,.14,r)*.7); ir*=smoothstep(.39,.33,r)*.9+.1; c=ir; c=mix(c,vec3(.015),smoothstep(.16,.145,r)); }
       c*=smoothstep(0.,.2,top-p.y)*.75+.25; c+=smoothstep(.075,.05,length(e-vec2(-.13,.13)))+.5*smoothstep(.04,.02,length(e-vec2(.12,-.12))); }
     // cílios
     float k=x*24.; for(int i=-1;i<2;i++){ float id=floor(k)+float(i); float h=fract(sin(id*12.9)*4375.5); float bx=(id+.5+h*.5)/24.; float ty=.44*pow(max(0.,1.-pow(abs(bx+.06)/.98,2.2)),.8); float l=.2+.13*h; float s=(p.y-ty)/l; if(s>0.&&s<1.&&abs(bx)<.96){ float cx=bx+(bx*.42+.03)*s*s*l*3.2; c=mix(c,vec3(.03,.02,.02),smoothstep(.013*(1.-s)+.004,0.,abs(x-cx))); } }
     c*=1.-.95*exp(-abs(p.y-top)*46.)*step(abs(x),.97); return c; }`,
   flower: `vec3 scene(vec2 p){
-    vec3 c=mix(vec3(.02,.07,.07),vec3(.1,.27,.2),fb(p*2.+3.)); p-=vec2(.03,.02); float r=length(p),a=atan(p.y,p.x);
+    vec3 c=mix(vec3(.02,.07,.07),vec3(.1,.27,.2),fb(p*2.+3.)); p-=vec2(.03,.02); float r=length(p),a=atan(p.y,p.x+1e-6);
     for(int i=0;i<7;i++){ float f=float(i); float R=1.02-f*.135; float N=9.-f*.6; float t=a+f*1.13+.12*sin(a*3.+f); float w=fract(t*floor(N)/6.2831853+.5)-.5; float id=floor(t*floor(N)/6.2831853+.5); float edge=R*(1.-1.15*w*w*2.2)*(.95+.07*sin(id*7.1+f)); 
       float d=edge-r; if(d>0.){ float s=r/edge; float curl=smoothstep(.62,1.,s); vec3 pet=mix(vec3(.5,.03,.08),vec3(.98,.36,.24),pow(s,1.4)); pet=mix(pet,vec3(1.,.82,.68),curl*.75*(1.-abs(w)*1.5)); pet*=.72+.28*cos(w*5.)+.12*sin(w*70.)*(1.-s); pet*=.55+.6*smoothstep(-.9,.9,cos(a-2.2)*s); c=pet*smoothstep(0.,.02,d); } else c*=1.-.55*exp(d*16.); }
     if(r<.17){ float g=ns(p*70.); c=mix(vec3(.55,.28,.03),vec3(1.,.87,.32),g)*(1.1-r*3.); } return c; }`,

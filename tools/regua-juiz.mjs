@@ -58,6 +58,8 @@ export function judge({ name, info, noise, moves, whole, back, says, jump = 0, m
   if (slow > 250) out.push(`LENTO ${Math.round(slow)} ms`);
   if (/^(ângulo|rotação|giro)\b/i.test(name) && !info.blocks && !info.dial && info.max <= 360 && /°/.test(info.txt || '')) out.push('ÂNGULO EM RÉGUA');
   if (info.max - info.min > 40 && /^[-−]?\d+([.,]\d+)?$/.test(info.txt || '')) out.push('SEM UNIDADE');
+  // tamanho que nasce colado no mínimo: não dá pra deixar miúdo
+  if (/px$/.test(says[0].txt || '') && parseFloat(says[0].txt) >= 2 && info.def < 0.13) out.push(`MÍNIMO ALTO: começa em ${says[0].txt}`);
   return out;
 }
 

@@ -281,8 +281,8 @@ const OLDER = { solid: false };
 // o que um link pode pedir: os mesmos limites dos controles
 const LINK_RANGES = {
   ...FINISH_RANGES,
-  gritPull: [0, 100, 1], gritVary: [0, 100, 1], wear: [0, 100, 1], wearSize: [2, 30, 1], wearBlot: [0, 100, 1], boilRate: [2, 24, 1],
-  scale: [1, 60, 0.5], cell: [2, 40, 1], block: [2, 40, 1], glyphSize: [10, 100, 1], fray: [0, 100, 1], nestN: [1, 4, 1], nestK: [10, 90, 1], between: [0, 3, 1], spin: [0, 359, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
+  gritPull: [0, 100, 1], gritVary: [0, 100, 1], wear: [0, 100, 1], wearSize: [0.3, 30, 0.1], wearBlot: [0, 100, 1], boilRate: [2, 24, 1],
+  scale: [1, 60, 0.5], cell: [0.3, 40, 0.1], block: [2, 40, 1], glyphSize: [10, 100, 1], fray: [0, 100, 1], nestN: [1, 4, 1], nestK: [10, 90, 1], between: [0, 3, 1], spin: [0, 359, 1], contrast: [10, 600, 1], bright: [-60, 60, 1], amount: [0, 500, 1], seed: [1, 996, 1], sub: [0, 2, 1], inks: [2, 4, 1], inkSlip: [0, 100, 5], inkAngle: [0, 45, 1],
   detail: [0, 100, 5], l2Mult: [2, 10, 1], levels: [2, 6, 1], bands: [3, 24, 1], edgeAmt: [0, 100, 5], brush: [1, 20, 1],
 };
 // imagem, vídeo e câmera não viajam: a fonte vira ruído, e a cor "Da imagem" vira Tema
@@ -420,7 +420,8 @@ export const textureModule = {
     let shownRatio = 1; // a proporção que está na tela é a que sai no arquivo
     let relayout = false; // mudou de tamanho no meio da gravação: refaz no fim
     function liveScale(cssW, cssH) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // parada, usa a tela toda do celular: no grão miúdo a diferença aparece
+      const dpr = Math.min(S.motion ? 2 : 3, window.devicePixelRatio || 1);
       const k = Math.min(dpr, Math.sqrt(livePixels() / Math.max(1, cssW * cssH)));
       return Math.max(0.5, k);
     }
@@ -821,6 +822,9 @@ export const textureModule = {
     const density = (max) => createSlider({ label: tl('scale'), min: 1, max, step: 0.5, value: Math.min(max, S.scale), def: DEFAULT_STATE.scale, formatValue: (v) => `${v}×`, onChange: (v) => ((S.scale = v), update()) }).el;
     const slider = (key, min, max, step, fmt = (v) => `${v}%`) =>
       createSlider({ label: tl(key), min, max, step, value: S[key], def: DEFAULT_STATE[key], soft: max > 200, formatValue: fmt, onChange: (v) => ((S[key] = v), update()) }).el;
+    // tamanho miúdo em décimos de px: a barra começa devagar e vai longe
+    const fineSize = (key, name, min, max) =>
+      createSlider({ label: tl(name), min, max, step: 1, soft: true, value: S[key] * 10, def: DEFAULT_STATE[key] * 10, formatValue: (v) => `${String(v / 10).replace('.', getLang() === 'en' ? '.' : ',')}px`, onChange: (v) => ((S[key] = v / 10), update()) }).el;
     const toggle = (key, rebuild = false) =>
       createToggleSwitch({ label: tl(key), value: S[key], onChange: (v) => {
         S[key] = v;
@@ -870,7 +874,7 @@ export const textureModule = {
         S.gritForm = fresh('grao', ['ink', 'ink', 'ink', 'kata']);
         S.gritPull = S.gritForm === 'ink' ? pick([0, 0, 0, 40]) : 0;
         S.gritVary = pick([30, 60, 90]);
-        S.cell = S.gritForm === 'ink' ? pick([2, 2, 2, 3]) : pick([4, 5, 7]);
+        S.cell = S.gritForm === 'ink' ? pick([1, 1.5, 2, 2, 3]) : pick([4, 5, 7]);
         S.contrast = pick([130, 160, 200]);
         S.scale = S.source === 'noise' ? pick([9, 12, 16, 20]) : S.scale;
         S.solid = Math.random() < 0.4;
@@ -1149,7 +1153,7 @@ export const textureModule = {
       const modeEls = [
         seg('mode', ['dither', 'blend', 'tone', 'halftone', 'grit', 'fit', 'contour', 'lines', 'ink'], { rebuild: true }),
         hint(tl('h_' + S.mode)),
-        createSlider({ label: tl(S.mode === 'grit' && S.gritForm === 'ink' ? 'grainSize' : 'cell'), min: 2, max: 40, step: 1, value: S.cell, def: DEFAULT_STATE.cell, formatValue: (v) => `${v}px`, onChange: (v) => ((S.cell = v), update()) }).el,
+        fineSize('cell', S.mode === 'grit' && S.gritForm === 'ink' ? 'grainSize' : 'cell', S.mode === 'grit' && S.gritForm === 'ink' ? 3 : 10, 400),
       ];
       const inky = S.mode === 'ink';
       const grainy = S.mode === 'grit' && S.gritForm === 'ink';
@@ -1243,7 +1247,7 @@ export const textureModule = {
 
       // desgaste: a tinta falha, em qualquer modo
       const wearEls = [toggle('worn', true)];
-      if (S.worn) wearEls.push(slider('wear', 0, 100, 1), slider('wearSize', 2, 30, 1, (v) => `${v}px`), slider('wearBlot', 0, 100, 1));
+      if (S.worn) wearEls.push(slider('wear', 0, 100, 1), fineSize('wearSize', 'wearSize', 3, 300), slider('wearBlot', 0, 100, 1));
       sidebar.appendChild(createSection(tl('wearSec'), wearEls, { id: 'tx-wear', lead: true }));
 
       // ajustes da imagem

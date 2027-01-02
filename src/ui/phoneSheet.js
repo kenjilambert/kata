@@ -78,6 +78,8 @@ const ICONS = {
 export const stepIcon = (s) => ({ start: I.poster, draw: PHONE_ICON.light, color: PHONE_ICON.colors, move: PHONE_ICON.motion, fx: I.finish, test: I.over, end: I.save })[s];
 // moram no botão Salvar do topo, não na faixa
 const SAVE = ['export', 'share'];
+// paleta, cores e harmonia são o mesmo assunto: um botão só, como no computador
+const JOIN = { theme: 'colors', harmony: 'colors' };
 // estas vão pro fim da faixa: primeiro o que é próprio da aba
 const LAST = ['format'];
 // e esta cabe na faixa da Textura: é o que se usa a toda hora
@@ -192,6 +194,10 @@ function mountSheet(panel, id) {
   const nameOf = (s) => (tl(`${id}:${keyOf(s)}`) || tl(keyOf(s)) || s.querySelector('.control-section-title').textContent).replace('グラデーション', 'グラデ');
   const sections = () => [...panel.querySelectorAll('.control-section[data-section-id]')].filter((s) => !s.parentElement.closest('.control-section'));
 
+  /** O botão em que a seção mora: o dela, ou o da seção a que ela se junta. */
+  const homeOf = (k) => (JOIN[k] && panel.querySelector(`.control-section[data-section-id="${JOIN[k]}"]`) ? JOIN[k] : k);
+  const own = (s) => !SAVE.includes(keyOf(s)) && homeOf(keyOf(s)) === keyOf(s);
+
   // a barra do celular tem 57px por nome: este não cabe em japonês
   const brief = (n) => (n === 'アニメーション' ? '動き' : n);
   function paintBar(list) {
@@ -230,17 +236,18 @@ function mountSheet(panel, id) {
   // marca o que aparece; o resto do painel some por CSS
   function apply() {
     const all = sections();
-    const list = all.filter((s) => !SAVE.includes(keyOf(s)));
+    const list = all.filter(own);
+    if (open) open = homeOf(open);
     pullUp(list.sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))), keyOf);
     // Objeto | Fundo troca as seções: a aberta pode ter sumido
     if (missing && open !== 'save' && list.some((s) => keyOf(s) === missing)) ((open = missing), (missing = null));
     else if (open && open !== 'save' && !list.some((s) => keyOf(s) === open)) ((missing ??= open), (open = keyOf(list.find((s) => s.dataset.pane) || list[0])));
     let shown = null;
     for (const s of all) {
-      const on = open === 'save' ? SAVE.includes(keyOf(s)) : keyOf(s) === open;
+      const on = open === 'save' ? SAVE.includes(keyOf(s)) : homeOf(keyOf(s)) === open;
       s.classList.toggle('ps-on', on);
       if (on) {
-        shown = s;
+        if (!shown || keyOf(s) === open) shown = s;
         s.querySelector('.control-section-body-inner').inert = false;
       }
     }
@@ -348,6 +355,7 @@ function mountSheet(panel, id) {
     missing = null;
     // rolada pra baixo, a peça sumia atrás do topo quando a folha abria
     if (next && !open) for (const p of rails()) if (p.scrollTop) p.scrollTop = 0;
+    if (next) next = homeOf(next);
     if (next && next !== last) sheet.classList.remove('is-tall');
     if (next) last = next;
     // o respiro era da aba que estava aberta (holdPlace.js)
@@ -360,7 +368,7 @@ function mountSheet(panel, id) {
     sheet.setAttribute('aria-label', open === 'save' ? tl('saveTab') : tl('tools'));
     // recolhendo, o conteúdo fica até a folha sair da tela
     if (open) apply();
-    else paintBar(pullUp(sections().filter((s) => !SAVE.includes(keyOf(s))).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))), keyOf));
+    else paintBar(pullUp(sections().filter(own).sort((a, b) => LAST.includes(keyOf(a)) - LAST.includes(keyOf(b))), keyOf));
     fit();
   }
 

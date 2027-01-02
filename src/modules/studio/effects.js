@@ -340,7 +340,7 @@ export const EFFECTS = [
     glsl: `vec4 fx(vec2 uv){ vec2 p=Q(uv); int k=int(uP[0]), m=int(uP[1]); float R=float(max(2,uRn)), z=uP[5]*.01, a=radians(uP[3]), ph=TURN*uPh/6.2831853, t;
       if(k==0) t=dot((uv-.5)*uRes/max(uRes.x,uRes.y),vec2(cos(a),sin(a)))/(.8*z)+.5; else if(k==1) t=length(p)/(.62*z);
       else if(k==2){ vec2 q=p*2.6/z+uP[7]*3.7, o=vec2(cos(uPh),sin(uPh))*uMv*.5; q+=1.1*vec2(noise(q+o),noise(q+9.+o)); t=smoothstep(.12,.88,noise(q*1.1+3.)*.65+noise(q*.6+o)*.35); }
-      else t=fract((atan(p.y,p.x)+a)/6.2831853)*3./z;
+      else t=fract((atan(p.y,p.x+1e-6)+a)/6.2831853)*3./z;
       bool loop=uP[4]>1.||k==3||uMv>0.; float x=clamp(t,0.,1.); if(loop){ x=t*uP[4]+ph*2.; x=abs(fract(x*.5)*2.-1.); }
       vec3 c=SL(uv,0.).rgb; float l=lum(c); float y=clamp(m==1?x*.55+l*.6-.08:x,0.,1.)*(R-1.); int i=min(int(y),int(R)-2); vec3 g=mix(uRamp[i],uRamp[i+1],smoothstep(0.,1.,y-float(i)));
       float A=uP[2]*.01; if(m==0) return vec4(mix(c,g,A*smoothstep(.12,.8,x)),1.); if(m==1) return vec4(mix(c,g,A),1.); if(m==2) return vec4(mix(c,g,A*smoothstep(.62,.22,l)),1.); if(m==3) return vec4(mix(c,g,A*smoothstep(.34,.7,l)),1.);
@@ -404,7 +404,7 @@ export const EFFECTS = [
     show: { n: (v) => v.kind === 3, turn: (v) => v.kind === 3 },
     glsl: `vec4 fx(vec2 uv){ int m=int(uP[0]); vec2 p=Q(uv);
       if(m==0||m==2) p.x=abs(p.x); if(m==1||m==2) p.y=abs(p.y);
-      if(m==3){ float k=6.2831853/uP[1]; float a=atan(p.y,p.x), rr=length(p); a=abs(mod(a+k*.5,k)-k*.5)+radians(uP[2])+TURN*uPh; p=vec2(cos(a),sin(a))*rr; }
+      if(m==3){ float k=6.2831853/uP[1]; float a=atan(p.y,p.x+1e-6), rr=length(p); a=abs(mod(a+k*.5,k)-k*.5)+radians(uP[2])+TURN*uPh; p=vec2(cos(a),sin(a))*rr; }
       return SL(iQ(p),0.); }`,
   },
 
@@ -458,7 +458,7 @@ export const EFFECTS = [
   {
     id: 'polar', g: 'bend', n: ['Planeta', 'Planet'],
     p: [b('inv', 'Do avesso', 'Inside out', 0), r('zoom', 'Tamanho', 'Size', 20, 200, 5, 100, '%', 70, 140), r('turn', 'Rotação', 'Rotation', 0, 360, 5, 0, '°')],
-    glsl: `vec4 fx(vec2 uv){ vec2 p=(uv-.5)*uRes/min(uRes.x,uRes.y)/(uP[1]*.01); float rr=length(p)*2.; if(uP[0]>.5) rr=1.-rr; float a=fract(atan(p.x,p.y)/6.2831853+radians(uP[2])/6.2831853+TURN*uPh/6.2831853); a=abs(a*2.-1.); return SL(vec2(a,clamp(rr,0.,1.)),0.); }`,
+    glsl: `vec4 fx(vec2 uv){ vec2 p=(uv-.5)*uRes/min(uRes.x,uRes.y)/(uP[1]*.01); float rr=length(p)*2.; if(uP[0]>.5) rr=1.-rr; float a=fract(atan(p.x,p.y+1e-6)/6.2831853+radians(uP[2])/6.2831853+TURN*uPh/6.2831853); a=abs(a*2.-1.); return SL(vec2(a,clamp(rr,0.,1.)),0.); }`,
   },
 
   {

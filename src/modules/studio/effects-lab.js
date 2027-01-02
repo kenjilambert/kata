@@ -22,7 +22,7 @@ export const LAB = ({ r, n, s, b, d }) =>
           c*=1.-min(1.,$dark*.01*exp(-max(0.,l-R)*3.2/max(R,.02))); float px=1./max(uRes.x,uRes.y); float inside=smoothstep(R+px*1.5,R-px*1.5,l); c=mix(c,uRamp[0]*.25,inside);
           c+=rampAt(1.)*$halo*.01*exp(-abs(l-R*1.04)/(R*.05+px))*.9;
           if($ring>0.){ vec2 e=rot(radians(-$ang))*p; float F=max(.03,1.-$flat*.01), W=$wide*.01; for(int i=0;i<2;i++){ vec2 m=i==0?vec2(e.x,e.y/F):e*vec2(1.,1.)/1.0; float d=length(m)/R; float in0=i==0?1.35:1.08, out0=i==0?1.35+1.9*W:1.08+.34*W; float x=(d-in0)/(out0-in0); if(x<0.||x>1.) continue; if(i==0&&e.y>0.&&l<R) continue; if(i==1&&$flat<30.) continue;
-              float a=atan(m.y,m.x)-uPh*TURN*$laps; float g=noise(vec2(cos(a),sin(a))*2.2+vec2(x*17.+sd,sd))*.6+noise(vec2(cos(a*2.),sin(a*2.))*1.4+vec2(x*46.,sd+5.))*.4; float I=smoothstep(0.,.12,x)*pow(1.-x,1.3)*mix(1.,g*2.,$streak*.01)*(1.-$side*.0085*(.5+.5*sin(atan(e.y,e.x)+2.6)))*$ring*.016*(i==0?1.:.7);
+              float a=atan(m.y,m.x+1e-6)-uPh*TURN*$laps; float g=noise(vec2(cos(a),sin(a))*2.2+vec2(x*17.+sd,sd))*.6+noise(vec2(cos(a*2.),sin(a*2.))*1.4+vec2(x*46.,sd+5.))*.4; float I=smoothstep(0.,.12,x)*pow(1.-x,1.3)*mix(1.,g*2.,$streak*.01)*(1.-$side*.0085*(.5+.5*sin(atan(e.y,e.x+1e-6)+2.6)))*$ring*.016*(i==0?1.:.7);
               vec3 T=rampAt(1.-x*.75); c=mix(c,T*(1.+.5*I),clamp(I*1.25,0.,1.)); } }
           return vec4(clamp(c,0.,1.),1.); }`,
     },
@@ -41,8 +41,8 @@ export const LAB = ({ r, n, s, b, d }) =>
           float l2=dot(z,z); if(l2>=1.){ if(F==2) z/=l2; else if(F==0) return vec4($out>.5?S(uv).rgb:uBg,1.); l2=min(.99999,dot(z,z)); }
           float rim=1.-l2; vec2 A=vec2($mx,$my)*.01; if(uMv>0.&&($turn<.5||F==1)) A+=vec2(cos(uPh),sin(uPh))*.35; float al=length(A); if(al>.95) A*=.95/al; z=cd(z+A,vec2(1.,0.)+cm(vec2(A.x,-A.y),z));
           float P=$sides, G=$meet; for(int i=0;i<4;i++){ if(1./P+1./G<.4999) break; G+=2.; } float cq=cos(3.14159265/G), sp=sin(3.14159265/P), h=sqrt(max(1e-5,cq*cq-sp*sp)), D=cq/h, R=sp/h, w=6.2831853/P; float par=0., J=1.;
-          for(int i=0;i<40;i++){ float a=atan(z.y,z.x), m=floor(a/w+.5); vec2 O=vec2(cos(m*w),sin(m*w))*D, e=z-O; float q=dot(e,e); if(q>=R*R) break; float k=R*R/q; z=O+e*k; J*=k; par+=1.; }
-          float ea=floor(atan(z.y,z.x)/w+.5)*w; float e=(length(z-vec2(cos(ea),sin(ea))*D)-R)/J; float s2=(D-R); vec2 t=rot(radians($inner))*z/s2*.42*100./$zoom; vec2 u=iQ(t); float lod=clamp(log2(max(1.,J*(1.-0.)*100./$zoom*.45)),0.,7.); vec3 c=MR(u,lod).rgb; float odd=mod(par,2.);
+          for(int i=0;i<40;i++){ float a=atan(z.y,z.x+1e-6), m=floor(a/w+.5); vec2 O=vec2(cos(m*w),sin(m*w))*D, e=z-O; float q=dot(e,e); if(q>=R*R) break; float k=R*R/q; z=O+e*k; J*=k; par+=1.; }
+          float ea=floor(atan(z.y,z.x+1e-6)/w+.5)*w; float e=(length(z-vec2(cos(ea),sin(ea))*D)-R)/J; float s2=(D-R); vec2 t=rot(radians($inner))*z/s2*.42*100./$zoom; vec2 u=iQ(t); float lod=clamp(log2(max(1.,J*(1.-0.)*100./$zoom*.45)),0.,7.); vec3 c=MR(u,lod).rgb; float odd=mod(par,2.);
           int Rn=max(2,uRn); int id=1+int(mod(par,float(Rn-1))); vec3 T=uRamp[id]*(.25+1.*lum(c)); c=mix(c,T,odd*$alt*.01);
           if($line>0.) c=mix(uRamp[0],c,smoothstep(0.,1.,e/(px*uU*max(.6,$line*.06)*(.25+rim))-.2)); c*=1.-min(1.,$dark*.01*pow(1.-rim,6.)); return vec4(c,1.); }`,
     },
@@ -57,7 +57,7 @@ export const LAB = ({ r, n, s, b, d }) =>
       glsl: `${RAMP} vec4 fx(vec2 uv){ vec2 z=rot(radians($ang))*Q(uv)*300./$zoom; float f=radians($form)+uPh*TURN, o=$open*.01, N=$pow; vec2 K=vec2(cos(f),sin(f))*o; if(N<2.5) K=vec2(cos(f)*.5-cos(2.*f)*.25,sin(f)*.5-sin(2.*f)*.25)*(.75+.35*o)*1.05;
           vec3 c=vec3(0.); float left=1., it=0., got=0.; vec2 S0=vec2(uRes)/max(uRes.x,uRes.y)*$photo*.0075; vec2 off=vec2($px,$py)*.01; float lz=1.;
           for(int i=0;i<48;i++){ if(float(i)>=$deep) break; vec2 q=rot(radians($spin)*float(i))*(z-off)/S0; if(max(abs(q.x),abs(q.y))<.5&&i>0){ c=SL(q+.5,clamp(log2(lz*max(.02,1./$photo*60.)),0.,6.)).rgb; got=1.; it=float(i); break; }
-            float l=dot(z,z); if(l>64.){ it=float(i)+1.-log2(max(1.,log(l)/4.1589))/log2(N); break; } lz*=N*pow(max(l,1e-6),(N-1.)*.5); float a=atan(z.y,z.x)*N, m=pow(l,N*.5); z=m*vec2(cos(a),sin(a))+K; it=float(i)+1.; }
+            float l=dot(z,z); if(l>64.){ it=float(i)+1.-log2(max(1.,log(l)/4.1589))/log2(N); break; } lz*=N*pow(max(l,1e-6),(N-1.)*.5); float a=atan(z.y,z.x+1e-6)*N, m=pow(l,N*.5); z=m*vec2(cos(a),sin(a))+K; it=float(i)+1.; }
           int G=int($gap+.5); float x=it/$deep; vec3 g=G==0?rampAt(1.-abs(fract(it*$bands*.02)*2.-1.)):G==1?uRamp[int(mod(floor(it*$bands*.12),float(max(1,uRn))))]:G==2?uBg:S(uv).rgb; if(got<.5) return vec4(g,1.); return vec4(mix(c,g,min(1.,$fade*.02*x)),1.); }`,
     },
     {
@@ -85,7 +85,7 @@ export const LAB = ({ r, n, s, b, d }) =>
         r('push', 'A foto empurra', 'Photo pushes', -600, 600, 1, 120, '%', 40, 260), r('fat', 'A foto engrossa', 'Photo thickens', 0, 200, 1, 40, '%', 0, 110), r('soft', 'Blur na foto', 'Photo blur', 0, 100, 1, 30, '%', 10, 60), r('wave', 'Ondula', 'Wavy', 0, 600, 1, 0, '%', 0, 90),
         s('mix', 'Onde se cruzam', 'Where they cross', [['Inverte', 'Inverts'], ['Terceira cor', 'Third color'], ['Soma', 'Adds'], ['Só onde cruza', 'Only crossings']], 0), r('photo', 'Cores da foto', 'Photo colors', 0, 100, 1, 0, '%', 0, 60), n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1),
       ],
-      glsl: `float lay(vec2 p,float N,float th){ int k=int($kind+.5); float v,g; if(k==0){ v=p.y*N; g=N; } else if(k==1){ v=length(p)*N; g=N; } else if(k==2){ float R=max(3.,floor(N)); v=atan(p.y,p.x)/6.2831853*R; g=R/(6.2831853*max(length(p),.004)); } else if(k==4){ v=max(abs(p.x),abs(p.y))*N; g=N; } else { vec2 q=fract(p*N)-.5; float d=length(q)-sqrt(th)*.56; return clamp(.5-d*max(uRes.x,uRes.y)/N,0.,1.); }
+      glsl: `float lay(vec2 p,float N,float th){ int k=int($kind+.5); float v,g; if(k==0){ v=p.y*N; g=N; } else if(k==1){ v=length(p)*N; g=N; } else if(k==2){ float R=max(3.,floor(N)); v=atan(p.y,p.x+1e-6)/6.2831853*R; g=R/(6.2831853*max(length(p),.004)); } else if(k==4){ v=max(abs(p.x),abs(p.y))*N; g=N; } else { vec2 q=fract(p*N)-.5; float d=length(q)-sqrt(th)*.56; return clamp(.5-d*max(uRes.x,uRes.y)/N,0.,1.); }
           float d=abs(fract(v)-.5)-th*.5; float w=max(uRes.x,uRes.y)/g; return mix(clamp(.5-d*w,0.,1.),th,smoothstep(2.,1.1,w)); }
         vec4 fx(vec2 uv){ vec3 ph=SL(uv,1.+$soft*.06).rgb; float l=lum(ph), N=$n; vec2 p=rot(radians($ang))*Q(uv); p+=vec2(sin(p.y*11.+uPh),cos(p.x*9.+uPh))*$wave*.0001; float th=clamp($thick*.01+(.5-l)*$fat*.008,.03,.97);
           float a=lay(p,N,th); vec2 q=rot(radians($turn)+uMv*sin(uPh)*.12)*p*(100./(100.+$grow)); q+=vec2($ox,$oy)*.001; vec2 dir=int($kind+.5)==0?vec2(0.,1.):normalize(q+1e-4); q+=dir*(l-.5)*$push*.01/N*2.; if(int($kind+.5)==2) q=rot((l-.5)*$push*.063/N)*q; float e=lay(q,N,th);
@@ -102,7 +102,7 @@ export const LAB = ({ r, n, s, b, d }) =>
       show: { order: (v) => v.ink === 1, n: (v) => v.comb > 0 },
       glsl: `${RAMP} vec4 fx(vec2 uv){ vec2 p=Q(uv); float L=$len*.01, sd=$seed*4.1, jit=hash(floor(uv*uRes)+.5)*.9; vec3 o=vec3(0.); float w=0.; float f0=$from*.01, f1=f0+$soft*.006+.004;
           for(int i=0;i<48;i++){ float t=(float(i)+jit)/48., k=1.-t*min(.985,L*.72); vec2 q=rot(radians($ang)*t)*p; float g=exp(-t*$fade*.045); float s=$split*.0009*t; vec3 a=$split>0.?vec3(SL(iQ(q*(k+s)),2.).r,SL(iQ(q*k),2.).g,SL(iQ(q*(k-s)),2.).b):SL(iQ(q*k),2.).rgb; vec2 u=iQ(q*k); float in1=step(0.,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); o+=a*smoothstep(f0,f1,lum(a))*g*in1; w+=g; }
-          o/=w*.42; float a=atan(p.y,p.x); float c1=noise(vec2(cos(a),sin(a))*$n*.32+vec2(sd,uMv*sin(uPh)*.8)); o*=mix(1.,smoothstep(.25,.8,c1)*1.9,min(1.,$comb*.01))*(1.+max(0.,$comb-100.)*.004*c1); int I=int($ink+.5); float l=lum(o); if(I==1) o=rampAt(.35+.65*min(1.,l))*l*1.5; else if(I==2) o=vec3(l*1.15);
+          o/=w*.42; float a=atan(p.y,p.x+1e-6); float c1=noise(vec2(cos(a),sin(a))*$n*.32+vec2(sd,uMv*sin(uPh)*.8)); o*=mix(1.,smoothstep(.25,.8,c1)*1.9,min(1.,$comb*.01))*(1.+max(0.,$comb-100.)*.004*c1); int I=int($ink+.5); float l=lum(o); if(I==1) o=rampAt(.35+.65*min(1.,l))*l*1.5; else if(I==2) o=vec3(l*1.15);
           if($dust>0.){ vec2 g=uv*uRes/(uU*9.)+uMv*vec2(sin(uPh),cos(uPh))*2.; vec2 id=floor(g); float h=hash(id+sd); vec2 e=fract(g)-.5-(vec2(hash(id+3.),hash(id+7.))-.5)*.7; o+=o*step(.82,h)*smoothstep(.16,.02,length(e))*$dust*.06; }
           vec3 c=S(uv).rgb*(1.-$dark*.0095); o*=$amt*.01; return vec4(1.-(1.-clamp(c,0.,1.))*exp(-max(o,0.)*1.1),1.); }`,
     },
@@ -167,13 +167,13 @@ export const LAB = ({ r, n, s, b, d }) =>
         n('order', 'Troca de cores', 'Color swap', 1, 24, 1, 1), d(),
       ],
       glsl: `${MIR} float cr(vec2 a,vec2 b){ return a.x*b.y-a.y*b.x; } bool tri(vec2 p,vec2 a,vec2 b,vec2 c){ float x=cr(b-a,p-a),y=cr(c-b,p-b),z=cr(a-c,p-c); return (x>=0.&&y>=0.&&z>=0.)||(x<=0.&&y<=0.&&z<=0.); } float sg(vec2 p,vec2 a,vec2 b){ vec2 e=b-a,q=p-a; return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.)); }
-        vec4 fx(vec2 uv){ float a0=radians($ang), sc=100./$zoom, sd=$seed*1.7; vec2 p=rot(a0)*Q(uv)*sc; float w=.62831853; float big=sc>1.7?4.:0., R0=1.35*pow(1.61803399,big); float an=atan(p.y,p.x); float i0=floor(an/w); vec2 B=vec2(cos(i0*w),sin(i0*w))*R0, C=vec2(cos((i0+1.)*w),sin((i0+1.)*w))*R0, A=vec2(0.); if(mod(i0+20.,2.)<.5){ vec2 t=B; B=C; C=t; } int ty=0; const float g=.61803399;
+        vec4 fx(vec2 uv){ float a0=radians($ang), sc=100./$zoom, sd=$seed*1.7; vec2 p=rot(a0)*Q(uv)*sc; float w=.62831853; float big=sc>1.7?4.:0., R0=1.35*pow(1.61803399,big); float an=atan(p.y,p.x+1e-6); float i0=floor(an/w); vec2 B=vec2(cos(i0*w),sin(i0*w))*R0, C=vec2(cos((i0+1.)*w),sin((i0+1.)*w))*R0, A=vec2(0.); if(mod(i0+20.,2.)<.5){ vec2 t=B; B=C; C=t; } int ty=0; const float g=.61803399;
           // desce pelos triângulos de ouro até a peça onde o ponto está. De longe,
           // começa numa roda quatro divisões maior, pra cobrir a tela toda
           for(int i=0;i<13;i++){ if(float(i)>=$deep+big) break; if(ty==0){ vec2 P=A+(B-A)*g; if(tri(p,C,P,B)){ vec2 x=C,y=P,z=B; A=x;B=y;C=z; ty=0; } else { vec2 x=P,y=C,z=A; A=x;B=y;C=z; ty=1; } } else { vec2 q=B+(A-B)*g, R=B+(C-B)*g; if(tri(p,R,C,A)){ vec2 x=R,y=C,z=A; A=x;B=y;C=z; } else if(tri(p,q,R,B)){ vec2 x=q,y=R,z=B; A=x;B=y;C=z; } else { vec2 x=R,y=q,z=A; A=x;B=y;C=z; ty=0; } } }
           vec2 M=(B+C)*.5, key=floor(M*4096.+.5); float h=hash(key*.37+sd), j=hash(key*.37+sd+41.), side=length(B-A); vec2 ax=normalize(A-M); vec2 Mu=iQ(rot(-a0)*(M/sc)); float px=max(uRes.x,uRes.y)/sc;
           int F=int($fill+.5), N=max(2,uRn); float lod=clamp(log2(side*px*.6),0.,8.); vec3 av=MR(Mu,lod).rgb, c=av; int I=ty==0?1+int(h*float(N-1)):int(mod(1.+h*float(N-1)+1.,float(N))); if(F==1){ vec2 q=(rot(-a0)*(p-M)/sc)*(1.-.0*h)+rot(-a0)*(M/sc); q+=(vec2(h,j)-.5)*$mess*.0012; c=MR(iQ(q),0.).rgb; } else if(F==2) c=uRamp[I]*mix(1.,.35+lum(av)*1.1,.75); else if(F==3){ vec2 q=vec2(dot(p-M,ax),dot(p-M,vec2(-ax.y,ax.x))); float z=side*(ty==0?.58:.92); q/=z; int L=int(j*float(max(1,uIn))); float e=max(abs(q.x),abs(q.y))>.5?0.:clamp((uCov[L]-icon(q+.5,L))*z*px*.9+.5,0.,1.); vec3 bg=uRamp[int(mod(float(I)+1.+floor(j*float(N-1)),float(N)))]; c=mix(bg,uRamp[I],e)*mix(1.,.4+lum(av),.5); } else c=MR(Mu+(vec2(h,j)-.5)*$mess*.0012,lod).rgb;
-          float th=atan(ax.y,ax.x)-a0; c*=1.+cos(2.*th-radians($sun)*1.+uMv*sin(uPh)*1.2+(ty==0?0.:1.6))*$bump*.0045; c*=1.+(h-.5)*$uneven*.012; if($gap>0.){ float s2=step(0.,cr(C-B,p-B)); if(s2*step(h,$gap*.01)>.5) c*=.55; } if(j<$lost*.01) c=uBg;
+          float th=atan(ax.y,ax.x+1e-6)-a0; c*=1.+cos(2.*th-radians($sun)*1.+uMv*sin(uPh)*1.2+(ty==0?0.:1.6))*$bump*.0045; c*=1.+(h-.5)*$uneven*.012; if($gap>0.){ float s2=step(0.,cr(C-B,p-B)); if(s2*step(h,$gap*.01)>.5) c*=.55; } if(j<$lost*.01) c=uBg;
           float e=min(sg(p,A,B),sg(p,A,C)); float lw=$line*.01*side*.5; c=mix(c,uRamp[0],clamp((lw-e)*px+.5,0.,1.)*step(.001,$line)); c+=$star*.008*exp(-length(p-A)/side*4.)*uRamp[N-1]; c=mix(c,S(uv).rgb,$mix*.01); return vec4(clamp(c,0.,1.),1.); }`,
     },
   ].map((e) => ({ ...e, glsl: keyed(e) }));

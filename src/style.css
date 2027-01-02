@@ -5648,6 +5648,8 @@ textarea.ph-text { resize: vertical; min-height: 56px; }
   .ps-panel .ob-pane { padding: 0; }
   .ps-panel .control-section { padding: 0; background: none; }
   .ps-panel .control-section-toggle { display: none; }
+  /* paleta, cores e harmonia abrem juntas: um respiro entre elas */
+  .ps-panel .control-section.ps-on ~ .control-section.ps-on { margin-top: 20px; }
   .ps-panel .control-section > .control-section-header { display: none; }
   /* sortear mora na linha da alça, não numa linha só dele */
   .ps-panel .control-section.ps-on:has(> .control-section-header > .control-section-randomize) > .control-section-header { display: contents; }

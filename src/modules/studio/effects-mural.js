@@ -29,13 +29,13 @@ export const MURAL = ({ r, n, s, d }) => [
   {
     id: 'spiral', g: 'dither', n: ['Espiral', 'Spiral'], mip: true, ramp: 'order',
     p: [n('n', 'Voltas', 'Turns', 5, 200, 1, 48, 28, 80), r('w', 'Espessura', 'Weight', 10, 200, 1, 100, '%', 70, 130), r('con', 'Contraste', 'Contrast', 20, 400, 5, 140, '%', 100, 220), n('arms', 'Linhas', 'Lines', 1, 12, 1, 1, 1, 4), s('col', ...COLORS)],
-    glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float M=max(uRes.x,uRes.y), N=uP[0]*1.4142; float x=length(p)*N-atan(p.y,p.x)/6.2831853*uP[3]-TURN*uPh/6.2831853; vec3 c=SL(uv,max(0.,log2(M/N)-.6)).rgb; float l=clamp((lum(c)-.5)*uP[2]*.01+.5,0.,1.); bool pale=lum(uBg)>.5; if(pale) l=1.-l;
+    glsl: `${TONE} vec4 fx(vec2 uv){ vec2 p=Q(uv); float M=max(uRes.x,uRes.y), N=uP[0]*1.4142; float x=length(p)*N-atan(p.y,p.x+1e-6)/6.2831853*uP[3]-TURN*uPh/6.2831853; vec3 c=SL(uv,max(0.,log2(M/N)-.6)).rgb; float l=clamp((lum(c)-.5)*uP[2]*.01+.5,0.,1.); bool pale=lum(uBg)>.5; if(pale) l=1.-l;
         float f=abs(fract(x)-.5)*2., e=N/M*2.; float k=smoothstep(-e,e,(.06+l*.9)*uP[1]*.01-(1.-f)); vec3 ink=int(uP[4])==1?c/max(.25,max(c.r,max(c.g,c.b))):toneR(pale?.66-l*.66:.34+l*.64); return vec4(mix(uBg,ink,k),1.); }`,
   },
   {
     id: 'fan', g: 'break', n: ['Leque', 'Fan'],
     p: [n('n', 'Fatias', 'Slices', 2, 120, 1, 14, 6, 28), r('amt', 'Offset', 'Offset', 0, 400, 1, 60, '%', 20, 140), r('turn', 'Rotação das fatias', 'Slice rotation', 0, 200, 1, 20, '%', 0, 80), s('kind', 'Modo', 'Mode', [['Sorteado', 'Random'], ['Um sim, um não', 'Every other']], 0), r('shade', 'Sombra', 'Shade', 0, 100, 5, 40, '%', 0, 60), d()],
-    glsl: `${MIR} vec4 fx(vec2 uv){ vec2 p=Q(uv); float w=6.2831853/uP[0], a=atan(p.y,p.x)+3.1415927, id=min(floor(a/w),uP[0]-1.), f=a/w-id; float h=int(uP[3])==1?mod(id,2.)*2.-1.:hash(vec2(id,uP[5]))*2.-1.; h*=1.+uMv*.8*sin(uPh+id*.9);
+    glsl: `${MIR} vec4 fx(vec2 uv){ vec2 p=Q(uv); float w=6.2831853/uP[0], a=atan(p.y,p.x+1e-6)+3.1415927, id=min(floor(a/w),uP[0]-1.), f=a/w-id; float h=int(uP[3])==1?mod(id,2.)*2.-1.:hash(vec2(id,uP[5]))*2.-1.; h*=1.+uMv*.8*sin(uPh+id*.9);
         float m=(id+.5)*w-3.1415927; vec2 q=rot(h*uP[2]*.01)*p+vec2(cos(m),sin(m))*h*uP[1]*.0032; float ed=f*w*length(p); return vec4(MR(iQ(q),0.).rgb*(1.-uP[4]*.01*exp(-ed*34.)),1.); }`,
   },
 ];

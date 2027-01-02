@@ -12,7 +12,7 @@ float modAt(vec2 px){
   if(uM==0) return 0.; vec2 p=vec2(px.x,uRes.y-px.y)/(uU*uMs); float ph=uMv>0.?uPh:0.;
   if(uM==1) return sin(p.y*6.2831853+1.6*sin(p.x*2.1)+ph);
   if(uM==2) return abs(fract((p.x+p.y)*.7071+ph/6.2831853)*2.-1.)*2.-1.;
-  if(uM==3){ vec2 q=(px-uC*uRes)/(uU*uMs); return sin(length(q)*6.2831853-atan(q.y,q.x)*3.-ph); }
+  if(uM==3){ vec2 q=(px-uC*uRes)/(uU*uMs); return sin(length(q)*6.2831853-atan(q.y,q.x+1e-6)*3.-ph); }
   if(uM==4) return sin(lum(SL(px/uRes,log2(max(1.,uU*9.))).rgb)*uMs*.9+ph);
   return textureLod(uHide,px/uRes,0.).r*2.-1.;
 }

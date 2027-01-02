@@ -5,7 +5,7 @@ float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * 
 `;
 export const MORE = {
   // íris: cada dado é uma fibra que sai da pupila
-  iris: NOISE + `void main(){ float as = R.x / R.y; vec2 p = ((v - .5) * vec2(as, 1.) - vec2(q[7], q[8])) / q[0]; p.y /= q[10]; float r = length(p); float a0 = atan(p.x, p.y) / TAU; vec3 col = vec3(0.), keep = vec3(1.); int n = N.y; float R0 = q[1];
+  iris: NOISE + `void main(){ float as = R.x / R.y; vec2 p = ((v - .5) * vec2(as, 1.) - vec2(q[7], q[8])) / q[0]; p.y /= q[10]; float r = length(p); float a0 = atan(p.x, p.y + 1e-6) / TAU; vec3 col = vec3(0.), keep = vec3(1.); int n = N.y; float R0 = q[1];
     float px = fwidth(r);
     for (int i = 0; i < 24; i++) { if (i >= n) break; float z = (float(i) + .5) / float(n); float a = fract(a0 + 1. + q[11] + (r - R0) * q[2] + .0016 * q[4] * sin(r * 60. + z * 30.) + .004 * q[9] * sin(TAU * (T + z))); float x = a * float(N.x); int j = int(floor(x));
       float Rb = R0 + z * q[3]; float arc = TAU * max(r, R0) / float(N.x);

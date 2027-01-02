@@ -136,7 +136,7 @@ float fam(vec4 r, vec2 p, float beat) {
     return (0.5 - textureLod(uAtlas, vec2((cx + uAtlasPad + u.x * inner) / uAtlasN, 1.0 - (cy + uAtlasPad + (1.0 - u.y) * inner) / uAtlasN), 0.0).a) * 0.05;
   }
   float s = 6.2831853 / n;
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   a = mod(a + s * 0.5, s) - s * 0.5;
   vec2 q = len * vec2(cos(a), abs(sin(a)));
   if (k < 1.5) return line2(min(length(q - vec2(R * 0.64, 0.0)) - R * min(0.36, 0.7 * sin(min(s, 3.0) * 0.5)), len - R * 0.52), w);

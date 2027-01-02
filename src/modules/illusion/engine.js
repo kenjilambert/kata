@@ -232,7 +232,7 @@ float snapTile(float n) {
 vec3 tunnel(vec2 p) {
   float r = length(p);
   if (r < ps * 1.5) return uInk;
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float n = snapTile(max(8.0, 2.0 * floor(uDensity * 0.5)));
   if (uShapes == 1) {
     vec2 g = vec2(a / TAU * n, -log(r) * n / TAU + tm * 0.6);
@@ -255,7 +255,7 @@ vec3 tunnel(vec2 p) {
 // Espiral: braços que giram pra dentro (espiral logarítmica)
 vec3 spiral(vec2 p) {
   float r = max(length(p), 1e-20);
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float n = snapSeq(max(4.0, floor(uDensity * 0.75)));
   if (uShapes == 1) {
     float m = snapTile(max(6.0, floor(uDensity * 0.5)));
@@ -274,7 +274,7 @@ vec3 wave(vec2 p) {
   // piso de meio pixel (não um número fixo): com zoom alto um piso fixo
   // virava um disco liso crescendo no meio
   float r = max(length(p), ps * 0.5);
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float n = snapSeq(max(6.0, floor(uDensity)));
   float x = log(r) * (1.5 + uTwist * 3.0) - tm * 0.5;
   float w = uWave == 1 ? tri(x) : sin(x * TAU);
@@ -298,7 +298,7 @@ vec3 squares(vec2 p) {
   float d = max(cheb(q), ps * 0.5);
   if (uShapes == 1) {
     float m = 4.0 * max(2.0, floor(uDensity / 5.0));
-    float a2 = atan(q.y, q.x);
+    float a2 = atan(q.y, q.x + 1e-6);
     vec2 g = vec2(a2 / TAU * m, log(d) * m / TAU - tm * 0.6);
     return tileAt(g, m, ps * m / (TAU * d));
   }
@@ -349,7 +349,7 @@ bool inShape(vec2 v, bool diamond) {
 }
 vec3 drift(vec2 p) {
   float r = max(length(p), ps * 0.5);
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float m = max(8.0, floor(uDensity * 0.6));
   float v = log(r) * m / TAU;
   float ring = floor(v);
@@ -421,7 +421,7 @@ vec3 droste(vec2 p) {
   float r = max(length(p), ps * 0.5);
   float lr = log(uInfR);
   vec2 c = vec2(1.0 - uArms * uInfTurn / TAU, uArms * lr / TAU);
-  vec2 w = vec2(log(r), atan(p.y, p.x));
+  vec2 w = vec2(log(r), atan(p.y, p.x + 1e-6));
   vec2 w2 = vec2(w.x * c.x - w.y * c.y, w.x * c.y + w.y * c.x);
   vec2 p2 = exp(w2.x) * vec2(cos(w2.y), sin(w2.y));
   ps *= length(c) * exp(w2.x) / r;
@@ -447,8 +447,9 @@ vec3 cubes(vec2 p) {
   else if (uFlip == 3) fl = mod(id.x + floor(id.y * 0.5), 2.0);
   vec2 v = fl > 0.5 ? -gv : gv;
   // três faces entre os raios de 30°, 150° e 270°
-  float an = atan(v.y, v.x);
-  float face = an > 0.5236 && an < 2.618 ? 0.0 : (an >= 2.618 || an < -1.5708 ? 1.0 : 2.0);
+  // pelos lados, não pelo ângulo: no meio exato do cubo (x = 0) a placa do
+  // iPhone erra o atan e a face saía preta, num risco
+  float face = v.y > abs(v.x) * 0.57735 ? 0.0 : v.x < 0.0 ? 1.0 : 2.0;
   float rr = 0.57735; // raio do hexágono
   vec2 d0 = rr * vec2(0.8660254, 0.5), d1 = rr * vec2(-0.8660254, 0.5), d2 = rr * vec2(0.0, -1.0);
   vec2 e1 = face == 0.0 ? d0 : face == 1.0 ? d1 : d2;
@@ -506,8 +507,9 @@ vec3 avesso(vec2 p) {
     if (textureLod(uPaint, sc, 0.0).r > 0.5) fl = 1.0 - fl;
   }
   vec2 v = fl > 0.5 ? -gv : gv;
-  float an = atan(v.y, v.x);
-  float face = an > 0.5236 && an < 2.618 ? 0.0 : (an >= 2.618 || an < -1.5708 ? 1.0 : 2.0);
+  // pelos lados, não pelo ângulo: no meio exato do cubo (x = 0) a placa do
+  // iPhone erra o atan e a face saía preta, num risco
+  float face = v.y > abs(v.x) * 0.57735 ? 0.0 : v.x < 0.0 ? 1.0 : 2.0;
   float rr = 0.57735;
   vec2 d0 = rr * vec2(0.8660254, 0.5), d1 = rr * vec2(-0.8660254, 0.5), d2 = rr * vec2(0.0, -1.0);
   vec2 e1 = face == 0.0 ? d0 : face == 1.0 ? d1 : d2;
@@ -571,7 +573,7 @@ vec3 disk(vec2 p) {
   float R2 = uDiskR * uDiskR;
   float sec = TAU / uDiskP;
   for (int i = 0; i < 60; i++) {
-    float k = floor(atan(z.y, z.x) / sec + 0.5);
+    float k = floor(atan(z.y, z.x + 1e-6) / sec + 0.5);
     float an = k * sec;
     vec2 d = z - uDiskC * vec2(cos(an), sin(an));
     float dd = dot(d, d);
@@ -828,7 +830,7 @@ vec3 floorTiles(vec2 p) {
 vec3 burst(vec2 p) {
   float n = max(12.0, floor(uDensity * 2.0));
   float r = length(p);
-  float a = (atan(p.y, p.x) / TAU + 0.5) * n;
+  float a = (atan(p.y, p.x + 1e-6) / TAU + 0.5) * n;
   float id = mod(floor(a), n);
   float th = id / n * TAU;
   float hole = 0.2;
@@ -867,7 +869,7 @@ vec3 magnet(vec2 p) {
 // cima de um fundo em xadrez: o olho jura que é uma espiral
 vec3 fraser(vec2 p) {
   float r = length(p);
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float k = max(3.0, floor(uDensity * 0.22));
   float u = r * k + 0.25;
   float ring = floor(u);
@@ -958,7 +960,7 @@ vec3 stairs(vec2 p) {
 // Caleidoscópio: fatias espelhadas de uma grade que gira e anda
 vec3 kaleido(vec2 p) {
   float r = length(p);
-  float a = atan(p.y, p.x);
+  float a = atan(p.y, p.x + 1e-6);
   float m = max(3.0, floor(uDensity / 6.0));
   float seg = TAU / m;
   float a2 = mod(a, seg);
@@ -1068,7 +1070,7 @@ vec3 maze(vec2 p) {
     corner = max(near1, 0) + 2 * max(near2 - 2, 0);
   } else if (uMzK == 1) {
     float r = length(g), K = uMzBox.x;
-    float a = atan(g.y, g.x);
+    float a = atan(g.y, g.x + 1e-6);
     if (a < 0.0) a += TAU;
     if (r > K + 1.0 + hw) {
       // fora: os anéis continuam até a borda da imagem, cada trecho na cor da

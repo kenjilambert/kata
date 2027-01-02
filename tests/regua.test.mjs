@@ -50,3 +50,9 @@ test('duas fotos de tamanho diferente contam como tudo mudou', () => {
   assert.equal(diff(a, { ...a, px: [0, 255] }), 0);
   assert.equal(diff(a, { ...a, key: '1x2' }), 100);
 });
+test('tamanho que já nasce quase no mínimo é pego', () => {
+  const px = (first, def) => go([2, 2, 2, 2], { info: { min: 0, max: 40, txt: '6px', def }, says: says(first, '12px', '20px', '30px', '40px') }).join();
+  assert.match(px('2px', 0.1), /MÍNIMO ALTO/);
+  assert.equal(px('0,3px', 0.1), '');
+  assert.equal(px('2px', 0.4), '');
+});

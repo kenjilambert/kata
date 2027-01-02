@@ -96,7 +96,7 @@ export const FIELD_NODES = ({ r, n, s, b, d }) =>
       ],
       glsl: `${LAPS}
         vec4 fx(vec2 uv){ int K=int($kind+.5); vec2 a=(uv-.5-vec2($x,-$y)*.01), p=rot(radians($angle))*(a*uRes); float m=min(uRes.x,uRes.y)*.5, z=max(.01,$zoom*.01); vec3 v; vec2 q=p/uRes/z+.5;
-          if(K==0) v=vec3(q.x); else if(K==1) v=vec3(q.y); else if(K==2) v=vec3(length(p)/m/z); else if(K==3) v=vec3(fract(atan(p.x,p.y)/6.2831853+1.)); else if(K==4) v=vec3(q,0.); else if(K==5) v=vec3(max(abs(p.x),abs(p.y))/m/z); else v=vec3((abs(p.x)+abs(p.y))/m/z);
+          if(K==0) v=vec3(q.x); else if(K==1) v=vec3(q.y); else if(K==2) v=vec3(length(p)/m/z); else if(K==3) v=vec3(fract(atan(p.x,p.y+1e-6)/6.2831853+1.)); else if(K==4) v=vec3(q,0.); else if(K==5) v=vec3(max(abs(p.x),abs(p.y))/m/z); else v=vec3((abs(p.x)+abs(p.y))/m/z);
           float R=floor($rep)*.01, L=laps($run); if(R>1.001||L!=0.||floor(abs($run)+.5)>0.){ v=v*R-L; v=$back>.5?1.-abs(mod(v,2.)-1.):fract(v); } else { v=clamp(v,0.,1.); if($back>.5) v=1.-abs(v*2.-1.); }
           v=pow(max(v,0.),vec3(exp2(-$mid*.03))); if($inv>.5) v=1.-v; if(K==4) v.b=0.; return vec4(v,1.); }`,
     },
